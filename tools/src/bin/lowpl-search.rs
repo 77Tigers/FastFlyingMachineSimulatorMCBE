@@ -153,6 +153,17 @@ fn main() {
                         c.insert(Coord::new(x + 1, y, z), Block::plain(g1, false).unwrap().cell());
                         c.insert(Coord::new(x, y + 1, z), Block::plain(g2, false).unwrap().cell());
                         c.insert(Coord::new(x + 1, y + 1, z), Block::piston(1, true, false, 0, false).unwrap().cell());
+                        if std::env::var("OBSSEED").is_ok() {
+                            // observers facing the two glue blocks from a free side (z or y)
+                            for &(gx, gy) in &[(x, y + 1), (x + 1, y)] {
+                                let opts = [(0i64, 0i64, 1i64, 5u8), (0, 0, -1, 4), (0, 1, 0, 3), (0, -1, 0, 2)];
+                                let (dx, dy, dz, dir) = opts[r.range(4)];
+                                let q = Coord::new(gx + dx, gy + dy, z + dz);
+                                if !c.contains_key(&q) {
+                                    c.insert(q, Block::observer(dir, r.range(2) == 0, false).unwrap().cell());
+                                }
+                            }
+                        }
                     }
                 }
                 if let Ok(k) = std::env::var("TRAIN") {
