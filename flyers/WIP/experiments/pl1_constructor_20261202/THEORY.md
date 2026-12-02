@@ -379,6 +379,15 @@ sources); the self-sustaining clock in `README.md` uses two. Step 3 is the key f
 observer can never be pushed, only pulled, and each pull buys one extension, so pulls of other
 blocks are never paid for. With two observers, `O1` can power a piston that pushes `O2`.
 
+**Single redstone block or rod (rest of 1.11).** Step 3 holds for any single power block `R`:
+`pistonPowered` never takes power from the cell in front of the piston (rods and redstone
+blocks power every other neighbour; there are no solids, so no hard power), so in a token-free
+run `R` is never pushed, only pulled. Step 2 fails (`R` powers up to 5 pistons at once), but
+a powered piston cannot retract (state 2 waits for no power) and `R` powers nothing while it
+moves, so every retraction of a piston that `R` powered needs a pull of `R` in between. Open:
+turn this into a bound; one pull of `R` can release several pistons, so the count is not
+one-for-one as with the observer.
+
 **The loophole (multi-chunk runs).** If a mover `M` in one chunk moves `S` (made angry by a pulse
 in the previous tick) and `S`'s chunk turn starts after `M` finishes it, `S` can extend from its
 token alone, at a new position, and step 3 fails. Under the every-order definition the oracle

@@ -36,6 +36,13 @@ parallel work.
   extensions and as many observer moves per period, period >= `2(2N - O)/O` ticks. The 5-block
   observer case: >= 9 extensions, 9 moves of the single observer, >= 18 ticks. This is the
   handle for 1.11 (observer case).
+* **One observer is not enough (THEORY 1.15, paper proof, token-free runs, e.g. one chunk):**
+  an observer directly in front of a piston cannot power it, so with a single observer as the
+  only power, no extension ever pushes the observer; it is only pulled, each pull pays for one
+  extension, so retractions pulling non-observers number at most `K + 1` over the whole run and
+  the rear non-observer never advances. This settles 1.11's observer case in one chunk. Lean
+  formalization in progress (`PL1/OneObserver.lean`). Open: the multi-chunk token loophole, and
+  a single redstone block / rod (it is also never pushed; counting not yet one-for-one).
 * **Strict game (THEORY 1.10):** with P, Q, U, D, O the no-drop game never advances, in any box,
   with sticky or plain sideways pistons (Lean: `strict_no_advance`, `PL1/MoveStrict.lean`;
   `strict_no_advance2`, `PL1/MoveStrict2.lean`). Drops need holds under every order (1.13).
