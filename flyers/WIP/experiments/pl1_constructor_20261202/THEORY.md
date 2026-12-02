@@ -615,6 +615,6 @@ a corner. The open case is two such constraints in opposite directions in the sa
 example `S1` pushed from `C` to `C'` while another dangerous `S2` in `C` waits for a finisher in
 `C'`: the next tick then needs both `C' < C` and `C < C'`. A proof of 1.19 / 1.20 under every
 order must either choose the order at tick `t` to avoid such pairs, or bound what one token can
-do. A token fires a piston at most one cell from where it was last powered (one crossing move),
-so the bounds of 1.20 with 1 cell of slack per token would survive, if tokens can be shown not
-to chain.
+do. A token fires a piston that has moved once per tick since it was last powered (anger
+survives only while it keeps being moved, one move per tick). If that number of moves can be
+bounded (say by 1), the bounds of 1.20 survive with that much slack.
