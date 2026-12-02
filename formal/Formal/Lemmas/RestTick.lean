@@ -446,6 +446,10 @@ structure TickResult2 (s s' : St) : Prop where
     ∃ (st' an' : Bool) (k' : Fin 4), s.get q = some (.piston d st' an' k' false)
   phiF : s'.phi ≤ s.phi + s'.fwdTotal
   restU : (∀ q, (powerStage s).2.contains q = false) → s'.nState 1 + s'.tokens ≤ s.tokens
+  /-- New extensions and the angry tokens left are at most the pistons the power stage powers
+  plus the angry tokens before. -/
+  restPw : s'.nState 1 + s'.tokens ≤
+    (s.cellsWith fun q _ => (powerStage s).2.contains q).card + s.tokens
 
 theorem tick_spec2 {c : Config} {s : St} (hW : Wf s) (hL : ListsOK c s) (o : TickOracle) :
     ∃ s', tick c o s = .ok s' ∧ TickResult2 s s' := by
@@ -498,7 +502,7 @@ theorem tick_spec2 {c : Config} {s : St} (hW : Wf s) (hL : ListsOK c s) (o : Tic
         · obtain ⟨d, st, an, hf⟩ := h3
           have := (hT.base.frozen q hqV d st an 3).mp ⟨by decide, hf⟩
           exact absurd (hvis q ⟨d, st, an, 3, this⟩) hqV
-  refine ⟨cx'.st, htick, ?_, ?_, ?_, ?_, ?_, hhiSub, ?_, ?_, ?_⟩
+  refine ⟨cx'.st, htick, ?_, ?_, ?_, ?_, ?_, hhiSub, ?_, ?_, ?_, ?_⟩
   · rw [hT.kc, ts_cls hW]
   · have h1 := hT.psi
     have h2 := sum_lcount_le hWe hT.base.nodup
@@ -670,6 +674,79 @@ theorem tick_spec2 {c : Config} {s : St} (hW : Wf s) (hL : ListsOK c s) (o : Tic
     have c3 := Finset.card_le_card hstart
     have c4 : s0.fAngry.card ≤ s.fAngry.card := Finset.card_le_card (ts_fAngry hW)
     rw [ts_angryMov hW] at c3
+    unfold pot at hpot
+    unfold St.nState St.tokens
+    dsimp only at hpot
+    omega
+  · -- in general: new extensions use up powered pistons or angry tokens
+    have hn1 : cx'.st.stateCells 1 ⊆ cx'.st.newExt s0 := by
+      intro q hq
+      obtain ⟨d, st, an, h⟩ := St.mem_stateCells.mp hq
+      refine St.mem_newExt.mpr ⟨_, h, ?_⟩
+      simp only [newExtB, show (1 : Fin 4).val = 1 from rfl, beq_self_eq_true, Bool.true_and,
+        Bool.not_eq_true']
+      unfold isState1
+      split
+      · rename_i d' st' an' k' hg
+        by_contra hk
+        have hk1 : k' = 1 := Fin.ext (by simpa using hk)
+        subst hk1
+        have hqV := hvis q ⟨d', st', an', 1, by decide, hg⟩
+        obtain ⟨d2, st2, an2, h2⟩ := hT.base.one_two q hqV ⟨d', st', an', hg⟩
+        rw [h] at h2; cases h2
+      · rfl
+    have hG : cx'.st.angryMov ⊆ cx'.elig V := by
+      intro q hq
+      unfold St.angryMov at hq
+      obtain ⟨b, hb, hk⟩ := St.mem_cellsWith.mp hq
+      refine Ctx.mem_elig.mpr ⟨b, hb, ?_⟩
+      cases b with
+      | piston d st an k mv =>
+        cases an <;> cases mv <;> simp at hk
+        have := hWe.moving_piston _ _ _ _ _ hb
+        simp [eligB, this]
+      | _ => simp at hk
+    have hpot := hT.pot
+    have hstart : (Ctx.elig ⟨s0, pw⟩ []) ⊆
+        (s.cellsWith fun q _ => pw.contains q) ∪ s0.angryMov := by
+      intro q hq
+      obtain ⟨b, hb, hk⟩ := Ctx.mem_elig.mp hq
+      obtain ⟨b', hb'⟩ : ∃ b', s.get q = some b' := by
+        have hb2 := hb
+        rw [hs0, tickStart_get] at hb2
+        cases h' : s.get q with
+        | none => rw [h'] at hb2; cases hb2
+        | some b' => exact ⟨b', rfl⟩
+      cases b with
+      | piston d st an k mv =>
+        simp only [eligB, Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true] at hk
+        rcases hk.2 with h | h
+        · subst h
+          cases mv
+          · exact Finset.mem_union_left _ (St.mem_cellsWith.mpr ⟨b', hb', ts_angry_pw hb⟩)
+          · exact Finset.mem_union_right _ (St.mem_cellsWith.mpr ⟨_, hb, rfl⟩)
+        · simp only [Bool.not_eq_true'] at h
+          exact Finset.mem_union_left _ (St.mem_cellsWith.mpr ⟨b', hb', h.1.2⟩)
+      | _ => simp [eligB] at hk
+    have hne0 : (s0.newExt s0).card = 0 := by
+      rw [Finset.card_eq_zero, Finset.eq_empty_iff_forall_notMem]
+      intro q hq
+      obtain ⟨b, hb, hk⟩ := St.mem_newExt.mp hq
+      cases b with
+      | piston d st an k mv =>
+        cases mv
+        · simp only [newExtB, isState1, hb, Bool.and_eq_true, beq_iff_eq] at hk
+          simp [hk.1] at hk
+        · simp [newExtB] at hk
+      | _ => simp [newExtB] at hk
+    have c1 := Finset.card_le_card hn1
+    have c2 := Finset.card_le_card hG
+    have c3 := (Finset.card_le_card hstart).trans (Finset.card_union_le _ _)
+    have c4 : s0.fAngry.card ≤ s.fAngry.card := Finset.card_le_card (ts_fAngry hW)
+    rw [ts_angryMov hW] at c3
+    have e : (s.cellsWith fun q _ => pw.contains q) =
+        (s.cellsWith fun q _ => (powerStage s).2.contains q) := rfl
+    rw [e] at c3
     unfold pot at hpot
     unfold St.nState St.tokens
     dsimp only at hpot
