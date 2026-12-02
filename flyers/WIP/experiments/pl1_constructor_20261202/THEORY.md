@@ -522,6 +522,31 @@ each other forward. The bounded `pl1-movegame` search found no skeleton
 of `P`, `Q`, `U`, `D` that carries a second power block in small boxes (HANDOFF), which points
 to 7 blocks at least, but that is not a proof.
 
+### 1.17c One hub: only chains pushed across a border can fire tokens (paper, 2026-12-02)
+
+Setting: one emitter that is a redstone block, or an observer (with any solids), or a rod with
+no solid in front of it. Then in a token-free tick all powered pistons are neighbours of one
+**hub** cell `X` (the redstone block or rod itself, the solid the observer faces, or the single
+piston the observer faces). Two neighbours of one cell are never adjacent, so **no powered
+piston pushes another powered piston**.
+
+Consequences for the order argument of 1.17a (with `tick_tokenFree_ordered`, `TokenOrder.lean`):
+- *Fresh* dangerous pistons (a powered piston fails in its own turn and is moved later in the
+  tick) are moved by a **pull**: a push would come from a powered piston (token-free tick),
+  adjacent to a powered piston. A pull that crosses a chunk border lands the piston in its
+  puller's chunk, so it gives no order constraint, and one that does not cross is consistent with
+  the tick's order (1.17a lemma). So fresh dangerous pistons never force a new constraint.
+- What is left is the *chain*: a piston that is already dangerous at the tick start, is
+  finished by its mover, and is then **pushed** across a chunk border by a powered piston
+  later in the same tick. Only that event can ask for an order (`C + u` before `C`) that the
+  previous order does not give.
+- A chain needs a dangerous piston, which needs an earlier fresh failure, so every token traces
+  back to a failure of a powered piston followed by a run of moves, one per tick, the last one a
+  push across a border.
+
+So the every-order question for these emitters reduces to the chain case. Not covered: a rod
+facing a solid (two hubs, the rod and the solid, whose neighbours can be adjacent).
+
 ### 1.17b One observer plus solids under every order: what an oracle has to handle (notes)
 
 For `pl1_one_emitter` with a single observer `O` (any solids), the oracle of 1.15 has to cope
