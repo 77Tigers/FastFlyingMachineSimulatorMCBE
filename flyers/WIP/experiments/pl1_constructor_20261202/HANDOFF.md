@@ -53,7 +53,7 @@ parallel work.
   paper). The proof works for any machine with one redstone block or rod and a single
   `-X` piston (any number of `+X` and sideways pistons), and with two `-X` pistons too (each
   backward move of `R` lies in at most one window per `-X` piston). Table of excluded power
-  supplies: THEORY 1.18. Lean for 1.16: `PL1/OneSource.lean` (in progress). Open: redstone/rod across a chunk border (several powered pistons per tick, so
+  supplies: THEORY 1.18. Lean for 1.16: `pl1_one_source` (`PL1/OneSource.lean`, any number of pistons, calm tick starts; an invariant replaces the window count, THEORY 1.19). Paper 1.20: one emitter (observer, rod or redstone) plus any solids never flies in token-free runs; 1.21: with several emitters the leading one advances only by a push that another emitter fired (leapfrog). So a PL1 flyer (one chunk) needs >= 2 emitters that push each other forward. Open: redstone/rod across a chunk border (several powered pistons per tick, so
   "run the powered pistons last" can clash with the chunk grouping); Lean.
 * **Strict game (THEORY 1.10):** with P, Q, U, D, O the no-drop game never advances, in any box,
   with sticky or plain sideways pistons (Lean: `strict_no_advance`, `PL1/MoveStrict.lean`;

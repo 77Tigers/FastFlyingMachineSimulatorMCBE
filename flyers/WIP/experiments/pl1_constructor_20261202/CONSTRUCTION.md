@@ -138,3 +138,17 @@ speed is then far below 1 bps; speed is not the issue, the geometry of where pul
   skeleton's pistons must come to the clocks' spare cells at the right stages (or relays carry
   the pulses there). Next: list, for each of the 13 skeleton demands, which clock spare cell
   could serve it without being in front of the target piston.
+
+## Design rules from THEORY 1.19-1.21 (2026-12-02)
+
+* **One power-emitting block is never enough, whatever else the machine holds** (1.19 any
+  pistons, 1.20 with solids; token-free runs, e.g. one chunk). Reason: the source is never
+  pushed, and every pull lands it at most one cell ahead of where it stood when it powered the
+  puller. So fan-out through stone does not rescue a single source.
+* **The leading source must be pushed** (1.21). With several sources, the largest X any source
+  has reached rises only when a source is pushed `+X` by a piston that *another* source fired
+  (a pulled source lands at most at the X of the source that fired its puller). So a flyer's
+  sources leapfrog: the front one is pushed forward by a piston that a rear one fires, forever.
+  A design must name, for each period, which source is pushed by which piston fired by which
+  other source. A pushed source lands at most 3 cells (direct power) or 4 cells (through a
+  solid) ahead of the source that fired the pusher.
