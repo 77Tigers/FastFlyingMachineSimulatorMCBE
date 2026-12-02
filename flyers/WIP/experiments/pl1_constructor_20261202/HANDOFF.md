@@ -40,14 +40,16 @@ parallel work.
   an observer directly in front of a piston cannot power it, so with a single observer as the
   only power, no extension ever pushes the observer; it is only pulled, each pull pays for one
   extension, so retractions pulling non-observers number at most `K + 1` over the whole run and
-  the rear non-observer never advances. This settles 1.11's observer case in one chunk. Lean
-  formalization in progress (`PL1/OneObserver.lean`). Open: the multi-chunk token loophole, and
-  a single redstone block / rod (it is also never pushed; counting not yet one-for-one).
+  the rear non-observer never advances. The multi-chunk token loophole is closed for one
+  observer by the oracle that runs the powered piston last in every tick, so **no machine powered
+  by a single observer flies under every order** (any chunks). Lean formalization in progress
+  (`PL1/OneObserver.lean`).
 * **Five blocks never fly (THEORY 1.16, paper, token-free runs):** with a redstone block or rod
   `R` as the source, `R` is never pushed and moves `+X` only by `Q`'s pulls; each such pull needs
   two `-X` pulls by `P` inside `Q`'s extension window, so `R` never gets more than 2 cells ahead,
   and every block stays near `R`. With 1.15: **no 5-block PL1 flyer in one chunk** (1.11 on
-  paper). Open: the multi-chunk token loophole; Lean.
+  paper). Open: redstone/rod across a chunk border (several powered pistons per tick, so
+  "run the powered pistons last" can clash with the chunk grouping); Lean.
 * **Strict game (THEORY 1.10):** with P, Q, U, D, O the no-drop game never advances, in any box,
   with sticky or plain sideways pistons (Lean: `strict_no_advance`, `PL1/MoveStrict.lean`;
   `strict_no_advance2`, `PL1/MoveStrict2.lean`). Drops need holds under every order (1.13).

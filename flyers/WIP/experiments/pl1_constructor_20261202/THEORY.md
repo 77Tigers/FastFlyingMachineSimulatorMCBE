@@ -393,13 +393,31 @@ its arm blocks `Q - X`. Going around the arm takes at least 3 pulls of `R` by `P
 during one extension of `Q`, and each of those is a retraction that needs its own piston
 unpowered. This is settled in 1.16.
 
-**The loophole (multi-chunk runs).** If a mover `M` in one chunk moves `S` (made angry by a pulse
-in the previous tick) and `S`'s chunk turn starts after `M` finishes it, `S` can extend from its
-token alone, at a new position, and step 3 fails. Under the every-order definition the oracle
-can process `S`'s chunk first in that tick; doing this consistently for all live tokens at once
-is not yet shown. Lean route: a token-free hypothesis (`∀ t, extensions at t ⊆ pw(t)`), steps 2
-and 3 per tick from `pistonPowered`, then the counting with `restPw`, `pulses_le_obsMoves` and a
-rear-min lemma like `chain_stuck`.
+**The loophole (multi-chunk runs), closed for one observer.** If a mover `M` in one chunk
+moves `S` (made angry by a pulse in the previous tick) and `S`'s chunk turn starts after `M`
+finishes it, `S` can extend from its token alone, at a new position, and step 3 fails. But a
+flyer must fly under every oracle, and one oracle makes the run token-free: **in every tick, run
+the (at most one) powered piston last** (its chunk last, it last in its chunk; the oracle of tick
+`t` may depend on `t`, so it can be built along the run). Invariant `I(t)`: after `clearAngry`
+at tick `t`, every angry piston is powered. Step: only the powered piston `S` can gain anger in
+tick `t` (anger is set only in a piston's own state-0 turn, and only if it is powered or
+already angry). If `S` takes its turn and fails, nothing moves it afterwards (it is last), so at
+`t + 1` it is nonmoving, and unpowered because a single observer never pulses at two
+consecutive stages (`PulseTwo.lean`, `tick_pulses_obs`), so its anger is cleared. If `S` skips
+its turn (it was moved earlier in the tick), it was not angry: anger at `t` would need power or
+anger at `t - 1`, and `S` was not powered at `t - 1` (no consecutive pulses), so by `I(t-1)` it
+was not angry. So `I(t+1)`. Under `I`, every extension is powered in its own tick (step 1), and
+steps 2-5 go through. **So 1.15 holds for the every-order definition, with no chunk
+assumption: no PL1 machine powered by a single observer flies under every order.** (Assumes no
+angry piston at the start, true for built machines.)
+
+For several powered pistons per tick (redstone, rod, several observers) "run the powered
+pistons last" can clash with the chunk grouping, so 1.16 needs another argument for multi-chunk
+runs.
+
+Lean route: a token-free hypothesis (`∀ t, extensions at t ⊆ pw(t)`), steps 2 and 3 per tick
+from `pistonPowered`, then the counting with `restPw`, `pulses_le_obsMoves` and a rear-min lemma
+like `chain_stuck`; then the oracle construction above discharges the hypothesis.
 
 ### 1.16 Five blocks never fly at PL1 (paper proof, token-free runs; 1.11 done in one chunk)
 
@@ -429,7 +447,8 @@ exactly the pistons that have `R` as a nonmoving neighbour on a side other than 
    So every block's X stays below `max(initial X, x_R(0) + 5)`: speed 0. ∎
 
 With 1.15 this gives **the six-block lower bound (1.11) for token-free runs**: every PL1 flyer that
-lives in one chunk needs at least 6 blocks. The Lean five-block bound (`pl1_five_blocks`) is
-movement only; this one uses power. The same multi-chunk token loophole as in 1.15 remains.
+lives in one chunk needs at least 6 blocks, and with observer power it holds under every order
+in any chunks (1.15's oracle). The Lean five-block bound (`pl1_five_blocks`) is movement only;
+this one uses power. Open: a redstone block or rod as the source across a chunk border.
 Lean route: the per-tick facts (powered in own tick, never pushed, the window argument for `Q`)
 on top of the `PL1/OneObserver.lean` work.
