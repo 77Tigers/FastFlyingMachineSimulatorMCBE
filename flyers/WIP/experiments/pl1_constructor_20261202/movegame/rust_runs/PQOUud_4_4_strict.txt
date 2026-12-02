@@ -1,0 +1,4 @@
+OPQUdu 4x4x1 strict: 5100480 states, 3038880 edges (1.2s)
+5083392 SCCs; 0 with a nonzero-shift cycle
+no advancing cycle
+time 1.3s

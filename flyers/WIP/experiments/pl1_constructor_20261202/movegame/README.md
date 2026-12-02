@@ -72,3 +72,56 @@ it), which is exactly the real-sim hold trick.
 * Not yet done: power. One observer moving once per period cannot fire 13 piston cycles, so a
   real flyer needs a power layer (more observers, or redstone blocks whose adjacency changes as
   the skeleton moves), which needs more blocks and more moves.
+
+## Why drops matter (proof sketch, not yet in Lean)
+
+Take the strict game with sticky sideways pistons only (`U`, `D` and the Z analogues), so every
+sideways move is a pull. A sticky `+Y` piston at lane `y` moves blocks only from lane `y+2` to
+lane `y+1`, which is `-Y`. A sticky `-Y` piston at lane `y` moves blocks only from `y-2` to
+`y-1`, which is `+Y`. X moves never change lanes, and a piston's facing never changes, so each
+sideways piston moves blocks between two fixed lanes (relative to itself), always the same
+way. In particular:
+
+* `U` can only be moved sideways by a `D` and vice versa. In a periodic flyer each block's
+  net lane change per period is 0, so with one `U` and one `D` neither ever changes lane.
+* So `U`'s lane `y_U` is fixed. Its blocks change only through `D`'s moves `y_D-2 -> y_D-1`.
+  If `y_D = y_U+1` the lane only ever gains blocks; if `y_D = y_U+2` it only ever loses them;
+  otherwise it never changes. Either way its membership changes finitely often. After that it
+  is a lane with fixed membership that holds `U`, a block that is neither a `+X` piston nor a
+  sticky `-X` piston, so `chain_stuck` (the argument of `pl1_outside_closure`) gives a block
+  that never advances again: speed 0. (Blocks may oscillate between the lanes *between* `U`
+  and `D`, for example when `y_D = y_U+3`, but that does not help `U` itself.)
+
+In the 5-block witness, `D` pulls `P` up (1->2), and only the drops (`U` pushes `P` 2->3, `D`
+pushes `P` 2->1) let `P` leave the middle lane again. The general strict statement (plain
+sideways pistons too, several of each facing) is still open. The searches above found nothing
+up to 6 blocks.
+
+## Rust runs (`pl1-movegame`, larger boxes, 3D)
+
+`target/release/pl1-movegame KINDS W H [D] [--strict] [--mindrops] [--starts N]` (source
+`tools/src/bin/pl1-movegame.rs`; build with `cargo build --release --manifest-path
+tools/Cargo.toml --target-dir target --bin pl1-movegame`) is the same exact game in Rust, with
+3D boxes (Z in `[0, D)`), Z pistons `N`/`S` (sticky +Z/-Z) and `n`/`s` (plain), plain `-X` `q`,
+and repeated `O` blocks. It reproduces every Python count above (e.g. `PQOUD 4 4`: 429120
+states, 311808 edges, fewest drops 4 in 13 moves; strict: none) and handles ~55M states in about
+20 s. Outputs: `rust_runs/`. `--mindrops` tries at most `--starts` start states per component
+(enough for every run here: each advancing component has <= 3).
+
+| blocks | box (W x H x D) | variant | advancing cycle? |
+| --- | --- | --- | --- |
+| `PQOUD` | 4 x 4 x 2 | relaxed | yes, 13 moves / 4 drops (8 components: the 2D witness in either layer, nothing new in 3D) |
+| `PQONS` | 4 x 1 x 4 | relaxed | yes, 13 moves / 4 drops (the witness turned into the X-Z plane) |
+| `PQOUDO` (two power blocks) | 5 x 4, 4 x 5, 5 x 5, 4 x 3 x 2 | relaxed | no |
+| `PQOUDOO` (three power blocks) | 4 x 4, 5 x 4 (55.5M states) | relaxed | no |
+| `PQOUDOu`, `PQOUDOd`, `PQOUUDO`, `PQODDUO`, `PPQOUDO`, `PQQOUDO` | 4 x 4 | relaxed | no |
+| `PQOUDu`, `PQOUDd`, `PQOUud`, `PPQOUD`, `PQQOUD` | 4 x 4, 5 x 4 | strict | no |
+| `PQOUD` | 4 x 4 x 2 | strict | no |
+| `PQONS` | 4 x 2 x 3, 4 x 3 x 3 | strict | no |
+
+Reading: the only movement skeleton found with a power block is the 5-block one, and it
+carries exactly one non-piston block. **No box tried lets a second non-piston block ride
+along**, even with a sixth or seventh piston (4 x 4) or more room (5 x 5, 4 x 3 x 2). A powered
+flyer needs more than one power block (one observer pulsing once per period cannot fire 13
+cycles), so the power layer needs larger skeletons than these boxes, or more pistons in a
+bigger box. Strict (no-drop) machines stay negative in every box, including 3D and Z pistons.
