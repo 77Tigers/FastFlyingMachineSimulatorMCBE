@@ -243,7 +243,7 @@ block; then `chain_stuck` finishes as above.
   `5 * PL * (N - K) / N`: one extension needs one pulse (`restPw`), pulses sit on non-pistons,
   and an observer never pulses at two consecutive stages (`stateAt_pulses_two`).
 
-### 1.14 Observer-powered PL1 machines: at most 1 bps (paper; Lean has 1.5)
+### 1.14 Observer-powered PL1 machines: at most 1 bps (**Lean: `pl1_obs_one`**, `formal/Formal/SpeedObsPL1.lean`)
 
 **Claim.** A PL1 machine with `K` pistons, `O` observers, `G` other non-pistons
 (`N = K + O + G`), no rod, no redstone block and no solid block, goes at most
@@ -281,8 +281,8 @@ The intuition: every block needs one forward move per cell, each costing a cycle
 costing a pulse; only observer moves make pulses, so the pulses for the `K` piston moves must
 come from extra observer shuttles, each again a cycle. Fan-out through solids (one pulse, up to
 5 pistons) or permanent sources break the second bullet; they are where a fast PL1 flyer would
-have to get its power. Lean: open (needs the exact X-sum ledger split by kind and the
-per-cycle move pairing; `SpeedObs.lean` has the weaker 1.5).
+have to get its power. Lean: `pl1_obs_one` (via the per-move route below; `G` is folded into
+the non-observers, which only weakens nothing since `2N - O >= N + K`).
 
 **Lean route for 1.14 (per move, no cycle pairing needed).** Let `Ψ = 2 Φ_K + 2 Φ_G + Φ_O`
 (X sums by kind) and give each move `m` the cost `c(m) = ΔΨ(m) + [m moves an observer]`:

@@ -92,7 +92,7 @@ Goal: find the obstruction if one exists, or learn exactly what a flyer must con
   two-sided Lean statement.
 - [x] 2.6 Drops necessary, sticky-only sideways case (the lane argument), on `Step1`.
   Done in the move game for the five blocks: `strict_no_advance` (`PL1/MoveStrict.lean`).
-- [ ] 2.7 Whatever survives from 1.6-1.13 (impossibility, six-block bound, speed bound).
+- [x] 2.7 Whatever survives from 1.6-1.13 (impossibility, six-block bound, speed bound).
 - [p] 2.8 Commuting-turns theorem: if all piston turns in each tick commute, the run does not
   depend on the order. Needed to verify any flyer "under every order".
 - [x] 2.9 Check what `Verify.lean` (or the PL2/PL12 verification files) already offer for
@@ -143,7 +143,7 @@ Target: a self-powered PL1 flyer in the real sim, first for one order, then for 
   redstone blocks (a powered piston cannot retract, so every cycle near a source needs the source
   to move away or be moving). Paper first.
 
-- [ ] 2.12 Lean version of THEORY 1.14 (observer-powered PL1 <= 1 bps): X-sum ledger split by
+- [x] 2.12 Lean version of THEORY 1.14 (**done: `pl1_obs_one`, `SpeedObsPL1.lean`**) (observer-powered PL1 <= 1 bps): X-sum ledger split by
   kind (pistons / observers / others, forward minus backward moves), one forward move per cycle,
   pulses <= observer moves, cycles >= 2N - O per cell.
   Pieces in Lean: extensions(t+1) <= pulses(t) + tokens (`restPw`, `run_ext_le_pulses`);
@@ -178,3 +178,4 @@ One line per finished item: date, time, item, evidence.
 - 2026-12-02 02:54 2.10 done (`KindPreserve.lean`), 2.9 answered (Verify.lean = permutation check). New: `PulseTwo.lean` + `SpeedObs.lean`: observer-powered machines <= 5*PL*(N-K)/N bps; with the forward bound PL1 <= 1.5 bps (< 5/3), PL2 <= 2.7, PL3 <= 3.65. Bank check: no observer-powered flyer in flyers/bank (all 118 use slime/stone/etc. or sources), no bound violated. Full build clean (6487 jobs), commit ba7ebc1.
 - 2026-12-02 03:06 2.8 partial (`Diamond.lean`), 2.11 fan-out part done (`SpeedFan.lean`: no rods/redstone at PL1 <= 1.9 bps). Paper: THEORY 1.10 (strict 5-block game never advances), 1.14 (observer-powered PL1 <= 1 bps, with a per-move cost ledger as the Lean route; item 2.12). Commits 05a34e0, cad54c5, 7e74c57. Running: MoveStrict.lean (2.6), XLedger.lean (2.12 step 1).
 - 2026-12-02 03:08 2.6 done: `strict_no_advance` (`PL1/MoveStrict.lean`, any box, standard axioms, full build 6493 jobs). `ExtRate.lean` (`stateAt_ext_rate`: <= K*T/4 + K extensions), commit 9d30f88.
+- 2026-12-02 03:18 2.12 done: `pl1_obs_one` (observer-powered PL1 machines <= 1 bps) with `XLedger.lean` (exact signed X ledger by kind), `DirChain.lean`, `ExtRate.lean`, `ObsCost.lean` (`tick_cost`, `pulses_le_obsMoves`), `Obs1Count.lean`, `SpeedObs1.lean`. Full build 6507 jobs, standard axioms, commit 5ed96da.
