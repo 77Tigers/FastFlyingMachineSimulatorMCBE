@@ -67,3 +67,4 @@ import Formal.PL1.MoveStrict2
 import Formal.SpeedObsPL
 import Formal.SpeedObsPL2
 import Formal.DiamondInv
+import Formal.PL1.OneObserver
