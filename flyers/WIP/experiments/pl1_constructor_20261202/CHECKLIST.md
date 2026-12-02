@@ -181,7 +181,9 @@ Target: a self-powered PL1 flyer in the real sim, first for one order, then for 
   puller's power, so its X never exceeds the start max.
 - [p] 1.21 (paper + Lean `pl1_leapfrog`; 1.22: pushes never let an emitter overtake) **Two
   sources**: what geometry lets two sources leapfrog with P, Q, U, D? 6-block case open.
-- [ ] 2.18 **Lean: `pl1_one_emitter` in one chunk** (`PL1/OneEmitterChunk.lean`, subagent running).
+- [x] 2.18 (**done: `PL1/OneEmitterChunk.lean`**, 829ffec: `pl1_one_emitter'` under AngryPw, `_1ch` forms; key step `turn_ebnd_of_fire` needs only token-free firing) **Lean: `pl1_one_emitter` in one chunk**.
+- [ ] 2.20 **Lean 1.22** (`PL1/Overtake.lean`, subagent running).
+- [ ] 2.21 **Lean 1.17a core**: a tick whose chunk order puts every dangerous piston no later than its finisher is token-free (`PL1/TokenOrder.lean`, subagent running). With 2.18 this reduces "one emitter never flies under every order" to the existence of such an order every tick.
 - [x] 2.19 (**done: `pl1_leapfrog`, `tick_leapfrog`, `PL1/LeapFrog.lean`**, commit e2e41ca) **Lean THEORY 1.21 leapfrog**.
 - [x] 2.8 (partial) `Diamond.lean`: `foldlM_perm_of_diamond`, `chunkTurn_eq_of_diamond`,
   `tick_eq_of_turnsOK`. One-step check: `DiamondInv.lean` (`diamondOK_of_inv`,
