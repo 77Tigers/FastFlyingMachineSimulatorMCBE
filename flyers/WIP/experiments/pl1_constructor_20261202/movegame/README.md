@@ -112,7 +112,7 @@ states, 311808 edges, fewest drops 4 in 13 moves; strict: none) and handles ~55M
 | --- | --- | --- | --- |
 | `PQOUD` | 4 x 4 x 2 | relaxed | yes, 13 moves / 4 drops (8 components: the 2D witness in either layer, nothing new in 3D) |
 | `PQONS` | 4 x 1 x 4 | relaxed | yes, 13 moves / 4 drops (the witness turned into the X-Z plane) |
-| `PQOUDO` (two power blocks) | 5 x 4, 4 x 5, 5 x 5, 4 x 3 x 2 | relaxed | no |
+| `PQOUDO` (two power blocks) | 5 x 4, 4 x 5, 5 x 5, 6 x 4 (34.5M states, 9 s), 4 x 3 x 2 | relaxed | no |
 | `PQOUDOO` (three power blocks) | 4 x 4, 5 x 4 (55.5M states) | relaxed | no |
 | `PQOUDOu`, `PQOUDOd`, `PQOUUDO`, `PQODDUO`, `PPQOUDO`, `PQQOUDO` | 4 x 4 | relaxed | no |
 | `PQOUDu`, `PQOUDd`, `PQOUud`, `PPQOUD`, `PQQOUD` | 4 x 4, 5 x 4 | strict | no |
@@ -125,3 +125,15 @@ along**, even with a sixth or seventh piston (4 x 4) or more room (5 x 5, 4 x 3 
 flyer needs more than one power block (one observer pulsing once per period cannot fire 13
 cycles), so the power layer needs larger skeletons than these boxes, or more pistons in a
 bigger box. Strict (no-drop) machines stay negative in every box, including 3D and Z pistons.
+
+## Power: what the counts allow (2026-12-02)
+
+An extension needs a powered stage, but a retraction needs none: it happens when power is
+gone. With observers as the only power and no fan-out, extensions <= pulses
+(`card_powered_le_pulses`) and pulses <= observer moves (`turn_new_pulse`). A sticky piston
+that pushes an observer and pulls it back uses one pulse and makes two. So the counts do not
+forbid a self-powered PL1 flyer. It needs observer shuttles (or fan-out through a solid block),
+and those observers must also be carried. Since no small box carries a second power block with
+one `P`, `Q`, `U`, `D`, the next design step is a larger skeleton: two skeletons that serve each
+other, or a skeleton with shuttle units. Check it here first, then in the real sim with
+`../skeleton/drive.py`-style injected power before closing the loop.
