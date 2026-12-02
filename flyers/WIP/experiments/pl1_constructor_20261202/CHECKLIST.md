@@ -115,7 +115,7 @@ Target: a self-powered PL1 flyer in the real sim, first for one order, then for 
 - [p] 3.3 (firing constraints from THEORY 1.15 in CONSTRUCTION.md: W must fire P at stage 32, O must fire SW for each W push) **Skeleton + one shuttle unit** placed so the shuttle's two targets are skeleton
   pistons. Check in the power game, then in the real sim with the remaining pulses injected.
   Measure: injected pulses per period (now 17).
-- [ ] 3.4 **Smooth-stone fan-out**: an observer facing a carried stone that touches 2-4 skeleton
+- [ ] 3.4 (THEORY 1.20: fan-out cannot rescue a single emitter; useful only next to a second emitter) **Smooth-stone fan-out**: an observer facing a carried stone that touches 2-4 skeleton
   pistons. Same measurement.
 - [p] 3.5 **Redstone-block skeleton**: replace O by a redstone block and list, for each step,
   which pistons it powers. Redesign the move order so adjacency changes give the needed

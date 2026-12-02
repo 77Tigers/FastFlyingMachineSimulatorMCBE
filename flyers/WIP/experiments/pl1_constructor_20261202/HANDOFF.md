@@ -100,3 +100,13 @@ construction). The items below are its short version.
    * Once a flyer exists, verify it under every order (`Diamond.lean`, then `Verify.lean`).
 4. **If a power obstruction shows up**, turn it into the impossibility theorem. It must use
    power or timing; movement alone is not enough.
+5. **Power obstructions found (2026-12-02, second half).** One power-emitting block (observer,
+   rod or redstone block) never suffices, with any pistons and any solids (Lean
+   `pl1_one_emitter`, calm tick starts; THEORY 1.20). With several emitters the leading one
+   advances only by a push that another emitter fired (THEORY 1.21; Lean in progress as
+   `PL1/LeapFrog.lean`). So any construction is built around a leapfrogging emitter pair: write
+   down, per period, which emitter is pushed by which piston fired by which other emitter
+   before anything else. Open theory: (a) every order across chunks (THEORY 1.17a: under a
+   fixed chunk order a token needs a chunk-border crossing); (b) whether two emitters can
+   leapfrog at all while carrying `P`, `Q`, `U`, `D` (the six-block case is a movement question:
+   `pl1-movegame` finds no 6-block skeleton in small boxes).
