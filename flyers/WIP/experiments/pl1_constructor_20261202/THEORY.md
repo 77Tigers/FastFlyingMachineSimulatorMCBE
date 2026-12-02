@@ -281,8 +281,9 @@ The intuition: every block needs one forward move per cell, each costing a cycle
 costing a pulse; only observer moves make pulses, so the pulses for the `K` piston moves must
 come from extra observer shuttles, each again a cycle. Fan-out through solids (one pulse, up to
 5 pistons) or permanent sources break the second bullet; they are where a fast PL1 flyer would
-have to get its power. Lean: `pl1_obs_one` (via the per-move route below; `G` is folded into
-the non-observers, which only weakens nothing since `2N - O >= N + K`).
+have to get its power. Lean: `pl1_obs_one` (via the per-move route below; the other blocks `G`
+are counted with the non-observers, and the proof uses `ψ >= (N + K) minX`, since
+`2N - O >= N + K`).
 
 **Lean route for 1.14 (per move, no cycle pairing needed).** Let `Ψ = 2 Φ_K + 2 Φ_G + Φ_O`
 (X sums by kind) and give each move `m` the cost `c(m) = ΔΨ(m) + [m moves an observer]`:

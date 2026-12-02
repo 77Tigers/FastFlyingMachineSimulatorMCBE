@@ -60,11 +60,12 @@ construction). The items below are its short version.
    pulse into 2. Check it in the real sim with `skeleton/drive.py`-style injection first, then
    replace the injections one by one with carried observers.
 3. **Lean:**
-   * `tick_pulses_le` already bounds the pulses after a tick by the unfinished moves at its
-     start plus the push limit per piston turn. Next, count moves instead of turns and sum
-     over a run.
-   * Formalise "drops are necessary" (strict game: sticky-only sideways case first).
-   * Once a flyer exists, verify it under every order: a serial/commuting-turns theorem, then
-     `Verify.lean`.
+   * Done this session: pulses per run (`PowerTick`, `PulseTwo`), kind preservation, the exact
+     X ledger by kind (`XLedger`), the strict 5-block game (`MoveStrict`), the diamond lemma
+     (`Diamond`), speed bounds (`SpeedObs`, `SpeedFan`, `SpeedObsPL1`: observer-only PL1 <= 1).
+   * Next: drops necessary in the general strict game (THEORY 1.10: needs a lane with fixed
+     members holding a non-P/Q block); the six-block bound (1.11, needs pulse geometry); an
+     efficient all-orders check (pairwise commutation instead of `DiamondOK`'s recursion).
+   * Once a flyer exists, verify it under every order (`Diamond.lean`, then `Verify.lean`).
 4. **If a power obstruction shows up**, turn it into the impossibility theorem. It must use
    power or timing; movement alone is not enough.
