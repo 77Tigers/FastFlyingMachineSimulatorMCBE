@@ -42,15 +42,18 @@ parallel work.
   extension, so retractions pulling non-observers number at most `K + 1` over the whole run and
   the rear non-observer never advances. The multi-chunk token loophole is closed for one
   observer by the oracle that runs the powered piston last in every tick, so **no machine powered
-  by a single observer flies under every order** (any chunks). Lean formalization in progress
-  (`PL1/OneObserver.lean`).
+  by a single observer flies under every order** (any chunks). **Now in Lean:**
+  `pl1_one_obs_no_flight` (`PL1/OneObserver.lean`, `PL1/TokenOracle.lean`): a Wf observer-powered
+  PL1 state with at most one observer and no stray anger has an oracle (powered piston last)
+  along which it advances at most a constant.
 * **Five blocks never fly (THEORY 1.16, paper, token-free runs):** with a redstone block or rod
   `R` as the source, `R` is never pushed and moves `+X` only by `Q`'s pulls; each such pull needs
   two `-X` pulls by `P` inside `Q`'s extension window, so `R` never gets more than 2 cells ahead,
   and every block stays near `R`. With 1.15: **no 5-block PL1 flyer in one chunk** (1.11 on
   paper). The proof works for any machine with one redstone block or rod and a single
-  `-X` piston (any number of `+X` and sideways pistons). So a PL1 flyer needs two observers, or
-  a permanent source with two `-X` pistons, or several sources. Open: redstone/rod across a chunk border (several powered pistons per tick, so
+  `-X` piston (any number of `+X` and sideways pistons), and with two `-X` pistons too (each
+  backward move of `R` lies in at most one window per `-X` piston). Table of excluded power
+  supplies: THEORY 1.18. Lean for 1.16: `PL1/OneSource.lean` (in progress). Open: redstone/rod across a chunk border (several powered pistons per tick, so
   "run the powered pistons last" can clash with the chunk grouping); Lean.
 * **Strict game (THEORY 1.10):** with P, Q, U, D, O the no-drop game never advances, in any box,
   with sticky or plain sideways pistons (Lean: `strict_no_advance`, `PL1/MoveStrict.lean`;
