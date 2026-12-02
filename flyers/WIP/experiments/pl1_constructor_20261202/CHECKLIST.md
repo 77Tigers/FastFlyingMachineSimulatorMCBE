@@ -165,7 +165,7 @@ Target: a self-powered PL1 flyer in the real sim, first for one order, then for 
   order.
 - [x] 2.15 (**done: `pl1_one_source`, `PL1/OneSource.lean`**, any number of pistons, calm tick starts) **Lean THEORY 1.16** (one redstone block or rod, one -X piston, token-free): the
   source is never pushed, the window argument for Q, everything stays near the source.
-- [p] 1.17 (notes in THEORY 1.15 end: what an oracle must avoid; open) **1.16 across chunk borders** (paper): several powered pistons per tick; find an
+- [p] 1.17 (notes in THEORY 1.15 end; 1.17a: tokens need a dangerous piston whose chunk runs after its finisher's, which under a fixed chunk order needs a -X/-Z push of an angry piston across a border; 1.17b: one observer + solids, powered ticks are isolated; open: an order that works every tick; now the step that matters, since one-chunk forms are not a real case for flyers) **1.16 across chunk borders** (paper): several powered pistons per tick; find an
   oracle (or another argument) that keeps the run token-free, or bound token firings.
 - [p] 1.18 (THEORY 1.18 table; 1.19 one permanent source out with any pistons; 1.20 one emitter plus solids out (token-free); 1.21 sources must push each other; open: two sources, multi-chunk) **Minimum power supply** (paper): what power does a PL1 flyer need? One observer is
   out (1.15), one redstone/rod with one -X piston is out (1.16). Two observers that fire each
