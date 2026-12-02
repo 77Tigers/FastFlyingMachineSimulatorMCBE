@@ -64,7 +64,8 @@ Goal: find the obstruction if one exists, or learn exactly what a flyer must con
 - [p] 1.9 If 1.6-1.8 are all negative: formulate the impossibility theorem ("power per period <
   power needed per period") and go to part 2 to prove it. If any is positive: that design is
   the construction target in part 3.
-- [p] 1.10 **Drops theorem, general strict case** (5-block case in Lean, THEORY 1.10; general open): plain sideways pistons, several of each facing,
+- [p] 1.10 **Drops theorem, general strict case** (5-block case in Lean, THEORY 1.10, sticky and plain sideways
+  pistons: `strict_no_advance`, `strict_no_advance2`; general open): several of each facing,
   Z pistons (extends the sticky-only lane argument in `movegame/README.md`).
 - [ ] 1.11 **Six-block lower bound**: rule out every 5-block real-sim PL1 flyer (P, Q, two
   opposite sideways pistons, one power source). Cases: power = observer (one pulse per own move;
@@ -179,3 +180,4 @@ One line per finished item: date, time, item, evidence.
 - 2026-12-02 03:06 2.8 partial (`Diamond.lean`), 2.11 fan-out part done (`SpeedFan.lean`: no rods/redstone at PL1 <= 1.9 bps). Paper: THEORY 1.10 (strict 5-block game never advances), 1.14 (observer-powered PL1 <= 1 bps, with a per-move cost ledger as the Lean route; item 2.12). Commits 05a34e0, cad54c5, 7e74c57. Running: MoveStrict.lean (2.6), XLedger.lean (2.12 step 1).
 - 2026-12-02 03:08 2.6 done: `strict_no_advance` (`PL1/MoveStrict.lean`, any box, standard axioms, full build 6493 jobs). `ExtRate.lean` (`stateAt_ext_rate`: <= K*T/4 + K extensions), commit 9d30f88.
 - 2026-12-02 03:18 2.12 done: `pl1_obs_one` (observer-powered PL1 machines <= 1 bps) with `XLedger.lean` (exact signed X ledger by kind), `DirChain.lean`, `ExtRate.lean`, `ObsCost.lean` (`tick_cost`, `pulses_le_obsMoves`), `Obs1Count.lean`, `SpeedObs1.lean`. Full build 6507 jobs, standard axioms, commit 5ed96da.
+* 03:28 1.10: plain sideways variants in Lean (`strict_no_advance2`). Speed: observer-powered PL2 <= 2.61, PL3 <= 3.6 (`SpeedObsPL2.lean`, `tick_cost_pl`).

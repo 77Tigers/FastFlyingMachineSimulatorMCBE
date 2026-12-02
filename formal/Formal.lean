@@ -63,5 +63,6 @@ import Formal.Obs1Count
 import Formal.SpeedObs1
 import Formal.SpeedObsPL1
 import Formal.ObsCostPL
+import Formal.PL1.MoveStrict2
 import Formal.SpeedObsPL
 import Formal.SpeedObsPL2

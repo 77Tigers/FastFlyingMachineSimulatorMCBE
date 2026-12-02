@@ -220,6 +220,14 @@ the target moves, one cell, into an empty cell.
 applies verbatim: `U` needs `P` just before it or `Q` just after it, `P` needs `Q` just after
 it, so `P Q` are consecutive and `U` has neither neighbour.)
 
+**Plain sideways pistons (five blocks).** The same holds with `u`/`d` (plain) in place of
+`U`/`D`: if the two sideways pistons move targets the same Y way (sticky `U` + plain `d`: all
+-Y; plain `u` + sticky `D`: all +Y), no Y move can happen at all (y monotone, equal ends), so
+every lane keeps its members; if they move targets opposite ways (both plain), it is the mirror
+image of the sticky proof. Then steps 4-6 apply. **Lean: `strict_no_advance2 stU stD`
+(`PL1/MoveStrict2.lean`), all four sticky/plain choices for the sideways pistons in one proof:
+`U` is Y-moved only by `D`, always the way `stD` sets, so rows are monotone with equal ends.**
+
 So with these five kinds, drops (sticky pushes that leave the block) are necessary, and 1.13
 says that under every order each unheld drop can be undone. The general strict case (plain
 sideways pistons `u`/`d`, several pistons of each facing, Z pistons) is still open: with a
