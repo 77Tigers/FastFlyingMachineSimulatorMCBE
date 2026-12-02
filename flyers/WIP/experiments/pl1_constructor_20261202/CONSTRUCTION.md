@@ -153,7 +153,7 @@ speed is then far below 1 bps; speed is not the issue, the geometry of where pul
   other source. A pushed source lands at most 3 cells (direct power) or 4 cells (through a
   solid) ahead of the source that fired the pusher.
 
-## Lead: a leapfrog power loop (2026-12-02, paper, not simulated)
+## Lead: a leapfrog power loop (2026-12-02, paper + real-sim gadget `leaploop`)
 
 THEORY 1.22 says a two-emitter flyer pushes the leader `L` (fired by the follower `F`) and pulls
 `F` (by a `-X` piston that `L` powered). Without a solid the four blocks `P`, `Q`, `L`, `F`
@@ -171,7 +171,10 @@ one solid `T` it closes. In the plane `z = 0` (X right, Y up):
 Cycle: `Q` retracts and pulls `F` from (-1,1) to (0,1); `F` pulses into `P`; `P` pushes `L` to
 (2,0); `L` pulses into `T`, which powers `Q`; `Q` extends and pushes `F` back to (-1,1); `Q`'s
 power ends after one stage, so it retracts and pulls `F` again. As written it stalls after one
-push of `L` (the second firing of `P` finds (1,0) empty). To fly, `P`, `Q`, `T` and `F` must also
+push of `L` (the second firing of `P` finds (1,0) empty). **Real sim (gadget `leaploop`, 20/20
+seeds x phases, one action sequence, 14 ticks):** `P` extends at tick 0 pushing `L`, `Q` extends
+at 2 pushing `F`, `P` retracts at 2, `Q` retracts at 4 pulling `F`, `P` fires again at 6 with
+nothing in front, retracts at 8, then nothing: exactly the predicted loop and stall. To fly, `P`, `Q`, `T` and `F` must also
 move `+1` per cycle, which is the skeleton problem again (3.3). The loop is a starting point for
 hand design: every extension in it is fired by a pulse that lands on a non-front side, as the
 Lean rules (`pl1_leapfrog`, `pistonPowered`) require.

@@ -135,7 +135,17 @@ def clock(f):
     f.set((0, 0, 1), Block.observer(NZ, powered=True))  # WB: home faces SA; initial pulse
 
 
-GADGETS = dict(inhibit=inhibit, inhibit_blocked=inhibit_blocked, inhibit_blocked_held=inhibit_blocked_held, fanout=fanout, clock=clock,
+def leaploop(f):
+    # CONSTRUCTION.md "leapfrog power loop": F fires P, P pushes L, L hard-powers T, T powers Q
+    # from behind, Q pushes F back and pulls it again (THEORY 1.22). Expected to stall after one L push.
+    f.set((0, 0, 0), Block.piston(PX))                # P
+    f.set((1, 0, 0), Block.observer(PY))              # L: from (2,0,0) it faces T
+    f.set((2, 1, 0), STONE)                           # T
+    f.set((1, 1, 0), Block.piston(NX, sticky=True))   # Q
+    f.set((0, 1, 0), Block.observer(NY, powered=True))  # F: faces P, initial pulse
+
+
+GADGETS = dict(inhibit=inhibit, inhibit_blocked=inhibit_blocked, inhibit_blocked_held=inhibit_blocked_held, fanout=fanout, clock=clock, leaploop=leaploop,
                install_sticky_held=install_sticky_held, install_sticky_race=install_sticky_race, fetch_piston=fetch_piston, pull_pulse=pull_pulse, relay=relay, install_fire=install_fire, install_fire_late=install_fire_late,
                fetch=fetch, drop_glazed=drop_glazed, drop_stone=drop_stone)
 SEEDS = [0, 1, 2, 5, 42]

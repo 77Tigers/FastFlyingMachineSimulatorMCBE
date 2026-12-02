@@ -67,6 +67,7 @@ the run to the named gadgets and also records failed extensions (`extend failed`
 | `inhibit_blocked_held` | as above, with S powered by a redstone block | identical; S retries (fails) every tick while powered |
 | `fanout` | observer pulse hard-powers a stone; 4 pistons (+-Y, +-Z) have their backs to it | identical; all 4 extend at tick 0, retract at 2 |
 | `clock` | two sticky shuttles: SA shuttles observer WA along X, and WA's pulse at home fires SB; SB shuttles WB, and WB's pulse at home fires SA from the side; started by one pending pulse | identical over 200 ticks: SA extends at 0, 8, 16, ..., 192; SB at 4, 12, ..., 196; **period 8, runs forever** (25 cycles each, no failures) |
+| `leaploop` | THEORY 1.22 power loop: `F` fires `P`, `P` pushes observer `L` to face stone `T`, `T` powers sticky `Q` from behind, `Q` pushes `F` and pulls it back (CONSTRUCTION.md) | 20/20 identical: `P` ext 0, `Q` ext 2, `Q` ret 4 (pulls `F`), `P` ext 6 with nothing in front: the loop runs once and stalls, as predicted (the skeleton must move `P`, `Q`, `T`, `F`) |
 
 With these, PL1 in this simulator has wires (relay), fan-out, AND-NOT (inhibit), OR (two
 observers facing one piston) and a clock built from one starting pulse. That is the logic a
