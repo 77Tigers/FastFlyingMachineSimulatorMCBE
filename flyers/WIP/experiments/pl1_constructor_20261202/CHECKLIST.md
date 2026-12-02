@@ -138,7 +138,7 @@ Target: a self-powered PL1 flyer in the real sim, first for one order, then for 
   `speed_bound_pow_NK`). Follow-ups done: `PulseTwo.lean` (`stateAt_pulses_two`: an observer
   never pulses at two consecutive stages) and `SpeedObs.lean` (`pl1_obs_bound2`: observer-powered
   PL1 machines <= 1.5 bps; PL2 <= 2.7, PL3 <= 3.65).
-- [ ] 2.11 Speed bound with solid fan-out (<= 5 pistons per pulse through a solid) and with
+- [p] 2.11 Speed bound with solid fan-out (<= 5 pistons per pulse through a solid) and with
   redstone blocks (a powered piston cannot retract, so every cycle near a source needs the source
   to move away or be moving). Paper first.
 
@@ -168,3 +168,4 @@ One line per finished item: date, time, item, evidence.
 - 2026-12-02 02:39 3.1 ledger (demand 17 pulses at 13 (stage, cell) pairs, supply 1); 3.6/3.7 dropped (k copies supply k, demand 17k); 3.5 redstone in place of O deadlocks Q; 3.8 estimate >= ~13 blocks (5 + 2 clocks), realistically 20-30; 3.9/3.10 dropped with reasons; 3.11 sketched. All in CONSTRUCTION.md.
 - 2026-12-02 02:42 1.12 done in Lean: `speed_bound_pow` (`SpeedPower.lean`): observer-only machines with <= W pending pulses per stage have speed <= 10*PL*W/N bps (PL1, one observer: 10/N). Hypotheses are on all reachable states; added 2.10 to discharge them.
 - 2026-12-02 02:54 2.10 done (`KindPreserve.lean`), 2.9 answered (Verify.lean = permutation check). New: `PulseTwo.lean` + `SpeedObs.lean`: observer-powered machines <= 5*PL*(N-K)/N bps; with the forward bound PL1 <= 1.5 bps (< 5/3), PL2 <= 2.7, PL3 <= 3.65. Bank check: no observer-powered flyer in flyers/bank (all 118 use slime/stone/etc. or sources), no bound violated. Full build clean (6487 jobs), commit ba7ebc1.
+- 2026-12-02 03:06 2.8 partial (`Diamond.lean`), 2.11 fan-out part done (`SpeedFan.lean`: no rods/redstone at PL1 <= 1.9 bps). Paper: THEORY 1.10 (strict 5-block game never advances), 1.14 (observer-powered PL1 <= 1 bps, with a per-move cost ledger as the Lean route; item 2.12). Commits 05a34e0, cad54c5, 7e74c57. Running: MoveStrict.lean (2.6), XLedger.lean (2.12 step 1).

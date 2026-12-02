@@ -54,3 +54,5 @@ import Formal.Flyers.PL3
 import Formal.Replay
 import Formal.Diamond
 import Formal.SpeedFan
+import Formal.PL1.MoveStrict
+import Formal.ExtRate

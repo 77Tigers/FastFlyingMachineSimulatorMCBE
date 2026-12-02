@@ -299,3 +299,9 @@ obsMoves(t) (`PulseTwo.lean`) and extensions(t+1) <= pulses(t) + tokens (`restPw
 `Ψ(T) - Ψ(0) <= Σ extensions + const`, then extensions per tick <= K/4 (rest) and <= (N-K)/2
 (pairs), and `Ψ >= (2N - O) minX`. New Lean needed: the per-turn ledger of `Ψ` (exact for
 observers, i.e. a lower bound on their backward moves too) and `obsMoves`.
+
+**Other push limits.** The same weights give, at push limit `PL` (a move carries up to `PL`
+blocks, so a cycle's cost is at most `2 PL`): `ΔΨ <= (2 PL - 1) C`, hence
+`v <= 10 (2PL - 1) min(K/4, O/2) / (N + K)`: 1 bps at PL1 but 3 at PL2, worse than the Lean
+2.7 of `pl2_obs_bound2`. The argument is sharp only at PL1, where every move carries exactly one
+block and the X ledger is exact.
