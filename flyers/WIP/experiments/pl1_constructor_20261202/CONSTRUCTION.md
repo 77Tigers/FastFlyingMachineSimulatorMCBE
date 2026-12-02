@@ -130,3 +130,11 @@ speed is then far below 1 bps; speed is not the issue, the geometry of where pul
   pulses (push and pull back): with `O`'s one pulse spent on `SW`, the supply is 2 against a
   demand of 17 (with the current skeleton schedule, where `O` moves once per period). One unit
   cannot close the skeleton's ledger; cross-firing pairs (clocks) are needed.
+* **Lead: clock pairs as the power supply.** The `clock` gadget (period 8) makes one spare pulse
+  per firing, two per 8 ticks, always at the same two cells relative to the clock (the
+  observers' out positions). The skeleton needs 17 pulses per 44 ticks (about 3.1 per 8 ticks)
+  at 13 different (stage, cell) pairs, and the clock must itself travel +1 per period (its 4
+  blocks need forward moves, i.e. more cycles and pulses). So at least two clock pairs, and the
+  skeleton's pistons must come to the clocks' spare cells at the right stages (or relays carry
+  the pulses there). Next: list, for each of the 13 skeleton demands, which clock spare cell
+  could serve it without being in front of the target piston.
