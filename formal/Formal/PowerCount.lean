@@ -12,6 +12,7 @@ moves" for observer-powered machines without solid blocks (see
 -/
 import Formal.NoPower
 import Formal.Lemmas.Turn
+import Formal.Lemmas.TickPrelude
 
 namespace FF
 
@@ -221,5 +222,22 @@ theorem turn_new_pulses_card {c : Config} {cx cx' : Ctx} {pos : Pos} (hW : Wf cx
     · exact absurd h1 hq.2
     · exact List.mem_toFinset.mpr h1
   exact (Finset.card_le_card hsub).trans (List.toFinset_card_le _)
+
+
+/-- The power stage consumes every pulse: after it (and angry clearing) no observer has one. -/
+theorem tickStart_no_pulse (s : St) (q : Pos) : (tickStart s).pulseAt q = false := by
+  rw [pulseAt_eq, tickStart_get]
+  cases hg : s.get q with
+  | none => rfl
+  | some b =>
+    cases b with
+    | observer d p m => cases p <;> cases m <;> rfl
+    | plain k m => cases k <;> rfl
+    | rod d m => rfl
+    | piston d st an k m =>
+      cases m
+      · simp only [Option.map, Function.comp, unpulse, calmAt]
+        split_ifs <;> rfl
+      · rfl
 
 end FF
