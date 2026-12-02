@@ -53,3 +53,22 @@ The counting rules that a power layer must satisfy, read off `SIMULATION.md`:
 So a self-powered design needs observers that are moved often (shuttles), and those observers
 must also get their +1 per period from the X movers. The next step is to search the relaxed
 move game with extra observers and these counts as a filter.
+
+## Logic and clock gadgets (2026-12-02)
+
+Same method (`build.py`, 5 seeds x 4 phases at PL1). `check.py TICKS [NAMES...]` now limits
+the run to the named gadgets and also records failed extensions (`extend failed`).
+`check_out.txt` holds 12 ticks of every gadget; `check_clock_200.txt` holds 200 ticks of `clock`.
+
+| gadget | what it shows | result (20 runs) |
+| --- | --- | --- |
+| `inhibit` | S pushes observer W one cell; W, now facing OUT's back, fires OUT | identical; S extends at 0, OUT at 2 |
+| `inhibit_blocked` | a stone in W's destination: S's push would move 2 blocks | identical; S fails once at tick 0 (push limit exceeded, S becomes angry), never retries (the pulse is gone, so `angry` is cleared), no output. **AND-NOT gate works.** |
+| `inhibit_blocked_held` | as above, with S powered by a redstone block | identical; S retries (fails) every tick while powered |
+| `fanout` | observer pulse hard-powers a stone; 4 pistons (+-Y, +-Z) have their backs to it | identical; all 4 extend at tick 0, retract at 2 |
+| `clock` | two sticky shuttles: SA shuttles observer WA along X, and WA's pulse at home fires SB; SB shuttles WB, and WB's pulse at home fires SA from the side; started by one pending pulse | identical over 200 ticks: SA extends at 0, 8, 16, ..., 192; SB at 4, 12, ..., 196; **period 8, runs forever** (25 cycles each, no failures) |
+
+With these, PL1 in this simulator has wires (relay), fan-out, AND-NOT (inhibit), OR (two
+observers facing one piston) and a clock built from one starting pulse. That is the logic a
+finite controller needs. Each shuttle firing makes two pulses, and the clock uses only one of
+them, so there is a spare pulse per firing to drive other pistons.

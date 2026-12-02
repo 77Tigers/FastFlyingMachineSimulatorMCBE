@@ -94,7 +94,49 @@ def install_sticky_held(f):
     f.set((0, 2, 0), Block.observer(NY))          # lands at (0,1,0) facing S's side at tick 0
 
 
-GADGETS = dict(install_sticky_held=install_sticky_held, install_sticky_race=install_sticky_race, fetch_piston=fetch_piston, pull_pulse=pull_pulse, relay=relay, install_fire=install_fire, install_fire_late=install_fire_late,
+def inhibit(f):
+    # AND-NOT: S pushes observer W one cell; W then faces OUT's back and fires it (OUT pushes stone)
+    f.set((-1, 0, 0), Block.observer(PX, powered=True))
+    f.set((0, 0, 0), Block.piston(PX))           # S
+    f.set((1, 0, 0), Block.observer(PY))         # W, pushed to (2,0,0), then faces (2,1,0)
+    f.set((2, 1, 0), Block.piston(PY))           # OUT
+    f.set((2, 2, 0), STONE)                      # pushed to (2,3,0)
+
+
+def inhibit_blocked(f):
+    # same, with a blocker in W's destination: S's push needs 2 blocks > PL1, fails; no output
+    inhibit(f)
+    f.set((2, 0, 0), STONE)
+
+
+def inhibit_blocked_held(f):
+    # blocked S under steady power (redstone block beside it): does the angry S retry every tick?
+    inhibit_blocked(f)
+    f.remove((-1, 0, 0))
+    f.set((0, -1, 0), Block(Kind.REDSTONE_BLOCK))
+
+
+def fanout(f):
+    # observer pulse hard-powers a stone; the stone powers the 4 pistons around it (backs to it)
+    f.set((0, 0, 0), Block.observer(PX, powered=True))
+    f.set((1, 0, 0), STONE)
+    f.set((1, 1, 0), Block.piston(PY))
+    f.set((1, -1, 0), Block.piston(NY))
+    f.set((1, 0, 1), Block.piston(PZ))
+    f.set((1, 0, -1), Block.piston(NZ))
+
+
+def clock(f):
+    # two sticky shuttles re-triggering each other (period 8): SA shuttles WA along X; WA's pulse
+    # at home fires SB; SB shuttles WB along -X; WB's pulse at home fires SA (from SA's side)
+    f.set((0, 0, 0), Block.piston(PX, sticky=True))   # SA
+    f.set((1, 0, 0), Block.observer(PZ))              # WA: home faces SB at (1,0,1)
+    f.set((1, 0, 1), Block.piston(NX, sticky=True))   # SB
+    f.set((0, 0, 1), Block.observer(NZ, powered=True))  # WB: home faces SA; initial pulse
+
+
+GADGETS = dict(inhibit=inhibit, inhibit_blocked=inhibit_blocked, inhibit_blocked_held=inhibit_blocked_held, fanout=fanout, clock=clock,
+               install_sticky_held=install_sticky_held, install_sticky_race=install_sticky_race, fetch_piston=fetch_piston, pull_pulse=pull_pulse, relay=relay, install_fire=install_fire, install_fire_late=install_fire_late,
                fetch=fetch, drop_glazed=drop_glazed, drop_stone=drop_stone)
 SEEDS = [0, 1, 2, 5, 42]
 PHASES = [0, 7, 8, 15]
