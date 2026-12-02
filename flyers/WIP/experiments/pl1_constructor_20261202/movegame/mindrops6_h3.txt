@@ -1,0 +1,42 @@
+== PQOUDu 4 3 relaxed mindrops
+604800 states; 12600 states with a forward edge
+no advancing cycle
+== PQOUDd 4 3 relaxed mindrops
+604800 states; 12600 states with a forward edge
+no advancing cycle
+== PQOUud 4 3 relaxed mindrops
+604800 states; 12600 states with a forward edge
+no advancing cycle
+== PQODud 4 3 relaxed mindrops
+604800 states; 12600 states with a forward edge
+no advancing cycle
+== PPQOUD 4 3 relaxed mindrops
+302400 states; 6300 states with a forward edge
+fewest drops 3, moves 12; start (('D', 1, 2), ('O', 3, 2), ('P', 0, 1), ('P', 1, 0), ('Q', 2, 1), ('U', 2, 0))
+   ('Q', 2, 1, 'pull', 'P')
+   ('P', 0, 1, 'push', 'Q')
+   ('Q', 2, 1, 'pull', 'P')
+   ('U', 1, 0, 'push', 'P')
+   ('P', 1, 2, 'push', 'O')
+   ('U', 1, 0, 'pull', 'P')
+   ('P', 0, 0, 'push', 'U')
+   ('D', 0, 2, 'pull', 'P')
+   ('U', 2, 0, 'push', 'Q')
+   ('Q', 2, 2, 'pull', 'D')
+   ('U', 2, 0, 'pull', 'Q')
+   ('D', 1, 2, 'push', 'P')
+== PQQOUD 4 3 relaxed mindrops
+302400 states; 12600 states with a forward edge
+fewest drops 3, moves 12; start (('D', 3, 2), ('O', 0, 2), ('P', 1, 1), ('Q', 2, 2), ('Q', 3, 0), ('U', 2, 0))
+   ('Q', 2, 2, 'pull', 'O')
+   ('U', 1, 0, 'pull', 'Q')
+   ('P', 0, 1, 'push', 'Q')
+   ('Q', 2, 1, 'pull', 'P')
+   ('P', 1, 1, 'push', 'Q')
+   ('D', 2, 2, 'pull', 'Q')
+   ('U', 1, 0, 'push', 'P')
+   ('P', 1, 2, 'push', 'D')
+   ('U', 1, 0, 'pull', 'P')
+   ('D', 3, 2, 'push', 'Q')
+   ('Q', 3, 0, 'pull', 'U')
+   ('U', 2, 0, 'push', 'Q')

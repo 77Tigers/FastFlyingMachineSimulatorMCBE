@@ -1,0 +1,27 @@
+== PQOUDu 4 3 strict
+604800 states, 335880 edges
+no advancing cycle
+== PQOUDd 4 3 strict
+604800 states, 335880 edges
+no advancing cycle
+== PQOUud 4 3 strict
+604800 states, 335880 edges
+no advancing cycle
+== PQODud 4 3 strict
+604800 states, 335880 edges
+no advancing cycle
+== PQOUUD 4 3 strict
+302400 states, 167940 edges
+no advancing cycle
+== PQODDU 4 3 strict
+302400 states, 167940 edges
+no advancing cycle
+== PQQOUD 4 3 strict
+302400 states, 183060 edges
+no advancing cycle
+== PPQOUD 4 3 strict
+302400 states, 183060 edges
+no advancing cycle
+== PQOUDO 4 3 strict
+302400 states, 140400 edges
+no advancing cycle

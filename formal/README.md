@@ -27,11 +27,13 @@ check also trusts `native_decide`. `K` = pistons, `N` = blocks other than arms.
 | `pl1_planes` | `PL1/SidePlanes.lean` | with no ±Z sideways pistons, a PL1 flyer needs a Z plane holding both a +Y and a −Y piston |
 | `pl1_outside_closure` | `PL1/SideClosure.lean` | rows outside any set of rows closed under the sideways pistons' push/pull steps never change; an O block there is stuck |
 | `pl1_unreached_row` | `PL1/SideReach.lean` | if no sideways piston can move another, every non-(+X or sticky −X piston) block, e.g. each power source, must lie in a row some sideways piston pushes into or pulls from |
+| `turn_step1`, `stateAt_steps1` | `PL1/Move.lean` | the PL1 move law, any facings: a piston turn moves at most one block one cell, pushed by the extending piston just behind it or pulled by the retracting sticky piston two cells ahead; every run is a chain of such steps |
+| `pl1_five_blocks` | `PL1/Five.lean` | a PL1 flyer has at least 5 blocks (+X piston, sticky −X piston, power source, two opposite sideways pistons); 5 is tight for movement (move game) |
 | `pl2_flyer_needs` | `PL2/Needs.lean` | a PL ≤ 2 flyer needs a +X piston, a sticky −X piston and a power source |
 | `noGlue_flyer_needs` | `PL2/Needs.lean` | the same at any push limit for machines without slime or honey |
 | `rows_need_Q`, `rows_need_P` | `PL2/Rows.lean` | any PL, ±X pistons only, no glue: every row's second block is a sticky −X piston, and a +X piston is among the PL blocks behind its front block |
 
-Open: whether a PL1 or PL2 flyer exists; ≤ 5 bps at PL12 for machines with fewer than 3 blocks
+Open: whether a PL1 or PL2 flyer exists (PL1: movement alone cannot rule it out, see the move law section); ≤ 5 bps at PL12 for machines with fewer than 3 blocks
 per piston.
 
 ## First bound (`Formal/SpeedBound.lean`)
@@ -179,6 +181,37 @@ block is anything else, its rear block never advances. `FF.rows_need_P`: likewis
 of a row can only be pushed, as the end of an unbroken run (`push_run`), by a `+X` piston at most
 `PL` blocks behind it in the row.
 
+### The push limit 1 move law, any facings (`Formal/PL1/Move.lean`)
+
+`FF.turn_step1`: at push limit 1, from a well-formed state, one piston turn either moves no
+block (`Same`: every cell keeps whether it holds a block, arms not counted, and the block keeps
+its kind and facing) or moves exactly one block `r` one cell along some direction `e` into a cell
+without a block (`OneMove`), and then either the piston at `r - e` faces `e` and is extending
+(state 0: a push) or the sticky piston at `r + 2e` faces `-e` and is retracting (state 2: a pull).
+`FF.stateAt_steps1`: under every oracle, the state at any time is reached from the start by a
+chain of such steps (`Steps1`). `OneMove.forward`: with sideways pistons too, a block moves
+forward only by the `+X` piston just behind it or the sticky `-X` piston two cells ahead.
+Unlike `PL1/Turn.lean` nothing is assumed about the facings, so this is the base for any argument
+about the remaining PL1 case.
+
+**Why the remaining PL1 case needs more than movement.** A Java Edition PL1 flying machine
+exists (github.com/mjtb49/Push-Limit-One-Flying-Machines): a universal constructor whose arm
+moves every block one at a time by installing, firing and removing pistons. Its moves obey the
+same law (one block, one cell; push from behind, pull from two ahead). All of its primitives
+work in our simulator at PL1, under every tested seed and phase
+([gadget tests](../flyers/WIP/experiments/pl1_constructor_20261202/README.md)). And in the
+*move game* (the move law with power, timing and arms relaxed; a sticky piston may leave a pushed
+block, which the simulator allows when the block is immovable at the retraction, e.g. a piston
+that is firing) five blocks already fly: a `+X` piston, a sticky `-X` piston, a sticky `+Y`, a
+sticky `-Y` and an observer, 13 moves per +1
+([move game](../flyers/WIP/experiments/pl1_constructor_20261202/movegame/README.md)), and this
+skeleton runs in the real simulator when its 17 pulses per period are injected from outside
+(20/20 seeds and phases, 3 periods, [skeleton](../flyers/WIP/experiments/pl1_constructor_20261202/skeleton/README.md)).
+`FF.pl1_five_blocks` (`PL1/Five.lean`): fewer than five blocks never fly, so the Lean conditions
+are tight for movement. So the
+row/closure arguments cannot finish the PL1 question: an impossibility proof must use power and
+timing, and a PL1 flyer may well exist.
+
 ### A verified flyer: push limit 3 (`Formal/Flyers/PL3.lean`)
 
 `FF.compactSlime_flies`: the bank's 6-block `compact_slime` flyer, under **every** oracle,
@@ -237,7 +270,7 @@ No `sorry`; `#print axioms FF.speed_bound` lists only `propext`, `Classical.choi
 | `Formal/Lemmas/*.lean` | the proof layers above |
 | `Formal/Theorems.lean`, `Formal/SpeedBound.lean` | the run-level argument and the main results |
 | `Formal/SpeedRest.lean`, `Formal/SpeedFwd.lean`, `Formal/Counting*.lean` | the rest bound and the forward bound |
-| `Formal/NoPower.lean`, `Formal/PL1/*.lean` | no power source => bounded run; no PL1 flyer with X-facing pistons only |
+| `Formal/NoPower.lean`, `Formal/PL1/*.lean` | no power source => bounded run; no PL1 flyer with X-facing pistons only; the PL1 move law (`PL1/Move.lean`) |
 | `Formal/Shift/*.lean`, `Formal/Verify.lean`, `Formal/Flyers/PL3.lean` | translation, the all-orders check, the verified PL3 flyer |
 | `Formal/Replay.lean`, `Main.lean` | test harness: replays Rust traces through `FF.tick`; `--wf` diagnostic |
 

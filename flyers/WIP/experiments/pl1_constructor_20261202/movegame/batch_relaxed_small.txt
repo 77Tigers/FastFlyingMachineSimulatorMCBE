@@ -1,0 +1,12 @@
+== PQOUD 3 4 relaxed
+88320 states, 68736 edges
+no advancing cycle
+== PQOU 4 4 relaxed
+31800 states, 13536 edges
+no advancing cycle
+== PQOD 4 4 relaxed
+31800 states, 13536 edges
+no advancing cycle
+== PQOUU 4 4 relaxed
+214560 states, 155904 edges
+no advancing cycle
