@@ -511,6 +511,27 @@ each other forward. The bounded `pl1-movegame` search found no skeleton
 of `P`, `Q`, `U`, `D` that carries a second power block in small boxes (HANDOFF), which points
 to 7 blocks at least, but that is not a proof.
 
+### 1.17b One observer plus solids under every order: what an oracle has to handle (notes)
+
+For `pl1_one_emitter` with a single observer `O` (any solids), the oracle of 1.15 has to cope
+with up to 5 powered pistons per tick (the neighbours of the solid `T` that `O` faces). Facts
+that help:
+- **Powered ticks are isolated.** `O` never pulses at two consecutive stages (`PulseTwo.lean`),
+  so after a tick with powered pistons comes a tick with none. In that tick no piston can fail
+  (failing needs power or anger), so the oracle there is free to serve the order constraints of
+  1.17a.
+- **Powered pistons never move each other.** All of them are neighbours of the one cell `T` (or
+  the single piston `O` faces), and two neighbours of one cell are never adjacent, so no powered
+  piston has another one at its front; and powered pistons extend, they do not pull.
+- So in a powered tick the only danger is an *unpowered* piston `M` (a retraction, or a frozen
+  piston's later stage) in another chunk that moves a powered piston after it failed. Rule:
+  run `M`'s chunk first when `M` would move a powered piston (then the powered piston is moving
+  at its chunk turn and gets no turn at all). This fails only if two chunks each hold a mover of
+  a powered piston in the other, which needs `T` within 2 cells of a chunk border.
+
+Open: that corner case, then the Lean version (the `lastOracle` construction with several
+powered pistons).
+
 ### 1.19 One permanent source is never enough, any number of pistons (**Lean: `pl1_one_source`**, `PL1/OneSource.lean`; calm tick starts)
 
 The window count of 1.16 steps 3-4 is not needed. **Invariant** (with `B` the largest X at the
