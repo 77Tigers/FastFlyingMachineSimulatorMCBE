@@ -48,7 +48,9 @@ parallel work.
   `R` as the source, `R` is never pushed and moves `+X` only by `Q`'s pulls; each such pull needs
   two `-X` pulls by `P` inside `Q`'s extension window, so `R` never gets more than 2 cells ahead,
   and every block stays near `R`. With 1.15: **no 5-block PL1 flyer in one chunk** (1.11 on
-  paper). Open: redstone/rod across a chunk border (several powered pistons per tick, so
+  paper). The proof works for any machine with one redstone block or rod and a single
+  `-X` piston (any number of `+X` and sideways pistons). So a PL1 flyer needs two observers, or
+  a permanent source with two `-X` pistons, or several sources. Open: redstone/rod across a chunk border (several powered pistons per tick, so
   "run the powered pistons last" can clash with the chunk grouping); Lean.
 * **Strict game (THEORY 1.10):** with P, Q, U, D, O the no-drop game never advances, in any box,
   with sticky or plain sideways pistons (Lean: `strict_no_advance`, `PL1/MoveStrict.lean`;
