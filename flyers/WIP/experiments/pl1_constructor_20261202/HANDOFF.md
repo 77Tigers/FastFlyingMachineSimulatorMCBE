@@ -29,9 +29,16 @@ parallel work.
   **1.9 without rods and redstone blocks** (`SpeedFan.lean`), **1.5 when powered by observers
   only** (`SpeedObs.lean`, no rod/redstone/solid). And now **1 bps observer-only** in Lean
   (`pl1_obs_one`, `SpeedObsPL1.lean`; THEORY 1.14). So a
-  fast PL1 flyer must get power from solids (fan-out) or permanent sources.
-* **Strict game (THEORY 1.10):** with P, Q, U, D, O the no-drop game never advances, in any box
-  (Lean: `strict_no_advance`, `PL1/MoveStrict.lean`). Drops need holds under every order (1.13).
+  fast PL1 flyer must get power from solids (fan-out) or permanent sources. At any push limit
+  the same ledger gives `5(2PL-1)(N-K)/(N+K)` (`speed_bound_obsW`); with the forward bound:
+  observer-powered PL2 <= 2.61, PL3 <= 3.6 (`SpeedObsPL2.lean`).
+* **Period budget (THEORY 1.14, paper):** an observer-powered PL1 flyer needs at least `2N - O`
+  extensions and as many observer moves per period, period >= `2(2N - O)/O` ticks. The 5-block
+  observer case: >= 9 extensions, 9 moves of the single observer, >= 18 ticks. This is the
+  handle for 1.11 (observer case).
+* **Strict game (THEORY 1.10):** with P, Q, U, D, O the no-drop game never advances, in any box,
+  with sticky or plain sideways pistons (Lean: `strict_no_advance`, `PL1/MoveStrict.lean`;
+  `strict_no_advance2`, `PL1/MoveStrict2.lean`). Drops need holds under every order (1.13).
 * **Movement (`movegame/`):** in the relaxed move game, 5 blocks fly (P, Q, sticky +Y, sticky -Y,
   observer; 13 moves, at least 4 drops). That is the Lean minimum, so movement arguments cannot
   close PL1. Without drops nothing flies; there is a proof sketch for sticky-only sideways
@@ -63,9 +70,14 @@ construction). The items below are its short version.
    * Done this session: pulses per run (`PowerTick`, `PulseTwo`), kind preservation, the exact
      X ledger by kind (`XLedger`), the strict 5-block game (`MoveStrict`), the diamond lemma
      (`Diamond`), speed bounds (`SpeedObs`, `SpeedFan`, `SpeedObsPL1`: observer-only PL1 <= 1).
+   * Also done: `strict_no_advance2` (plain sideways), `tick_cost_pl` + `speed_bound_obsW`
+     (any push limit), `DiamondInv.lean` (`tick_eq_of_inv`: order independence from pairwise
+     commutation on an invariant, no path recursion).
    * Next: drops necessary in the general strict game (THEORY 1.10: needs a lane with fixed
-     members holding a non-P/Q block); the six-block bound (1.11, needs pulse geometry); an
-     efficient all-orders check (pairwise commutation instead of `DiamondOK`'s recursion).
+     members holding a non-P/Q block); the six-block bound (1.11: start from the period budget,
+     the single observer moved 9 times per period with every pulse landing on a ready piston);
+     a footprint (frame) lemma: piston turns with disjoint cells commute, which makes the
+     `tick_eq_of_inv` check local.
    * Once a flyer exists, verify it under every order (`Diamond.lean`, then `Verify.lean`).
 4. **If a power obstruction shows up**, turn it into the impossibility theorem. It must use
    power or timing; movement alone is not enough.
