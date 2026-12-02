@@ -30,6 +30,9 @@ import Formal.NoPower
 import Formal.PowerCount
 import Formal.PowerTick
 import Formal.SpeedPower
+import Formal.SpeedObs
+import Formal.KindPreserve
+import Formal.PulseTwo
 import Formal.PL1.Chain
 import Formal.PL1.Lane
 import Formal.PL1.Turn

@@ -16,7 +16,10 @@ check also trusts `native_decide`. `K` = pistons, `N` = blocks other than arms.
 | `speed_bound` | `SpeedBound.lean` | speed ≤ 20·PL/(2·PL+3) bps |
 | `speed_bound_rest` | `SpeedRest.lean` | speed ≤ 10·PL·K/(PL·K+2N) bps |
 | `speed_bound_fwd` | `SpeedFwd.lean` | speed ≤ 10·PL·K/(PL·K+4N) bps; so ≤ 10·PL/(PL+4): PL1 2, PL2 3.33, PL3 4.29, PL4 5, PL5 5.56, PL12 7.5 |
-| `speed_bound_pow` | `SpeedPower.lean` | power bound: if every reached state is powered only by observers (no rod, redstone block or hard-powered block) and has at most `W` pending pulses (e.g. `W` observers), speed ≤ 10·PL·W/N bps (one extension per pulse, one forward move per cycle). PL1 with one observer: 10/N, below 2 bps from N = 6. The hypotheses are about all reachable states; reducing them to the start state needs a kind-preservation lemma (open) |
+| `speed_bound_pow` | `SpeedPower.lean` | power bound: if every reached state is powered only by observers (no rod, redstone block or hard-powered block) and has at most `W` pending pulses (e.g. `W` observers), speed ≤ 10·PL·W/N bps (one extension per pulse, one forward move per cycle). PL1 with one observer: 10/N, below 2 bps from N = 6. Start-state versions: `speed_bound_pow_start`, `speed_bound_pow_NK` (`KindPreserve.lean`) |
+| `KindsOK`, `stateAt_kindsOK`, `stateAt_no_rod_redstone`, `stateAt_no_hard`, `speed_bound_pow_NK` | `KindPreserve.lean` | a tick never creates a block kind that was not there (moves keep kinds; a turn only adds pistons and arms); so a start state without rods/redstone keeps none, one without solid blocks has no hard power ever; the power bound with W = N − K and hypotheses on the start state only |
+| `tick_pulses_two`, `stateAt_pulses_two` | `PulseTwo.lean` | an observer never pulses at two consecutive power stages: pulses after a tick sit on observers that were moving at its start, pulses before it on observers that were not, so two consecutive states have at most N − K pulses together |
+| `ObsPowered`, `speed_bound_obs`, `speed_bound_pow2`, `speed_bound_obs2`, `pl1_obs_bound2`, `pl2_obs_bound2`, `pl3_obs_bound2` (and the one-state `pl1/2/3_obs_bound`) | `SpeedObs.lean` | machines powered only by observers (`ObsPowered`: no rod, redstone block or solid block at the start): speed ≤ 5·PL·(N−K)/N; combined with the forward bound 10·PL·K/(PL·K+4N) at the crossing of the piston share: **PL1 ≤ 1.5 bps** (exact 5(7−√41)/2 ≈ 1.492, so below 5/3), PL2 ≤ 2.7 (10(2−√3) ≈ 2.68), PL3 ≤ 3.65 (≈ 3.625); `obs_bound_split` gives any PL from a split point |
 | `pl12_five_bps_of_ratio3` | `SpeedFwd.lean` | PL12 and N ≥ 3K ⇒ ≤ 5 bps (all PL12 bank flyers) |
 | `compactSlime_flies` | `Flyers/PL3.lean` | a PL3 flyer exists (≥ 1 block per 6 ticks forever) |
 | `noPow_bounded` | `NoPower.lean` | no power source in the run ⇒ at most 2K moves |
@@ -274,7 +277,7 @@ No `sorry`; `#print axioms FF.speed_bound` lists only `propext`, `Classical.choi
 | `Formal/Lemmas/*.lean` | the proof layers above |
 | `Formal/Theorems.lean`, `Formal/SpeedBound.lean` | the run-level argument and the main results |
 | `Formal/SpeedRest.lean`, `Formal/SpeedFwd.lean`, `Formal/Counting*.lean` | the rest bound and the forward bound |
-| `Formal/NoPower.lean`, `Formal/PowerCount.lean`, `Formal/PowerTick.lean`, `Formal/PL1/*.lean` | no power source => bounded run; one powered piston per pulse; one extension per pulse over a run; no PL1 flyer with X-facing pistons only; the PL1 move law (`PL1/Move.lean`) |
+| `Formal/NoPower.lean`, `Formal/PowerCount.lean`, `Formal/PowerTick.lean`, `Formal/PulseTwo.lean`, `Formal/KindPreserve.lean`, `Formal/SpeedPower.lean`, `Formal/SpeedObs.lean`, `Formal/PL1/*.lean` | no power source => bounded run; one powered piston per pulse; one extension per pulse over a run; observers pulse at most every other stage; kinds preserved; observer-powered speed bounds; no PL1 flyer with X-facing pistons only; the PL1 move law (`PL1/Move.lean`) |
 | `Formal/Shift/*.lean`, `Formal/Verify.lean`, `Formal/Flyers/PL3.lean` | translation, the all-orders check, the verified PL3 flyer |
 | `Formal/Replay.lean`, `Main.lean` | test harness: replays Rust traces through `FF.tick`; `--wf` diagnostic |
 
