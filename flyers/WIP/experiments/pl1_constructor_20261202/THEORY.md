@@ -314,3 +314,24 @@ blocks, so a cycle's cost is at most `2 PL`): `ΔΨ <= (2 PL - 1) C`, hence
 `v <= 10 (2PL - 1) min(K/4, O/2) / (N + K)`: 1 bps at PL1 but 3 at PL2, worse than the Lean
 2.7 of `pl2_obs_bound2`. The argument is sharp only at PL1, where every move carries exactly one
 block and the X ledger is exact.
+Combined with the forward bound `10 PL K / (PL K + 4N)` (which rises with the piston share
+while `5 (2PL - 1)(N - K)/(N + K)` falls) it does improve PL2 and PL3 a little: **Lean
+`pl2_obs_bound3` (2.61 bps, exact crossing 2.604 at `k^2 + k = 6/5`) and `pl3_obs_bound3`
+(3.6 bps, exact 3.596 at `21k^2 + 11k = 20`)**, `formal/Formal/SpeedObsPL2.lean`, with
+`tick_cost_pl` (`ObsCostPL.lean`) and `speed_bound_obsW` (any push limit).
+
+**Period budget (lead for 1.11).** Over one period of an observer-powered PL1 flyer (same shape,
+shifted +1) every chain closes: tokens and piston states return, each piston extends as often as
+it retracts. Summing the per-tick ledger: `ΔΨ = 2N - O` (every block moves +1), the cost sum is
+at most `2A` (`A` = extensions in the period), and `A <= pulses <= obsMoves`. So
+
+    2N - O + obsMoves <= 2A,   A <= obsMoves,   hence   2N - O <= A <= obsMoves <= 2A - (2N - O).
+
+Every period needs at least `2N - O` extensions and as many observer moves, and an observer
+pulses at most every other stage, so the period is at least `2(2N - O)/O` ticks. For the 5-block
+case (P, Q, U, D, one observer): **at least 9 extensions and 9 moves of the single observer per
+period** (net +1), with at least 4 more moves for the non-observers' +4: at least 13 moves, the
+relaxed move game's minimum, with no slack (`obsMoves = 9`, `A = 9` would force `2A - 9 = 9`:
+every cycle at full cost 2 and every observer move followed by an extension). Period >= 18 ticks.
+To close 1.11 for observer power: show the single observer cannot be moved 9 times per period
+while each of its pulses lands on a piston ready to extend.

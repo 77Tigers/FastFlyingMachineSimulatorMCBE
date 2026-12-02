@@ -155,7 +155,10 @@ Target: a self-powered PL1 flyer in the real sim, first for one order, then for 
   piston with `moveDx = 1` costs <= 2, `0` costs <= 1 (observer), `-1` costs <= 0, at PL1),
   the sum over directions, and the final assembly like `speed_bound_pow2`.
 - [x] 2.8 (partial) `Diamond.lean`: `foldlM_perm_of_diamond`, `chunkTurn_eq_of_diamond`,
-  `tick_eq_of_turnsOK`. An efficient decidable check (pairwise, not k!) is still open.
+  `tick_eq_of_turnsOK`. One-step check: `DiamondInv.lean` (`diamondOK_of_inv`,
+  `turnsOK_of_inv`, `tick_eq_of_inv`): an invariant kept by piston turns plus pairwise
+  commutation on it gives order independence, no path recursion. Still open: a footprint
+  (frame) lemma saying turns with disjoint cells commute, which would make the check local.
 
 ## 4. Housekeeping (after each item, not at the end)
 
@@ -180,4 +183,5 @@ One line per finished item: date, time, item, evidence.
 - 2026-12-02 03:06 2.8 partial (`Diamond.lean`), 2.11 fan-out part done (`SpeedFan.lean`: no rods/redstone at PL1 <= 1.9 bps). Paper: THEORY 1.10 (strict 5-block game never advances), 1.14 (observer-powered PL1 <= 1 bps, with a per-move cost ledger as the Lean route; item 2.12). Commits 05a34e0, cad54c5, 7e74c57. Running: MoveStrict.lean (2.6), XLedger.lean (2.12 step 1).
 - 2026-12-02 03:08 2.6 done: `strict_no_advance` (`PL1/MoveStrict.lean`, any box, standard axioms, full build 6493 jobs). `ExtRate.lean` (`stateAt_ext_rate`: <= K*T/4 + K extensions), commit 9d30f88.
 - 2026-12-02 03:18 2.12 done: `pl1_obs_one` (observer-powered PL1 machines <= 1 bps) with `XLedger.lean` (exact signed X ledger by kind), `DirChain.lean`, `ExtRate.lean`, `ObsCost.lean` (`tick_cost`, `pulses_le_obsMoves`), `Obs1Count.lean`, `SpeedObs1.lean`. Full build 6507 jobs, standard axioms, commit 5ed96da.
-* 03:28 1.10: plain sideways variants in Lean (`strict_no_advance2`). Speed: observer-powered PL2 <= 2.61, PL3 <= 3.6 (`SpeedObsPL2.lean`, `tick_cost_pl`).
+- 2026-12-02 03:28 1.10: plain sideways variants in Lean (`strict_no_advance2`). Speed: observer-powered PL2 <= 2.61, PL3 <= 3.6 (`SpeedObsPL2.lean`, `tick_cost_pl`).
+- 2026-12-02 03:35 2.8: `DiamondInv.lean` (one-step commutation check). THEORY 1.14: PL2/PL3 observer bounds, period budget for 1.11 (5-block observer case needs >= 9 extensions and 9 observer moves per period, period >= 18 ticks).
