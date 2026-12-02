@@ -13,6 +13,7 @@ moves" for observer-powered machines without solid blocks (see
 import Formal.NoPower
 import Formal.Lemmas.Turn
 import Formal.Lemmas.TickPrelude
+import Formal.Lemmas.Static
 
 namespace FF
 
@@ -239,5 +240,53 @@ theorem tickStart_no_pulse (s : St) (q : Pos) : (tickStart s).pulseAt q = false 
       · simp only [Option.map, Function.comp, unpulse, calmAt]
         split_ifs <;> rfl
       · rfl
+
+
+/-! ### A potential: pending pulses plus unfinished moves -/
+
+theorem mem_listCells_of {s : St} {p q : Pos} (h : q ∈ s.list p) : q ∈ s.listCells := by
+  unfold St.listCells
+  rw [Finset.mem_biUnion]
+  refine ⟨p, ?_, List.mem_toFinset.mpr h⟩
+  rw [List.mem_toFinset, ExtTreeMap.mem_keys]
+  by_contra hn
+  have : s.lists[p]? = none := ExtTreeMap.getElem?_eq_none hn
+  simp [St.list, ExtTreeMap.getD_eq_getD_getElem?, this] at h
+
+/-- **One turn.** Every pending pulse and every unfinished move after a piston turn was a pending
+pulse or an unfinished move before it, or is one of the moves this turn started (the piston's new
+list). With `turn_new_pulses_card` this bounds the pulses of a tick by the unfinished moves at its
+start plus the moves started during it. -/
+theorem turn_potential {c : Config} {cx cx' : Ctx} {pos : Pos} (hW : Wf cx.st)
+    (hL : ListsOK c cx.st) (h : pistonTurn c cx pos = .ok cx') :
+    cx'.st.pulses ∪ cx'.st.listCells ⊆
+      cx.st.pulses ∪ cx.st.listCells ∪ (cx'.st.list pos).toFinset := by
+  obtain ⟨cx1, h1, hE⟩ := turn_effect (c := c) (pos := pos) hW hL
+  have hcx : cx1 = cx' := by rw [h1] at h; cases h; rfl
+  subst hcx
+  intro q hq
+  rw [Finset.mem_union] at hq
+  rcases hq with hq | hq
+  · rcases turn_new_pulse hW h1 (mem_pulses.mp hq) with h2 | h2
+    · exact Finset.mem_union_left _ (Finset.mem_union_left _ (mem_pulses.mpr h2))
+    · exact Finset.mem_union_left _ (Finset.mem_union_right _ (mem_listCells_of h2))
+  · unfold St.listCells at hq
+    obtain ⟨p, -, hq⟩ := Finset.mem_biUnion.mp hq
+    by_cases hp : p = pos
+    · subst hp; exact Finset.mem_union_right _ hq
+    · have hl : cx1.st.list p = cx.st.list p := by
+        simp [St.list, ExtTreeMap.getD_eq_getD_getElem?, hE.lists_ne p hp]
+      rw [hl] at hq
+      exact Finset.mem_union_left _ (Finset.mem_union_right _ (mem_listCells_of (List.mem_toFinset.mp hq)))
+
+
+/-- Counting form: one turn raises (pending pulses ∪ unfinished moves) by at most the number of
+blocks it moves (its new list; at most the push limit). -/
+theorem turn_potential_card {c : Config} {cx cx' : Ctx} {pos : Pos} (hW : Wf cx.st)
+    (hL : ListsOK c cx.st) (h : pistonTurn c cx pos = .ok cx') :
+    (cx'.st.pulses ∪ cx'.st.listCells).card ≤
+      (cx.st.pulses ∪ cx.st.listCells).card + (cx'.st.list pos).length :=
+  (Finset.card_le_card (turn_potential hW hL h)).trans
+    ((Finset.card_union_le _ _).trans (Nat.add_le_add_left (List.toFinset_card_le _) _))
 
 end FF
