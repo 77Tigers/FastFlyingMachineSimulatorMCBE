@@ -581,3 +581,40 @@ pushed source lands at `<= x_{R_j} + 4`, so each push gains at most 4 cells over
 Design rule for the construction (3.x): in a two-observer flyer, the front observer is always
 moved forward by a push that the rear observer fires, and the rear one catches up by its own
 push or a pull. The `clock` gadget (each observer fires the other's shuttle) has that shape.
+
+### 1.17a Tokens across chunks need a chunk-border crossing (paper, 2026-12-02)
+
+Toward 1.17 (making 1.19 / 1.20 hold under every order). Facts from `Sim.lean` (THEORY 1.15
+step 1): anger is set only in a piston's own state-0 turn; `clearAngry` removes it from every
+nonmoving unpowered piston; a moving piston is never powered and is not among its chunk's
+`candidates` (read when the chunk turn starts); a moved block is finished only in its mover's
+turn of the next tick, and a mover in states 1-3 does not move. Call an angry piston that is
+moving at a tick start **dangerous**, and its mover its **finisher**. A *token firing* at tick
+`t + 1` is a dangerous `S` whose chunk turn starts after its finisher `M` has finished it, so
+`chunk(S) != chunk(M)` and `chunk(M)` runs first. Every other extension is powered in its own
+tick (an angry nonmoving piston at a tick start is powered, or its anger was cleared).
+
+**Lemma (order consistency).** If `S` is dangerous at the start of `t + 1` with finisher `M`, then
+in tick `t`, `S`'s chunk (its chunk during tick `t`) ran no later than `M`'s chunk.
+- *Fresh:* `S` failed in its own turn at `t`, then `M` moved it. `M`'s turn came after `S`'s
+  turn, and chunks run contiguously.
+- *Chain:* `S` was already dangerous at `t` with finisher `F`, and with no token firing at `t`
+  its chunk ran before `F` finished it (or `S` shared `F`'s chunk). `M` moved `S` after `F`'s
+  turn, so `M`'s chunk is not before `S`'s.
+
+**Corollary.** Under an oracle that keeps one fixed chunk order every tick, **a token can fire
+only for an angry piston that crossed a chunk border in the previous tick**. Otherwise its chunk
+at `t + 1` is its chunk at `t`, which runs before its finisher's chunk again, so its chunk turn
+reads it as moving and it gets no turn; after that it is finished, and its anger is cleared at
+the next tick start unless it is powered there. (Within one chunk this is 1.15 step 1.)
+
+**What is left.** A crossing `S` pushed from chunk `C` into chunk `C'` by a pusher in `C` needs
+`C'` before `C` at the next tick. Pulls by a `-X` piston land next to the puller, so a pull
+across a border puts `S` in the puller's chunk (no constraint) unless the puller is itself near
+a corner. The open case is two such constraints in opposite directions in the same tick, for
+example `S1` pushed from `C` to `C'` while another dangerous `S2` in `C` waits for a finisher in
+`C'`: the next tick then needs both `C' < C` and `C < C'`. A proof of 1.19 / 1.20 under every
+order must either choose the order at tick `t` to avoid such pairs, or bound what one token can
+do. A token fires a piston at most one cell from where it was last powered (one crossing move),
+so the bounds of 1.20 with 1 cell of slack per token would survive, if tokens can be shown not
+to chain.
