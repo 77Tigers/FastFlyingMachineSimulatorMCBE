@@ -142,7 +142,7 @@ speed is then far below 1 bps; speed is not the issue, the geometry of where pul
 ## Design rules from THEORY 1.19-1.21 (2026-12-02)
 
 * **One power-emitting block is never enough, whatever else the machine holds** (1.19 any
-  pistons, 1.20 with solids; token-free runs, e.g. one chunk). Reason: the source is never
+  pistons, 1.20 with solids; proved for token-free runs, every order still open, THEORY 1.17). Reason: the source is never
   pushed, and every pull lands it at most one cell ahead of where it stood when it powered the
   puller. So fan-out through stone does not rescue a single source.
 * **The leading source must be pushed** (1.21). With several sources, the largest X any source
