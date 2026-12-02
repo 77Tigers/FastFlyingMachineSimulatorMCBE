@@ -31,7 +31,7 @@ parallel work.
   **1 bps** (THEORY 1.14; Lean route written there, `XLedger.lean` is its first step). So a
   fast PL1 flyer must get power from solids (fan-out) or permanent sources.
 * **Strict game (THEORY 1.10):** with P, Q, U, D, O the no-drop game never advances, in any box
-  (paper; Lean attempt `PL1/MoveStrict.lean`). Drops need holds under every order (1.13).
+  (Lean: `strict_no_advance`, `PL1/MoveStrict.lean`). Drops need holds under every order (1.13).
 * **Movement (`movegame/`):** in the relaxed move game, 5 blocks fly (P, Q, sticky +Y, sticky -Y,
   observer; 13 moves, at least 4 drops). That is the Lean minimum, so movement arguments cannot
   close PL1. Without drops nothing flies; there is a proof sketch for sticky-only sideways

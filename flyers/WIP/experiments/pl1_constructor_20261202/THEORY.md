@@ -191,8 +191,8 @@ constraints of different drops to be consistent within each tick, which can fail
 
 **Claim.** In the strict move game (no drops: `P` only pushes, sticky `Q`, `U`, `D` only pull)
 the five blocks `P Q U D O` never reach their shape shifted by `+1` in X, in any box.
-(Lean: `strict_no_advance`, `formal/Formal/PL1/MoveStrict.lean`, if the proof lands; the
-searches only covered boxes up to 5 x 4.)
+(**Lean: `strict_no_advance`, `formal/Formal/PL1/MoveStrict.lean`**, proved; the searches only
+covered boxes up to 5 x 4.)
 
 *Proof.* Strict moves: `P` pushes `x+1`, `Q` pulls `x+1`, `U` pulls `y-1`, `D` pulls `y+1`; only
 the target moves, one cell, into an empty cell.

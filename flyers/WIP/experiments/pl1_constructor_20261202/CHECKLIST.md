@@ -64,7 +64,7 @@ Goal: find the obstruction if one exists, or learn exactly what a flyer must con
 - [p] 1.9 If 1.6-1.8 are all negative: formulate the impossibility theorem ("power per period <
   power needed per period") and go to part 2 to prove it. If any is positive: that design is
   the construction target in part 3.
-- [ ] 1.10 **Drops theorem, general strict case**: plain sideways pistons, several of each facing,
+- [p] 1.10 **Drops theorem, general strict case** (5-block case in Lean, THEORY 1.10; general open): plain sideways pistons, several of each facing,
   Z pistons (extends the sticky-only lane argument in `movegame/README.md`).
 - [ ] 1.11 **Six-block lower bound**: rule out every 5-block real-sim PL1 flyer (P, Q, two
   opposite sideways pistons, one power source). Cases: power = observer (one pulse per own move;
@@ -90,7 +90,8 @@ Goal: find the obstruction if one exists, or learn exactly what a flyer must con
 - [x] 2.5 Move game in Lean: define the relaxed game on finite configurations, prove the
   13-move witness by `decide`. With `pl1_five_blocks` this makes "5 is the movement minimum" a
   two-sided Lean statement.
-- [ ] 2.6 Drops necessary, sticky-only sideways case (the lane argument), on `Step1`.
+- [x] 2.6 Drops necessary, sticky-only sideways case (the lane argument), on `Step1`.
+  Done in the move game for the five blocks: `strict_no_advance` (`PL1/MoveStrict.lean`).
 - [ ] 2.7 Whatever survives from 1.6-1.13 (impossibility, six-block bound, speed bound).
 - [p] 2.8 Commuting-turns theorem: if all piston turns in each tick commute, the run does not
   depend on the order. Needed to verify any flyer "under every order".
@@ -169,3 +170,4 @@ One line per finished item: date, time, item, evidence.
 - 2026-12-02 02:42 1.12 done in Lean: `speed_bound_pow` (`SpeedPower.lean`): observer-only machines with <= W pending pulses per stage have speed <= 10*PL*W/N bps (PL1, one observer: 10/N). Hypotheses are on all reachable states; added 2.10 to discharge them.
 - 2026-12-02 02:54 2.10 done (`KindPreserve.lean`), 2.9 answered (Verify.lean = permutation check). New: `PulseTwo.lean` + `SpeedObs.lean`: observer-powered machines <= 5*PL*(N-K)/N bps; with the forward bound PL1 <= 1.5 bps (< 5/3), PL2 <= 2.7, PL3 <= 3.65. Bank check: no observer-powered flyer in flyers/bank (all 118 use slime/stone/etc. or sources), no bound violated. Full build clean (6487 jobs), commit ba7ebc1.
 - 2026-12-02 03:06 2.8 partial (`Diamond.lean`), 2.11 fan-out part done (`SpeedFan.lean`: no rods/redstone at PL1 <= 1.9 bps). Paper: THEORY 1.10 (strict 5-block game never advances), 1.14 (observer-powered PL1 <= 1 bps, with a per-move cost ledger as the Lean route; item 2.12). Commits 05a34e0, cad54c5, 7e74c57. Running: MoveStrict.lean (2.6), XLedger.lean (2.12 step 1).
+- 2026-12-02 03:08 2.6 done: `strict_no_advance` (`PL1/MoveStrict.lean`, any box, standard axioms, full build 6493 jobs). `ExtRate.lean` (`stateAt_ext_rate`: <= K*T/4 + K extensions), commit 9d30f88.
