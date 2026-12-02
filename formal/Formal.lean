@@ -39,6 +39,7 @@ import Formal.PL1.SideClosure
 import Formal.PL1.SidePlanes
 import Formal.PL1.Move
 import Formal.PL1.Five
+import Formal.PL1.MoveGame
 import Formal.PL2.Needs
 import Formal.PL2.Rows
 import Formal.Shift.Map

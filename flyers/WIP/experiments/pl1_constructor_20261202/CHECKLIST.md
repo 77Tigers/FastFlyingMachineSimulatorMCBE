@@ -10,58 +10,58 @@ Rules for timed sessions: `.claude/deadline` holds the end time (a Stop hook ref
 turn before it). A finished item is not a stopping point: tick it, write one log line at the
 bottom, take the next one.
 
-## 0. Facts to pin down first (read `src/sim.rs` / Lean model, no guessing)
+## 0. Facts to pin down first (answers: [THEORY.md](THEORY.md) section 0) (read `src/sim.rs` / Lean model, no guessing)
 
-- [ ] 0.1 Exact life of a one-stage pulse on a sticky piston with a block in front: which tick
+- [x] 0.1 Exact life of a one-stage pulse on a sticky piston with a block in front: which tick
   it extends, finishes (state 1->2), retracts (state 3), and whether the block comes straight
   back. Same for a plain piston, and for "nothing in front".
-- [ ] 0.2 Exact hold: how many consecutive powered stages a drop needs, and at which tick the
+- [x] 0.2 Exact hold: how many consecutive powered stages a drop needs, and at which tick the
   pushed block must be gone or immovable.
-- [ ] 0.3 Observer: pulses once per finished move (push and pull each count), powers only the
+- [x] 0.3 Observer: pulses once per finished move (push and pull each count), powers only the
   cell it faces, pulse consumed at the next power stage. Confirm the delay from "observer move
   finishes" to "target piston extends".
-- [ ] 0.4 Permanent sources: a stationary redstone block or rod powers every adjacent piston
+- [x] 0.4 Permanent sources: a stationary redstone block or rod powers every adjacent piston
   except one facing it, every stage; a moving source powers nothing. What happens to a piston
   that is extended while its source moves away and back within one move?
-- [ ] 0.5 Hard power: observer -> solid block (smooth stone, terracotta, slime, honey) -> every
+- [x] 0.5 Hard power: observer -> solid block (smooth stone, terracotta, slime, honey) -> every
   adjacent piston not facing the block. Fan-out is at most 5. Slime/honey stick to neighbours,
   so at PL1 they are practically unmovable inside a machine; smooth stone is the clean choice.
-- [ ] 0.6 The angry-moving exception ("an angry piston that was moving during the clearing pass
+- [x] 0.6 The angry-moving exception ("an angry piston that was moving during the clearing pass
   can ... act without power in that chunk"): when exactly can a piston act with no power? Is it
   reachable in a machine that stays in one chunk? This is the only power-free action in the
   rules.
 
-## 1. Impossibility side: theory on paper first
+## 1. Impossibility side: theory on paper first (results: [THEORY.md](THEORY.md) section 1)
 
 Goal: find the obstruction if one exists, or learn exactly what a flyer must contain.
 
-- [ ] 1.1 **Cycle lemma.** One extend+retract cycle at PL1 does one of: push b and pull b back
+- [p] 1.1 **Cycle lemma.** One extend+retract cycle at PL1 does one of: push b and pull b back
   (net 0), push only (plain piston), pull only (sticky, nothing in front), or push b and pull a
   different block c (only with a hold). Write it from 0.1/0.2.
-- [ ] 1.2 **Net +X bound.** Every X-cycle contributes at most +1 to the total X displacement,
+- [p] 1.2 **Net +X bound.** Every X-cycle contributes at most +1 to the total X displacement,
   so a machine of N blocks needs at least N X-cycles per +1 cell. Sideways cycles contribute 0.
-- [ ] 1.3 **Pulse tree.** With observers as the only power and no fan-out: every extension has
+- [p] 1.3 **Pulse tree.** With observers as the only power and no fan-out: every extension has
   exactly one parent pulse, and every cycle has at most 2 child pulses (the observers it
   moves). Over a period: (#cycles with 2 children) = (#cycles with 0 children) + (#extra hold
   stages). State it as an exact identity.
-- [ ] 1.4 **Shuttle structure.** Without a hold, a 2-child cycle is a shuttle: one observer out
+- [p] 1.4 **Shuttle structure.** Without a hold, a 2-child cycle is a shuttle: one observer out
   and back, nothing else moves, net 0. So all the useful (moving) cycles have at most 1 child
   and must be paid for by shuttles. Work out the forced geometry: piston p facing f, observer
   facing g perpendicular to f, targets at p+f+g and p+2f+g (two neighbouring cells). Facing
   along f is useless (p ignores a source in front of it).
-- [ ] 1.5 **Observer duty.** From 1.3: at least half of all cycles move an observer. Add fan-out
+- [p] 1.5 **Observer duty.** From 1.3: at least half of all cycles move an observer. Add fan-out
   (factor <= 5) and permanent sources as separate terms.
-- [ ] 1.6 **Carrying the power layer.** Each shuttle unit (sticky piston + observer) must also
+- [p] 1.6 **Carrying the power layer.** Each shuttle unit (sticky piston + observer) must also
   travel +1 per period, which costs at least 2 X-cycles (1.2), which cost pulses. Is the net
   pulse gain of a shuttle unit per period positive? If every unit costs more pulses to carry than
   it makes, that is the impossibility proof (for observer-only power). Compute it carefully,
   counting holds.
-- [ ] 1.7 Same budget with **smooth-stone fan-out**: one pulse fires up to 5 pistons, but the
+- [p] 1.7 Same budget with **smooth-stone fan-out**: one pulse fires up to 5 pistons, but the
   stone must be carried too. Does the budget become positive?
-- [ ] 1.8 Same budget with **redstone blocks / rods**: power is a function of geometry
+- [p] 1.8 Same budget with **redstone blocks / rods**: power is a function of geometry
   (adjacency), and a moving source is off. Each source move costs one cycle and changes power
   for up to 10 pistons. Budget?
-- [ ] 1.9 If 1.6-1.8 are all negative: formulate the impossibility theorem ("power per period <
+- [p] 1.9 If 1.6-1.8 are all negative: formulate the impossibility theorem ("power per period <
   power needed per period") and go to part 2 to prove it. If any is positive: that design is
   the construction target in part 3.
 - [ ] 1.10 **Drops theorem, general strict case**: plain sideways pistons, several of each facing,
@@ -71,7 +71,7 @@ Goal: find the obstruction if one exists, or learn exactly what a flyer must con
   1.3 with one observer), redstone block, rod. A real theorem even if flyers exist.
 - [ ] 1.12 **Speed bound**: from 1.2 and the cycle length (>= 4 ticks per cycle per piston?),
   an upper bound on PL1 speed in terms of pistons per block. Intermediate result either way.
-- [ ] 1.13 **Every-order attack**: which interactions are order-sensitive at PL1 (two pistons
+- [p] 1.13 **Every-order attack**: which interactions are order-sensitive at PL1 (two pistons
   touching the same block or cell in one tick)? Can the adversary always break a hold (drop)?
   If drops are necessary (1.10) and the adversary can break every drop, that is a proof for the
   every-order definition.
@@ -143,3 +143,4 @@ Target: a self-powered PL1 flyer in the real sim, first for one order, then for 
 One line per finished item: date, time, item, evidence.
 
 - 2026-12-02 01:50 checklist written.
+- 2026-12-02 02:26 0.1-0.6 done (THEORY.md section 0, read from src/sim.rs). 1.1-1.9, 1.13 on paper (THEORY.md section 1): counting cannot forbid PL1 (shuttles 1->2 pulses); adversarial order undoes any unheld sticky drop, so every-order drops need holds.

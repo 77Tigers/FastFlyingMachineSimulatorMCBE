@@ -1,0 +1,201 @@
+# PL1 power and timing: rule facts and theory (2026-12-02)
+
+Items refer to [CHECKLIST.md](CHECKLIST.md). Section 0 is read off `src/sim.rs` (line numbers of
+the current file) and agrees with the Lean model `formal/Formal/Sim.lean` (`pistonTurn`, `tick`).
+Section 1 is paper theory. Each claim is marked **proved** (a complete argument here, not yet
+in Lean), **sketch**, or **open**.
+
+## 0. Rule facts
+
+**0.1 Piston life cycle** (`tick_inner`, sim.rs 482-518; Lean `pistonTurn`). In its turn, a
+nonmoving piston in
+
+* state 0 extends if it is powered at this tick's power stage or angry (state 1; the pushed
+  block, if any, is `moving`);
+* state 1 finishes (state 2, the pushed block stops moving), with **no power check**;
+* state 2 retracts if it is unpowered at this tick's stage (state 3; the arm is deleted and a
+  sticky piston pulls the block two cells ahead); a powered state 2 piston does nothing;
+* state 3 finishes (state 0).
+
+So a piston that extends in tick `t` finishes in `t+1`, retracts in the first tick `s >= t+2`
+whose power stage leaves it unpowered, finishes in `s+1` and can extend again from `s+2 >= t+4`.
+**A cycle takes at least 4 ticks.** Power at stage `t+1` is irrelevant. **A one-stage pulse at
+stage t means: extend at t, retract at t+2.**
+
+**0.2 Holds and drops.** A sticky piston that pushed block `b` at tick `t` pulls, at its
+retraction tick `s`, whatever is at `p+2f` then: nothing (a drop), a moving or immovable block
+(piston in state 1-3, arm: a drop; the retraction still happens, sim.rs 1047-1055), glazed
+terracotta (ignored, a drop), `b` (pulled back), or another block `c` (pulled instead). A hold is
+power at stages `t+2 .. s-1`, one per stage. The skeleton's drops (`skeleton/README.md`) use
+exactly one hold stage: power at stages `t` and `t+2`, while the pushed block (a piston) is
+fired at `t+2`, so at `t+3` it is in state 1 and immovable.
+
+**0.3 Observers** (sim.rs 694-703, 825-886). A moved observer is placed `moving` and unpowered.
+Its move finishes in its mover's next turn (tick `t+1` for a move started at `t`), and then it
+is `powered`. At the next power stage (`t+2`) a powered, *stationary* observer soft-powers the
+piston directly in front of it if that piston is stationary and does not face the observer
+(pistons skip the neighbour in their own front), or hard-powers the solid block in front of it.
+Then every observer is turned off, moving or not. So **an observer moved at tick t can fire a
+piston at tick t+2**, one piston (or one solid block). The pulse is lost if the observer is
+moving again at stage `t+2` (moved a second time in tick `t+1`, after finishing).
+
+**0.4 Permanent sources** (sim.rs 843-875). A stationary rod or redstone block soft-powers every
+adjacent stationary piston that does not face it, at every stage. A moving source powers
+nothing: a source pushed at tick `t` is off at stage `t+1` and on from its new cell at `t+2`.
+A powered state-2 piston never retracts, and pistons in states 1-3 are immovable, so a piston
+held by a stationary source is released only by moving the source (or by being... nothing
+else: it cannot be moved). A rod also hard-powers the solid it faces.
+
+**0.5 Hard power** (sim.rs 826-858, `is_solid` 264). A rod or powered observer hard-powers the
+*stationary* solid block (slime, honey, smooth stone, glazed terracotta) it faces; that block
+powers every adjacent stationary piston that does not face it. Fan-out: at most 5 pistons per
+pulse. Slime and honey stick to every movable neighbour except terracotta and each other, so at
+PL1 they can be moved only when no movable neighbour touches them. Smooth stone is the clean
+fan-out block.
+
+**0.6 Angry pistons.** A failed extension sets `angry` (state stays 0). The clearing pass (sim.rs
+321-334) clears `angry` on every nonmoving unpowered piston. A state-0 angry piston extends with
+no power. Since a piston is angry only after a failed powered attempt, the only way to act with
+no power at all is the exception: a piston that is **moving** at the clearing pass keeps
+`angry`; if its move finishes during this tick before its own chunk's turn starts, it is a
+candidate there and extends unpowered (test `angry_moved_piston_can_activate_after_movement_finishes`).
+**Within one chunk this is impossible:** the candidates are read when the chunk's turn starts
+(sim.rs 424-430, Lean `candidates`), the piston is still moving then (its mover acts during that
+turn), so it is skipped, and next tick its `angry` is cleared unless it is powered. Across a
+chunk boundary it depends on the chunk order, so an adversarial order removes it. It is
+irrelevant for "every order" and usable only for one fixed order near a chunk boundary.
+
+## 1. Theory
+
+### 1.1 Cycle lemma (proved, from 0.1-0.2)
+
+One cycle of piston `p` (facing `f`) moves at most two blocks: at its extension the block at
+`p+f` to `p+2f`, at its retraction (sticky only) the block at `p+2f` to `p+f`. The possible
+outcomes:
+
+| case | needs | net effect |
+| --- | --- | --- |
+| push only | plain piston, or sticky with a drop | `b` +f |
+| push and pull back | sticky, `b` still at `p+2f` | 0 |
+| pull only | sticky, nothing at `p+f` at extension | `c` -f |
+| push `b`, pull `c != b` | sticky, `b` left `p+2f` and `c` arrived before the retraction | `b` +f, `c` -f |
+| nothing | | 0 |
+
+### 1.2 Net +X bound (proved)
+
+Each X-facing cycle changes the total X coordinate `ΣX` of the blocks by at most +1: a `+X`
+piston adds +1 by pushing and -1 by pulling, a `-X` sticky piston -1 by pushing and +1 by
+pulling, and the table above has at most one of each per cycle. Sideways cycles do not change
+`ΣX`. A machine of `N` blocks that advances one cell needs `ΣX` to grow by `N`, so it needs
+**at least N X-cycles per cell**, each with its own power (1.3).
+
+### 1.3 Pulse accounting (proved; Lean: `card_powered_le_pulses`, `turn_new_pulse`)
+
+Assume the only power is observers and nothing is hard-powered (no rods, redstone blocks or
+solid fan-out). By 0.1 and 0.6 every extension (in one chunk) needs its piston powered at that
+stage, and every hold stage needs power too. By 0.3 a powered observer powers one piston, and an
+observer is powered once per finished move. One cycle moves at most two blocks, so it creates
+at most two pulses. Over a period, with `C` cycles, `H` hold stages and `M_O` observer moves:
+
+    C + H  <=  usable pulses  <=  M_O  <=  2 * (cycles that move an observer).
+
+Split the cycles into `a` (move two observers or one observer twice), `b` (move one observer
+once) and `z` (move no observer). Then `C + H <= 2a + b`, i.e.
+
+    a  >=  z + H.
+
+**Every cycle that moves no observer, and every hold stage, must be paid for by a cycle that
+moves observers twice.** With fan-out (0.5), replace `2a + b` by `5(2a + b)`; with permanent
+sources the count changes (1.8).
+
+### 1.4 Shuttles (proved for the no-hold case)
+
+A cycle that moves observers twice without a hold is "push `o` and pull `o` back" (1.1: without
+a drop the pulled block is the pushed one), a **shuttle**: net effect 0. Geometry: sticky piston
+`S` facing `f`, observer at `S+f` facing `g`. Pulses: the push finishes at `t+1`, so at stage
+`t+2` the observer (at `S+2f`) fires the piston at `S+2f+g`; it retracts at `t+2` (needs `S`
+unpowered then), finishes at `t+3`, and at stage `t+4` the observer (back at `S+f`) fires the
+piston at `S+f+g`. `g = -f` is useless (the observer would face `S`'s own arm/front, which `S`
+ignores) and `g = f` fires cells `S+3f` and `S+2f` (the second is empty after the pull). So the
+useful shuttle has `g ⊥ f` and **fires two neighbouring cells, 2 ticks apart, per input pulse**,
+and can repeat every 4 ticks (0.1). A shuttle is never its own target (`S ∉ {S+f+g, S+2f+g}`),
+but two shuttles can feed each other (a clock): per 8 ticks that clock spends 2 pulses and makes
+4, so it has 2 spare pulses per 8 ticks at fixed cells next to it.
+
+### 1.5-1.6 The power budget does not forbid PL1 flyers (sketch)
+
+1.3 is the only counting constraint, and shuttles satisfy it with room to spare: a carried clock
+of 4 blocks (2 sticky pistons, 2 observers) supplies a spare pulse every 4 ticks, and every
+carrying move of one of its observers is one more pulse (0.3). Carrying the clock costs at least
+4 X-cycles per cell (1.2), plus sideways moves, plus holds, so about 10-20 pulses per cell, while
+the clock alone makes about `T/4` spare pulses in a period of `T` ticks; the 5-block skeleton
+already has `T = 44`. So **counting cannot prove impossibility** (this was the hope of 1.6), and
+the difficulty is geometric: the spare pulses come out at fixed cells next to the clock, while
+the skeleton's pistons move relative to it during a period. The constraints a design must meet:
+
+1. every extension and hold stage has a pulse at the right cell at the right stage (0.3: an
+   observer moved at `t` fires at `t+2`);
+2. a shuttle's piston is unpowered at `t+2` (or the observer is not pulled back);
+3. a carried observer is not moved again in the tick its move finishes (or its pulse is lost);
+4. pistons in states 1-3 cannot be carried, so a shuttle cannot fire while it is being moved.
+
+### 1.7 Fan-out (sketch)
+
+A smooth stone in front of an observer fires up to 5 pistons per pulse (0.5), so the budget gets
+better by a factor of up to 5, at the price of one more carried non-piston block. The movement
+searches (`movegame/README.md`) found no small skeleton that carries a second non-piston block,
+so fan-out needs a larger skeleton just like shuttles do.
+
+### 1.8 Permanent sources (sketch)
+
+A stationary redstone block keeps its neighbours powered, so a piston next to it extends once
+and stays extended (0.4). Power changes only when the source moves (off for one stage, then on
+at the new cell). Each source move is one cycle and changes the powered set of up to 10 pistons
+(5 neighbours of the old cell, 5 of the new). This makes power a function of the geometry: the
+machine's state after each tick is determined by where the sources are. Such a machine needs
+pistons that are powered at their extension and unpowered two ticks later, so every useful
+piston must be next to a source at one stage and not next to it (or the source moving) at a later
+stage: each cycle of such a piston needs a source move nearby. With `r` sources and `C` cycles,
+`C <= 10 * (source moves)` and each source move is itself a cycle. So the budget is positive in
+principle (one source move can release or fire up to 10 pistons). Open: a concrete layout.
+
+### 1.9 Verdict on impossibility via counting
+
+Negative: no counting argument separates PL1 from the existing primitives (1.5-1.8). An
+impossibility proof, if PL1 flyers do not exist, has to use geometry and timing together
+(which cell a pulse reaches, and when). The evidence (Java PL1 flyer, all primitives working
+here, a 5-block movement skeleton, a first carried pulse) points to existence.
+
+### 1.13 Adversarial drops (proved for one drop; open for all drops at once)
+
+**Claim.** Let a sticky piston `p` push block `b` at tick `t`, and let `p` be unpowered at stage
+`t+2`. Then there is an update order under which `p` pulls `b` straight back at tick `t+2`.
+
+*Proof.* `b` is `moving` from tick `t` until `p`'s turn in tick `t+1` (0.1), so no piston moves
+it before then (moving blocks are immovable). In tick `t+1` put `p` after every piston that could
+move `b` (those whose front or two-ahead cell is `b`'s cell; they either act before `b` stops
+moving and fail on it, or do not touch it). In tick `t+2` put `p` first in the first chunk. Then
+between `p`'s finish and its retraction no piston touches `b`. `b` cannot act on its own either:
+if `b` is a piston, it was moving at stage `t+1` (no power, 0.3) and its own turn in `t+1` came
+while it was moving or before `p`'s finish, so it is still in state 0 at `p`'s turn in `t+2`,
+hence movable. `p` is in state 2 and unpowered at stage `t+2`, so it retracts and pulls `b` back
+(if `b` is not glazed terracotta). ∎
+
+**Consequence.** Under the every-order definition, a drop by a sticky piston needs a hold (power
+at stage `t+2` as well), a plain piston, or glazed terracotta. Each hold costs one more pulse,
+which is why the skeleton needs 17 pulses for 13 moves. The claim breaks one drop at a time; a
+single order that breaks every unheld drop of a machine at once needs the "before/after"
+constraints of different drops to be consistent within each tick, which can fail (open).
+
+### 1.10, 1.11, 1.12
+
+* **1.10 drops necessary, general strict case:** open (the sticky-only lane argument is in
+  `movegame/README.md`).
+* **1.11 six-block lower bound:** open. With 5 blocks the power source is a single observer `w`;
+  1.3 says shuttles of `w` (`a`) must be at least the non-`w` cycles plus holds. The four pistons
+  each need at least one net X move per cell (1.2), so `a >= 5 + (sideways cycles) - b`. No
+  contradiction yet; a proof needs the geometry of 1.4 (both shuttle targets are pistons next to
+  `w`'s two positions).
+* **1.12 speed bound:** see `formal/README.md`; the existing forward bound gives 2 bps at PL1.
+  1.3 adds a power term (extensions per tick <= pulses) that could lower it for observer-only
+  machines.
