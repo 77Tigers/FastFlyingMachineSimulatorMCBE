@@ -1,0 +1,54 @@
+# PL1 flyer research: handoff (2026-12-02)
+
+You are continuing research on push limit 1 (PL1) flyers for this repo's simulator
+(`SIMULATION.md`, Lean model `formal/`). User definitions: a flyer must fly under every
+update order, but one flying under even one specific order would already be a huge result.
+User rules: Lean is the goal, and smart ideas and new theory are wanted, not blind brute
+force. Never stop at "we need new theory": build it. Check in often, and use subagents for
+parallel work.
+
+## State
+
+* **Java exists:** a Java Edition PL1 flyer exists
+  ([mjtb49/Push-Limit-One-Flying-Machines](https://github.com/mjtb49/Push-Limit-One-Flying-Machines)).
+  It is a universal constructor: a register machine plus a recursive arm that installs, fires
+  and removes pistons, moving every block one at a time.
+* **Primitives (`README.md`, `build.py`, `check.py`):** everything that constructor needs works
+  here at PL1, with the same run under 20 seed/phase combinations: relay, install+fire, fetch,
+  drop (the hold trick), AND-NOT by obstruction, fan-out, and a self-sustaining shuttle clock.
+* **Lean (all build, no `sorry`, standard axioms):**
+  * `formal/Formal/PL1/Move.lean`: the move law for any facings (`turn_step1`,
+    `stateAt_steps1`).
+  * `PL1/Five.lean`: `pl1_five_blocks`, fewer than 5 blocks never fly.
+  * `formal/Formal/PowerCount.lean`: one powered piston per pulse; pulses come only from
+    finished moves; the power stage clears every pulse; a per-turn potential (pending pulses +
+    unfinished moves).
+* **Movement (`movegame/`):** in the relaxed move game, 5 blocks fly (P, Q, sticky +Y, sticky -Y,
+  observer; 13 moves, at least 4 drops). That is the Lean minimum, so movement arguments cannot
+  close PL1. Without drops nothing flies; there is a proof sketch for sticky-only sideways
+  pistons in `movegame/README.md`.
+* **Real-sim skeleton (`skeleton/drive.py`):** the 5-block skeleton runs in the real simulator
+  with 17 injected pulses per period (44 ticks), 20/20 seeds and phases.
+* **Gap:** power. The skeleton carries one observer, which pulses once per period. The exact
+  Rust solver `target/release/pl1-movegame` finds no skeleton with one each of P, Q, U, D
+  that carries a second power block (boxes up to 6x4, 5x5, 4x3x2; also with a 6th or 7th piston
+  in 4x4).
+
+## Next steps (in order)
+
+1. **Bigger skeletons that carry several observers.** Two skeletons that serve each other (one's
+   P/Q services the other's observer), or a skeleton plus a shuttle unit (a sticky piston and an
+   observer, the clock gadget). Design them by hand from the 5-block witness. Use
+   `pl1-movegame` only to check a pinned layout, or in boxes of 6x4 or less.
+2. **Power-consistent schedule:** every extension must have a pulse that reaches its piston (one
+   per pulse, or 4 through a hard-powered stone), and retractions need no power. Shuttles turn 1
+   pulse into 2. Check it in the real sim with `skeleton/drive.py`-style injection first, then
+   replace the injections one by one with carried observers.
+3. **Lean:**
+   * Fold `turn_potential_card` over a tick and a run: pulses at a stage are at most the
+     unfinished moves at the previous tick start plus the moves started in that tick.
+   * Formalise "drops are necessary" (strict game: sticky-only sideways case first).
+   * Once a flyer exists, verify it under every order: a serial/commuting-turns theorem, then
+     `Verify.lean`.
+4. **If a power obstruction shows up**, turn it into the impossibility theorem. It must use
+   power or timing; movement alone is not enough.
