@@ -167,7 +167,7 @@ Target: a self-powered PL1 flyer in the real sim, first for one order, then for 
   source is never pushed, the window argument for Q, everything stays near the source.
 - [ ] 1.17 **1.16 across chunk borders** (paper): several powered pistons per tick; find an
   oracle (or another argument) that keeps the run token-free, or bound token firings.
-- [ ] 1.18 **Minimum power supply** (paper): what power does a PL1 flyer need? One observer is
+- [p] 1.18 (THEORY 1.18 table; 1.16 extended to two -X pistons) **Minimum power supply** (paper): what power does a PL1 flyer need? One observer is
   out (1.15), one redstone/rod with one -X piston is out (1.16). Two observers that fire each
   other (clock) work as power. Aim: "a flyer needs a cross-firing observer pair, or a permanent
   source plus two -X pistons, or ...".
@@ -207,3 +207,4 @@ One line per finished item: date, time, item, evidence.
 - 2026-12-02 03:41 THEORY 1.15 loophole closed for one observer: the oracle that runs the powered piston last keeps every run token-free (invariant: angry pistons are powered; uses no consecutive pulses), so a single-observer PL1 machine never flies under every order.
 - 2026-12-02 03:44 3.3: design rules from 1.15/1.16 in CONSTRUCTION.md (a piston never pushes its own power source; no self-firing shuttle; skeleton + unit firing constraints). THEORY 1.16 generalized: one redstone/rod with one -X piston never flies (one chunk).
 - 2026-12-02 09:35 2.13, 2.14 done: THEORY 1.15 fully in Lean. `pl1_one_obs_no_flight`: a Wf observer-powered PL1 state with at most one observer and no stray anger has an oracle along which it advances at most a constant (no flight under every order). Running: 2.15 (1.16 in Lean, subagent).
+- 2026-12-02 09:40 1.18: THEORY 1.18 table of excluded power supplies; 1.16 extended to at most two -X pistons (each backward move of R lies in at most one window per -X piston); single observer + solids: observer still never pushed, counting open.

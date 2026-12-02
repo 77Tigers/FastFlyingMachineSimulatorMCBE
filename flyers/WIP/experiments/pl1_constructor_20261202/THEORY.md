@@ -455,7 +455,22 @@ only `-X` piston (so the windows of step 3 are disjoint and nothing else pulls `
 number of `+X` pistons (each powered push happens next to `R`, and only `+X` pistons pull `R`
 back), sideways pistons and passive non-solid blocks are allowed. So: **in a token-free run, a
 PL1 machine with a single redstone block or rod as its power and a single `-X` piston never
-flies.** Two `-X` pistons can overlap their windows and share the backward pulls of `R`.
+flies.**
+
+**Two `-X` pistons.** Windows of different `-X` pistons can overlap, but each `-X` move of `R`
+lies in at most one window of each `-X` piston. Over `[0, T)` with `k` pistons facing `-X`,
+`Q_R` pulls of `R` by them and `M` moves of `R` in `-X` (all pulls by `+X` pistons, since `R` is
+never pushed): each window holds at least 2 `-X` moves (plus one for every pull of `R` by another
+`-X` piston inside it), so `k M >= 2 (Q_R - k)` and `x_R(T) - x_R(0) <= Q_R - M <=
+Q_R (1 - 2/k) + 2`. For `k <= 2` this is bounded: **one redstone block or rod with at most two
+`-X` pistons never flies (token-free).** From `k = 3` on, three windows can share each backward
+move and the count allows `R` to advance; whether the geometry allows it is open.
+
+**One observer plus solids (fan-out).** Step 3 of 1.15 survives: a piston `S` pushing `O` has `O`
+at `S + d`, and a solid `B` powering `S` sits at `S + e` (`e != d`), so `B - O = e - d` has length
+`sqrt 2` or `2` and `O` cannot face `B`. So in a token-free run the lone observer is still never
+pushed. But one pulse now powers up to 5 pistons through `B`, so step 4's one-for-one count fails
+(extensions <= 5 x pulses), and the oracle of 1.15 must order several powered pistons. Open.
 
 With 1.15 this gives **the six-block lower bound (1.11) for token-free runs**: every PL1 flyer that
 lives in one chunk needs at least 6 blocks, and with observer power it holds under every order
@@ -463,3 +478,18 @@ in any chunks (1.15's oracle). The Lean five-block bound (`pl1_five_blocks`) is 
 this one uses power. Open: a redstone block or rod as the source across a chunk border.
 Lean route: the per-tick facts (powered in own tick, never pushed, the window argument for `Q`)
 on top of the `PL1/OneObserver.lean` work.
+
+### 1.18 Minimum power supply of a PL1 flyer (summary, 2026-12-02)
+
+What a PL1 flyer cannot be powered by:
+
+| power | status |
+| --- | --- |
+| one observer, nothing else (`ObsPowered`, at most one observer) | **impossible under every order (Lean: `pl1_one_obs_no_flight`)** |
+| one redstone block or rod, at most two `-X` pistons, no solids | impossible in token-free runs (paper, 1.16; one chunk is token-free) |
+| one observer plus solids (fan-out) | open: the observer is never pushed, but one pulse fires up to 5 pistons |
+| one redstone block or rod, three or more `-X` pistons | open: windows can share backward moves |
+| two observers firing each other | possible as power (the `clock` gadget); no flyer yet |
+
+So a PL1 flyer needs two power blocks, or one permanent source with three `-X` pistons, or one
+observer with fan-out. The construction target stays the cross-firing observer pair (`clock`).
