@@ -391,7 +391,7 @@ pulls it, so `Q` must pull `R` at least once per period; `Q` was powered by `R` 
 (so `R` was a non-front neighbour of `Q`), and must find `R` at `Q - 2X` when it retracts, while
 its arm blocks `Q - X`. Going around the arm takes at least 3 pulls of `R` by `P`, `U` or `D`
 during one extension of `Q`, and each of those is a retraction that needs its own piston
-unpowered. Next: show these 3 pulls cannot be scheduled.
+unpowered. This is settled in 1.16.
 
 **The loophole (multi-chunk runs).** If a mover `M` in one chunk moves `S` (made angry by a pulse
 in the previous tick) and `S`'s chunk turn starts after `M` finishes it, `S` can extend from its
@@ -400,3 +400,36 @@ can process `S`'s chunk first in that tick; doing this consistently for all live
 is not yet shown. Lean route: a token-free hypothesis (`∀ t, extensions at t ⊆ pw(t)`), steps 2
 and 3 per tick from `pistonPowered`, then the counting with `restPw`, `pulses_le_obsMoves` and a
 rear-min lemma like `chain_stuck`.
+
+### 1.16 Five blocks never fly at PL1 (paper proof, token-free runs; 1.11 done in one chunk)
+
+**Claim.** In a token-free run (e.g. one chunk), no PL1 machine of 5 blocks flies. By
+`pl1_flyer_needs` and `pl1_needs_opposite` (Lean) the blocks are a `+X` piston `P`, a sticky
+`-X` piston `Q`, two opposite sideways pistons `U`, `D`, and one power block `R`. If `R` is an
+observer, 1.15 applies. Otherwise `R` is a redstone block or a rod; with no solids both power
+exactly the pistons that have `R` as a nonmoving neighbour on a side other than their front.
+
+1. **`R` is never pushed** (1.15, step 3): a pusher is powered in its own tick (token-free),
+   only `R` powers, and `R` does not power from the pusher's front cell.
+2. **X moves of `R`.** `U`, `D` move nothing in X. `+X` moves of `R` come only from `Q`'s pulls
+   (`P` would have to push it). `-X` moves come only from `P`'s pulls (sticky `P`) or `Q`'s
+   pushes.
+3. **Each pull of `R` by `Q` costs two pulls of `R` by `P`.** Let `Q` extend at tick `t1` and
+   retract, pulling `R`, at `t2`. At `t1`'s power stage `R` powers `Q`, so `R` is a non-front
+   neighbour: `x_R >= x_Q`. At `t2`, `R` is at `Q - 2X`: `x_R = x_Q - 2`. `Q` cannot move
+   in between (states 1-3 are immovable), so `R` makes at least two `-X` moves inside the window
+   `[t1, t2)`; they are not `Q`'s pushes (`Q` is extended), so they are pulls by `P`. Windows of
+   different `Q` cycles are disjoint.
+4. So with `Q_R` and `P_R` the pulls of `R` by `Q` and by `P` over `[0, T)`:
+   `P_R >= 2 (Q_R - 1)` (one window may start before 0), and
+   `x_R(T) - x_R(0) <= Q_R - P_R <= 2 - Q_R <= 2`. **`R` never gets more than 2 cells ahead.**
+5. **Everything stays near `R`.** A block moves `+X` only by a push from `P` (powered then, so
+   `x_P <= x_R + 1` and the block lands at `<= x_R + 3`) or by a pull from `Q` (powered at its
+   extension, so `x_Q <= x_R + 1` then and still at the pull, and the block lands at `x_Q - 1`).
+   So every block's X stays below `max(initial X, x_R(0) + 5)`: speed 0. ∎
+
+With 1.15 this gives **the six-block lower bound (1.11) for token-free runs**: every PL1 flyer that
+lives in one chunk needs at least 6 blocks. The Lean five-block bound (`pl1_five_blocks`) is
+movement only; this one uses power. The same multi-chunk token loophole as in 1.15 remains.
+Lean route: the per-tick facts (powered in own tick, never pushed, the window argument for `Q`)
+on top of the `PL1/OneObserver.lean` work.
