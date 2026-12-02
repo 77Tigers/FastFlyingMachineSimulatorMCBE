@@ -621,7 +621,7 @@ Design rule for the construction (3.x): in a two-observer flyer, the front obser
 moved forward by a push that the rear observer fires, and the rear one catches up by its own
 push or a pull. The `clock` gadget (each observer fires the other's shuttle) has that shape.
 
-### 1.17a Tokens across chunks need a chunk-border crossing (paper, 2026-12-02)
+### 1.17a Tokens across chunks need a chunk-border crossing (paper; core in **Lean: `tick_tokenFree_ordered`**, `PL1/TokenOrder.lean`)
 
 Toward 1.17 (making 1.19 / 1.20 hold under every order). Facts from `Sim.lean` (THEORY 1.15
 step 1): anger is set only in a piston's own state-0 turn; `clearAngry` removes it from every

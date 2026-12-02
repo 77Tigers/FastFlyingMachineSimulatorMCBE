@@ -183,8 +183,10 @@ Target: a self-powered PL1 flyer in the real sim, first for one order, then for 
   sources**: what geometry lets two sources leapfrog with P, Q, U, D? 6-block case open.
 - [x] 2.18 (**done: `PL1/OneEmitterChunk.lean`**, 829ffec: `pl1_one_emitter'` under AngryPw, `_1ch` forms; key step `turn_ebnd_of_fire` needs only token-free firing) **Lean: `pl1_one_emitter` in one chunk**.
 - [x] 2.20 (**done: `PL1/Overtake.lean`**, dcaf392: `push_src_behind`, `follower_not_pushed`, `tick_leapfrog_leader`) **Lean 1.22**.
-- [ ] 2.21 **Lean 1.17a core**: a tick whose chunk order puts every dangerous piston no later than its finisher is token-free (`PL1/TokenOrder.lean`, subagent running). With 2.18 this reduces "one emitter never flies under every order" to the existence of such an order every tick.
+- [x] 2.21 (**done: `tick_tokenFree_ordered`, `tokenFree_of_ordered`, `PL1/TokenOrder.lean`**, 75a74ff) **Lean 1.17a core**: a tick whose chunk order puts every dangerous piston no later than its finisher is token-free (`PL1/TokenOrder.lean`, subagent running). With 2.18 this reduces "one emitter never flies under every order" to the existence of such an order every tick.
 - [x] 2.19 (**done: `pl1_leapfrog`, `tick_leapfrog`, `PL1/LeapFrog.lean`**, commit e2e41ca) **Lean THEORY 1.21 leapfrog**.
+- [ ] 2.22 **Lean 1.17a order consistency** (`PL1/TokenOrder2.lean`, subagent running): an ordered tick leaves every dangerous piston no later than its new finisher, up to a border crossing.
+- [ ] 2.23 **Lean: `pl1_one_emitter` from `TokenFree`** (`PL1/OneEmitterTF.lean`, subagent running).
 - [x] 2.8 (partial) `Diamond.lean`: `foldlM_perm_of_diamond`, `chunkTurn_eq_of_diamond`,
   `tick_eq_of_turnsOK`. One-step check: `DiamondInv.lean` (`diamondOK_of_inv`,
   `turnsOK_of_inv`, `tick_eq_of_inv`): an invariant kept by piston turns plus pairwise
