@@ -85,7 +85,7 @@ Goal: find the obstruction if one exists, or learn exactly what a flyer must con
   power), from `card_powered_le_pulses`. Then the version with fan-out (factor 5) and sources.
 - [x] 2.3 Pulses at the start of t+1 <= observer moves finished in tick t (from
   `turn_new_pulse`). Together with 2.2: the pulse tree of 1.3 as a Lean inequality.
-- [ ] 2.4 Cycle lemma 1.1 in the real semantics (one piston, one pulse, nothing else touching
+- [p] 2.4 (pieces in Lean: `turn_step1` one block one cell per move, `restPw` one extension per power event, `tick_spec` state order 0->1->2->3->0, `strict_no_advance` for the no-hold case; 1.15 step 3 adds: a piston is never powered from its front cell) Cycle lemma 1.1 in the real semantics (one piston, one pulse, nothing else touching
   its block). Hard part: excluding interference from other pistons; state it with that as a
   hypothesis first.
 - [x] 2.5 Move game in Lean: define the relaxed game on finite configurations, prove the

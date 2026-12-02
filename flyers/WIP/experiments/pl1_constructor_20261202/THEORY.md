@@ -409,7 +409,10 @@ anger at `t - 1`, and `S` was not powered at `t - 1` (no consecutive pulses), so
 was not angry. So `I(t+1)`. Under `I`, every extension is powered in its own tick (step 1), and
 steps 2-5 go through. **So 1.15 holds for the every-order definition, with no chunk
 assumption: no PL1 machine powered by a single observer flies under every order.** (Assumes no
-angry piston at the start, true for built machines.)
+angry piston at the start, true for built machines.) The oracle argument uses only two facts: at most one piston is
+powered per tick, and no piston is powered at two consecutive stages (a moving piston is never
+powered, so `I` also says that no angry piston is moving). Any machine with these two properties
+has a token-free run under this oracle.
 
 For several powered pistons per tick (redstone, rod, several observers) "run the powered
 pistons last" can clash with the chunk grouping, so 1.16 needs another argument for multi-chunk
