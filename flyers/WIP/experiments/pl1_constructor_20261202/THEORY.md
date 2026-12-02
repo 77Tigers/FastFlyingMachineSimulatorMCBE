@@ -500,3 +500,13 @@ What a PL1 flyer cannot be powered by:
 
 So a PL1 flyer needs two power blocks, or one permanent source with three `-X` pistons, or one
 observer with fan-out. The construction target stays the cross-firing observer pair (`clock`).
+
+**Six blocks.** A 6-block PL1 flyer has `P`, `Q`, `U`, `D` (Lean needs-lemmas) and two more
+blocks. If one of them is the only power block: an observer is excluded under every order (1.15
+holds with any other blocks), a redstone block is excluded in token-free runs (1.16, any
+passive blocks; a redstone block does not hard-power solids), and so is a rod with no solid. A
+sixth piston with one power block: excluded the same way (at most two `-X` pistons). Left
+open: two power blocks (observer + observer, observer + redstone/rod, two of redstone/rod), and
+one observer or rod plus a solid (fan-out). The bounded `pl1-movegame` search found no skeleton
+of `P`, `Q`, `U`, `D` that carries a second power block in small boxes (HANDOFF), which points
+to 7 blocks at least, but that is not a proof.
