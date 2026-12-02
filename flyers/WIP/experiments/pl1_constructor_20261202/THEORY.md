@@ -335,3 +335,54 @@ relaxed move game's minimum, with no slack (`obsMoves = 9`, `A = 9` would force 
 every cycle at full cost 2 and every observer move followed by an extension). Period >= 18 ticks.
 To close 1.11 for observer power: show the single observer cannot be moved 9 times per period
 while each of its pulses lands on a piston ready to extend.
+
+### 1.15 One observer is not enough at PL1 (paper proof, token-free runs; covers 1.11's observer case)
+
+**Claim.** At push limit 1, take a machine whose only power block is a single observer `O` (`ObsPowered`: no
+rod, redstone block, solid or glue; any number of pistons and other blocks), and a run in which no
+extension is fired by an angry token alone (*token-free*: true when all pistons stay in one
+chunk, see step 1). Then the minimum X of the non-observer blocks rises by at most `K + 1` over
+the whole run. So the machine never flies; in particular no 5-block (P, Q, U, D, O) flyer with
+observer power exists in one chunk.
+
+Proof, from the semantics in `formal/Formal/Sim.lean`:
+
+1. **Every extension is powered in its own tick.** `pistonTurn` extends a state-0 piston `S`
+   if it is powered or angry. `clearAngry` removes the anger of every nonmoving unpowered
+   piston at the start of the tick, so anger survives unpowered only on a *moving* `S`. A
+   moving `S` is not among its chunk's `candidates` (read when the chunk turn starts), and its
+   mover finishes it only in its own turn, so within one chunk `S` gets no turn that tick, and
+   at the next tick it is nonmoving and loses the anger unless powered. Hence in one chunk
+   every extension at tick `t` has `S ∈ pw(t)`.
+2. **At most one powered piston per tick.** `pistonPowered` with no rods, redstone or solids:
+   a pulsing, nonmoving observer powers only the piston at `O + O.dir`. One observer, at most
+   one pending pulse, so `|pw(t)| <= 1` and **extensions(t) <= pulses(t)**.
+3. **No extension ever pushes the observer.** `pistonPowered` needs the powering neighbour at
+   `S + e` with `e != d` (`d` = `S`'s facing): an observer directly in front of a piston
+   cannot power it. If `S` extends at tick `t` pushing `O`, then `O` was at `S + d` at `S`'s turn
+   and also at the power stage (a block moved earlier in the tick is moving, hence immovable,
+   and the push would fail). So `O` did not power `S`, and nothing else can (step 2):
+   contradiction with step 1. Hence `O` moves only by sticky retraction pulls.
+4. **Counting.** Pulses come from finished observer moves, at most one per move
+   (`pulses_le_obsMoves`), so over `[0, T)`: `E <= 1 + #(O moves) = 1 + R_O`, with `E` the
+   extensions and `R_O` the retractions that pull `O`. Retractions number at most `E + K`, and
+   each pulls at most one block (PL1), so **retractions that pull a non-observer number at most
+   `K + 1` over the whole run.**
+5. **The rear non-observer only moves by pulls.** Let `m` be the least X of a non-observer
+   block. A block at `x = m` moves `+X` only by a push from a `+X` piston at `m - 1` (a
+   non-observer left of `m`: impossible) or by a sticky `-X` pull. Each block moves at most once
+   per tick (moving blocks are immovable), so `m(t+1) <= m(t) + 1`, with equality only if some
+   non-observer is pulled in tick `t`. So `m(T) <= m(0) + K + 1`. ∎
+
+**What it means.** With observer power at PL1, a mover needs at least two observers (or other
+sources); the self-sustaining clock in `README.md` uses two. Step 3 is the key fact: one
+observer can never be pushed, only pulled, and each pull buys one extension, so pulls of other
+blocks are never paid for. With two observers, `O1` can power a piston that pushes `O2`.
+
+**The loophole (multi-chunk runs).** If a mover `M` in one chunk moves `S` (made angry by a pulse
+in the previous tick) and `S`'s chunk turn starts after `M` finishes it, `S` can extend from its
+token alone, at a new position, and step 3 fails. Under the every-order definition the oracle
+can process `S`'s chunk first in that tick; doing this consistently for all live tokens at once
+is not yet shown. Lean route: a token-free hypothesis (`∀ t, extensions at t ⊆ pw(t)`), steps 2
+and 3 per tick from `pistonPowered`, then the counting with `restPw`, `pulses_le_obsMoves` and a
+rear-min lemma like `chain_stuck`.
