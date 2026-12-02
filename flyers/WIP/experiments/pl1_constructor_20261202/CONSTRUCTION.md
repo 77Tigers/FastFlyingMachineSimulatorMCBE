@@ -103,5 +103,6 @@ cycle a pulse, and only observer moves make pulses. So a design with `K` pistons
 observers needs at least `K` observer shuttles per cell (pulse surplus +1 each) on top of one
 cycle per block, i.e. at least `2N - O` cycles per cell, plus one pulse per hold. For the
 skeleton plus `m` shuttle units (one sticky piston and one observer each): `K = 4 + m`,
-`O = 1 + m`, so at least `13 + 3m` cycles and `17 + 3m` pulses per cell (with the 4 holds). The
+`O = 1 + m`, so at least `9 + 3m` cycles and `13 + 3m` pulses per cell (with the 4 holds; the
+skeleton itself uses 13 cycles and 17 pulses). The
 speed is then far below 1 bps; speed is not the issue, the geometry of where pulses land is.
