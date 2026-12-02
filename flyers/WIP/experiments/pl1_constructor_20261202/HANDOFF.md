@@ -103,8 +103,9 @@ construction). The items below are its short version.
 5. **Power obstructions found (2026-12-02, second half).** One power-emitting block (observer,
    rod or redstone block) never suffices, with any pistons and any solids (Lean
    `pl1_one_emitter`, calm tick starts; THEORY 1.20). With several emitters the leading one
-   advances only by a push that another emitter fired (THEORY 1.21; Lean in progress as
-   `PL1/LeapFrog.lean`). So any construction is built around a leapfrogging emitter pair: write
+   advances only by a push that another emitter fired (THEORY 1.21, Lean `pl1_leapfrog`;
+   THEORY 1.22: a push never lets an emitter overtake, so with two emitters the leader is pushed
+   and the follower pulled). So any construction is built around a leapfrogging emitter pair: write
    down, per period, which emitter is pushed by which piston fired by which other emitter
    before anything else. Open theory: (a) every order across chunks (THEORY 1.17a: under a
    fixed chunk order a token needs a chunk-border crossing); (b) whether two emitters can

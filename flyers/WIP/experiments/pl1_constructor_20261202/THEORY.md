@@ -597,7 +597,7 @@ exactly the block two ahead, slime or not.
 So **in one chunk (token-free), every PL1 flyer needs at least two power-emitting blocks.** For one observer and no solid this holds under every order (Lean, 1.15). For the
 other cases the multi-chunk question is 1.17.
 
-### 1.21 Two or more sources: the leading source must be pushed (paper, token-free, 2026-12-02)
+### 1.21 Two or more sources: the leading source must be pushed (**Lean: `pl1_leapfrog`**, `PL1/LeapFrog.lean`; calm tick starts)
 
 With several power-emitting blocks, steps 1, 3 and 4 of 1.20 still bound pulls: a
 `-X` piston powered at its extension by source `R_j` sits at `x <= x_{R_j} + 1`, so whatever it
