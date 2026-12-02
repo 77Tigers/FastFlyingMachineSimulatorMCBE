@@ -84,3 +84,24 @@ path). This is also why the movement searches in boxes of at most 6 x 4 or 5 x 5
   (`README.md`). Its size is hundreds of blocks or more and its period thousands of ticks. It
   is the existence route of last resort: it does not need the small-box searches to succeed.
 * **3.12 verification:** no candidate yet.
+
+## 3.4 Fan-out through a stone on the skeleton (dropped for the current schedule)
+
+A pulse into a stone powers every piston next to the stone at the same stage, so fan-out only
+helps where the ledger (3.1) needs several pistons at one stage: stages 14 (fire Q(2,3), hold
+U(2,1)), 32 (fire P(2,3), hold U(2,1)), 42 (fire D(1,3), hold Q(3,2)) and 44 (fire P(1,1), hold
+D(1,3)). In each pair the held piston has just pushed the fired one, so the only cell next to
+both is the held piston's arm ((2,2), (2,2), none at all for D(1,3)/Q(3,2), (1,2)). No stone fits
+in 2D or 3D. Every other stage needs one piston. So fan-out needs a re-timed schedule in which
+independent moves fire at the same stage, and a stone placed next to both pistons at that
+stage, which is a new design, not a patch.
+
+## Bounds that any self-powered design must respect (THEORY 1.14, Lean `SpeedObs.lean`)
+
+With observer power only, every block needs one forward move per cell, each move a cycle, each
+cycle a pulse, and only observer moves make pulses. So a design with `K` pistons and `O`
+observers needs at least `K` observer shuttles per cell (pulse surplus +1 each) on top of one
+cycle per block, i.e. at least `2N - O` cycles per cell, plus one pulse per hold. For the
+skeleton plus `m` shuttle units (one sticky piston and one observer each): `K = 4 + m`,
+`O = 1 + m`, so at least `13 + 3m` cycles and `17 + 3m` pulses per cell (with the 4 holds). The
+speed is then far below 1 bps; speed is not the issue, the geometry of where pulses land is.

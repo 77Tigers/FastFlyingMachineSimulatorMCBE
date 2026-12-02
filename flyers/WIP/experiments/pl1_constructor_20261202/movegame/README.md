@@ -73,7 +73,7 @@ it), which is exactly the real-sim hold trick.
   real flyer needs a power layer (more observers, or redstone blocks whose adjacency changes as
   the skeleton moves), which needs more blocks and more moves.
 
-## Why drops matter (proof sketch, not yet in Lean)
+## Why drops matter (five blocks: in Lean, `strict_no_advance` in `formal/Formal/PL1/MoveStrict.lean`, any box)
 
 Take the strict game with sticky sideways pistons only (`U`, `D` and the Z analogues), so every
 sideways move is a pull. A sticky `+Y` piston at lane `y` moves blocks only from lane `y+2` to

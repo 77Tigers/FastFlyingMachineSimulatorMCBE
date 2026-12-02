@@ -146,6 +146,13 @@ Target: a self-powered PL1 flyer in the real sim, first for one order, then for 
 - [ ] 2.12 Lean version of THEORY 1.14 (observer-powered PL1 <= 1 bps): X-sum ledger split by
   kind (pistons / observers / others, forward minus backward moves), one forward move per cycle,
   pulses <= observer moves, cycles >= 2N - O per cell.
+  Pieces in Lean: extensions(t+1) <= pulses(t) + tokens (`restPw`, `run_ext_le_pulses`);
+  pulses(t+2) on observers moved in tick t (`tick_pulses_obs`, `PulseTwo.lean`); pairs <= N-K
+  (`stateAt_pulses_two`); extension rate <= K/4 (`stateAt_ext_rate`, `ExtRate.lean`); the hiD
+  chain per direction (`TickResult2.hiD d`); signed X ledger by kind (`XLedger.lean`, in
+  progress). Missing: the per-list cost bound (THEORY 1.14 "Lean route": a list owned by a
+  piston with `moveDx = 1` costs <= 2, `0` costs <= 1 (observer), `-1` costs <= 0, at PL1),
+  the sum over directions, and the final assembly like `speed_bound_pow2`.
 - [x] 2.8 (partial) `Diamond.lean`: `foldlM_perm_of_diamond`, `chunkTurn_eq_of_diamond`,
   `tick_eq_of_turnsOK`. An efficient decidable check (pairwise, not k!) is still open.
 
