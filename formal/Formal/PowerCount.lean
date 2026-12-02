@@ -194,4 +194,32 @@ theorem turn_new_pulse (hW : Wf cx.st) (h : pistonTurn c cx pos = .ok cx') {q : 
 
 end
 
+
+theorem mem_pulses {s : St} {q : Pos} : q ∈ s.pulses ↔ s.pulseAt q = true := by
+  unfold St.pulses
+  rw [Finset.mem_filter]
+  constructor
+  · exact fun h => h.2
+  · intro h
+    refine ⟨?_, h⟩
+    unfold St.pulseAt at h
+    split at h
+    · rename_i d hq
+      exact St.mem_body.mpr ⟨_, hq, by simp [Block.kind]⟩
+    · cases h
+
+/-- **Counting form.** One piston turn creates at most as many new pulses as the piston's list
+of unfinished moves is long (at push limit `PL` that list has at most `PL` blocks). -/
+theorem turn_new_pulses_card {c : Config} {cx cx' : Ctx} {pos : Pos} (hW : Wf cx.st)
+    (h : pistonTurn c cx pos = .ok cx') :
+    (cx'.st.pulses \ cx.st.pulses).card ≤ (cx.st.list pos).length := by
+  classical
+  have hsub : cx'.st.pulses \ cx.st.pulses ⊆ (cx.st.list pos).toFinset := by
+    intro q hq
+    rw [Finset.mem_sdiff, mem_pulses, mem_pulses] at hq
+    rcases turn_new_pulse hW h hq.1 with h1 | h1
+    · exact absurd h1 hq.2
+    · exact List.mem_toFinset.mpr h1
+  exact (Finset.card_le_card hsub).trans (List.toFinset_card_le _)
+
 end FF
