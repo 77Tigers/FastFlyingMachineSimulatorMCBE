@@ -336,7 +336,7 @@ every cycle at full cost 2 and every observer move followed by an extension). Pe
 To close 1.11 for observer power: show the single observer cannot be moved 9 times per period
 while each of its pulses lands on a piston ready to extend.
 
-### 1.15 One observer is not enough at PL1 (paper proof, token-free runs; covers 1.11's observer case)
+### 1.15 One observer is not enough at PL1 (paper proof; every order, via the oracle below; covers 1.11's observer case)
 
 **Claim.** At push limit 1, take a machine whose only power block is a single observer `O` (`ObsPowered`: no
 rod, redstone block, solid or glue; any number of pistons and other blocks), and a run in which no
@@ -384,9 +384,9 @@ blocks are never paid for. With two observers, `O1` can power a piston that push
 blocks power every other neighbour; there are no solids, so no hard power), so in a token-free
 run `R` is never pushed, only pulled. Step 2 fails (`R` powers up to 5 pistons at once), but
 a powered piston cannot retract (state 2 waits for no power) and `R` powers nothing while it
-moves, so every retraction of a piston that `R` powered needs a pull of `R` in between. Open:
-turn this into a bound; one pull of `R` can release several pistons, so the count is not
-one-for-one as with the observer. Lead for the 5-block case (P, Q, U, D, R): `R` moves `+X` only when `Q`
+moves, so every retraction of a piston that `R` powered needs a pull of `R` in between. One
+pull of `R` can release several pistons, so the count is not one-for-one as with the observer,
+and the general case is open. Lead for the 5-block case (P, Q, U, D, R): `R` moves `+X` only when `Q`
 pulls it, so `Q` must pull `R` at least once per period; `Q` was powered by `R` at its extension
 (so `R` was a non-front neighbour of `Q`), and must find `R` at `Q - 2X` when it retracts, while
 its arm blocks `Q - X`. Going around the arm takes at least 3 pulls of `R` by `P`, `U` or `D`
@@ -443,7 +443,7 @@ exactly the pistons that have `R` as a nonmoving neighbour on a side other than 
    `x_R(T) - x_R(0) <= Q_R - P_R <= 2 - Q_R <= 2`. **`R` never gets more than 2 cells ahead.**
 5. **Everything stays near `R`.** A block moves `+X` only by a push from `P` (powered then, so
    `x_P <= x_R + 1` and the block lands at `<= x_R + 3`) or by a pull from `Q` (powered at its
-   extension, so `x_Q <= x_R + 1` then and still at the pull, and the block lands at `x_Q - 1`).
+   extension, so `x_Q <= x_R` then and still at the pull, and the block lands at `x_Q - 1`).
    So every block's X stays below `max(initial X, x_R(0) + 5)`: speed 0. ∎
 
 With 1.15 this gives **the six-block lower bound (1.11) for token-free runs**: every PL1 flyer that
