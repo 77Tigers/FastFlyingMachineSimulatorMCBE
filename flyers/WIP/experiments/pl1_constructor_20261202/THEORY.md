@@ -386,7 +386,12 @@ run `R` is never pushed, only pulled. Step 2 fails (`R` powers up to 5 pistons a
 a powered piston cannot retract (state 2 waits for no power) and `R` powers nothing while it
 moves, so every retraction of a piston that `R` powered needs a pull of `R` in between. Open:
 turn this into a bound; one pull of `R` can release several pistons, so the count is not
-one-for-one as with the observer.
+one-for-one as with the observer. Lead for the 5-block case (P, Q, U, D, R): `R` moves `+X` only when `Q`
+pulls it, so `Q` must pull `R` at least once per period; `Q` was powered by `R` at its extension
+(so `R` was a non-front neighbour of `Q`), and must find `R` at `Q - 2X` when it retracts, while
+its arm blocks `Q - X`. Going around the arm takes at least 3 pulls of `R` by `P`, `U` or `D`
+during one extension of `Q`, and each of those is a retraction that needs its own piston
+unpowered. Next: show these 3 pulls cannot be scheduled.
 
 **The loophole (multi-chunk runs).** If a mover `M` in one chunk moves `S` (made angry by a pulse
 in the previous tick) and `S`'s chunk turn starts after `M` finishes it, `S` can extend from its
