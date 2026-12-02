@@ -647,6 +647,15 @@ at `t + 1` is its chunk at `t`, which runs before its finisher's chunk again, so
 reads it as moving and it gets no turn; after that it is finished, and its anger is cleared at
 the next tick start unless it is powered there. (Within one chunk this is 1.15 step 1.)
 
+**Which crossings matter.** Chunks are 16-wide columns, so a mover and the cell next to it
+never straddle two borders. If `S` crosses a border by a *pull*, the puller sits next to `S`'s
+new cell on the far side, in `S`'s new chunk: no constraint. If `S` crosses by a *push* in
+direction `u`, the pusher sits behind `S`'s old cell, in `S`'s old chunk `C`, and the constraint
+is `C + u` before `C`. Vertical moves never change the chunk. So with the fixed order "larger
+chunk X first, then larger chunk Z first", **a token can fire only for an angry piston that was
+pushed across a chunk border in `-X` or `-Z` in the previous tick** (and the mirrored orders
+move the bad directions to `+X` or `+Z`).
+
 **What is left.** A crossing `S` pushed from chunk `C` into chunk `C'` by a pusher in `C` needs
 `C'` before `C` at the next tick. Pulls by a `-X` piston land next to the puller, so a pull
 across a border puts `S` in the puller's chunk (no constraint) unless the puller is itself near
