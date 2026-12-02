@@ -493,11 +493,11 @@ What a PL1 flyer cannot be powered by:
 | power | status |
 | --- | --- |
 | one observer, nothing else (`ObsPowered`, at most one observer) | **impossible under every order (Lean: `pl1_one_obs_no_flight`)** |
-| one observer, redstone block or rod, plus any solids (fan-out) | impossible in token-free runs (paper, 1.20) |
+| one observer, redstone block or rod, plus any pistons and solids (fan-out, glue) | impossible in token-free runs (paper 1.20; **Lean `pl1_one_emitter`** under calm tick starts) |
 | one redstone block, or one rod with no solid, any pistons | impossible in token-free runs (paper 1.19; **Lean `pl1_one_source`** under calm tick starts) |
 | two observers firing each other | possible as power (the `clock` gadget); no flyer yet |
 
-So, in token-free runs (one chunk), a PL1 flyer without glue needs at least two power-emitting
+So, in token-free runs (one chunk), every PL1 flyer needs at least two power-emitting
 blocks, and they must push each other forward (1.20, 1.21; across chunks see 1.17). The construction target stays the cross-firing observer pair (`clock`).
 
 **Six blocks.** A 6-block PL1 flyer has `P`, `Q`, `U`, `D` (Lean needs-lemmas) and two more
@@ -538,11 +538,11 @@ paper needs only "every angry piston at a tick start is powered", which holds in
 Weakening the Lean hypothesis to that is item 2.16. Across chunks (several powered pistons per
 tick), whether some oracle keeps the run token-free is still 1.17.
 
-### 1.20 One power-emitting block is never enough, solids included (paper, token-free runs, 2026-12-02)
+### 1.20 One power-emitting block is never enough, solids included (**Lean: `pl1_one_emitter`**, `PL1/OneEmitter.lean`; calm tick starts; paper: token-free)
 
-**Claim.** At PL1, with no glue (slime, honey), in a token-free run, a machine with exactly one
-power-emitting block `R` (an observer, a redstone block or a rod), and any number of pistons,
-solids and passive blocks, never flies: with `B` the largest X at the start, every block stays at
+**Claim.** At PL1, in a token-free run, a machine with exactly one power-emitting block `R` (an
+observer, a redstone block or a rod), and any number of pistons, solids (stone, glazed, slime,
+honey: `isSolid` in `Sim.lean`) and other blocks, never flies: with `B` the largest X at the start, every block stays at
 `X <= B + 4`. This closes the fan-out rows of 1.18 ("one observer plus solids", "rod plus a
 solid") in token-free runs, and gives 1.15 and 1.19 again without counting pulses.
 
@@ -565,13 +565,16 @@ the source is a neighbour of the solid.
 4. **Everything else.** A `+X` push comes from a powered `+X` piston (`x <= B + 2`), landing at
    `<= B + 4`. A `+X` pull comes from a frozen `-X` piston (`x <= B + 1`), landing at `<= B`. ∎
 
-So **in one chunk (token-free), a PL1 flyer without glue needs at least two power-emitting
-blocks.** For one observer and no solid this holds under every order (Lean, 1.15). For the
+Glue does not matter: at PL1 a discovered move holds only its first cell (`closure` fails as
+soon as the set has more than one block), so a push moves exactly the block in front and a pull
+exactly the block two ahead, slime or not.
+
+So **in one chunk (token-free), every PL1 flyer needs at least two power-emitting blocks.** For one observer and no solid this holds under every order (Lean, 1.15). For the
 other cases the multi-chunk question is 1.17.
 
 ### 1.21 Two or more sources: the leading source must be pushed (paper, token-free, 2026-12-02)
 
-With several power-emitting blocks and no glue, steps 1, 3 and 4 of 1.20 still bound pulls: a
+With several power-emitting blocks, steps 1, 3 and 4 of 1.20 still bound pulls: a
 `-X` piston powered at its extension by source `R_j` sits at `x <= x_{R_j} + 1`, so whatever it
 pulls (a source included) lands at `<= x_{R_j}` at that time. Let `M(t)` be the largest X ever
 reached by a source up to tick `t`. **`M` rises only when a source is pushed `+X`**, by a piston

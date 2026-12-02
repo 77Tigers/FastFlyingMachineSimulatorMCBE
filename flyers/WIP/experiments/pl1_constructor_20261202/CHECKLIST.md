@@ -174,9 +174,9 @@ Target: a self-powered PL1 flyer in the real sim, first for one order, then for 
 - [ ] 2.16 **Lean: weaken calm tick starts** to "every angry piston at a tick start is powered"
   (true in one chunk; calm starts fail when a blocked piston stays powered by a permanent source),
   and prove it for one-chunk runs. (Subagent running.)
-- [ ] 2.17 **Lean THEORY 1.20**: one emitter (observer, rod or redstone) plus any solids, no glue,
+- [x] 2.17 (**done: `pl1_one_emitter`, `PL1/OneEmitter.lean`**, commit 8f62a19; no glue hypothesis needed) **Lean THEORY 1.20**: one emitter (observer, rod or redstone) plus any solids, no glue,
   never flies (`PL1/OneEmitter.lean`). (Subagent running.)
-- [p] 1.20 (paper done, THEORY 1.20) **One power-emitting block plus solids** never flies in
+- [x] 1.20 (paper THEORY 1.20, Lean `pl1_one_emitter`) **One power-emitting block plus solids** never flies in
   token-free runs: the source is never pushed, and each pull lands it at most 1 behind its
   puller's power, so its X never exceeds the start max.
 - [p] 1.21 (paper: the leading source rises only by a push powered by another source) **Two
@@ -219,3 +219,4 @@ One line per finished item: date, time, item, evidence.
 - 2026-12-02 09:35 2.13, 2.14 done: THEORY 1.15 fully in Lean. `pl1_one_obs_no_flight`: a Wf observer-powered PL1 state with at most one observer and no stray anger has an oracle along which it advances at most a constant (no flight under every order). Running: 2.15 (1.16 in Lean, subagent).
 - 2026-12-02 09:40 1.18: THEORY 1.18 table of excluded power supplies; 1.16 extended to at most two -X pistons (each backward move of R lies in at most one window per -X piston); single observer + solids: observer still never pushed, counting open.
 - 2026-12-02 09:45 2.15 done (`pl1_one_source`, commit d45e9eb; invariant replaces the window count, any number of -X pistons). THEORY 1.19 (one permanent source out), 1.20 (one emitter + solids out, token-free, paper), 1.21 (sources must leapfrog). 2.16, 2.17 running.
+- 2026-12-02 09:52 2.17 done (`pl1_one_emitter`, 8f62a19: one observer/rod/redstone, any pistons and solids, calm starts, every block X <= B+4). THEORY 1.17a: under a fixed chunk order tokens need a chunk-border crossing. 1.20 needs no glue hypothesis (PL1 moves one block).
