@@ -29,6 +29,9 @@ parallel work.
   pistons in `movegame/README.md`.
 * **Real-sim skeleton (`skeleton/drive.py`):** the 5-block skeleton runs in the real simulator
   with 17 injected pulses per period (44 ticks), 20/20 seeds and phases.
+* **First carried pulse (`skeleton/TWO_COPY.md`):** two stacked copies, B 2 ticks and 2 cells
+  behind A. A's observer fires B's P, so 33 instead of 34 pulses are injected per period (20/20).
+  The reverse direction is impossible for this pair: the tick arithmetic does not line up.
 * **Gap:** power. The skeleton carries one observer, which pulses once per period. The exact
   Rust solver `target/release/pl1-movegame` finds no skeleton with one each of P, Q, U, D
   that carries a second power block (boxes up to 6x4, 5x5, 4x3x2; also with a 6th or 7th piston
