@@ -187,15 +187,49 @@ which is why the skeleton needs 17 pulses for 13 moves. The claim breaks one dro
 single order that breaks every unheld drop of a machine at once needs the "before/after"
 constraints of different drops to be consistent within each tick, which can fail (open).
 
-### 1.10, 1.11, 1.12
+### 1.10 Drops are necessary for five blocks (strict game, any box)
 
-* **1.10 drops necessary, general strict case:** open (the sticky-only lane argument is in
-  `movegame/README.md`).
-* **1.11 six-block lower bound:** open. With 5 blocks the power source is a single observer `w`;
-  1.3 says shuttles of `w` (`a`) must be at least the non-`w` cycles plus holds. The four pistons
-  each need at least one net X move per cell (1.2), so `a >= 5 + (sideways cycles) - b`. No
-  contradiction yet; a proof needs the geometry of 1.4 (both shuttle targets are pistons next to
-  `w`'s two positions).
-* **1.12 speed bound:** see `formal/README.md`; the existing forward bound gives 2 bps at PL1.
-  1.3 adds a power term (extensions per tick <= pulses) that could lower it for observer-only
-  machines.
+**Claim.** In the strict move game (no drops: `P` only pushes, sticky `Q`, `U`, `D` only pull)
+the five blocks `P Q U D O` never reach their shape shifted by `+1` in X, in any box.
+(Lean: `strict_no_advance`, `formal/Formal/PL1/MoveStrict.lean`, if the proof lands; the
+searches only covered boxes up to 5 x 4.)
+
+*Proof.* Strict moves: `P` pushes `x+1`, `Q` pulls `x+1`, `U` pulls `y-1`, `D` pulls `y+1`; only
+the target moves, one cell, into an empty cell.
+
+1. x never decreases and ends at `x+1`, so every block is X-moved at least once, and every
+   intermediate x is `x0` or `x0+1`.
+2. `U` is Y-moved only by `D` (`+1`), so `y_U` is non-decreasing with equal ends: constant.
+   Likewise `y_D`.
+3. Lane `y_U` gains or loses members only through `D` pulls (`y_D-2 -> y_D-1`; `U` pulls stay
+   in `y_U+2 -> y_U+1`). Depending on `y_D - y_U` these only add, only remove, or never touch
+   lane `y_U`; equal ends force no change at all: lane `y_U` keeps its members.
+4. `U`'s X move is by `P` (directly behind) or `Q` (two ahead), so that piston is in lane `y_U`
+   at that moment, hence always (3). `P` is X-moved only by `Q`, so if `P` is in the lane then
+   `Q` is too, and conversely when `U` is moved by `Q`, `P`'s X move by `Q` puts `P` in the lane.
+   So `P`, `Q`, `U` share lane `y_U` throughout.
+5. In a lane with fixed members, the x order of any two members never changes (a move goes one
+   cell into an empty cell).
+6. At `P`'s X move (`Q` pulls it): `x_Q = x_P + 2` with `x_P + 1` empty, so `U` is not strictly
+   between `P` and `Q`. At `U`'s X move: by `P`, `x_U = x_P + 1 < x_Q` (as `x_Q > x_P` and
+   `x_Q != x_P + 1`); by `Q`, `x_P < x_Q - 2 = x_U` (as `x_Q - 1` is empty and `x_Q - 2` is
+   `U`'s). Either way `U` is strictly between `P` and `Q`: contradiction with 5. ∎
+
+So with these five kinds, drops (sticky pushes that leave the block) are necessary, and 1.13
+says that under every order each unheld drop can be undone. The general strict case (plain
+sideways pistons `u`/`d`, several pistons of each facing, Z pistons) is still open: with a
+plain `d` the lane of `U` can change by pushes, so step 3 needs a different potential.
+
+### 1.11, 1.12
+
+* **1.11 six-block lower bound:** open. With 5 blocks the power source is a single observer `w`
+  (or a redstone block / rod). The power bound gives only `5 * PL * (N-K) / N = 1` bps for
+  `N = 5, K = 4` (observer power), so speed alone does not exclude it. Counting allows it too:
+  a sticky shuttle of `w` turns 1 pulse into 2 (1.4). A proof needs the geometry: the observer
+  faces one fixed direction, so its pulses land on the cells `w + f` along its path, and with
+  only four pistons each of those cells must hold the right piston at the right stage.
+* **1.12 speed bounds (done, Lean):** forward bound 2 bps at PL1 (`pl1_bound`); for machines
+  powered only by observers (no rod, redstone or solid block) **1.5 bps at PL1**
+  (`pl1_obs_bound2`), 2.7 at PL2, 3.65 at PL3 (`formal/Formal/SpeedObs.lean`). The power side is
+  `5 * PL * (N - K) / N`: one extension needs one pulse (`restPw`), pulses sit on non-pistons,
+  and an observer never pulses at two consecutive stages (`stateAt_pulses_two`).

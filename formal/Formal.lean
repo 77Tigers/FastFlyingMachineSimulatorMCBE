@@ -52,3 +52,4 @@ import Formal.Shift.Sim
 import Formal.Verify
 import Formal.Flyers.PL3
 import Formal.Replay
+import Formal.Diamond

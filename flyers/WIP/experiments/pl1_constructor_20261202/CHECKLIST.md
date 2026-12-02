@@ -94,8 +94,12 @@ Goal: find the obstruction if one exists, or learn exactly what a flyer must con
 - [ ] 2.7 Whatever survives from 1.6-1.13 (impossibility, six-block bound, speed bound).
 - [ ] 2.8 Commuting-turns theorem: if all piston turns in each tick commute, the run does not
   depend on the order. Needed to verify any flyer "under every order".
-- [ ] 2.9 Check what `Verify.lean` (or the PL2/PL12 verification files) already offer for
+- [x] 2.9 Check what `Verify.lean` (or the PL2/PL12 verification files) already offer for
   verifying a concrete flyer, so a found flyer can be checked quickly.
+  **Answer:** `Verify.lean` has the full every-oracle check (`allTicks` = every chunk order x every
+  piston order, `closedB`/`progressB`/`startB` + `flies_of_check`, by `native_decide`, used by
+  `Flyers/PL3.lean`). It enumerates permutations, so a machine with many pistons per chunk turn
+  blows up (k! orders): that is what 2.8 would fix.
 
 ## 3. Construction side (results: [CONSTRUCTION.md](CONSTRUCTION.md))
 
@@ -129,7 +133,14 @@ Target: a self-powered PL1 flyer in the real sim, first for one order, then for 
 - [ ] 3.12 **Verification of any candidate**: 20 seeds x phases, then exhaustive orders over
   one period if the per-tick piston count is small, then Lean (2.8, 2.9).
 
-- [ ] 2.10 Kind preservation over a run (no rod/redstone/solid stays so; observer count fixed), to turn the hypotheses of `speed_bound_pow` into hypotheses on the start state.
+- [x] 2.10 Kind preservation over a run (no rod/redstone/solid stays so; observer count fixed), to turn the hypotheses of `speed_bound_pow` into hypotheses on the start state.
+  Done: `KindPreserve.lean` (`stateAt_kindsOK`, `stateAt_no_rod_redstone`, `stateAt_no_hard`,
+  `speed_bound_pow_NK`). Follow-ups done: `PulseTwo.lean` (`stateAt_pulses_two`: an observer
+  never pulses at two consecutive stages) and `SpeedObs.lean` (`pl1_obs_bound2`: observer-powered
+  PL1 machines <= 1.5 bps; PL2 <= 2.7, PL3 <= 3.65).
+- [ ] 2.11 Speed bound with solid fan-out (<= 5 pistons per pulse through a solid) and with
+  redstone blocks (a powered piston cannot retract, so every cycle near a source needs the source
+  to move away or be moving). Paper first.
 
 ## 4. Housekeeping (after each item, not at the end)
 
@@ -150,3 +161,4 @@ One line per finished item: date, time, item, evidence.
 - 2026-12-02 02:36 2.1 + 2.3 done: `tick_pulses_sub` (pulses after a tick lie on cells moving at its start), `run_ext_le_moves` (observer-only: extensions in ticks 2..n+1 <= blocks moving at starts of ticks 0..n-1 + const). `PowerTick.lean`, standard axioms.
 - 2026-12-02 02:39 3.1 ledger (demand 17 pulses at 13 (stage, cell) pairs, supply 1); 3.6/3.7 dropped (k copies supply k, demand 17k); 3.5 redstone in place of O deadlocks Q; 3.8 estimate >= ~13 blocks (5 + 2 clocks), realistically 20-30; 3.9/3.10 dropped with reasons; 3.11 sketched. All in CONSTRUCTION.md.
 - 2026-12-02 02:42 1.12 done in Lean: `speed_bound_pow` (`SpeedPower.lean`): observer-only machines with <= W pending pulses per stage have speed <= 10*PL*W/N bps (PL1, one observer: 10/N). Hypotheses are on all reachable states; added 2.10 to discharge them.
+- 2026-12-02 02:54 2.10 done (`KindPreserve.lean`), 2.9 answered (Verify.lean = permutation check). New: `PulseTwo.lean` + `SpeedObs.lean`: observer-powered machines <= 5*PL*(N-K)/N bps; with the forward bound PL1 <= 1.5 bps (< 5/3), PL2 <= 2.7, PL3 <= 3.65. Bank check: no observer-powered flyer in flyers/bank (all 118 use slime/stone/etc. or sources), no bound violated. Full build clean (6487 jobs), commit ba7ebc1.
