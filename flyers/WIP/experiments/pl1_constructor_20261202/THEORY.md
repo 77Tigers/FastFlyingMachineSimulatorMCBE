@@ -446,6 +446,14 @@ exactly the pistons that have `R` as a nonmoving neighbour on a side other than 
    extension, so `x_Q <= x_R` then and still at the pull, and the block lands at `x_Q - 1`).
    So every block's X stays below `max(initial X, x_R(0) + 5)`: speed 0. ∎
 
+**More than five blocks.** The proof never used that there are only five blocks, only that `R`
+is the only power block (no solids, so a rod cannot hard-power anything) and that `Q` is the
+only `-X` piston (so the windows of step 3 are disjoint and nothing else pulls `R` forward). Any
+number of `+X` pistons (each powered push happens next to `R`, and only `+X` pistons pull `R`
+back), sideways pistons and passive non-solid blocks are allowed. So: **in a token-free run, a
+PL1 machine with a single redstone block or rod as its power and a single `-X` piston never
+flies.** Two `-X` pistons can overlap their windows and share the backward pulls of `R`.
+
 With 1.15 this gives **the six-block lower bound (1.11) for token-free runs**: every PL1 flyer that
 lives in one chunk needs at least 6 blocks, and with observer power it holds under every order
 in any chunks (1.15's oracle). The Lean five-block bound (`pl1_five_blocks`) is movement only;
