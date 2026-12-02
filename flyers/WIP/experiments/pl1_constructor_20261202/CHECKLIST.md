@@ -69,7 +69,7 @@ Goal: find the obstruction if one exists, or learn exactly what a flyer must con
 - [ ] 1.11 **Six-block lower bound**: rule out every 5-block real-sim PL1 flyer (P, Q, two
   opposite sideways pistons, one power source). Cases: power = observer (one pulse per own move;
   1.3 with one observer), redstone block, rod. A real theorem even if flyers exist.
-- [ ] 1.12 **Speed bound**: from 1.2 and the cycle length (>= 4 ticks per cycle per piston?),
+- [x] 1.12 **Speed bound**: from 1.2 and the cycle length (>= 4 ticks per cycle per piston?),
   an upper bound on PL1 speed in terms of pistons per block. Intermediate result either way.
 - [p] 1.13 **Every-order attack**: which interactions are order-sensitive at PL1 (two pistons
   touching the same block or cell in one tick)? Can the adversary always break a hold (drop)?
@@ -129,6 +129,8 @@ Target: a self-powered PL1 flyer in the real sim, first for one order, then for 
 - [ ] 3.12 **Verification of any candidate**: 20 seeds x phases, then exhaustive orders over
   one period if the per-tick piston count is small, then Lean (2.8, 2.9).
 
+- [ ] 2.10 Kind preservation over a run (no rod/redstone/solid stays so; observer count fixed), to turn the hypotheses of `speed_bound_pow` into hypotheses on the start state.
+
 ## 4. Housekeeping (after each item, not at the end)
 
 - [ ] 4.1 Results into `movegame/README.md`, `skeleton/README.md` or a new README, and
@@ -146,4 +148,5 @@ One line per finished item: date, time, item, evidence.
 - 2026-12-02 02:26 0.1-0.6 done (THEORY.md section 0, read from src/sim.rs). 1.1-1.9, 1.13 on paper (THEORY.md section 1): counting cannot forbid PL1 (shuttles 1->2 pulses); adversarial order undoes any unheld sticky drop, so every-order drops need holds.
 - 2026-12-02 02:31 2.5 done: `PL1/MoveGame.lean` (`witness_valid`, `witness_drops`, `moveGame_flies`, by decide + translation lemma). 2.2 done: `TickResult2.restPw`, `PowerTick.lean` (`tick_ext_le_powered`, `tick_ext_le_pulses`, `run_ext_le_powered`, `run_ext_le_pulses`); full build clean, standard axioms.
 - 2026-12-02 02:36 2.1 + 2.3 done: `tick_pulses_sub` (pulses after a tick lie on cells moving at its start), `run_ext_le_moves` (observer-only: extensions in ticks 2..n+1 <= blocks moving at starts of ticks 0..n-1 + const). `PowerTick.lean`, standard axioms.
-- 2026-12-02 02:45 3.1 ledger (demand 17 pulses at 13 (stage, cell) pairs, supply 1); 3.6/3.7 dropped (k copies supply k, demand 17k); 3.5 redstone in place of O deadlocks Q; 3.8 estimate >= ~13 blocks (5 + 2 clocks), realistically 20-30; 3.9/3.10 dropped with reasons; 3.11 sketched. All in CONSTRUCTION.md.
+- 2026-12-02 02:39 3.1 ledger (demand 17 pulses at 13 (stage, cell) pairs, supply 1); 3.6/3.7 dropped (k copies supply k, demand 17k); 3.5 redstone in place of O deadlocks Q; 3.8 estimate >= ~13 blocks (5 + 2 clocks), realistically 20-30; 3.9/3.10 dropped with reasons; 3.11 sketched. All in CONSTRUCTION.md.
+- 2026-12-02 02:42 1.12 done in Lean: `speed_bound_pow` (`SpeedPower.lean`): observer-only machines with <= W pending pulses per stage have speed <= 10*PL*W/N bps (PL1, one observer: 10/N). Hypotheses are on all reachable states; added 2.10 to discharge them.

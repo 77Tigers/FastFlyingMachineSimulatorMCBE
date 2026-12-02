@@ -16,6 +16,7 @@ check also trusts `native_decide`. `K` = pistons, `N` = blocks other than arms.
 | `speed_bound` | `SpeedBound.lean` | speed ≤ 20·PL/(2·PL+3) bps |
 | `speed_bound_rest` | `SpeedRest.lean` | speed ≤ 10·PL·K/(PL·K+2N) bps |
 | `speed_bound_fwd` | `SpeedFwd.lean` | speed ≤ 10·PL·K/(PL·K+4N) bps; so ≤ 10·PL/(PL+4): PL1 2, PL2 3.33, PL3 4.29, PL4 5, PL5 5.56, PL12 7.5 |
+| `speed_bound_pow` | `SpeedPower.lean` | power bound: if every reached state is powered only by observers (no rod, redstone block or hard-powered block) and has at most `W` pending pulses (e.g. `W` observers), speed ≤ 10·PL·W/N bps (one extension per pulse, one forward move per cycle). PL1 with one observer: 10/N, below 2 bps from N = 6. The hypotheses are about all reachable states; reducing them to the start state needs a kind-preservation lemma (open) |
 | `pl12_five_bps_of_ratio3` | `SpeedFwd.lean` | PL12 and N ≥ 3K ⇒ ≤ 5 bps (all PL12 bank flyers) |
 | `compactSlime_flies` | `Flyers/PL3.lean` | a PL3 flyer exists (≥ 1 block per 6 ticks forever) |
 | `noPow_bounded` | `NoPower.lean` | no power source in the run ⇒ at most 2K moves |
