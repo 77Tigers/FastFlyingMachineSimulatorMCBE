@@ -45,8 +45,9 @@ parallel work.
    pulse into 2. Check it in the real sim with `skeleton/drive.py`-style injection first, then
    replace the injections one by one with carried observers.
 3. **Lean:**
-   * Fold `turn_potential_card` over a tick and a run: pulses at a stage are at most the
-     unfinished moves at the previous tick start plus the moves started in that tick.
+   * `tick_pulses_le` already bounds the pulses after a tick by the unfinished moves at its
+     start plus the push limit per piston turn. Next, count moves instead of turns and sum
+     over a run.
    * Formalise "drops are necessary" (strict game: sticky-only sideways case first).
    * Once a flyer exists, verify it under every order: a serial/commuting-turns theorem, then
      `Verify.lean`.
