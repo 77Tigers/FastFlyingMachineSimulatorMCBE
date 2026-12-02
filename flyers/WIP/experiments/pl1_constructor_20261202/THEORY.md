@@ -429,7 +429,7 @@ Lean route: a token-free hypothesis (`∀ t, extensions at t ⊆ pw(t)`), steps 
 from `pistonPowered`, then the counting with `restPw`, `pulses_le_obsMoves` and a rear-min lemma
 like `chain_stuck`; then the oracle construction above discharges the hypothesis.
 
-### 1.16 Five blocks never fly at PL1 (paper proof, token-free runs; 1.11 done in one chunk)
+### 1.16 Five blocks never fly at PL1 (paper proof, token-free runs; 1.11 done in one chunk; generalised and in Lean as 1.19)
 
 **Claim.** In a token-free run (e.g. one chunk), no PL1 machine of 5 blocks flies. By
 `pl1_flyer_needs` and `pl1_needs_opposite` (Lean) the blocks are a `+X` piston `P`, a sticky
@@ -493,20 +493,91 @@ What a PL1 flyer cannot be powered by:
 | power | status |
 | --- | --- |
 | one observer, nothing else (`ObsPowered`, at most one observer) | **impossible under every order (Lean: `pl1_one_obs_no_flight`)** |
-| one redstone block or rod, at most two `-X` pistons, no solids | impossible in token-free runs (paper, 1.16; one chunk is token-free) |
-| one observer plus solids (fan-out) | open: the observer is never pushed, but one pulse fires up to 5 pistons |
-| one redstone block or rod, three or more `-X` pistons | open: windows can share backward moves |
+| one observer, redstone block or rod, plus any solids (fan-out) | impossible in token-free runs (paper, 1.20) |
+| one redstone block, or one rod with no solid, any pistons | impossible in token-free runs (paper 1.19; **Lean `pl1_one_source`** under calm tick starts) |
 | two observers firing each other | possible as power (the `clock` gadget); no flyer yet |
 
-So a PL1 flyer needs two power blocks, or one permanent source with three `-X` pistons, or one
-observer with fan-out. The construction target stays the cross-firing observer pair (`clock`).
+So, in token-free runs (one chunk), a PL1 flyer without glue needs at least two power-emitting
+blocks, and they must push each other forward (1.20, 1.21; across chunks see 1.17). The construction target stays the cross-firing observer pair (`clock`).
 
 **Six blocks.** A 6-block PL1 flyer has `P`, `Q`, `U`, `D` (Lean needs-lemmas) and two more
 blocks. If one of them is the only power block: an observer is excluded under every order (1.15
 holds with any other blocks), a redstone block is excluded in token-free runs (1.16, any
 passive blocks; a redstone block does not hard-power solids), and so is a rod with no solid. A
-sixth piston with one power block: excluded the same way (at most two `-X` pistons). Left
-open: two power blocks (observer + observer, observer + redstone/rod, two of redstone/rod), and
-one observer or rod plus a solid (fan-out). The bounded `pl1-movegame` search found no skeleton
+sixth piston with one power block: excluded the same way (1.19, any pistons). One power block
+plus a solid (fan-out) is excluded in token-free runs by 1.20. Left open: two power blocks
+(observer + observer, observer + redstone/rod, two of redstone/rod), which by 1.21 must push
+each other forward. The bounded `pl1-movegame` search found no skeleton
 of `P`, `Q`, `U`, `D` that carries a second power block in small boxes (HANDOFF), which points
 to 7 blocks at least, but that is not a proof.
+
+### 1.19 One permanent source is never enough, any number of pistons (**Lean: `pl1_one_source`**, `PL1/OneSource.lean`; calm tick starts)
+
+The window count of 1.16 steps 3-4 is not needed. **Invariant** (with `B` the largest X at the
+start): `x_R <= B`, every frozen (states 1-3) `-X` piston has `x <= B + 1`, and every block has
+`x <= B + 3`.
+
+- `R` moves `+X` only when a `-X` piston `Q` pulls it (`R` is never pushed, 1.16 step 1), and
+  then lands at `x_Q - 1`.
+- `Q` is frozen from its extension to its retraction and does not move. At its extension `R`
+  powered it from a non-front side, so `x_Q <= x_R <= B`. So the pull puts `R` at `<= B - 1`.
+- Any other block moves `+X` by a push from a powered `+X` piston (`x <= x_R + 1 <= B + 1`, block
+  lands at `<= B + 3`) or by a `-X` pull (lands at `x_Q - 1 <= B`).
+
+This holds for **any number of `-X` pistons**: overlapping windows do not matter, because each
+pull is bounded by its own puller's position at its extension. So in a token-free run **a PL1
+machine powered by one redstone block (or one rod with no solid) never flies, whatever else it
+holds.** That closes the "three or more `-X` pistons" row of 1.18. (A first draft of this
+section counted windows per axis and got a 10-block lower bound. The invariant makes that
+moot.)
+
+Lean: `pl1_one_source` (every block stays at `X <= B + 3`) and `pl1_one_source_adv` (bounded
+advance), under calm tick starts (`NoAngry (tickStart _)`). With a permanent source a blocked
+powered piston stays angry while powered, so calm starts fail for some honest machines. The
+paper needs only "every angry piston at a tick start is powered", which holds in one chunk.
+Weakening the Lean hypothesis to that is item 2.16. Across chunks (several powered pistons per
+tick), whether some oracle keeps the run token-free is still 1.17.
+
+### 1.20 One power-emitting block is never enough, solids included (paper, token-free runs, 2026-12-02)
+
+**Claim.** At PL1, with no glue (slime, honey), in a token-free run, a machine with exactly one
+power-emitting block `R` (an observer, a redstone block or a rod), and any number of pistons,
+solids and passive blocks, never flies: with `B` the largest X at the start, every block stays at
+`X <= B + 4`. This closes the fan-out rows of 1.18 ("one observer plus solids", "rod plus a
+solid") in token-free runs, and gives 1.15 and 1.19 again without counting pulses.
+
+From `Sim.lean`: `pistonPowered` takes power from a neighbour `p + e` with `e != d` (never the
+front), either a source there (rod, redstone block, or an observer facing `p`) or a solid there
+that is `hardPowered`; `hardPowered t` needs a rod or pulsing observer at `t - d'` facing `d'`, so
+the source is a neighbour of the solid.
+
+1. **A powered piston is near `R`.** If `S` is powered, the powering cell `S + e` is `R` itself
+   or a solid next to `R`. So `|x_S - x_R| <= 2`, and more precisely, for a piston facing `-X`
+   (`e` is `+X` or sideways), `x_S <= x_R + 1`; for a piston facing `+X`, `x_S <= x_R + 2`.
+2. **`R` is never pushed** (as 1.15 step 3). A pusher `S` facing `d` has `R` at `S + d` (also at
+   the power stage: a block moved earlier in the tick is immovable). Direct power from `R` would
+   need `R` at `S + e`, `e != d`. Power through a solid at `S + e` needs `R` next to that solid, at
+   `S + e - d'`; then `R - (S + e) = d - e`, which has length `sqrt 2` or `2`, not 1. And the run is
+   token-free, so `S` was powered.
+3. **Invariant `x_R <= B`.** `R` moves `+X` only by a pull from a `-X` piston `Q`, landing at
+   `x_Q - 1`. `Q` is frozen from its extension to the pull and does not move; at its extension it
+   was powered, so `x_Q <= x_R + 1 <= B + 1` (step 1). So `R` lands at `<= B`.
+4. **Everything else.** A `+X` push comes from a powered `+X` piston (`x <= B + 2`), landing at
+   `<= B + 4`. A `+X` pull comes from a frozen `-X` piston (`x <= B + 1`), landing at `<= B`. ∎
+
+So **in one chunk (token-free), a PL1 flyer without glue needs at least two power-emitting
+blocks.** For one observer and no solid this holds under every order (Lean, 1.15). For the
+other cases the multi-chunk question is 1.17.
+
+### 1.21 Two or more sources: the leading source must be pushed (paper, token-free, 2026-12-02)
+
+With several power-emitting blocks and no glue, steps 1, 3 and 4 of 1.20 still bound pulls: a
+`-X` piston powered at its extension by source `R_j` sits at `x <= x_{R_j} + 1`, so whatever it
+pulls (a source included) lands at `<= x_{R_j}` at that time. Let `M(t)` be the largest X ever
+reached by a source up to tick `t`. **`M` rises only when a source is pushed `+X`**, by a piston
+powered by *another* source (step 2: a source never powers its own pusher). For flight `M` must
+rise without bound, so **the sources must push each other forward, leapfrog style, forever.** A
+pushed source lands at `<= x_{R_j} + 4`, so each push gains at most 4 cells over the pusher's source.
+Design rule for the construction (3.x): in a two-observer flyer, the front observer is always
+moved forward by a push that the rear observer fires, and the rear one catches up by its own
+push or a pull. The `clock` gadget (each observer fires the other's shuttle) has that shape.
