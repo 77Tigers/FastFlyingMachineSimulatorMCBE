@@ -162,12 +162,12 @@ Target: a self-powered PL1 flyer in the real sim, first for one order, then for 
 
 ## 4. Housekeeping (after each item, not at the end)
 
-- [ ] 4.1 Results into `movegame/README.md`, `skeleton/README.md` or a new README, and
+- [x] 4.1 (kept up after each item this session) Results into `movegame/README.md`, `skeleton/README.md` or a new README, and
   `HANDOFF.md`.
-- [ ] 4.2 New Lean theorems into `formal/README.md` and `formal/Formal.lean`; build clean, no
+- [x] 4.2 (kept up after each item this session) New Lean theorems into `formal/README.md` and `formal/Formal.lean`; build clean, no
   `sorry`, axioms checked.
-- [ ] 4.3 New tools into `tools/` and the root `README.md`.
-- [ ] 4.4 `flyers/RESEARCH_LOG.md` and `flyers/WIP/experiments/INDEX.md`.
+- [x] 4.3 (kept up after each item this session) New tools into `tools/` and the root `README.md`.
+- [x] 4.4 (kept up after each item this session) `flyers/RESEARCH_LOG.md` and `flyers/WIP/experiments/INDEX.md`.
 
 ## Log
 
