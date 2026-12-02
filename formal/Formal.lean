@@ -58,3 +58,7 @@ import Formal.PL1.MoveStrict
 import Formal.ExtRate
 import Formal.XLedger
 import Formal.DirChain
+import Formal.ObsCost
+import Formal.Obs1Count
+import Formal.SpeedObs1
+import Formal.SpeedObsPL1
