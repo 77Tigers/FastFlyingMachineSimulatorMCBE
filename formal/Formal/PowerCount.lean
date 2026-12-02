@@ -5,11 +5,13 @@ When no rod or redstone block is present and no block is hard-powered, a piston 
 a power stage only by an observer with a pending pulse that faces it from a neighbouring cell.
 An observer faces one cell, so the pistons powered at the stage are at most the observers with a
 pending pulse (`card_powered_le_pulses`). Pulses come only from finished moves of observers
-(`finishMovedBlock`), so this is the first step of the count "extensions + holds <= observer
+(`finishMovedBlock`; `turn_new_pulse`: a turn creates a pulse only on a block whose move it
+finishes), so these are the first steps of the count "extensions + holds <= observer
 moves" for observer-powered machines without solid blocks (see
 `flyers/WIP/experiments/pl1_constructor_20261202/README.md`, power accounting).
 -/
 import Formal.NoPower
+import Formal.Lemmas.Turn
 
 namespace FF
 
@@ -75,5 +77,121 @@ theorem card_powered_le_pulses {s : St}
     obtain ⟨o, ho, he⟩ := powered_by_pulse hsteady hhard hp.2
     exact Finset.mem_image.mpr ⟨o, ho, he⟩
   exact (Finset.card_le_card hsub).trans Finset.card_image_le
+
+
+/-! ### Where pulses come from -/
+
+/-- A nonmoving observer with a pending pulse, as a property of a cell's contents. -/
+def isPulse : Option Block → Bool
+  | some (.observer _ true false) => true
+  | _ => false
+
+theorem pulseAt_eq (s : St) (q : Pos) : s.pulseAt q = isPulse (s.get q) := by
+  unfold St.pulseAt isPulse; rfl
+
+/-- Moving blocks never creates a pulse: moved observers lose theirs and become moving. -/
+theorem mw_pulse {s : St} {S : List Pos} {d : Dir} {q : Pos}
+    (h : isPulse (moveWorld s S d q) = true) : isPulse (s.get q) = true := by
+  unfold moveWorld at h
+  split at h
+  · cases hg : s.get (q.add d.opp) with
+    | none => rw [hg] at h; simp [isPulse] at h
+    | some b =>
+      rw [hg] at h
+      cases b with
+      | observer => simp [Block.startMoving, isPulse] at h
+      | plain k m => cases k <;> simp [Block.startMoving, Block.withMoving, isPulse] at h
+      | rod => simp [Block.startMoving, Block.withMoving, isPulse] at h
+      | piston => simp [Block.startMoving, Block.withMoving, isPulse] at h
+  · split at h
+    · simp [isPulse] at h
+    · exact h
+
+section
+variable {c : Config} {cx cx' : Ctx} {pos : Pos}
+
+/-- **Pulses come only from finished moves.** After one piston turn, an observer with a pending
+pulse either had it before, or is one of the blocks whose move this turn finished (it was in the
+piston's list). -/
+theorem turn_new_pulse (hW : Wf cx.st) (h : pistonTurn c cx pos = .ok cx') {q : Pos}
+    (hq : cx'.st.pulseAt q = true) : cx.st.pulseAt q = true ∨ q ∈ cx.st.list pos := by
+  rw [pulseAt_eq] at hq ⊢
+  have hid : cx' = cx → isPulse (cx.st.get q) = true ∨ q ∈ cx.st.list pos :=
+    fun e => Or.inl (e ▸ hq)
+  have hpist : ∀ d st an k mv, isPulse (some (Block.piston d st an k mv)) = false := by
+    intros; rfl
+  cases hg : cx.st.get pos with
+  | none => apply hid; unfold pistonTurn at h; rw [hg] at h; cases h; rfl
+  | some b =>
+    cases b with
+    | piston d st an k mv =>
+      cases mv with
+      | true => apply hid; unfold pistonTurn at h; rw [hg] at h; cases h; rfl
+      | false =>
+        have hk4 := k.isLt
+        rcases (show k.val = 0 ∨ k.val = 1 ∨ k.val = 2 ∨ k.val = 3 by omega) with
+          hk | hk | hk | hk
+        · obtain rfl : k = 0 := Fin.ext hk
+          by_cases hfire : (cx.powered.contains pos || an) = true
+          · cases hS : discover c cx.st (pos.add d) d (some pos) false with
+            | none =>
+              rw [extFail_spec hg hfire hS] at h; cases h
+              left
+              simp only [St.get_set] at hq
+              split at hq
+              · simp [isPulse] at hq
+              · exact hq
+            | some S =>
+              obtain ⟨cx1, h1, hR, -⟩ := ext_result hW hg hfire hS
+              rw [h1] at h; cases h
+              left
+              rw [hR.get] at hq
+              split at hq
+              · simp [isPulse] at hq
+              · split at hq
+                · simp [isPulse] at hq
+                · exact mw_pulse hq
+          · apply hid
+            unfold pistonTurn at h; rw [hg] at h
+            simp only [Fin.val_zero] at h
+            rw [if_neg hfire] at h; cases h; rfl
+        · obtain rfl : k = 1 := Fin.ext hk
+          obtain ⟨cx1, h1, h2, -⟩ := finish_spec (c := c) (next := 2) hW hg (Or.inl rfl) rfl
+          rw [h1] at h; cases h
+          rw [h2] at hq
+          split at hq
+          · simp [isPulse] at hq
+          · split at hq
+            · right; assumption
+            · left; exact hq
+        · obtain rfl : k = 2 := Fin.ext hk
+          by_cases hpw : cx.powered.contains pos = true
+          · apply hid
+            unfold pistonTurn at h; rw [hg] at h
+            simp only [show (2 : Fin 4).val = 2 from rfl, hpw, ite_true] at h
+            cases h; rfl
+          · obtain ⟨cx1, h1, h2, -⟩ := retract_spec (c := c) hW hg (Bool.eq_false_iff.mpr hpw)
+            rw [h1] at h; cases h
+            left
+            rw [h2] at hq
+            split at hq
+            · simp [isPulse] at hq
+            · have := mw_pulse hq
+              rw [St.get_remove] at this
+              split at this
+              · simp [isPulse] at this
+              · exact this
+        · obtain rfl : k = 3 := Fin.ext hk
+          obtain ⟨cx1, h1, h2, -⟩ := finish_spec (c := c) (next := 0) hW hg (Or.inr rfl) rfl
+          rw [h1] at h; cases h
+          rw [h2] at hq
+          split at hq
+          · simp [isPulse] at hq
+          · split at hq
+            · right; assumption
+            · left; exact hq
+    | _ => apply hid; unfold pistonTurn at h; rw [hg] at h; cases h; rfl
+
+end
 
 end FF
