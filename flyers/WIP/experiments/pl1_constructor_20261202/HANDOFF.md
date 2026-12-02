@@ -39,6 +39,9 @@ parallel work.
 
 ## Next steps (in order)
 
+The full work list is [CHECKLIST.md](CHECKLIST.md) (facts to pin down, theory, Lean,
+construction). The items below are its short version.
+
 1. **Bigger skeletons that carry several observers.** Two skeletons that serve each other (one's
    P/Q services the other's observer), or a skeleton plus a shuttle unit (a sticky piston and an
    observer, the clock gadget). Design them by hand from the 5-block witness. Use

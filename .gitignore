@@ -80,3 +80,7 @@ flyers/WIP/experiments/contract_solver_20261014/flyerprobs_bare/
 /flyers/WIP/experiments/contract_solver_20261014/designs/*/probs/
 /flyers/WIP/experiments/contract_solver_20261014/designs/*/verify/*.json
 /flyers/WIP/experiments/contract_solver_20261014/designs/_diag/
+
+# Claude Code personal settings and timed-session deadline
+.claude/settings.local.json
+.claude/deadline

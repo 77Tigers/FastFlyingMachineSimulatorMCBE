@@ -1,0 +1,145 @@
+# PL1 checklist (started 2026-12-02)
+
+Work top to bottom inside each part, but jump between parts when one is blocked. Every ticked
+box needs its evidence next to it: a Lean theorem name, a sim run (command + result), or a
+`.flyer`. A paper argument is "done on paper" (`[p]`), not done.
+
+Status marks: `[ ]` open, `[p]` paper only, `[x]` done with evidence, `[-]` dropped (say why).
+
+Rules for timed sessions: `.claude/deadline` holds the end time (a Stop hook refuses to end the
+turn before it). A finished item is not a stopping point: tick it, write one log line at the
+bottom, take the next one.
+
+## 0. Facts to pin down first (read `src/sim.rs` / Lean model, no guessing)
+
+- [ ] 0.1 Exact life of a one-stage pulse on a sticky piston with a block in front: which tick
+  it extends, finishes (state 1->2), retracts (state 3), and whether the block comes straight
+  back. Same for a plain piston, and for "nothing in front".
+- [ ] 0.2 Exact hold: how many consecutive powered stages a drop needs, and at which tick the
+  pushed block must be gone or immovable.
+- [ ] 0.3 Observer: pulses once per finished move (push and pull each count), powers only the
+  cell it faces, pulse consumed at the next power stage. Confirm the delay from "observer move
+  finishes" to "target piston extends".
+- [ ] 0.4 Permanent sources: a stationary redstone block or rod powers every adjacent piston
+  except one facing it, every stage; a moving source powers nothing. What happens to a piston
+  that is extended while its source moves away and back within one move?
+- [ ] 0.5 Hard power: observer -> solid block (smooth stone, terracotta, slime, honey) -> every
+  adjacent piston not facing the block. Fan-out is at most 5. Slime/honey stick to neighbours,
+  so at PL1 they are practically unmovable inside a machine; smooth stone is the clean choice.
+- [ ] 0.6 The angry-moving exception ("an angry piston that was moving during the clearing pass
+  can ... act without power in that chunk"): when exactly can a piston act with no power? Is it
+  reachable in a machine that stays in one chunk? This is the only power-free action in the
+  rules.
+
+## 1. Impossibility side: theory on paper first
+
+Goal: find the obstruction if one exists, or learn exactly what a flyer must contain.
+
+- [ ] 1.1 **Cycle lemma.** One extend+retract cycle at PL1 does one of: push b and pull b back
+  (net 0), push only (plain piston), pull only (sticky, nothing in front), or push b and pull a
+  different block c (only with a hold). Write it from 0.1/0.2.
+- [ ] 1.2 **Net +X bound.** Every X-cycle contributes at most +1 to the total X displacement,
+  so a machine of N blocks needs at least N X-cycles per +1 cell. Sideways cycles contribute 0.
+- [ ] 1.3 **Pulse tree.** With observers as the only power and no fan-out: every extension has
+  exactly one parent pulse, and every cycle has at most 2 child pulses (the observers it
+  moves). Over a period: (#cycles with 2 children) = (#cycles with 0 children) + (#extra hold
+  stages). State it as an exact identity.
+- [ ] 1.4 **Shuttle structure.** Without a hold, a 2-child cycle is a shuttle: one observer out
+  and back, nothing else moves, net 0. So all the useful (moving) cycles have at most 1 child
+  and must be paid for by shuttles. Work out the forced geometry: piston p facing f, observer
+  facing g perpendicular to f, targets at p+f+g and p+2f+g (two neighbouring cells). Facing
+  along f is useless (p ignores a source in front of it).
+- [ ] 1.5 **Observer duty.** From 1.3: at least half of all cycles move an observer. Add fan-out
+  (factor <= 5) and permanent sources as separate terms.
+- [ ] 1.6 **Carrying the power layer.** Each shuttle unit (sticky piston + observer) must also
+  travel +1 per period, which costs at least 2 X-cycles (1.2), which cost pulses. Is the net
+  pulse gain of a shuttle unit per period positive? If every unit costs more pulses to carry than
+  it makes, that is the impossibility proof (for observer-only power). Compute it carefully,
+  counting holds.
+- [ ] 1.7 Same budget with **smooth-stone fan-out**: one pulse fires up to 5 pistons, but the
+  stone must be carried too. Does the budget become positive?
+- [ ] 1.8 Same budget with **redstone blocks / rods**: power is a function of geometry
+  (adjacency), and a moving source is off. Each source move costs one cycle and changes power
+  for up to 10 pistons. Budget?
+- [ ] 1.9 If 1.6-1.8 are all negative: formulate the impossibility theorem ("power per period <
+  power needed per period") and go to part 2 to prove it. If any is positive: that design is
+  the construction target in part 3.
+- [ ] 1.10 **Drops theorem, general strict case**: plain sideways pistons, several of each facing,
+  Z pistons (extends the sticky-only lane argument in `movegame/README.md`).
+- [ ] 1.11 **Six-block lower bound**: rule out every 5-block real-sim PL1 flyer (P, Q, two
+  opposite sideways pistons, one power source). Cases: power = observer (one pulse per own move;
+  1.3 with one observer), redstone block, rod. A real theorem even if flyers exist.
+- [ ] 1.12 **Speed bound**: from 1.2 and the cycle length (>= 4 ticks per cycle per piston?),
+  an upper bound on PL1 speed in terms of pistons per block. Intermediate result either way.
+- [ ] 1.13 **Every-order attack**: which interactions are order-sensitive at PL1 (two pistons
+  touching the same block or cell in one tick)? Can the adversary always break a hold (drop)?
+  If drops are necessary (1.10) and the adversary can break every drop, that is a proof for the
+  every-order definition.
+
+## 2. Lean
+
+- [ ] 2.1 Run-level pulse sum: sum `tick_pulses_le` over a window, counting finished moves
+  instead of turns.
+- [ ] 2.2 Per tick: extensions in tick t <= pulses at the start of t (no rods, redstone or hard
+  power), from `card_powered_le_pulses`. Then the version with fan-out (factor 5) and sources.
+- [ ] 2.3 Pulses at the start of t+1 <= observer moves finished in tick t (from
+  `turn_new_pulse`). Together with 2.2: the pulse tree of 1.3 as a Lean inequality.
+- [ ] 2.4 Cycle lemma 1.1 in the real semantics (one piston, one pulse, nothing else touching
+  its block). Hard part: excluding interference from other pistons; state it with that as a
+  hypothesis first.
+- [ ] 2.5 Move game in Lean: define the relaxed game on finite configurations, prove the
+  13-move witness by `decide`. With `pl1_five_blocks` this makes "5 is the movement minimum" a
+  two-sided Lean statement.
+- [ ] 2.6 Drops necessary, sticky-only sideways case (the lane argument), on `Step1`.
+- [ ] 2.7 Whatever survives from 1.6-1.13 (impossibility, six-block bound, speed bound).
+- [ ] 2.8 Commuting-turns theorem: if all piston turns in each tick commute, the run does not
+  depend on the order. Needed to verify any flyer "under every order".
+- [ ] 2.9 Check what `Verify.lean` (or the PL2/PL12 verification files) already offer for
+  verifying a concrete flyer, so a found flyer can be checked quickly.
+
+## 3. Construction side
+
+Target: a self-powered PL1 flyer in the real sim, first for one order, then for every order.
+
+- [ ] 3.1 **Pulse schedule of the skeleton**: for each of the 13 moves + 4 holds, which piston,
+  which tick, which cell an observer would have to face. Output a table (`skeleton/`).
+- [ ] 3.2 **Power game model** (tool, `tools/`): the move game plus pulses (observer move ->
+  token at its face cell, consumed next stage), the short-pulse and hold rules from 0.1/0.2,
+  sources and fan-out. Used to check pinned designs, not to search blindly.
+- [ ] 3.3 **Skeleton + one shuttle unit** placed so the shuttle's two targets are skeleton
+  pistons. Check in the power game, then in the real sim with the remaining pulses injected.
+  Measure: injected pulses per period (now 17).
+- [ ] 3.4 **Smooth-stone fan-out**: an observer facing a carried stone that touches 2-4 skeleton
+  pistons. Same measurement.
+- [ ] 3.5 **Redstone-block skeleton**: replace O by a redstone block and list, for each step,
+  which pistons it powers. Redesign the move order so adjacency changes give the needed
+  extensions.
+- [ ] 3.6 **Two copies serving each other**: other offsets than (2 ticks, +2 X): other dt, Y/Z
+  offsets, mirrored copies. Goal: both directions carried.
+- [ ] 3.7 **Ring of k copies** (like the N_k rings elsewhere in this repo): copy i feeds copy
+  i+1 with a phase shift. Count pulses gained per copy.
+- [ ] 3.8 **Size estimate**: from 1.6-1.8, how many blocks a self-powered design needs. Decide
+  whether 3.3-3.7 can reach it or whether the Java-style constructor is needed.
+- [ ] 3.9 **Specific-order driver**: `drive.py` mode with a fixed chosen order, so a design for
+  one order can be tested before worrying about every order.
+- [ ] 3.10 **Angry-moving exception** (0.6): if it gives power-free actions for some chunk
+  phase, try to use it for the holds.
+- [ ] 3.11 **Java-style constructor port** (last resort): sketch the register machine + arm
+  with the gadgets in `README.md`, estimate block count and period.
+- [ ] 3.12 **Verification of any candidate**: 20 seeds x phases, then exhaustive orders over
+  one period if the per-tick piston count is small, then Lean (2.8, 2.9).
+
+## 4. Housekeeping (after each item, not at the end)
+
+- [ ] 4.1 Results into `movegame/README.md`, `skeleton/README.md` or a new README, and
+  `HANDOFF.md`.
+- [ ] 4.2 New Lean theorems into `formal/README.md` and `formal/Formal.lean`; build clean, no
+  `sorry`, axioms checked.
+- [ ] 4.3 New tools into `tools/` and the root `README.md`.
+- [ ] 4.4 `flyers/RESEARCH_LOG.md` and `flyers/WIP/experiments/INDEX.md`.
+
+## Log
+
+One line per finished item: date, time, item, evidence.
+
+- 2026-12-02 01:50 checklist written.
