@@ -97,11 +97,11 @@ Goal: find the obstruction if one exists, or learn exactly what a flyer must con
 - [ ] 2.9 Check what `Verify.lean` (or the PL2/PL12 verification files) already offer for
   verifying a concrete flyer, so a found flyer can be checked quickly.
 
-## 3. Construction side
+## 3. Construction side (results: [CONSTRUCTION.md](CONSTRUCTION.md))
 
 Target: a self-powered PL1 flyer in the real sim, first for one order, then for every order.
 
-- [ ] 3.1 **Pulse schedule of the skeleton**: for each of the 13 moves + 4 holds, which piston,
+- [x] 3.1 **Pulse schedule of the skeleton**: for each of the 13 moves + 4 holds, which piston,
   which tick, which cell an observer would have to face. Output a table (`skeleton/`).
 - [ ] 3.2 **Power game model** (tool, `tools/`): the move game plus pulses (observer move ->
   token at its face cell, consumed next stage), the short-pulse and hold rules from 0.1/0.2,
@@ -111,20 +111,20 @@ Target: a self-powered PL1 flyer in the real sim, first for one order, then for 
   Measure: injected pulses per period (now 17).
 - [ ] 3.4 **Smooth-stone fan-out**: an observer facing a carried stone that touches 2-4 skeleton
   pistons. Same measurement.
-- [ ] 3.5 **Redstone-block skeleton**: replace O by a redstone block and list, for each step,
+- [p] 3.5 **Redstone-block skeleton**: replace O by a redstone block and list, for each step,
   which pistons it powers. Redesign the move order so adjacency changes give the needed
   extensions.
-- [ ] 3.6 **Two copies serving each other**: other offsets than (2 ticks, +2 X): other dt, Y/Z
+- [-] 3.6 **Two copies serving each other**: other offsets than (2 ticks, +2 X): other dt, Y/Z
   offsets, mirrored copies. Goal: both directions carried.
-- [ ] 3.7 **Ring of k copies** (like the N_k rings elsewhere in this repo): copy i feeds copy
+- [-] 3.7 **Ring of k copies** (like the N_k rings elsewhere in this repo): copy i feeds copy
   i+1 with a phase shift. Count pulses gained per copy.
-- [ ] 3.8 **Size estimate**: from 1.6-1.8, how many blocks a self-powered design needs. Decide
+- [p] 3.8 **Size estimate**: from 1.6-1.8, how many blocks a self-powered design needs. Decide
   whether 3.3-3.7 can reach it or whether the Java-style constructor is needed.
-- [ ] 3.9 **Specific-order driver**: `drive.py` mode with a fixed chosen order, so a design for
+- [-] 3.9 **Specific-order driver**: `drive.py` mode with a fixed chosen order, so a design for
   one order can be tested before worrying about every order.
-- [ ] 3.10 **Angry-moving exception** (0.6): if it gives power-free actions for some chunk
+- [-] 3.10 **Angry-moving exception** (0.6): if it gives power-free actions for some chunk
   phase, try to use it for the holds.
-- [ ] 3.11 **Java-style constructor port** (last resort): sketch the register machine + arm
+- [p] 3.11 **Java-style constructor port** (last resort): sketch the register machine + arm
   with the gadgets in `README.md`, estimate block count and period.
 - [ ] 3.12 **Verification of any candidate**: 20 seeds x phases, then exhaustive orders over
   one period if the per-tick piston count is small, then Lean (2.8, 2.9).
@@ -146,3 +146,4 @@ One line per finished item: date, time, item, evidence.
 - 2026-12-02 02:26 0.1-0.6 done (THEORY.md section 0, read from src/sim.rs). 1.1-1.9, 1.13 on paper (THEORY.md section 1): counting cannot forbid PL1 (shuttles 1->2 pulses); adversarial order undoes any unheld sticky drop, so every-order drops need holds.
 - 2026-12-02 02:31 2.5 done: `PL1/MoveGame.lean` (`witness_valid`, `witness_drops`, `moveGame_flies`, by decide + translation lemma). 2.2 done: `TickResult2.restPw`, `PowerTick.lean` (`tick_ext_le_powered`, `tick_ext_le_pulses`, `run_ext_le_powered`, `run_ext_le_pulses`); full build clean, standard axioms.
 - 2026-12-02 02:36 2.1 + 2.3 done: `tick_pulses_sub` (pulses after a tick lie on cells moving at its start), `run_ext_le_moves` (observer-only: extensions in ticks 2..n+1 <= blocks moving at starts of ticks 0..n-1 + const). `PowerTick.lean`, standard axioms.
+- 2026-12-02 02:45 3.1 ledger (demand 17 pulses at 13 (stage, cell) pairs, supply 1); 3.6/3.7 dropped (k copies supply k, demand 17k); 3.5 redstone in place of O deadlocks Q; 3.8 estimate >= ~13 blocks (5 + 2 clocks), realistically 20-30; 3.9/3.10 dropped with reasons; 3.11 sketched. All in CONSTRUCTION.md.
