@@ -289,4 +289,113 @@ theorem turn_potential_card {c : Config} {cx cx' : Ctx} {pos : Pos} (hW : Wf cx.
   (Finset.card_le_card (turn_potential hW hL h)).trans
     ((Finset.card_union_le _ _).trans (Nat.add_le_add_left (List.toFinset_card_le _) _))
 
+
+/-- The potential: pending pulses and unfinished moves. -/
+def St.potential (s : St) : Nat := (s.pulses ∪ s.listCells).card
+
+theorem list_length_le {c : Config} {s : St} (hL : ListsOK c s) (p : Pos) :
+    (s.list p).length ≤ c.pushLimit := by
+  cases h : s.lists[p]? with
+  | none => simp [St.list, ExtTreeMap.getD_eq_getD_getElem?, h]
+  | some L =>
+    have : s.list p = L := by simp [St.list, ExtTreeMap.getD_eq_getD_getElem?, h]
+    rw [this]; exact (hL p L h).1
+
+section
+variable {c : Config}
+
+/-- Over a run of piston turns the potential rises by at most the push limit per turn. -/
+theorem turns_potential : ∀ (ps : List Pos) (cx cx' : Ctx), Wf cx.st → ListsOK c cx.st →
+    ps.foldlM (pistonTurn c) cx = .ok cx' →
+    cx'.st.potential ≤ cx.st.potential + c.pushLimit * ps.length
+  | [], cx, cx', _, _, h => by cases h; simp
+  | p :: ps, cx, cx', hW, hL, h => by
+    obtain ⟨cx1, h1, hE⟩ := turn_effect (c := c) (pos := p) hW hL
+    rw [List.foldlM_cons, h1] at h
+    have h1' := turn_potential_card hW hL h1
+    have hl := list_length_le hE.lok p
+    have ih := turns_potential ps cx1 cx' hE.wf hE.lok h
+    unfold St.potential at *
+    simp only [List.length_cons]
+    nlinarith
+
+end
+
+
+section
+variable {c : Config}
+
+theorem turns_steps1_any : ∀ (ps : List Pos) (cx cx' : Ctx), Wf cx.st →
+    ListsOK c cx.st → ps.foldlM (pistonTurn c) cx = .ok cx' → True ∧ Wf cx'.st ∧ ListsOK c cx'.st
+  | [], cx, cx', hW, hL, h => by cases h; exact ⟨trivial, hW, hL⟩
+  | p :: ps, cx, cx', hW, hL, h => by
+    obtain ⟨cx1, h1, hE⟩ := turn_effect (c := c) (pos := p) hW hL
+    rw [List.foldlM_cons, h1] at h
+    exact turns_steps1_any ps cx1 cx' hE.wf hE.lok h
+
+end
+
+section
+variable {c : Config}
+
+theorem chunks_potential (o : TickOracle) :
+    ∀ (order : List Chunk) (cx cx' : Ctx), Wf cx.st → ListsOK c cx.st →
+    order.foldlM (fun cx ch =>
+      (o.pistons cx.st ch (candidates c cx.st ch)).val.foldlM (pistonTurn c) cx) cx = .ok cx' →
+    ∃ n, cx'.st.potential ≤ cx.st.potential + c.pushLimit * n ∧ Wf cx'.st ∧ ListsOK c cx'.st
+  | [], cx, cx', hW, hL, h => by cases h; exact ⟨0, by simp, hW, hL⟩
+  | ch :: order, cx, cx', hW, hL, h => by
+    rw [List.foldlM_cons] at h
+    cases hf : (o.pistons cx.st ch (candidates c cx.st ch)).val.foldlM (pistonTurn c) cx with
+    | error e => rw [hf] at h; cases h
+    | ok cx1 =>
+      rw [hf] at h
+      have h1 := turns_potential _ cx cx1 hW hL hf
+      obtain ⟨-, hW1, hL1⟩ := turns_steps1_any (c := c) _ cx cx1 hW hL hf
+      obtain ⟨n, hn, hW', hL'⟩ := chunks_potential o order cx1 cx' hW1 hL1 h
+      exact ⟨(o.pistons cx.st ch (candidates c cx.st ch)).val.length + n, by rw [Nat.mul_add]; omega,
+        hW', hL'⟩
+
+end
+
+
+/-- **One tick.** The pulses after a tick (the pistons the next power stage can power, by
+`card_powered_le_pulses`) are at most the unfinished moves at the tick's start plus the push limit
+times the number `n` of piston turns in the tick. -/
+theorem tick_pulses_le {c : Config} {o : TickOracle} {s s' : St} (hW : Wf s) (hL : ListsOK c s)
+    (h : tick c o s = .ok s') :
+    ∃ n, s'.pulses.card ≤ (tickStart s).listCells.card + c.pushLimit * n := by
+  set s0 := tickStart s with hs0
+  set pw := (powerStage s).2 with hpw
+  have hW0 : Wf s0 := tickStart_wf hW
+  have hL0 : ListsOK c s0 := tickStart_lok hW hL
+  set order := (o.chunks s0 (occupiedChunks c s0)).val with horder
+  cases hfold : order.foldlM (fun cx ch =>
+      (o.pistons cx.st ch (candidates c cx.st ch)).val.foldlM (pistonTurn c) cx) (⟨s0, pw⟩ : Ctx) with
+  | error e =>
+    have : tick c o s = .error e := by
+      unfold tick
+      simp only [bind, Except.bind, pure, Except.pure]
+      rw [show clearAngry (powerStage s).1 (powerStage s).2 = s0 from rfl]
+      rw [hfold]
+    rw [this] at h; cases h
+  | ok cx' =>
+    have : tick c o s = .ok cx'.st := by
+      unfold tick
+      simp only [bind, Except.bind, pure, Except.pure]
+      rw [show clearAngry (powerStage s).1 (powerStage s).2 = s0 from rfl]
+      rw [hfold]
+    rw [this] at h; cases h
+    obtain ⟨n, hn, -, -⟩ := chunks_potential o order ⟨s0, pw⟩ cx' hW0 hL0 hfold
+    have hp0 : s0.pulses = ∅ := by
+      ext q; simp only [mem_pulses, Finset.notMem_empty, iff_false]
+      rw [hs0, tickStart_no_pulse]; simp
+    have hpot0 : s0.potential = s0.listCells.card := by
+      unfold St.potential; rw [hp0, Finset.empty_union]
+    refine ⟨n, ?_⟩
+    have : cx'.st.pulses.card ≤ cx'.st.potential :=
+      Finset.card_le_card Finset.subset_union_left
+    simp only at hn
+    omega
+
 end FF
