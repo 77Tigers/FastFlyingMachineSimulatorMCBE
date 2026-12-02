@@ -171,7 +171,7 @@ Target: a self-powered PL1 flyer in the real sim, first for one order, then for 
   out (1.15), one redstone/rod with one -X piston is out (1.16). Two observers that fire each
   other (clock) work as power. Aim: "a flyer needs a cross-firing observer pair, or a permanent
   source plus two -X pistons, or ...".
-- [ ] 2.16 **Lean: weaken calm tick starts** to "every angry piston at a tick start is powered"
+- [x] 2.16 (**done: `PL1/AngryPw.lean`**, commit cac89e4: `tokenFree_of_oneChunk` with no anger hypothesis, `pl1_one_source_1ch`, `pl1_one_obs_adv_1ch`; the clean AngryPw invariant is false for moving angry pistons, `not_angryPw_of_moving`) **Lean: weaken calm tick starts** to "every angry piston at a tick start is powered"
   (true in one chunk; calm starts fail when a blocked piston stays powered by a permanent source),
   and prove it for one-chunk runs. (Subagent running.)
 - [x] 2.17 (**done: `pl1_one_emitter`, `PL1/OneEmitter.lean`**, commit 8f62a19; no glue hypothesis needed) **Lean THEORY 1.20**: one emitter (observer, rod or redstone) plus any solids, no glue,
@@ -181,6 +181,8 @@ Target: a self-powered PL1 flyer in the real sim, first for one order, then for 
   puller's power, so its X never exceeds the start max.
 - [p] 1.21 (paper: the leading source rises only by a push powered by another source) **Two
   sources**: what geometry lets two sources leapfrog with P, Q, U, D? 6-block case open.
+- [ ] 2.18 **Lean: `pl1_one_emitter` in one chunk** (`PL1/OneEmitterChunk.lean`, subagent running).
+- [ ] 2.19 **Lean THEORY 1.21 leapfrog** (`PL1/LeapFrog.lean`, subagent running).
 - [x] 2.8 (partial) `Diamond.lean`: `foldlM_perm_of_diamond`, `chunkTurn_eq_of_diamond`,
   `tick_eq_of_turnsOK`. One-step check: `DiamondInv.lean` (`diamondOK_of_inv`,
   `turnsOK_of_inv`, `tick_eq_of_inv`): an invariant kept by piston turns plus pairwise
@@ -220,3 +222,4 @@ One line per finished item: date, time, item, evidence.
 - 2026-12-02 09:40 1.18: THEORY 1.18 table of excluded power supplies; 1.16 extended to at most two -X pistons (each backward move of R lies in at most one window per -X piston); single observer + solids: observer still never pushed, counting open.
 - 2026-12-02 09:45 2.15 done (`pl1_one_source`, commit d45e9eb; invariant replaces the window count, any number of -X pistons). THEORY 1.19 (one permanent source out), 1.20 (one emitter + solids out, token-free, paper), 1.21 (sources must leapfrog). 2.16, 2.17 running.
 - 2026-12-02 09:48 2.17 done (`pl1_one_emitter`, 8f62a19: one observer/rod/redstone, any pistons and solids, calm starts, every block X <= B+4). THEORY 1.17a: under a fixed chunk order tokens need a chunk-border crossing. 1.20 needs no glue hypothesis (PL1 moves one block).
+- 2026-12-02 09:55 2.16 done (`PL1/AngryPw.lean`, cac89e4): one-chunk runs are token-free with no anger hypothesis; one rod/redstone and one observer never fly in one chunk (Lean). THEORY 1.17b (oracle notes, one observer + solids), 1.22 (pushes never let an emitter overtake).

@@ -556,7 +556,11 @@ Lean: `pl1_one_source` (every block stays at `X <= B + 3`) and `pl1_one_source_a
 advance), under calm tick starts (`NoAngry (tickStart _)`). With a permanent source a blocked
 powered piston stays angry while powered, so calm starts fail for some honest machines. The
 paper needs only "every angry piston at a tick start is powered", which holds in one chunk.
-Weakening the Lean hypothesis to that is item 2.16. Across chunks (several powered pistons per
+Lean now has the one-chunk form with no anger hypothesis (`AngryPw.lean`:
+`tokenFree_of_oneChunk`, `pl1_one_source_1ch`). The hypothesis "every angry piston at a tick start
+is powered" is false in general even in one chunk (`not_angryPw_of_moving`: a piston that fails
+and is pushed later in the tick is angry and moving), so the one-chunk invariant tracks moving
+angry pistons instead (`CalmInvM`). Across chunks (several powered pistons per
 tick), whether some oracle keeps the run token-free is still 1.17.
 
 ### 1.20 One power-emitting block is never enough, solids included (**Lean: `pl1_one_emitter`**, `PL1/OneEmitter.lean`; calm tick starts; paper: token-free)
