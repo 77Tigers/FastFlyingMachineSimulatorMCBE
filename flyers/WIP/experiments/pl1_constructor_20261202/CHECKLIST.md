@@ -154,6 +154,23 @@ Target: a self-powered PL1 flyer in the real sim, first for one order, then for 
   progress). Missing: the per-list cost bound (THEORY 1.14 "Lean route": a list owned by a
   piston with `moveDx = 1` costs <= 2, `0` costs <= 1 (observer), `-1` costs <= 0, at PL1),
   the sum over directions, and the final assembly like `speed_bound_pow2`.
+- [x] 2.13 (**done: `pl1_one_obs`, `PL1/OneObserver.lean`**, bound K+2) **Lean THEORY 1.15, token-free form** (`PL1/OneObserver.lean`): one observer,
+  `ObsPowered`, PL1, every extension powered in its own tick => min X of non-observers rises by
+  at most K+2 (no flight). Pieces so far: per-tick invariant, `tick_no_obs_push`,
+  `card_pulses_le_one`; one compile error at line 406. Missing: counting (extensions <= 1 +
+  observer pulls), rear lemma (rear non-observer moves only by pulls), assembly.
+- [x] 2.14 (**done: `pl1_one_obs_no_flight`, `PL1/TokenOracle.lean`**) **Lean: the oracle that runs the powered piston last** (THEORY 1.15 loophole):
+  build the oracle run tick by tick, prove "every angry piston is powered" along it, conclude
+  the token-free hypothesis of 2.13. Result: no single-observer PL1 machine flies under every
+  order.
+- [ ] 2.15 **Lean THEORY 1.16** (one redstone block or rod, one -X piston, token-free): the
+  source is never pushed, the window argument for Q, everything stays near the source.
+- [ ] 1.17 **1.16 across chunk borders** (paper): several powered pistons per tick; find an
+  oracle (or another argument) that keeps the run token-free, or bound token firings.
+- [ ] 1.18 **Minimum power supply** (paper): what power does a PL1 flyer need? One observer is
+  out (1.15), one redstone/rod with one -X piston is out (1.16). Two observers that fire each
+  other (clock) work as power. Aim: "a flyer needs a cross-firing observer pair, or a permanent
+  source plus two -X pistons, or ...".
 - [x] 2.8 (partial) `Diamond.lean`: `foldlM_perm_of_diamond`, `chunkTurn_eq_of_diamond`,
   `tick_eq_of_turnsOK`. One-step check: `DiamondInv.lean` (`diamondOK_of_inv`,
   `turnsOK_of_inv`, `tick_eq_of_inv`): an invariant kept by piston turns plus pairwise
@@ -189,3 +206,4 @@ One line per finished item: date, time, item, evidence.
 - 2026-12-02 03:40 1.11 on paper for token-free runs: THEORY 1.16, a single redstone block or rod is never pushed, moves +X only by Q's pulls, and each such pull needs two -X pulls by P inside Q's extension window, so it never gets more than 2 cells ahead and every block stays near it. With 1.15: no 5-block PL1 flyer in one chunk.
 - 2026-12-02 03:41 THEORY 1.15 loophole closed for one observer: the oracle that runs the powered piston last keeps every run token-free (invariant: angry pistons are powered; uses no consecutive pulses), so a single-observer PL1 machine never flies under every order.
 - 2026-12-02 03:44 3.3: design rules from 1.15/1.16 in CONSTRUCTION.md (a piston never pushes its own power source; no self-firing shuttle; skeleton + unit firing constraints). THEORY 1.16 generalized: one redstone/rod with one -X piston never flies (one chunk).
+- 2026-12-02 09:35 2.13, 2.14 done: THEORY 1.15 fully in Lean. `pl1_one_obs_no_flight`: a Wf observer-powered PL1 state with at most one observer and no stray anger has an oracle along which it advances at most a constant (no flight under every order). Running: 2.15 (1.16 in Lean, subagent).

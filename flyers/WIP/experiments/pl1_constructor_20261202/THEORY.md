@@ -336,7 +336,7 @@ every cycle at full cost 2 and every observer move followed by an extension). Pe
 To close 1.11 for observer power: show the single observer cannot be moved 9 times per period
 while each of its pulses lands on a piston ready to extend.
 
-### 1.15 One observer is not enough at PL1 (paper proof; every order, via the oracle below; covers 1.11's observer case)
+### 1.15 One observer is not enough at PL1 (**Lean: `pl1_one_obs_no_flight`**, `PL1/OneObserver.lean` + `PL1/TokenOracle.lean`; every order)
 
 **Claim.** At push limit 1, take a machine whose only power block is a single observer `O` (`ObsPowered`: no
 rod, redstone block, solid or glue; any number of pistons and other blocks), and a run in which no
