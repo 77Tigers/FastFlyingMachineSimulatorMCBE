@@ -92,7 +92,7 @@ Goal: find the obstruction if one exists, or learn exactly what a flyer must con
   two-sided Lean statement.
 - [ ] 2.6 Drops necessary, sticky-only sideways case (the lane argument), on `Step1`.
 - [ ] 2.7 Whatever survives from 1.6-1.13 (impossibility, six-block bound, speed bound).
-- [ ] 2.8 Commuting-turns theorem: if all piston turns in each tick commute, the run does not
+- [p] 2.8 Commuting-turns theorem: if all piston turns in each tick commute, the run does not
   depend on the order. Needed to verify any flyer "under every order".
 - [x] 2.9 Check what `Verify.lean` (or the PL2/PL12 verification files) already offer for
   verifying a concrete flyer, so a found flyer can be checked quickly.
@@ -141,6 +141,12 @@ Target: a self-powered PL1 flyer in the real sim, first for one order, then for 
 - [ ] 2.11 Speed bound with solid fan-out (<= 5 pistons per pulse through a solid) and with
   redstone blocks (a powered piston cannot retract, so every cycle near a source needs the source
   to move away or be moving). Paper first.
+
+- [ ] 2.12 Lean version of THEORY 1.14 (observer-powered PL1 <= 1 bps): X-sum ledger split by
+  kind (pistons / observers / others, forward minus backward moves), one forward move per cycle,
+  pulses <= observer moves, cycles >= 2N - O per cell.
+- [x] 2.8 (partial) `Diamond.lean`: `foldlM_perm_of_diamond`, `chunkTurn_eq_of_diamond`,
+  `tick_eq_of_turnsOK`. An efficient decidable check (pairwise, not k!) is still open.
 
 ## 4. Housekeeping (after each item, not at the end)
 

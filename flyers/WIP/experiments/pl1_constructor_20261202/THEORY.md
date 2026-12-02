@@ -215,10 +215,19 @@ the target moves, one cell, into an empty cell.
    `x_Q != x_P + 1`); by `Q`, `x_P < x_Q - 2 = x_U` (as `x_Q - 1` is empty and `x_Q - 2` is
    `U`'s). Either way `U` is strictly between `P` and `Q`: contradiction with 5. ∎
 
+(Shorter form of 4-6: once a lane has fixed members, "pushed by the member just before it" and
+"pulled by the member just after it" are static relations of the fixed order, so `chain_stuck`
+applies verbatim: `U` needs `P` just before it or `Q` just after it, `P` needs `Q` just after
+it, so `P Q` are consecutive and `U` has neither neighbour.)
+
 So with these five kinds, drops (sticky pushes that leave the block) are necessary, and 1.13
 says that under every order each unheld drop can be undone. The general strict case (plain
 sideways pistons `u`/`d`, several pistons of each facing, Z pistons) is still open: with a
 plain `d` the lane of `U` can change by pushes, so step 3 needs a different potential.
+An extremal-lane attempt fails: the top lane `Y*` can lose members to a sticky `+Y` piston at
+`Y* - 2` (it pulls `Y* -> Y* - 1`) and gain them from a plain `+Y` piston at `Y* - 2`, so no lane
+is monotone in general. What is needed is a lane with fixed members that holds a non-`P`/`Q`
+block; then `chain_stuck` finishes as above.
 
 ### 1.11, 1.12
 
@@ -233,3 +242,44 @@ plain `d` the lane of `U` can change by pushes, so step 3 needs a different pote
   (`pl1_obs_bound2`), 2.7 at PL2, 3.65 at PL3 (`formal/Formal/SpeedObs.lean`). The power side is
   `5 * PL * (N - K) / N`: one extension needs one pulse (`restPw`), pulses sit on non-pistons,
   and an observer never pulses at two consecutive stages (`stateAt_pulses_two`).
+
+### 1.14 Observer-powered PL1 machines: at most 1 bps (paper; Lean has 1.5)
+
+**Claim.** A PL1 machine with `K` pistons, `O` observers, `G` other non-pistons
+(`N = K + O + G`), no rod, no redstone block and no solid block, goes at most
+
+    v <= min( 2.5 K / (2N - O),  5 O / (2N - O) )  <=  1 bps.
+
+*Proof (per cell of progress, long-run averages; bounded start-up terms dropped).* At PL1 every
+move carries exactly one block one cell, so the X sum of the blocks changes by (forward moves) -
+(backward moves) exactly. Write `fk, bk` for forward/backward moves of pistons, `fo, bo, so` for
+forward/backward/sideways moves of observers, `fg, bg` for the others. Per cell of progress:
+`fk - bk = K`, `fo - bo = O`, `fg - bg = G`.
+
+* A cycle (one extension and the retraction after it) makes at most two moves, and at most one
+  of them is forward (an X piston pushes one way and pulls the other; a sideways cycle makes no
+  X move). Split the cycles into `Cf` with a forward move (`Cf = fk + fo + fg`) and `C0`
+  without; a `Cf` cycle has at most one other move, which is backward or nothing.
+* Every extension needs a powered piston or an angry token (`restPw`), and without rods,
+  redstone and solids each pulse powers one piston (`card_powered_le_pulses`), and each pulse
+  comes from one finished observer move (`tick_pulses_sub`). So
+  `fo + bo + so >= C = Cf + C0` (holds only add demand).
+* Observer moves outside the forward moves: `bo + so <= x + 2 C0`, where `x <= bo` counts the
+  `Cf` cycles whose second move carries an observer.
+
+Then `O + 2bo + so >= K + bk + G + bg + O + bo + C0`, so `bo + so >= K + G + bk + bg + C0`,
+hence `x + C0 >= K + G` and
+
+    C = Cf + C0 >= K + G + O + bo + C0 >= N + x + C0 >= N + K + G = 2N - O.
+
+Time: a piston completes a cycle in at least 4 ticks, so `T K / 4 >= C`; an observer pulses at
+most every other stage (`stateAt_pulses_two`), so `T O / 2 >= C`. With `v = 10 / T` this is the
+claim; with `G = 0`, `k = K/N`: `min(2.5k/(1+k), 5(1-k)/(1+k))`, which peaks at `k = 2/3`
+with value exactly 1. ∎
+
+The intuition: every block needs one forward move per cell, each costing a cycle, each cycle
+costing a pulse; only observer moves make pulses, so the pulses for the `K` piston moves must
+come from extra observer shuttles, each again a cycle. Fan-out through solids (one pulse, up to
+5 pistons) or permanent sources break the second bullet; they are where a fast PL1 flyer would
+have to get its power. Lean: open (needs the exact X-sum ledger split by kind and the
+per-cycle move pairing; `SpeedObs.lean` has the weaker 1.5).
