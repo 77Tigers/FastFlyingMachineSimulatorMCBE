@@ -667,7 +667,7 @@ do. A token fires a piston that has moved once per tick since it was last powere
 survives only while it keeps being moved, one move per tick). If that number of moves can be
 bounded (say by 1), the bounds of 1.20 survive with that much slack.
 
-### 1.22 Pushes never let an emitter overtake (paper, token-free, 2026-12-02)
+### 1.22 Pushes never let an emitter overtake (**Lean: `push_src_behind`, `follower_not_pushed`, `tick_leapfrog_leader`**, `PL1/Overtake.lean`; paper: token-free)
 
 **Lemma.** Let a `+X` piston `S` push an emitter `E_i` (at `S + X`), powered by an emitter `E_j`
 (`j != i`, 1.20 step 2). Directly (`E_j` at `S + e`, `e != +X`, so `x_{E_j} <= x_S`):
