@@ -17,7 +17,7 @@ def main():
         st = [(k, x, y) for k, (x, y) in zip(kinds, pl)]
         if min(x for _, x, _ in st) == 0:
             states.add(mg.norm(st)[0])
-    states = list(states)
+    states = sorted(states)
     idx = {s: i for i, s in enumerate(states)}
     adj = [[] for _ in states]
     radj = [[] for _ in states]

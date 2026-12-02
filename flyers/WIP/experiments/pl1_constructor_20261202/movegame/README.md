@@ -35,7 +35,7 @@ else (a power source). Each run takes seconds to a few minutes.
 | `PQOUDu`, `PQOUDd`, `PQOUud` | 4 x 3 | relaxed | no (box too small) |
 | `PQOUDO` (two power blocks) | 4 x 4 | relaxed | no |
 
-The 5-block witness (`python movegame.py PQOUD 4 4`), absolute coordinates `(x, y)`:
+The 5-block witness (`python movegame.py PQOUD 4 4` prints it one lane lower), absolute coordinates `(x, y)`:
 start `D(0,3) O(3,3) P(0,1) Q(2,2) U(1,1)`;
 
 1. P pushes U (1,1)->(2,1)

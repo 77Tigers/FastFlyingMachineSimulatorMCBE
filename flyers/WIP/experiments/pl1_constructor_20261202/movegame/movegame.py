@@ -68,7 +68,7 @@ def main():
         if min(x for _, x, _ in st) != 0:
             continue
         states.add(norm(st)[0])
-    states = list(states)
+    states = sorted(states)
     idx = {s: i for i, s in enumerate(states)}
     adj = [[] for _ in states]
     for i, s in enumerate(states):

@@ -29,6 +29,7 @@ check also trusts `native_decide`. `K` = pistons, `N` = blocks other than arms.
 | `pl1_unreached_row` | `PL1/SideReach.lean` | if no sideways piston can move another, every non-(+X or sticky −X piston) block, e.g. each power source, must lie in a row some sideways piston pushes into or pulls from |
 | `turn_step1`, `stateAt_steps1` | `PL1/Move.lean` | the PL1 move law, any facings: a piston turn moves at most one block one cell, pushed by the extending piston just behind it or pulled by the retracting sticky piston two cells ahead; every run is a chain of such steps |
 | `pl1_five_blocks` | `PL1/Five.lean` | a PL1 flyer has at least 5 blocks (+X piston, sticky −X piston, power source, two opposite sideways pistons); 5 is tight for movement (move game) |
+| `card_powered_le_pulses` | `PowerCount.lean` | with no rod, redstone block or hard-powered block, the pistons powered at a stage are at most the pending observer pulses (one piston per pulse); first step of power accounting |
 | `pl2_flyer_needs` | `PL2/Needs.lean` | a PL ≤ 2 flyer needs a +X piston, a sticky −X piston and a power source |
 | `noGlue_flyer_needs` | `PL2/Needs.lean` | the same at any push limit for machines without slime or honey |
 | `rows_need_Q`, `rows_need_P` | `PL2/Rows.lean` | any PL, ±X pistons only, no glue: every row's second block is a sticky −X piston, and a +X piston is among the PL blocks behind its front block |
@@ -270,7 +271,7 @@ No `sorry`; `#print axioms FF.speed_bound` lists only `propext`, `Classical.choi
 | `Formal/Lemmas/*.lean` | the proof layers above |
 | `Formal/Theorems.lean`, `Formal/SpeedBound.lean` | the run-level argument and the main results |
 | `Formal/SpeedRest.lean`, `Formal/SpeedFwd.lean`, `Formal/Counting*.lean` | the rest bound and the forward bound |
-| `Formal/NoPower.lean`, `Formal/PL1/*.lean` | no power source => bounded run; no PL1 flyer with X-facing pistons only; the PL1 move law (`PL1/Move.lean`) |
+| `Formal/NoPower.lean`, `Formal/PowerCount.lean`, `Formal/PL1/*.lean` | no power source => bounded run; one powered piston per pulse; no PL1 flyer with X-facing pistons only; the PL1 move law (`PL1/Move.lean`) |
 | `Formal/Shift/*.lean`, `Formal/Verify.lean`, `Formal/Flyers/PL3.lean` | translation, the all-orders check, the verified PL3 flyer |
 | `Formal/Replay.lean`, `Main.lean` | test harness: replays Rust traces through `FF.tick`; `--wf` diagnostic |
 

@@ -29,3 +29,27 @@ PL1 and runs identically under all 20 seed/phase combinations, with one caveat: 
 install then fire" races unless the installer is held powered one extra tick (or a plain
 piston installs). Java block dropping has a deterministic analogue here: the pull of an
 immovable (firing) piston or of glazed terracotta fails and the block stays.
+
+## Power accounting for the skeleton (2026-12-02; stage step in Lean: `formal/Formal/PowerCount.lean`)
+
+What the 5-block skeleton (`movegame/`, `skeleton/`) still needs is power. Its period needs
+13 extensions plus 4 holds (17 powered stages), but its one observer moves once per period.
+The counting rules that a power layer must satisfy, read off `SIMULATION.md`:
+
+* An extension at stage t needs power at stage t. The only exception is an angry piston that is
+  being moved during the clearing pass, which keeps `angry` and can then act without power.
+* With observers as the only power and no solid blocks (stone, slime, honey, glazed) next to
+  pistons, each observer move gives one pulse, and that pulse powers at most one piston (the
+  one it faces) for one stage. So extensions + holds <= observer moves.
+* At PL1 each extension moves at most one block, and so does each retraction, so
+  observer moves + other moves <= 2 x extensions.
+* So a sticky piston that shuttles an observer (push it, then pull it back) is a pulse
+  amplifier: one extension gives two pulses. Fan-out goes further: an observer facing a solid
+  block hard-powers it, and the block powers up to 4 more pistons at once.
+* Redstone blocks and rods power pistons by adjacency. A piston they power stays extended
+  until the adjacency breaks, and an extended piston cannot be moved, so the source itself
+  must move away. That costs a move of the source for every release.
+
+So a self-powered design needs observers that are moved often (shuttles), and those observers
+must also get their +1 per period from the X movers. The next step is to search the relaxed
+move game with extra observers and these counts as a filter.
