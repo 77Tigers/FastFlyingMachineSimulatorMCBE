@@ -621,3 +621,31 @@ order must either choose the order at tick `t` to avoid such pairs, or bound wha
 do. A token fires a piston that has moved once per tick since it was last powered (anger
 survives only while it keeps being moved, one move per tick). If that number of moves can be
 bounded (say by 1), the bounds of 1.20 survive with that much slack.
+
+### 1.22 Pushes never let an emitter overtake (paper, token-free, 2026-12-02)
+
+**Lemma.** Let a `+X` piston `S` push an emitter `E_i` (at `S + X`), powered by an emitter `E_j`
+(`j != i`, 1.20 step 2). Directly (`E_j` at `S + e`, `e != +X`, so `x_{E_j} <= x_S`):
+`x_{E_i} = x_S + 1 >= x_{E_j} + 1` before the push. Through a solid `T` at `S + e` (so
+`x_T <= x_S`, and `E_j` next to `T`, `x_{E_j} <= x_S + 1`): `x_{E_i} >= x_{E_j}`. **So the pushed
+emitter is already strictly ahead of the one that fired the push (level at best, through a
+solid).** A `+X` push only widens an existing lead.
+
+**Two emitters, no solids.** Call the one with larger X the leader `L`, the other the follower
+`F`.
+- `F` is never pushed `+X`: the push would be fired by `L` (a source never fires its own pusher),
+  and then `F` would already lead `L`.
+- So `F` advances only by pulls. A `-X` puller `Q` powered at its extension by `L` has
+  `x_Q <= x_L`, and lands `F` at `x_Q - 1 <= x_L - 1` (with `x_L` taken at `Q`'s extension).
+  Powered by `F` itself, it lands `F` behind `F`'s own earlier X: no gain.
+- `L` advances by pushes fired by `F`, and only when `F` is 1 or 2 cells behind (`x_S` is
+  `x_F` or `x_F + 1`, and `L` at `x_S + 1`). After the push `L` leads by 2 or 3.
+- The lead changes hands only if `L` moves back (a `-X` move) below the X it had when it powered
+  the puller that brought `F` forward.
+
+**Shape of a two-emitter flyer.** The leader is pushed (fired by the follower, from 1 or 2
+cells behind), the follower is pulled back up behind the leader (by a `-X` piston the leader
+powered), and this repeats. Every period has at least one leader push and one follower pull.
+This is a constraint for the construction, not an obstruction: the `clock` already pushes and
+pulls its observers in this pattern; what it lacks is the net `+X` drift and the carrying of the
+pistons.
