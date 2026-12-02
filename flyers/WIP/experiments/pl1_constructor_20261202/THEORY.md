@@ -416,7 +416,14 @@ has a token-free run under this oracle.
 
 For several powered pistons per tick (redstone, rod, several observers) "run the powered
 pistons last" can clash with the chunk grouping, so 1.16 needs another argument for multi-chunk
-runs.
+runs. Notes for 1.17: 1.16 needs only token-freeness (every extension powered in its own
+tick), not calm tick starts; with a permanent source a powered piston that failed simply retries
+while still powered. A token firing needs an angry piston that is moving at a power stage and
+whose chunk turn starts after its mover finished it (a different chunk). Rule "every mover before
+the pistons it moves" (achievable inside a chunk, a constraint on the chunk order across chunks)
+stops fail-then-moved; what remains is an angry powered piston moved before its own turn, which
+is then angry and moving at the next stage, and needs its chunk before its finisher's chunk there.
+Whether all these chunk-order constraints can be met at once is the open point.
 
 Lean route: a token-free hypothesis (`∀ t, extensions at t ⊆ pw(t)`), steps 2 and 3 per tick
 from `pistonPowered`, then the counting with `restPw`, `pulses_le_obsMoves` and a rear-min lemma
