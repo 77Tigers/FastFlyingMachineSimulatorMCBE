@@ -23,6 +23,15 @@ parallel work.
   * `formal/Formal/PowerCount.lean`: one powered piston per pulse; pulses come only from
     finished moves; the power stage clears every pulse; a per-turn potential (pending pulses +
     unfinished moves).
+* **Power and speed (Lean, 2026-12-02 session):** one extension per powered piston or angry
+  token (`restPw`); kinds never change (`KindPreserve.lean`); an observer never pulses at two
+  consecutive stages (`PulseTwo.lean`). Speed bounds at PL1: 2 bps in general (`pl1_bound`),
+  **1.9 without rods and redstone blocks** (`SpeedFan.lean`), **1.5 when powered by observers
+  only** (`SpeedObs.lean`, no rod/redstone/solid). On paper the observer-only bound is
+  **1 bps** (THEORY 1.14; Lean route written there, `XLedger.lean` is its first step). So a
+  fast PL1 flyer must get power from solids (fan-out) or permanent sources.
+* **Strict game (THEORY 1.10):** with P, Q, U, D, O the no-drop game never advances, in any box
+  (paper; Lean attempt `PL1/MoveStrict.lean`). Drops need holds under every order (1.13).
 * **Movement (`movegame/`):** in the relaxed move game, 5 blocks fly (P, Q, sticky +Y, sticky -Y,
   observer; 13 moves, at least 4 drops). That is the Lean minimum, so movement arguments cannot
   close PL1. Without drops nothing flies; there is a proof sketch for sticky-only sideways

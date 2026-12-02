@@ -283,3 +283,19 @@ come from extra observer shuttles, each again a cycle. Fan-out through solids (o
 5 pistons) or permanent sources break the second bullet; they are where a fast PL1 flyer would
 have to get its power. Lean: open (needs the exact X-sum ledger split by kind and the
 per-cycle move pairing; `SpeedObs.lean` has the weaker 1.5).
+
+**Lean route for 1.14 (per move, no cycle pairing needed).** Let `Ψ = 2 Φ_K + 2 Φ_G + Φ_O`
+(X sums by kind) and give each move `m` the cost `c(m) = ΔΨ(m) + [m moves an observer]`:
+forward non-observer 2, forward observer 2, backward non-observer -2, backward observer 0,
+sideways observer 1, sideways non-observer 0. The cost bound depends only on the mover:
+a `+X` piston's push costs <= 2 and its pull <= 0, a `-X` piston's push <= 0 and pull <= 2, a
+sideways piston's push and pull <= 1 each. So per tick
+
+    Ψ(t+1) - Ψ(t) + obsMoves(t) <= 2 nSD1(+X) + 2 nSD3(-X) + Σ_{d sideways} (nSD1 d + nSD3 d)
+
+(counts at `t+1`), and the right side sums over a run to at most 2 per extension (the `hiD`
+chain `bn(t+1) + cn(t+1) <= an(t) + bn(t)` exists per direction). With pulses(t+1) <=
+obsMoves(t) (`PulseTwo.lean`) and extensions(t+1) <= pulses(t) + tokens (`restPw`):
+`Ψ(T) - Ψ(0) <= Σ extensions + const`, then extensions per tick <= K/4 (rest) and <= (N-K)/2
+(pairs), and `Ψ >= (2N - O) minX`. New Lean needed: the per-turn ledger of `Ψ` (exact for
+observers, i.e. a lower bound on their backward moves too) and `obsMoves`.
