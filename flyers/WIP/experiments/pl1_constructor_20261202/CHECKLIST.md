@@ -112,7 +112,7 @@ Target: a self-powered PL1 flyer in the real sim, first for one order, then for 
 - [ ] 3.2 **Power game model** (tool, `tools/`): the move game plus pulses (observer move ->
   token at its face cell, consumed next stage), the short-pulse and hold rules from 0.1/0.2,
   sources and fan-out. Used to check pinned designs, not to search blindly.
-- [ ] 3.3 **Skeleton + one shuttle unit** placed so the shuttle's two targets are skeleton
+- [p] 3.3 (firing constraints from THEORY 1.15 in CONSTRUCTION.md: W must fire P at stage 32, O must fire SW for each W push) **Skeleton + one shuttle unit** placed so the shuttle's two targets are skeleton
   pistons. Check in the power game, then in the real sim with the remaining pulses injected.
   Measure: injected pulses per period (now 17).
 - [ ] 3.4 **Smooth-stone fan-out**: an observer facing a carried stone that touches 2-4 skeleton
@@ -188,3 +188,4 @@ One line per finished item: date, time, item, evidence.
 - 2026-12-02 03:36 1.11 observer case: THEORY 1.15, one observer is not enough at PL1 (token-free runs, e.g. one chunk): an observer in front of a piston cannot power it, so the single observer is never pushed, only pulled; each pull buys one extension, so pulls of non-observers are bounded by K+1 and the rear non-observer never advances. Remaining for 1.11: redstone block and rod as the single source, and the multi-chunk token loophole.
 - 2026-12-02 03:40 1.11 on paper for token-free runs: THEORY 1.16, a single redstone block or rod is never pushed, moves +X only by Q's pulls, and each such pull needs two -X pulls by P inside Q's extension window, so it never gets more than 2 cells ahead and every block stays near it. With 1.15: no 5-block PL1 flyer in one chunk.
 - 2026-12-02 03:41 THEORY 1.15 loophole closed for one observer: the oracle that runs the powered piston last keeps every run token-free (invariant: angry pistons are powered; uses no consecutive pulses), so a single-observer PL1 machine never flies under every order.
+- 2026-12-02 03:44 3.3: design rules from 1.15/1.16 in CONSTRUCTION.md (a piston never pushes its own power source; no self-firing shuttle; skeleton + unit firing constraints). THEORY 1.16 generalized: one redstone/rod with one -X piston never flies (one chunk).

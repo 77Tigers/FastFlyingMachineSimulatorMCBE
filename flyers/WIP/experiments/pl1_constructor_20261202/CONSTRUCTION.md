@@ -106,3 +106,27 @@ skeleton plus `m` shuttle units (one sticky piston and one observer each): `K = 
 `O = 1 + m`, so at least `9 + 3m` cycles and `13 + 3m` pulses per cell (with the 4 holds; the
 skeleton itself uses 13 cycles and 17 pulses). The
 speed is then far below 1 bps; speed is not the issue, the geometry of where pulses land is.
+
+## Design rules from THEORY 1.15 / 1.16 (2026-12-02, paper proofs)
+
+* **A piston is never powered from its front cell** (`pistonPowered` skips `e = d`). So a
+  piston never pushes the block that powers it in that tick. In particular **an observer is
+  only ever pushed by a piston that another source fired** (another observer, a permanent
+  source, or a hard-powered solid). Pulls of an observer have no such restriction.
+* **One observer is not enough** (1.15, every order): with a single observer as the only power,
+  it is never pushed, each pull of it pays for one extension, and the rear never advances.
+* **One redstone block or rod with a single `-X` piston is not enough** (1.16, one chunk).
+* **No self-firing shuttle.** A sticky piston `S` shuttling an observer `W` that also fires `S`
+  is impossible on the push side: `W` sits in front of `S` when `S` must be powered. The `clock`
+  gadget (README) works because its two shuttles fire each other's pistons, and that is the only
+  shape: shuttle units come in cross-firing pairs, or are fired by a skeleton observer.
+* **Consequence for 3.3 (skeleton + one shuttle unit).** The skeleton's observer `O` is pushed
+  once per period (stage 32, by `P` at (2,3)), so `P` must be fired at stage 32 by the shuttle
+  observer `W` from a non-front side of `P`: `W` at (1,3), (2,2), (2,4) or `P +- Z` at stage
+  32 with a pending pulse, i.e. `W` finished a move in tick 31. Symmetrically the shuttle
+  piston `SW` pushes `W` only when fired by `O` (`W` is in front of `SW` at that power stage),
+  so `O` must fire `SW` once per push of `W`, while `O` itself moves only once per period (and
+  pulses once). So with one unit, `W` is pushed at most once per period and gives at most two
+  pulses (push and pull back): with `O`'s one pulse spent on `SW`, the supply is 2 against a
+  demand of 17 (with the current skeleton schedule, where `O` moves once per period). One unit
+  cannot close the skeleton's ledger; cross-firing pairs (clocks) are needed.
