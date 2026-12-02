@@ -497,8 +497,19 @@ What a PL1 flyer cannot be powered by:
 | one redstone block, or one rod with no solid, any pistons | impossible in token-free runs (paper 1.19; **Lean `pl1_one_source`** under calm tick starts) |
 | two observers firing each other | possible as power (the `clock` gadget); no flyer yet |
 
-So, in token-free runs (one chunk), every PL1 flyer needs at least two power-emitting
+So, in token-free runs, every PL1 flyer needs at least two power-emitting
 blocks, and they must push each other forward (1.20, 1.21; across chunks see 1.17). The construction target stays the cross-firing observer pair (`clock`).
+
+**Caveat on "one chunk" (2026-12-02).** Chunks are 16 x 16 columns (`Config.chunkOf`), so a
+machine whose pistons stay in one chunk at every tick cannot fly anyway, and the one-chunk forms
+(`pl1_one_source_1ch`, `pl1_one_obs_adv_1ch`, and "one chunk" in the rows above) say nothing about
+real flyers. The content of these results is the *token-free* form: any run in which every
+extension is powered in its own tick stays bounded. To turn that into "does not fly under every
+order" one needs an oracle that keeps a crossing-the-borders run token-free (1.17). That is done
+only for a single observer without solids (1.15, `pl1_one_obs_no_flight`). For a single
+redstone block or rod, for an emitter with solids, and for the leapfrog rule, 1.17 is the open
+step: the rows above are "impossible in token-free runs", not yet "impossible under every
+order".
 
 **Six blocks.** A 6-block PL1 flyer has `P`, `Q`, `U`, `D` (Lean needs-lemmas) and two more
 blocks. If one of them is the only power block: an observer is excluded under every order (1.15
@@ -594,7 +605,7 @@ Glue does not matter: at PL1 a discovered move holds only its first cell (`closu
 soon as the set has more than one block), so a push moves exactly the block in front and a pull
 exactly the block two ahead, slime or not.
 
-So **in one chunk (token-free), every PL1 flyer needs at least two power-emitting blocks.** For one observer and no solid this holds under every order (Lean, 1.15). For the
+So **along token-free runs, every PL1 flyer needs at least two power-emitting blocks.** For one observer and no solid this holds under every order (Lean, 1.15). For the
 other cases the multi-chunk question is 1.17.
 
 ### 1.21 Two or more sources: the leading source must be pushed (**Lean: `pl1_leapfrog`**, `PL1/LeapFrog.lean`; calm tick starts)

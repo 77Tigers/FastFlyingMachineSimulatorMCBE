@@ -107,7 +107,9 @@ construction). The items below are its short version.
    THEORY 1.22: a push never lets an emitter overtake, so with two emitters the leader is pushed
    and the follower pulled). So any construction is built around a leapfrogging emitter pair: write
    down, per period, which emitter is pushed by which piston fired by which other emitter
-   before anything else. Open theory: (a) every order across chunks (THEORY 1.17a: under a
+   before anything else. Caveat: "one chunk" is no real case for a flyer (16-wide chunks; a flyer leaves every chunk), so
+   these are token-free results; only the lone observer without solids is proved under every
+   order. Open theory: (a) every order across chunks, the step that matters (THEORY 1.17a: under a
    fixed chunk order a token needs a chunk-border crossing); (b) whether two emitters can
    leapfrog at all while carrying `P`, `Q`, `U`, `D` (the six-block case is a movement question:
    `pl1-movegame` finds no 6-block skeleton in small boxes).
