@@ -646,6 +646,15 @@ solid).** A `+X` push only widens an existing lead.
 **Shape of a two-emitter flyer.** The leader is pushed (fired by the follower, from 1 or 2
 cells behind), the follower is pulled back up behind the leader (by a `-X` piston the leader
 powered), and this repeats. Every period has at least one leader push and one follower pull.
-This is a constraint for the construction, not an obstruction: the `clock` already pushes and
-pulls its observers in this pattern; what it lacks is the net `+X` drift and the carrying of the
-pistons.
+This is a constraint for the construction, not an obstruction. In the `clock`, `SA` pushes `WA`
+from `x = 1` to `x = 2`, fired by `WB` at `x = 0`: the pushed observer is ahead, as the lemma
+demands. What the clock lacks is net `+X` drift and a way to carry its pistons.
+
+**With observers, the loop times itself.** `F` is pulled, so it pulses at the next stage and can
+fire `S`; `S` pushes `L`, which pulses and can fire the next `-X` puller `Q`; `Q` retracts once
+`L`'s pulse is over (a powered piston cannot retract, and an observer pulse lasts one stage),
+pulling `F` up again. Each step is one observer move, so it supplies the next step's pulse.
+The geometry has to close: `F` must arrive at a side of `S` facing it, and `L` must land at a
+non-front side of `Q` facing it. With only `S`, `Q`, `L`, `F` it does not close (for example
+`S` at the origin facing `+X`, `F` at `S + Y`: then `Q = F + X = (1,1,0)` and `L` lands at
+`(2,0,0)`, not next to `Q`), so the loop needs relay pistons or sideways moves.
