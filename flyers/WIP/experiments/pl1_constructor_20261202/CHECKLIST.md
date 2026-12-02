@@ -78,11 +78,11 @@ Goal: find the obstruction if one exists, or learn exactly what a flyer must con
 
 ## 2. Lean
 
-- [ ] 2.1 Run-level pulse sum: sum `tick_pulses_le` over a window, counting finished moves
+- [x] 2.1 Run-level pulse sum: sum `tick_pulses_le` over a window, counting finished moves
   instead of turns.
 - [x] 2.2 Per tick: extensions in tick t <= pulses at the start of t (no rods, redstone or hard
   power), from `card_powered_le_pulses`. Then the version with fan-out (factor 5) and sources.
-- [ ] 2.3 Pulses at the start of t+1 <= observer moves finished in tick t (from
+- [x] 2.3 Pulses at the start of t+1 <= observer moves finished in tick t (from
   `turn_new_pulse`). Together with 2.2: the pulse tree of 1.3 as a Lean inequality.
 - [ ] 2.4 Cycle lemma 1.1 in the real semantics (one piston, one pulse, nothing else touching
   its block). Hard part: excluding interference from other pistons; state it with that as a
@@ -144,4 +144,5 @@ One line per finished item: date, time, item, evidence.
 
 - 2026-12-02 01:50 checklist written.
 - 2026-12-02 02:26 0.1-0.6 done (THEORY.md section 0, read from src/sim.rs). 1.1-1.9, 1.13 on paper (THEORY.md section 1): counting cannot forbid PL1 (shuttles 1->2 pulses); adversarial order undoes any unheld sticky drop, so every-order drops need holds.
-- 2026-12-02 02:50 2.5 done: `PL1/MoveGame.lean` (`witness_valid`, `witness_drops`, `moveGame_flies`, by decide + translation lemma). 2.2 done: `TickResult2.restPw`, `PowerTick.lean` (`tick_ext_le_powered`, `tick_ext_le_pulses`, `run_ext_le_powered`, `run_ext_le_pulses`); full build clean, standard axioms.
+- 2026-12-02 02:31 2.5 done: `PL1/MoveGame.lean` (`witness_valid`, `witness_drops`, `moveGame_flies`, by decide + translation lemma). 2.2 done: `TickResult2.restPw`, `PowerTick.lean` (`tick_ext_le_powered`, `tick_ext_le_pulses`, `run_ext_le_powered`, `run_ext_le_pulses`); full build clean, standard axioms.
+- 2026-12-02 02:36 2.1 + 2.3 done: `tick_pulses_sub` (pulses after a tick lie on cells moving at its start), `run_ext_le_moves` (observer-only: extensions in ticks 2..n+1 <= blocks moving at starts of ticks 0..n-1 + const). `PowerTick.lean`, standard axioms.
