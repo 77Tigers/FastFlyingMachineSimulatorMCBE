@@ -886,3 +886,17 @@ each moving one observer out and back, o' other observers, r relay blocks with f
 - Script cosmetics (also in shuttle_back.py / race_q2.py): tick-0 action coordinates print
   with the pre-save offset, and the tick-0 injector is not removed (it is unpowered after the
   tick and touches nothing here).
+
+## 23:21 the four-core rod lead fails by one tick (paper, structural)
+- Slime-free cores: A_i next to the rod's back cell forces rows r_i next to t, so the Q_i (same
+  rows, column 2) touch the rod's transport cell and are HELD from the rod's arrival until it
+  leaves at the next shuttle s'. Release: Q_i retract (and pull) at s'+1, the A_i stop moving
+  at s'+2 (end of Q's move), but the rod leaves the back cell at s'+2 (W retracts) - the A_i
+  never see it unmoving. Moving W's fire moves both ends together: always one tick short.
+- Compact cores with a rod next to A: the rod comes home at s+2, the tick A pushes g, and its
+  home is next to g: the same tau-0 race as the observer version (order-dependent). With the
+  rod feeding g2 instead (row t next to s only) the rod's home touches Q (1, s) before A's push
+  -> Q powered at 0, fires at 2: tau-2 race. So rods do not fit the compact core either.
+- Keep: rod fan-out is real (rod_fan4.py); it needs pistons whose release does not depend on the
+  same rod. Rod visitors for A_i + observer-fed Q_i (rows of Q not touching t) is the only
+  variant left, and slime-free cores cannot separate the rows.
