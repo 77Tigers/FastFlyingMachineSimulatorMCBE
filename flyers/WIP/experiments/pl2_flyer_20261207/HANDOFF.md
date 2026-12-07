@@ -53,3 +53,18 @@ Consequences:
   push): Q_Pi cannot both fire at 8 and be dragged by E at 10; and g' next to P' forces
   d+2 <= p+2 < d+2. Dead.
 - Rod in the pack: P_r stays powered until the pack moves, too late for Q_r. Dead (again).
+
+## 07:40 event reachability (paper)
+Write a firing as an event (t, x). From a piston fired at (t, x):
+- pusher -> pushed observer lands at x+2 -> fires pistons at x+1 .. x+5 at t+2, but a *pusher*
+  fired that way is at x+2 or more (a solid's -X neighbour at x+1 faces the solid if it faces +X);
+- puller -> pulled observer at x-1 -> pistons at x-3 .. x at t+4;
+- level sources cannot fire a link's Q: Q's cell was P's until the push.
+An inchworm Q at (Z+4, a+2) therefore needs a pusher at (Z+2, x <= a) or a puller at (Z, a+3).
+For the rear inchworm, whose Z is fired by the pack at (0, a), neither exists unless something
+else reaches back (a second pack firing at t=2, or a puller 3 ahead firing with Z).
+Walker rear (glue pair {s1,B} pushed by A, {s2,A} pulled by B) avoids the arm race (B can fire at
++2), but at L = 6 the eye that fires B and the pack puller K and the pack that fires A and the eye
+pusher Y need rows r0~r1, s_o~r0, s_o~c_g (or the s2-powered variant): triangles in the Y-Z grid.
+Every variant tried needs more pistonless bodies than links. Next: pick a topology with two rear
+events (two packs, t=0 and t=2 or 4) and solve its row embedding exactly, then real-sim it.
