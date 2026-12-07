@@ -2,19 +2,19 @@
 
 Goal and stopping condition: see CHECKLIST.md. Deadline file `.claude/deadline`; extend it if not done.
 
-## STATUS (08:09, read first)
-- No self-powered PL2 flyer yet. Best verified piece: `rear10n.py` (m = 4, L = 10, 20/20 seeds x
-  phases, 6 periods): rod-square rear + eye link [Q, O_P]; one O_P pulse fires K (rod puller) and
-  N (W's hop puller) through a slime G glued to K. Still injected: W's pulse at tau 0, and the +1
-  hops of {K, G} and N (window [6,10], N first). Ledger is one link short (rod -1, links 0).
-- Earlier variants: `rear7rod.py` (L = 7) / `rear8rod.py` (L = 8): ledger balanced, but K, W
-  pulses and K, W hops injected.
-- Toolbox (verified): `g_release.py` (puller held through a glued slime by a rod, pulls 1 tick
-  after the rod leaves, re-arms after its hop), `rod_shuttle.py` (rod out/back: pulse + release).
-- Rear facts: L = m+6; Y' must fire exactly when the rod leaves; K and W can never use the rear
-  rod (front faces); W fires at x = a+1, out of reach of every forward relay found so far.
-- Next: W's pulse (an observer pulled into W's side cell at tau 8, e.g. row (3,3), by a puller
-  at (a+3,(3,3)) fired at 6), then the hop movers; or prove the W-reach obstruction in general.
+## STATUS (08:42, read first)
+- New best base (08:42): the PL3 flyer `compact_slime` = core {A, g2} + {g, Q} plus one observer glued
+  on each slime. At PL2 the core alone (4 blocks, 2 pistons, ledger 0) flies if its two sources
+  live outside: `core7.py` (L = 7): rod R1 touching A, observer O facing Q, both teleported +1 at
+  tau = 1: 20/20 x 6 periods, no piston pulse injected.
+- `core7line.py` (L = 7): R1 faces g2 (hard power -> A) from row s'' = (3,2) and O faces Q from
+  the same row, so the sources are ONE pushed line [R1, O]; its pusher V sits behind R1. Only
+  injected: V's pulse at tau = 1 and V's hop (+1 at tau 6). 20/20 x 6 periods.
+  Ledger: core 0, [R1, O] -1, V 0: one link short. Paper (below, "core + train"): an inchworm
+  train Z, [Y, V] in row s'' pays for the line (Z pushes [Y, V] = V's hop, Y pulls Z); then V, Z
+  can be level-held by in-phase rods, Y needs a source leaving at z + L - 3 (another phase).
+- Older line of work: `rear10n.py` (rod-square rear + eye link), still injects W's pulse and two
+  hops; see the sections below.
 
 ## Working files
 - `engine.py`: 5-piston, 9-block pack engine; with 4 injected pulses it reproduces itself +1 per
@@ -349,3 +349,27 @@ itself only produces events at 0, m, m+1, m+2, m+4 (and an eye link adds 2). The
 must create an independent event stream; the toolbox (eye lines, glued release blocks, rod
 shuttles) can route it, but every route found so far costs pistonless bodies faster than links
 pay for them.
+
+## 08:42 compact core at PL2 with outside sources (`core7.py`, `core7line.py`, both 20/20 x 6)
+compact_slime (bank/pl3) is exactly the core {A (+X), g2} + {g, Q (-X sticky)} plus an observer on
+each slime. At PL2 the observers must leave the bodies, and anything adjacent to a slime when it
+moves is dragged, so sources must touch the pistons without touching g or g2 at their move ticks.
+Timing (A fires 0, pushes {g, Q}; Q fires L-4, pulls {g2, A} at L-2):
+- A held by a rod R1 (touching A, or facing g2): R1 moves +1 once per period at v1 in [0, L-5]
+  (A fires on arrival + 2, retracts at v1 + 1 + L... movable before the pull).
+- Q fired by an observer O moved at L-6 (pulse at L-4).
+- With v1 = L-6 both sources move together: R1 facing g2 and O facing Q from the same row s''
+  next to s form a pushed line [R1, O]; V (+X plain) behind R1 pushes it. R1 never touches Q
+  (it enters each cell one tick after Q left the neighbouring one) and leaves g2's side before
+  g2 is pulled. V must not reach g2's old side cell before the pull (V hops at >= L-2).
+Core + train (paper): row s'' = Z, Y, V, R1, O (rear to front). V pushes [R1, O] at v = L-6;
+Z pushes [Y, V] at z in [L-1, 2L-8] (V's hop); Y (-X sticky) pulls Z at z + L - 2.
+Bodies {A,g2} {g,Q} [R1,O] [Y,V] {Z}: 5 pistons, 5 bodies, ledger 0, 9 blocks.
+Holds (mod L): V by any rod leaving in [v, z-3]; Z by a rod leaving in [z, z+L-5] (in-phase rods,
+which leave at v, fit both when z >= L-1); Y needs a release at z+L-2 (source leaving at z+L-3)
+or a pulse at z+L-4. For L = 9, z = 9: Y's pulse time equals Q's (5) but O cannot reach Y (4 cells
+apart); a source leaving at 6 = a machine of phase +3. A slime g2' of such a machine is only
+hard-powered for snapshots [L+phi, v+L+phi], which avoids holding V by mistake (a rod sitting a
+whole period next to Y's new cell would also hold V there before V leaves).
+Plan: a ring of phase-shifted machines (phases 0, 3, 6 at L = 9), each machine's Y held by the next
+machine's g2 relay, V and Z by rods; slime-adjacency hazards must be checked cell by cell.
