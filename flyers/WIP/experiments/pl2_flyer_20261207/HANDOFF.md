@@ -532,7 +532,7 @@ home at 2; X fires the piston beside its back cell at 2 and the one beside its h
   (now adjacent) -> P +1. Net +1 for all three, g moves 3 times. No free slot (an observer glued
   to g makes the last pull 3 blocks), so it does not solve transport by itself.
 
-## 22:40 directions for the next session (02:35)
+## 22:31 directions for the next session (02:35)
 1. PL1 skeleton + PL2 riders: the PL1 PQOUD skeleton (`pl1_constructor_20261202/skeleton`) moves
    P seven times per period (+Y, +X, +X, +Y, -Y, -X, -Y). At PL2 every one of its 13 actions may
    carry one more block, so observers riding in line with a moved piece pulse at each ride.
@@ -547,3 +547,26 @@ home at 2; X fires the piston beside its back cell at 2 and the one beside its h
    counts as filling a fixed layout rather than a blind search.
 4. Lean: the u-calculus lemma for inchworm networks is abstract and short; the useful Lean target
    is the general monotone conjecture, which needs the rod/relay cases worked out on paper first.
+
+## 22:45 theorem (paper): no monotone PL2 flyer has period L = 6
+Monotone = every block moves +X exactly once per period.
+1. L = 6 is rigid: a piston moved at T must be state 0 again by T+5, so a pusher fires at T+2
+   and pushes then; a puller fires at T+2 and pulls at T+4.
+2. No trains at L = 6 (Y may fire only at z+3: Z's arm is removed at z+2 and a failed pulsed
+   extension never retries; then Z refires at >= z+7). So no links, no pistonless bodies, no
+   rods or redstone blocks: power is observers only, every body holds exactly one piston.
+3. Body types left (others race or double-move): E = [O, P] eye line and Rl = [S, P] relay
+   line (pushed, offset -2), {g, P} / {g, Q} glued and single pushed (-1), {g, P} / {g, Q} glued
+   and single Q pulled (+2), [Q, g] in-row pulled (+3). Observers only in E (a slime next to an
+   observer at the slime's move collects it), non-sticky relays only in Rl.
+4. Fan-out: a relay's back face is its pusher's arm at the pulse snapshot, so a fed relay fires
+   <= 4 pistons (own P + 3 sides; the 4th side is the feeding observer); a relay fed twice keeps
+   its own P extended into its next move. An unused observer fires 1 piston.
+   With a eye lines and b relay lines (b <= a): fires <= a + 3b.
+5. Mover-cycle balance at L = 6: 5 v2 + 8 v3 = 8 e2 + 5 e1 (summed over cycles), e2 = a + b.
+   Fires needed = #pistons = #bodies = e2 + e1 + v2 + v3. Substituting v3:
+   b >= a + (13 e1 + 3 v2)/8. With b <= a: e1 = v2 = 0, so no cycle ever switches between pushing
+   and pulling (a line or single push moves a pusher, an in-row pull moves a puller), and a
+   push-only or pull-only cycle violates the balance. **Contradiction.**
+Ingredients to double-check before Lean: the balance law (09:00 mover-cycle law), the body-type
+list, and the relay face count.
