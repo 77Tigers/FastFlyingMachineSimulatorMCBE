@@ -180,3 +180,15 @@ that starts retracting at t is only safely movable at t+2. With that:
   extended until the rod leaves, so it cannot be re-armed either).
 The teleport-based `rear*rod.py` checks do not see these races: next check must replace teleports
 by real movers one at a time.
+
+## 07:50 timing algebra for the rod-square rear, general m (paper)
+L = m+6. Rear moves: 0 (Q,P pushed), m (rod, O, P_Y; Y' fires), m+4 (Z pulled), m-2 (g_Y, Y'
+pulled; K fires), W fires m-4. Safe windows (in-tick finish rule): P fires in [2, m+2],
+P_Y in [m+2, 2m+2], K hop in [m+2, 2m+2], W hop in {m, m+1}.
+- Release mechanism (new): a puller held by a level source S retracts 1 tick after S is pushed
+  away, so "fire K" can be replaced by "push K's source at m-1", "fire W" by "push W's source at
+  m-3". With m >= 3, m-1 lies in P's window (m = 3, L = 9: P at 2), but P's line sits at
+  a+4..a+5 and K at a+2: not adjacent. Same distance problem as before.
+- Pulses from moved observers: K's pulse needs a move at 2m+2, W's at 2m (mod L); the rear
+  moves at {0, m, m+4, 2m+4}: m = 4 (L = 10) puts both on rear moves (Z's pull at 8 = 2m,
+  Q/P's push at 0 = 2m+2), but those bodies ({Z}, [Q,P]) have no room for an observer.
