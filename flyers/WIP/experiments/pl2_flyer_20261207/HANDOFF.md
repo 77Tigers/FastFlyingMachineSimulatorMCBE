@@ -332,3 +332,20 @@ m-1; afterwards R_F touches K's hop cell (a+3,c) and G_PO touches PO's hop cell 
 re-arm on arrival. Pieces: Z, Q, P (r); rod, K (c); R_F, G_PO (c'); O, PO (s).
 Ledger: [Q,P] +1, rod -1, {O} -1, {R_F,G_PO} -1: two links short. Open: mover of {R_F, G_PO} at
 m-1 (pull G_PO from (a+5,c')), hops of K and PO, P's use.
+
+## 08:15 more paper on architecture B and links
+- {R_F, G_PO} can be a pushed *line* [R_F, G_PO] with G_PO glazed (solid, never glued): pushed by
+  V at (a+1,c') at m-1. V's trigger at m-1 is again the missing event (the rear rod reaches
+  (a+1,c') only from m). With an eye link (O_P pulses at 2): m = 3 makes 2 = m-1, but O_P sits at
+  (a+3,r), two cells from V. m = 5 makes O_P's pulse the trigger of a puller of G_PO, again out of
+  reach.
+- Level-held link pullers: a link [Q', P'] can be level-held only if its source arrives in the
+  same tick as the push (otherwise it fires P' first); its release then needs the source to leave
+  mid-period, i.e. a second move of the source.
+- Two rear rods offset by one tick (rod2 releasing rod1's puller) need rod2's puller released one
+  tick earlier still: a chain that only closes with L rods.
+Summary: every rod-based rear found needs at least one trigger at m-1 or m-2 (K) and the rear
+itself only produces events at 0, m, m+1, m+2, m+4 (and an eye link adds 2). The forward part
+must create an independent event stream; the toolbox (eye lines, glued release blocks, rod
+shuttles) can route it, but every route found so far costs pistonless bodies faster than links
+pay for them.
