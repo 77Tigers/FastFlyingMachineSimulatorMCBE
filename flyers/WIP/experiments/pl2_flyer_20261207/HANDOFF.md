@@ -607,3 +607,9 @@ body). So monotone PL2 flyers need L >= 7, where trains, rods and slack timing c
 - Proposal for the user (a search, so not run): a power-aware PL2 move game (movegame rules at
   PL2 plus "a piston may act only when an observer moved onto a cell facing it in the previous
   step"). A "no cycle" answer in a box would be a necessary-condition result, like PL1's.
+
+## 22:45 Lean: counting core of the L <= 6 monotone theorem
+- `formal/Formal/PL2/MonoL6Count.lean` (`FF.PL2Mono.no_flyer_L6`, builds, no sorry): from the
+  per-cycle balance 5 v2 + 8 v3 = 8 e2 + 5 e1, pure cycles when e1 = v2 = 0, nonempty cycles,
+  e2 = a + b, b <= a and fires <= a + 3b, derive False. Scope: arithmetic only; the hypotheses
+  are the paper facts of the monotone model at L = 6 (not derived from Sim.lean).
