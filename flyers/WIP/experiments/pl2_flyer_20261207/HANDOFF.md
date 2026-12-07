@@ -68,3 +68,20 @@ Walker rear (glue pair {s1,B} pushed by A, {s2,A} pulled by B) avoids the arm ra
 pusher Y need rows r0~r1, s_o~r0, s_o~c_g (or the s2-powered variant): triangles in the Y-Z grid.
 Every variant tried needs more pistonless bodies than links. Next: pick a topology with two rear
 events (two packs, t=0 and t=2 or 4) and solve its row embedding exactly, then real-sim it.
+
+## 07:35 two-pack plan, why it still fails, and the parity idea (paper)
+- Link Q's are the bottleneck: the only +1 bodies at PL2 are pushed lines [Q, P] (a 2-piston body
+  cannot be pulled or glued), so every pistonless body costs an inchworm whose Q is hard to fire.
+  Level power cannot fire a link Q (P sits in Q's cell first). A single pulse at Z+2 races Z's
+  retraction.
+- Rear pushers should be walker-type ({s2, A} pulled through glue by B): B can fire at +2 with no
+  arm race. Rear pistons must not be next to their pack's glue when the pack is pulled unless they
+  have moved or are extended (glue would drag them: 3 blocks).
+- Two packs at L = 12 firing at 0 and 6, each pack's puller fired by the other side's eye at
+  x = 2: walker rears fit (B at 2, pull at 4, pack pull at 10), but each side then has 2 pistonless
+  bodies (pack, pushed eye) and the extra links need Q at Z+8, which pulls Z at the pack's pull
+  tick (race). Dead as stated.
+- Parity idea (untested): all pulses so far are at even ticks, and Q needs an event at Z+3 or a
+  reach-back. A puller held by a level source retracts 1 tick after the source moves (odd), so its
+  pulled observer fires at an odd tick: Q at Z+3 with no race. Costs one source body; worth a
+  ledger.
