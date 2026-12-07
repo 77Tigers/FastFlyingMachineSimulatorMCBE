@@ -837,6 +837,8 @@ each moving one observer out and back, o' other observers, r relay blocks with f
    already a relay next to P_W; look for pistons that can share its tick.
 3. Rods as holds (the only delay element): a rod in X's place fires A and Q on arrival and
    holds them; departures then set retraction times. Paper first.
+   (23:21: the four-core rod visitor fails by one tick; rod fan-out itself is verified in
+   `rod_fan4.py`.)
 4. Lean: rear lemma second half (the side source must be pulled with the rear group or visit
    by a -X move), using `Formal/PL2/Needs.lean` and `RearSource.lean`.
 
@@ -860,7 +862,7 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   A_i's place, and itself rear layer). With three cores the free side cell is rear layer too.
 - Worth a second look with R2-type hubs away from the rear (the Q side has no such problem).
 
-## 23:18 top lead for 02:35: a ROD visitor serving four slime-free cores (paper)
+## 23:18 (was the top lead; FAILS by one tick, see 23:21) a ROD visitor serving four slime-free cores (paper)
 - Replace the visitor observer X by a rod. A rod powers EVERY adjacent piston (not its front),
   so the rod at its back cell (0, t) fires the A_i of up to four cores in the rows around t,
   and at its transport cell (2, t) it fires all four Q_i: fan-out 4 at both core columns with
