@@ -2,20 +2,21 @@
 
 Goal and stopping condition: see CHECKLIST.md. Deadline file `.claude/deadline`; extend it if not done.
 
-## STATUS (21:35, read first; see also "21:35 structure theorems")
-- New best base (08:42): the PL3 flyer `compact_slime` = core {A, g2} + {g, Q} plus one observer glued
-  on each slime. At PL2 the core alone (4 blocks, 2 pistons, ledger 0) flies if its two sources
-  live outside: `core7.py` (L = 7): rod R1 touching A, observer O facing Q, both teleported +1 at
-  tau = 1: 20/20 x 6 periods, no piston pulse injected.
-- `core7line.py` (L = 7): R1 faces g2 (hard power -> A) from row s'' = (3,2) and O faces Q from
-  the same row, so the sources are ONE pushed line [R1, O]; its pusher V sits behind R1. Only
-  injected: V's pulse at tau = 1 and V's hop (+1 at tau 6). 20/20 x 6 periods.
-  Ledger: core 0, [R1, O] -1, V 0: one link short. Paper (below, "core + train"): an inchworm
-  train Z, [Y, V] in row s'' pays for the line (Z pushes [Y, V] = V's hop, Y pulls Z); then V, Z
-  can be level-held by in-phase rods, Y needs a source leaving at z + L - 3 (another phase).
-- Older line of work: `rear10n.py` (rod-square rear + eye link), still injects W's pulse and two
-  hops; see the sections below.
-
+## STATUS (22:30, read first)
+- Best artifact: `core7line.py` (L = 7) = compact core {A, g2} + {g, Q} with its two sources in one
+  pushed line [R1, O]; only V's pulse (tau = 1) and V's hop (+1 at tau 6) are injected. 20/20 x 6.
+- Theory (all paper, sections from 21:35 on). The "structure theorems" hold ONLY in the
+  monotone model (every block moves +X exactly once per period); the user pointed out that real
+  PL2 flyers may move blocks sideways/backwards several times per period (Java PL1 does).
+  Monotone results: links are trains; rods never ride with pistons; observers cannot feed slime
+  relays (use glazed: slime-safe); u = L c - tau calculus; slime-free inchworm networks are
+  impossible (every causal edge raises u). Conjecture: the monotone model has no PL2 flyer.
+- Non-monotone tools verified in the real sim: `shuttle_back.py` (-X sticky shuttle sends two
+  pulses BACKWARDS in u: the remedy for the forward drift), `rod_shuttle.py`, `relay_net.py`.
+- The bottleneck in every design is +X transport (each helper block needs +1 per period, a +X
+  action carries <= 2, core full, inchworm 1 free slot), not pulses (shuttles amplify, glazed
+  relays fan out). Next: an engine with spare transport (a pusher whose front is refilled
+  sideways, so it pushes twice per period), or core + train with -X shuttles powering Z, Y, V.
 ## Working files
 - `engine.py`: 5-piston, 9-block pack engine; with 4 injected pulses it reproduces itself +1 per
   period (20/20 seeds x phases). Open: supply the pulses from inside.
@@ -500,7 +501,7 @@ or push gives it).
 Gadget `shuttle_back.py` (20/20 identical): W (-X sticky) pushes observer X back at 0 and pulls it
 home at 2; X fires the piston beside its back cell at 2 and the one beside its home cell at 4.
 
-## 22:35 synchronised designs and the transport bottleneck (paper)
+## 22:24 synchronised designs and the transport bottleneck (paper)
 - L = 6 fits exactly one -X shuttle W to the core: W fires at 4 (with Q's pull), X's back pulse
   at 0 fires A, X's home pulse at 2 fires Q. But W needs its own pulse at 4 and W, X need +1.
 - "SYNC6" (all pushers fire at 0, all pullers at 2, L = 6): pullers' pulses come from observers
