@@ -85,3 +85,18 @@ events (two packs, t=0 and t=2 or 4) and solve its row embedding exactly, then r
   reach-back. A puller held by a level source retracts 1 tick after the source moves (odd), so its
   pulled observer fires at an odd tick: Q at Z+3 with no race. Costs one source body; worth a
   ledger.
+
+## odd-parity rear (paper, the most promising lead so far)
+Rear source = redstone block rho alone ({rho}, pulled by K in its own row). Rear pushers fire on
+arrival (level power) and retract when rho moves. With rho moving at t_K = 1 (K pulls at 1):
+- Z (link rear) pulled to a at -2, powered at 0, pushes [Q, P] at 0; rho moving at 2 ->
+  Z retracts at 2 (arm gone at 2).
+- Y' (rear eye pusher) pulled at -1 (odd), powered at stage 1 (rho still there at stage start),
+  pushes [O, P_Y] at 1; O lands at a+2 and fires at 3: Q at 3, no race.
+- Q pulls Z at 5; rho is at a+1 since 1; Z fires at 7: **L = 7**, no order races in the rear.
+- K (pulls rho at 1) and Y''s puller (pulls at -1) need events at 6 and 4, or level power.
+Obstacles: Z and Y' both touch rho (rows r~c, s~c), O must touch Q (s~r): a triangle. A square
+r-c-s-t works if a solid T sits at (a+2, t) at tick 3 (one more body). Pullers of rear blocks sit
+at a+2 and cannot be pushed in their own row (their head needs a+1), so they ride on rear pushers
+walker-style ({sigma, K} pushed by a rear pusher). Next session: ledger + row embedding for this
+rear, then a real-sim gadget of the L = 7 rear with the forward pistons injected.
