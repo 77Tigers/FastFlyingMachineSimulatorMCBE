@@ -689,6 +689,9 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   column a+1 drops O into the arm cell, O pulses into g2 (A fires), and the shuttle pulls O out
   again before Q extends. So the rear options are: -X visitor into the rear layer, or sideways
   visitor into Q's arm cell feeding g2, or a second puller.
+  Caveat: right after a pull, Q sits next to g2 (its arm was in g2's new cell), so the arm cell
+  is Q's own cell until Q advances. In the compact core A's push is what advances Q, so at A's
+  fire g2's front neighbour is Q: the arm-cell option needs Q advanced by another piston first.
 
 ## 22:56 Lean: rear power source (real power stage, any model)
 - `formal/Formal/PL2/RearSource.lean`, `FF.rear_source_side` (builds; axioms propext,
