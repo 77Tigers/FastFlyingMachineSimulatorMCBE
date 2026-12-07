@@ -78,3 +78,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 23:06 rear_visitor.py 20/20 x 8: core [A, Q] self-fired via -X visitor X; W x2, P_W, P_W hop still injected.
 - 23:10 rear_visitor_compact.py 20/20 x 8: compact core self-fired, visitor X feeds g2 relay; 22:57 race note corrected.
 - 23:11 visitor rears still owe W x2, P_W, P_W hop; shuttle row = second small machine (next session).
+- 23:13 near miss: slot observer O2 can time P_W (p = 2) via slime g_P; blocked by {g_P, P_W} advance.

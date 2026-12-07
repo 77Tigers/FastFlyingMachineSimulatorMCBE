@@ -789,3 +789,15 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   ledger (22:49) says this only closes with relay fan-out; the next session should design the
   shuttle row's supply as a second "core" whose spare pulses feed W and P_W, using the u table
   above as the target list.
+
+## 23:13 near miss: the slime-free core's free slot can fire P_W (paper)
+- In `rear_visitor.py` A pushes only Q, so A's line has one free slot. Put observer O2 there
+  (A pushes [Q, O2]; O2 lands at column 3 of row r at tau 0, pulses at 2, facing +X).
+  Constraints for the shuttle row: W idle from 1, so P_W fires at p >= 0 and W's pull fire at
+  w2 >= p + 4. O2's pulse has u = 4L - 2 (facing +X) = P_W's fire at p = 2: timing fits.
+- Geometry: O2 faces (4, r); P_W sits at (4, t) next to it. A slime g_P at (4, r) glued to P_W
+  would relay O2's pulse into P_W (slime is a relay solid). Blocker: {g_P, P_W} must advance +1
+  per period before A's next push (else A would push Q, O2, g_P, P_W). Nothing there can push
+  it, and a pull needs another puller. Still the cheapest lead for removing one injection.
+- W's pull fire (u <= 3L - 4) cannot use O2 (u = 3L - 2): off by 2 ticks, forced by
+  "W idle at 1, P_W pull >= 2, W fire >= pull + 2".
