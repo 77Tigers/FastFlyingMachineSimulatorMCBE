@@ -574,7 +574,7 @@ c_i + [T_{i+1} > T_i], the c terms telescope), ascents = (2p + q)/3 at L = 6, an
 (observer cargo [Q, O] and [Q, S] need an inchworm, which races at L = 6; {g, glazed} is not a
 body). So monotone PL2 flyers need L >= 7, where trains, rods and slack timing come back.
 
-## 22:50 transport ledger with shuttles; the 5-block "train + shuttle" (paper)
+## 22:36 transport ledger with shuttles; the 5-block "train + shuttle" (paper)
 - Ledger when every body still nets +1 per period: #shuttle pistons + #pistonless bodies <=
   #2-piston bodies (= #trains). A shuttle piston moves no body forward, so each shuttle needs a
   train, just like a pistonless source body.
