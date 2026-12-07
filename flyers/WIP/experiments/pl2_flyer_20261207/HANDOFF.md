@@ -305,7 +305,8 @@ first (puller N2 at (a+5,u), fire in [4,7]), then {K,G} (puller M at (a+5,c) gra
   move then). Level-holding W by the rear rod (W left at (a+1,u)) makes it retract at m+1.
   Swapping K/W roles or one puller doing both: no.
 - "Two-row rear" (rod behind Z at Z's back, Y' one cell behind with its own link [Q_Y, O]):
-  removes W and g_Y and balances with one spare, but the rod cannot advance while Z sits in front
-  of it: rod move d needs Z gone (d > z), while Q's pull gives z = d + 4 (mod L). Dead.
+  removes W and g_Y and balances with one spare, but the rod can only step into Z's old cell after
+  Q has pulled Z away, so Z fires on the rod's arrival and is held until the rod's next departure:
+  Z is extended when Q must pull it (z = d + 4 lies inside Z's hold [d+2, d+L+1]). Dead.
 - Rod behind Y' / relays for Z or Y' through extra solids: every variant needs either a row
   triangle or a pistonless relay body.
