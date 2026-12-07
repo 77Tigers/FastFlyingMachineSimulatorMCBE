@@ -2,7 +2,7 @@
 
 Goal and stopping condition: see CHECKLIST.md. Deadline file `.claude/deadline`; extend it if not done.
 
-## STATUS (09:40, read first; see also "09:40 structure theorems")
+## STATUS (21:35, read first; see also "21:35 structure theorems")
 - New best base (08:42): the PL3 flyer `compact_slime` = core {A, g2} + {g, Q} plus one observer glued
   on each slime. At PL2 the core alone (4 blocks, 2 pistons, ledger 0) flies if its two sources
   live outside: `core7.py` (L = 7): rod R1 touching A, observer O facing Q, both teleported +1 at
@@ -399,7 +399,7 @@ it closes geometrically, but g4 (row next to r) always sits beside O or p2 when 
 Takeaway: observers only live in eye lines [O, p] (before pushers) inside cycles; pullers need
 glue; a closed design needs cycles with several eye lines and slime fan-out.
 
-## 09:40 structure theorems for any PL2 flyer (paper; candidates for Lean)
+## 21:35 structure theorems for any PL2 flyer (paper; candidates for Lean)
 Setting: every block moves +1 once per period; a "body" = the set moved together. Facts from
 sim.rs (re-read): a retracting arm is removed at retraction start; angry is cleared for every
 unpowered non-moving piston each tick, so a pulsed piston whose extension fails never retries.

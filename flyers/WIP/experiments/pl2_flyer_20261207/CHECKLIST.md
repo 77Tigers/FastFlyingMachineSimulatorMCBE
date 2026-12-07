@@ -52,4 +52,5 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 07:47 stopping condition not met; deadline extended to 10:31 (cron instruction: extend and keep going).
 - 08:09 `rear10n.py` (eye link, K and N from one pulse) 20/20 x 6 periods; injected: W pulse, hops of {K,G} and N. Toolbox gadgets g_release, rod_shuttle 20/20.
 - 08:42 `core7.py` / `core7line.py` 20/20 x 6: compact core at PL2 with outside sources; only V's pulse + hop injected (one link short). Paper: core + inchworm train, phase ring.
-- 09:40 structure theorems on paper (HANDOFF): links are trains, rods never ride with pistons, observers cannot feed slime relays, >= L/2 observer lines, L=6 balance 5v2+8v3=8e2+5e1.
+- 21:35 structure theorems on paper (HANDOFF): links are trains, rods never ride with pistons, observers cannot feed slime relays, >= L/2 observer lines, L=6 balance 5v2+8v3=8e2+5e1.
+- 21:37 paused at the user's request; timer for 02:35 (Dec 8).
