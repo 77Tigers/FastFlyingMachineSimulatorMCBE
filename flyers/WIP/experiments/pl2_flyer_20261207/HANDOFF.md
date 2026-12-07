@@ -480,3 +480,38 @@ compact_slime closes this way with glued observers); (b) non-monotone moves: an 
 shuttled sideways at the column of its shuttle S pulses at u_S - 2 (out) and u_S - 4 (back),
 i.e. backwards in u. Conjecture: the monotone PL2 model has no flyer at all (a potential
 argument over bodies); a PL2 flyer then needs sideways/backward moves, like Java PL1 machines.
+
+## 22:20 backward pulses and the slot economy (paper)
+u-shifts of the elementary sources (u = L c - tau; a piston firing at u_p):
+- +X push of cargo: the cargo's pulse lands at u_p + 2L - 2 or more (forward).
+- pull of a glued pack / a level-held pulled piston: about u_p - (L + 4) (backward), but at PL2
+  the pulled body is {slime, X}: X = observer or rod makes it pistonless (a train is needed).
+- sideways shuttle (sticky, out and back): u_p - 2 and u_p - 4.
+- **-X sticky shuttle** (sticky piston facing -X with an observer in front: pushed back 1, pulled
+  forward 1): pulses at u_p - 2L - 2 and u_p - L - 4. Strongly backward, two pulses per firing.
+  This is the cheap way to send power backwards once moves need not be monotone.
+Slot economy in the monotone model: a 2-piston mover cycle is a core (0 free slots) or an inchworm
+(1 slot: the cargo); rods cannot sit in a slot next to a piston; so every cycle needs 2 fires but
+offers <= 1 source slot. Fan-out relays make the count feasible ((f-3) s >= o), but the u
+argument kills slime-free networks and cores need rods (trains) for their backward edge.
+Plan: core + a -X sticky shuttle that turns one core event into V's pulse ~2L behind; the shuttle
+and its observer still need their +1 per period (look for a design where the core's own pull
+or push gives it).
+Gadget `shuttle_back.py` (20/20 identical): W (-X sticky) pushes observer X back at 0 and pulls it
+home at 2; X fires the piston beside its back cell at 2 and the one beside its home cell at 4.
+
+## 22:35 synchronised designs and the transport bottleneck (paper)
+- L = 6 fits exactly one -X shuttle W to the core: W fires at 4 (with Q's pull), X's back pulse
+  at 0 fires A, X's home pulse at 2 fires Q. But W needs its own pulse at 4 and W, X need +1.
+- "SYNC6" (all pushers fire at 0, all pullers at 2, L = 6): pullers' pulses come from observers
+  pushed at 0, pushers' pulses must come from observers moved at 4 = pulled packs (pistonless ->
+  trains, impossible at L = 6 because a train's Y races Z's arm). Monotone SYNC6 is dead.
+  Non-monotone fix: an observer pushed +X at 0 (pulse 2) that a sideways sticky shuttle S (fired
+  at 2 with the pullers) moves out at 2 (pulse 4, aim it at nothing) and back at 4 (pulse 0):
+  three pulses per period from one observer.
+- The real bottleneck is +X transport, not pulses: every block needs +1 per period, a +X action
+  carries <= 2 blocks, the core is full (4 blocks / 2 actions), an inchworm has 1 free slot, and
+  every helper piston (shuttles, relays' movers) adds a block to carry. Pulses can be amplified
+  (shuttles: 2-3 per observer; glazed relays: fan-out up to 5, glazed is slime-safe), transport
+  cannot, unless a piston pushes twice per period (its front refilled sideways), which itself
+  needs sideways shuttles.

@@ -57,3 +57,5 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 22:00 user: claim 1 is false in general (true only in the +X-once monotone model); relabelled. Leaving the monotone model: sideways shuttles give 2 pulses per firing. Deadline 00:00.
 - 22:08 slime-free inchworm networks (HANDOFF): closure, fan-out >= 4, in-row L >= 2q+4, corner obstruction.
 - 22:15 u = Lc - tau calculus: slime-free inchworm networks impossible (min-z machine has no source). relay_net.py 20/20. Backward pulses need slime pulls or sideways shuttles.
+- 22:20 -X sticky shuttle = backward pulse source (u - 2L - 2, u - L - 4); slot economy notes.
+- 22:35 shuttle_back.py 20/20 (-X shuttle pulses at 2 and 4 behind/at home). SYNC6 analysis; transport (not pulses) is the PL2 bottleneck.
