@@ -373,3 +373,28 @@ hard-powered for snapshots [L+phi, v+L+phi], which avoids holding V by mistake (
 whole period next to Y's new cell would also hold V there before V leaves).
 Plan: a ring of phase-shifted machines (phases 0, 3, 6 at L = 9), each machine's Y held by the next
 machine's g2 relay, V and Z by rods; slime-adjacency hazards must be checked cell by cell.
+
+## 09:00 paper: why core + train arrays cannot close, and the mover-cycle law
+Train servers (L general, v = L-6, train Z, [Y, V] behind the line [R1, O]):
+- Own sources (R1 at the front of row s'', g2 relay in row s) never touch the own train, and both
+  release at v+1, while Z and Y need releases at least 3 apart.
+- A source of machine j (phase phi) releases at v+phi+1; a rod sits a whole period at one cell,
+  a g2 relay is powered only for snapshots [phi, v+phi] (relative). Requirements per machine:
+  V fires exactly at v (rod: needs z = 2L-8), Z release in [z+1, y_p-2], Y release at y_p, and a
+  rod next to Y's new cell would also fire V before V leaves (use a relay for Y).
+- Comoving offsets of the servers (machine anchor c = a - phi/L): Z's server sits about 4 cells
+  behind, Y's 2.5 behind, V's 1-1.5 behind the served machine. Every server is behind, so the
+  rearmost machine of any finite array has no server: **dead** (trains sit behind their own
+  sources). Same for chains of inchworm machines (each spare P only reaches lines 3 cells ahead).
+Mover-cycle law (general, exact for "every body moves +1 once per period"): follow p1 -> body(p2)
+-> ... where p_i moves the body holding p_{i+1}; offsets off = (mover x) - (moved piston x) at the
+move: push of a glued pair or single -1, push of a line [X, p] -2, pull of a glued pair or single
++2, pull of an in-row pair [p, g] +3. Then sum(off) = number of i with T_i < T_{i+1} (cyclic
+ascents of the move times), which lies in [1, k-1]. Core (-1, +2): 1. Inchworm (-1, +2): 1.
+3-cycles: only (-1, -1, +3); a line push is always followed by a push (the line's piston faces
++X), so (-2, +2, +2) is impossible. 5-cycle found on a 2x2 row square: [O, p2] line, three glued
+pullers {g3,p3} {g4,p4} {g5,p5}, {g1,p1}: offsets (-2, -1, +2, +2, +2), 10 blocks, 1 observer;
+it closes geometrically, but g4 (row next to r) always sits beside O or p2 when it moves
+(collected -> 3 blocks) unless p2 is held extended; and 1 observer for 5 pistons.
+Takeaway: observers only live in eye lines [O, p] (before pushers) inside cycles; pullers need
+glue; a closed design needs cycles with several eye lines and slime fan-out.
