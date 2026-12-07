@@ -217,3 +217,12 @@ pullers at once (same retract tick). Cost: R2's body (pistonless unless in a lin
 and its mover at m-1 (m >= 3 puts m-1 in P's window, but P's line is in row r).
 Open: carriers for {G,K} (pull K from (a+4,c)) and for R2. Same trick for W would need a source
 leaving at m-3.
+
+## 07:54 m = 4 (L = 10): K fired for free by an eye link (paper)
+With m = 4, K fires at m-2 = 2 = 0+2: replace P by an observer O_P (link [Q, O_P], pushed by Z
+at 0, O_P fires at 2) facing +Y into a slime G at (a+3,c) glued to K's back: body {G, K}. G
+relays the pulse, K fires at 2 and pulls the rod at 4 = m. {G,K} hops in [6,10] (pull G from
+(a+5,c)). Costs: the link becomes an eye link (0 instead of +1), so the ledger is -1 (rod) and
+needs another link; P (spare pusher) is gone. W still needs a pulse at 0 (an observer moved at
+8: only Z moves then) and a hop at 4/5. Coincidences for L = 7 (m = 1): K's release tick 0 =
+Q/P push, W's release tick 5 = Z pull - but those bodies carry no source.
