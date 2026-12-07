@@ -322,3 +322,13 @@ links) - or a second eye link whose pulse lands at 0 near x = a+1, which needs a
 at 8 (only Z moves then). Pull-only O (O pulled into (a+2,s) by a puller at (a+3,s) instead of
 pushed by Y') would remove Y', g_Y and W, but costs -1 (O alone) and needs that puller fired at
 m-2 like K, with no shared relay cell (row triangle).
+
+## 08:13 candidate architecture B (paper, coherent but not closed)
+Drop Y', g_Y, W: O is *pulled* into (a+2,s) at m by PO (sticky -X at (a+3,s)); O pulses Q at m+2.
+K (a+2,c) pulls the rear rod at m. Both pullers must release at m, so hold both with one forward
+rod R_F departing at m-1: rows square r-c-c'-s; R_F at (a+2,c') soft-powers K (side) and faces +X
+into slime G_PO at (a+3,c') glued to R_F, which powers PO (side). Body {R_F, G_PO} moves +1 at
+m-1; afterwards R_F touches K's hop cell (a+3,c) and G_PO touches PO's hop cell (a+4,s), so both
+re-arm on arrival. Pieces: Z, Q, P (r); rod, K (c); R_F, G_PO (c'); O, PO (s).
+Ledger: [Q,P] +1, rod -1, {O} -1, {R_F,G_PO} -1: two links short. Open: mover of {R_F, G_PO} at
+m-1 (pull G_PO from (a+5,c')), hops of K and PO, P's use.
