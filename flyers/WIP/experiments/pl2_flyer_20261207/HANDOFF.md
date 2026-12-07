@@ -192,3 +192,16 @@ P_Y in [m+2, 2m+2], K hop in [m+2, 2m+2], W hop in {m, m+1}.
 - Pulses from moved observers: K's pulse needs a move at 2m+2, W's at 2m (mod L); the rear
   moves at {0, m, m+4, 2m+4}: m = 4 (L = 10) puts both on rear moves (Z's pull at 8 = 2m,
   Q/P's push at 0 = 2m+2), but those bodies ({Z}, [Q,P]) have no room for an observer.
+
+## 07:51 why K and W cannot use the rear rod, and a forward-rod sketch (paper)
+- K (pulls the rod) and W (pulls g_Y) both have the rod-powered block at their *front* (rod at
+  (a+1,c) is K's front after the pull; g_Y is W's front), and a piston is never powered from its
+  front. So neither can be rod-level; both need forward power.
+- Forward rod R2 in P's line [R2, X] at (a+4, r): M at (a+4, c) is R2-level, retracts at f_P+1,
+  pulling K at f_P+1; window needs f_P in [m+1, m+2] (nonempty). Open: who carries M (+1 per
+  period), and R2's body is pistonless (-1) unless X is a piston (then [R2, X] is 0 and X is a
+  further spare pusher at a+5).
+- So a candidate forward: P pushes [R2, X]; R2 holds M (K's hop) and maybe P_Y-side pieces; X
+  pushes M's carrier... Each step moves the problem one cell forward; the front-most pieces
+  must be moved by pushes only (front layer), so the chain must end in a body pushed by a
+  piston that something behind fires. Not closed.
