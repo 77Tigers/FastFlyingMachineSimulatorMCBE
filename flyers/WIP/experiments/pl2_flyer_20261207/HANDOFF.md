@@ -889,7 +889,7 @@ each moving one observer out and back, o' other observers, r relay blocks with f
 - W (-X sticky) pushes a rod back one cell at 0; the four +X probes around the back cell all
   extend at 2 and retract at 4 (W pulls the rod home at 2). One injected pulse, four clean
   fires, no relay, no observer. Confirms the A-side half of the four-core lead.
-- Script cosmetics (also in shuttle_back.py / race_q2.py): tick-0 action coordinates print
+- (fixed later, see gadget script fix) Script cosmetics: tick-0 action coordinates printed
   with the pre-save offset, and the tick-0 injector is not removed (it is unpowered after the
   tick and touches nothing here).
 
@@ -955,3 +955,8 @@ each moving one observer out and back, o' other observers, r relay blocks with f
 - The glue loophole, precisely: with slime, a pushed slime next to R collects it, so R can be
   pushed by a piston R powers (R glued beside the pushed line). That is exactly how the
   compact core / PL3 bank flyers carry their observers, and why PL2 designs fight over slots.
+
+## 23:32 gadget script fix (rod_fan4, race_q2, shuttle_back, relay_net)
+- Tick-0 injectors are now removed in the post-load frame and trace coordinates use the saved
+  file's frame. Re-run: same results (rod_fan4 20/20 four fires at 2; race_q2 8/12 split;
+  shuttle_back and relay_net 20/20 as before), no leftover injector blocks.

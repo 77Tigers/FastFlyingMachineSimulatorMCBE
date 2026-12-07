@@ -60,14 +60,18 @@ def run(seed, ph, tmp):
             f.set(p, Block.observer(d, powered=True))
         src, dst = tmp / "a.flyer", tmp / "b.flyer"
         f.save(src)
+        gs = next(p for p, b in Flyer.load(src).blocks() if b.kind == Kind.GLASS)
+        sx, sy, sz = gs[0] + 5, gs[1], gs[2]  # frame of the saved file (save may translate)
         out = subprocess.run([str(EXE), "trace", str(src), "0", "1"], capture_output=True,
                              text=True, encoding="utf-8", timeout=60).stdout
-        acts += [(t, m.group(2), (int(m.group(3)) - dx, int(m.group(4)) - dy, int(m.group(5)) - dz))
+        acts += [(t, m.group(2), (int(m.group(3)) - sx, int(m.group(4)) - sy, int(m.group(5)) - sz))
                  for m in ACT.finditer(out) if "finish" not in m.group(2)]
         simulate(src, dst, 1)
         f = Flyer.load(dst)
+        g1 = next(p for p, b in f.blocks() if b.kind == Kind.GLASS)
+        ox, oy, oz = g1[0] - g[0], g1[1] - g[1], g1[2] - g[2]  # translation by save/load
         for p in added:
-            f.remove(p)
+            f.remove((p[0] + ox, p[1] + oy, p[2] + oz))
     g = next(p for p, b in f.blocks() if b.kind == Kind.GLASS)
     final = sorted(((p[0] - g[0] - 5, p[1] - g[1], p[2] - g[2]), b.kind.name)
                    for p, b in f.blocks() if b.kind != Kind.GLASS)

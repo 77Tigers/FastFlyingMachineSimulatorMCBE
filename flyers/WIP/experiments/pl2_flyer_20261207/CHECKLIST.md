@@ -93,3 +93,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 23:28 rod_rear4.py 20/20 x 8: 4 cores share one rod rear; 7 injected for 4 cores (1.75/core).
 - 23:30 slot observers/rods in rod_rear4 cannot reach W, P_W, Y or Q race-free (one column off).
 - 23:31 2.2 one-emitter glue-free PL2 impossibility ported on paper; glue loophole stated.
+- 23:32 fixed tick-0 injector removal / trace frame in 4 gadget scripts; results unchanged.
