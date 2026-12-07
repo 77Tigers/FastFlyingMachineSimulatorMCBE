@@ -49,3 +49,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
   `rs_arrive.py` 20/20. No self-powered PL2 machine yet.
 - 07:31 odd-parity L=7 rear (`rear7.py`) 20/20 with injected forward support (K, W pulses; K, W, T moves).
 - 07:44 rod-square rear (`rear7rod.py` L=7, 10 periods; `rear8rod.py` L=8) 20/20; forward part (pulses for K, W; moves of K, W) still injected. RESEARCH_LOG entry added.
+- 07:47 stopping condition not met; deadline extended to 10:31 (cron instruction: extend and keep going).
