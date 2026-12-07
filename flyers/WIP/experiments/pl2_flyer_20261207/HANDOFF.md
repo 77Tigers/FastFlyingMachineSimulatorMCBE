@@ -145,7 +145,7 @@ slot is taken, so pulses must come from observer-carrying bodies that a link pay
 (2) N's carrier (P_Y's line is at a+4, N sits at a+3). A second rear copy B (shifted in x and t,
 rows rotated) whose O/P/P_Y lines reach A's pieces, and vice versa, is the next thing to tabulate.
 
-## 07:47 pulse economy (paper) - why the forward part is the hard part
+## 07:42 pulse economy (paper) - why the forward part is the hard part
 - `rear7rod.py` also passes 10 periods, 20/20.
 - Firing sources at PL2: (i) level sources (rod / redstone): a source body is -1; pistons next to
   it fire at their own arrival + 2 but all retract at (source move + 1); (ii) moved observers: one
@@ -162,3 +162,8 @@ rows rotated) whose O/P/P_Y lines reach A's pieces, and vice versa, is the next 
   the pinned rear (small fixed layout: rows r, c, u, s plus their outer neighbours, x in a+2..a+6,
   pieces from {slime, observer, rod, piston}) - a gap-fill check, not a blind search - with the
   constraint table above; or prove the pulse ledger cannot close.
+- Loophole to check next: the balance law assumed every body moves once per period in X. A
+  sideways sticky shuttle (osc.py: R pushes {g, W} out and pulls it back) moves its body twice per
+  period and gives two observer pulses (out + back) per period for one piston, at the cost of
+  carrying the shuttle in X. Pulses, not X-moves, are the scarce resource in the forward part, so
+  a carried shuttle clock may be the right forward gadget.
