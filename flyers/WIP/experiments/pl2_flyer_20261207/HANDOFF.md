@@ -682,6 +682,13 @@ each moving one observer out and back, o' other observers, r relay blocks with f
 - Consequence for the 02:35 design: the rear pusher A takes its pulse from a -X shuttle's back
   pulse (u = u_W - 2L - 2), or the design pays a second puller. This is the concrete reason all
   earlier rears needed an injected or outside pulse.
+- Correction (22:58): the side source may be the rear group's own slime g2 used as a relay. g2's
+  neighbours are A, three rear-layer cells and Q's arm cell (a+1, s), so an observer feeding g2
+  must sit in the arm cell while Q is retracted, facing -X, and leave before Q fires. It can
+  arrive there SIDEWAYS (column a+1 is not the rear layer): a sideways sticky shuttle at
+  column a+1 drops O into the arm cell, O pulses into g2 (A fires), and the shuttle pulls O out
+  again before Q extends. So the rear options are: -X visitor into the rear layer, or sideways
+  visitor into Q's arm cell feeding g2, or a second puller.
 
 ## 22:56 Lean: rear power source (real power stage, any model)
 - `formal/Formal/PL2/RearSource.lean`, `FF.rear_source_side` (builds; axioms propext,
