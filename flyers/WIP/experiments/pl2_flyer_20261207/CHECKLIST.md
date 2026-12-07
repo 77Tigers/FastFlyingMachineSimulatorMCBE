@@ -66,3 +66,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 22:42 u-sum lemma: train + double shuttle impossible in any network; PL1 riders ~2/17 pulses; power-aware PL2 move game proposed (not run).
 - 22:45 Lean MonoL6Count.lean: counting core of the L<=6 monotone theorem checked (arithmetic only).
 - 22:48 general causal-cycle frame (non-monotone): step table (dx, dt), cycles need sum = (k, kL); rods = only delay/odd lag.
+- 22:58 ledger: observers+shuttles always 1 pulse short; a relay firing >= 3 pistons at once closes the count (9-block target).

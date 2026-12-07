@@ -634,3 +634,24 @@ Holds in sim.rs semantics for ANY PL2 machine, no monotone assumption.
 - Next session: enumerate (by hand) the short cycles with sum (dx, dt) = (1, L) for L = 7..10
   and check which ones also close the transport ledger; rod releases (odd lags) are the one
   ingredient the monotone theory never used for timing.
+
+## 22:58 general pulse/transport ledger: observers alone are always ONE short (paper)
+Setting: rear {A, g2} pulled by Q (the only way to advance a rear layer, `Formal/PL2/Needs.lean`),
+k +X pushers (A among them) each pushing a full line of 2, s sideways (or -X) sticky shuttles
+each moving one observer out and back, o' other observers, r relay blocks with fan-out m_j.
+- Blocks n = k + 2 + 2s + o' + r; +X capacity 2k + 2 (every action full) = n, so
+  k = 2s + o' + r.
+- Fires per period = k + 1 + s = 3s + o' + r + 1.
+- Pulses (with fan-out) = 3s (shuttled observer: +X move, out, back) + o' + sum (m_j - 1).
+- Pulses >= fires  <=>  sum (m_j - 2) >= 1. Without relays the machine is exactly one pulse
+  short for every s and o' (this generalises the 3:4 of the train + shuttle unit). Extra
+  pullers ({g, X} + Q: +2 blocks, +2 capacity, +1 fire, +0 pulses) and half-full pushes only make
+  it worse. Two observers cannot share one shuttle (the sticky pulls back only the block on its
+  arm; gluing them needs a slime: 3 blocks).
+- So a self-powered design needs **one relay that fires >= 3 pistons in the same tick** (or a
+  rod out-cell, which fires up to 4 neighbours at s + 2 and costs no observer), together with
+  shuttles. Counts close at e.g. s = 1, o' = 0, r = 1, m = 3: k = 3 pushers, n = 9 blocks
+  (A, g2, Q, P2, P3, S, O, relay, + one more pushed block), 5 fires, 3 + 2 = 5 pulses.
+  Three simultaneous fires = three pushers in parallel rows, or two pushers and the shuttle.
+- Monotone theorem does not apply (sideways moves), so this is the design target for 02:35:
+  pin the 9-block layout by hand, then check it in the sim.
