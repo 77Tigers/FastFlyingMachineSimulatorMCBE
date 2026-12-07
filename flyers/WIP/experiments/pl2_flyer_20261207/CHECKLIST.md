@@ -83,3 +83,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 23:15 rear_visitor_y capacity exactly full (7 = 7); any extra source needs a new pusher.
 - 23:15 new directions list for 02:35 (start from rear_visitor_y.py).
 - 23:16 closing rear_visitor_y needs sum (m_j - 2) >= 4; diagonal rows share relay cells.
+- 23:17 idea: relay hubs around 4 parallel cores (8 fires / 2 pulses); rear hub R unfeedable.

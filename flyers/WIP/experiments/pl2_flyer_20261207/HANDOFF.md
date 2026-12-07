@@ -843,3 +843,14 @@ each moving one observer out and back, o' other observers, r relay blocks with f
 - Geometry: two pistons in rows that are diagonal in (y, z), e.g. (1,1) and (2,2), at the same
   column share two relay cells ((2,1) and (1,2)). Adjacent rows share none. In rear_visitor_y
   W and Y both fire at tau 4 but their rows must be adjacent (g_P glue), so they cannot share.
+
+## 23:17 idea: four slime-free cores around relay hubs (paper, blocked at the rear)
+- Four rows [A_i, Q_i, x_i] around a centre row (y0, z0). A relay R in the centre at the A's
+  column fires all four A_i with ONE pulse; a relay R2 at the Q's column (after the push) fires
+  all four Q_i. Fan-out 4 twice: 8 fires from 2 pulses, which the ledger loves.
+- Blocker: R sits in the rear layer, so it must be pulled (centre-row puller Q_c, arm cell
+  (a+1, centre)) and its feeder O_R must touch R at tau 0: R's free neighbours are only behind
+  (outside), the arm cell (occupied by Q_c's arm whenever R can be pulled while the A_i are
+  still extended, the only time slime R would not collect them), or a side cell (taking one
+  A_i's place, and itself rear layer). With three cores the free side cell is rear layer too.
+- Worth a second look with R2-type hubs away from the rear (the Q side has no such problem).
