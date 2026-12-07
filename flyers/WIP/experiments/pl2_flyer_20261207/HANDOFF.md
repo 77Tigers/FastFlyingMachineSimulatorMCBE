@@ -100,3 +100,15 @@ r-c-s-t works if a solid T sits at (a+2, t) at tick 3 (one more body). Pullers o
 at a+2 and cannot be pushed in their own row (their head needs a+1), so they ride on rear pushers
 walker-style ({sigma, K} pushed by a rear pusher). Next session: ledger + row embedding for this
 rear, then a real-sim gadget of the L = 7 rear with the forward pistons injected.
+
+## 07:36 MILESTONE: odd-parity rear in the real sim (`rear7.py`)
+L = 7 rear exactly as above (rows r=(2,1) c=(3,1) s=(3,2) t=(2,2) u=(3,3), T = smooth stone),
+with K fired at tau=6, W at 4 and K, W, T moved +1 by hand: **20/20 seeds x phases, 4 periods,
+state = start shifted +1 each period.** Confirms: Y' fires at stage 1 although rho moves in that
+stage (power snapshot), Q fires at Z+3 with no race, level power gives Z at 0/7, Y' at 1/8.
+Forward machine still owed (times mod 7, rear at a):
+- fire K at 6 (K at (a+3,c)); fire W at 4 (W at (a+2,u));
+- move K +1 in [2,4]; move W +1 in [0,3]; move T +1 in [4,9] (T used only at 3);
+- P (a+3,r) from 0 must fire in [0,4]; P_Y (a+3,s) from 1 must fire in [3,5].
+Ledger now: link [Q,P] +1, rho -1, T -1: one more link needed, or T must join a body
+(T cannot be glue: it touches O; glazed cannot be glued or pulled).

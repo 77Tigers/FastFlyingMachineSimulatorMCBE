@@ -22,7 +22,7 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - [ ] 3.2 Real-sim check of each candidate (gadget builder + trace).
 - [ ] 3.3 Iterate.
 
-- [ ] 3.4 Pick a two-rear-event topology (two packs, or pack + pushed pack), balance it
+- [~] 3.4 Pick a two-rear-event topology (two packs, or pack + pushed pack), balance it
   (links = pistonless bodies), solve its Y-Z row embedding without triangles, real-sim it.
 
 ## 4. Verify
@@ -47,3 +47,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 06:30 cron check-in: not done; deadline extended to 08:31. 07:20 theory in HANDOFF.md
   (level power, source placement, rear layer, event reachability, triangles). Gadget
   `rs_arrive.py` 20/20. No self-powered PL2 machine yet.
+- 07:36 odd-parity L=7 rear (`rear7.py`) 20/20 with injected forward support (K, W pulses; K, W, T moves).
