@@ -91,3 +91,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 23:24 rod_rear.py 20/20 x 8: rod as passive rear (pulled by W once per period) fires A by arrival; 4 injected (W, P_W, Y, Q).
 - 23:25 session block (21:35-00:00) summary: theory (monotone L<=6 thm + Lean core, u-sum, ledger, rear lemma + Lean), gadgets race_q2/rod_fan4, artifacts rear_visitor(_compact,_y)/rod_rear (A, Q self-fired, no teleports in _y and rod_rear). Next: 02:35 directions in HANDOFF.
 - 23:28 rod_rear4.py 20/20 x 8: 4 cores share one rod rear; 7 injected for 4 cores (1.75/core).
+- 23:30 slot observers/rods in rod_rear4 cannot reach W, P_W, Y or Q race-free (one column off).

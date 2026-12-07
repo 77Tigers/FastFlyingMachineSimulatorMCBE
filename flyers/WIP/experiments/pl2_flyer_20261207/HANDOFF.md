@@ -931,3 +931,12 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   Q_4), but those cells are outside every core row, so slots cannot carry relays there. A slot
   block sits at its Q's back (+X face): a slot relay powers its own Q.
 - Next: find one source event at tau 3 (Q fire 5) reaching the four Q_i, using the 3 free slots.
+
+## 23:30 free slots in rod_rear4 cannot reach the injected pistons (paper)
+- A slot block of core j lands at (c+3, r_j) at tau 0 (c = A's column); an observer there
+  pulses at 2. Its reachable pistons: Q_j (its back; tau 2 races A's arm), (c+4, r_j), the
+  outward cell, and (c+3, t). W sits at (c+2, t) whenever it fires (it pulls the rod from c),
+  P_W at (c+4, t), Y at (c+3, r_1) in a row not adjacent to r_j: none is reachable, and a slot
+  rod would ride with Q_j (permanent power). One column off in every case.
+- A second rod for the Q's cannot work either: Q sits in column c+2 all period, so a rod that
+  touches it only briefly must move +2 and -1 per period (a shuttle again).
