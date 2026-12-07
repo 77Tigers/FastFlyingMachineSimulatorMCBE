@@ -854,3 +854,15 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   still extended, the only time slime R would not collect them), or a side cell (taking one
   A_i's place, and itself rear layer). With three cores the free side cell is rear layer too.
 - Worth a second look with R2-type hubs away from the rear (the Q side has no such problem).
+
+## 23:18 top lead for 02:35: a ROD visitor serving four slime-free cores (paper)
+- Replace the visitor observer X by a rod. A rod powers EVERY adjacent piston (not its front),
+  so the rod at its back cell (0, t) fires the A_i of up to four cores in the rows around t,
+  and at its transport cell (2, t) it fires all four Q_i: fan-out 4 at both core columns with
+  no relay and no observer. The four free slots of the cores give 4 spare capacity (one goes to
+  Y, which pushes {g_P, P_W}); 3 spare slots remain for sources feeding W, P_W, Y.
+- Timing problem found: a rod HOLDS. Q_i stay extended until the rod leaves (2, t) at the
+  shuttle s, so they pull at s+1 and the A_i stop moving at s+2, but the rod leaves the back
+  cell again at s+2 (W retracts), so the A_i may never see it. Needs a timing table: options are
+  a rod for the A_i plus an observer for the Q_i, or holding W longer (W held by a rod too).
+- Check  for the exact hold/release ticks before building.
