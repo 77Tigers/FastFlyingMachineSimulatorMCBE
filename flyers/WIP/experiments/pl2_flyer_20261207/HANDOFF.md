@@ -101,7 +101,7 @@ at a+2 and cannot be pushed in their own row (their head needs a+1), so they rid
 walker-style ({sigma, K} pushed by a rear pusher). Next session: ledger + row embedding for this
 rear, then a real-sim gadget of the L = 7 rear with the forward pistons injected.
 
-## 07:36 MILESTONE: odd-parity rear in the real sim (`rear7.py`)
+## 07:31 MILESTONE: odd-parity rear in the real sim (`rear7.py`)
 L = 7 rear exactly as above (rows r=(2,1) c=(3,1) s=(3,2) t=(2,2) u=(3,3), T = smooth stone),
 with K fired at tau=6, W at 4 and K, W, T moved +1 by hand: **20/20 seeds x phases, 4 periods,
 state = start shifted +1 each period.** Confirms: Y' fires at stage 1 although rho moves in that
@@ -112,3 +112,19 @@ Forward machine still owed (times mod 7, rear at a):
 - P (a+3,r) from 0 must fire in [0,4]; P_Y (a+3,s) from 1 must fire in [3,5].
 Ledger now: link [Q,P] +1, rho -1, T -1: one more link needed, or T must join a body
 (T cannot be glue: it touches O; glazed cannot be glued or pulled).
+
+## 07:36 rod-square rear: T gone, ledger balanced (`rear7rod.py`, 20/20 x 4 periods)
+Replace rho by a rod facing +Z (rods soft-power every adjacent piston and hard-power the faced
+solid). Rows form a square r-c-u-s: r=(2,1) Z,Q,P; c=(3,1) rod,K; u=(3,2) g_Y,W; s=(2,2) Y',O,P_Y.
+The rod powers Z directly and Y' through g_Y (hard-powered); O (a+2,s) faces Q (a+2,r) directly
+(s~r), so no relay solid. Glue check: g_Y moves at 6, when the rod has already left (a,c).
+W must leave (a+1,u) by tau=1 (the rod lands at (a+1,c), c~u, and would fire it).
+General timing: rod moves at m, L = m+6, Y' fires at m, Q at m+2, Z at 0 (retracts m+1).
+Ledger: [Q,P] +1, {rod} -1, every other body 1 piston. Movers: Z->[Q,P], Q->Z, K->rod,
+Y'->[O,P_Y], W->{g_Y,Y'}; spare P (fire in [2,4]), P_Y (fire in [3,5]) for the bodies K, W.
+Still external: pulses K@6, W@4, P, P_Y; moves K +1 in [2,4] (puller M at (a+4,c) riding
+{sigma(a+4,r), M} pushed by P works geometrically: f_M in {0,1}, f_P in {3,4}); W +1 exactly
+at tau 0/1 (puller N at (a+3,u), fires 6 like K, moves +1 in [2,4] like K - nothing carries it
+yet). Pulse supply is the real gap: the only free pulses are moved observers, and every spare
+body slot is full. Next: twin rears (A, B shifted in x and t, rows rotated) where each one's
+P/P_Y lines carry the other's pullers and observers - write the row/time table first.
