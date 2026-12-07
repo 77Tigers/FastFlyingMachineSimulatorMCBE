@@ -2,6 +2,18 @@
 
 Goal and stopping condition: see CHECKLIST.md. Deadline file `.claude/deadline`; extend it if not done.
 
+## STATUS (07:55, read first)
+- No self-powered PL2 flyer yet. Best verified piece: the rod-square rear (`rear7rod.py`,
+  L = 7, 10 periods; `rear8rod.py`, L = 8), 20/20 seeds x phases, with these still injected:
+  K's pulse (rod puller), W's pulse (Y''s puller), and the +1 hops of K and W.
+- Rear facts: L = m+6 (rod moves at m); Y' must fire exactly at m; K and W can never use the
+  rear rod (it sits at their front faces); W must hop at m or m+1; in-tick finishing forbids
+  carrying K's puller on P.
+- Most promising forward pieces (paper): glued release block G ({G, K}, held by a forward rod,
+  released by the rod's departure), eye link [Q, O_P] with m = 4 (fires K at 2 through G).
+- Next: pick one forward layout from the sections below and gadget-check it piece by piece,
+  replacing one injection at a time.
+
 ## Working files
 - `engine.py`: 5-piston, 9-block pack engine; with 4 injected pulses it reproduces itself +1 per
   period (20/20 seeds x phases). Open: supply the pulses from inside.
