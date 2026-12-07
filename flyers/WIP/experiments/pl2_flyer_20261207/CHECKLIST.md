@@ -59,3 +59,5 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 22:15 u = Lc - tau calculus: slime-free inchworm networks impossible (min-z machine has no source). relay_net.py 20/20. Backward pulses need slime pulls or sideways shuttles.
 - 22:20 -X sticky shuttle = backward pulse source (u - 2L - 2, u - L - 4); slot economy notes.
 - 22:24 shuttle_back.py 20/20 (-X shuttle pulses at 2 and 4 behind/at home). SYNC6 analysis; transport (not pulses) is the PL2 bottleneck.
+- 22:28 notes: monotone fan-out geometry (u >= u_pusher - 2), L=6 family size, slime inchworm (3 moves, no slot).
+- 22:40 directions written (riders on the PL1 skeleton, core+train+shuttles, L=6 family, Lean).

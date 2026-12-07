@@ -516,3 +516,34 @@ home at 2; X fires the piston beside its back cell at 2 and the one beside its h
   (shuttles: 2-3 per observer; glazed relays: fan-out up to 5, glazed is slime-safe), transport
   cannot, unless a piston pushes twice per period (its front refilled sideways), which itself
   needs sideways shuttles.
+
+## 22:28 more paper: monotone fan-out geometry, slime inchworm
+- Monotone, observers only (no rods): every observer is moved by a PUSH (pulled bodies on mover
+  cycles are {g, p} or {p}; pistonless bodies are pushed by a train's V). A pushed observer lands
+  >= 1 column ahead of its pusher, the cell behind it is the pusher's arm at the pulse snapshot,
+  so a pulse (direct or through one relay) lands at u >= u_pusher - 2. Not an immediate
+  contradiction (cycles may use -2 steps), so the monotone conjecture stays open.
+- Monotone L = 6 eye-line/relay family: switches push->pull need glued bodies {g, Q} / {g, P};
+  balance 5 v2 + 8 v3 = 8 e2 + 5 e1 gives v3 = e2; fan-out needs 2y >= x + 2s (x eye lines,
+  y relay lines, s switches) -> smallest count x = y = 3, s = 1: 14 pistons, 28 blocks. A finite
+  check of this family is possible but is a search; not started.
+- Slime inchworm (non-monotone, 3 blocks): P (+X), g (slime), W (-X sticky) in a row. P pushes
+  [g, W] +1; W pushes g back -1 (alone: P is not next to g then); W pulls g +1 and g collects P
+  (now adjacent) -> P +1. Net +1 for all three, g moves 3 times. No free slot (an observer glued
+  to g makes the last pull 3 blocks), so it does not solve transport by itself.
+
+## 22:40 directions for the next session (02:35)
+1. PL1 skeleton + PL2 riders: the PL1 PQOUD skeleton (`pl1_constructor_20261202/skeleton`) moves
+   P seven times per period (+Y, +X, +X, +Y, -Y, -X, -Y). At PL2 every one of its 13 actions may
+   carry one more block, so observers riding in line with a moved piece pulse at each ride.
+   Problem: a rider follows only moves along its line axis, glue needs a slime (3 blocks), and a
+   pushed/pulled piston never collects a slime next to it. Worth a paper pass: which of the 17
+   demanded pulses (stage, cell) can riders supply, with glazed relays for fan-out.
+2. Core + train with -X shuttles for Z, Y, V (core7line events in u, L = 7, rear a: A 7a,
+   Q 7a+11, V 7a-8, Y 7a-15/-16 (z = 5/6), Z 7a-26/-27). A shuttle fired with A (next to g2 at
+   tau 0) sends pulses to 7a-16 (col a-2, tau 2) and 7a-11 (col a-1, tau 4): the first one is
+   exactly Y's fire for z = 6. Missing: V, Z, and the shuttle's own hop at tau 4.
+3. Monotone L = 6 eye-line/relay family (14 pistons) as a finite check, if the user agrees that
+   counts as filling a fixed layout rather than a blind search.
+4. Lean: the u-calculus lemma for inchworm networks is abstract and short; the useful Lean target
+   is the general monotone conjecture, which needs the rod/relay cases worked out on paper first.
