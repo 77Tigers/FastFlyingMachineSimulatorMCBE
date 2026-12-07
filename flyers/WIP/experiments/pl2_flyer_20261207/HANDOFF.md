@@ -69,7 +69,7 @@ pusher Y need rows r0~r1, s_o~r0, s_o~c_g (or the s2-powered variant): triangles
 Every variant tried needs more pistonless bodies than links. Next: pick a topology with two rear
 events (two packs, t=0 and t=2 or 4) and solve its row embedding exactly, then real-sim it.
 
-## 07:35 two-pack plan, why it still fails, and the parity idea (paper)
+## 07:21 two-pack plan, why it still fails, and the parity idea (paper)
 - Link Q's are the bottleneck: the only +1 bodies at PL2 are pushed lines [Q, P] (a 2-piston body
   cannot be pulled or glued), so every pistonless body costs an inchworm whose Q is hard to fire.
   Level power cannot fire a link Q (P sits in Q's cell first). A single pulse at Z+2 races Z's
