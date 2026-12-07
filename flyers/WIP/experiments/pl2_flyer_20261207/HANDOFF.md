@@ -2,17 +2,19 @@
 
 Goal and stopping condition: see CHECKLIST.md. Deadline file `.claude/deadline`; extend it if not done.
 
-## STATUS (07:55, read first)
-- No self-powered PL2 flyer yet. Best verified piece: the rod-square rear (`rear7rod.py`,
-  L = 7, 10 periods; `rear8rod.py`, L = 8), 20/20 seeds x phases, with these still injected:
-  K's pulse (rod puller), W's pulse (Y''s puller), and the +1 hops of K and W.
-- Rear facts: L = m+6 (rod moves at m); Y' must fire exactly at m; K and W can never use the
-  rear rod (it sits at their front faces); W must hop at m or m+1; in-tick finishing forbids
-  carrying K's puller on P.
-- Most promising forward pieces (paper): glued release block G ({G, K}, held by a forward rod,
-  released by the rod's departure), eye link [Q, O_P] with m = 4 (fires K at 2 through G).
-- Next: pick one forward layout from the sections below and gadget-check it piece by piece,
-  replacing one injection at a time.
+## STATUS (08:09, read first)
+- No self-powered PL2 flyer yet. Best verified piece: `rear10n.py` (m = 4, L = 10, 20/20 seeds x
+  phases, 6 periods): rod-square rear + eye link [Q, O_P]; one O_P pulse fires K (rod puller) and
+  N (W's hop puller) through a slime G glued to K. Still injected: W's pulse at tau 0, and the +1
+  hops of {K, G} and N (window [6,10], N first). Ledger is one link short (rod -1, links 0).
+- Earlier variants: `rear7rod.py` (L = 7) / `rear8rod.py` (L = 8): ledger balanced, but K, W
+  pulses and K, W hops injected.
+- Toolbox (verified): `g_release.py` (puller held through a glued slime by a rod, pulls 1 tick
+  after the rod leaves, re-arms after its hop), `rod_shuttle.py` (rod out/back: pulse + release).
+- Rear facts: L = m+6; Y' must fire exactly when the rod leaves; K and W can never use the rear
+  rod (front faces); W fires at x = a+1, out of reach of every forward relay found so far.
+- Next: W's pulse (an observer pulled into W's side cell at tau 8, e.g. row (3,3), by a puller
+  at (a+3,(3,3)) fired at 6), then the hop movers; or prove the W-reach obstruction in general.
 
 ## Working files
 - `engine.py`: 5-piston, 9-block pack engine; with 4 injected pulses it reproduces itself +1 per
