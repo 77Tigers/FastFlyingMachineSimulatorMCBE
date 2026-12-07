@@ -834,3 +834,12 @@ each moving one observer out and back, o' other observers, r relay blocks with f
    holds them; departures then set retraction times. Paper first.
 4. Lean: rear lemma second half (the side source must be pulled with the rear group or visit
    by a -X move), using `Formal/PL2/Needs.lean` and `RearSource.lean`.
+
+## 23:16 ledger for closing rear_visitor_y; diagonal rows share relays (paper)
+- From rear_visitor_y (capacity 7 = blocks 7, fires 6, usable internal pulses 2): adding a
+  pushers, b sideways shuttle units (S + observer: 3 pulses) and relays with fan-out m_j needs
+  a >= 2b + r (capacity) and 2 + 3b + sum (m_j - 1) >= 6 + a + b, i.e. sum (m_j - 2) >= 4.
+  So: one relay firing 5 pistons in one tick plus a little, or several fan-out-3 relays.
+- Geometry: two pistons in rows that are diagonal in (y, z), e.g. (1,1) and (2,2), at the same
+  column share two relay cells ((2,1) and (1,2)). Adjacent rows share none. In rear_visitor_y
+  W and Y both fire at tau 4 but their rows must be adjacent (g_P glue), so they cannot share.
