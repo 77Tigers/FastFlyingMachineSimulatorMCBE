@@ -960,3 +960,11 @@ each moving one observer out and back, o' other observers, r relay blocks with f
 - Tick-0 injectors are now removed in the post-load frame and trace coordinates use the saved
   file's frame. Re-run: same results (rod_fan4 20/20 four fires at 2; race_q2 8/12 split;
   shuttle_back and relay_net 20/20 as before), no leftover injector blocks.
+
+## 23:37 Lean: push half of the 2.2 port (general model, glue-free)
+formal/Formal/PL2/PushReach.lean: `push_reach` (a glue-free +X push moves only its own row, every moved
+block at x <= pos.x + pushLimit), `push_reach_pl2` (lands at <= pos.x + 3 at PL2), `push_misses_side`
+(a +X pusher never pushes the block on a non-front side, so the rod/redstone block powering it stays put:
+step 1 of the port). Pull half was already `pull_single` (Rows.lean). Still open for the full port: the
+frozen -X piston bound (B+1 at PL1) and the turn induction with B+5 <= M. Axioms: propext, Classical.choice,
+Quot.sound. `lake build Formal` passes.

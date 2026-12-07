@@ -14,7 +14,7 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 
 ## 2. PL2 theory (paper first, Lean when cheap)
 - [x] 2.1 PL2 move law: push = line of <= 2 blocks or glued structure <= 2; pull = 1 block + glue.
-- [~] 2.2 (paper done 23:31, Lean port open) Port 1.20 (one emitter) to PL2 without glue; find the glue loophole precisely.
+- [~] 2.2 (paper done 23:31; Lean: push half + step 1 in PushReach.lean 23:37; turn induction open) Port 1.20 (one emitter) to PL2 without glue; find the glue loophole precisely.
 - [x] 2.3 Leapfrog at PL2: what pushes can move an emitter, fired by whom (HANDOFF: event reachability).
 
 ## 3. Design by hand

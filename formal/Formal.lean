@@ -49,6 +49,7 @@ import Formal.PL2.Needs
 import Formal.PL2.Rows
 import Formal.PL2.MonoL6Count
 import Formal.PL2.RearSource
+import Formal.PL2.PushReach
 import Formal.Shift.Map
 import Formal.Shift.Sim
 import Formal.Verify
