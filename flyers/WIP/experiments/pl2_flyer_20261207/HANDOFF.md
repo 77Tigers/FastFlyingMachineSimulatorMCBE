@@ -168,7 +168,7 @@ rows rotated) whose O/P/P_Y lines reach A's pieces, and vice versa, is the next 
   carrying the shuttle in X. Pulses, not X-moves, are the scarce resource in the forward part, so
   a carried shuttle clock may be the right forward gadget.
 
-## 07:52 in-tick races kill "P carries K's puller M" (paper, from sim.rs tick order)
+## 07:46 in-tick races kill "P carries K's puller M" (paper, from sim.rs tick order)
 sim.rs processes "finish retraction" (state 3 -> 0) in the piston's own random turn, so a piston
 that starts retracting at t is only safely movable at t+2. With that:
 - P must be state 0 by Z's push at L: f_P + 2 (retract) + 1 (finish) <= L-1, so f_P <= L-4
