@@ -288,3 +288,11 @@ Left for m = 4: W's pulse at 0 (or a release at 1); hops of {K,G} and N in [6,10
 link. Idea for N's hop: P_Y (at (a+3,s) from 4, fire window [6,10]) pushing [O_X, Y] at 6;
 O_X lands at (a+5,s) facing (a+5,u) and fires a puller N2 there at 8, which pulls N at 10. P_Y
 itself then needs a trigger at 6 (O's pulse at 6 is spent on Q).
+
+## 08:07 verified: one pulse fires K and N (`rear10n.py`, 20/20 x 6 periods)
+N at (a+3,u) fires with K at 2 through G and pulls W at 4. Injected now: W's pulse at 0 and the
+hops of {K,G} and N (both +1 before 7). Hop order constraint (paper): G touches both K and N, so
+G may only move when N has already left (N is not glue, so N's own hop does not drag G): N hops
+first (puller N2 at (a+5,u), fire in [4,7]), then {K,G} (puller M at (a+5,c) grabbing G, fire in
+[5,8]). M and N2 sit in adjacent rows at the same x, so no single relay solid touches both
+(no triangles), and P_Y's line cannot reach them without a third block.
