@@ -776,3 +776,16 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   pulse at 8 fires Q directly. Injected: W x2, P_W, P_W hop (as before).
 - This is rear option 2's relay idea done from the rear layer: the visitor feeds the rear
   group's slime instead of the piston. Both cores now have a working non-monotone rear.
+
+## 23:12 what the visitor rears still owe, and why (paper)
+- Both visitor rears need, per period: W's shuttle fire (u = 2L + 2), W's pull fire (3L - 4),
+  P_W's fire (4L) and P_W's +1. The only spare pulse (X's home pulse, u = L - 2) is at the
+  wrong column. Core bodies are full, so nothing in the core can help.
+- X can only be advanced by W (it sits behind W, and any slime next to X at a core move would
+  collect it: 3 blocks). W can only be advanced by a pull (P_W) or glue (a slime beside W pushed
+  from column 1, whose pusher then needs its own advance). W cannot shuttle and be pulled in
+  one fire (an extended piston is immovable), so W fires twice.
+- So the shuttle row is itself a small machine needing 3 pulses + 1 advance per period. The
+  ledger (22:49) says this only closes with relay fan-out; the next session should design the
+  shuttle row's supply as a second "core" whose spare pulses feed W and P_W, using the u table
+  above as the target list.

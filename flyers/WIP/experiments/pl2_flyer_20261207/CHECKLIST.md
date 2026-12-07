@@ -77,3 +77,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 23:02 ledger corrected: compact core is TWO pulses short (Q must be glued); slime-free core [A, Q] is one short, n = 7 example.
 - 23:06 rear_visitor.py 20/20 x 8: core [A, Q] self-fired via -X visitor X; W x2, P_W, P_W hop still injected.
 - 23:10 rear_visitor_compact.py 20/20 x 8: compact core self-fired, visitor X feeds g2 relay; 22:57 race note corrected.
+- 23:12 visitor rears still owe W x2, P_W, P_W hop; shuttle row = second small machine (next session).
