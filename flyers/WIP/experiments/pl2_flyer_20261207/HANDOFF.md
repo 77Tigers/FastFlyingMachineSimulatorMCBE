@@ -865,4 +865,4 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   shuttle s, so they pull at s+1 and the A_i stop moving at s+2, but the rod leaves the back
   cell again at s+2 (W retracts), so the A_i may never see it. Needs a timing table: options are
   a rod for the A_i plus an observer for the Q_i, or holding W longer (W held by a rod too).
-- Check  for the exact hold/release ticks before building.
+- Check `rod_shuttle.py` for the exact hold/release ticks before building.
