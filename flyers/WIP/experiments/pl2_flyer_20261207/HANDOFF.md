@@ -635,7 +635,7 @@ Holds in sim.rs semantics for ANY PL2 machine, no monotone assumption.
   and check which ones also close the transport ledger; rod releases (odd lags) are the one
   ingredient the monotone theory never used for timing.
 
-## 22:58 general pulse/transport ledger: observers alone are always ONE short (paper)
+## 22:49 general pulse/transport ledger: observers alone are always ONE short (paper)
 Setting: rear {A, g2} pulled by Q (the only way to advance a rear layer, `Formal/PL2/Needs.lean`),
 k +X pushers (A among them) each pushing a full line of 2, s sideways (or -X) sticky shuttles
 each moving one observer out and back, o' other observers, r relay blocks with fan-out m_j.
