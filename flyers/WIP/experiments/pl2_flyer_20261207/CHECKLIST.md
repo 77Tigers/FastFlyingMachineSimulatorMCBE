@@ -69,4 +69,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 22:49 ledger: observers+shuttles always 1 pulse short; a relay firing >= 3 pistons at once closes the count (9-block target).
 - 22:51 rear lemma: a firing rear piston needs a source that visits the rear layer by a -X move (shuttle_back) or a second puller; ledger example corrected to n = 8.
 - 22:56 Lean RearSource.lean: powered rear +X piston has a power source beside it in the rear layer (real semantics).
-- 22:58 rear lemma corrected: a sideways visitor in Q's arm cell can feed g2 as relay (third rear option).
+- 22:56 rear lemma corrected: a sideways visitor in Q's arm cell can feed g2 as relay (third rear option).

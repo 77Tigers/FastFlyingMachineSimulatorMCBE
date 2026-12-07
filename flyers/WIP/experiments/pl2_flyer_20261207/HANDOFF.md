@@ -682,7 +682,7 @@ each moving one observer out and back, o' other observers, r relay blocks with f
 - Consequence for the 02:35 design: the rear pusher A takes its pulse from a -X shuttle's back
   pulse (u = u_W - 2L - 2), or the design pays a second puller. This is the concrete reason all
   earlier rears needed an injected or outside pulse.
-- Correction (22:58): the side source may be the rear group's own slime g2 used as a relay. g2's
+- Correction (22:56): the side source may be the rear group's own slime g2 used as a relay. g2's
   neighbours are A, three rear-layer cells and Q's arm cell (a+1, s), so an observer feeding g2
   must sit in the arm cell while Q is retracted, facing -X, and leave before Q fires. It can
   arrive there SIDEWAYS (column a+1 is not the rear layer): a sideways sticky shuttle at
