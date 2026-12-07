@@ -801,3 +801,11 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   it, and a pull needs another puller. Still the cheapest lead for removing one injection.
 - W's pull fire (u <= 3L - 4) cannot use O2 (u = 3L - 2): off by 2 ticks, forced by
   "W idle at 1, P_W pull >= 2, W fire >= pull + 2".
+
+## 23:14 no teleports: `rear_visitor_y.py` (20/20 x 8)
+- The near miss above, half done: A's free slot carries a pusher Y (A pushes [Q, Y]); Y pushes
+  {g_P, P_W} (slime g_P glued to P_W) +1 at tau 4. Every move is now physical.
+- 7 blocks: A, Q, X, W, P_W, Y, g_P (5 pistons, 6 fires per period). A and Q self-fired;
+  injected pulses W (10), P_W (0), W (4), Y (4). No teleports.
+- g_P is a relay next to P_W: anything that hard-powers g_P at tau 0 fires P_W. Y faces g_P
+  (front), so it is not powered through it. Open: sources for W x2, P_W (via g_P) and Y.
