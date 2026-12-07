@@ -54,7 +54,7 @@ Consequences:
   d+2 <= p+2 < d+2. Dead.
 - Rod in the pack: P_r stays powered until the pack moves, too late for Q_r. Dead (again).
 
-## 07:40 event reachability (paper)
+## 07:16 event reachability (paper)
 Write a firing as an event (t, x). From a piston fired at (t, x):
 - pusher -> pushed observer lands at x+2 -> fires pistons at x+1 .. x+5 at t+2, but a *pusher*
   fired that way is at x+2 or more (a solid's -X neighbour at x+1 faces the solid if it faces +X);
