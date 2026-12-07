@@ -3,8 +3,10 @@
 Goal and stopping condition: see CHECKLIST.md. Deadline file `.claude/deadline`; extend it if not done.
 
 ## STATUS (22:30, updated 22:59, read first)
-- Best artifact: `core7line.py` (L = 7) = compact core {A, g2} + {g, Q} with its two sources in one
+- Best artifacts: `core7line.py` (L = 7) = compact core {A, g2} + {g, Q} with its two sources in one
   pushed line [R1, O]; only V's pulse (tau = 1) and V's hop (+1 at tau 6) are injected. 20/20 x 6.
+  `rear_visitor_y.py` (23:15): 7 blocks, NO teleports, A and Q self-fired through a -X visitor
+  rear, 4 injected pulses per period (L = 12). 20/20 x 8. Start the 02:35 session here.
 - Theory (all paper, sections from 21:35 on). The "structure theorems" hold ONLY in the
   monotone model (every block moves +X exactly once per period); the user pointed out that real
   PL2 flyers may move blocks sideways/backwards several times per period (Java PL1 does).
