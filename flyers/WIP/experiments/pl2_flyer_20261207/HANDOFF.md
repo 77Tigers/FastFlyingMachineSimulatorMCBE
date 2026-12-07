@@ -9,6 +9,8 @@ Goal and stopping condition: see CHECKLIST.md. Deadline file `.claude/deadline`;
   rear, 4 injected pulses per period (L = 12). 20/20 x 8. Start the 02:35 session here.
   `rod_rear.py` (23:25): same count (W, P_W, Y, Q injected), L = 9, rod = passive rear pulled
   once per period, A fired by arriving next to it; its A side scales to four cores.
+  `rod_rear4.py` (23:29): four cores share that rod rear, 13 blocks, fully physical, 4 of 11
+  fires per period internal, 7 injected (Q_1..4, Y, W, P_W). 20/20 x 8.
 - Theory (all paper, sections from 21:35 on). The "structure theorems" hold ONLY in the
   monotone model (every block moves +X exactly once per period); the user pointed out that real
   PL2 flyers may move blocks sideways/backwards several times per period (Java PL1 does).
