@@ -30,3 +30,26 @@ Consequences:
 - So any loop needs forward (push-observer) steps and backward (pack) steps balancing in c.
 - Counting: sum over bodies of (#pistons - 1) = 0; links [Q, P'] are +1, every pistonless body
   (pack, pushed observer body) is -1. Eye link [Q, O] (inchworm whose front is an observer) is 0.
+
+## 07:10 more theory (paper) and one gadget check
+- `rs_arrive.py` (20/20 identical): a piston pulled next to a stationary redstone block at t fires
+  at t+2 and stays extended while the block stays. Level power rule: a piston powered by a
+  redstone block / rod / rod-powered solid fires 2 ticks after the later of the two arrivals and
+  retracts 1 tick after the source moves; a powered blocked piston stays angry and retries, so
+  arm races converge instead of failing.
+- Where sources can live at PL2 (X-only, every piston productive once per period):
+  redstone / rods next to a piston of their own body power it forever, so every level source is in
+  a pistonless body (-1 in the balance). Observers can also sit in balanced pushed lines
+  [O, P] (O fires P 2 ticks later) and [Q, O] (eye link; O cannot fire its own Q: arm race).
+- Rear layer: rear blocks only move by pulls; a rear +X pusher's power source must be in the rear
+  layer (side cell) or be a rear solid hard-powered from x+1. A rear body holding a piston and a
+  source would need 3 blocks, so the rear source is a pulled pistonless body: the pack. The engine's
+  E chain is the cheapest way to bring its puller back to x+2 (4-piston engine: puller ends >= x+3).
+- No-glue unit rows [P, Q, X] (RESEARCH_LOG idea): an eye at a+3 fires P's at a+3 or more, so
+  Z-firing chains strictly advance in x: impossible without a pack (stronger than the triangle
+  argument there).
+- Engine needs, as events: Q_r at (t=4, x=2) needs a pusher at (t=2, x<=0) or a puller at
+  (t=0, x=3); the pack only gives (t=0, x=0). Re-timed engine with P' at 2 (E pulled before the D
+  push): Q_Pi cannot both fire at 8 and be dragged by E at 10; and g' next to P' forces
+  d+2 <= p+2 < d+2. Dead.
+- Rod in the pack: P_r stays powered until the pack moves, too late for Q_r. Dead (again).
