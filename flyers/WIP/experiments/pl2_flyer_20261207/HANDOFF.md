@@ -113,7 +113,7 @@ Forward machine still owed (times mod 7, rear at a):
 Ledger now: link [Q,P] +1, rho -1, T -1: one more link needed, or T must join a body
 (T cannot be glue: it touches O; glazed cannot be glued or pulled).
 
-## 07:36 rod-square rear: T gone, ledger balanced (`rear7rod.py`, 20/20 x 4 periods)
+## 07:38 rod-square rear: T gone, ledger balanced (`rear7rod.py`, 20/20 x 4 periods)
 Replace rho by a rod facing +Z (rods soft-power every adjacent piston and hard-power the faced
 solid). Rows form a square r-c-u-s: r=(2,1) Z,Q,P; c=(3,1) rod,K; u=(3,2) g_Y,W; s=(2,2) Y',O,P_Y.
 The rod powers Z directly and Y' through g_Y (hard-powered); O (a+2,s) faces Q (a+2,r) directly
@@ -128,3 +128,19 @@ at tau 0/1 (puller N at (a+3,u), fires 6 like K, moves +1 in [2,4] like K - noth
 yet). Pulse supply is the real gap: the only free pulses are moved observers, and every spare
 body slot is full. Next: twin rears (A, B shifted in x and t, rows rotated) where each one's
 P/P_Y lines carry the other's pullers and observers - write the row/time table first.
+
+## 07:52 forward constraint table for the rod-square rear (paper; tau mod 7, rear at a)
+Sim timing used: a piston moved at t is moving in the snapshot of t+1 and can fire at t+2; a rod
+moved at t powers from t+2. So W may hop (a+1,u)->(a+2,u) at tau 0, 1 or 2 (at 2 it is still
+moving when the rod settles at (a+1,c)).
+| piece | where | fire | moved | constraint |
+| K  | (a+2,c) -> (a+3,c) | 6 | +1 in [2,4] | must be state 0 when pulled; mover M at (a+4,c) |
+| M  | (a+4,c), rides {sigma (a+4,r), M} | 0 or 1 | by P at 3 or 4 | P pushes after M finishes |
+| W  | (a+1,u) -> (a+2,u) | 4 | +1 at 0..2 | puller N at (a+3,u) fires at 5..0 |
+| N  | (a+3,u) -> (a+4,u) | 5, 6 or 0 | +1 after its pull, before next fire | no carrier found |
+| P  | (a+3,r) | 3 or 4 | by Z at 0 | carries {sigma, M} |
+| P_Y| (a+3,s) | 3..5 | by Y' at 1 | free: should carry N's mover |
+Open: (1) pulses for K@6, N, M, P, P_Y, W@4 - only moved observers give pulses and every body
+slot is taken, so pulses must come from observer-carrying bodies that a link pays for;
+(2) N's carrier (P_Y's line is at a+4, N sits at a+3). A second rear copy B (shifted in x and t,
+rows rotated) whose O/P/P_Y lines reach A's pieces, and vice versa, is the next thing to tabulate.
