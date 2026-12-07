@@ -790,7 +790,7 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   shuttle row's supply as a second "core" whose spare pulses feed W and P_W, using the u table
   above as the target list.
 
-## 23:13 near miss: the slime-free core's free slot can fire P_W (paper)
+## 23:11 near miss: the slime-free core's free slot can fire P_W (paper)
 - In `rear_visitor.py` A pushes only Q, so A's line has one free slot. Put observer O2 there
   (A pushes [Q, O2]; O2 lands at column 3 of row r at tau 0, pulses at 2, facing +X).
   Constraints for the shuttle row: W idle from 1, so P_W fires at p >= 0 and W's pull fire at
