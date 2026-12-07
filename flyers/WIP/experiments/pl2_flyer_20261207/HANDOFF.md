@@ -668,11 +668,17 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   where A pushes [Q, x] and Q pulls A alone gives the same ledger with n = 7.)
   Three simultaneous fires = three pushers in parallel rows, or two pushers and the shuttle.
 - Monotone theorem does not apply (sideways moves), so this is the design target for 02:35:
-  pin the 9-block layout by hand, then check it in the sim.
+  pin the 8-block layout by hand, then check it in the sim.
+- Correction (23:03): Q cannot be pushed in-line (the cell behind Q is its arm cell / g2), so
+  with the rear {A, g2} Q must be glued: the compact core {A, g2} + {g, Q} (A pushes {g, Q}).
+  Redoing the ledger with that core: n = k + 3 + 2s + o' + r, capacity 2k + 2, so
+  k = 1 + 2s + o' + r, fires 3s + o' + r + 2: TWO short without relays, sum (m_j - 2) >= 2
+  needed. The slime-free core [A, Q] (A pushes [Q, x], Q pulls A alone) is the one with the
+  single deficit and n = 7 in the example (A, Q, P2, P3, S, O, relay).
 
 ## 22:51 rear lemma (paper, general PL2, no monotone assumption)
 - The rear layer (min x) advances only by pulls of sticky -X pistons two cells ahead
-  (`Formal/PL2/Needs.lean`). A piston R firing in the rear layer needs its power from a side
+  (`Formal/PL2/Needs.lean`). A +X piston R firing in the rear layer needs its power from a side
   neighbour in the SAME layer (its front cell never powers it, behind is empty): an observer,
   a relay solid or a rod there.
 - That source is itself a rear-layer block, so it must leave by a pull too. Glued to R's slime
