@@ -70,3 +70,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 22:51 rear lemma: a firing rear piston needs a source that visits the rear layer by a -X move (shuttle_back) or a second puller; ledger example corrected to n = 8.
 - 22:56 Lean RearSource.lean: powered rear +X piston has a power source beside it in the rear layer (real semantics).
 - 22:56 rear lemma corrected: a sideways visitor in Q's arm cell can feed g2 as relay (third rear option).
+- 23:00 rear option 1 vs both cores: compact core races at tau 0 (g collects X); slime-free core needs puller chain for [X, W].
