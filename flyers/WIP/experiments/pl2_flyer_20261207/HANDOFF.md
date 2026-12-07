@@ -719,6 +719,9 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   home at (a+1, t), which is next to g at (a+1, r) for every t next to r. X returns home when W
   retracts at w+2 = tau 0, the same tick A pushes g: if W's turn comes first, g collects X
   (3 blocks, push fails). Race, so not every order.
+  CORRECTED 23:10: put X in a row t next to g2's row s but NOT next to A's row r (3D:
+  r = (1,1), s = (1,2), t = (2,2)); X's back pulse hard-powers g2, which powers A. X's home is
+  then not next to g, no race: `rear_visitor_compact.py`, 20/20 x 8.
 - Slime-free core [A, Q] (A pushes [Q, x], Q pulls A alone): no slime, no collection. A's pulse
   from X's back pulse works (W fires at -2). But in row t, X sits behind W, so X advances only
   when W pulls it (W must first be pulled ahead by a puller P_W at a+4), so W fires twice per
@@ -765,3 +768,11 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   ignore power). Rule: a piston moved by a mover that finishes at f can fire at f + 1 earliest.
 - Spare pulse: X's home pulse (tau 2, column 1) hits A's arm head. Missing u values: W shuttle
   2L + 2, W pull 3L - 4, P_W 4L; the only free pulse has u = L - 2.
+
+## 23:10 compact core self-fired through the g2 relay (`rear_visitor_compact.py`, 20/20 x 8)
+- Same timing as `rear_visitor.py` (L = 12), compact core {A, g2} + {g, Q} in rows r, s; the
+  shuttle row t = (2,2) touches s, not r. W pushes X back beside g2 at tau 10; X's pulse
+  hard-powers g2 and A fires at 0 (Q, next to g2, faces it and is not powered). X's transport
+  pulse at 8 fires Q directly. Injected: W x2, P_W, P_W hop (as before).
+- This is rear option 2's relay idea done from the rear layer: the visitor feeds the rear
+  group's slime instead of the piston. Both cores now have a working non-monotone rear.
