@@ -310,3 +310,15 @@ first (puller N2 at (a+5,u), fire in [4,7]), then {K,G} (puller M at (a+5,c) gra
   Z is extended when Q must pull it (z = d + 4 lies inside Z's hold [d+2, d+L+1]). Dead.
 - Rod behind Y' / relays for Z or Y' through extra solids: every variant needs either a row
   triangle or a pistonless relay body.
+
+## 08:12 pulse routing (paper): why W is the bottleneck
+Stages: a push stage moves a pulse forward (pusher at x fires at t -> its pushed observer pulses at
+t+2 into cells around x+2..x+3); a pull stage moves it back (puller at x fires at t -> pulled
+observer lands at x-1 at t+2 and pulses at t+4). Eye lines [O, piston] make push stages free in
+the ledger; pulled observers cost -1 each.
+From the only spare pulse (O_P's relay at (a+3, t=2)) to W ((a+2,u) at t=10 in the next
+period's frame) needs dx = -1, dt = +8: two pull stages (two pistonless observers, two more
+links) - or a second eye link whose pulse lands at 0 near x = a+1, which needs an observer moved
+at 8 (only Z moves then). Pull-only O (O pulled into (a+2,s) by a puller at (a+3,s) instead of
+pushed by Y') would remove Y', g_Y and W, but costs -1 (O alone) and needs that puller fired at
+m-2 like K, with no shared relay cell (row triangle).
