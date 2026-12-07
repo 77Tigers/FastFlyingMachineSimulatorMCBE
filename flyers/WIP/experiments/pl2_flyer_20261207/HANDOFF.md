@@ -298,3 +298,14 @@ G may only move when N has already left (N is not glue, so N's own hop does not 
 first (puller N2 at (a+5,u), fire in [4,7]), then {K,G} (puller M at (a+5,c) grabbing G, fire in
 [5,8]). M and N2 sit in adjacent rows at the same x, so no single relay solid touches both
 (no triangles), and P_Y's line cannot reach them without a third block.
+
+## 08:11 dead ends checked on paper (so the next session does not redo them)
+- W's trigger: W fires at m-4 at x = a+1; pulses there need an observer moved at m-6 = m+4 (mod L
+  only for m = 4, Z's pull, and {Z} cannot carry an observer) or a source leaving at m-3 (no rear
+  move then). Level-holding W by the rear rod (W left at (a+1,u)) makes it retract at m+1.
+  Swapping K/W roles or one puller doing both: no.
+- "Two-row rear" (rod behind Z at Z's back, Y' one cell behind with its own link [Q_Y, O]):
+  removes W and g_Y and balances with one spare, but the rod cannot advance while Z sits in front
+  of it: rod move d needs Z gone (d > z), while Q's pull gives z = d + 4 (mod L). Dead.
+- Rod behind Y' / relays for Z or Y' through extra solids: every variant needs either a row
+  triangle or a pistonless relay body.
