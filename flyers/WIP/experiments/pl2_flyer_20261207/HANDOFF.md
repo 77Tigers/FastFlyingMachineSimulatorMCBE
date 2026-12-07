@@ -17,6 +17,14 @@ Goal and stopping condition: see CHECKLIST.md. Deadline file `.claude/deadline`;
   action carries <= 2, core full, inchworm 1 free slot), not pulses (shuttles amplify, glazed
   relays fan out). Next: an engine with spare transport (a pusher whose front is refilled
   sideways, so it pushes twice per period), or core + train with -X shuttles powering Z, Y, V.
+- Added 22:36-22:51 (read those sections): Lean counting core of the L <= 6 monotone theorem
+  (`formal/Formal/PL2/MonoL6Count.lean`); u-sum lemma (any model) kills train + double shuttle;
+  general causal-cycle frame (dx, dt) per step; ledger: with one-fire-per-piston designs,
+  observers + shuttles are always exactly ONE pulse short, a relay firing >= 3 pistons in one
+  tick closes it; rear lemma: a firing rear piston needs a source that visits the rear layer by
+  a -X move (shuttle_back) or a second puller. sim.rs facts re-read: slime, honey, smooth stone
+  and glazed are relay solids; a Rod hard-powers the solid it faces AND powers every adjacent
+  piston (not through the piston's front), permanently.
 ## Working files
 - `engine.py`: 5-piston, 9-block pack engine; with 4 injected pulses it reproduces itself +1 per
   period (20/20 seeds x phases). Open: supply the pulses from inside.
