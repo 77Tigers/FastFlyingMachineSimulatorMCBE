@@ -613,3 +613,24 @@ body). So monotone PL2 flyers need L >= 7, where trains, rods and slack timing c
   per-cycle balance 5 v2 + 8 v3 = 8 e2 + 5 e1, pure cycles when e1 = v2 = 0, nonempty cycles,
   e2 = a + b, b <= a and fires <= a + 3b, derive False. Scope: arithmetic only; the hypotheses
   are the paper facts of the monotone model at L = 6 (not derived from Sim.lean).
+
+## 22:48 general (non-monotone) frame: causal cycles and pulse travel (paper, for 02:35)
+Holds in sim.rs semantics for ANY PL2 machine, no monotone assumption.
+- Every fire has a cause at the same tick: an observer pulse (moved 2 ticks before), a rod that
+  arrived 2 ticks before, or the piston's own arrival next to a rod 2 ticks before. Pulses do
+  not wait (angry is cleared), so following causes backwards from any fire gives, mod the
+  period, a causal CYCLE of events. A cycle spanning k periods has sum dt = k L, sum dx = k.
+- Step table (piston fires at (x, f); the moved block's next caused fire at (x', f')):
+  * +X push, block x+1 -> x+2 or x+2 -> x+3: dt 2, dx +2 / +3 (plus the target offset e).
+  * -X sticky pull, block x-2 -> x-1 (glue: x-3 -> x-2): dt 4, dx -1 (-2).
+  * -X push (shuttle out), x-1 -> x-2: dt 2, dx -2.  +X sticky pull: dt 4, dx +1.
+  * sideways push / pull: dt 2 / 4, dx 0 (glue neighbours +-1).
+  * observer -> piston: same tick, dx = e in {-1, 0, +1} (+-X facing; relay adds one more).
+  * rod release: a piston held by a rod retracts 1 tick after the rod moves (odd lag; a held
+    sticky pulls at m+1, its pulled observer pulses at m+3). Rods are the only delay element.
+- So pulses must travel at exactly 1 cell per L ticks on average, while a push step alone runs
+  at ~1 cell/tick forward. Every cycle needs pulls / -X shuttles / sideways steps to slow and
+  reverse it: e.g. L = 8: push (+2, 2) + pull (-1, 4) + sideways (0, 2) = (+1, 8).
+- Next session: enumerate (by hand) the short cycles with sum (dx, dt) = (1, L) for L = 7..10
+  and check which ones also close the transport ledger; rod releases (odd lags) are the one
+  ingredient the monotone theory never used for timing.
