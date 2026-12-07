@@ -13,14 +13,17 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - [x] 1.3 Read prior PL2 notes (RESEARCH_LOG, formal PL2/Needs.lean, lowpl/lane search writeups).
 
 ## 2. PL2 theory (paper first, Lean when cheap)
-- [ ] 2.1 PL2 move law: push = line of <= 2 blocks or glued structure <= 2; pull = 1 block + glue.
+- [x] 2.1 PL2 move law: push = line of <= 2 blocks or glued structure <= 2; pull = 1 block + glue.
 - [ ] 2.2 Port 1.20 (one emitter) to PL2 without glue; find the glue loophole precisely.
-- [ ] 2.3 Leapfrog at PL2: what pushes can move an emitter, fired by whom.
+- [x] 2.3 Leapfrog at PL2: what pushes can move an emitter, fired by whom (HANDOFF: event reachability).
 
 ## 3. Design by hand
-- [ ] 3.1 Split compact_slime's bodies into <= 2-block bodies; list candidate layouts.
+- [x] 3.1 Split compact_slime's bodies into <= 2-block bodies; list candidate layouts.
 - [ ] 3.2 Real-sim check of each candidate (gadget builder + trace).
 - [ ] 3.3 Iterate.
+
+- [ ] 3.4 Pick a two-rear-event topology (two packs, or pack + pushed pack), balance it
+  (links = pistonless bodies), solve its Y-Z row embedding without triangles, real-sim it.
 
 ## 4. Verify
 - [ ] 4.1 20 seeds x 4 phases, long runs, min X advances.
@@ -41,3 +44,6 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 03:20 MILESTONE: `engine.py` in the real sim, pack self-firing P_r, injected Q_r, Q' at 4 and
   P', Q_Pi at 8: **20/20 seeds x phases, 3 periods, start shifted +1 per period.**
   Open: supply those 4 injected pulses (3 hits: Q_r, S''->Q', g'->P'+Q_Pi) from inside.
+- 06:30 cron check-in: not done; deadline extended to 08:31. 07:20 theory in HANDOFF.md
+  (level power, source placement, rear layer, event reachability, triangles). Gadget
+  `rs_arrive.py` 20/20. No self-powered PL2 machine yet.
