@@ -700,7 +700,7 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   first half of the 22:51 rear lemma, proved from `pistonPowered` in `Formal/Sim.lean` with no
   monotone assumption. Second half (that source must be pulled or only visit) is still paper.
 
-## 23:00 rear option 1 (-X visitor) checked against both cores (paper)
+## 22:57 rear option 1 (-X visitor) checked against both cores (paper)
 - Compact core {A, g2} + {g, Q}: the visitor X (beside A, row t next to A's row r) has its
   home at (a+1, t), which is next to g at (a+1, r) for every t next to r. X returns home when W
   retracts at w+2 = tau 0, the same tick A pushes g: if W's turn comes first, g collects X
