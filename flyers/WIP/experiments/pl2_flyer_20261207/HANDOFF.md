@@ -258,3 +258,14 @@ T; M pulls G at 10 dragging K ({G,K} hop, PL2 load 2); R2 faces G again -> K re-
 with no pulse. So a puller's pull tick = (its source's move) + 1, and re-arming after a hop is
 automatic. This removes K's pulse; what remains for K is a mover for {G,K} and a mover for R2
 at m-1.
+
+## 08:01 toolbox, verified (20/20 per-tick action sets identical)
+- `g_release.py`: glued release block (above).
+- `rod_shuttle.py`: rod R shuttled sideways by a pulsed sticky S at s (out) and s+2 (back).
+  A piston touching R's *out* cell fires at s+2 and retracts at s+4 (a pulse from a rod: R is
+  present in exactly one snapshot there); a piston touching R's *home* cell is released at s+1
+  and re-armed at s+4. One pulse into S thus gives: a release at s+1, an extension at s+2, a
+  second release at s+4 (the out-cell piston) and a re-arm at s+4.
+Timing rules used everywhere: pushers fire at (arrival of piston or source) + 2; held pistons
+retract at (source departure) + 1; observers pulse at move + 2; a moved block is movable again
+at its piston's retract + 2.

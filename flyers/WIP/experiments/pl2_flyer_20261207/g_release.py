@@ -57,7 +57,7 @@ def run(seed, ph, tmp):
         for p in added:
             f.remove(p)
     final = sorted((p, b.kind.name) for p, b in f.blocks() if b.kind != Kind.GLASS)
-    return tuple(acts), tuple(final)
+    return tuple(sorted(acts)), tuple(final)
 
 
 def main():
