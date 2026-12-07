@@ -48,6 +48,7 @@ import Formal.PL1.MoveGame
 import Formal.PL2.Needs
 import Formal.PL2.Rows
 import Formal.PL2.MonoL6Count
+import Formal.PL2.RearSource
 import Formal.Shift.Map
 import Formal.Shift.Sim
 import Formal.Verify

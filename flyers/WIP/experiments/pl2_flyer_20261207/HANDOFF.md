@@ -682,3 +682,10 @@ each moving one observer out and back, o' other observers, r relay blocks with f
 - Consequence for the 02:35 design: the rear pusher A takes its pulse from a -X shuttle's back
   pulse (u = u_W - 2L - 2), or the design pays a second puller. This is the concrete reason all
   earlier rears needed an injected or outside pulse.
+
+## 22:56 Lean: rear power source (real power stage, any model)
+- `formal/Formal/PL2/RearSource.lean`, `FF.rear_source_side` (builds; axioms propext,
+  Classical.choice, Quot.sound only): a powered `+X` piston with no block at smaller X has a
+  side neighbour (dx = 0) that is a solid relay, rod, redstone block or observer. This is the
+  first half of the 22:51 rear lemma, proved from `pistonPowered` in `Formal/Sim.lean` with no
+  monotone assumption. Second half (that source must be pulled or only visit) is still paper.
