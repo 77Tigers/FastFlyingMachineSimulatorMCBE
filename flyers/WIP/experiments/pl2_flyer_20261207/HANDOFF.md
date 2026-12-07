@@ -278,3 +278,13 @@ forward part must contain one more link than pistonless bodies.
 Remaining needs at m = 4 (rear at a): W pulse at 0 at (a+1,u) (or a release at 1);
 {K,G} hop in [6,10] ((a+2,c),(a+3,c) -> +1; pull G from (a+5,c), or push K... rod behind);
 W hop at 4/5 ((a+1,u) -> (a+2,u)). Spare pusher: P_Y at (a+3,s) from 4, fire in [6,10].
+
+## 08:06 one pulse, two pullers (paper, next to check)
+In `rear10eye.py`, G at (a+3,c) also touches (a+3,u). A sticky -X puller N there fires with K at
+2 (O_P -> G) and retracts at 4, pulling W from (a+1,u) to (a+2,u): exactly W's hop window, and W
+is movable at 4 (its pull was at 2). So W's hop needs no pulse either. N must hop +1 in [6,10]
+(same window as {K,G}).
+Left for m = 4: W's pulse at 0 (or a release at 1); hops of {K,G} and N in [6,10]; one extra
+link. Idea for N's hop: P_Y (at (a+3,s) from 4, fire window [6,10]) pushing [O_X, Y] at 6;
+O_X lands at (a+5,s) facing (a+5,u) and fires a puller N2 there at 8, which pulls N at 10. P_Y
+itself then needs a trigger at 6 (O's pulse at 6 is spent on Q).
