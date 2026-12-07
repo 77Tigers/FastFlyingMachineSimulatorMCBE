@@ -72,3 +72,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 22:56 rear lemma corrected: a sideways visitor in Q's arm cell can feed g2 as relay (third rear option).
 - 22:57 rear option 1 vs both cores: compact core races at tau 0 (g collects X); slime-free core needs puller chain for [X, W].
 - 22:58 race_q2.py: tau-2 race confirmed (8/20 ok, 12/20 Q fails).
+- 22:59 rear option 2 sketched: needs Q2 + pullers for S and O; rear neighbourhood is the binding constraint (local ledger next).

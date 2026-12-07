@@ -718,3 +718,16 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   8/20 runs Q extends and pulls A at 4; 12/20 runs Q's extension fails (A's arm still there)
   and never retries. So "a source moved by A's push fires a piston at A's arm start" is
   order-dependent, as the paper said; designs must avoid it.
+
+## 22:59 rear option 2 (sideways visitor in Q's arm cell) sketched (paper)
+- Q must advance before A fires, so {g, Q} is pulled by a second puller Q2 (a pusher behind g
+  would sit in the rear layer); g's row must differ from A's row (else g collects A).
+- The visitor O lives at column a+1 (home h next to the arm cell, shuttle S beyond h). O and S
+  are at column a+1 with nothing that can push them (column a is the rear layer), so each needs
+  its own pull (no glue: a slime there would touch g2's side or the arm cell). O cannot stay in
+  the arm cell: Q's extension would push O into g2 (O + g2 + A = 3, fails).
+- Cost: Q2 + two more pullers for S and O, all needing pulses: worse than option 1.
+- Summary of the rear: every option found costs at least one extra puller per rear source.
+  The rear is "transport-poor" (only pulls reach it), so the pulse economy of the rear, not of
+  the whole machine, is the binding constraint. Next session: count pulses and pulls for the
+  rear neighbourhood only (columns a .. a+3) as a local ledger.
