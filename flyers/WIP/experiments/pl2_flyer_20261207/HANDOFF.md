@@ -866,3 +866,10 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   cell again at s+2 (W retracts), so the A_i may never see it. Needs a timing table: options are
   a rod for the A_i plus an observer for the Q_i, or holding W longer (W held by a rod too).
 - Check `rod_shuttle.py` for the exact hold/release ticks before building.
+- (23:19) Rod timing from `rod_shuttle.py` (verified gadget): a rod visiting a cell for 2 ticks (out at
+  s, back at s+2) gives a neighbour one clean fire: extend s+2, retract s+4. A piston held by a
+  rod retracts at departure + 1 and re-arms at arrival + 2. In the four-core plan the rod's
+  "home" for the Q_i is its transport cell, where it stays from W's pull until the next shuttle,
+  so the Q_i release is locked to the shuttle tick and the A_i are still moving when the rod
+  leaves the back cell. Conclusion: rod for the A_i (fan-out 4), but the Q_i need another
+  source (an observer riding in a slot, or an R2 relay hub on the Q column fed by one).
