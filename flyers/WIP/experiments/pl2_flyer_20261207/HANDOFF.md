@@ -878,3 +878,11 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   so the Q_i release is locked to the shuttle tick and the A_i are still moving when the rod
   leaves the back cell. Conclusion: rod for the A_i (fan-out 4), but the Q_i need another
   source (an observer riding in a slot, or an R2 relay hub on the Q column fed by one).
+
+## 23:21 rod visitor fan-out 4 verified (`rod_fan4.py`, 20/20 identical)
+- W (-X sticky) pushes a rod back one cell at 0; the four +X probes around the back cell all
+  extend at 2 and retract at 4 (W pulls the rod home at 2). One injected pulse, four clean
+  fires, no relay, no observer. Confirms the A-side half of the four-core lead.
+- Script cosmetics (also in shuttle_back.py / race_q2.py): tick-0 action coordinates print
+  with the pre-save offset, and the tick-0 injector is not removed (it is unpowered after the
+  tick and touches nothing here).
