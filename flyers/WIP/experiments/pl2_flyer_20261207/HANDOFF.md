@@ -548,7 +548,7 @@ home at 2; X fires the piston beside its back cell at 2 and the one beside its h
 4. Lean: the u-calculus lemma for inchworm networks is abstract and short; the useful Lean target
    is the general monotone conjecture, which needs the rod/relay cases worked out on paper first.
 
-## 22:45 theorem (paper): no monotone PL2 flyer has period L = 6
+## 22:33 theorem (paper): no monotone PL2 flyer has period L <= 6
 Monotone = every block moves +X exactly once per period.
 1. L = 6 is rigid: a piston moved at T must be state 0 again by T+5, so a pusher fires at T+2
    and pushes then; a puller fires at T+2 and pulls at T+4.
@@ -568,5 +568,8 @@ Monotone = every block moves +X exactly once per period.
    b >= a + (13 e1 + 3 v2)/8. With b <= a: e1 = v2 = 0, so no cycle ever switches between pushing
    and pulling (a line or single push moves a pusher, an in-row pull moves a puller), and a
    push-only or pull-only cycle violates the balance. **Contradiction.**
-Ingredients to double-check before Lean: the balance law (09:00 mover-cycle law), the body-type
-list, and the relay face count.
+L < 6 is impossible for any piston that acts (fire >= T+2, retraction finished >= fire+3, state 0
+again by T+L-1). Re-checked at 22:40: the mover-cycle law (sum off = #ascents: x_i at T_{i+1} is
+c_i + [T_{i+1} > T_i], the c terms telescope), ascents = (2p + q)/3 at L = 6, and the body list
+(observer cargo [Q, O] and [Q, S] need an inchworm, which races at L = 6; {g, glazed} is not a
+body). So monotone PL2 flyers need L >= 7, where trains, rods and slack timing come back.
