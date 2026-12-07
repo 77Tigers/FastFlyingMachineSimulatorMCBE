@@ -573,3 +573,17 @@ again by T+L-1). Re-checked at 22:40: the mover-cycle law (sum off = #ascents: x
 c_i + [T_{i+1} > T_i], the c terms telescope), ascents = (2p + q)/3 at L = 6, and the body list
 (observer cargo [Q, O] and [Q, S] need an inchworm, which races at L = 6; {g, glazed} is not a
 body). So monotone PL2 flyers need L >= 7, where trains, rods and slack timing come back.
+
+## 22:50 transport ledger with shuttles; the 5-block "train + shuttle" (paper)
+- Ledger when every body still nets +1 per period: #shuttle pistons + #pistonless bodies <=
+  #2-piston bodies (= #trains). A shuttle piston moves no body forward, so each shuttle needs a
+  train, just like a pistonless source body.
+- Cheapest pairing: the train's V pushes the -X shuttle pair [X, W] (observer X, sticky W facing
+  -X) instead of a pistonless line. One row, 5 blocks: Z, Y, V, X, W. Period (L >= 8):
+  V fires v (X, W +1; X pulses v+2), W fires w >= v+3 (X back; pulse w+2), W retracts w+2
+  (X home; pulse w+4), Z fires z in [w+3, v+L-2] (Y, V +1), Y fires >= z+3 and pulls Z.
+  All five blocks advance +1. Needs 4 fires (v, w, z, y), X gives 3 pulses: one short, and W can
+  never be fired by X (w would have to be v+2, which races V's arm). Two copies keep the 3:4
+  ratio. A glazed relay for fan-out would close the count but every action here is full.
+- So: pulses per piston ~ 3/4 in the best non-monotone unit found so far; a working design needs
+  one more pulse per unit (a relay slot, or a second shuttled observer riding for free).

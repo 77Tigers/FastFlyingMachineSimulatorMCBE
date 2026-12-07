@@ -62,3 +62,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 22:28 notes: monotone fan-out geometry (u >= u_pusher - 2), L=6 family size, slime inchworm (3 moves, no slot).
 - 22:31 directions written (riders on the PL1 skeleton, core+train+shuttles, L=6 family, Lean).
 - 22:33 theorem on paper: no monotone PL2 flyer with period <= 6 (rigid timing, no trains, observer/relay counting vs mover-cycle balance).
+- 22:50 train + shuttle pair (Z,Y,V,X,W, one row): all advance, 3 pulses vs 4 fires; W unfeedable by X.
