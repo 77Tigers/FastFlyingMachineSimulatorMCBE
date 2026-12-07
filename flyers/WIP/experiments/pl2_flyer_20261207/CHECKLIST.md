@@ -14,7 +14,7 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 
 ## 2. PL2 theory (paper first, Lean when cheap)
 - [x] 2.1 PL2 move law: push = line of <= 2 blocks or glued structure <= 2; pull = 1 block + glue.
-- [ ] 2.2 Port 1.20 (one emitter) to PL2 without glue; find the glue loophole precisely.
+- [~] 2.2 (paper done 23:31, Lean port open) Port 1.20 (one emitter) to PL2 without glue; find the glue loophole precisely.
 - [x] 2.3 Leapfrog at PL2: what pushes can move an emitter, fired by whom (HANDOFF: event reachability).
 
 ## 3. Design by hand
@@ -92,3 +92,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 23:25 session block (21:35-00:00) summary: theory (monotone L<=6 thm + Lean core, u-sum, ledger, rear lemma + Lean), gadgets race_q2/rod_fan4, artifacts rear_visitor(_compact,_y)/rod_rear (A, Q self-fired, no teleports in _y and rod_rear). Next: 02:35 directions in HANDOFF.
 - 23:28 rod_rear4.py 20/20 x 8: 4 cores share one rod rear; 7 injected for 4 cores (1.75/core).
 - 23:30 slot observers/rods in rod_rear4 cannot reach W, P_W, Y or Q race-free (one column off).
+- 23:31 2.2 one-emitter glue-free PL2 impossibility ported on paper; glue loophole stated.

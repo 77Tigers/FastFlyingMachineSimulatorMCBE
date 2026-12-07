@@ -940,3 +940,18 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   rod would ride with Q_j (permanent power). One column off in every case.
 - A second rod for the Q's cannot work either: Q sits in column c+2 all period, so a rod that
   touches it only briefly must move +2 and -1 per period (a shuttle again).
+
+## 23:31 checklist 2.2: one emitter at PL2 without glue (paper port of PL1 THEORY 1.20)
+- PL1 proof (`formal/Formal/PL1/OneEmitter.lean`): (1) a powered piston S facing d is
+  powered from S+e (e != d): R = S+e, or a solid at S+e with R = S+e+f. (2) R is never pushed.
+  (3) Bounds EBnd B M (all blocks <= M, R <= B, frozen -X pistons <= B+1) are kept when
+  B + 4 <= M, so the run advances by a bounded amount.
+- At PL2 without slime/honey a push moves the line S+d, S+2d. Step 2 still holds: R = S+2d
+  would need S+e = S+2d (impossible) or e + f = 2d with e != d (impossible). Pulls without glue
+  move one block. Step 3: a powered +X pusher has x <= B+2 and its second block lands at
+  <= B+5, so take B + 5 <= M; a -X piston extends only at x <= B+1 and its pull lands at <= B.
+  So: **a glue-free PL2 machine with one emitter cannot fly** (paper; Lean port should only need
+  the PL2 move-set lemma for glue-free pushes, cf. `Formal/PL2/Rows.lean`).
+- The glue loophole, precisely: with slime, a pushed slime next to R collects it, so R can be
+  pushed by a piston R powers (R glued beside the pushed line). That is exactly how the
+  compact core / PL3 bank flyers carry their observers, and why PL2 designs fight over slots.
