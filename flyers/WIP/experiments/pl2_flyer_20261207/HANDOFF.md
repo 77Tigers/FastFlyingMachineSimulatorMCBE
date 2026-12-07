@@ -917,3 +917,15 @@ each moving one observer out and back, o' other observers, r relay blocks with f
 - Q's hub cell (2, t) is W's arm cell / the rod's next cell, so the four Q's of a four-core
   version cannot share a relay there. Next: Q sources (observer in a slot? diagonal relay cells
   with two cores in perpendicular rows).
+
+## 23:28 four cores share one rod rear (`rod_rear4.py`, 20/20 x 8, L = 9)
+- 13 blocks: four slime-free cores [A_i, Q_i] in the rows around t = (5,5); row t holds the
+  rod, W, P_W; core 1's slot holds Y, which pushes {g_P, P_W}. The rod, pulled once per period
+  by W, fires all four A_i by arrival. Fully physical.
+- Fires per period 11 (4 A, 4 Q, Y, W, P_W); 4 internal (the A_i), 7 injected (Q_1..Q_4 at 5,
+  Y at 5, W at 8, P_W at 1). Injected pulses per core: 1.75 (rod_rear.py: 4).
+- Free capacity: the slots of cores 2-4 (3 blocks). The four Q_i fire together at 5; pairs in
+  perpendicular rows share a diagonal relay cell ((2,(4,4)) for Q_1, Q_3; (2,(6,6)) for Q_2,
+  Q_4), but those cells are outside every core row, so slots cannot carry relays there. A slot
+  block sits at its Q's back (+X face): a slot relay powers its own Q.
+- Next: find one source event at tau 3 (Q fire 5) reaching the four Q_i, using the 3 free slots.
