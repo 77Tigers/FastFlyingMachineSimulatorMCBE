@@ -736,3 +736,8 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   The rear is "transport-poor" (only pulls reach it), so the pulse economy of the rear, not of
   the whole machine, is the binding constraint. Next session: count pulses and pulls for the
   rear neighbourhood only (columns a .. a+3) as a local ledger.
+
+## 23:02 Lean: rear source for any facing
+- `FF.rear_source_any` (same file): a powered rear piston facing d takes power through a face
+  e with e != d and e != -X. So a sideways or -X piston in the rear layer may be powered from
+  column a+1 (its +X face), unlike a +X piston (`rear_source_side`, dx = 0).
