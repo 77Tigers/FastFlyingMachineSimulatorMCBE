@@ -820,3 +820,15 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   into (3, t) at 2) and holds it until the rod leaves (its departure then times X's pull), but
   the rod needs its own +1: no spare capacity. Y and W both fire at 4 but sit in adjacent cells
   (no common relay cell).
+
+## 23:15 directions for 02:35 (supersede the 22:31 list)
+1. Start from `rear_visitor_y.py` (7 blocks, fully physical, A and Q self-fired, 4 injected
+   pulses: W at 10 and 4, P_W at 0, Y at 4; L = 12). Goal: remove injections one at a time.
+   Targets in u = L*col - tau: W 2L+2 and 3L-4, P_W 4L (or any source hard-powering g_P at 0),
+   Y 3L-4. Capacity is exactly full, so each new source must come with a pusher (+1 spare).
+2. Use relays for fan-out (22:49 ledger: the slime-free core needs sum (m_j - 2) >= 1): g_P is
+   already a relay next to P_W; look for pistons that can share its tick.
+3. Rods as holds (the only delay element): a rod in X's place fires A and Q on arrival and
+   holds them; departures then set retraction times. Paper first.
+4. Lean: rear lemma second half (the side source must be pulled with the rear group or visit
+   by a -X move), using `Formal/PL2/Needs.lean` and `RearSource.lean`.
