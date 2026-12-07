@@ -1,0 +1,43 @@
+# PL2 flyer checklist (2026-12-07, started 02:30)
+
+Goal (user): build a push limit 2 flyer. Flyer = flies under every update order, rear block
+advances forever, nothing left behind. Stopping condition (proposed to the user):
+- done: a PL2 machine passing the real-sim check (20 seeds x phases, many periods, min X -> inf),
+  then an every-order Lean proof attempt; or a Lean proof that no PL2 flyer exists.
+- milestones only (keep going): one fixed order, injected pulses, PL3 reductions.
+Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
+
+## 1. Understand PL3 `compact_slime`
+- [x] 1.1 Trace `flyers/bank/pl3/compact_slime.flyer`: every action, which body moves, load, who fires.
+- [x] 1.2 Which move needs 3 blocks at PL3; what exactly fails at PL2.
+- [x] 1.3 Read prior PL2 notes (RESEARCH_LOG, formal PL2/Needs.lean, lowpl/lane search writeups).
+
+## 2. PL2 theory (paper first, Lean when cheap)
+- [ ] 2.1 PL2 move law: push = line of <= 2 blocks or glued structure <= 2; pull = 1 block + glue.
+- [ ] 2.2 Port 1.20 (one emitter) to PL2 without glue; find the glue loophole precisely.
+- [ ] 2.3 Leapfrog at PL2: what pushes can move an emitter, fired by whom.
+
+## 3. Design by hand
+- [ ] 3.1 Split compact_slime's bodies into <= 2-block bodies; list candidate layouts.
+- [ ] 3.2 Real-sim check of each candidate (gadget builder + trace).
+- [ ] 3.3 Iterate.
+
+## 4. Verify
+- [ ] 4.1 20 seeds x 4 phases, long runs, min X advances.
+- [ ] 4.2 Lean every-order (Formal/Verify.lean flies_of_check, as PL3.lean).
+
+## Log
+- 2026-12-07 02:33 checklist written; deadline 06:30; cron reminder 06:30.
+- 03:27 1.1-1.3 done (trace, prior notes). Theory so far (paper, NOTES.md):
+  - X-only PL2, each body moved once per period: #pistons = #bodies. 2-piston bodies are only
+    links [Q, P'] (Q pulls the link's pusher). A pulled observer body ("pack" {g, O} or {O})
+    has no piston, so every pack needs a link.
+  - Drift: in row units / slime units the observers sit >= 2 cells ahead of the rear pusher, so
+    a cycle of "rear pusher powered by another unit's observer" moves forward each step:
+    impossible. The rear pusher needs a pack at its own level.
+  - Smallest engine found with a pack at the rear pusher's level: 5 pistons, 9 blocks
+    (`engine.py`): {P_r} <- Q_r, [Q_r, P'] <- P_r, {S'', Q'} <- P', {g', Q_Pi} <- Q', pack
+    {g_Pi, O} <- Q_Pi. The pack fires P_r itself. L = 12 (q = 4).
+- 03:20 MILESTONE: `engine.py` in the real sim, pack self-firing P_r, injected Q_r, Q' at 4 and
+  P', Q_Pi at 8: **20/20 seeds x phases, 3 periods, start shifted +1 per period.**
+  Open: supply those 4 injected pulses (3 hits: Q_r, S''->Q', g'->P'+Q_Pi) from inside.
