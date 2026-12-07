@@ -712,3 +712,9 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   the slot x (an observer or rod there fires Q at tau 2, racing A's arm).
 - Every direct trigger from A's push lands at tau 2, exactly when A's arm starts retracting;
   anything that needs A's arm cell must be fired by a source moved at another time.
+
+## 22:58 tau-2 race verified in the real sim (`race_q2.py`)
+- [A, Q, O] in one row, O facing Q's back, A pulsed at 0: A pushes [Q, O], O fires Q at 2.
+  8/20 runs Q extends and pulls A at 4; 12/20 runs Q's extension fails (A's arm still there)
+  and never retries. So "a source moved by A's push fires a piston at A's arm start" is
+  order-dependent, as the paper said; designs must avoid it.

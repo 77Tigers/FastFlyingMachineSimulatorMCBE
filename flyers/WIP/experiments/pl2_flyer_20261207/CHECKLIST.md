@@ -71,3 +71,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 22:56 Lean RearSource.lean: powered rear +X piston has a power source beside it in the rear layer (real semantics).
 - 22:56 rear lemma corrected: a sideways visitor in Q's arm cell can feed g2 as relay (third rear option).
 - 22:57 rear option 1 vs both cores: compact core races at tau 0 (g collects X); slime-free core needs puller chain for [X, W].
+- 22:58 race_q2.py: tau-2 race confirmed (8/20 ok, 12/20 Q fails).
