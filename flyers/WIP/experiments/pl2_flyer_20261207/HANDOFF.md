@@ -41,6 +41,11 @@ Goal and stopping condition: see CHECKLIST.md. Deadline file `.claude/deadline`;
 - `osc.py`: stationary PL2 self-firing shuttle (period 4): R pushes {g, W} out and pulls it back,
   W's home pulse hits T beside R. 20/20 identical traces. Shows the glued pack can re-fire its own
   pusher at PL2 (impossible at PL1).
+- Other gadgets (all 20/20 unless noted): `core7.py`, `core7line.py` (compact core, outside
+  sources), `rear7*.py`, `rear8rod.py`, `rear10*.py` (monotone rears), `g_release.py`,
+  `rod_shuttle.py`, `relay_net.py`, `shuttle_back.py` (toolbox), `race_q2.py` (tau-2 race:
+  8/20 vs 12/20, the negative control), `rear_visitor.py`, `rear_visitor_compact.py`,
+  `rear_visitor_y.py` (non-monotone visitor rears; the last one has no teleports).
 
 ## Sim facts used (formal/Formal/Sim.lean)
 - A powered observer powers the piston it faces directly (any piston not facing it), and
