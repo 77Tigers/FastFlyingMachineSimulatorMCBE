@@ -205,3 +205,15 @@ P_Y in [m+2, 2m+2], K hop in [m+2, 2m+2], W hop in {m, m+1}.
   pushes M's carrier... Each step moves the problem one cell forward; the front-most pieces
   must be moved by pushes only (front layer), so the chain must end in a body pushed by a
   piston that something behind fires. Not closed.
+
+## 07:52 glued release block G (paper, promising piece)
+Put a slime G glued to K's side, body {G, K} (0 in the ledger), e.g. G at (a+2,(4,1)) next to
+K at (a+2,c). A forward rod R2 faces G (e.g. from (a+2,(5,1)), facing -Y). Then K is held while
+R2 faces G and retracts (pulls the rear rod) 1 tick after R2 leaves: R2 must move at m-1.
+{G, K} hops later (K movable from m+2); R2's +1 move puts it facing G's new cell, so K re-arms
+on arrival (+2) and is held until R2 moves again at m-1+L. No pulse is needed for K at all.
+G (a solid) also powers every other piston touching it, so one R2 departure can release several
+pullers at once (same retract tick). Cost: R2's body (pistonless unless in a line with a piston)
+and its mover at m-1 (m >= 3 puts m-1 in P's window, but P's line is in row r).
+Open: carriers for {G,K} (pull K from (a+4,c)) and for R2. Same trick for W would need a source
+leaving at m-3.
