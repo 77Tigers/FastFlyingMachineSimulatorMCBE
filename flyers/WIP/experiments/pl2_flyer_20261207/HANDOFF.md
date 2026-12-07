@@ -144,3 +144,21 @@ Open: (1) pulses for K@6, N, M, P, P_Y, W@4 - only moved observers give pulses a
 slot is taken, so pulses must come from observer-carrying bodies that a link pays for;
 (2) N's carrier (P_Y's line is at a+4, N sits at a+3). A second rear copy B (shifted in x and t,
 rows rotated) whose O/P/P_Y lines reach A's pieces, and vice versa, is the next thing to tabulate.
+
+## 07:47 pulse economy (paper) - why the forward part is the hard part
+- `rear7rod.py` also passes 10 periods, 20/20.
+- Firing sources at PL2: (i) level sources (rod / redstone): a source body is -1; pistons next to
+  it fire at their own arrival + 2 but all retract at (source move + 1); (ii) moved observers: one
+  pulse per period, into one piston or one solid (relay to all pistons touching it). Observers sit
+  in eye lines [O, P'] (0) or pistonless bodies (-1).
+- A moving non-glue block never drags glue, so 1-block bodies ({Z}, {K}, {W}, {rod}) cannot take
+  a passenger unless the puller grabs a glue block instead.
+- Rod-square rear needs, per period: K pulse at 6 (or a level source leaving at 0 - only Q and P
+  move at 0, and a source in P's cell would power Q through its back), W pulse at 4, M at 0/1,
+  P at 3/4, P_Y at 3..5. The rear's own observer O is spent on Q. The rear rod reaches only
+  x <= a+2, while the forward pullers sit at a+3, a+4.
+- So the forward part needs its own pulse sources: at least one more observer line or level source,
+  and each extra pistonless body needs another link. Next session: enumerate forward gadgets on
+  the pinned rear (small fixed layout: rows r, c, u, s plus their outer neighbours, x in a+2..a+6,
+  pieces from {slime, observer, rod, piston}) - a gap-fill check, not a blind search - with the
+  constraint table above; or prove the pulse ledger cannot close.
