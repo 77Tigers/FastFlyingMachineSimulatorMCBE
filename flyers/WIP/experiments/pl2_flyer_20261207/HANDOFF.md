@@ -587,3 +587,23 @@ body). So monotone PL2 flyers need L >= 7, where trains, rods and slack timing c
   ratio. A glazed relay for fan-out would close the count but every action here is full.
 - So: pulses per piston ~ 3/4 in the best non-monotone unit found so far; a working design needs
   one more pulse per unit (a relay slot, or a second shuttled observer riding for free).
+
+## 22:42 u-sum check kills the double-shuttle unit; PL1 riders look poor (paper)
+- u-sum lemma (any model, any network): a pulse fires a piston only in the same cell at the
+  same tick, so matching each fire f to its pulse p gives u_f = u_p + L e_p (e_p = +-1 if the
+  observer faces +-X, else 0). Summing: sum_f u_f = sum_p u_p + L sum e_p, with pulses counted
+  with fan-out multiplicity. Copies of one unit at other (dx, dt) only reshuffle the matching,
+  so the sum condition holds per unit type in any network of copies.
+- Train + double shuttle (W fires twice: v=0, w, w', z, y; 5 fires, X gives 5 pulses: balanced
+  count). Fires u: 2L, 5L-w, 5L-w', -z, 2L-y. Pulses u: 4L-2, 3L-w-2, 4L-w-4, 3L-w'-2, 4L-w'-4.
+  Difference = -4L + 14 + w + w' - z - y <= -4L + 2 (z >= w'+3, y >= z+3). X facing -X would
+  give sum e = -5 but in-row it only faces V's front (never powered), so X faces +-Y/+-Z,
+  sum e = 0: impossible in every network of copies. The pulses sit ~4 cells too far forward:
+  the rear piston Z needs a pulse in column 0 and nothing moves there but Z.
+- PL1 skeleton + PL2 riders (direction 1): of the 13 PQOUD actions only the 7 pushes can carry
+  a rider (a sticky pull drags only its target without slime). A rider must also return each
+  period along the same pushes; the push directions (+X, +Y, +X, +Y, +X, -X, -Y) hit different
+  cells, so one rider rides at most ~2 actions: ~2 pulses against 17 needed. Dropped.
+- Proposal for the user (a search, so not run): a power-aware PL2 move game (movegame rules at
+  PL2 plus "a piston may act only when an observer moved onto a cell facing it in the previous
+  step"). A "no cycle" answer in a box would be a necessary-condition result, like PL1's.

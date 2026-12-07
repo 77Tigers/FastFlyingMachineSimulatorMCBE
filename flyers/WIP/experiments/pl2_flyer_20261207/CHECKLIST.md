@@ -63,3 +63,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 22:31 directions written (riders on the PL1 skeleton, core+train+shuttles, L=6 family, Lean).
 - 22:33 theorem on paper: no monotone PL2 flyer with period <= 6 (rigid timing, no trains, observer/relay counting vs mover-cycle balance).
 - 22:36 train + shuttle pair (Z,Y,V,X,W, one row): all advance, 3 pulses vs 4 fires; W unfeedable by X.
+- 22:42 u-sum lemma: train + double shuttle impossible in any network; PL1 riders ~2/17 pulses; power-aware PL2 move game proposed (not run).
