@@ -777,7 +777,7 @@ each moving one observer out and back, o' other observers, r relay blocks with f
 - This is rear option 2's relay idea done from the rear layer: the visitor feeds the rear
   group's slime instead of the piston. Both cores now have a working non-monotone rear.
 
-## 23:12 what the visitor rears still owe, and why (paper)
+## 23:11 what the visitor rears still owe, and why (paper)
 - Both visitor rears need, per period: W's shuttle fire (u = 2L + 2), W's pull fire (3L - 4),
   P_W's fire (4L) and P_W's +1. The only spare pulse (X's home pulse, u = L - 2) is at the
   wrong column. Core bodies are full, so nothing in the core can help.
