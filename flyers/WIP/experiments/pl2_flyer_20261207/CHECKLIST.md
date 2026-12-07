@@ -67,3 +67,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 22:45 Lean MonoL6Count.lean: counting core of the L<=6 monotone theorem checked (arithmetic only).
 - 22:48 general causal-cycle frame (non-monotone): step table (dx, dt), cycles need sum = (k, kL); rods = only delay/odd lag.
 - 22:49 ledger: observers+shuttles always 1 pulse short; a relay firing >= 3 pistons at once closes the count (9-block target).
+- 22:51 rear lemma: a firing rear piston needs a source that visits the rear layer by a -X move (shuttle_back) or a second puller; ledger example corrected to n = 8.

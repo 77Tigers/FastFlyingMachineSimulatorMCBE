@@ -650,8 +650,27 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   arm; gluing them needs a slime: 3 blocks).
 - So a self-powered design needs **one relay that fires >= 3 pistons in the same tick** (or a
   rod out-cell, which fires up to 4 neighbours at s + 2 and costs no observer), together with
-  shuttles. Counts close at e.g. s = 1, o' = 0, r = 1, m = 3: k = 3 pushers, n = 9 blocks
-  (A, g2, Q, P2, P3, S, O, relay, + one more pushed block), 5 fires, 3 + 2 = 5 pulses.
+  shuttles. Counts close at e.g. s = 1, o' = 0, r = 1, m = 3: k = 3 pushers, n = 8 blocks
+  (A, g2, Q, P2, P3, S, O, relay), 5 fires, 3 + 2 = 5 pulses. (The slime-free core [A, Q]
+  where A pushes [Q, x] and Q pulls A alone gives the same ledger with n = 7.)
   Three simultaneous fires = three pushers in parallel rows, or two pushers and the shuttle.
 - Monotone theorem does not apply (sideways moves), so this is the design target for 02:35:
   pin the 9-block layout by hand, then check it in the sim.
+
+## 22:51 rear lemma (paper, general PL2, no monotone assumption)
+- The rear layer (min x) advances only by pulls of sticky -X pistons two cells ahead
+  (`Formal/PL2/Needs.lean`). A piston R firing in the rear layer needs its power from a side
+  neighbour in the SAME layer (its front cell never powers it, behind is empty): an observer,
+  a relay solid or a rod there.
+- That source is itself a rear-layer block, so it must leave by a pull too. Glued to R's slime
+  it makes 3 blocks (PL2 fails); a glazed relay cannot be pulled; a second puller costs a
+  piston that needs its own pulse at column a + 2. The remaining way: the source **visits** the
+  rear layer, arriving by a -X move and leaving by the sticky retraction that brought it back
+  (`shuttle_back.py`: W at a + 2 pushes X from a + 1 to a, X pulses there, W pulls it home).
+- A rear layer with no firing piston needs its puller Q to be transported: a -X piston can be
+  pushed in-line only by a +X piston directly behind it, which is then what Q pulls (inchworm
+  [P, Q]: P is a firing rear piston again), so Q must be glued ({g, Q} pushed) or pulled by a
+  second puller.
+- Consequence for the 02:35 design: the rear pusher A takes its pulse from a -X shuttle's back
+  pulse (u = u_W - 2L - 2), or the design pays a second puller. This is the concrete reason all
+  earlier rears needed an injected or outside pulse.
