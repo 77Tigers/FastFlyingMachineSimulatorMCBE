@@ -669,7 +669,7 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   Three simultaneous fires = three pushers in parallel rows, or two pushers and the shuttle.
 - Monotone theorem does not apply (sideways moves), so this is the design target for 02:35:
   pin the 8-block layout by hand, then check it in the sim.
-- Correction (23:03): Q cannot be pushed in-line (the cell behind Q is its arm cell / g2), so
+- Correction (23:02): Q cannot be pushed in-line (the cell behind Q is its arm cell / g2), so
   with the rear {A, g2} Q must be glued: the compact core {A, g2} + {g, Q} (A pushes {g, Q}).
   Redoing the ledger with that core: n = k + 3 + 2s + o' + r, capacity 2k + 2, so
   k = 1 + 2s + o' + r, fires 3s + o' + r + 2: TWO short without relays, sum (m_j - 2) >= 2
