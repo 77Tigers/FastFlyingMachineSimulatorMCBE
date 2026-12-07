@@ -399,7 +399,12 @@ it closes geometrically, but g4 (row next to r) always sits beside O or p2 when 
 Takeaway: observers only live in eye lines [O, p] (before pushers) inside cycles; pullers need
 glue; a closed design needs cycles with several eye lines and slime fan-out.
 
-## 21:35 structure theorems for any PL2 flyer (paper; candidates for Lean)
+## 21:35 structure theorems for the MONOTONE model only (paper)
+**Scope (corrected 22:00 after the user's objection): these hold only in the self-imposed model
+"every block moves only in +X, exactly once per period" (the 03:27 restriction). They are FALSE
+for PL2 flyers in general: blocks may move sideways or backwards and several times per period,
+pistons may fire several times per period, and blocks may enter a front cell sideways (Java PL1
+flyers work that way; our own rod_shuttle gadget already breaks claim 1).**
 Setting: every block moves +1 once per period; a "body" = the set moved together. Facts from
 sim.rs (re-read): a retracting arm is removed at retraction start; angry is cleared for every
 unpowered non-moving piston each tick, so a pulsed piston whose extension fails never retries.
@@ -433,3 +438,45 @@ Consequence: a PL2 flyer is either train-based (rods; each rod body needs Z, Y, 
 sources) or an all-observer machine with >= 3 observer lines plus relay lines, and the extra
 -2 pushes must be paid by in-row pulls. Next: size the smallest L = 6 or L = 8 all-observer
 design with relay lines [S, P+], or turn 1-6 into an impossibility argument.
+
+## 22:08 slime-free inchworm networks (paper, new family; monotone but hazard-free)
+Unit: in-row inchworm Z (+X plain), Y (-X sticky), cargo c: Z pushes [Y, c] at phi (pulse), Y fires
+at phi+q (q >= 3: Z's arm is removed at phi+2, a pulsed Y that fails never retries), pulls Z at
+phi+q+2, Z re-fires at phi+L (L >= q+4). No slime anywhere, so no glue hazards at all.
+Cargo = observer O (pulse at phi+2, facing sideways into a relay, or +X into the Z of the machine
+ahead) or a non-sticky relay S (stone): S sits at Y's back, so a pulse into S fires Y and every
+other piston touching S (the Z of the machine directly ahead in the row, side pistons).
+Facts:
+- Fire-time closure: a pulse at t comes from an O moved at t-2 = its machine's Z fire time, so the
+  fire set is a whole parity class (L/2 times for even L, q even), one O-machine per phase.
+- Fan-out count: o observer machines, s relay machines, relay fan-out f: f - 3 >= o/s needed
+  ((f-3) s >= o), so relays must fire >= 4 pistons (own Y + front Z + 2 side pistons).
+- In-row stacking (relay or O of machine i touching the Z of machine i+1 ahead): the Z ahead must
+  leave before machine i pushes again: L >= 2q + 4 (q = 4, L = 12 is the first case).
+- Corner obstruction: rows are cells of the (y, z) grid; any finite set of rows has a row with at
+  most 2 side-neighbour rows (minimal y, then minimal z). One-phase-per-row layouts need 3 side
+  rows per row (phases rho +- q and rho - 2): impossible. Layouts with several machines per row
+  must give the corner rows their feeds in-row.
+- Extra firings are harmless only while the piston's front is blocked (Z while Y's arm is out,
+  Y while Z's arm is out); a Y fired before the push shoves Z backwards.
+Open: a finite layout with rich rows (several machines per row) for L = 12, q = 4.
+Gadget `relay_net.py` (20/20 identical): O-machine's observer pulses a stone relay sitting at an
+S-machine's Y back; that Y and the Z of the machine ahead in the row both fire at 4, pull at 6.
+
+## 22:15 comoving offset calculus; slime-free inchworm networks are IMPOSSIBLE (paper)
+For a periodic family of events (fire of a piston, pulse of an observer) at column c and time tau,
+set u = L c - tau. Two periodic events coincide iff they have equal u (u mod L fixes tau mod L).
+Inchworm with Z-fire u = z and Y delay q (4 <= q <= L-4, even here):
+  Y fire  z + 2L - q;  cargo observer pulse  z + 3L - 2;  cargo relay event  z + 3L - q;
+  Z of the machine ahead fired by our relay  z + 4L - q;  by our observer facing +X  z + 4L - 2.
+Lateral contact = equal u. Every causal edge raises z:
+  relay -> Z target: z' = z + 3L - q >= z + 2L + 4;  relay -> Y target: z' = z + L - q + q' >= z + 8;
+  O pulse -> relay feed: z_S = z_O - 2 + q_S >= z_O + 2;  O -> Z / Y direct, in-row fronts: larger.
+So the machine with the smallest z has no source for its Z: **no finite slime-free inchworm
+network exists** (any L, any q). This is the 03:27 "drift" in exact form: pushed cargo sits ahead
+of its pusher, so every pulse it gives lands further forward in u.
+Where backward edges can come from: (a) slime bodies (the core: Q ahead pulls A behind; PL3
+compact_slime closes this way with glued observers); (b) non-monotone moves: an observer
+shuttled sideways at the column of its shuttle S pulses at u_S - 2 (out) and u_S - 4 (back),
+i.e. backwards in u. Conjecture: the monotone PL2 model has no flyer at all (a potential
+argument over bodies); a PL2 flyer then needs sideways/backward moves, like Java PL1 machines.

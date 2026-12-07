@@ -54,3 +54,6 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 08:42 `core7.py` / `core7line.py` 20/20 x 6: compact core at PL2 with outside sources; only V's pulse + hop injected (one link short). Paper: core + inchworm train, phase ring.
 - 21:35 structure theorems on paper (HANDOFF): links are trains, rods never ride with pistons, observers cannot feed slime relays, >= L/2 observer lines, L=6 balance 5v2+8v3=8e2+5e1.
 - 21:37 paused at the user's request; timer for 02:35 (Dec 8).
+- 22:00 user: claim 1 is false in general (true only in the +X-once monotone model); relabelled. Leaving the monotone model: sideways shuttles give 2 pulses per firing. Deadline 00:00.
+- 22:08 slime-free inchworm networks (HANDOFF): closure, fan-out >= 4, in-row L >= 2q+4, corner obstruction.
+- 22:15 u = Lc - tau calculus: slime-free inchworm networks impossible (min-z machine has no source). relay_net.py 20/20. Backward pulses need slime pulls or sideways shuttles.
