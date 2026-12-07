@@ -251,3 +251,10 @@ Q/P push, W's release tick 5 = Z pull - but those bodies carry no source.
   (a+1,s) but faces Q. A pulse there needs an observer moved at m-6 = 0 (mod L), the tick of Z's
   push: no observer moves then unless the link becomes an eye link (m = 4 variant uses that
   for K). With L = m+6 the eye link's pulse lands at 2, which is W's fire tick iff m = 6.
+
+## 07:57 gadget: glued release block works (`g_release.py`, 20/20 identical)
+K held through slime G by rod R2: K extends at 0; R2 pushed away at 5 -> K retracts at 6 and pulls
+T; M pulls G at 10 dragging K ({G,K} hop, PL2 load 2); R2 faces G again -> K re-extends at 12
+with no pulse. So a puller's pull tick = (its source's move) + 1, and re-arming after a hop is
+automatic. This removes K's pulse; what remains for K is a mover for {G,K} and a mover for R2
+at m-1.
