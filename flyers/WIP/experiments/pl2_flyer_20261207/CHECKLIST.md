@@ -75,3 +75,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 22:59 rear option 2 sketched: needs Q2 + pullers for S and O; rear neighbourhood is the binding constraint (local ledger next).
 - 23:02 Lean rear_source_any: rear sideways pistons may be powered from the next layer.
 - 23:02 ledger corrected: compact core is TWO pulses short (Q must be glued); slime-free core [A, Q] is one short, n = 7 example.
+- 23:06 rear_visitor.py 20/20 x 8: core [A, Q] self-fired via -X visitor X; W x2, P_W, P_W hop still injected.

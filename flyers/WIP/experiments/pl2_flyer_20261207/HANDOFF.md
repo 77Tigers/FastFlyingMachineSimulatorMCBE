@@ -747,3 +747,18 @@ each moving one observer out and back, o' other observers, r relay blocks with f
 - `FF.rear_source_any` (same file): a powered rear piston facing d takes power through a face
   e with e != d and e != -X. So a sideways or -X piston in the rear layer may be powered from
   column a+1 (its +X face), unlike a +X piston (`rear_source_side`, dx = 0).
+
+## 23:06 MILESTONE (partial): self-fired slime-free core with a -X visitor rear (`rear_visitor.py`)
+- Real sim, 20/20 (5 seeds x 4 phases) x 8 periods, L = 12, 5 blocks: core [A, Q] in row r,
+  shuttle row t: observer X (faces -Y), W (-X sticky), P_W (-X sticky).
+  * W pushes X back beside A (tau 10); X's back pulse fires A at 0 (A pushes Q).
+  * P_W pulls W +1 (fires 0, pull 2); W fires again at 4 with a gap and pulls X +1 at 6;
+    X's transport pulse fires Q at 8; Q pulls A at 10.
+- BOTH core pistons are fired from inside, and the rear (A) is powered by a rear-layer
+  visitor, exactly as the rear lemma predicts. Still injected: W twice (tau 10, 4), P_W (0) and
+  P_W's hop (teleport). That is MORE outside help than core7line (1 pulse + 1 hop), so it is not
+  a better artifact; it is the first working rear of the non-monotone kind.
+- First try (L = 11) failed: W was pulsed on the tick P_W finished moving it (moving pistons
+  ignore power). Rule: a piston moved by a mover that finishes at f can fire at f + 1 earliest.
+- Spare pulse: X's home pulse (tau 2, column 1) hits A's arm head. Missing u values: W shuttle
+  2L + 2, W pull 3L - 4, P_W 4L; the only free pulse has u = L - 2.
