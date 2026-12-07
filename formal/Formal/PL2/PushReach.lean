@@ -54,4 +54,29 @@ theorem push_misses_side {c : Config} {s : St} {pos : Pos} {S : List Pos} (hG : 
   obtain ⟨hy, hz, hx⟩ := push_row hG hS _ h
   cases e <;> simp_all [Pos.add, Dir.dx, Dir.dy, Dir.dz]
 
+
+/-- Without glue, a push in any direction `d` moves only blocks on the ray `pos + k·d`, `k ≥ 1`. -/
+theorem push_ray {c : Config} {s : St} {pos : Pos} {d : Dir} {S : List Pos} (hG : NoGlue s)
+    (hS : discover c s (pos.add d) d (some pos) false = some S) :
+    ∀ r ∈ S, ∃ k : Int, 1 ≤ k ∧ r.x = pos.x + k * d.dx ∧ r.y = pos.y + k * d.dy ∧
+      r.z = pos.z + k * d.dz := by
+  refine discover_all (fun r => ∃ k : Int, 1 ≤ k ∧ r.x = pos.x + k * d.dx ∧
+      r.y = pos.y + k * d.dy ∧ r.z = pos.z + k * d.dz)
+    ⟨1, _root_.le_refl _, by simp [Pos.add], by simp [Pos.add], by simp [Pos.add]⟩ ?_ hS
+  intro p q ⟨k, hk, hx, hy, hz⟩ hq
+  rcases hq with ⟨-, rfl⟩ | ⟨b, e, nb, hb, hg, -⟩
+  · exact ⟨k + 1, by omega, by simp [Pos.add, hx]; ring, by simp [Pos.add, hy]; ring,
+      by simp [Pos.add, hz]; ring⟩
+  · rw [hG _ _ hb] at hg; cases hg
+
+/-- A pusher in any direction never pushes the block on one of its non-front sides (so never
+the rod or redstone block that powers it). -/
+theorem push_misses_side' {c : Config} {s : St} {pos : Pos} {d : Dir} {S : List Pos}
+    (hG : NoGlue s) (hS : discover c s (pos.add d) d (some pos) false = some S) {e : Dir}
+    (he : e ≠ d) : pos.add e ∉ S := by
+  intro h
+  obtain ⟨k, hk, hx, hy, hz⟩ := push_ray hG hS _ h
+  simp only [Pos.add] at hx hy hz
+  cases d <;> cases e <;> simp_all [Dir.dx, Dir.dy, Dir.dz] <;> omega
+
 end FF

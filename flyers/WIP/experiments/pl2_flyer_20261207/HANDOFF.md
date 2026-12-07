@@ -968,3 +968,10 @@ block at x <= pos.x + pushLimit), `push_reach_pl2` (lands at <= pos.x + 3 at PL2
 step 1 of the port). Pull half was already `pull_single` (Rows.lean). Still open for the full port: the
 frozen -X piston bound (B+1 at PL1) and the turn induction with B+5 <= M. Axioms: propext, Classical.choice,
 Quot.sound. `lake build Formal` passes.
+
+## 23:39 Lean: push in any direction (general model, glue-free)
+PushReach.lean: `push_ray` (a push along any d moves only blocks at pos + k*d, k >= 1) and
+`push_misses_side'` (a pusher in any direction never pushes the block on a non-front side, so never its rod or
+redstone source). Port plan for 2.2 (copy of PL1 `turn_bnd`): R never pushed (`push_misses_side'`); pulls are
+single (`pull_single`, any PL); +X pusher x <= B+1 so pushed blocks land <= B+4 (`push_reach_pl2`); frozen
+-X pistons <= B+1 as at PL1. Needs NoGlue from the no-solid hypothesis. Deadline moved to 06:00 by the user (23:39).
