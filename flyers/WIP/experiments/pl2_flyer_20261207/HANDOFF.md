@@ -902,3 +902,16 @@ each moving one observer out and back, o' other observers, r relay blocks with f
 - Keep: rod fan-out is real (rod_fan4.py); it needs pistons whose release does not depend on the
   same rod. Rod visitors for A_i + observer-fed Q_i (rows of Q not touching t) is the only
   variant left, and slime-free cores cannot separate the rows.
+
+## 23:24 rod as a PASSIVE rear block (`rod_rear.py`, 20/20 x 8, L = 9)
+- Fix for the 23:21 failure: do not shuttle the rod. The rod sits in the rear layer next to
+  A's arrival cell and is pulled +1 once per period by W (W fires once, not twice). A arrives
+  next to it (Q's pull at 7), fires at 9 = L by adjacency, and is released when W pulls the rod
+  on at 1 (A retracts at 2). The rod is a pulled rear block, so the rear lemma is satisfied
+  without any visitor.
+- 7 blocks: A, Q, Y, g_P, rod, W, P_W; fully physical. Injected: W (8), P_W (1), Y (5), Q (5).
+  Same count as rear_visitor_y, but W fires once, and the A side scales: one rod touches the
+  A's of up to four cores (rows around t), fan-out 4 by arrival (cf. rod_fan4.py).
+- Q's hub cell (2, t) is W's arm cell / the rod's next cell, so the four Q's of a four-core
+  version cannot share a relay there. Next: Q sources (observer in a slot? diagonal relay cells
+  with two cores in perpendicular rows).

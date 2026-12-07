@@ -88,3 +88,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 23:19 rod timing: rod fan-out works for the A_i; Q_i release locked to the shuttle, need another source.
 - 23:21 rod_fan4.py 20/20: one rod visit fires four A-probes (extend 2, retract 4).
 - 23:21 four-core rod lead fails by one tick (Q hold release vs rod leaving back cell); rods vs compact core race.
+- 23:24 rod_rear.py 20/20 x 8: rod as passive rear (pulled by W once per period) fires A by arrival; 4 injected (W, P_W, Y, Q).
