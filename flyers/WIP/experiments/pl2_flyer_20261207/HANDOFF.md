@@ -30,6 +30,9 @@ Goal and stopping condition: see CHECKLIST.md. Deadline file `.claude/deadline`;
   a LOCAL ledger for the rear neighbourhood (columns a..a+3). Note: a SIDEWAYS piston in the
   rear layer can be powered from column a+1 (only its front is excluded), so rear sideways
   shuttles are cheap to fire - unexplored.
+- 23:06 `rear_visitor.py` (20/20 x 8): slime-free core [A, Q] with BOTH pistons fired from
+  inside, rear A powered by a -X visitor (W/X shuttle). Injected: W x2, P_W, P_W's hop. First
+  working non-monotone rear; closing it needs the u values 2L+2, 3L-4, 4L (see section).
 ## Working files
 - `engine.py`: 5-piston, 9-block pack engine; with 4 injected pulses it reproduces itself +1 per
   period (20/20 seeds x phases). Open: supply the pulses from inside.
