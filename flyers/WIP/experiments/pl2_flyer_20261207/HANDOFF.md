@@ -2,7 +2,7 @@
 
 Goal and stopping condition: see CHECKLIST.md. Deadline file `.claude/deadline`; extend it if not done.
 
-## STATUS (08:42, read first)
+## STATUS (09:40, read first; see also "09:40 structure theorems")
 - New best base (08:42): the PL3 flyer `compact_slime` = core {A, g2} + {g, Q} plus one observer glued
   on each slime. At PL2 the core alone (4 blocks, 2 pistons, ledger 0) flies if its two sources
   live outside: `core7.py` (L = 7): rod R1 touching A, observer O facing Q, both teleported +1 at
@@ -398,3 +398,38 @@ it closes geometrically, but g4 (row next to r) always sits beside O or p2 when 
 (collected -> 3 blocks) unless p2 is held extended; and 1 observer for 5 pistons.
 Takeaway: observers only live in eye lines [O, p] (before pushers) inside cycles; pullers need
 glue; a closed design needs cycles with several eye lines and slime fan-out.
+
+## 09:40 structure theorems for any PL2 flyer (paper; candidates for Lean)
+Setting: every block moves +1 once per period; a "body" = the set moved together. Facts from
+sim.rs (re-read): a retracting arm is removed at retraction start; angry is cleared for every
+unpowered non-moving piston each tick, so a pulsed piston whose extension fails never retries.
+1. One move per piston per period. A +X piston can only push (its retraction pulls back what it
+   pushed, or nothing); a -X sticky piston only pulls. Two pushes by one piston would need a
+   second body in its front cell, which can only enter from behind (the piston's own cell).
+   So #pistons = #bodies (ledger 0).
+2. Links are trains. A body with 2 pistons and no glue is an in-row line [p1, p2] pushed by p0
+   directly behind. p1's front is p0's arm cell, so p1 is a -X puller of p0 (else dummy or a
+   double move of p2); p2 faces +X. p0's body is {p0} (Y pulls p0, a non-glue block). So every
+   link is exactly the train Z, [Y, V].
+3. Rods and redstone blocks never ride with a piston: in a 2-block body they are adjacent to
+   the piston, which is then always powered and never retracts (immovable when extended).
+   So every rod lives in a pistonless body and costs one train.
+4. Observers never power a slime relay: the slime must be adjacent to the (stationary,
+   movable) observer at the slime's own move tick (relative positions only change at the two
+   move ticks), so the slime collects it (3 blocks -> the move fails) or, when both move in the
+   same tick, the result depends on order. Fan-out from an observer needs a non-sticky relay
+   (stone, glazed) that occupies a body slot of its own.
+5. Train-free (all-observer) machines: observer bodies are pushed lines ([O, P+] eye line, or
+   [Q, O] cargo on an inchworm), so an observer moves at a fire time m and fires at m+2. The
+   set F of fire times is closed under -2: |F| >= L/2 (L even) or L (odd), and each class needs
+   its own observer body. Inchworms need Y >= push+3 (arm race at push+2), so L >= 8 for them.
+6. L = 6 is rigid: push = fire = move+2, pull = move+4. For every mover cycle with e2 pushes of
+   lines with the piston second (-2), e1 other pushes (-1), v2 glued/single pulls (+2), v3
+   in-row pulls [Q, g] (+3): **5 v2 + 8 v3 = 8 e2 + 5 e1** (from sum(off) = #ascents =
+   (2 #push + #pull)/3). Smallest cycle with an eye line: E -> pushed {g, Q1} -> Q1 pulls
+   [Q2, g'] -> Q2 pulls {g'', P3} -> P3 pushes E (times c, c+2, c, c+4). Three shifted copies give
+   the 3 needed observers but 4 pistons per pulse and no free slot for a non-sticky relay.
+Consequence: a PL2 flyer is either train-based (rods; each rod body needs Z, Y, V and their
+sources) or an all-observer machine with >= 3 observer lines plus relay lines, and the extra
+-2 pushes must be paid by in-row pulls. Next: size the smallest L = 6 or L = 8 all-observer
+design with relay lines [S, P+], or turn 1-6 into an impossibility argument.
