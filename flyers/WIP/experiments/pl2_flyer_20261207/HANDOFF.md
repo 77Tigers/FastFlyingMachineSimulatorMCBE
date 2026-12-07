@@ -129,7 +129,7 @@ yet). Pulse supply is the real gap: the only free pulses are moved observers, an
 body slot is full. Next: twin rears (A, B shifted in x and t, rows rotated) where each one's
 P/P_Y lines carry the other's pullers and observers - write the row/time table first.
 
-## 07:52 forward constraint table for the rod-square rear (paper; tau mod 7, rear at a)
+## 07:39 forward constraint table for the rod-square rear (paper; tau mod 7, rear at a)
 Sim timing used: a piston moved at t is moving in the snapshot of t+1 and can fire at t+2; a rod
 moved at t powers from t+2. So W may hop (a+1,u)->(a+2,u) at tau 0, 1 or 2 (at 2 it is still
 moving when the rod settles at (a+1,c)).
