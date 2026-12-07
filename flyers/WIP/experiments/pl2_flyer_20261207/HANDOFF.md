@@ -269,3 +269,12 @@ at m-1.
 Timing rules used everywhere: pushers fire at (arrival of piston or source) + 2; held pistons
 retract at (source departure) + 1; observers pulse at move + 2; a moved block is movable again
 at its piston's retract + 2.
+
+## 08:04 eye-link rear, K pulse-free (`rear10eye.py`, 20/20 x 6 periods)
+m = 4, L = 10: link [Q, O_P]; O_P (pushed by Z at 0) pulses at 2 into slime G glued to K's back;
+K fires at 2 and pulls the rod at 4. Injected now: only W's pulse (tau 0) and the hops of {K,G}
+(before 7) and W (before 5). Price: the ledger is one link short (eye link 0, rod -1), so the
+forward part must contain one more link than pistonless bodies.
+Remaining needs at m = 4 (rear at a): W pulse at 0 at (a+1,u) (or a release at 1);
+{K,G} hop in [6,10] ((a+2,c),(a+3,c) -> +1; pull G from (a+5,c), or push K... rod behind);
+W hop at 4/5 ((a+1,u) -> (a+2,u)). Spare pusher: P_Y at (a+3,s) from 4, fire in [6,10].
