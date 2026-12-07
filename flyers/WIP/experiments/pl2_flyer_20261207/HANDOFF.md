@@ -238,3 +238,16 @@ relays the pulse, K fires at 2 and pulls the rod at 4 = m. {G,K} hops in [6,10] 
 needs another link; P (spare pusher) is gone. W still needs a pulse at 0 (an observer moved at
 8: only Z moves then) and a hop at 4/5. Coincidences for L = 7 (m = 1): K's release tick 0 =
 Q/P push, W's release tick 5 = Z pull - but those bodies carry no source.
+
+## 07:56 more forward notes (paper)
+- Level-held Q (instead of O's pulse) would make Q's arm race harmless (angry retries), but every
+  level source for Q also powers P before the push or keeps Q extended through Z's push: the pack
+  {rod, G} variant fails because G sits next to Q for a whole period (Q immovable at Z's push).
+- A rod moved twice per period (sideways shuttle) gives two release times from one source.
+  Checked for K (release m) + W (release m-2): the windows do not fit (K needs >= 3 ticks of
+  power before m, W needs the shuttle's other departure at m-3).
+- W's neighbourhood at its fire tick m-4 (W at (a+1,u)): (a+1,c) free until K fires at m-2,
+  (a+2,u) (W's back) free until W hops, side cells (a+1,(4,2)), (a+1,(3,3)) free; O sits at
+  (a+1,s) but faces Q. A pulse there needs an observer moved at m-6 = 0 (mod L), the tick of Z's
+  push: no observer moves then unless the link becomes an eye link (m = 4 variant uses that
+  for K). With L = m+6 the eye link's pulse lands at 2, which is W's fire tick iff m = 6.
