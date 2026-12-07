@@ -975,3 +975,13 @@ PushReach.lean: `push_ray` (a push along any d moves only blocks at pos + k*d, k
 redstone source). Port plan for 2.2 (copy of PL1 `turn_bnd`): R never pushed (`push_misses_side'`); pulls are
 single (`pull_single`, any PL); +X pusher x <= B+1 so pushed blocks land <= B+4 (`push_reach_pl2`); frozen
 -X pistons <= B+1 as at PL1. Needs NoGlue from the no-solid hypothesis. Deadline moved to 06:00 by the user (23:39).
+
+## 23:43 Lean: 2.2 one-emitter theorem at PL2 is proved (general model)
+formal/Formal/PL2/OneSource2.lean, `FF.pl2_one_source_adv`: push limit 2, no observer, no slime/honey/
+smooth stone/glazed, at most one rod or redstone block, calm tick starts (as at PL1) => the run never advances
+by more than a constant, under every update order. Any pistons, any facings, blocks may move any way (NOT the
+monotone model). Bounds Bnd B M with B + 4 <= M (PL1: B + 3). Proof = PL1 turn_bnd with three swaps:
+`push_misses_side'` (R never pushed), `pulled_mem_ng` (pulls single without glue), `push_reach_pl2`.
+NoGlue is carried inside the tick by KindsOK. Axioms: propext, Classical.choice, Quot.sound.
+Consequence for design: a PL2 flyer needs glue, an observer, a hard-powered solid, or >= 2 rod/redstone
+sources. All our machines use slime (g_P) or >= 2 sources, consistent with this.
