@@ -809,3 +809,14 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   injected pulses W (10), P_W (0), W (4), Y (4). No teleports.
 - g_P is a relay next to P_W: anything that hard-powers g_P at tau 0 fires P_W. Y faces g_P
   (front), so it is not powered through it. Open: sources for W x2, P_W (via g_P) and Y.
+
+## 23:15 capacity bookkeeping for rear_visitor_y (paper)
+- +X capacity: pushers A [Q, Y], Y {g_P, P_W} = 4; pullers Q (A), P_W (W), W (X) = 3 (no glue,
+  1 block each). Total 7 = n: exactly full, like every design so far.
+- Net spare per piece: a pusher +1 (moves 2, is 1 block); a glue puller 0 (moves itself + its
+  slime); a glue-free puller 0; every observer, rod, relay or slime -1. So adding any source
+  block needs a new pusher, whose fire needs a pulse: the 22:49 ledger again.
+- Ideas tried on paper for W's pull fire at 4: a rod at (3, y3) fires W on arrival (W moves
+  into (3, t) at 2) and holds it until the rod leaves (its departure then times X's pull), but
+  the rod needs its own +1: no spare capacity. Y and W both fire at 4 but sit in adjacent cells
+  (no common relay cell).

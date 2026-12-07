@@ -80,3 +80,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 23:11 visitor rears still owe W x2, P_W, P_W hop; shuttle row = second small machine (next session).
 - 23:11 near miss: slot observer O2 can time P_W (p = 2) via slime g_P; blocked by {g_P, P_W} advance.
 - 23:14 rear_visitor_y.py 20/20 x 8: fully physical (no teleport), 7 blocks, A/Q self-fired, 4 injected pulses (W x2, P_W, Y).
+- 23:15 rear_visitor_y capacity exactly full (7 = 7); any extra source needs a new pusher.
