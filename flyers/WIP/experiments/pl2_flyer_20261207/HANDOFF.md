@@ -2,7 +2,7 @@
 
 Goal and stopping condition: see CHECKLIST.md. Deadline file `.claude/deadline`; extend it if not done.
 
-## STATUS (22:30, read first)
+## STATUS (22:30, updated 22:59, read first)
 - Best artifact: `core7line.py` (L = 7) = compact core {A, g2} + {g, Q} with its two sources in one
   pushed line [R1, O]; only V's pulse (tau = 1) and V's hop (+1 at tau 6) are injected. 20/20 x 6.
 - Theory (all paper, sections from 21:35 on). The "structure theorems" hold ONLY in the
@@ -25,6 +25,11 @@ Goal and stopping condition: see CHECKLIST.md. Deadline file `.claude/deadline`;
   a -X move (shuttle_back) or a second puller. sim.rs facts re-read: slime, honey, smooth stone
   and glazed are relay solids; a Rod hard-powers the solid it faces AND powers every adjacent
   piston (not through the piston's front), permanently.
+- Added 22:51-22:59: Lean `rear_source_side` (real semantics); tau-2 race confirmed in the sim
+  (`race_q2.py`, 8/20 vs 12/20); rear options 1 and 2 both cost extra pullers. Open lead:
+  a LOCAL ledger for the rear neighbourhood (columns a..a+3). Note: a SIDEWAYS piston in the
+  rear layer can be powered from column a+1 (only its front is excluded), so rear sideways
+  shuttles are cheap to fire - unexplored.
 ## Working files
 - `engine.py`: 5-piston, 9-block pack engine; with 4 injected pulses it reproduces itself +1 per
   period (20/20 seeds x phases). Open: supply the pulses from inside.
