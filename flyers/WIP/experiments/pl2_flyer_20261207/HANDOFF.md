@@ -167,3 +167,16 @@ rows rotated) whose O/P/P_Y lines reach A's pieces, and vice versa, is the next 
   period and gives two observer pulses (out + back) per period for one piston, at the cost of
   carrying the shuttle in X. Pulses, not X-moves, are the scarce resource in the forward part, so
   a carried shuttle clock may be the right forward gadget.
+
+## 07:52 in-tick races kill "P carries K's puller M" (paper, from sim.rs tick order)
+sim.rs processes "finish retraction" (state 3 -> 0) in the piston's own random turn, so a piston
+that starts retracting at t is only safely movable at t+2. With that:
+- P must be state 0 by Z's push at L: f_P + 2 (retract) + 1 (finish) <= L-1, so f_P <= L-4
+  (m=1: P in [2,3]; m=2: P in [2,4]).
+- K (pulls the rod at m) is movable from m+2; it must fire at L+m-2 from a+3, so its hop is in
+  [m+2, L+m-4]. M fires at hop-2, is movable from hop+2, so P would push {sigma, M} at
+  >= m+4 > L-4. Contradiction for every m: P cannot carry K's puller. P_Y (row s) cannot glue
+  to row c. So K must be hopped by something else (a rod-level pusher at (a+1, c-side) is
+  extended until the rod leaves, so it cannot be re-armed either).
+The teleport-based `rear*rod.py` checks do not see these races: next check must replace teleports
+by real movers one at a time.
