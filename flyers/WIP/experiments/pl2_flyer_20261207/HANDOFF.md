@@ -7,6 +7,8 @@ Goal and stopping condition: see CHECKLIST.md. Deadline file `.claude/deadline`;
   pushed line [R1, O]; only V's pulse (tau = 1) and V's hop (+1 at tau 6) are injected. 20/20 x 6.
   `rear_visitor_y.py` (23:15): 7 blocks, NO teleports, A and Q self-fired through a -X visitor
   rear, 4 injected pulses per period (L = 12). 20/20 x 8. Start the 02:35 session here.
+  `rod_rear.py` (23:25): same count (W, P_W, Y, Q injected), L = 9, rod = passive rear pulled
+  once per period, A fired by arriving next to it; its A side scales to four cores.
 - Theory (all paper, sections from 21:35 on). The "structure theorems" hold ONLY in the
   monotone model (every block moves +X exactly once per period); the user pointed out that real
   PL2 flyers may move blocks sideways/backwards several times per period (Java PL1 does).
@@ -829,7 +831,7 @@ each moving one observer out and back, o' other observers, r relay blocks with f
   (no common relay cell).
 
 ## 23:15 directions for 02:35 (supersede the 22:31 list)
-1. Start from `rear_visitor_y.py` (7 blocks, fully physical, A and Q self-fired, 4 injected
+1. Start from `rear_visitor_y.py` or `rod_rear.py` (7 blocks, fully physical, A and Q self-fired, 4 injected
    pulses: W at 10 and 4, P_W at 0, Y at 4; L = 12). Goal: remove injections one at a time.
    Targets in u = L*col - tau: W 2L+2 and 3L-4, P_W 4L (or any source hard-powering g_P at 0),
    Y 3L-4. Capacity is exactly full, so each new source must come with a pusher (+1 spare).
