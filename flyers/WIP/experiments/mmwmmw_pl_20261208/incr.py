@@ -12,6 +12,7 @@ for g in groups:
     spec = getattr(layouts, name)(); spec['connect_only'] = list(conn)
     if 'nosym' in sys.argv: spec.pop('sym', None)
     r = Router2(spec)
+    r.feasibility = 'feas' in sys.argv
     if hint:
         for k, v in hint.items():
             if k in r.R: r.m.AddHint(r.R[k], v)
