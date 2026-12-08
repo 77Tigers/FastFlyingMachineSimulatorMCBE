@@ -193,6 +193,12 @@ piston and redstone block: fires on / rides which body; `HOP_POS=1` also prints 
 its load). [`tools/flyer_graph.py`](tools/flyer_graph.py) `FILE PERIOD_SLOTS` turns them into the body graph of a
 flyer: each body's word, rigid pushes (X =rigid=> Y) and hoppers with their carriers (Y <= hop[Z]). [`tools/flyer_slices.py`](tools/flyer_slices.py) `FILE [--bodies]` prints a flyer as lane maps, one per
 x layer (glue bodies lettered by mean x, p/s pistons, r redstone blocks), and with `--bodies` each body's cells per layer.
+[`tools/spacetime.py`](tools/spacetime.py) checks a hand-made or solver-made design given as bodies (glue / redstone /
+observer cells plus a 6-slot move word) and once-per-cycle pistons (frozen in their fire slot and the next): occupancy,
+destinations, carriers, drags, sequential-push hazards (pushes of one tick run one at a time and moved blocks stay
+immovable for the rest of the tick), power per slot and per-push loads; `Design.to_flyer(slot)` exports a `.flyer`.
+[`tools/flyer_to_spacetime.py`](tools/flyer_to_spacetime.py) `FILE PERIOD_SLOTS [--check]` imports a working flyer into such a
+Design (bodies, words, pistons with fire slots and victims, from `hoptrace`) and runs the checker on it.
 
 The Python editor and native solver need no third-party Python packages. For the
 optional offline synthesis scripts that use OR-Tools, NumPy or SciPy, install the

@@ -1,0 +1,31 @@
+# mmwmmw back loop, 3.333 bps, minimise PL (session 2026-12-08, deadline 18:39)
+
+Goal (user): lowest push limit for a working 3.333 bps flyer whose back loop is mmwmmw (rotations); front free;
+size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmmw.flyer (PL22).
+
+- [x] read prior work (mmwpull PL22, hill_climb_3p333 PL15 mmmmww, nk stack) - 10:22
+- [x] architecture: towers (V mmwmmw back body + F front host with 2-rest window); F clamps V (rigid push + rigid
+      pull, powered by an RB on V: user's power trick); V's other run = own hoppers Qa (RB) + Qb (own observer);
+      F moves by a random 4-hopper column around its RB, carried by V in F's window; V's hoppers carried by other bodies
+- [x] tools/spacetime.py (space-time checker + flyer export), route.py (CP-SAT glue/power router)
+- [~] single tower (V + F, 2 bodies): router UNKNOWN in 20 min; geometrically awkward -> parked - 10:45
+- [x] all-hopper ring (every body mmwmmw, pushed by its own 4 hoppers; pure back loop) chosen instead - 10:45
+- [x] first routed 2-ring failed in sim: model assumed simultaneous pushes. Sim pushes one at a time and moved blocks
+      are immovable for the rest of the tick -> new rules (no entering another moving group's cell; a piston is
+      movable until it fires, so no foreign moving glue on it in its fire slot). Checker + router fixed - 10:45
+- [x] route2.py: lanes chosen by CP-SAT (optional pistons), assumption tags -> infeasible cores - 10:45
+- [x] 2-ring proven impossible (core): a piston firing at f carried at f-1 by a body that also moves at f still
+      touches it at f. Pa/Qa of class r need class r+1 carriers -> needs all 3 classes - 10:45
+- [x] free-lane 3-ring: CP-SAT UNKNOWN (15 min); fixed-lane routing is fast, so lanes are now designed by hand - 11:34
+- [x] carrier plan v2 (NOTES): C glue lateral at C-local -2, E glue lateral -3 or behind -4, own contact carries
+      Pb at s1 / Qb at s4 -> exactly 4 riders per push, load = cells + 4 - 11:34
+- [x] diagonal-lane 6-ring (ring6d): L<=21 proved infeasible; floor 18 even without connectivity - 11:34
+- [x] plus-lane 6-ring (ring6plus / ring6m modules, own observer hard-powers glue H for Pb+Qb): no-connect floor 17,
+      with connectivity L<=24 proved infeasible (lazy cuts) -> all-hopper bodies cost >= 21 cells; abandoned - 13:32
+- [x] lazy connectivity (route2 without flow + component / root-boundary cuts): seconds per iteration - 13:32
+- [x] route2 handles stickies (pull roles); tools/flyer_to_spacetime.py imports a flyer: PL22 record imports with
+      0 checker errors and load 22 (model validated); re-routed with its pistons + sources -> flies at PL22 - 13:32
+- [ ] PL22 pistons, free glue + sources, L<=21 (lazy, background)
+- [ ] 6-tower symmetric ring
+- [ ] lower PL: rebalance, smaller bodies
+- [ ] 80/80 bank check of the record, bank, update RESEARCH_LOG + INDEX
