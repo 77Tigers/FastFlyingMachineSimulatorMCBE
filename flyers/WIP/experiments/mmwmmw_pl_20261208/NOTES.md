@@ -88,3 +88,7 @@ floor = cells + 4, so push-then-pull at PL22's 17-cell bodies would be PL21.  Ne
 2. Route with that module fixed (lanes + core + pads as required cells), letting CP-SAT add only the joins; the
    free-glue connectivity is what every solver here failed on.
 3. Symmetric 6-ring (pp6fix) is the natural host: neighbours alternate materials, so E and C pads may touch the owner.
+- 18:15-18:25: patch.py (every path <= 4 cells joining the stray pieces, checker-scored) finds no join for C's
+  stray pad and costs B 4 cells + 5 errors; incr.py on the re-timed PL22 lanes at L28: body A alone connects
+  (L19), A+B UNKNOWN in 4 min -- the same wall as pp6fix.  Connectivity of two or more bodies together is where
+  all generic solvers stop; hence step 1 above (hand-built module).
