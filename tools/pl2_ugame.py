@@ -579,6 +579,8 @@ class Search:
     def run(self, seed="Q"):
         if seed == "compact":
             return self.run_compact()
+        if seed == "rodq":
+            return self.run_rodq()
         d = Design()
         c = self.rows[len(self.rows) // 2] if self.seed_row is None else self.seed_row
         p = d.add(seed, c)
@@ -631,6 +633,22 @@ class Search:
             self.rand.shuffle(kids)
         for e in kids:
             self.dfs(e)
+
+    def run_rodq(self):
+        """Seed: inchworm [P, Q] (P pushes Q, Q pulls P) with Q held by a same-row rod R
+        (rodq_inchworm.py); P gets any source."""
+        L = self.L
+        r = self.rows[len(self.rows) // 2]
+        d = Design()
+        P, Q, Rr = d.add("P", r), d.add("Q", r), d.add("R", r)
+        C = 2 * L + 1
+        if not d.rng(Q, Rr, C - L + 2, C - 4):
+            return
+        d.ext[Q], d.ret[Q], d.src[Q] = (Q, 2), (Rr, C), ("RS", Rr)
+        for e in self.power_options(d, P):
+            h = e.copy()
+            if self.set_push(h, P, Q, 1) and self.set_pull(h, Q, P):
+                self.dfs(h)
 
     def run_compact(self):
         """Seed: compact core {A, g2} + {g, Q}, each piston with any source."""
