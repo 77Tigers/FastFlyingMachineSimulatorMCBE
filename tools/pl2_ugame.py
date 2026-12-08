@@ -49,6 +49,10 @@ def vsub(a, b):
     return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
 
 
+class Budget(Exception):
+    pass
+
+
 class Design:
     __slots__ = ("kind", "row", "face", "ext", "ret", "src", "mover", "slot", "load",
                  "visit", "D")
@@ -122,6 +126,7 @@ class Search:
         self.failfirst = failfirst
         self.sym, self.radius = sym, radius
         self.free_pulses = self.free_moves = 0
+        self.rand, self.budget, self.restart_nodes = None, 0, 0
         self.seed_row = None
         if sym > 1:
             box = [(y, z) for y in range(-radius, radius + 1) for z in range(-radius, radius + 1)]
@@ -213,7 +218,7 @@ class Search:
         d.src[p] = src
         return True
 
-    def power_options(self, d, p):
+    def power_options(self, d, p, nested=False):
         L = self.L
         row = d.row[p]
         nb = self.sides(row)
@@ -336,7 +341,7 @@ class Search:
                 e.ext[p], e.ret[p], e.src[p] = (p, C), (p, C + 2), ("I",)
                 yield e
         # visit pulses
-        if self.visits and self.sym == 1:
+        if self.visits and self.sym == 1 and not nested:
             yield from self.visit_options(d, p)
 
     def visit_geom(self, prow, phi, f, event):
@@ -410,7 +415,7 @@ class Search:
                     W = e.add("W", w_row, f)
                     e.visit[O] = (W, f)
                     e.slot[W]["shuttle"] = O
-                    for g in self.power_options(e, W):
+                    for g in self.power_options(e, W, nested=True):
                         h = g.copy()
                         if self.visit_constraints(h, p, O, W, f, event, ev_dx, w_dx,
                                                   rod=(kind == "R")):
@@ -570,6 +575,13 @@ class Search:
                 out.append((e.kind[i], rr, tv(m, e.face[i]), vis, e.src[i], e.ext[i], e.ret[i]))
             return tuple(map(repr, out)), tuple(map(tuple, e.D))
 
+        if getattr(self, "_root", None) is not None:
+            kids = list(self._root)
+            if self.rand is not None:
+                self.rand.shuffle(kids)
+            for e in kids:
+                self.dfs(e)
+            return
         seen = set()
         kids = []
         if seed not in PISTONS:
@@ -586,6 +598,9 @@ class Search:
             seen.add(canon)
             kids.append(e)
         self.log(f"root children {len(kids)} (symmetry-reduced)")
+        self._root = list(kids)
+        if self.rand is not None:
+            self.rand.shuffle(kids)
         for e in kids:
             self.dfs(e)
 
@@ -609,6 +624,8 @@ class Search:
             self.log(f"nodes {self.nodes} finished {self.finished} concrete {self.concrete} "
                      f"abstract_ok {self.abstract_ok} hits {len(self.hits)} "
                      f"{time.time() - self.t0:.0f}s")
+        if self.budget and self.nodes - self.restart_nodes > self.budget:
+            raise Budget()
         if not self.capacity_ok(d):
             return
         todo = [i for i, m in enumerate(d.mover) if m is None]
@@ -617,6 +634,12 @@ class Search:
                    and d.slot[i].get("push1") is None for i in range(len(d.kind))):
                 return
             self.finish(d)
+            return
+        if self.rand is not None:
+            kids = list(self.mover_options(d, self.rand.choice(todo)))
+            self.rand.shuffle(kids)
+            for e in kids:
+                self.dfs(e)
             return
         if not self.failfirst or len(todo) == 1:
             for e in self.mover_options(d, todo[0]):
@@ -730,7 +753,11 @@ class Search:
                 hi = min(hi, u[i] + D[i][k])
                 lo = max(lo, u[i] - D[k][i])
             lo, hi = max(lo, -8 * self.L), min(hi, 8 * self.L)
-            for v in range(lo, hi + 1):
+            vals = list(range(lo, hi + 1))
+            # spread the enumeration: values in a fixed pseudo-random order (lexicographic
+            # order would only ever vary the last few blocks within max_sol solutions)
+            vals.sort(key=lambda v: (v * 2654435761 + k * 97) % 1000003)
+            for v in vals:
                 u.append(v)
                 rec(k + 1, u)
                 u.pop()
@@ -1115,6 +1142,9 @@ def main():
                     help="search designs invariant under a 2- or 4-fold rotation about row (0,0)")
     ap.add_argument("--radius", type=int, default=2, help="row box |y|,|z| <= radius for --sym")
     ap.add_argument("--seed-row", type=str, default=None, help="y,z of the seed piston")
+    ap.add_argument("--restarts", type=int, default=0,
+                    help="randomised DFS: this many restarts (random branch order) of --budget nodes")
+    ap.add_argument("--budget", type=int, default=200000)
     ap.add_argument("--free-pulses", type=int, default=0,
                     help="diagnostic: allow K injected piston pulses (abstract check only)")
     ap.add_argument("--free-moves", type=int, default=0,
@@ -1145,7 +1175,20 @@ def main():
         s.seed_row = (1, 0)
     log(f"L={a.L} nmax={a.nmax} dim={a.dim} grid={g} seed={a.seed} visits={not a.no_visits} "
         f"glazed={not a.no_glazed} sym={a.sym} radius={a.radius} seed_row={s.seed_row}")
-    s.run(a.seed)
+    if a.restarts:
+        import random
+        s.budget = a.budget
+        for k in range(a.restarts):
+            s.rand = random.Random(k)
+            s.restart_nodes = s.nodes
+            try:
+                s.run(a.seed)
+            except Budget:
+                pass
+            if k % 10 == 0:
+                log(f"restart {k} nodes {s.nodes} finished {s.finished} hits {len(s.hits)}")
+    else:
+        s.run(a.seed)
     log(f"DONE nodes {s.nodes} finished {s.finished} concrete {s.concrete} "
         f"abstract_ok {s.abstract_ok} hits {len(s.hits)} "
         f"real_ok {sum(1 for h in s.hits if h['ok'])} {time.time() - s.t0:.0f}s")

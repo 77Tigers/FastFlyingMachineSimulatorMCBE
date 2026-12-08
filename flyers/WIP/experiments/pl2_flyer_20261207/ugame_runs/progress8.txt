@@ -1,0 +1,7 @@
+v8 rand n=14 L=9 exit 127 04:08
+v8 rand n=14 L=10 exit 127 04:08
+v8 rand n=14 L=12 exit 127 04:08
+v8 rand n=14 L=7 exit 127 04:08
+v8 rand n=14 L=6 exit 127 04:08
+v8 rand n=14 L=8 exit 127 04:08
+v8 rand n=14 L=11 exit 127 04:08

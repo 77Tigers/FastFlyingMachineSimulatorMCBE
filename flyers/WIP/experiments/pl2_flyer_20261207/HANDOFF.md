@@ -1033,3 +1033,15 @@ Added to tools/pl2_ugame.py:
 - the checker now also requires a relay to be stationary (is_solid).
 PL3 sanity unchanged. v7 sweep (grid 5, nmax 9, seed Q, L = 6..12) running; v6 (same without
 these options) was stopped for it.
+
+## 04:08 diagnostics and search fixes
+- One injected MOVE (--free-moves 1, L = 6, nmax 8, grid 3): 870 designs close in the u-model,
+  each with exactly one u solution (the designs are rigid), and all 870 fail the snapshot check:
+  817 by occupancy (two blocks or an arm in one cell), 53 by a blocked -X extension. One injected
+  PULSE (--free-pulses 1, nmax 9, L = 6 complete, L = 7..12 ~16M nodes each): nothing closes.
+  So in this model the missing piece is a source (pulse) chain, and even a free move leaves only
+  geometrically impossible designs.
+- Fixes: shuttle pistons W no longer take nested visits (the root list exploded at grid 5);
+  the root list is cached for --restarts; u solutions are enumerated in spread order.
+- Running until ~05:45: v7 (grid 5, nmax 9, all options, L = 6..12), v8 (randomised restarts,
+  nmax 14, grid 5), v4 sym-4 jobs (several L = 9 seeds time out at 25 min, recorded as exit 124).
