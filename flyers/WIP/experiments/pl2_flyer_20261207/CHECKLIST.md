@@ -101,3 +101,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 03:12 v3 done (Q seed nmax 10, L 6-12: 0 designs); v4 symmetric (hub) search and v5 one-injection diagnostic running.
 - 03:16 same-row observers added to the u-game power options (model gap); PL3 sanity unchanged.
 - 03:40 u-game v7: smooth-stone relays, rod->relay hard power, rod visits (from sim.rs power_stage); v7 sweep running.
+- 04:18 rod_relay_visit.py 20/20: rod visit facing a glazed relay holds the probe for the visit (e = W ext + 2, r = W ret + 2), as the u-game models it.

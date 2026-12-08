@@ -1060,3 +1060,9 @@ these options) was stopped for it.
   the root list is cached for --restarts; u solutions are enumerated in spread order.
 - Running until ~05:45: v7 (grid 5, nmax 9, all options, L = 6..12), v8 (randomised restarts,
   nmax 14, grid 5), v4 sym-4 jobs (several L = 9 seeds time out at 25 min, recorded as exit 124).
+
+## 04:18 gadget `rod_relay_visit.py` (20/20 identical)
+W pushes a rod (facing -X) back one cell so it faces a glazed block; a probe beside the glazed
+block (not beside the rod) extends at W ext + 2 and retracts at W ret + 2. Confirms the v7 timing
+for rod visits / rod -> relay power. One rod visit can hold up to 4 pistons beside its out cell
+plus up to 4 beside the relay it faces (pulses are cheap; +X transport stays the bottleneck).
