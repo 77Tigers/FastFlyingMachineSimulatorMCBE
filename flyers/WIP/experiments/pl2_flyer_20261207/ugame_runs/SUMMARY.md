@@ -158,6 +158,8 @@ complete = the search space of that run was exhausted; partial = stopped by time
 | v17_rodq_n10_L7 | complete | 3418681 | 0 | 0 | 0 |
 | v17_rodq_n10_L8 | complete | 3442229 | 0 | 0 | 0 |
 | v17_rodq_n10_L9 | complete | 3804350 | 0 | 0 | 0 |
+| v18_rodq_1pulse_n9_L11 | complete | 4322885 | 0 | 0 | 0 |
+| v18_rodq_1pulse_n9_L9 | complete | 3015406 | 0 | 0 | 0 |
 | v2_compact_L10 | complete | 5666459 | 0 | 0 | 0 |
 | v2_compact_L11 | complete | 5671856 | 0 | 0 | 0 |
 | v2_compact_L12 | complete | 5677658 | 0 | 0 | 0 |
@@ -253,4 +255,4 @@ complete = the search space of that run was exhausted; partial = stopped by time
 | v7_g5_n9_L8 | complete | 18399454 | 0 | 0 | 0 |
 | v7_g5_n9_L9 | complete | 18676942 | 0 | 0 | 0 |
 
-248 runs, 234 complete; closed designs in runs without injections: 0 (runs with injected pulses/moves: 3989 closed, 0 abstract ok)
+250 runs, 236 complete; closed designs in runs without injections: 0 (runs with injected pulses/moves: 3989 closed, 0 abstract ok)
