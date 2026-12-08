@@ -72,3 +72,11 @@ Known limits: three contracts are one-order only (n2_04, n3_08, n3_09); n3_08/n3
 are variants of n3_07's cluster; n3_10/n3_11 use bounded recurrence; n3_11 is not
 minimised (54 cells). Build process and lessons:
 `flyers/WIP/experiments/extension_bank_20261012/PLAN.md`.
+
+## Own mmwmmw plate units (2026-12-08)
+
+`n4_15` (Unit A) and `n4_16` (Unit AQ') are hand-built with `tools/spacetime.py`, not reference-derived: mmwmmw
+plates driven by two prescribed mmmmww towers of opposite window parity (windows 1,2 and 4,5).  n4_15 moves one
+plate with two rigid push-then-pull clamps (plate load 8); n4_16 adds a second plate of another class moved only by
+hopper stickies (loads 20-23, a mechanism proof).  Build scripts and the analysis of which body sets can close into a
+flyer: `flyers/WIP/experiments/mmwmmw_ext_20261208/` (NOTES.md, plates/); republish with `plates/publish.py`.
