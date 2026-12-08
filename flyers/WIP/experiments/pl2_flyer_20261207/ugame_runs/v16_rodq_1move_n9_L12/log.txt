@@ -1,0 +1,12 @@
+L=12 nmax=9 dim=3 grid=3 seed=rodq visits=True glazed=True sym=1 radius=2 seed_row=None
+nodes 200000 finished 10 concrete 10 abstract_ok 0 hits 0 12s
+nodes 400000 finished 15 concrete 15 abstract_ok 0 hits 0 24s
+nodes 600000 finished 20 concrete 20 abstract_ok 0 hits 0 36s
+nodes 800000 finished 20 concrete 20 abstract_ok 0 hits 0 48s
+nodes 1000000 finished 20 concrete 20 abstract_ok 0 hits 0 60s
+nodes 1200000 finished 20 concrete 20 abstract_ok 0 hits 0 76s
+nodes 1400000 finished 20 concrete 20 abstract_ok 0 hits 0 91s
+nodes 1600000 finished 20 concrete 20 abstract_ok 0 hits 0 105s
+nodes 1800000 finished 20 concrete 20 abstract_ok 0 hits 0 117s
+nodes 2000000 finished 20 concrete 20 abstract_ok 0 hits 0 129s
+DONE nodes 2124472 finished 20 concrete 20 abstract_ok 0 hits 0 real_ok 0 135s

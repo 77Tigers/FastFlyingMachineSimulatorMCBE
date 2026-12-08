@@ -2,7 +2,7 @@
 
 Goal and stopping condition: see CHECKLIST.md. Deadline file `.claude/deadline`; extend it if not done.
 
-## STATUS 2026-12-08 05:13 (read first; older status below)
+## STATUS 2026-12-08 (final 05:45, first written 05:13 (read first; older status below)
 - **No PL2 flyer yet.** Stopping condition not met (no real-sim PL2 flyer, no Lean impossibility).
 - Lean (general sim.rs model unless noted), all build: `Formal/PL2/OneSource2.lean`
   `pl2_one_source_adv` (no glue + at most one rod/redstone source => bounded advance),
@@ -19,7 +19,13 @@ Goal and stopping condition: see CHECKLIST.md. Deadline file `.claude/deadline`;
   * one injected pulse: 0 (nmax 9 plain; compact core + 1 pulse nmax 10, L = 6..9 complete).
   * one injected move: closures only at L = 6, all fail the snapshot check; the smallest is the
     inchworm [P, Q, O] + rod, killed by the tau-2 race (05:07, `min_extension.py`).
-- Verified gadgets this session: `rod_relay_visit.py`, `min_extension.py` (20/20 each).
+- Verified gadgets this session: `rod_relay_visit.py`, `min_extension.py`, and
+  **`rodq_inchworm.py`** (20/20 same final state): an inchworm [P, Q] whose Q is held by an
+  independent same-row rod retries its blocked extension, so the tau-2 race is gone. Added to the
+  search as a source; with it (seed rodq) still 0 designs up to nmax 10 (grid 3, L = 9..12) and
+  nmax 9 (grid 5, L = 6..12). Final tally (05:45): ugame_runs/SUMMARY.md, 245 runs, 231 complete,
+  0 closed designs without injections; 3989 closures with one injected move, none pass the
+  snapshot check.
 - Best artifacts still from 12-07: `core7line.py` (1 pulse + 1 hop injected), `rear_visitor_y.py`,
   `rod_rear4.py`. Open lead: rod-held Q against the tau-2 race (05:11, with caveat).
 - Reading: within the u-model, small PL2 machines are more than one source short; a PL2 flyer
