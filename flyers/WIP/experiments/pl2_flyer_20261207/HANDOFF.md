@@ -1130,3 +1130,13 @@ self-powered PL2 structures in the u-model are one injected rod move away AND hi
   ext (p, 2), ret (R, L(1 - fx) + 1), and the checker accepts a blocked extension of a rod-held
   puller if the blocking arm is gone one tick later (retry). PL3 sanity unchanged.
 - v14 running: seed Q nmax 9 (grid 3) and one-injected-move nmax 7, L = 6..12.
+
+## 05:31 v14/v15 (same-row rod source) results
+- Plain seed Q nmax 9 (grid 3), L = 6..9 complete: 0 closed designs (L = 10..12 partial, 0).
+- One injected move, nmax 7, L = 6..12 complete: 123-430 closures per L, 0 pass the snapshot
+  check. The ones using the new source are two interlocked inchworms in ONE row: [P, Q] with Q
+  held by rod R, [P', Q'] with Q' fired by observer O; P' pushes R (push2), P pushes O (push2),
+  and a side-row rod R3 holds both P and P' (only R3's +1 injected). All fail by occupancy: the
+  rigid u values put two blocks of the shared row in one cell. Two-inchworm rows with the
+  partner's source as push2 cargo are a structural lead (mutual supply, fan-out 2 from R3).
+- --seed rodq nmax 9 (grid 5) L = 9: 0; other L running at the deadline.
