@@ -1103,3 +1103,7 @@ self-powered PL2 structures in the u-model are one injected rod move away AND hi
 - Budget: P (load 2: Q, X), Q (load 1: P), X needs Q2 or a shuttle W, and P still needs a source
   (a rod beside P or an observer). Cheapest guess: [P, Q, X] + W shuttling X sideways out of the
   slot at Q's release time and back before P's next push = 4 blocks + P's source + movers for W.
+- Caveat found on paper right after: whenever X is back at Q's +X face, Q is powered, and once Q
+  has pulled P, Q's front is P, so a returning X makes Q push P back (-X). X may only re-touch Q
+  together with P's push (X carried in the slot), i.e. X must rejoin the slot by a +X move at
+  P's fire tick - the same "two moves per period" problem; the lead is open, not solved.
