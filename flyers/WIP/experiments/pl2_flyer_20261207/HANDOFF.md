@@ -22,7 +22,7 @@ Goal and stopping condition: see CHECKLIST.md. Deadline file `.claude/deadline`;
 - Verified gadgets this session: `rod_relay_visit.py`, `min_extension.py`, and
   **`rodq_inchworm.py`** (20/20 same final state): an inchworm [P, Q] whose Q is held by an
   independent same-row rod retries its blocked extension, so the tau-2 race is gone. Added to the
-  search as a source; with it (seed rodq) still 0 designs up to nmax 10 (grid 3, L = 9..12) and
+  search as a source; with it (seed rodq) still 0 designs up to nmax 10 (grid 3, L = 6..12) and
   nmax 9 (grid 5, L = 6..12). Final tally (05:45): ugame_runs/SUMMARY.md, 245 runs, 231 complete,
   0 closed designs without injections; 3989 closures with one injected move, none pass the
   snapshot check.
