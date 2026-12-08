@@ -93,3 +93,4 @@ floor = cells + 4, so push-then-pull at PL22's 17-cell bodies would be PL21.  Ne
   (L19), A+B UNKNOWN in 4 min -- the same wall as pp6fix.  Connectivity of two or more bodies together is where
   all generic solvers stop; hence step 1 above (hand-built module).
   Feasibility mode (no objective) is no better: A alone in 3 min, A+B UNKNOWN in 200 s (18:28).
+  Order C then B: C alone L18 (232 s), C+B UNKNOWN (18:36).
