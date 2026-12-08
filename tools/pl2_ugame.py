@@ -351,7 +351,7 @@ class Search:
                 e.ext[p], e.ret[p], e.src[p] = (p, C), (p, C + 2), ("I",)
                 yield e
         # visit pulses
-        if self.visits and self.sym == 1 and not TORUS and not nested:
+        if self.visits and self.sym == 1 and not nested:
             yield from self.visit_options(d, p)
 
     def visit_geom(self, prow, phi, f, event):
@@ -365,6 +365,8 @@ class Search:
             ev_dx = 0
         w_row = (home[0] - f[1], home[1] - f[2])
         w_dx = 1 if f == NXV else 0            # W's column minus O's column
+        if TORUS:
+            ev_row, home, w_row = (self.canon(r)[0] for r in (ev_row, home, w_row))
         return ev_row, home, w_row, ev_dx, w_dx
 
     def visit_constraints(self, d, p, O, W, f, event, ev_dx, w_dx, rod=False):
