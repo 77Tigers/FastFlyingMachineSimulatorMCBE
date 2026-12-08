@@ -1083,3 +1083,12 @@ plus up to 4 beside the relay it faces (pulses are cheap; +X transport stays the
   designs do not fail only at their edges: even periodic, edge-free arrangements do not close.
   sweep12.sh runs P = 3, 4 for L = 6..12 (no shuttle visits in this mode).
 - v4 (sym-4) stopped at 04:49 to free cores: 46 seed jobs complete (L = 6..10), 0 designs.
+
+## 05:03 the smallest "one move short" structure and why it dies
+With one injected move (L = 6, nmax 5) the closures are all the slime-free inchworm
+[P, Q, O] (P pushes [Q, O]; O faces -X into Q's back; Q pulls P) with P held by a rod R in a
+side row, R's +1 per period injected (or R glued to a slime whose move is injected). Every one
+fails the snapshot check at Q's extension: Q is fired by O's transport pulse at tau 2 while P's
+arm still occupies Q's front cell - exactly the tau-2 race of `race_q2.py` (8/20 vs 12/20).
+The 5-block variants fail by occupancy (the glued slime lands on P's cell). So the closest
+self-powered PL2 structures in the u-model are one injected rod move away AND hit the race.
