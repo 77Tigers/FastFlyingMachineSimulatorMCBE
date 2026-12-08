@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "name": "unitAQ2-before_natural",
+  "flyer": "candidate.flyer",
+  "period_ticks": 12,
+  "advance": 4,
+  "cycles": 3,
+  "recurrence": "exact",
+  "prescribed_script": "drive.txt",
+  "prescribed_order": "before_natural",
+  "ports": [
+    {
+      "name": "T1_in",
+      "role": "input",
+      "at": [
+        15,
+        4,
+        0
+      ],
+      "word": "mwwmmm"
+    },
+    {
+      "name": "T4_in",
+      "role": "input",
+      "at": [
+        14,
+        0,
+        0
+      ],
+      "word": "mmmmww"
+    },
+    {
+      "name": "P_out",
+      "role": "output",
+      "at": [
+        15,
+        0,
+        1
+      ],
+      "word": "wmmwmm"
+    },
+    {
+      "name": "Q_out",
+      "role": "output",
+      "at": [
+        13,
+        1,
+        1
+      ],
+      "word": "mmwmmw"
+    }
+  ]
+}

@@ -59,6 +59,52 @@ rider law (push-then-pull lifecycle = 4 riders per push, load = cells + 4), gene
   exported with `tools/spacetime_contract.py` (towers prescribed): **PASS 80/80 both orders, plate natural load
   7-8.**  2-fold symmetric (rot180 about the core + 3-slot shift swaps TA and TB).
 
+## Slot-level closure analysis (plates/closure.py, carry.py, rigid_sets.py)
+Which sets of body words can close into a 3.333 flyer that contains P = mmwmmw class 0?  Per (body, move slot t)
+one needs a push fired at t or a pull (sticky) fired at t-1; a piston fired at f is rigid on a host that rests
+exactly at f, f+1, or a hopper that every moving slot has a carrier for; power = an RB with a unique relative
+offset at f, or an observer on a body that moved at f-1 (unique among its pulses).  Rules that matter:
+- **Push race**: a push at t on a victim that also moved at t-1 races the pusher's carrier (they were already
+  adjacent at t-1).  So a move right after a move must be a pull.  Without this rule the analysis is wrong
+  (it would admit 2-body {M0,M1} and Unit B).  With it, {M0,M1,M2} (= the PL22 record's word set) is feasible -
+  a sanity check.
+- **Carrier rule**: glue may sit beside a hopper in every slot except the hopper's fire slot while the glue moves
+  (checker: touches_unfired_piston); at f+1 the piston is extended, i.e. immovable.  (An older, stricter rule -
+  no glue in either frozen slot - wrongly killed everything below 5 bodies.)
+- **Third-party RB drag**: an RB on X can't power a push on V if V moved at f-1 while X rested (V's contact slides
+  past X's RB); pulls are fine.
+Results (race rule on; symmetric = closed under the +3-slot shift):
+- 2 bodies: none.  3 bodies: {M0,M1,M2} and {M0, mwmmmw, mmwmwm}.  **{P, TA, TB} (Unit A + its two towers) can't
+  close**: T1 needs a move at slot 0 (only a fire-5 hopper; nobody carries it in slot 4) - proven, not just untried.
+- 4 bodies, symmetric with towers: {M0, M2, T1, T4} (Unit A + a second plate Q of class 2) and {M0, M1, T2, T5}.
+- **All-rigid** (no hoppers) needs all six tower windows + the plate (7 bodies).
+- **Unit B (plate driven by the three even towers of screw6 / mixed_screw / hill_climb) is impossible**: P class 0
+  must move at 2 right after moving at 1, i.e. a pull fired at 1, and no even tower rests at 1,2; any push at 2
+  races.  Same for every class (relabel).  Even-window engines can't drive an mmwmmw plate with rigid / hopper
+  pistons - they need an odd tower.
+- {M0, M2, T1, T4} details: f0 hoppers (move 2,3,4,5) can only be carried by P in slot 5 (T1 moves in slot 0 at the
+  same offset -> touches the unfired piston); fire-2 hoppers only by Q in slot 1.  So P must carry every fire-0 / 3
+  hopper (T4's and Q's clamp pairs) at 5 / 2 and Q carries the P-observer stickies.  closed4.py / c5.py / aq.py hold
+  checker-clean fixed parts (power exactly as planned) but routing the glue did not finish within 5 s: Q (symmetric
+  under the rot180) must cross the axis that P occupies, and the hopper spots next to P's 7-cell core run out
+  (each lane next to the core holds one fire-0 and no fire-3 hopper; spots next to P's RBs are forbidden because the
+  RB would power the hopper at the wrong time).  Estimated loads: P 13-15 (+4 riders at slot 5), Q 16-18.
+
+## Unit AQ' - two mmwmmw plates from two towers (plates/aq2.py, aq2_route.py, run_aq2.py) - PASS 80/80
+Asymmetric (Q sits on top of P).  P = M0 clamped rigidly by prescribed towers T1 / T4 (Unit A); Q = M2 (rests 2,5)
+moved only by hopper stickies:
+- QB2 fire 0 (pull at 1) and QA2 fire 3 (pull at 4), Q's own RBs, sitting on P's two contacts (1,+-1,1) - P is
+  their sole carrier in slots 5 / 2;
+- Q5 fire 5 (pull at 0) and Q2 fire 2 (pull at 3), powered by P's observers (P pulses 2,3,5,0, offset unique),
+  carried by Q itself (3,4 / 0,1) and by P (1,2 / 4,5).
+P needs 2 observers + 2 glue cells above its core; the router (tight boxes, 3.3 s, OPTIMAL for the box) adds 8 P and
+12 Q cells.  Checker clean; spacetime_contract export: **PASS 80/80 both orders**.  Loads: P 19 cells (22-23 with
+3-4 riders), Q 18 (20-22), towers 7-9.  So the mechanism is sim-proven, but the loads are no better than PL22:
+Q's four contacts spread over 5 x-layers (sticky contacts sit 2 behind, pusher contacts 1 ahead) and P has to grow
+arms to carry Q5 / Q2.  Lessons: P is the unique slot-5 carrier of every fire-0 hopper, so a plate that hosts the
+second plate's clamps should be built with spare lateral glue from the start; capping P <= 14 / Q <= 15 is
+infeasible in the same boxes.
+
 ## Log
 - 21:26 notes written; next: exact single-template model (screw images) with 5 s cap.
 - 22:10 tmodel results recorded (ring >= 20 cells, feed-forward 25 found / bound 15-17).

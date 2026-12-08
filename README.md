@@ -199,6 +199,12 @@ destinations, carriers, drags, sequential-push hazards (pushes of one tick run o
 immovable for the rest of the tick), power per slot and per-push loads; `Design.to_flyer(slot)` exports a `.flyer`.
 [`tools/flyer_to_spacetime.py`](tools/flyer_to_spacetime.py) `FILE PERIOD_SLOTS [--check]` imports a working flyer into such a
 Design (bodies, words, pistons with fire slots and victims, from `hoptrace`) and runs the checker on it.
+[`tools/spacetime_route.py`](tools/spacetime_route.py) `route(design, boxes, budget)` adds the fewest glue cells to
+such a Design so every body is connected and every piston has a carrier (CP-SAT over checker-filtered candidate
+cells; `tie=` forces a symmetric answer, `caps=` bounds a body's cells, `conn='lazy'` uses separator cuts instead of
+a flow model). [`tools/spacetime_contract.py`](tools/spacetime_contract.py) `export(design, out, inputs={body: cap},
+outputs=[...])` writes a Design as an extension contract (inputs prescribed by `drive.txt`, outputs natural) and runs
+`tools/extension_contract.py` on both orders (`samples=True` for the 80-sample gate).
 
 The Python editor and native solver need no third-party Python packages. For the
 optional offline synthesis scripts that use OR-Tools, NumPy or SciPy, install the
