@@ -105,7 +105,35 @@ arms to carry Q5 / Q2.  Lessons: P is the unique slot-5 carrier of every fire-0 
 second plate's clamps should be built with spare lateral glue from the start; capping P <= 14 / Q <= 15 is
 infeasible in the same boxes.
 
+## Double Unit A (6 bodies, 2-fold symmetric) - built to the routing stage, abandoned on load (plates/d6*.py)
+Bodies P = M0 (z 0) clamped by T1 / T4 and Q = M2 (z 3) clamped by T0 / T3 (Unit A twice, Q mirrored), symmetry
+S = (slot + 3, x + 2, y -> -y) mapping P -> P, Q -> Q, T1 <-> T4, T0 <-> T3 (d6s.py builds every cell and piston
+with its image).  Every tower move is a rigid pull/push by another tower (fire = host's first rest slot) except one
+per tower: T4@3 / T0@3 are f2 hopper pulls, T1@0 / T3@0 their f5 images; Q is the only slot-1 carrier of an f2 hopper
+(the only body moving at 1 and resting at 2).  The diagonal T1 -> T0 @2 (and T4 -> T3 @5) can instead be an f2 push
+hopper carried by Q, which turns the tower graph from K4 into a ring T1-T3-T0-T4.
+Rules found on the way (all checker-verified):
+- Crossing the mirror plane: a tower cell at (a, 0, z) at slot 0 has its image at (a-1, 0, z), so a tower and its
+  image tower always touch where they cross y = 0 -> they must be different materials (T1 honey / T4 slime,
+  T0 / T3 likewise); each tower then has one same-material neighbour, and "bar" rods (cells only at the two clamp
+  hosts on the plate's row) keep a same-material tower off its plate.
+- Power without the plates: T4's observer powers T1's fire-1 pistons (T4 pulses 1-4, offset unique at 1), T0's
+  observer powers T3's fire-3 pistons; T0's RB powers fire-2 hoppers (offset unique), P's observer too.
+- Pipeline (each run < 5 s): per-module candidate scans with host / carrier feasibility tested on the cell AND its
+  symmetric image together (materials break the symmetry), pairwise compatibility, DFS with conflict-directed
+  backjumping on minimal infeasible carrier cores (d6joint2.py: CP-SAT over cells next to pistons only),
+  then body-by-body routing (d6seq.py) with tools/spacetime_route.py (new: precomputed candidates).
+- Result: complete jointly carrier-feasible module sets exist (d6pick3/4/5.py), but the loads are wrong.  With
+  plate power (d6pick3) the plates collect RBs / observers / carriers (P needed 40 more cells to connect, 57 total);
+  with tower power (d6pick4) the plates stay at 7 cells but each tower holds rod 7 + 5 hosted pistons + powering
+  observers + hopper RBs + carriers = 15-20 cells before connection, i.e. pushes of 20-25.
+- Why it cannot win: every body moves 4 slots of 6 and every piston rides some body in 4 slots, so riders per push
+  average >= (#pistons / #bodies) >= 4.  Unit A puts all of a plate's 4 pistons on the towers (plate riders 0,
+  tower riders 5+), the opposite of a balanced load.  A sub-22 engine has to spread pistons evenly, e.g. plates
+  carrying hoppers for the towers.
+
 ## Log
 - 21:26 notes written; next: exact single-template model (screw images) with 5 s cap.
 - 22:10 tmodel results recorded (ring >= 20 cells, feed-forward 25 found / bound 15-17).
 - 23:30 Unit A plate extension passes 80/80 (plate load 8); tools/spacetime_contract.py exporter.
+- 02:30 double Unit A routed to carrier level; dropped on the load argument (notes above).

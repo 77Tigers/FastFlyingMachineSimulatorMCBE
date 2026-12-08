@@ -36,9 +36,12 @@ def _key(e):
     return repr(e)
 
 
-def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_carrier',), tie=None, first=False, conn=True, carry=True):
+def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_carrier',), tie=None, first=False, conn=True, carry=True,
+          cand=None):
     """tie: optional function (body, cell) -> (body, cell) (a symmetry of the design); a candidate and its image are
-    chosen together.  first: stop at the first feasible answer instead of minimising."""
+    chosen together.  first: stop at the first feasible answer instead of minimising.
+    cand: optional precomputed candidates {(body, cell): set of (piston, slot) it carries} (see candidates());
+    lets a big box be generated body by body in separate short runs."""
     T0 = time.time()
     base = d.check()
     hard = [e for e in base if e[0] not in ignore]
@@ -47,7 +50,9 @@ def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_
         return None
     need = {(e[2], e[1]) for e in base if e[0] == 'no_carrier'}
     basekeys = {_key(e) for e in base}
-    cand = {}          # (b, p) -> set of fixed (piston, slot)
+    if cand is not None:
+        cand = dict(cand); boxes = {}
+    else: cand = {}    # (b, p) -> set of fixed (piston, slot)
     for b, bx in boxes.items():
         body = d.bodies[b]
         for p in _box(bx):
@@ -151,7 +156,7 @@ def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_
         if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             if verbose: print('round', it, s.StatusName(st), f'{time.time() - T0:.1f}s')
             return None
-        sol = {b: [] for b in boxes}
+        sol = {b: [] for b in d.bodies}
         for k in items:
             if s.Value(x[k]): sol[k[0]].append(k[1])
         if lazy:
@@ -184,6 +189,19 @@ def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_
         nogoods.append(sorted(set(bad)))
         it += 1
     return None
+
+
+def candidates(d, b, box, ignore=('no_carrier',)):
+    """route()'s candidate cells of one body inside box: {(b, cell): set of (piston, slot) the cell carries}."""
+    base = d.check(); basekeys = {_key(e) for e in base}
+    need = {(e[2], e[1]) for e in base if e[0] == 'no_carrier'}
+    body = d.bodies[b]; out = {}
+    for p in _box(box):
+        if p in body.cells: continue
+        body.cells[p] = ('G',); e = d.check(); del body.cells[p]
+        if any(_key(x) not in basekeys for x in e): continue
+        out[(b, p)] = need - {(x[2], x[1]) for x in e if x[0] == 'no_carrier'}
+    return out
 
 
 def _cuts(d, sol, items):

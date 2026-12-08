@@ -202,7 +202,8 @@ Design (bodies, words, pistons with fire slots and victims, from `hoptrace`) and
 [`tools/spacetime_route.py`](tools/spacetime_route.py) `route(design, boxes, budget)` adds the fewest glue cells to
 such a Design so every body is connected and every piston has a carrier (CP-SAT over checker-filtered candidate
 cells; `tie=` forces a symmetric answer, `caps=` bounds a body's cells, `conn='lazy'` uses separator cuts instead of
-a flow model). [`tools/spacetime_contract.py`](tools/spacetime_contract.py) `export(design, out, inputs={body: cap},
+a flow model; `cand=` takes candidates precomputed body by body with `candidates(design, body, box)`, so a big box
+fits in several short runs; `conn=[bodies]` connects only those bodies). [`tools/spacetime_contract.py`](tools/spacetime_contract.py) `export(design, out, inputs={body: cap},
 outputs=[...])` writes a Design as an extension contract (inputs prescribed by `drive.txt`, outputs natural) and runs
 `tools/extension_contract.py` on both orders (`samples=True` for the 80-sample gate).
 
