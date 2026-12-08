@@ -2,6 +2,21 @@
 
 Goal and stopping condition: see CHECKLIST.md. Deadline file `.claude/deadline`; extend it if not done.
 
+## STATUS 2026-12-08 04:10 (read first; older status below)
+- No PL2 flyer yet. Lean (general model unless noted): `Formal/PL2/OneSource2.lean`
+  `pl2_one_source_adv` (no glue + one rod/redstone source => bounded advance), `PushReach.lean`
+  (glue-free push reach / rays / never hits its side source), `RearSource.lean` (rear piston's
+  power source sits beside it), `MonoL6Count.lean` (counting core of the monotone L <= 6 theorem).
+- Search tool `tools/pl2_ugame.py` (README): u-model = every block +X once per period, plus
+  observer/rod shuttle visits; all power options of sim.rs power_stage. Validated: at --pl 3 it
+  rediscovers compact_slime (and 2-/4-copy symmetric versions), 20/20 real sim.
+  PL2: 0 closed designs in every completed run (Q seed nmax 10 grid 3 L 6..12; sym-4 quotient
+  nmax 9; v2 nmax 10-12; see the 02:37-04:10 sections). One injected pulse: still 0 (nmax 9).
+  One injected move: 870 rigid closures at L 6 nmax 8, all geometrically impossible.
+- So within the u-model PL2 is "more than one source short" for small machines; a flyer, if one
+  exists, needs >= 10 blocks of non-symmetric structure, or moves outside the model (pistons
+  moved sideways, blocks moved several times per period, Java-PL1-style shuttles).
+
 ## STATUS (22:30, updated 22:59, read first)
 - Best artifacts: `core7line.py` (L = 7) = compact core {A, g2} + {g, Q} with its two sources in one
   pushed line [R1, O]; only V's pulse (tau = 1) and V's hop (+1 at tau 6) are injected. 20/20 x 6.
