@@ -41,7 +41,12 @@ PISTONS = "PQW"
 PL = 2  # push limit (set by --pl; >2 only for sanity checks)
 
 
+TORUS = 0  # > 0: y is periodic with this period (--torus, abstract check only)
+
+
 def vadd(a, b):
+    if TORUS:
+        return (a[0] + b[0], (a[1] + b[1]) % TORUS, a[2] + b[2])
     return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
 
 
@@ -159,6 +164,8 @@ class Search:
 
     def canon(self, r):
         """(canonical row, k) with rot(r, k) == canonical row."""
+        if TORUS:
+            return (r[0] % TORUS, r[1]), 0
         if self.sym == 1 or r == (0, 0):
             return r, 0
         for k in range(self.sym):
@@ -172,7 +179,10 @@ class Search:
         out = []
         for dy, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             q = (y + dy, z + dz)
-            if self.sym == 1:
+            if TORUS:
+                if any(z + dz == r[1] for r in self.rows):
+                    out.append((q, ((y + dy) % TORUS, z + dz), 0))
+            elif self.sym == 1:
                 if q in self.rows:
                     out.append((q, q, 0))
             else:
@@ -341,7 +351,7 @@ class Search:
                 e.ext[p], e.ret[p], e.src[p] = (p, C), (p, C + 2), ("I",)
                 yield e
         # visit pulses
-        if self.visits and self.sym == 1 and not nested:
+        if self.visits and self.sym == 1 and not TORUS and not nested:
             yield from self.visit_options(d, p)
 
     def visit_geom(self, prow, phi, f, event):
@@ -678,7 +688,9 @@ class Search:
             self.abstract_ok += 1
             desc = describe(d, u)
             self.log(f"ABSTRACT OK n={len(d.kind)} (expanded {len(dd.kind)}): {desc}")
-            if self.free_pulses or self.free_moves:
+            if TORUS:
+                ok, info = False, "not run (torus design: abstract check only)"
+            elif self.free_pulses or self.free_moves:
                 ok, info = False, "not run (design has injections: %d pulses, %d moves)" % (
                     sum(1 for x in d.src if x and x[0] == "I"),
                     sum(1 for m in d.mover if m and m[1] == "inject"))
@@ -882,6 +894,9 @@ def check(L, d, u):
             return None
 
     def adj(c1, c2):
+        if TORUS:
+            dy = abs(c1[1] - c2[1])
+            return abs(c1[0] - c2[0]) + min(dy, TORUS - dy) + abs(c1[2] - c2[2]) == 1
         return sum(abs(a - b) for a, b in zip(c1, c2)) == 1
 
     rodface = {}
@@ -1144,6 +1159,8 @@ def main():
                     help="search designs invariant under a 2- or 4-fold rotation about row (0,0)")
     ap.add_argument("--radius", type=int, default=2, help="row box |y|,|z| <= radius for --sym")
     ap.add_argument("--seed-row", type=str, default=None, help="y,z of the seed piston")
+    ap.add_argument("--torus", type=int, default=0,
+                    help="period P >= 3: rows (y mod P, z), an infinite y-periodic crystal (abstract only)")
     ap.add_argument("--restarts", type=int, default=0,
                     help="randomised DFS: this many restarts (random branch order) of --budget nodes")
     ap.add_argument("--budget", type=int, default=200000)
@@ -1153,10 +1170,13 @@ def main():
                     help="diagnostic: allow K injected block moves (abstract check only)")
     ap.add_argument("--ff", action="store_true", help="fail-first branching")
     a = ap.parse_args()
-    global PL
+    global PL, TORUS
     PL = a.pl
+    TORUS = a.torus
     g = a.grid
     rows = [(y, z) for y in range(g) for z in (range(g) if a.dim == 3 else [0])]
+    if a.torus:
+        rows = [(y, z) for y in range(a.torus) for z in (range(g) if a.dim == 3 else [0])]
     out = Path(a.out) if a.out else None
     if out:
         out.mkdir(parents=True, exist_ok=True)
@@ -1171,6 +1191,8 @@ def main():
                glazed=not a.no_glazed, failfirst=a.ff,
                sym=a.sym, radius=a.radius)
     s.free_pulses, s.free_moves = a.free_pulses, a.free_moves
+    if a.torus and not a.seed_row:
+        s.seed_row = (0, g // 2 if a.dim == 3 else 0)
     if a.seed_row:
         s.seed_row = tuple(int(v) for v in a.seed_row.split(","))
     elif a.sym > 1:

@@ -1074,3 +1074,12 @@ plus up to 4 beside the relay it faces (pulses are cheap; +X transport stays the
   deleted; they are not evidence. Exhaustive small searches are what works.
 - Started v10 (sweep10.sh): 2-fold symmetric designs, quotient nmax 8 (machines up to ~16
   blocks), radius 2, all power options, Q at every quotient row, L = 6..12.
+
+## 04:49 crystals (--torus P): is the obstruction a boundary effect?
+- New mode: rows (y mod P, z), so a design is an infinite y-periodic crystal; one period cell
+  holds nmax blocks; abstract check only. Sanity: at --pl 3, L = 6 it finds compact_slime
+  crystals for P = 3 and 4.
+- PL2, P = 4, z in 0..2, nmax 8, L = 9: **0 crystals** (3.6M nodes, complete). So small PL2
+  designs do not fail only at their edges: even periodic, edge-free arrangements do not close.
+  sweep12.sh runs P = 3, 4 for L = 6..12 (no shuttle visits in this mode).
+- v4 (sym-4) stopped at 04:49 to free cores: 46 seed jobs complete (L = 6..10), 0 designs.
