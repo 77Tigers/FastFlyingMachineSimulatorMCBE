@@ -23,7 +23,7 @@ out = ["# u-game runs (tools/pl2_ugame.py)", "",
 for r in rows:
     out.append("| %s | %s | %s | %s | %s | %s |" % r[:6])
 tot = sum(1 for r in rows if r[1] == "complete")
-plain = [r for r in rows if "free" not in r[0] and "1p" not in r[0]]
+plain = [r for r in rows if not any(t in r[0] for t in ("free", "1p", "1move"))]
 out += ["", f"{len(rows)} runs, {tot} complete; closed designs in runs without injections: "
         f"{sum(int(r[3]) for r in plain if r[3].isdigit())} (runs with injected pulses/moves: "
         f"{sum(int(r[3]) for r in rows if r not in plain and r[3].isdigit())} closed, "
