@@ -195,6 +195,12 @@ blocks can advance forever under the push limit 1 move law with power and timing
 [`flyers/WIP/experiments/pl1_constructor_20261202/movegame/`](flyers/WIP/experiments/pl1_constructor_20261202/movegame/README.md)), and prints a witness. [`tools/flyer_graph.py`](tools/flyer_graph.py) `FILE PERIOD_SLOTS` turns them into the body graph of a
 flyer: each body's word, rigid pushes (X =rigid=> Y) and hoppers with their carriers (Y <= hop[Z]). [`tools/flyer_slices.py`](tools/flyer_slices.py) `FILE [--bodies]` prints a flyer as lane maps, one per
 x layer (glue bodies lettered by mean x, p/s pistons, r redstone blocks), and with `--bodies` each body's cells per layer.
+[`tools/pl2_ugame.py`](tools/pl2_ugame.py) `L NMAX [--seed Q|P|compact|R|S|G] [--pl K] [--sym 1|2|4 --radius R --seed-row Y,Z]`
+searches flyers whose blocks each advance +X once per period L (observers may also make one shuttle visit), built
+need by need (every block a mover, every piston a source) over difference constraints on u = L*x - arrival; finished
+designs are checked snapshot by snapshot and then in the real simulator (20 seeds x phases). `--sym` searches only
+designs invariant under a 2- or 4-fold rotation about row (0,0) (centre-row hubs feed every copy). Sanity check:
+`--pl 3` at L = 6 rediscovers `flyers/bank/pl3/compact_slime.flyer` (and its 2- and 4-copy symmetric versions).
 
 The Python editor and native solver need no third-party Python packages. For the
 optional offline synthesis scripts that use OR-Tools, NumPy or SciPy, install the

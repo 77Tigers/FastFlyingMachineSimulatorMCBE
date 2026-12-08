@@ -1,0 +1,30 @@
+L=12 nmax=12 dim=3 grid=4 seed=compact visits=True glazed=True
+nodes 200000 finished 0 concrete 0 abstract_ok 0 hits 0 23s
+nodes 400000 finished 0 concrete 0 abstract_ok 0 hits 0 47s
+nodes 600000 finished 0 concrete 0 abstract_ok 0 hits 0 79s
+nodes 800000 finished 0 concrete 0 abstract_ok 0 hits 0 107s
+nodes 1000000 finished 0 concrete 0 abstract_ok 0 hits 0 138s
+nodes 1200000 finished 0 concrete 0 abstract_ok 0 hits 0 167s
+nodes 1400000 finished 0 concrete 0 abstract_ok 0 hits 0 192s
+nodes 1600000 finished 0 concrete 0 abstract_ok 0 hits 0 218s
+nodes 1800000 finished 0 concrete 0 abstract_ok 0 hits 0 254s
+nodes 2000000 finished 0 concrete 0 abstract_ok 0 hits 0 280s
+nodes 2200000 finished 0 concrete 0 abstract_ok 0 hits 0 314s
+nodes 2400000 finished 0 concrete 0 abstract_ok 0 hits 0 338s
+nodes 2600000 finished 0 concrete 0 abstract_ok 0 hits 0 362s
+nodes 2800000 finished 0 concrete 0 abstract_ok 0 hits 0 396s
+nodes 3000000 finished 0 concrete 0 abstract_ok 0 hits 0 420s
+nodes 3200000 finished 0 concrete 0 abstract_ok 0 hits 0 454s
+nodes 3400000 finished 0 concrete 0 abstract_ok 0 hits 0 479s
+nodes 3600000 finished 0 concrete 0 abstract_ok 0 hits 0 502s
+nodes 3800000 finished 0 concrete 0 abstract_ok 0 hits 0 536s
+nodes 4000000 finished 0 concrete 0 abstract_ok 0 hits 0 562s
+nodes 4200000 finished 0 concrete 0 abstract_ok 0 hits 0 598s
+nodes 4400000 finished 0 concrete 0 abstract_ok 0 hits 0 656s
+nodes 4600000 finished 0 concrete 0 abstract_ok 0 hits 0 717s
+nodes 4800000 finished 0 concrete 0 abstract_ok 0 hits 0 775s
+nodes 5000000 finished 0 concrete 0 abstract_ok 0 hits 0 830s
+nodes 5200000 finished 0 concrete 0 abstract_ok 0 hits 0 889s
+nodes 5400000 finished 0 concrete 0 abstract_ok 0 hits 0 943s
+nodes 5600000 finished 0 concrete 0 abstract_ok 0 hits 0 999s
+DONE nodes 5677658 finished 0 concrete 0 abstract_ok 0 hits 0 real_ok 0 1022s

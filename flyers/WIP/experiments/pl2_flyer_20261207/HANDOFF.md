@@ -985,3 +985,19 @@ monotone model). Bounds Bnd B M with B + 4 <= M (PL1: B + 3). Proof = PL1 turn_b
 NoGlue is carried inside the tick by KindsOK. Axioms: propext, Classical.choice, Quot.sound.
 Consequence for design: a PL2 flyer needs glue, an observer, a hard-powered solid, or >= 2 rod/redstone
 sources. All our machines use slime (g_P) or >= 2 sources, consistent with this.
+
+## 02:37 u-game search tool (tools/pl2_ugame.py), v1-v3 results (monotone + observer visits)
+- Model: every block advances +X once per period on its track (u = L*x - arrival), observers may
+  also make one shuttle visit per period (sticky W pushes O out -X or sideways and pulls it back).
+  Pistons P (+X), Q (-X sticky), W (shuttle); sources rods, observers, glazed and slime relays,
+  visit pulses; moves push1/push2, pull, glue. Need-driven DFS over difference constraints, then
+  snapshot-exact one-period check and the real sim (20 seeds x phases, 4 periods).
+- **Pipeline check: at --pl 3 the search rediscovers bank/pl3/compact_slime (L = 6, 6 blocks,
+  3 symmetry classes), all 20/20 in the real sim.** So the PL2 zeros below are real for the model.
+- PL2 results, 0 closed designs everywhere:
+  * v1 (monotone, no relays): seed Q L = 7 nmax 10, compact L = 7 nmax 13 grid 4.
+  * v2 (+ glazed relays, observer visits; no slime relays): seeds Q, P nmax 10 and compact
+    nmax 12 (grid 4), L = 7..12 (ugame_runs/v2_*, ~30M nodes each).
+  * v3 (+ slime relays, multi-glue for PL > 2, root symmetry): running in the background
+    (sweep3.sh: Q/P nmax 10-11, compact nmax 12, L = 6..12).
+- Model limits: visits only for observers, pistons never visit, no same-row power sources.

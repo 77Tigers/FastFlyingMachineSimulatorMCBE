@@ -78,6 +78,7 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 23:06 rear_visitor.py 20/20 x 8: core [A, Q] self-fired via -X visitor X; W x2, P_W, P_W hop still injected.
 - 23:10 rear_visitor_compact.py 20/20 x 8: compact core self-fired, visitor X feeds g2 relay; 22:57 race note corrected.
 - 23:11 visitor rears still owe W x2, P_W, P_W hop; shuttle row = second small machine (next session).
+- 02:37 u-game search (tools/pl2_ugame.py): rediscovers compact_slime at PL3; PL2 v1/v2: 0 designs (nmax 10-13, L 7-12); v3 running.
 - 23:11 near miss: slot observer O2 can time P_W (p = 2) via slime g_P; blocked by {g_P, P_W} advance.
 - 23:14 rear_visitor_y.py 20/20 x 8: fully physical (no teleport), 7 blocks, A/Q self-fired, 4 injected pulses (W x2, P_W, Y).
 - 23:15 rear_visitor_y capacity exactly full (7 = 7); any extra source needs a new pusher.
@@ -96,3 +97,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 23:32 fixed tick-0 injector removal / trace frame in 4 gadget scripts; results unchanged.
 - 23:39 Lean push_ray / push_misses_side' (any direction); deadline moved to 06:00 by user.
 - 23:43 2.2 done in Lean: pl2_one_source_adv (general model, no glue, one rod/redstone source).
+- 02:37 u-game search (tools/pl2_ugame.py): rediscovers compact_slime at PL3 (20/20 real sim); PL2 v1/v2: 0 closed designs (nmax 10-13, L 7-12); v3 (slime relays, symmetry) running.
