@@ -638,6 +638,8 @@ class Search:
         if self.rand is not None:
             kids = list(self.mover_options(d, self.rand.choice(todo)))
             self.rand.shuffle(kids)
+            # prefer options that add few blocks (closing needs), random within a size
+            kids.sort(key=lambda e: len(e.kind))
             for e in kids:
                 self.dfs(e)
             return

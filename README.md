@@ -200,7 +200,7 @@ searches flyers whose blocks each advance +X once per period L (observers may al
 need by need (every block a mover, every piston a source) over difference constraints on u = L*x - arrival; finished
 designs are checked snapshot by snapshot and then in the real simulator (20 seeds x phases). `--sym` searches only
 designs invariant under a 2- or 4-fold rotation about row (0,0) (centre-row hubs feed every copy); `--restarts K
---budget N` samples bigger designs by randomised restarts; `--free-pulses K` / `--free-moves K` allow K injected
+--budget N` samples bigger designs by randomised restarts (weak: it misses compact_slime at PL3); `--free-pulses K` / `--free-moves K` allow K injected
 pulses / moves (diagnostic, abstract check only). Power options follow `power_stage` in `src/sim.rs`: rods,
 observers (side row or same row), slime / glazed / smooth-stone relays fed by observers or faced by rods, and
 shuttle visits of observers and rods. Sanity check:

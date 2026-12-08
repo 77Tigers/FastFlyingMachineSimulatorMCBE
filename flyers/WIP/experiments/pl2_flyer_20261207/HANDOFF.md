@@ -1066,3 +1066,11 @@ W pushes a rod (facing -X) back one cell so it faces a glazed block; a probe bes
 block (not beside the rod) extends at W ext + 2 and retracts at W ret + 2. Confirms the v7 timing
 for rod visits / rod -> relay power. One rod visit can hold up to 4 pistons beside its out cell
 plus up to 4 beside the relay it faces (pulses are cheap; +X transport stays the bottleneck).
+
+## 04:31 randomised restarts are weak; replaced by exhaustive symmetric runs
+- Test: at --pl 3, L = 6, nmax 10, 60 random restarts x 5000 nodes do NOT find compact_slime
+  (exhaustive nmax 6 finds it in ~5k nodes): the root has thousands of power options and random
+  deep dives never come back to small closures. So v8/v9 (random, nmax 12-14) were stopped and
+  deleted; they are not evidence. Exhaustive small searches are what works.
+- Started v10 (sweep10.sh): 2-fold symmetric designs, quotient nmax 8 (machines up to ~16
+  blocks), radius 2, all power options, Q at every quotient row, L = 6..12.
