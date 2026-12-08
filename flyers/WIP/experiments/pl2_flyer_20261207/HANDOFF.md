@@ -1092,3 +1092,14 @@ fails the snapshot check at Q's extension: Q is fired by O's transport pulse at 
 arm still occupies Q's front cell - exactly the tau-2 race of `race_q2.py` (8/20 vs 12/20).
 The 5-block variants fail by occupancy (the glued slime lands on P's cell). So the closest
 self-powered PL2 structures in the u-model are one injected rod move away AND hit the race.
+
+## 05:11 lead for the next session: dodge the tau-2 race with a rod-held Q (outside the u-model)
+- Observer-fired pistons do not retry a blocked extension; rod-held ones stay angry and retry
+  (sim facts above). In [P, Q, X] put a ROD X in Q's slot: P pushes [Q, X] at 0, Q is held by X
+  and retries until P's arm is gone, so no race. Q then retracts (pulling P) only when X leaves
+  Q's back, so X must be moved a second time in the period (e.g. pulled +1 by a sticky Q2 two
+  cells ahead, or shuttled sideways). That is two moves per period for X: outside the u-model
+  (which allows only observer/rod VISITS by a sticky shuttle), so none of the sweeps saw it.
+- Budget: P (load 2: Q, X), Q (load 1: P), X needs Q2 or a shuttle W, and P still needs a source
+  (a rod beside P or an observer). Cheapest guess: [P, Q, X] + W shuttling X sideways out of the
+  slot at Q's release time and back before P's next push = 4 blocks + P's source + movers for W.
