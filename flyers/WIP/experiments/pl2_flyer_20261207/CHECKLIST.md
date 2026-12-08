@@ -98,3 +98,6 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 23:39 Lean push_ray / push_misses_side' (any direction); deadline moved to 06:00 by user.
 - 23:43 2.2 done in Lean: pl2_one_source_adv (general model, no glue, one rod/redstone source).
 - 02:37 u-game search (tools/pl2_ugame.py): rediscovers compact_slime at PL3 (20/20 real sim); PL2 v1/v2: 0 closed designs (nmax 10-13, L 7-12); v3 (slime relays, symmetry) running.
+- 03:12 v3 done (Q seed nmax 10, L 6-12: 0 designs); v4 symmetric (hub) search and v5 one-injection diagnostic running.
+- 03:16 same-row observers added to the u-game power options (model gap); PL3 sanity unchanged.
+- 03:40 u-game v7: smooth-stone relays, rod->relay hard power, rod visits (from sim.rs power_stage); v7 sweep running.

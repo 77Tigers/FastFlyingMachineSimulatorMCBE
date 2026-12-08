@@ -121,6 +121,7 @@ class Search:
                  sym=1, radius=2):
         self.failfirst = failfirst
         self.sym, self.radius = sym, radius
+        self.free_pulses = self.free_moves = 0
         self.seed_row = None
         if sym > 1:
             box = [(y, z) for y in range(-radius, radius + 1) for z in range(-radius, radius + 1)]
@@ -220,7 +221,7 @@ class Search:
         room = self.nmax - n
         # rods
         for s in range(n):
-            if d.kind[s] == "R" and d.row[s] in nb:
+            if d.kind[s] == "R" and d.row[s] in nb and d.visit[s] is None:
                 e = d.copy()
                 if e.rng(p, s, 3, L - 3):
                     e.ext[p], e.ret[p], e.src[p] = (p, 2), (s, L + 1), ("R", s)
@@ -250,8 +251,55 @@ class Search:
                     s = e.add("O", r, fc)
                     if self.set_pulse(e, p, s, 2, ("O", s)):
                         yield e
+        # rod hard-powering a relay X beside p (held like a rod; released by the first to leave)
+        def rodrelay(e, R_, X):
+            for base, other in ((R_, X), (X, R_)):
+                f = e.copy()
+                if f.rng(p, base, 3, L - 3) and f.rng(p, other, 3, L - 3) and f.edge(base, other, 0):
+                    f.ext[p], f.ret[p], f.src[p] = (p, 2), (base, L + 1), ("RR", R_, X)
+                    yield f
+        rk3 = ("G", "S", "T") if self.glazed else ("S", "T")
+        for X in range(n):
+            if d.kind[X] not in rk3 or d.row[X] not in nb:
+                continue
+            for R_ in range(n):
+                if d.kind[R_] == "R" and d.face[R_] is not None and d.face[R_][0] == 0 and                         self.canon((d.row[R_][0] + d.face[R_][1],
+                                    d.row[R_][1] + d.face[R_][2]))[0] == d.row[X]:
+                    yield from rodrelay(d, R_, X)
+            if room >= 1:
+                for rr in self.sides(d.row[X]):
+                    if rr == row:
+                        continue
+                    for fc in self.face_from(rr, d.row[X]):
+                        e = d.copy()
+                        R_ = e.add("R", rr, fc)
+                        yield from rodrelay(e, R_, X)
+        if room >= 2:
+            for kind in rk3:
+                for r in nb:
+                    for rr in self.sides(r):
+                        if rr == row:
+                            continue
+                        for fc in self.face_from(rr, r):
+                            e = d.copy()
+                            X = e.add(kind, r)
+                            R_ = e.add("R", rr, fc)
+                            yield from rodrelay(e, R_, X)
+        # same-row observer at the piston's back, facing it (P: behind, Q/W: at its +X side)
+        if d.face[p] in (PXV, NXV):
+            C = 2 - L * d.face[p][0]
+            for s in range(n):
+                if d.kind[s] == "O" and d.row[s] == row and d.face[s] == d.face[p]:
+                    e = d.copy()
+                    if self.set_pulse(e, p, s, C, ("O", s)):
+                        yield e
+            if room >= 1:
+                e = d.copy()
+                s = e.add("O", row, d.face[p])
+                if self.set_pulse(e, p, s, C, ("O", s)):
+                    yield e
         # relays (glazed, slime) fed by an observer's track pulse
-        rk = ("G", "S") if self.glazed else ("S",)
+        rk = ("G", "S", "T") if self.glazed else ("S", "T")
         for G in range(n):
             if d.kind[G] not in rk or d.row[G] not in nb:
                 continue
@@ -281,6 +329,12 @@ class Search:
                             O = e.add("O", ro, fc)
                             if e.rng(O, G, 0, L - 3) and self.set_pulse(e, p, O, 2, ("G", G, O)):
                                 yield e
+        # injected pulse (diagnostic: --free-pulses K)
+        if sum(1 for x in d.src if x is not None and x[0] == "I") < self.free_pulses:
+            for C in range(2, L - 3):
+                e = d.copy()
+                e.ext[p], e.ret[p], e.src[p] = (p, C), (p, C + 2), ("I",)
+                yield e
         # visit pulses
         if self.visits and self.sym == 1:
             yield from self.visit_options(d, p)
@@ -298,7 +352,7 @@ class Search:
         w_dx = 1 if f == NXV else 0            # W's column minus O's column
         return ev_row, home, w_row, ev_dx, w_dx
 
-    def visit_constraints(self, d, p, O, W, f, event, ev_dx, w_dx):
+    def visit_constraints(self, d, p, O, W, f, event, ev_dx, w_dx, rod=False):
         """Tie p's pulse to W's ext/ret and keep the visit inside O's stay."""
         L = self.L
         bE, CE = d.ext[W]
@@ -309,6 +363,13 @@ class Search:
         if not d.edge(bR, O, L - 2 - CR - L * w_dx):  # u_O - u_bR <= L - 2 - CR - L*w_dx
             return False
         dx = w_dx - ev_dx                              # x_W - x_p
+        if rod:
+            # a visiting rod holds p from its arrival in the out cell until it is pulled home
+            C = CE + L * dx + 2
+            if not d.rng(p, bE, C - L + 4, C - 2):
+                return False
+            d.ext[p], d.ret[p], d.src[p] = (bE, C), (bR, CR + L * dx + 2), ("V", O, "rod")
+            return True
         if event == "out":
             return self.set_pulse(d, p, bE, CE + L * dx + 2, ("V", O, event))
         return self.set_pulse(d, p, bR, CR + L * dx + 2, ("V", O, event))
@@ -318,18 +379,19 @@ class Search:
         n = len(d.kind)
         # reuse an existing visit
         for O in range(n):
-            if d.kind[O] != "O" or d.visit[O] is None:
+            if d.kind[O] not in "OR" or d.visit[O] is None:
                 continue
             W, f = d.visit[O]
             if W == p or d.ext[W] is None:
                 continue
-            phi = d.face[O]
-            for event in ("out", "back"):
+            isrod = d.kind[O] == "R"
+            for phi, event in ([(x, "out") for x in SIDES] if isrod else
+                               [(d.face[O], "out"), (d.face[O], "back")]):
                 ev_row, home, w_row, ev_dx, w_dx = self.visit_geom(prow, phi, f, event)
                 if home != d.row[O]:
                     continue
                 e = d.copy()
-                if self.visit_constraints(e, p, O, W, f, event, ev_dx, w_dx):
+                if self.visit_constraints(e, p, O, W, f, event, ev_dx, w_dx, rod=isrod):
                     yield e
         if self.nmax - n < 2:
             return
@@ -337,20 +399,21 @@ class Search:
             for f in [NXV] + SIDES:
                 if f == phi or f == tuple(-c for c in phi):
                     continue
-                for event in ("out", "back"):
+                for kind, event in (("O", "out"), ("O", "back"), ("R", "out")):
                     ev_row, home, w_row, ev_dx, w_dx = self.visit_geom(prow, phi, f, event)
                     if any(r not in self.rows for r in (ev_row, home, w_row)):
                         continue
                     if home == prow or w_row == prow and w_dx == ev_dx:
                         continue
                     e = d.copy()
-                    O = e.add("O", home, phi)
+                    O = e.add(kind, home, phi if kind == "O" else None)
                     W = e.add("W", w_row, f)
                     e.visit[O] = (W, f)
                     e.slot[W]["shuttle"] = O
                     for g in self.power_options(e, W):
                         h = g.copy()
-                        if self.visit_constraints(h, p, O, W, f, event, ev_dx, w_dx):
+                        if self.visit_constraints(h, p, O, W, f, event, ev_dx, w_dx,
+                                                  rod=(kind == "R")):
                             yield h
 
     # ---- movers ------------------------------------------------------------------------
@@ -416,6 +479,10 @@ class Search:
                     e = d.copy()
                     if self.set_glue(e, S, b):
                         yield e
+        if sum(1 for m in d.mover if m is not None and m[1] == "inject") < self.free_moves:
+            e = d.copy()
+            e.mover[b] = (-1, "inject")
+            yield e
         if n >= self.nmax:
             return
         for kind in ("P",) if pushonly else ("P", "Q"):
@@ -443,7 +510,38 @@ class Search:
         n = len(d.kind)
         unmoved = sum(1 for m in d.mover if m is None)
         free = sum(PL - d.load[i] for i in range(n) if d.kind[i] in "PQ")
-        return unmoved <= free + (self.nmax - n)
+        if unmoved > free + (self.nmax - n):
+            return False
+        if self.free_moves or PL != 2:
+            return True
+        # every unmoved block with no possible mover among the existing blocks needs a new
+        # block in its row (a new pusher serves two of them) or a new slime beside it
+        stuck = {}
+        for b in range(n):
+            if d.mover[b] is not None:
+                continue
+            row = d.row[b]
+            ok = False
+            for P in range(n):
+                if P == b or d.row[P] != row or d.load[P] >= PL:
+                    continue
+                if d.kind[P] == "P" and (d.slot[P].get("push1") is None or
+                                         d.slot[P].get("push2") is None):
+                    ok = True
+                    break
+                if d.kind[P] == "Q" and d.slot[P].get("pull") is None and d.kind[b] != "G":
+                    ok = True
+                    break
+            if not ok and d.kind[b] not in "SG" and d.visit[b] is None:
+                gs = self.glue_sides(row)
+                for S in range(n):
+                    if d.kind[S] == "S" and S != b and d.row[S] in gs and                             len(d.slot[S].get("glue", ())) < PL - 1:
+                        ok = True
+                        break
+            if not ok:
+                stuck[row] = stuck.get(row, 0) + 1
+        need = sum((c + 1) // 2 for c in stuck.values())
+        return need <= self.nmax - n
 
     def run(self, seed="Q"):
         if seed == "compact":
@@ -555,7 +653,12 @@ class Search:
             self.abstract_ok += 1
             desc = describe(d, u)
             self.log(f"ABSTRACT OK n={len(d.kind)} (expanded {len(dd.kind)}): {desc}")
-            ok, info = real_check(self.L, dd, uu, res)
+            if self.free_pulses or self.free_moves:
+                ok, info = False, "not run (design has injections: %d pulses, %d moves)" % (
+                    sum(1 for x in d.src if x and x[0] == "I"),
+                    sum(1 for m in d.mover if m and m[1] == "inject"))
+            else:
+                ok, info = real_check(self.L, dd, uu, res)
             self.log(f"   real sim: {info}")
             rec = {"L": self.L, "design": desc, "u": u, "real": info, "ok": ok,
                    "kind": d.kind, "row": d.row, "face": d.face, "src": d.src,
@@ -597,7 +700,9 @@ class Search:
                 e.ret[m] = (cp(bR, 0), CR)
             if d.src[i] is not None:
                 e.src[m] = (d.src[i][0],) + tuple(cp(x, 0) for x in d.src[i][1:])
-            if d.mover[i] is not None:
+            if d.mover[i] is not None and d.mover[i][1] == "inject":
+                e.mover[m] = d.mover[i]
+            elif d.mover[i] is not None:
                 mv, how = d.mover[i]
                 e.mover[m] = (cp(mv, (j + off(i, mv)) % self.sym) if how == "glue"
                               else cp(mv, j), how)
@@ -754,11 +859,14 @@ def check(L, d, u):
     for r in range(n):
         if d.kind[r] != "R":
             continue
+        if d.face[r] is not None:          # rod chosen to hard-power a relay
+            rodface[r] = d.face[r]
+            continue
         for f in FACES6:
             ok = True
             for t in range(L):
                 o = occ(t).get(vadd(cell(r, t), f))
-                if o and o[0] == "B" and d.kind[o[1]] in "SG":
+                if o and o[0] == "B" and d.kind[o[1]] in "SGT":
                     ok = False
                     break
             if ok:
@@ -799,11 +907,16 @@ def check(L, d, u):
                 cs = cell(s, t)
                 if adj(cs, c) and cs != front:
                     return True
+                if d.face[s] is not None:
+                    tc = vadd(cs, d.face[s])
+                    x = o.get(tc)
+                    if x and x[0] == "B" and d.kind[x[1]] in "SGT" and not moving(x[1], t)                             and adj(tc, c) and tc != front:
+                        return True
         for pc in pulse_cells(t):
             if pc == c:
                 return True
             x = o.get(pc)
-            if x and x[0] == "B" and d.kind[x[1]] in "SG" and adj(pc, c) and pc != front:
+            if x and x[0] == "B" and d.kind[x[1]] in "SGT" and not moving(x[1], t)                     and adj(pc, c) and pc != front:
                 return True
         return False
 
@@ -811,8 +924,13 @@ def check(L, d, u):
         a = arr(p, 0)
         e, r = sched[p]
         lenient = (d.src[p] is not None and d.src[p][0] != "R")
+        injected = d.src[p] is not None and d.src[p][0] == "I"
         for k in range(2, L + 1):
             if lenient and k == e + 1:
+                continue
+            if injected:
+                if not (e <= k < r) and powered(p, a + k):
+                    return None
                 continue
             if (e <= k < r) != powered(p, a + k):
                 return None
@@ -911,7 +1029,7 @@ def build_blocks(L, d, u, res):
         for b in range(n):
             if moving(b, t) or rel(b, t) <= 1:
                 clean = False
-            if d.kind[b] == "O":
+            if d.kind[b] == "O" or d.visit[b] is not None:
                 x = col(b, t)
                 evs = [arr(b, x)]
                 if d.visit[b] is not None:
@@ -944,6 +1062,8 @@ def build_blocks(L, d, u, res):
             blocks[c] = Block.observer(DIRS[d.face[b]])
         elif k == "S":
             blocks[c] = Block(Kind.SLIME)
+        elif k == "T":
+            blocks[c] = Block(Kind.SMOOTH_STONE)
         elif k == "G":
             blocks[c] = Block(Kind.GLAZED_TERRACOTTA)
     return blocks
@@ -995,6 +1115,10 @@ def main():
                     help="search designs invariant under a 2- or 4-fold rotation about row (0,0)")
     ap.add_argument("--radius", type=int, default=2, help="row box |y|,|z| <= radius for --sym")
     ap.add_argument("--seed-row", type=str, default=None, help="y,z of the seed piston")
+    ap.add_argument("--free-pulses", type=int, default=0,
+                    help="diagnostic: allow K injected piston pulses (abstract check only)")
+    ap.add_argument("--free-moves", type=int, default=0,
+                    help="diagnostic: allow K injected block moves (abstract check only)")
     ap.add_argument("--ff", action="store_true", help="fail-first branching")
     a = ap.parse_args()
     global PL
@@ -1014,6 +1138,7 @@ def main():
     s = Search(a.L, a.nmax, rows, a.max_sol, out, log, visits=not a.no_visits,
                glazed=not a.no_glazed, failfirst=a.ff,
                sym=a.sym, radius=a.radius)
+    s.free_pulses, s.free_moves = a.free_pulses, a.free_moves
     if a.seed_row:
         s.seed_row = tuple(int(v) for v in a.seed_row.split(","))
     elif a.sym > 1:

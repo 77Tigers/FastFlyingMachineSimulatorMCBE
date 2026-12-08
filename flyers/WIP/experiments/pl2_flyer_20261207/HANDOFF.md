@@ -1001,3 +1001,35 @@ sources. All our machines use slime (g_P) or >= 2 sources, consistent with this.
   * v3 (+ slime relays, multi-glue for PL > 2, root symmetry): running in the background
     (sweep3.sh: Q/P nmax 10-11, compact nmax 12, L = 6..12).
 - Model limits: visits only for observers, pistons never visit, no same-row power sources.
+
+## 03:12 u-game v3/v4/v5 (search made smarter, per the user's request)
+- v3 complete: seed Q (every flyer has a -X puller by the mover-cycle law, so this seed covers
+  all designs whose puller can sit in the centre of a 3x3 row grid), nmax 10, slime and glazed
+  relays, observer visits, L = 6..12: **0 closed designs** (~10M nodes each, ugame_runs/v3_Q_*).
+- v4 (running, sweep4.sh): rotation-symmetric designs. One quotient block stands for its orbit
+  (4 or 2 copies, equal u), so a centre-row rod / relay feeds 4 pistons at once - the fan-out the
+  22:49 ledger asks for - and a 9-block quotient is a ~33-block machine. Sanity: at --pl 3 the
+  sym-4 search finds 4-copy compact_slime machines (24 blocks), 20/20 real sim.
+- v5 (running, sweep5.sh): diagnostic "how close": allow 1 injected pulse or 1 injected move.
+  At nmax 7, L = 9: 1 pulse gives nothing, 2 pulses give the bare compact core (as known).
+
+## 03:16 model gap closed: same-row observers
+- Power options so far had observers only in side rows. Added: an observer in the piston's own
+  row at its back, facing it (behind a P facing +X, e = u_P - u_O - L + 2; at a Q's +X side facing
+  -X, e = u_Q - u_O + L + 2). Same-row rods are useless (paper: a rod behind P either rides with
+  it or blocks its next push; a rod at Q's back rides with Q = permanent hold).
+- Sanity unchanged (PL3 still finds compact_slime); PL2 seed Q nmax 8, L = 9: 0 designs.
+  Sweep jobs started after 03:16 use this option (v4 jobs from about L = 7 on, v5 all but the first 7).
+
+## 03:40 more power options from sim.rs power_stage (u-game v7)
+Re-read `power_stage` in src/sim.rs: solids = slime, honey, smooth stone, glazed (not moving);
+a rod or a pulsing observer hard-powers the solid it faces; a piston is powered by a hard-powered
+neighbour, a rod or redstone block beside it, or an observer facing it (never through its front).
+Added to tools/pl2_ugame.py:
+- smooth-stone relays T (pushable AND pullable, not sticky: the relay glazed could not be);
+- a rod facing a relay X beside p: p held from its arrival until the first of R, X leaves;
+- rod visits (rod_fan4.py): a sticky W pushes a rod out and pulls it back; pistons beside the
+  out cell are held for the visit (e = W ext + 2, r = W ret + 2); fan-out up to 4 per visit;
+- the checker now also requires a relay to be stationary (is_solid).
+PL3 sanity unchanged. v7 sweep (grid 5, nmax 9, seed Q, L = 6..12) running; v6 (same without
+these options) was stopped for it.
