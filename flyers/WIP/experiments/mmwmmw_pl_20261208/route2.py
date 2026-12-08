@@ -98,7 +98,7 @@ class Router2:
                             pf = (c[0] - 1 + self.D[b][f % 6], c[1], c[2])
                             p = Piston(f'{role}{b}', False, f % 6, pf, b)
                         else:   # sticky facing -x: extends at f-1 into c+1, pulls c at f
-                            pf = (c[0] + 2 + self.D[b][f % 6], c[1], c[2])
+                            pf = (c[0] + 2 + self.D[b][(f - 1) % 6 + 1], c[1], c[2])   # frame of the extension slot
                             p = Piston(f'{role}{b}', True, (f - 1) % 6, pf, b)
                         u = m.NewBoolVar('')
                         m.AddImplication(u, G[b, c])          # pushed / pulled cell = victim glue
@@ -116,6 +116,14 @@ class Router2:
             if c in self.cells[b]: m.Add(G[b, c] == 1)
             self.alts.append(dict(p=p, U=u, body=b, role=p.name, c=c, kind='pull' if p.sticky else 'push'))
         A = self.alts
+        if self.spec.get('share'):     # pusher and sticky of a run share one contact cell (one lane)
+            idx = {(a['body'], a['role'], a['c']): a for a in self.alts}
+            for a in self.alts:
+                for r1, r2 in (('Pa', 'Pb'), ('Qa', 'Qb')):
+                    if a['role'] != r1: continue
+                    a2 = idx.get((a['body'], r2, a['c']))
+                    if a2 is None: m.Add(a['U'] == 0)
+                    else: m.Add(a['U'] == a2['U'])
         self.symmetry()
         if self.spec.get('plan'): self.plan()
         if self.spec.get('plan2'): self.plan2()
@@ -206,7 +214,7 @@ class Router2:
             x, y, z = a['c']
             lat = [(y + 1, z), (y - 1, z), (y, z + 1), (y, z - 1)]
             for bb, xx in ((Cb, -2), (Eb, -3)):
-                lits = [self.G[bb, (xx, yy, zz)] for yy, zz in lat if (xx, yy, zz) in self.cells[bb]]
+                lits = [self.G[bb, (x + xx, yy, zz)] for yy, zz in lat if (x + xx, yy, zz) in self.cells[bb]]
                 if bb == Eb and (x - 4, y, z) in self.cells[bb]: lits.append(self.IT[bb, (x - 4, y, z)])
                 m.AddBoolOr([a['U'].Not()] + lits).OnlyEnforceIf(self.tag('plan', 0, a))
 
@@ -357,6 +365,7 @@ class Router2:
                     if c2 is not None: m.AddBoolOr([o.Not(), G[b2, c2].Not()])
 
     def connect(self, b):
+        if self.spec.get('connect_mode') == 'dist' and self.B[b].get('root') is not None: return self.connect_dist(b)
         m, G = self.m, self.G
         cells = sorted(self.cells[b]); idx = set(cells); n = len(cells)
         fixed_root = self.B[b].get('root')
@@ -385,6 +394,29 @@ class Router2:
             else:
                 m.Add(inf - outf == 1).OnlyEnforceIf([G[b, c], root[c].Not()])
                 m.Add(inf == 0).OnlyEnforceIf(root[c])
+            if (b, c) in self.SRC:
+                m.AddBoolOr([self.SRC[b, c].Not()] + [G[b, q] for q in nb(c) if q in idx])
+
+    def connect_dist(self, b, K=None):
+        """connectivity by distance labels: every non-root glue cell has a glue neighbour one step closer to root."""
+        m, G = self.m, self.G
+        cells = sorted(self.cells[b]); idx = set(cells)
+        K = K or self.spec.get('dist_K', 24)
+        root = tuple(self.B[b]['root'])
+        m.Add(G[b, root] == 1)
+        dist = {c: m.NewIntVar(0, K, '') for c in cells}
+        m.Add(dist[root] == 0)
+        for c in cells:
+            if c == root: continue
+            m.Add(dist[c] >= 1)
+            es = []
+            for q in nb(c):
+                if q not in idx: continue
+                e = m.NewBoolVar(''); es.append(e)
+                m.AddImplication(e, G[b, q])
+                m.Add(dist[q] + 1 <= dist[c]).OnlyEnforceIf(e)
+            m.AddBoolOr([G[b, c].Not()] + es)
+        for c in cells:
             if (b, c) in self.SRC:
                 m.AddBoolOr([self.SRC[b, c].Not()] + [G[b, q] for q in nb(c) if q in idx])
 

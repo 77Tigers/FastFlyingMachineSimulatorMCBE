@@ -25,7 +25,12 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] lazy connectivity (route2 without flow + component / root-boundary cuts): seconds per iteration - 13:32
 - [x] route2 handles stickies (pull roles); tools/flyer_to_spacetime.py imports a flyer: PL22 record imports with
       0 checker errors and load 22 (model validated); re-routed with its pistons + sources -> flies at PL22 - 13:32
-- [ ] PL22 pistons, free glue + sources, L<=21 (lazy, background)
+- [x] PL22 pistons, free glue + sources, L<=21: lazy cuts never connect (48 cells, 46 iters), flow model UNKNOWN - 14:15
+- [x] rider analysis: pull-twice forces 5 riders (victim touches its sticky); push-then-pull lifecycle gives 4 riders, no-connect floor L16 (layouts.pp3) - 14:37
+- [x] pp3 / re-timed PL22 lanes (layouts.pp_from): no-connect floor L15-16, but flow model UNKNOWN and lazy cuts
+      climb to L21-22 without connecting; annealer (anneal.py: glue/source SA on the checker, soft connectivity,
+      path moves) stalls at 6-10 errors - 16:17
+- [ ] pp6fix: symmetric 6-ring, hand-fixed diagonal lane pairs, lazy L21 (background)
 - [ ] 6-tower symmetric ring
 - [ ] lower PL: rebalance, smaller bodies
 - [ ] 80/80 bank check of the record, bank, update RESEARCH_LOG + INDEX

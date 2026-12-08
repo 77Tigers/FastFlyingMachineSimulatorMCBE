@@ -40,3 +40,20 @@ Two classes cannot do it (proved infeasible by CP-SAT core: ('carry', 4, 'Qa1') 
   Qa: C at -2 (s2, s3) + E at -3 (s0, s1);   Qb: E at -2 (s3, s4) + own at -2 (s1, s2)
 (E glue at -2 next to Pa / Qa is forbidden: it touches them in their fire slot.) Each push then carries 4 pistons:
 s1, s2: own Qb, C-role Qa(k-1), E-role Pa(k+1), Qb(k+1); s4, s5: own Pb, Pa(k-1), Pb(k+1), Qa(k+1).
+
+## Rider count of a lifecycle; push-then-pull (14:40)
+Handoff rule: a piston carried by X at t and by Y at t+1 needs X resting at t+1 (else X still touches it) and Y
+resting at t (else Y already touched it at t: both moved +1).  With the three mmwmmw classes every body moves in
+runs of 2 (class r: (r+1, r+2), (r+4, r+5)) and every slot is the end of one run and the start of another, so a
+piston fired at f (frozen f, f+1, moves f+2..f+5) has forced carriers: the run (f+2, f+3) then the run (f+4, f+5).
+Each run then carries exactly 4 pistons: ideal riders = 4.
+
+Pull-twice (PL22): sticky pulls at w+1 (first slot of the victim's run), the victim moves again at w+2 and its
+contact sits right behind the sticky's face -> the victim touches its own sticky while the designated carrier also
+does: +1 rider on 2 of each body's 4 pushes.  Floor = cells + 5 (PL22 = 17 + 5).
+
+Push-then-pull: each run of the victim starts with a push (Pa r+1, Qa r+4) and ends with a sticky pull (Pb r+2,
+Qb r+5; the sticky extends in r+1 while the victim is being pushed).  The victim rests right after the pull, so no
+victim contact on its stickies; Pa and Pb can share one lane and one contact cell (Pa at c-1, sticky at c+3).
+Riders = 4, load = cells + 4.  layouts.pp3: no-connectivity floor L16 (cells 10-12) vs PL22's 17 + 5.
+(route2 bug fixed: pull roles whose pull slot is 0 used the wrong frame -> earlier ring3pp pull results invalid.)

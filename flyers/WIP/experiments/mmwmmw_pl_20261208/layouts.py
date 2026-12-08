@@ -180,3 +180,89 @@ def from_design(path_or_design, ext=2, keep_sources=False, mats=None):
 
 def pl22(): return from_design('../../../bank/pl22/pull_twice_mmwmmw.flyer', ext=2)
 def pl22k(): return from_design('../../../bank/pl22/pull_twice_mmwmmw.flyer', ext=2, keep_sources=True)
+
+def pp3(xs=(0,), box=((-5, 3), (0, 5), (0, 5)), cand=None):
+    """push-then-pull 3-ring: each run of a class-r body starts with a push (Pa r+1, Qa r+4) and ends with a sticky
+    pull (Pb r+2, Qb r+5).  The pulled body rests right after the pull, so no sticky is touched by its own victim
+    (the forced 5th rider of pull-twice); ideal riders = 4 per push, load = cells + 4."""
+    c = cand or free(box, xs)
+    def roles(r):
+        R = hopper_roles(r, c)
+        R['Pb'] = R['Pb'] + (('pull',),)
+        R['Qb'] = R['Qb'] + (('pull',),)
+        return R
+    from route2 import ALL6
+    s = dict(bodies={
+        '0': dict(word=word(0), mat='S', box=box, roles=roles(0)),
+        '1': dict(word=word(1), mat='H', box=box, roles=roles(1)),
+        '2': dict(word=word(2), mat='S', box=box, roles=roles(2)),
+    }, hard=True, obs_dirs=ALL6)
+    for b in s['bodies'].values(): b['root'] = None
+    return s
+
+def pp3b(): return pp3(box=((-6, 4), (0, 6), (0, 6)))
+
+def pp_from(path_or_design, ext=2, dx=(0,)):
+    """push-then-pull re-timing of a pull-twice design: same bodies, same lanes and contact cells; each lane's run now
+    starts with the push and ends with the sticky pull.  Glue and sources free.  dx: contact x offsets allowed."""
+    s = from_design(path_or_design, ext=ext)
+    pis = s.pop('fixed_pistons')
+    for name, b in s['bodies'].items():
+        w = b['word']; r = next(t for t in range(3) if not w[t])
+        D = [sum(w[:t]) for t in range(7)]
+        lanes = {}
+        for p in pis:
+            if p.victim != name or p.sticky: continue
+            c = (p.P[p.f][0] + 1 - D[p.f], p.P[p.f][1], p.P[p.f][2])
+            run = 'P' if (p.f - r) % 6 == 2 else 'Q'
+            assert (p.f - r) % 6 in (2, 5)
+            lanes[run] = [(c[0] + d, c[1], c[2]) for d in dx]
+        R = hopper_roles(r, {'Pa': lanes['P'], 'Pb': lanes['P'], 'Qa': lanes['Q'], 'Qb': lanes['Q']})
+        R['Pb'] = R['Pb'] + (('pull',),); R['Qb'] = R['Qb'] + (('pull',),)
+        b['roles'] = R
+    return s
+
+def pl22pp(): return pp_from('../../../bank/pl22/pull_twice_mmwmmw.flyer', ext=2)
+def pl22pp3(): return pp_from('../../../bank/pl22/pull_twice_mmwmmw.flyer', ext=3)
+def pl22ppx(): return pp_from('../../../bank/pl22/pull_twice_mmwmmw.flyer', ext=2, dx=(-1, 0, 1))
+
+def pl22ppd():
+    s = pl22pp(); s['connect_mode'] = 'dist'; s['dist_K'] = 16; return s
+def pl22pp1(): return pp_from('../../../bank/pl22/pull_twice_mmwmmw.flyer', ext=1)
+def pl22pp0(): return pp_from('../../../bank/pl22/pull_twice_mmwmmw.flyer', ext=0)
+
+def pp6(w=3, h=3, ext=1, xb=(-5, 4), share=True):
+    """symmetric 6-ring (A0 A1 A2 / B2 B1 B0 grid, B_k = A_k rotated 180 deg) with push-then-pull roles."""
+    s = ring6(w=w, h=h, ext=ext, xb=xb)
+    for n, b in s['bodies'].items():
+        R = b['roles']
+        R['Pb'] = R['Pb'] + (('pull',),); R['Qb'] = R['Qb'] + (('pull',),)
+    s['share'] = share; s['hard'] = True
+    from route2 import ALL6
+    s['obs_dirs'] = ALL6
+    for b in s['bodies'].values(): b['root'] = None
+    return s
+def pp6b(): return pp6(w=3, h=3, ext=2)
+def pp6c(): return pp6(w=4, h=3, ext=1)
+
+def pp6fix(p=5, ext=3, xb=(-6, 5), d2=(1, 1)):
+    """symmetric 6-ring, push-then-pull, hand-fixed lanes: every body has a diagonal lane pair at the centre of its
+    grid cell (P lane L1, Q lane L1 + d2; B bodies are the 180 deg images, so their P lane is the image of A's)."""
+    from route2 import ALL6
+    pos = {'A0': (0, 1), 'A1': (1, 1), 'A2': (2, 1), 'B2': (0, 0), 'B1': (1, 0), 'B0': (2, 0)}
+    mats = {'A0': 'S', 'A1': 'H', 'A2': 'S', 'B0': 'H', 'B1': 'S', 'B2': 'H'}
+    Sy, Sz = 2 * p + 2 + 2 + d2[0] - 1, p + 2 + 2 + d2[1] - 1
+    bodies = {}
+    for n in ('A0', 'A1', 'A2'):
+        gy, gz = pos[n]
+        L1 = (0, gy * p + 2, gz * p + 2); L2 = (0, L1[1] + d2[0], L1[2] + d2[1])
+        k = int(n[1])
+        for nn, (P, Q) in ((n, (L1, L2)), ('B' + n[1], ((0, Sy - L1[1], Sz - L1[2]), (0, Sy - L2[1], Sz - L2[2])))):
+            gy2, gz2 = pos[nn]
+            y0, z0 = gy2 * p, gz2 * p
+            box = (xb, (y0 - ext, y0 + p - 1 + ext), (z0 - ext, z0 + p - 1 + ext))
+            R = hopper_roles(k, {'Pa': [P], 'Pb': [P], 'Qa': [Q], 'Qb': [Q]})
+            R['Pb'] = R['Pb'] + (('pull',),); R['Qb'] = R['Qb'] + (('pull',),)
+            bodies[nn] = dict(word=word(k), mat=mats[nn], box=box, roles=R, root=P)
+    s = dict(bodies=bodies, hard=True, obs_dirs=ALL6, sym=[(f'A{k}', f'B{k}', (Sy, Sz)) for k in range(3)])
+    return s
