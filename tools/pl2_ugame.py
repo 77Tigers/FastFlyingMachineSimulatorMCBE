@@ -300,6 +300,22 @@ class Search:
                             X = e.add(kind, r)
                             R_ = e.add("R", rr, fc)
                             yield from rodrelay(e, R_, X)
+        # same-row rod one cell behind the piston's back (rodq_inchworm.py): held from arrival,
+        # released one tick after the rod leaves; a blocked extension is retried (rod-held)
+        if d.face[p] in (PXV, NXV) and d.kind[p] in "PQ":
+            C = L * (1 - d.face[p][0]) + 1
+            for s_ in range(n):
+                if d.kind[s_] == "R" and d.row[s_] == row and d.visit[s_] is None:
+                    e = d.copy()
+                    if e.rng(p, s_, C - L + 2, C - 4):
+                        e.ext[p], e.ret[p], e.src[p] = (p, 2), (s_, C), ("RS", s_)
+                        yield e
+            if room >= 1:
+                e = d.copy()
+                s_ = e.add("R", row)
+                if e.rng(p, s_, C - L + 2, C - 4):
+                    e.ext[p], e.ret[p], e.src[p] = (p, 2), (s_, C), ("RS", s_)
+                    yield e
         # same-row observer at the piston's back, facing it (P: behind, Q/W: at its +X side)
         if d.face[p] in (PXV, NXV):
             C = 2 - L * d.face[p][0]
@@ -1020,6 +1036,14 @@ def check(L, d, u):
             line.append(x[1] if x[0] == "B" else -1)
             k += 1
         kp = d.kind[p]
+        if line and d.src[p] is not None and d.src[p][0] in ("R", "RS", "RR") and line[0] == -1:
+            # rod-held pistons stay angry and retry: accept if the blocking arm is gone at e+1
+            o1 = occ(t + 1)
+            if o1 is None or vadd(c, D) in o1 and o1[vadd(c, D)] != ("A", p):
+                return None
+            line = [x for x in line[1:]] if kp != "Q" else []
+            if kp != "Q":
+                return None  # keep it simple: retries only for pullers
         if kp == "Q":
             if line:
                 return None

@@ -1116,3 +1116,17 @@ self-powered PL2 structures in the u-model are one injected rod move away AND hi
   has pulled P, Q's front is P, so a returning X makes Q push P back (-X). X may only re-touch Q
   together with P's push (X carried in the slot), i.e. X must rejoin the slot by a +X move at
   P's fire tick - the same "two moves per period" problem; the lead is open, not solved.
+
+## 05:17 NEW: race-free inchworm with a same-row rod (`rodq_inchworm.py`, 20/20 same final state)
+- [P, Q] with a rod R one cell ahead of Q's landing cell (NOT carried by P): P pulsed at 0
+  pushes Q onto R's back; Q is rod-held. At tau 2 P's arm is still retracting: in 9/20 runs Q
+  extends at 2, in 11/20 the extension fails and Q (angry, rod-held) retries at 3. B pushes
+  {S, R} (+1) at 6, Q retracts at 7 and pulls P. All 20 runs end in the same state, every block
+  +1. So the tau-2 race that killed the smallest closure (05:07) is avoidable: hold Q with an
+  independent same-row rod instead of firing it with a carried observer.
+- This source type is monotone (R moves +1 once per period) but was missing from the search
+  (rods only in side rows; same-row rods were dismissed because a CARRIED rod rides with Q).
+  Added to tools/pl2_ugame.py: same-row rod behind a piston's back (P: column x-1, Q: x+1),
+  ext (p, 2), ret (R, L(1 - fx) + 1), and the checker accepts a blocked extension of a rod-held
+  puller if the blocking arm is gone one tick later (retry). PL3 sanity unchanged.
+- v14 running: seed Q nmax 9 (grid 3) and one-injected-move nmax 7, L = 6..12.

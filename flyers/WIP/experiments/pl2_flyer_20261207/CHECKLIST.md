@@ -105,3 +105,4 @@ Timer: 06:30 reminder + `.claude/deadline` Stop hook. Not a stopping condition.
 - 04:51 torus mode now also allows shuttle visits (v12 jobs started before 04:51 run without them; v12v_torus4_visits_n8_L9 with).
 - 05:01 v7 (grid 5, nmax 9, all options) complete for L = 6..9: 0 designs. v13 (one injected move, grid 5, nmax 8) running; ugame_runs/inject_sim.py real-sims hits with teleported moves (5/5 on a PL3 hit).
 - 05:10 min_extension.py 20/20: one-snapshot power still gives extend e, retract e+2 (model's r >= e+2 confirmed; tau-2 race unavoidable for [P, Q, O]).
+- 05:17 rodq_inchworm.py 20/20: same-row rod holds Q, retry beats the tau-2 race; added to the u-game (v14 running).
