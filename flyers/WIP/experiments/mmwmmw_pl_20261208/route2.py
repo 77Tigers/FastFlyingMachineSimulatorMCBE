@@ -130,10 +130,10 @@ class Router2:
         for t in range(6):
             self.slot(t)
         if 'power' not in self.off: self.power()
-        if 'connect' not in self.off:
-            for b in self.B: self.connect(b)
-        else:
-            for b in self.B:
+        conn = set(self.spec.get('connect_only', self.B)) if 'connect' not in self.off else set()
+        for b in conn: self.connect(b)
+        if True:
+            for b in [b for b in self.B if b not in conn]:
                 for c in self.cells[b]:
                     if (b, c) in self.SRC:
                         m.AddBoolOr([self.SRC[b, c].Not()] + [self.G[b, q] for q in nb(c) if q in self.cells[b]])

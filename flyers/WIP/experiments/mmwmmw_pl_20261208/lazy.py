@@ -45,6 +45,7 @@ for it in range(iters):
             # root-boundary cut; for a free root the cut also holds when Pa's contact lies outside R
             rcuts.append((b, sorted(comp), NR, sorted(R))); new += 1
     pickle.dump((cuts, rcuts), open(cutfile, 'wb'))
+    pickle.dump(r.design(), open(pathlib.Path('out') / f'{name}_L{Lfix}_last.pkl', 'wb'))
     print(it, 'L', L, 'cells', sum(s.Value(v) for v in r.IT.values()), 'new cuts', new, 'total', len(cuts), f'{time.time()-t0:.0f}s', flush=True)
     if new == 0:
         d = r.design()

@@ -30,7 +30,10 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] pp3 / re-timed PL22 lanes (layouts.pp_from): no-connect floor L15-16, but flow model UNKNOWN and lazy cuts
       climb to L21-22 without connecting; annealer (anneal.py: glue/source SA on the checker, soft connectivity,
       path moves) stalls at 6-10 errors - 16:17
-- [ ] pp6fix: symmetric 6-ring, hand-fixed diagonal lane pairs, lazy L21 (background)
+- [x] pp6fix: symmetric 6-ring, hand-fixed diagonal lane pairs: nocon L16; flow / distance labels UNKNOWN even at
+      L30; one body alone connects, two do not (incr.py) - 17:40
+- [x] annealer chain on re-timed PL22 lanes: 0 rule errors, 2 stray components, but 20-22-cell bodies (load 27) - 18:15
+- [ ] hand-built push-then-pull module + sim check (next session)
 - [ ] 6-tower symmetric ring
 - [ ] lower PL: rebalance, smaller bodies
 - [ ] 80/80 bank check of the record, bank, update RESEARCH_LOG + INDEX

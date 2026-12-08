@@ -57,3 +57,34 @@ Qb r+5; the sticky extends in r+1 while the victim is being pushed).  The victim
 victim contact on its stickies; Pa and Pb can share one lane and one contact cell (Pa at c-1, sticky at c+3).
 Riders = 4, load = cells + 4.  layouts.pp3: no-connectivity floor L16 (cells 10-12) vs PL22's 17 + 5.
 (route2 bug fixed: pull roles whose pull slot is 0 used the wrong frame -> earlier ring3pp pull results invalid.)
+
+### Push-then-pull geometry (slot-0 frames of all bodies coincide)
+Lane of body k with contact at local x0 (pusher at x0-1 when it fires, sticky at x0+3):
+  E (class k+2, carries slots f+2, f+3): lateral pads at x0-3 (pusher; or the lane cell x0-4 behind it) and x0+1
+     (sticky); E glue lateral at x0-2 / x0+2 forbidden (touches the unfired piston / duplicate).
+  C (class k+1, carries f+4, f+5): lateral pads at x0-2 and x0+2; lateral x0-3 / x0+1 give duplicates.
+  owner: contact x0; own glue lateral at x0+-2, x0+3 forbidden (own rider / unfired sticky).
+The P lane and the Q lane need the same offsets, so a diagonal lane pair (L1, L1 + (0,1,1)) lets one cell serve
+both lanes: owner RB at x0-1 on a shared lateral cell powers both pushers (only adjacent in their fire slots),
+an RB at x0+3 both stickies; an E observer at x0+2 facing a lane powers that lane's sticky.
+Estimated body: core 4 (2 contacts, shared lateral, RB) + E part + C part + joins ~ 16-18 cells -> PL 20-22.
+
+### Routing status (16:00-17:30)
+- re-timed PL22 lanes (pp_from): nocon floor L15; lazy cuts reach L21-22 with ~10 components and stall; flow and
+  distance-label connectivity UNKNOWN even at L30 (pp6fix); annealer reaches 0 rule errors but 2-4 components,
+  or connected with 4-6 carrier errors.
+- pp6fix (symmetric 6-ring, diagonal pairs): nocon L16; one body alone connects (A1: 7 cells, PL19 frame);
+  with the 180-degree symmetry even A1+B1 is UNKNOWN in 4 min.
+- Annealer chain on re-timed PL22 lanes (17:50-18:15, target 26-28): 0 rule errors with 2 extra glue components
+  (A connected, B and C each one stray 1-2 cell piece), but bodies are 20-22 cells (load 26-27): even connected it
+  would not beat PL22.  Block-coordinate CP-SAT (coord.py: one body free with flow, rest fixed) is INFEASIBLE or
+  UNKNOWN from every annealed start.
+
+## Where this stands (18:12)
+No mmwmmw flyer below PL22.  The useful result is the rider law: pull-twice floor = cells + 5, push-then-pull
+floor = cells + 4, so push-then-pull at PL22's 17-cell bodies would be PL21.  Next steps:
+1. Hand-build one push-then-pull module (diagonal lane pair, core 4 cells, E/C parts per the table above) and check it
+   with tools/spacetime.py, then simulate: the lifecycle has not yet been run in the simulator.
+2. Route with that module fixed (lanes + core + pads as required cells), letting CP-SAT add only the joins; the
+   free-glue connectivity is what every solver here failed on.
+3. Symmetric 6-ring (pp6fix) is the natural host: neighbours alternate materials, so E and C pads may touch the owner.

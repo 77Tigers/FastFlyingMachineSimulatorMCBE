@@ -266,3 +266,5 @@ def pp6fix(p=5, ext=3, xb=(-6, 5), d2=(1, 1)):
             bodies[nn] = dict(word=word(k), mat=mats[nn], box=box, roles=R, root=P)
     s = dict(bodies=bodies, hard=True, obs_dirs=ALL6, sym=[(f'A{k}', f'B{k}', (Sy, Sz)) for k in range(3)])
     return s
+def pp6fixd(): s = pp6fix(); s['connect_mode'] = 'dist'; s['dist_K'] = 30; return s
+def pp6fixd2(): s = pp6fix(ext=2); s['connect_mode'] = 'dist'; s['dist_K'] = 30; return s
