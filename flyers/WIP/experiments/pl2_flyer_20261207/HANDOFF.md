@@ -14,8 +14,8 @@ Goal and stopping condition: see CHECKLIST.md. Deadline file `.claude/deadline`;
   Validated: at --pl 3 it rediscovers bank/pl3/compact_slime (plain, 2-/4-fold symmetric, and as
   periodic crystals), 20/20 real sim. PL2 results (ugame_runs/SUMMARY.md, `summarize.py`):
   * 0 closed designs in every run without injections: plain nmax 10 (3x3 rows) and nmax 9 (5x5
-    rows, all options), L = 6..12; 4-fold symmetric quotients nmax 9 (~33-block machines,
-    L = 6..10); 2-fold symmetric quotients nmax 8; periodic crystals (period 3 and 4) nmax 8.
+    rows, all options), L = 6..12; 4-fold symmetric quotients nmax 9 (~33-block machines; L = 6..8 all seeds,
+    L = 9..11 only 7 seeds finished, 13 timed out); 2-fold symmetric quotients nmax 8; periodic crystals (period 3 and 4) nmax 8.
   * one injected pulse: 0 (nmax 9 plain; compact core + 1 pulse nmax 10, L = 6..9 complete).
   * one injected move: closures only at L = 6, all fail the snapshot check; the smallest is the
     inchworm [P, Q, O] + rod, killed by the tau-2 race (05:07, `min_extension.py`).
