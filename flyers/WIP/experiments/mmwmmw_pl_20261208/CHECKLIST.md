@@ -39,6 +39,9 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
       next segment (ring6p/rec6, rip6, ringk): checker-clean, 80/80 at PL22, fail at PL21; banked
       pl22/pull_twice_mmwmmw_ring6 + _ring12 - 12-09 10:15
 - [ ] lower PL: rebalance, smaller bodies
+- [x] push-then-pull closed mmwmmw ring (rider floor 4): rot90 12-ring of chain lane pairs, routed by flow + coordinate
+      descent (ptp/), sim 80/80 at PL22, banked pl22/push_pull_mmwmmw_ring12 - 12-09 10:55
+- [ ] push-then-pull ring at PL21: corners 16 + 6 riders; try contact offsets (XS), no self-carry (NOSELF), other layouts
 - [ ] 80/80 bank check of the record, bank, update RESEARCH_LOG + INDEX
 - [x] twin engines (PL15 screw + rot180 copy 3 slots later) give odd windows; flies at PL15 - 12-09 03:00
 - [x] twin + Unit A on front host B86: 80/80 at PL19 (plate at the front) - 12-09 04:10

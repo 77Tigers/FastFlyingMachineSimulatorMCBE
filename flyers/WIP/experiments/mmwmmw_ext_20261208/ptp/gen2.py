@@ -31,7 +31,8 @@ def build(geom, core=True):
             d.piston(f'{name}{run}b', True, f, (x0 + B.D[f] + 3,) + L, name)
         if core:
             B.cells[(x0 - 1,) + K] = ('R',); B.cells[(x0 + 3,) + K] = ('R',)
-            for dx in (0, 1, 2): B.cells[(x0 + dx,) + K] = ('G',)
+            if os.environ.get('CORE', 'full') == 'full':
+                for dx in (0, 1, 2): B.cells[(x0 + dx,) + K] = ('G',)
     return d
 
 def comps(d):
@@ -50,6 +51,7 @@ def comps(d):
     return out
 
 OWNR = int(os.environ.get('OWNR', 0))
+NOSELF = bool(os.environ.get('NOSELF'))   # no candidate touches its own body's moving pistons (no self-carry riders)
 def cands_near(d, b, box, geom, rad):
     """candidates() restricted to cells within rad (y/z Chebyshev) of the body's own cells or its ring neighbours' lanes."""
     from spacetime_route import _key
@@ -71,6 +73,8 @@ def cands_near(d, b, box, geom, rad):
                 if p in body.cells: continue
                 if min(max(abs(y - k[1]), abs(z - k[2])) for k in keys) > rad: continue
                 if OWNR and min(abs(y - k[1]) + abs(z - k[2]) for k in body.cells) > OWNR: continue
+                if NOSELF and any(not pi.frozen(t) and body.word[t] and sum(abs(u - v) for u, v in zip(pi.P[t], (x + body.D[t], y, z))) == 1
+                                  for pi in d.pistons if pi.victim == b for t in range(6)): continue
                 body.cells[p] = ('G',); e = d.check(); del body.cells[p]
                 if any(_key(q) not in basekeys for q in e): continue
                 out[(b, p)] = need - {(q[2], q[1]) for q in e if q[0] == 'no_carrier'}

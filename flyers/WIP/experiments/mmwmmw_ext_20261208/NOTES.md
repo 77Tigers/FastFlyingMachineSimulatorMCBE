@@ -478,7 +478,7 @@ worse than the passive plate's 18 - but as an extension it is new (first mutual 
     touches the other copy's slime (drags) and costs a cell on the carrier; as a REPLACEMENT of the carrier's own
     RB nothing clears all four powers (best 4 errors left).  Swapping all three is cell-neutral.  No gain.
 
-## Push-then-pull closed mmwmmw rings (ptp/, 10:20-10:55) - first sim-verified, PL22, banked
+## Push-then-pull closed mmwmmw rings (ptp/, 10:20-10:52) - first sim-verified, PL22, banked
 Rider law (mmwmmw_pl_20261208/NOTES): pull-twice floor = cells + 5, push-then-pull floor = cells + 4.  Each run of a
 class-r body starts with a push (pusher at contact-1, fires r+1 / r+4) and ends with a sticky pull (sticky at
 contact+3, fires with the pusher, pulls one slot later).
@@ -505,3 +505,17 @@ contact+3, fires with the pusher, pulls one slot later).
   a body's own pusher / sticky at the slot after its self-carry slot touches both the body and its successor.
   Corner 15 cells (drop the own-carry connector) = load 21 but disconnects the own-carry pad; the predecessor cannot
   take the carry (its pad would touch the next slime body).
+- ~11:08 why the push-then-pull 12-ring stops at PL22 (sim trace: only 9 actions move 22 blocks, all corner pulls;
+  every other push <= 20):
+  - per lane run of a class-r body (moving r+3, r+4, r+5, r) the possible carriers are r+3: pred / succ, r+4: pred /
+    self, r+5: succ / self, r: pred / succ.  In a chain the predecessor cannot reach the lanes (NOSELF: "no candidate
+    carries X0Pa@4"), so every body self-carries at r+4 / r+1 and the successor carries at r+5, r (and r+3 / r+2);
+    a self-carry pad touches again in the next slot (the body moves twice in a run) -> 6 riders on 2 of 4 moves.
+  - with 6 riders a body must stay <= 15 cells.  Middle / end bodies are 13-14, the corner (closure at distance 2)
+    needs 2 connectors -> 16.  Layout 27 (lanes of the predecessor swapped) gives a 15-cell corner (load 20) because
+    the predecessor's E-role duty moves to the middle body, which then grows to 23-24 (load 30).
+  - contact offsets XS (12 variants on layout 0): corner always 16; best 16/13/13 (xs 0,-1,-2), load 22.
+  - layouts 3, 6, 9, 25, 26: 16/14/14 load 22; 15, 18, 21, 27: 23-31; 12, 24: no first routing.
+  - ~11:13 free core glue (gen2 CORE=rb: only contacts, pistons and RBs fixed; core glue routed): whole segment at
+    cap 16 / 15 times out or is UNKNOWN in 5 s; corner type alone at cap 15 is INFEASIBLE for OWNR 2 / 3 (NEAR 1-2,
+    XR 2-3, 0.5-2.4 s).  The 16-cell corner is not caused by the Unit A core column.
