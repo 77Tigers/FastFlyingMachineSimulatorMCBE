@@ -742,3 +742,9 @@ contact+3, fires with the pusher, pulls one slot later).
   and pull-then-push need a third-party RB, and helper bodies are the open question for the user.
 - ~18:36 The PL19 6-ring with its file push limit patched to 18 (byte 16) fails all 80 samples of the bank audit
   (scripts/bank_add.py --dry-run --limit 18), so 19 is its exact push limit.
+- ~18:38 Can one RB power two bodies?  B's pusher RB at K_B@-1 can also power body Z's sticky only if Z has the
+  same class and sits 4 behind, with a lane in K_B's fourth column (checked over all class differences and offsets).
+  Z then drops its RB@3: 12 cells.  But a cycle of same-class bodies, each 4 behind the next, cannot close (the
+  offsets add up to -4k), so not every body can drop a cell.  The other way round (Z's RB@3 powering B's pushers)
+  needs the RB in K_B or S_B.  K_B would put B's sticky and Z's pusher on the same cell, facing opposite ways, and
+  S_B@-1 is the S2 pad cell.  No PL18 from shared RBs.
