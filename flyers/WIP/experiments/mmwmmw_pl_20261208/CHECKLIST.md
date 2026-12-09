@@ -43,7 +43,8 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
       pred-pred / towers, RB on S, E+C lattice: all fail with a FIXED core column (14 + 6) - 12-09 15:15
 - [x] **PL19**: free core glue (CORE=rb) + MAXLOAD 19 rips -> every body 13 + 6; 6-ring and 12-ring 80/80, banked
       pl19/push_pull_mmwmmw_tight6 + tight12 - 12-09 15:31
-- [ ] PL18: 12 cells or 5 riders (other tight 6-rings / XS, free-core caps, hand trims)
+- [x] PL18: all 216 distinct tight 6-rings x 2 XS (free-core MAXLOAD 18), E-role candidates (EREG), 12-ring single
+      types, hand count (10 elements + K@0 + 2 joins = 13, 6 riders): no PL18 - 12-09 18:05
 - [x] push-then-pull closed mmwmmw ring (rider floor 4): rot90 12-ring of chain lane pairs, routed by flow + coordinate
       descent (ptp/), sim 80/80 at PL22, banked pl22/push_pull_mmwmmw_ring12 - 12-09 10:55
 - [x] push-then-pull ring at PL21: corners 16 + 6 riders; contact offsets (XS), no self-carry (NOSELF), 200 layouts

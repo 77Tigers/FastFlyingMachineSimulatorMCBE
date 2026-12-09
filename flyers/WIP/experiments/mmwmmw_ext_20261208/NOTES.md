@@ -667,3 +667,7 @@ contact+3, fires with the pusher, pulls one slot later).
   S column at any distance, otherwise OWNR): on pl19_six, free core + EREG + MAXLOAD 18 is INFEASIBLE at OWNR 2
   (NEAR 3, XR 3, 3.2 s) and UNKNOWN at OWNR 3.  Unconnected with the same candidates the minimum is 10 cells / load 16, so
   connectivity costs 3.  The 12-ring (pl19_t12) also fails: single-type MAXLOAD 18 rips are INFEASIBLE or UNKNOWN.
+- ~18:04 The unconnected optimum (u16.pkl, load 16) has 10 cells: contacts 2, RBs 2, K ext, K@2 and 4 pads.  It drops K@0
+  (the contacts' link) and the two joins, keeps 6 riders and uses no E cells.  This matches the hand count (13 = 10 + K@0
+  + 2 joins), so with this template PL18 needs a 12-cell body, i.e. contacts that link without K@0, or riders
+  that the router cannot reach.
