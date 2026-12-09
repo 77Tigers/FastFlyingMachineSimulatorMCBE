@@ -11,14 +11,17 @@ skip = json.loads(sys.argv[2]) if len(sys.argv) > 2 else {}
 db = load()
 class Jump(Exception):
     def __init__(self, mods): self.mods = mods
-leaves = [0]
+leaves = [0]; BEST = [1e18, None]
 def rec(k, sel):
-    if time.time() - T > 4.4: raise TimeoutError
+    if time.time() - T > 3.9: raise TimeoutError
     if k == len(order):
         leaves[0] += 1
         ok, res = joint([s[1] for s in sel], budget=1.0)
         if ok and COST[0] > CMAX:
             print('leaf', [s[0] for s in sel], 'cost', COST[0]); raise Jump(set(order))
+        if ok and os.environ.get('BJALL'):
+            if COST[0] < BEST[0]: BEST[:] = [COST[0], [s[1] for s in sel]]; print('better', COST[0], flush=True)
+            raise Jump({order[-1]})
         if ok:
             print('FOUND', COST[0], [s[1] for s in sel]); print('carriers', len(res)); raise StopIteration
         bad = {n.rstrip("'") for n, t in res} if ok is False else set(order)
@@ -42,3 +45,4 @@ except StopIteration: pass
 except TimeoutError: print('timeout', leaves[0], 'leaves')
 except Jump: print('exhausted', leaves[0], 'leaves')
 print(round(time.time() - T, 1))
+if BEST[1]: print('BEST', BEST[0], BEST[1])

@@ -150,5 +150,5 @@ Lesson: the hopper carriers must be spread over plates and towers; then 4 bodies
 - 21:26 notes written; next: exact single-template model (screw images) with 5 s cap.
 - 22:10 tmodel results recorded (ring >= 20 cells, feed-forward 25 found / bound 15-17).
 - 23:30 Unit A plate extension passes 80/80 (plate load 8); tools/spacetime_contract.py exporter.
-- 02:30 double Unit A routed to carrier level; dropped on the load argument (notes above).
-- 03:30 symmetric Unit AQ at load 15 (n4_17) published.
+- ~23:50 double Unit A routed to carrier level; dropped on the load argument (notes above).
+- ~00:05 symmetric Unit AQ at load 15 (n4_17) published.

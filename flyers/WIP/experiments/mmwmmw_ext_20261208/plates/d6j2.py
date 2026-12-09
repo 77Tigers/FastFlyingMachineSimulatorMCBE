@@ -14,6 +14,12 @@ SPEC = {'R1': (True, 1, 'T4', F1), 'R3': (True, 1, 'T3', F1),
 YZ = {'R1': ((-3, 3), (-2, 2)), 'R2': ((-3, 3), (-1, 4)), 'R3': ((0, 3), (-1, 4)), 'R4': ((-1, 4), (0, 5)),
       'R5': ((-1, 4), (0, 5)), 'R6': ((-3, 3), (1, 5)), 'H1': ((-3, 0), (0, 3)), 'H2': ((-3, 0), (0, 4)), 'H5': ((-3, 0), (0, 4))}
 K = 25
+if _os.environ.get('D6SPEC') == 'caq':      # closed Unit AQ: P, Q, T1, T4 drive each other
+    FQ = [('Q', 0), ('T4', 0)]
+    SPEC = {'A0s': (True, 0, 'Q', FQ), 'A5s': (True, 5, 'Q', [('P', 1)]),
+            'Ta': (True, 4, 'T1', [('P', 0), ('T1', 1)]), 'Tb': (True, 5, 'T1', [('P', 1)]),
+            'Tc': (False, 3, 'T1', [('Q', 0), ('T1', 0)]), 'Tc2': (True, 2, 'T1', [('P', 1)]), 'Td': (True, 3, 'T1', [('Q', 0), ('T1', 0)])}
+    YZ = {m: ((-4, 4), (-2, 5)) for m in SPEC}
 def load(): return pickle.load(open(PK, 'rb')) if os.path.exists(PK) else {'cand': {}, 'pair': {}}
 def save(db): pickle.dump(db, open(PK, 'wb'))
 def okpair(db, a, i, b, j):
