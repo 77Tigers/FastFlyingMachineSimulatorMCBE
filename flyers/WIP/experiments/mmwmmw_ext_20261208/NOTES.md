@@ -922,3 +922,25 @@ contact+3, fires with the pusher, pulls one slot later).
   So n4_26's helper placement (1 cell beside each pusher, chosen only for the carry) leaves no room for the helpers'
   own lanes.  Next session: choose helper cells and helper lanes together (a router like ptp/gen2 with helper
   bodies), or a ring layout with room behind each body.
+- ~21:41 Helper drives after the sticky-frame fix (drive.py: a sticky pulling at slot 0 uses the next cycle's slot 0).
+  - Capped sweep (cap 18, grow 2/4, 5 s each) on v1_s3: h_X0Qa, h_X3Qa (grown 4) and g_X2Qa drive themselves.
+    h_X0Qa: 11 cells (rod back to x=-7 plus a bar in y), 4 stickies, own loads 11-15, ring still 15.
+  - hring/sym.py copies a drive to its 2-fold image ((x,y,z) -> (x,5-y,2-z), X_i <-> X_i+3).  h_X0Qa's drive copied
+    to h_X3Qa is checker-clean: sy1.pkl, 2 of 11 helpers driven, max load 15.
+  - hring/acc.py accumulates drives (grow, drive, symmetrize).  Starting from sy1, no other helper drives at cap 18
+    (all 5 s runs fail; drive.py now has a DFS carrier fix with --width and --plen, and the slot order --order).
+    At cap 20, h_X1Qa and h_X4Qa drive: acc20.pkl, 4 of 11 helpers driven, max load 20 (ring X0/X2 at 19, h_X0Qa
+    and h_X1Qa at 20).  g2_X2Qa, g2_X5Qa, h_X2Pa, h_X0Pa do not drive even at cap 20.
+  - Why (hring/why.py, why2.py): every single slot has working options, but they exceed the cap: the helper
+    pistons' carriers land on bodies that are already full.  h_X0Pa is boxed in: every side cell collides.
+  - hring/tentacle.py grows a clean shortest path from a helper to x <= -6 (room for its pistons).  Does not help:
+    out there no body moves at the slots the new pistons ride, so carriers fail at 3-4 slots, even at cap 99.
+  - Half strip (only one of the two features removed): own34 (K ext only) or pred2 (S1 pad only) gives ring load 17
+    with 12 single-slot carrier needs (one slot per pusher).  Ring-only repair (any 1-3 glue cells on ring bodies,
+    hring/halffix.py): cap 18 fails in 0.1 s, cap 19 works (= the PL19 record again).  place.py puts 10 one-cell
+    helpers; none of them drives at cap 18, with or without a tentacle.
+  - Two strict rings carrying each other's pushers (hring/tworing.py: ring B = mirror/translate/time-shift of a
+    half-stripped ring A, score = lost carriers the other ring supplies): at most 4 of 24 (own34, yz mirror,
+    v=(0,7,-2), tau 0), 2 of 24 for tau 1, 2.  Dead end for a pure two-ring back.
+  Conclusion so far: the drive cost of the helpers is the problem.  Each 1-cell helper needs 4 pistons, each riding
+  4 slots, and the carriers have to come from bodies that already carry the ring.  Closed design so far: none.
