@@ -676,7 +676,7 @@ contact+3, fires with the pusher, pulls one slot later).
   4 of 12 (rot180-symmetric) 960 rings, 4 (not symmetric) 768, 6 (not) 1016, 8 (not) 256; never both lanes of a body,
   never all 12, no rot90-symmetric ring.  So the E route gives at most 8 bodies a 5-rider slot and the other 4 keep
   6 riders: no ring-wide PL18 from E adjacency in tight rings.
-- ~18:20 Carry segments (tools/segs_of.py).  A piston (fire f) is frozen at f, f+1 and moves at u = 2..5.  Its carrier
+- ~18:18 Carry segments (tools/segs_of.py).  A piston (fire f) is frozen at f, f+1 and moves at u = 2..5.  Its carrier
   keeps a constant offset to it only while both move or both rest, so the possible contact segments are: owner
   O{3,4} (any owner contact at u3 persists to u4), successor S1{2} and S2{4,5}, predecessor R1{2,3} and R2{5}.  The PL19
   rings use O+S1+S2 for all 24 pistons (S1 = pads at a-1 / a+3, S2 = pads at a / a+4, O = K ext / K@2), so u4 is
@@ -687,7 +687,7 @@ contact+3, fires with the pusher, pulls one slot later).
   must reach both successor lanes (one S column pad serves both runs, so dropping S2 for one run drops it for both).
   So in tight rings R costs >= 2 bridge cells per body, which is more than the rider it saves.  This is why the
   template stops at 13 + 6.
-- ~18:40 Column argument for the push-then-pull template.  Only two columns touch both lanes of an owner: its core column
+- ~18:20 Column argument for the push-then-pull template.  Only two columns touch both lanes of an owner: its core column
   K and its free column S.  The carrier positions relative to the owner (pusher side; the sticky side is the same
   shifted by +4), at the starts of u0..u5:
   O = -2 static; S1 = -2,-3,-3,-2,-3,-3; S2 = -2,-2,-1,-2,-2,-1; R1 = -2,-2,-3,-2,-2,-3; R2 = -1,-1,-2,-1,-1,-2.
