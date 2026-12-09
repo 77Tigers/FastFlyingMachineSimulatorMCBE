@@ -660,3 +660,6 @@ contact+3, fires with the pusher, pulls one slot later).
   drops to 5.  But B reaches C's lanes only through its own S column (S_B@x0 beside its contacts) -> hub in C's K
   column -> one cell per lane: 4 cells, and B drops only its K ext, so the body is ~15 cells + 5 = 20.  Not built.
   The rest of the 216 distinct 6-rings are swept in the background (sweep18.sh 40 216).
+- ~18:02 PL18 sweep finished (sweep18.sh 40 216, sweep18_40_216.log).  Over all 216 distinct tight 6-rings x 2 XS:
+  218 of 432 route (168 at load 20 after descent) and 214 get no first routing.  Of 332 free-core MAXLOAD 18 rips, none saved: 157
+  were INFEASIBLE inside the budget and the rest timed out.  No PL18 from the tight 6-ring family with this template.
