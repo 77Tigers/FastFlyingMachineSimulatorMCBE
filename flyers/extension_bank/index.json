@@ -29623,6 +29623,79 @@
       },
       "path": "flyers/extension_bank/n4/n4_18",
       "note": "hand-built with tools/spacetime.py"
+    },
+    {
+      "id": "n4_19",
+      "family": "N4",
+      "period_ticks": 12,
+      "advance": 4,
+      "bps": 3.333,
+      "key": "N4|C:wwmmmm/mmmwwm|S:mmwmmw|push@0|T:mmwmmw",
+      "source_flyer": null,
+      "cells": 16,
+      "recurrence": "exact",
+      "boundary_envelope": null,
+      "ports": [
+        {
+          "name": "TA_in",
+          "role": "input",
+          "word": "mwwmmm",
+          "at": [
+            13,
+            0,
+            15
+          ],
+          "caps": [
+            3,
+            null,
+            null,
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "name": "TB_in",
+          "role": "input",
+          "word": "mmmmww",
+          "at": [
+            12,
+            2,
+            17
+          ],
+          "caps": [
+            3,
+            3,
+            3,
+            3,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "P_out",
+          "role": "output",
+          "word": "wmmwmm",
+          "at": [
+            11,
+            1,
+            15
+          ]
+        }
+      ],
+      "prescribed_strokes_per_period": 8,
+      "reference": {
+        "endogenous_max_load": 14,
+        "orders_80_samples": {
+          "before_natural": true,
+          "after_natural": true
+        }
+      },
+      "best": {
+        "status": "own design (mmwmmw extension work 2026-12-08)"
+      },
+      "path": "flyers/extension_bank/n4/n4_19",
+      "note": "hand-built with tools/spacetime.py"
     }
   ]
 }

@@ -85,3 +85,6 @@ flyer: `flyers/WIP/experiments/mmwmmw_ext_20261208/` (NOTES.md, plates/); republ
 `n4_18` (Unit W3) drives all three mmwmmw classes P/Q/R from the three even-window towers W01/W23/W45 that every
 3.333 screw has (n4_15..17 need an odd-window tower, which none of our engines has); each plate gets one Unit A
 clamp, one rigid pull and one hopper carried by the next plate.  Max load 22 in both orders; tower caps 18/7/20.
+`n4_19` (Unit S) does n4_15's job with square clamps: each tower is one glue cell holding a pusher and a sticky
+side by side, powered by a single shared plate redstone block; towers load 3, plate 14 (no riders).  It is the clamp
+used by `bank/pl18/twin_screw_mmwmmw_tailplate.flyer`.
