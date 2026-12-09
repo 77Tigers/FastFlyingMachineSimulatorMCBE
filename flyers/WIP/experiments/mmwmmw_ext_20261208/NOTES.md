@@ -539,3 +539,11 @@ contact+3, fires with the pusher, pulls one slot later).
   again, or (q1.pkl) corner 15 / load 20 with the middle type at 20 cells / load 27: the corner then drops its
   S@0 / S@1 cells and the middle type has to carry the end type's optional sticky runs from 3 lanes away.
   Load cap 21 on corner / corner+middle / corner+end: no route in 5 s.
+- ~15:00 open push-then-pull chain driven by towers (chainx/cx.py, cxr.py, cxrip.py): the head needs nothing from
+  a predecessor, but a run fired at f must be carried in f+5 by a body that moves at f-1 and rests at f, so the
+  tail's two runs (fired tail+1 / tail+4, different parity) need one even- and one odd-window tower (like Unit A).
+  Contact offsets can make every link good in an open chain (a = -2: xs_succ = xs_pred, +1 at the class-0 link).
+  3 plates: 11 / 14 / 13 cells, loads 13 / 20 / 18, towers 5 (load 7); 4 plates 11 / 14 / 14 / 13, max 20, towers
+  7 / 13.  Load cap 19: no route.  So a push-then-pull link costs 14 cells + 6 riders = 20 also without closure:
+  the successor carries the predecessor's forced (f+5) AND optional (f+2) runs plus its own run (the pred-pred is
+  3+ lanes away).  Not banked (Unit A clamps a plate at load 8 with the same two towers).
