@@ -5,12 +5,8 @@ from gen2 import build, comps, man, cands_near, route, nb
 T0 = time.time()
 idx = int(sys.argv[1]); R = int(sys.argv[2]) if len(sys.argv) > 2 else 2; cap = int(sys.argv[3]) if len(sys.argv) > 3 else 20
 xs = [int(v) for v in (sys.argv[4] if len(sys.argv) > 4 else '0,0,0').split(',')]
-sp, A, (cy2, cz2) = json.load(open(os.environ.get('CHAIN', 'chain4.json')))[idx]
-def r90(c):
-    Y, Z = 2 * c[0] - cy2, 2 * c[1] - cz2; Y, Z = -Z, Y
-    return ((Y + cy2) // 2, (Z + cz2) // 2)
-segs = [[tuple(tuple(c) for c in a) for a in A]]
-for s in range(3): segs.append([tuple(r90(c) for c in a) for a in segs[-1]])
+import ringgeo
+segs, r90, NB = ringgeo.load(idx)
 geom = []
 for s, seg in enumerate(segs):
     for k, (P, Q, K, S) in enumerate(seg):
@@ -20,19 +16,19 @@ d = build(geom); e = d.check()
 hard = collections.Counter(x[0] for x in e if x[0] != 'no_carrier'); print('skeleton', dict(hard), '%.1fs' % (time.time() - T0), flush=True)
 if hard: print([x for x in e if x[0] != 'no_carrier'][:6]); sys.exit()
 # materials alternate (period 2) and classes repeat (period 3): only rot180 (X_i -> X_{i+6}) keeps both
-T90 = bool(os.environ.get('T90')); SH = 3 if T90 else 6
+T90 = bool(os.environ.get('T90')) or NB == 6; SH = 3 if T90 else 6
 im = (lambda c: (c[0],) + r90(c[1:])) if T90 else (lambda c: (c[0],) + r90(r90(c[1:])))
-tie = lambda b, c: (f'X{(int(b[1:]) + SH) % 12}', im(c))
-pm = lambda nm: 'X' + str((int(nm[1:-2]) + SH) % 12) + nm[-2:]
+tie = lambda b, c: (f'X{(int(b[1:]) + SH) % NB}', im(c))
+pm = lambda nm: 'X' + str((int(nm[1:-2]) + SH) % NB) + nm[-2:]
 cand = {}
 for k in range(SH):
     b = f'X{k}'; B = d.bodies[b]; cs = list(B.cells)
     XR = int(os.environ.get('XR', 4)); bx = tuple((min(c[i] for c in cs) - (XR if i == 0 else 3), max(c[i] for c in cs) + (XR if i == 0 else 3)) for i in range(3))
     # neighbours in the ring: X11 and X1 for X0 etc.; cands_near uses own cells only for non-6 rings -> pass lanes via geom
-    loc = [geom[(k + j) % 12] for j in range(-2, 3)]
+    loc = [geom[(k + j) % NB] for j in range(-2, 3)]
     c0 = cands_near(build(loc), b, bx, loc, int(os.environ.get('NEAR', 2)))
     for kk, v in c0.items():
-        for s in range(12 // SH):
+        for s in range(NB // SH):
             cand[kk] = v; kk = tie(*kk); v = {(pm(nm), t) for nm, t in v}
 print('cand', len(cand), '%.1fs' % (time.time() - T0), flush=True)
 ML = int(os.environ.get('MAXLOAD', 0)) or None

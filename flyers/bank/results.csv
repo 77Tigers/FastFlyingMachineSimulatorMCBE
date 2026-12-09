@@ -118,3 +118,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 22,pull_twice_mmwmmw_ring12,0,3333,3333,256,40000
 22,push_pull_mmwmmw_ring12,13,3346,3333,232,40000
 20,push_pull_mmwmmw_tight12,13,3346,3333,220,40000
+20,push_pull_mmwmmw_tight6,13,3346,3333,108,20000

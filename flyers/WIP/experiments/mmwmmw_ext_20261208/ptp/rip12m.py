@@ -7,22 +7,18 @@ import sys, os, time, json, collections, pickle
 from gen2 import build, comps, cands_near, route
 T0 = time.time()
 pk, idx, ks = sys.argv[1], int(sys.argv[2]), [int(v) for v in sys.argv[3].split(',')]; cap = int(sys.argv[4]) if len(sys.argv) > 4 else 40
-sp, A, (cy2, cz2) = json.load(open(os.environ.get('CHAIN', 'chain4.json')))[idx]
-def r90(c):
-    Y, Z = 2 * c[0] - cy2, 2 * c[1] - cz2; Y, Z = -Z, Y
-    return ((Y + cy2) // 2, (Z + cz2) // 2)
-segs = [[tuple(tuple(c) for c in a) for a in A]]
-for s in range(3): segs.append([tuple(r90(c) for c in a) for a in segs[-1]])
+import ringgeo
+segs, r90, NB = ringgeo.load(idx)
 xs = [int(v) for v in os.environ.get('XS', '0,0,0').split(',')]
 geom = [(f'X{3 * s + j}', j, 'S' if (3 * s + j) % 2 == 0 else 'H', P, Q, xs[j], K) for s, seg in enumerate(segs) for j, (P, Q, K, S) in enumerate(seg)]
 core = build(geom)
-T90 = bool(os.environ.get('T90'))   # rot90 tie (geometry only: materials alternate, the checker re-validates)
+T90 = bool(os.environ.get('T90')) or NB == 6   # rot90 tie (geometry only: materials alternate, the checker re-validates)
 SH = 3 if T90 else 6
 im = (lambda c: (c[0],) + r90(c[1:])) if T90 else (lambda c: (c[0],) + r90(r90(c[1:])))
-tie = lambda b, c: (f'X{(int(b[1:]) + SH) % 12}', im(c))
-pm = lambda nm: 'X' + str((int(nm[1:-2]) + SH) % 12) + nm[-2:]
+tie = lambda b, c: (f'X{(int(b[1:]) + SH) % NB}', im(c))
+pm = lambda nm: 'X' + str((int(nm[1:-2]) + SH) % NB) + nm[-2:]
 d = pickle.load(open(pk, 'rb'))
-pair = [f'X{(k + SH * j) % 12}' for j in range(12 // SH) for k in ks]
+pair = [f'X{(k + SH * j) % NB}' for j in range(NB // SH) for k in ks]
 def mload(d, bs): 
     L = d.loads(); return max(v[0] + v[1] for (b, t), v in L.items() if b in bs)
 before = {b: len(d.bodies[b].cells) for b in pair}; lb = mload(d, pair)
@@ -35,7 +31,7 @@ for k in ks:
     bx = tuple((min(c[i] for c in cs) - (XR if i == 0 else 2), max(c[i] for c in cs) + (XR if i == 0 else 2)) for i in range(3))
     c0 = cands_near(d, b, bx, geom, int(os.environ.get('NEAR', 2)))
     for kk, v in c0.items():
-        for j in range(12 // SH): cand[kk] = v; kk = tie(*kk); v = {(pm(nm), t) for nm, t in v}
+        for j in range(NB // SH): cand[kk] = v; kk = tie(*kk); v = {(pm(nm), t) for nm, t in v}
 print('cand', len(cand), '%.1fs' % (time.time() - T0), flush=True)
 capk = dict(zip(ks, [int(v) for v in os.environ['CAPK'].split(',')])) if os.environ.get('CAPK') else {}
 hint = {b: [c for c in old[b] if c not in core.bodies[b].cells] for b in pair}

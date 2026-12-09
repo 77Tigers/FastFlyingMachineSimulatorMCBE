@@ -610,3 +610,19 @@ contact+3, fires with the pusher, pulls one slot later).
   elsewhere: own sticky at f+3 -> pred's 6-rider slot; pred's optional run -> successor (its 4-slot becomes 6 and its
   next slot 8); pred-pred -> one lane at turn links only.  XS 0,1,0 variant (13/14/13): sim 200 blocks in 600 ticks from all
   6 slots at PL20 with 216 blocks (banked one has 220); not re-banked.
+- ~15:21 rider bookkeeping per slot (class c body B, its 6-rider slot c+2): moving bodies are only B (6-slot) and
+  its successor C (4-slot); pistons on the move are the pred's runs fired c (f+2) and c+3 (f+5), B's own (f+4) and
+  C's (f+3) = 8 pistons, carried 6 / 4 now (B's own run is touched by both).  Any piston moved from B to C at c+2
+  stays on C at c+3 (both move, same relative x), which is C's 6-rider slot.  Without K ext the own pusher's f+2 /
+  f+3 carry goes to a class c-1 body (E role); bookkeeping: load = cells + 4 + own (2 with K ext, 1 without)
+  + 1 if the successor has no K ext, cells without K ext 12 (a = -1, 0) / 13 (a = -2, -3) -> 18 / 19 if nobody has
+  K ext.  Geometry kills it: the carrier cell has to sit in the successor's K column at x0-2 (the only cell next to
+  both pushers), and the pred reaches it only through its own S column, where the successor's pads are (a = -1) or
+  where the pred touches its own lanes, plus a 2-cell detour around its lanes.
+- ~15:26 **PL20 as a 6-ring (2-fold):** tight 6-rings exist once same-material bodies may sit 2 apart (tightR.py 6,
+  RELAX lane rule, SEP=2: 2000 in 0.4 s) and every one found is centrally symmetric (rot180 about K0 + K3 maps X_i
+  -> X_{i+3}).  ptp/ringgeo.py lets r12.py / rip12m.py / pipe90x.sh take RINGJ=tightR_6.json (bodies 3..5 rebuilt as
+  images, rot180 tie).  Rings 0-2 x XS 0,0,0 / 0,1,0: 13/14/14 or 13/14/13, model load 20, checker clean, connected
+  (ring 2 xs 0,1,0: 20/13/13, load 27; xs 0,-1,0: no first routing).  Ring 0 xs 0,1,0: sim 200 blocks in 600
+  ticks from all 6 start slots at PL20, fails at PL19; bank_add 80/80 -> **flyers/bank/pl20/push_pull_mmwmmw_tight6.flyer**
+  (6 bodies, 108 blocks, half the 12-ring).  Rebuild: RINGJ=tightR_6.json SFX=six bash pipe90x.sh 0 0,1,0.

@@ -69,5 +69,6 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] C'-less template (mmwpull idea #4) on the record placement: X never carries, V re-adds 4-5 cells - 12-09 09:55
 - [x] pull-twice 6-ring (ring6p/build6.py): template level clean, routing > 5 s even for the 3-ring - 12-09 10:00
 - [x] W3 (n4_18, load 22): superseded by the tight 12-ring (closed three-class cycle without towers, load 20) - 12-09 15:15
+- [x] PL20 as a 2-fold 6-ring (tight 6-rings, rot180), 80/80, banked pl20/push_pull_mmwmmw_tight6 (108 blocks)
 - [ ] next: new carry geometry with E pads (4 riders) or a cheaper K ext link; ask user whether ring-driven front
       towers (non-mmwmmw words, no own engine) may carry ring riders

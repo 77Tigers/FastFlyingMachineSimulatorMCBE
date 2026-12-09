@@ -1,6 +1,8 @@
 # ptp/ - push-then-pull closed mmwmmw rings (3.333 bps)
 
-Strict record: `flyers/bank/pl20/push_pull_mmwmmw_tight12.flyer` (PL20, 80/80). It is a closed loop of 12
+Strict record: `flyers/bank/pl20/push_pull_mmwmmw_tight12.flyer` (PL20, 80/80) and its 2-fold 6-ring version
+`push_pull_mmwmmw_tight6.flyer` (PL20, 80/80, 108 blocks; `RINGJ=tightR_6.json SFX=six bash pipe90x.sh 0 0,1,0`, rings from
+`RELAX=1 SEP=2 python tightR.py 6 2000`, geometry via `ringgeo.py`). It is a closed loop of 12
 mmwmmw bodies (rot90 geometry, classes 0/1/2 repeating). Each body pushes itself with its own pistons, and its
 ring neighbours carry those pistons. History and every failed variant are in `../NOTES.md` (12-09 entries).
 

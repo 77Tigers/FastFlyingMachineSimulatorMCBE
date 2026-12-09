@@ -471,6 +471,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl20/push_pull_mmwmmw_tight6.flyer": {
+      "sha256": "022c241a8bb07f56a0f9d75e5356e868b1f387c589c0dad44ce63f5852956981",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 20000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl21/n4_twelve_body.flyer": {
       "sha256": "9cb30fcff1717e9c9ec0a8512128aecf1ca6b56012a6e23e0d00c991706f4eee",
       "ticks": 10000,

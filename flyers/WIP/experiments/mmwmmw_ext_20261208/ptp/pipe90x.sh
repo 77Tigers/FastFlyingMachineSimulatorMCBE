@@ -10,4 +10,4 @@ for p in 1 2 3; do for k in 0 1 2; do XS=$xs T90=1 MINLOAD=$ML OWNR=3 NEAR=2 XR=
 python -c "
 import pickle,sys; sys.path.insert(0,'.'); import gen2
 d=pickle.load(open('p90${SFX}_$tag.pkl','rb')); L=d.loads()
-print('geom $i xs $xs cells', [len(d.bodies[f'X{k}'].cells) for k in range(12)], 'max load', max(v[0]+v[1] for v in L.values()))"
+print('geom $i xs $xs cells', [len(d.bodies[f'X{k}'].cells) for k in range(len(d.bodies))], 'max load', max(v[0]+v[1] for v in L.values()))"
