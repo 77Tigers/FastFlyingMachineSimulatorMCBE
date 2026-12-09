@@ -769,3 +769,7 @@ contact+3, fires with the pusher, pulls one slot later).
   move at exactly 5 riders, and the 6th rider of each 6-slot must go onto a helper with <= 18 - (its riders) cells.
   A class-c helper is just another mmwmmw body (4 pistons, RBs, contacts, carriers), so it starts at >= ~10 cells
   and must carry ~8 riders.  That is plausible only as a reduced body without pads.
+- ~19:20 RB as the contact (to remove the K@-1 split): put an RB at P@0 / Q@0 in front of each pusher, which fires
+  only at u0 because the pusher reaches -1 only then, with glue at P@1 / Q@1 behind it.  The pushed RB pushes the
+  glue, and the pulled glue drags the RB.  But the sticky then pulls the glue at x=1, so it sits at +4, and K needs
+  -2..+3 plus an RB at K@4: 2 RB contacts + 2 glue + 6 K + RB + 4 pads = 15 cells.  Worse than 13.
