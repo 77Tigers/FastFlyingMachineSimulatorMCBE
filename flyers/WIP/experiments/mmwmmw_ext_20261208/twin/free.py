@@ -1,7 +1,7 @@
 """Stub-free E clamp on a twin host: pusher and sticky each glued to an existing host glue cell (any free
 neighbour), each powered by a plate RB that touches it only at the fire offset.  Writes free_HOST.pkl in the sq3
 format (EC entries (h0, p, s, r, Ep, c1, c2, stub) are replaced by dicts with musts / rbs)."""
-import sys, itertools, collections, time, pickle
+import sys, os, itertools, collections, time, pickle
 t0 = time.time()
 sys.path.insert(0, '.')
 from gen import S, Twin, add, nb, X
@@ -30,7 +30,7 @@ for g in glue:
     for q in nb(gf):
         if q == add(gf, X, 1):   # pusher's base is at its -x side, so glue behind is fine; glue ahead of a pusher = its face
             pass
-        if ok_piston(q, False) and add(q, X, -1) != gf and add(q, X, 1) not in {add(c, X, DE[fE]) for c in H0}: P.append(q)
+        if ok_piston(q, False) and (add(q, X, -1) != gf or os.environ.get("FRONT")) and add(q, X, 1) not in {add(c, X, DE[fE]) for c in H0}: P.append(q)
         if ok_piston(q, True) and add(q, X, 1) != gf and add(q, X, -1) not in {add(c, X, DE[fE]) for c in H0}: Sx.append(q)
 P = sorted(set(P)); Sx = sorted(set(Sx))
 print(len(P), 'pusher spots', P); print(len(Sx), 'sticky spots', Sx)

@@ -177,6 +177,10 @@ W01 f0 + f1 hopper carried last by P.  The hopper carriers form the forced cycle
   tools/spacetime.py (drags_moving_source: moving glue must not touch a foreign RB/observer even if that body moves
   in the same slot, because pushes run one at a time).
 
+- Square clamps in W3 (w3.py W3CLAMP=square: one host cell, pistons at r+a / r+b, plate RB r; drive.sh with CX0/CX1
+  for the module x range; 04:25-04:35): the load estimate does not move (20-23 on four layouts, vs 18-20 with Unit A)
+  and the first routes are 33-53.  The plates' cost is their hopper / carrier modules, not the clamp.
+
 ## Closed c3 (three plates + three even towers, all moves inside) - dropped on the estimate (c3/)
 The towers follow the plates' pattern one level up (race rule): W01 clamp by W23 f2 + f3 hopper (last carrier R) +
 rigid pull f4 on W45; W23 clamp by W45 f4 + f5 hopper (Q) + rigid pull f0 on W01; W45 clamp by W01 f0 + f1 hopper
@@ -226,11 +230,44 @@ imported into tools/spacetime.py; occw.py instead records, per slot, every cell 
   >= 23-cell plates (fr3.py); pusher on B11 + sticky on B44 (same window, load 13; free.py B11+B44, 138 clamps):
   >= 23 cells; square clamp on B44 (gen.py entry): 5 clamps, no plate under 23; removing any B11 cell breaks the engine
   (trim.py).  So PL18 = 15 (rear host) + 1 stub + 2 pistons is the floor for clamps on these engines.
+- More PL17 attempts (04:35-04:45, all fail): stub-free clamps on B10 (free.py B10 + fr3.py: 64 clamps, min plate 23)
+  and on the union B11+B10 (272 clamps, pusher and sticky may sit on different rear bodies: min 23 again); mid hosts
+  B43 / B44 (load 12-13, so a 3-cell stub still fits PL17; sq2.py KS=3 -> 28 clamps each) give 15-cell plates, but
+  those sit at plate x 24-28, level with the mid bodies, and the tail back past the rear bodies (x <= 19) costs >= 6
+  more cells.  All fifteen-load bodies of the engine (B10/B11, B14/B15, B28/B29, B64-B67) would need the same +3.
+  Two more variants (04:45-04:55): pushers riding in front of a host cell (pushed from behind, no glue needed;
+  free.py FRONT=1: 136 clamps on B11) -> min plate 23; split square clamps over B11 + B44 with stub budgets 1 / 3
+  (sq4.py: 22 clamps with both hosts <= 17, even stub-free on B44 at load 15) -> the RB sits inside the engine
+  (y = 7) and the plates need >= 24 cells.  Load bookkeeping that decides it: the rear hosts are 12 cells + 3 riders,
+  and one rider (the hopper that pushes B15 at slot 4) rides B11 in all four of its moves, so B11 cannot drop to 14
+  without re-routing the engine's own hoppers.
+- Why the plate stays passive: in this model every piston is frozen in its fire slot and the next one and moves in
+  the other four, i.e. it has a tower word.  Only towers can hold rigid pistons; anything a plate does to another
+  body goes through hoppers, and hoppers are riders (the all-hopper ring of part 1 costs >= 21 cells per body, W3
+  20-22).  A plate pulled only by towers has no riders at all, which is why it is the cheapest mmwmmw back.
 - Goal caveat (open question for the user): each screw keeps its own mmmmww back ring right in front of the plate,
   so the flyer may still count as "the normal mmmmww loop in the back".
 - What remains: the engines' front bodies have slack (PL15 B83-B86: 9-13), so Unit A plates can ride the FRONT or
   middle of a twin flyer at PL ~16-17 - not the goal.  Beating PL22 with an mmwmmw back via towers needs an engine
   whose rear bodies have slack (rear bodies without hopper riders), or a self-driven mmwmmw ring with <= 16-cell bodies.
+
+## Which mmwmmw plates can drive each other (slot-model lemma, 05:00) and Unit L (plates/unitL.py, draft)
+Every piston has a tower word (frozen in its fire slot and the next), so a plate X (rests r, r+3) acts on others
+only through hoppers it carries, and it can be the last carrier only of hoppers firing at r or r+3.  A hopper firing
+at f moves its victim at f (push: victim must rest at f-1) or at f+1 (pull).  So X can push only plates of class
+r-1, and pull plates of class r-1 or of its own class r.  Consequences:
+- two plates of different classes can never drive each other (X -> class r-1 -> class r-2, never back to r): a
+  mutual drive between distinct classes needs all three classes (the W3 cycle P -> Q -> R -> P);
+- two plates of the SAME class can, with hopper pulls only: X's hoppers fire at r / r+3 and pull Y at r+1 / r+4, and
+  vice versa.  The second move of each pair (r+2, r+5) must then be a tower pull (sticky on a tower with window
+  (r+1, r+2) / (r+4, r+5): one even, one odd), and every hopper needs a carrier at r+3 / r (both plates rest), which
+  only a tower can be.  Power: a f0 hopper sees a unique offset only against the window-(4,5) tower.
+Unit L (unitL.py) builds this for class 0 with towers T4 / T1, 2-fold symmetric by construction (state(t+3) =
+R(state(t)) + 2x, so Y = R(X) at slot 4).  First draft: 4 checker errors, all one kind - the tower cell that carries
+both f0 hoppers at slot 3 lands next to the plates' contact column at slot 0 (towers trail the plates by 2 there),
+and a tower can avoid only one plate material.  Loads in the draft: plates 15 cells + 2-4 riders = 17-19, towers
+3 + 2-4.  Not pursued: as a flyer back the towers are engine rear hosts, and each would take 2 stickies + an RB +
+carry cells (>= 19), worse than the passive plate's 18.
 
 ## Log
 - 21:26 notes written; next: exact single-template model (screw images) with 5 s cap.
@@ -245,3 +282,6 @@ imported into tools/spacetime.py; occw.py instead records, per slot, every cell 
 - ~04:10 twin front demo: Unit A plate on host B86 + image, 80/80 at PL19 (twin_unitA_front_pl19.flyer).
 - ~04:16 square clamp + 1-cell stub + tail: plate is the rear, 80/80 at PL18 (banked pl18/twin_screw_mmwmmw_tailplate).
 - ~04:20 PL17 attempts failed (stub-free clamps need >= 23-cell plates; no B11 cell removable; host B44 has no route); Unit S (square clamps, towers 1 cell + 2 pistons, plate 14) PASS 80/80 both orders, published n4_19.
+- ~04:45 W3 with square clamps: no gain (estimate 20-23).  PL17 on the twin: B10, B11+B10 stub-free clamps and mid hosts B43/B44 with stubs all fail (plates >= 23, or 15 + a >= 6-cell tail).
+- ~04:55 front-pusher clamps and B11+B44 split clamps (sq4.py) also fail; PL18 recorded as the floor for clamps on PL15 rear hosts.
+- ~05:00 lemma: plates drive only class r-1 (push/pull) or their own class (pull); Unit L (two same-class plates pulling each other) drafted, 4 errors, dropped on cost.

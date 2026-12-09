@@ -26,6 +26,7 @@ LAY = {'P': ((0, 0), (0, 1)), 'Q': ((0, 3), (0, 1)), 'R': ((3, 1), (1, 0))}
 if os.environ.get('W3LAY'): LAY = {k: tuple(map(tuple, v)) for k, v in json.loads(os.environ['W3LAY']).items()}
 ROD = os.environ.get('W3ROD', 'line')
 ARM = os.environ.get('W3ARM', '1') == '1'     # keep the plate's back arm (Unit A's second contact)
+SQ = os.environ.get('W3CLAMP') == 'square'    # square clamp (Unit S): one host cell, pistons at r+a / r+b, plate RB at r
 def Dw(w, s): return 4 * (s // 6) + sum(w[:s % 6])
 
 class W3:
@@ -35,6 +36,14 @@ class W3:
             self.w[b] = word(s); d.body(b, self.w[b], MATS[b])
         for pl, ((y, z), (ly, lz)) in LAY.items():
             host, s = CLAMP[pl]
+            if SQ:
+                # a = lane, b = a turned +90 deg in the yz-plane (or -90 with W3SQB containing pl)
+                sg = -1 if pl in os.environ.get('W3SQB', '') else 1
+                a = (0, ly, lz); b = (0, -sg * lz, sg * ly); r = (0, y, z)
+                self.cell(pl, s, r, kind='R'); self.cell(pl, s, add(add(r, a), X), add(r, (-3, b[1], b[2])))
+                self.d.piston(pl + 'p', False, s % 6, add(r, a), pl); self.d.piston(pl + 's', True, s % 6, add(r, b), pl)
+                self.cell(host, s, add(add(r, a), b))
+                continue
             o = lambda x, k: (x, y + k * ly, z + k * lz)
             self.cell(pl, s, o(1, 0), o(2, 0), o(3, 0), o(1, 1), *([o(1, -1)] if ARM else []))
             self.cell(pl, s, o(0, 0), o(4, 0), kind='R')
