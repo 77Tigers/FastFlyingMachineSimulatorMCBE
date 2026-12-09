@@ -722,3 +722,10 @@ contact+3, fires with the pusher, pulls one slot later).
   neighbours, and no grid layout puts S_pred and S_succ next to the same K (tight link K_succ ~ S_B forces
   S_succ at distance >= 3 from the predecessor's free K neighbour as well).  A bridge needs >= 2 cells: >= 15 + 5.  A 13-cell hybrid would need a
   bridge that also replaces a join.
+- ~18:33 Bridge-free hybrid layouts do not exist (hyb/hring.py DFS: none at N = 6, 9; N = 12 times out, so here is a proof).
+  Bridge-free means every K touches S_pred and S_Y (Y of class +1), and every S touches K_succ and some K_{Y'}.
+  Take a block A: K (0,0), S (1,1), lanes (1,0), (0,1).  The two K neighbours of S_A are (2,1) and (1,2).  Each of them
+  must keep (1,1) on a free side, and its other free side must be an S.  That forces the blocks B: K (2,1), S (3,0) and
+  C: K (1,2), S (0,3), plus a block D: K (3,3), S (2,2) whose S touches K_B and K_C.  So K_B and K_C each touch exactly
+  S_A and S_D.  Since A and D cannot both have two successors, either pred(B) = A, pred(C) = D (then Y_B = D, Y_C = A)
+  or the mirror.  Either way class(A) = class(A) + 4 (mod 3), a contradiction.  So the hybrid always pays a bridge.
