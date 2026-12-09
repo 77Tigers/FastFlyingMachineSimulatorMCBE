@@ -755,3 +755,7 @@ contact+3, fires with the pusher, pulls one slot later).
   Balancing therefore needs extra links between bodies that are not ring neighbours, i.e. the hybrid layout, which is
   impossible without a bridge (~18:33).  Mixed runs (push-pull + pull-push, push-pull + push-push) give 6 at best with
   one-sided carriers.
+- ~18:40 The last bridge-free attachment fails too.  Y's R pads in S_o could hang on Y's own S-type pads in S_W
+  (W = pred(Y), class o+1) if S_o ~ S_W.  But an S has only one free side besides K_succ, so S-S contacts pair up
+  (S_W's partner is S_o).  W needs its partner to have class W+1 = o+2, while o has class o: a contradiction mod 3.
+  So predecessor-type carriers always cost a bridge.
