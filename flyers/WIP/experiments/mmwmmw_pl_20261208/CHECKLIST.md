@@ -82,5 +82,8 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
       (geometry / power timing); PL19 bank files re-audited - 12-09 18:31
 - [x] bridge-free hybrid layouts impossible (class mod 3 proof, hyb/hring.py); one-bridge hybrid ties at 14 + 5 = 19 - 12-09 18:34
 - [x] 19:15 update: report PL19, ask whether ring-driven front towers (no own engine) may carry ring riders - 12-09 19:15
+- [x] ptp/FLOOR.md (PL19 floor write-up) - 12-09 19:16
+- [x] extension n4_22 Unit A4: 4-cell plate, endogenous load 4 (n4_15: 8), 80/80 both orders - 12-09 19:22
+- [ ] try the power-body trick on n4_17 / n4_19 / n4_21 plates (lower endogenous loads)
 - [ ] after the user's answer: helper / front bodies carrying ring riders (only if allowed); otherwise keep the PL19 floor write-up
 - [ ] 23:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report
