@@ -185,7 +185,7 @@ ring body (owner + other carriers; ptp/FLOOR.md).
 Ports: H1_in, H2_in prescribed (6-cell rods, caps 8); P_out natural.  Loads (checker): P 11 cells + 2 riders = 13 in
 every move; helpers 6-8.  2-fold symmetric (+3 slots, y -> -y).
 '''),
-    dict(id='n4_25', src='out_unitH2', cells=24, load=10, key_shift=1, S='mmwmmw',
+    dict(id='n4_25', src='out_unitH2', cells=24, load=10, key_shift=1, S='mmwmmw+wmmmwm/mwmwmm',
          carriers=['H1_in', 'H2_in'], targets=['P_out'], action='push@1',
          rebuild='python flyers/WIP/experiments/mmwmmw_ext_20261208/plates/run_unitH2.py --samples',
          notes='''# n4_25  Unit H2: Unit H with observer-powered pushers; no mmmmww body, every load <= 10 (N4)   STATUS: PASS both orders, 80/80 each

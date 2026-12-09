@@ -30304,7 +30304,7 @@
       "period_ticks": 12,
       "advance": 4,
       "bps": 3.333,
-      "key": "N4|C:wmmmwm/mwmwmm|S:mmwmmw|push@0|T:mmwmmw",
+      "key": "N4|C:wmmmwm/mwmwmm|S:mmwmmw+wmmmwm/mwmwmm|push@0|T:mmwmmw",
       "source_flyer": null,
       "cells": 24,
       "recurrence": "exact",
