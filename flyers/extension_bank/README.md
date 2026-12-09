@@ -93,3 +93,7 @@ used by `bank/pl18/twin_screw_mmwmmw_tailplate.flyer`.
 sticky pull per plate (slots 2 and 5) and carry / power the hoppers while both plates rest.  Two plates of different
 classes can never drive each other (a plate resting at r reaches only class r-1 or its own class), so this is the
 smallest mutual mmwmmw pair.  2-fold symmetric; plates 19 cells (load 21-22), towers 3 cells (caps 7).
+`n4_21` (Unit L4) is n4_20 with the plates' power moved off the plates: two extra power towers P1 / P4 (windows 1,2
+and 4,5, like T1 / T4) carry one observer per tower sticky (P1 pulses at 4, 5, 0, 1 and its offset to T4 is unique
+at T4's fire slot 4), so the plates keep only contacts and hopper carriers: plates 15 cells (load 16-18), towers
+3 (caps 7), power towers 11 (caps 11).  Four tower inputs; 2-fold symmetric; 80/80 both orders.

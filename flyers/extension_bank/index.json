@@ -29779,6 +29779,125 @@
       },
       "path": "flyers/extension_bank/n4/n4_20",
       "note": "hand-built with tools/spacetime.py"
+    },
+    {
+      "id": "n4_21",
+      "family": "N4",
+      "period_ticks": 12,
+      "advance": 4,
+      "bps": 3.333,
+      "key": "N4|C:wwmmmm/mmmwwm/wwmmmm/mmmwwm|S:mmwmmw|pull@0|T:mmwmmw+mmwmmw",
+      "source_flyer": null,
+      "cells": 58,
+      "recurrence": "exact",
+      "boundary_envelope": null,
+      "ports": [
+        {
+          "name": "T4_in",
+          "role": "input",
+          "word": "mmmmww",
+          "at": [
+            11,
+            2,
+            18
+          ],
+          "caps": [
+            7,
+            7,
+            7,
+            7,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "T1_in",
+          "role": "input",
+          "word": "mwwmmm",
+          "at": [
+            12,
+            2,
+            14
+          ],
+          "caps": [
+            7,
+            null,
+            null,
+            7,
+            7,
+            7
+          ]
+        },
+        {
+          "name": "P4_in",
+          "role": "input",
+          "word": "mmmmww",
+          "at": [
+            13,
+            0,
+            13
+          ],
+          "caps": [
+            11,
+            11,
+            11,
+            11,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "P1_in",
+          "role": "input",
+          "word": "mwwmmm",
+          "at": [
+            14,
+            0,
+            19
+          ],
+          "caps": [
+            11,
+            null,
+            null,
+            11,
+            11,
+            11
+          ]
+        },
+        {
+          "name": "X_out",
+          "role": "output",
+          "word": "wmmwmm",
+          "at": [
+            10,
+            3,
+            14
+          ]
+        },
+        {
+          "name": "Y_out",
+          "role": "output",
+          "word": "wmmwmm",
+          "at": [
+            10,
+            1,
+            16
+          ]
+        }
+      ],
+      "prescribed_strokes_per_period": 16,
+      "reference": {
+        "endogenous_max_load": 18,
+        "orders_80_samples": {
+          "before_natural": true,
+          "after_natural": true
+        }
+      },
+      "best": {
+        "status": "own design (mmwmmw extension work 2026-12-08)"
+      },
+      "path": "flyers/extension_bank/n4/n4_21",
+      "note": "hand-built with tools/spacetime.py"
     }
   ]
 }

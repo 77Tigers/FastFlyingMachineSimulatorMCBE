@@ -381,3 +381,10 @@ worse than the passive plate's 18 - but as an extension it is new (first mutual 
   base is clean and the plates route to 14 cells (load 17, vs 19 / 22) when the towers need not connect, but every
   tower must reach both stickies of the other tower (T4 core at z = +2, T1's stickies at z = -2), so the two honey
   towers' arms cross each other: INFEASIBLE / no answer in 5 s in every box tried.  Power has to stay on the plates.
+- ~05:52 Unit L4 = n4_21 (plates/unitL4.py, unitL4_spec18.json, unitL4_sol18.json, run_unitL4.py, ul4trim.py): the
+  stickies' observers on two extra power towers P1 / P4 (same words as T1 / T4, slime, 2 observers + 9 glue each)
+  instead of on T1 / T4 (whose arms crossed).  A hand-made 10-cell plate core (contacts + spine at x - 1, kept off
+  Y's contacts) plus 5 routed carrier cells (OPTIMAL given the core): plates 15 cells, load 18 (n4_20: 22).
+  Contract PASS 80/80 both orders (sim max action 16 / 18).  The router alone (no hand core) found only 18-22-cell
+  plates in 5 s; with no anchor glue the router left the power towers as bare observers (it does not ask a body
+  without glue to be connected), so each power tower gets two anchor cells.
