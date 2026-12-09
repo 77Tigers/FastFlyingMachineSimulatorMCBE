@@ -566,3 +566,10 @@ contact+3, fires with the pusher, pulls one slot later).
   from all 6 start slots at PL20, fails at PL19.  bank_add: 80/80 at PL20 ->
   **flyers/bank/pl20/push_pull_mmwmmw_tight12.flyer** (strict closed mmwmmw loop, 12 bodies, rot90-symmetric
   geometry; was PL22).  Pickle ptp/pl20_tight.pkl (not committed).
+- ~15:00 why the tight ring sits at 13 / 14 / 14 (cell accounting, pl20_tight.pkl): body = core column 5 (RB x0-1, G
+  x0..x0+2, RB x0+3) + contacts 2 + K ext 1 (own pushers' f+3 carry at rel -2) + cells in the pred's free column at
+  a-1, a, a+3, a+4 (forced f+5 + optional f+2 runs).  The RB at x0-1 cuts K ext off the core glue, so the free
+  column also needs a path K ext -> S@-2 -> S@-1 -> S@0 -> K@0.  a = -1 needs S{-2,-1,2,3} + S@0 = 5 -> 13 cells;
+  a = -2 / -3 / 0 need 6 -> 14; a = 1 needs 8.  The three a's of a class cycle sum to -5 (12 links: -20), so at
+  most 8 of 12 links can be a = -1 (with 4 at a = -3): some body keeps 14 cells + 6 riders = 20.  PL19 needs a
+  14-cell body with 5 riders or a cheaper K ext link.
