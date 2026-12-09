@@ -671,3 +671,8 @@ contact+3, fires with the pusher, pulls one slot later).
   (the contacts' link) and the two joins, keeps 6 riders and uses no E cells.  This matches the hand count (13 = 10 + K@0
   + 2 joins), so with this template PL18 needs a 12-cell body, i.e. contacts that link without K@0, or riders
   that the router cannot reach.
+- ~18:08 Can a 12-ring give every body an E-role lane (5 riders everywhere)?  tightR_12.json (RELAX SEP 2, 3000 rings,
+  3.8 s): per ring, count the bodies with a lane cell adjacent to the predecessor-class body's P/Q/K.  Signatures:
+  4 of 12 (rot180-symmetric) 960 rings, 4 (not symmetric) 768, 6 (not) 1016, 8 (not) 256; never both lanes of a body,
+  never all 12, no rot90-symmetric ring.  So the E route gives at most 8 bodies a 5-rider slot and the other 4 keep
+  6 riders: no ring-wide PL18 from E adjacency in tight rings.
