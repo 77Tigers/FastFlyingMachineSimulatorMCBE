@@ -801,3 +801,11 @@ contact+3, fires with the pusher, pulls one slot later).
   the prescribed ride fails.  Leaving that slot natural gives 80/80 in both orders.  Loads 17 / 19 / 17 / 19.
   publish.py now matches drive lines per port cell (two ports shared a (y, z)) and accepts partially prescribed
   inputs (`partial=True`).
+- ~19:35 Prepared for the user's ruling on front bodies: carry segments of a push-then-pull piston for every helper
+  phase (piston frozen u0, u1).  wmwmmm helpers give {3,4,5} (rests u0,u2), {2,3,4} (u1,u5), {2,3}+{5} (u0,u4),
+  {2}+{4,5} (u1,u3), {3}+{5} (u2,u4), {2}+{4} (u3,u5).  mmmmww helpers give longer runs, up to the full {2,3,4,5}
+  (rests u0,u1: that is an engine carrying the piston, which is what the user ruled out).  So a wmwmmm helper with
+  rests u1,u5 plus anything covering u5 carries a piston without the ring.  Ring bodies would keep only O
+  (2 riders per move) and drop the 4 pads: about 10 cells, load ~12.  The PL would then be set by the helpers, which
+  need their own pistons.  n4_22 (plate load 4, towers carry everything) is the extreme case.  Not built: it only
+  matters if such front bodies count.
