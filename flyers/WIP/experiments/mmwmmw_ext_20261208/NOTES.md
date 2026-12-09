@@ -740,3 +740,5 @@ contact+3, fires with the pusher, pulls one slot later).
   so 2 joins are forced too: 13.  Below 19 you need predecessor-type carriers, and those cost >= 1 bridge (hybrid
   14 + 5) or collide with the RB.  PL19 is the floor of this family.  It is not a floor for other mechanisms: push-push
   and pull-then-push need a third-party RB, and helper bodies are the open question for the user.
+- ~18:40 The PL19 6-ring with its file push limit patched to 18 (byte 16) fails all 80 samples of the bank audit
+  (scripts/bank_add.py --dry-run --limit 18), so 19 is its exact push limit.
