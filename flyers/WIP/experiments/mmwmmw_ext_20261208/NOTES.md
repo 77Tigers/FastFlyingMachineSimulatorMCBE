@@ -709,10 +709,10 @@ contact+3, fires with the pusher, pulls one slot later).
   successor rests at c+1), and that RB swings onto the cell beside B's contact, where the moving owner glue drags it.
   A1/A2 and B1/B2 also collide in a shared lane, so each lane holds A + contact + B' + contact (4 contacts, core
   column -2..+4).  The estimate is >= 15 cells + 5, so not pursued.
-- ~18:33 Pushers powered by a neighbour's RB, so that K@-1 becomes glue and the body drops to 12 cells (K ext..K@2
+- ~18:30 Pushers powered by a neighbour's RB, so that K@-1 becomes glue and the body drops to 12 cells (K ext..K@2
   contiguous, no pad-column join).  The RB must sit in S at -1 when the pusher fires.  Relative to the owner, a
   successor cell runs -1,-2,-2,-1,-2,-2 (u0..u5) and meets the P pusher at -2 at u1 and u4.  A predecessor cell runs
   -1,-1,-2,-1,-1,-2 and meets it at u5.  Either way the pusher gets power in a slot where it must stay retracted.  A
   per-lane RB in a lane's outer column needs its own attachment cell: +2 cells.  So the pushers keep their own K@-1 RB.
-- ~18:31 Re-audit (scripts/bank_add.py --dry-run --limit 19) of both PL19 bank flyers: 3333 blocks in 10000 ticks,
+- ~18:29 Re-audit (scripts/bank_add.py --dry-run --limit 19) of both PL19 bank flyers: 3333 blocks in 10000 ticks,
   0 extension failures (6-ring 20000 / 12-ring 40000 extensions), ledger and catalogue unchanged.
