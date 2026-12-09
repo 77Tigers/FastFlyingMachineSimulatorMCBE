@@ -93,6 +93,7 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] closed Unit H2: skeleton clean (closedH/closedH.py) but helper power + contacts cost >= 16 cells + 4 riders >= 20; dropped (20:09)
 - [x] HANDOFF.md with a next-session prompt (20:15)
 - [x] USER RULING 20:25: front bodies of other words MAY carry ring pistons ("100% yes, this is what I WANT") - main direction now
-- [ ] helper-carried ring: which ring pistons do other-word bodies carry, cell count per ring body, helper loads (start n4_24/n4_25)
+- [x] helper-carried ring: n4_26, PL19 ring with 11 wmwmmm-class helper carriers, ring bodies 11 cells, load 15, 80/80 both orders (21:00)
+- [ ] drive the helpers inside a closed flyer (helper ring of wmwmmm-class words; slot floor 4)
 - [ ] build a ring body with helper carriers as an extension, then a closed flyer
 - [ ] 23:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report
