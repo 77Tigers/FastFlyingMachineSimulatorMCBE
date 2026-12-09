@@ -6,6 +6,8 @@ from spacetime import nb as _nb
 from ortools.sat.python import cp_model
 def tie(b, c):
     return SIG[b], sx(S(c), -Dw(word(WORDS[SIG[b]]), 3))
+import os as _os, json as _json
+BW = _json.loads(_os.environ.get('D6BW', '{}'))
 COST = [0]
 def joint(mods, verbose=False, budget=2.0):
     A = build(mods); d = A.d
@@ -53,7 +55,7 @@ def joint(mods, verbose=False, budget=2.0):
         if obj:
             def w(k):
                 b, c = k; g = [q for q, kk in d.bodies[b].cells.items() if kk[0] == 'G']
-                return 1 + 3 * (min(sum(abs(c[i] - q[i]) for i in range(3)) for q in g) - 1)
+                return (1 + 3 * (min(sum(abs(c[i] - q[i]) for i in range(3)) for q in g) - 1)) * BW.get(b, 1)
             m.Minimize(sum(w(k) * v for k, v in x.items()))
         s = cp_model.CpSolver(); s.parameters.max_time_in_seconds = budget
         r = s.Solve(m)

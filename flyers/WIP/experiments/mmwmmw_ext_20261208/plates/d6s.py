@@ -5,14 +5,18 @@ Every tower move except four is a rigid piston on another tower (fire = host's f
   T3 f3: push T1@3, pull T1@4, T0@4 <-> T0 f0: push T4@0, pull T4@1, T3@1
   hoppers: f2 pull T4@3, T0@3       <-> f5 pull T1@0, T3@0
 Rigid pistons are powered by plate RBs (P for T1 / T4, Q for T3 / T0: unique relative offsets)."""
-import sys, time
+import sys, time, os
+MODE = os.environ.get('D6MODE', 'd6')
 from geo import Design, DIRS, add, sx, word, mmwmmw, tower
 X = (1, 0, 0)
 LAT = [(0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]
 SIG = {'P': 'P', 'Q': 'Q', 'T1': 'T4', 'T4': 'T1', 'T0': 'T3', 'T3': 'T0'}
 WORDS = {'P': mmwmmw(0), 'Q': mmwmmw(2), 'T1': tower(1), 'T4': tower(4), 'T0': tower(0), 'T3': tower(3)}
+import json as _json
 MATS = {'P': 'S', 'Q': 'H', 'T1': 'H', 'T4': 'S', 'T0': 'H', 'T3': 'S'}
-ROD = 'bar'
+MATS.update(_json.loads(os.environ.get('D6MATS', '{}')))
+ROD = os.environ.get('D6ROD', 'bar')
+QROW = range(1, 3)
 def Dw(w, s): return 4 * (s // 6) + sum(w[:s % 6])
 def S(p): return (p[0] + 2, -p[1], p[2])
 def Se(e): return (e[0], -e[1], e[2])
@@ -23,11 +27,14 @@ class D6S:
         mats = mats or MATS
         self.w = {}
         for b, s in WORDS.items():
+            if MODE == 'aq' and b in ('T0', 'T3'): continue
             self.w[b] = word(s); d.body(b, self.w[b], mats[b])
         z = dz
         self.cell('P', 1, (1, 0, 0), (2, 0, 0), (3, 0, 0), (1, 1, 0), (1, -1, 0)); self.cell('P', 1, (0, 0, 0), (4, 0, 0), kind='R')
         self.piston('Ap', False, 1, (0, 1, 0), 'P'); self.piston('As', True, 1, (4, 1, 0), 'P')
         self.cell('T1', 1, *([(x, 2, 0) for x in range(0, 5)] if ROD == 'line' else [(0, 2, 0), (4, 2, 0)] + [(x, 3, 0) for x in range(5)]))
+        if MODE == 'aq':
+            self.cell('Q', 0, *[(x, 0, z) for x in QROW]); return
         self.cell('Q', 0, (1, 0, z), (2, 0, z), (3, 0, z), (1, 1, z), (1, -1, z)); self.cell('Q', 0, (0, 0, z), (4, 0, z), kind='R')
         self.piston('Cp', False, 0, (0, -1, z), 'Q'); self.piston('Cs', True, 0, (4, -1, z), 'Q')
         self.cell('T0', 0, *([(x, -2, z) for x in range(0, 5)] if ROD == 'line' else [(0, -2, z), (4, -2, z)] + [(x, -3, z) for x in range(5)]))
@@ -59,7 +66,7 @@ class D6S:
         return self
 
 def errs(d): return [e for e in d.check() if e[0] != 'no_carrier']
-def build(mods, dz=3):
+def build(mods, dz=int(os.environ.get('D6DZ', '3'))):
     A = D6S(dz)
     for m in mods: A.mod(*m)
     return A
@@ -117,7 +124,7 @@ def show(res, k=12):
     print(len(res))
     for r in res[:k]: print(' ', r)
 
-HOST = {1: 'T1', 4: 'T4', 3: 'T3', 0: 'T0'}
+HOST = {1: 'T1', 4: 'T4', 3: 'T3', 0: 'T0'} if MODE != 'aq' else {1: 'T1', 4: 'T4'}
 def hostgap(A):
     """distance from each rigid piston to its host tower's cells (both at slot 0)."""
     s = 0

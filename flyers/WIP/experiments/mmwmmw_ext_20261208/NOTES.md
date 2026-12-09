@@ -132,8 +132,23 @@ Rules found on the way (all checker-verified):
   tower riders 5+), the opposite of a balanced load.  A sub-22 engine has to spread pistons evenly, e.g. plates
   carrying hoppers for the towers.
 
+## Unit AQ, symmetric and balanced - n4_17, PASS 80/80, every load <= 15 (plates/aq3.py, d6pickaqa1*, run_aq3.py)
+The double-Unit-A pipeline in D6MODE=aq (bodies P, Q, T1, T4 only).  Q = M2 is moved by two symmetric hopper pairs:
+A0s fire 0 / pull at 1 (Q's own RB; T4's RB would also do - offsets unique) and A5s fire 5 / pull at 0 (P's observer
+is the only source for a fire-5 hopper: RBs never have a unique offset there).  Pairs of module candidates are
+screened by the joint carrier CP-SAT with distance weights (D6BW biases carriers away from the plates), then routed
+body by body with the symmetry tied.  Results (all checker-clean, max load):
+- materials P S / Q H / T1 H / T4 S, bar rods: 20 (plates carry everything, d6pickaq1, 80/80), 18 with plate-biased
+  carriers (aq3 / aq4; aq3 80/80);
+- P S / Q H / T1 H / T4 H, line rods (honey towers never cross y = 0 here): **15** - P 13 cells + 2 riders, Q 11 + 3,
+  towers 10 + 2-4 (d6pickaqa1, 80/80 both orders, sim max action 14 / 15) -> published as n4_17.
+- caps below that (P <= 12, towers <= 9-12) leave a body disconnected (the router's flow model then fails; always
+  check comps in d6seq.py show).
+Lesson: the hopper carriers must be spread over plates and towers; then 4 bodies x (cells + ~3 riders) land at 15.
+
 ## Log
 - 21:26 notes written; next: exact single-template model (screw images) with 5 s cap.
 - 22:10 tmodel results recorded (ring >= 20 cells, feed-forward 25 found / bound 15-17).
 - 23:30 Unit A plate extension passes 80/80 (plate load 8); tools/spacetime_contract.py exporter.
 - 02:30 double Unit A routed to carrier level; dropped on the load argument (notes above).
+- 03:30 symmetric Unit AQ at load 15 (n4_17) published.

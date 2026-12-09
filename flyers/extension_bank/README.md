@@ -78,5 +78,7 @@ minimised (54 cells). Build process and lessons:
 `n4_15` (Unit A) and `n4_16` (Unit AQ') are hand-built with `tools/spacetime.py`, not reference-derived: mmwmmw
 plates driven by two prescribed mmmmww towers of opposite window parity (windows 1,2 and 4,5).  n4_15 moves one
 plate with two rigid push-then-pull clamps (plate load 8); n4_16 adds a second plate of another class moved only by
-hopper stickies (loads 20-23, a mechanism proof).  Build scripts and the analysis of which body sets can close into a
+hopper stickies (loads 20-23, a mechanism proof).  `n4_17` (2026-12-09) is the same two-plate job, 2-fold
+symmetric, with hopper carriers shared between plates and towers: every body's load <= 15 (sim max action 14/15),
+tower inputs capped at 14.  Build scripts and the analysis of which body sets can close into a
 flyer: `flyers/WIP/experiments/mmwmmw_ext_20261208/` (NOTES.md, plates/); republish with `plates/publish.py`.
