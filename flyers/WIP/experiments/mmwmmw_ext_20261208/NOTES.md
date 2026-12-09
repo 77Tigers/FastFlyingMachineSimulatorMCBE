@@ -687,3 +687,18 @@ contact+3, fires with the pusher, pulls one slot later).
   must reach both successor lanes (one S column pad serves both runs, so dropping S2 for one run drops it for both).
   So in tight rings R costs >= 2 bridge cells per body, which is more than the rider it saves.  This is why the
   template stops at 13 + 6.
+- ~18:40 Column argument for the push-then-pull template.  Only two columns touch both lanes of an owner: its core column
+  K and its free column S.  The carrier positions relative to the owner (pusher side; the sticky side is the same
+  shifted by +4), at the starts of u0..u5:
+  O = -2 static; S1 = -2,-3,-3,-2,-3,-3; S2 = -2,-2,-1,-2,-2,-1; R1 = -2,-2,-3,-2,-2,-3; R2 = -1,-1,-2,-1,-1,-2.
+  K holds the owner's RB at -1.  S2, R1 and R2 reach -2 while their body moves and the owner's RB at -1 is next to
+  them (drags_moving_source), or they sit on -1 itself.  So only O and S1 fit in K.  In S, S1 / S2 / R2 never
+  share a cell at the same time, but R2 is a predecessor cell next to a successor cell (S1 at u0, u3), so the
+  predecessor and the successor would need different glue.  That fails in a 6-ring: bodies o and o+2 alternate
+  around an odd cycle.
+  R1 collides with S2 and is excluded from K, so the 4/4/4/4 cover {S2,R1} has no home.  {O,S1,R2} (also 4/4/4/4)
+  needs a 12-ring with SSHH glue and a predecessor cell in every successor's S column.
+  The S2 pad at -1 is also the cheap join from K ext to K@0 (PL19: pad (-1,0,0) + (0,0,0)), and without it K ext
+  must reach K@0 around the RB through K's fourth column (3 cells).  That gives about 16 cells, and 16 + 4 = 20 > 19.
+  So the template's best is 13 + 6.  PL18 needs a different power layout (the RB at K@-1 is what splits K ext from
+  the contacts) or carriers that touch one lane (one cell per run).
