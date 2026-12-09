@@ -111,3 +111,6 @@ Loads 17 / 19 / 17 / 19: the 6-rider pulls are what holds the ring at PL19.  80/
 by its own four pistons and powered by its own two RBs.  It carries its pistons itself at u3-u4.  Two 6-cell helper
 rods of the third four-move class carry them at u2, u3 and u5: H1 `mwmmmw` for lane A, and its 2-fold image H2
 `mmwmwm` for lane B.  Plate 11 cells + 2 riders = 13 in every move, helpers 6-8.  80/80 both orders.
+`n4_25` (Unit H2) is n4_24 with the pushers fired by an observer on each helper (H1 pulses at 1, 3, 4, 5 and its
+offset to the lane-A pusher is 0 only at slot 1).  The plate's K@-1 becomes glue and the bridge goes: plate 8 cells,
+every load <= 10, no mmmmww body.  80/80 both orders.

@@ -833,3 +833,11 @@ contact+3, fires with the pusher, pulls one slot later).
   Rider count with the best covers (helper pistons on the plate where possible): plate 5 per move, helpers 5-6.
   Estimated loads: plate 11 + 5 = 16, helpers ~6 rod + ~8 core cells + 6 riders = 20.  So it would not beat 19,
   and it has only one mmwmmw body (not a ring).  Not built; recorded as the minimal mmmmww-free 3.333 candidate.
+- ~19:49 Extension n4_25 (Unit H2, plates/unitH2.py + run_unitH2.py) is Unit H with the pushers fired by observers
+  on the helpers.  This is closure.py's `ob:W15` option for push@1.
+  - H1's observer pulses at 1, 3, 4, 5, and its offset to Ap is 0 only at 1.  It is a honey-held observer at z = 1
+    facing the lane.
+  - The plate RB at K@-1 becomes glue, so the bridge goes: plate 8 cells, every load <= 10 (helpers 8-10).
+  - Checker clean on the first try; 80/80 both orders.
+  The same trick in the PL19 ring saves nothing.  K@-1 glue makes the body 12 own cells, but the observer must sit
+  on a neighbour (the owner does not move just before its pushers fire).  So every body hosts one observer: 13 again.
