@@ -730,6 +730,6 @@ contact+3, fires with the pusher, pulls one slot later).
   S_A and S_D.  Since A and D cannot both have two successors, either pred(B) = A, pred(C) = D (then Y_B = D, Y_C = A)
   or the mirror.  Then class(B) = A+1, class(D) = B+1 = A+2, class(C) = D+1 = A, and Y_C = A needs class(A) = C+1 = A+1
   (mod 3), a contradiction; the mirror case is the same.  So the hybrid always pays a bridge.
-- ~18:37 With one bridge cell (in K's second free column N, next to K@2 and to S_Y) the hybrid body is contacts 2, RBs 2,
+- ~18:34 With one bridge cell (in K's second free column N, next to K@2 and to S_Y) the hybrid body is contacts 2, RBs 2,
   K ext, K@0, K@2, two pusher-side pads in S_pred, two R pads in S_Y, the bridge, K@1 and the pad-column join:
   14 cells + 5 riders = 19.  That ties PL19 and does not beat it.
