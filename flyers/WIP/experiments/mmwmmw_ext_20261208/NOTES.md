@@ -3,6 +3,19 @@
 Goal: low-PL mmwmmw back loop / chainable mmwmmw extension (3.333 bps).  Previous session (../mmwmmw_pl_20261208):
 rider law (push-then-pull lifecycle = 4 riders per push, load = cells + 4), generic routers fail on connectivity.
 
+## Status (2026-12-09 morning) - read this first
+- Best flyer: **bank/pl18/twin_screw_mmwmmw_tailplate.flyer, 3.333 bps, 80/80 at PL18** (fails PL17).  Its rearmost
+  body is a 16-cell mmwmmw plate pulled/pushed only by the rear hosts of two PL15 screws (twin engines, section
+  "Twin engines").  Open question for the user: each screw still has its own mmmmww back ring just in front of the
+  plate.
+- PL17 is out of reach on PL15 engines: every rear host already runs at 15 (12 cells + 3 riders), a clamp costs
+  2 pistons + a stub cell, and every stub-free / split / mid-host / front-pusher clamp needs a >= 23-cell plate.
+- Extensions published (extension_bank/n4): n4_15 Unit A, n4_16 / n4_17 Unit AQ (P drives Q), n4_18 W3 (three
+  plates on even windows), n4_19 Unit S (square clamps), n4_20 Unit L (two same-class plates pulling each other).
+- Lemma (section "Which mmwmmw plates can drive each other"): a plate resting at r pushes only class r-1 and pulls
+  class r-1 or its own class; so mutual drives are same-class pairs (Unit L) or the three-class cycle (W3), and both
+  need hoppers, which is why every genuine mmwmmw loop costs >= 21-22 while a tower-pulled plate has no riders.
+
 ## Findings
 - **Neighbour-carrier ring**: give every body's 4 hoppers (Pa/Pb on lane L1, Qa/Qb on lane L2, push-then-pull) the
   carriers E = left neighbour X_{n-1} (slots f+2, f+3) and C = right neighbour X_{n+1} (f+4, f+5).  Classes fit
@@ -245,6 +258,13 @@ imported into tools/spacetime.py; occw.py instead records, per slot, every cell 
   the other four, i.e. it has a tower word.  Only towers can hold rigid pistons; anything a plate does to another
   body goes through hoppers, and hoppers are riders (the all-hopper ring of part 1 costs >= 21 cells per body, W3
   20-22).  A plate pulled only by towers has no riders at all, which is why it is the cheapest mmwmmw back.
+- Checked on paper (05:15), all >= 18 again: (a) clamp pistons as hoppers instead of glued - any piston with the
+  host's window moves in lockstep with it, so if it ever touches the host it is the host's rider in all four moves;
+  the last carrier before an f4 piston fires must rest at 4 and move at 3, i.e. a window-4,5 body (B11 or a mid body,
+  whose stub tentacle back to the plate costs >= 4 cells); (b) Unit L on the twin (plates pull each other, hosts pull
+  once): each rear host then takes 2 stickies + the f0-hopper power + carry riders (>= 19) and the plates are 19+3;
+  (c) a 3-plate loop with one hopper per plate: classes 1 and 2 need window-2,3 / 0,1 hosts, which sit mid-engine on
+  the seam (B65, B31 / B87), so those plates would need tails.
 - Goal caveat (open question for the user): each screw keeps its own mmmmww back ring right in front of the plate,
   so the flyer may still count as "the normal mmmmww loop in the back".
 - What remains: the engines' front bodies have slack (PL15 B83-B86: 9-13), so Unit A plates can ride the FRONT or
