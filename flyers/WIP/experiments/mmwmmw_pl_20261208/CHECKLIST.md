@@ -33,7 +33,12 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] pp6fix: symmetric 6-ring, hand-fixed diagonal lane pairs: nocon L16; flow / distance labels UNKNOWN even at
       L30; one body alone connects, two do not (incr.py) - 17:40
 - [x] annealer chain on re-timed PL22 lanes: 0 rule errors, 2 stray components, but 20-22-cell bodies (load 27) - 18:15
-- [ ] hand-built push-then-pull module + sim check (next session)
+- [x] hand-built push-then-pull module + sim check: Unit A (n4_15), PASS 80/80 - 2026-12-08 23:30
 - [ ] 6-tower symmetric ring
 - [ ] lower PL: rebalance, smaller bodies
 - [ ] 80/80 bank check of the record, bank, update RESEARCH_LOG + INDEX
+- [x] twin engines (PL15 screw + rot180 copy 3 slots later) give odd windows; flies at PL15 - 12-09 03:00
+- [x] twin + Unit A on front host B86: 80/80 at PL19 (plate at the front) - 12-09 04:50
+- [x] twin + square clamp (1-cell stub on B11) + plate tail: plate is the rearmost body, 80/80 at PL18, banked
+      flyers/bank/pl18/twin_screw_mmwmmw_tailplate.flyer - 12-09 05:25
+- [ ] PL17: split the clamp over B10 and B11 (one piston each) or drop the stub; symmetric plate

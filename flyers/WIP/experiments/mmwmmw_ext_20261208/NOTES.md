@@ -212,6 +212,16 @@ imported into tools/spacetime.py; occw.py instead records, per slot, every cell 
   the front host B86 (W01, load 13) of E and its image in O (window 3,4), each with a 4-cell slime rod forward; the
   host + rod + 2 pistons is the max (19).  First flyer with one of our mmwmmw extensions driven by real engines; it
   proves the time-shifted twin supplies the odd window in sim.  The plate is at the FRONT, so it does not meet the goal.
+- **Back version: flyers/bank/pl18/twin_screw_mmwmmw_tailplate.flyer - 3.333 bps, 80/80 at PL18 (fails PL17); the
+  mmwmmw plate is the only rearmost body at every sampled tick.**  Square clamp instead of Unit A's lane clamp:
+  host glue h (one honey stub cell on B11's top, (17,10,11) at tick 0), pusher h-p and sticky h-s at the same x,
+  plate RB r = h-p-s touching both (sq2.py finds the E-side clamps, 33 with a 1-cell stub, none without).  The twin
+  axis passes through r, so O's clamp (the rot180 image, fires 3 slots later) shares that RB.  Plate = r + pushed
+  contact r+p+x + pulled contact r+s-3x + images, glue routed by BFS through cells no engine block ever visits or
+  touches (sq3.py), then a 2-cell tail back past the engines' rear (tail.py).  Plate 16 cells (word wmmwmm), host
+  B11 12 cells + stub + 2 pistons + 3 riders = 18 (the max); engines 15.  build2.py writes the flyer.
+  Caveat for the goal: the back is one trailing plate pulled by the engines' rear towers (the "front towers pull
+  the back" picture), not an mmwmmw loop; the screws' mmmmww rear bodies sit right in front of it.
 - What remains: the engines' front bodies have slack (PL15 B83-B86: 9-13), so Unit A plates can ride the FRONT or
   middle of a twin flyer at PL ~16-17 - not the goal.  Beating PL22 with an mmwmmw back via towers needs an engine
   whose rear bodies have slack (rear bodies without hopper riders), or a self-driven mmwmmw ring with <= 16-cell bodies.
@@ -227,3 +237,4 @@ imported into tools/spacetime.py; occw.py instead records, per slot, every cell 
 - ~02:00 ws12_1 published as n4_18 (publish.py now reads per-port caps and the stroke count from drive.txt).
 - ~04:15 twin engines: pair flies at PL15; Unit A on rear hosts costs >= 4-6 stub cells (host 21-23); dropped for the back.
 - ~04:50 twin front demo: Unit A plate on host B86 + image, 80/80 at PL19 (twin_unitA_front_pl19.flyer).
+- ~05:25 square clamp + 1-cell stub + tail: plate is the rear, 80/80 at PL18 (banked pl18/twin_screw_mmwmmw_tailplate).

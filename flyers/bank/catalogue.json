@@ -399,6 +399,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl18/twin_screw_mmwmmw_tailplate.flyer": {
+      "sha256": "0f22dc3ce22ac2397a1049356c83ae58d92170fe81341fb78ba7a2ef4a44975b",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 136664,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl19/crossfeed_offset_rear.flyer": {
       "sha256": "b398bd0a5294c898ab602dda2d55c8b9ac4d96fc4a1326ef70f9068dbe979c79",
       "ticks": 10000,
