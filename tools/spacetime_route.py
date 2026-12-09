@@ -37,13 +37,15 @@ def _key(e):
 
 
 def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_carrier',), tie=None, first=False, conn=True, carry=True,
-          cand=None, minload=False):
+          cand=None, minload=False, hint=None, maxadd=None):
     """tie: optional function (body, cell) -> (body, cell) (a symmetry of the design); a candidate and its image are
     chosen together.  first: stop at the first feasible answer instead of minimising.
     cand: optional precomputed candidates {(body, cell): set of (piston, slot) it carries} (see candidates());
     lets a big box be generated body by body in separate short runs.
     minload: minimise the max body load (cells + moving pistons next to its glue, per move slot) first and the
-    number of added cells second, instead of the cell count alone."""
+    number of added cells second, instead of the cell count alone.
+    hint: optional {body: cells} from an earlier answer, given to CP-SAT as a solution hint (warm start across
+    short runs); maxadd: optional upper bound on the total number of added cells."""
     T0 = time.time()
     base = d.check()
     hard = [e for e in base if e[0] not in ignore]
@@ -109,6 +111,10 @@ def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_
                 if k2 == k: continue
                 if k2 in x: m.Add(x[k] == x[k2])
                 else: m.Add(x[k] == 0)
+        if hint:
+            hs = {(b, tuple(c)) for b, cs in hint.items() for c in cs}
+            for k in items: m.AddHint(x[k], k in hs)
+        if maxadd is not None: m.Add(sum(x.values()) <= maxadd)
         for ng in nogoods: m.AddBoolOr([x[k].Not() for k in ng])
         for cut in cuts: m.AddBoolOr([x[k] for k in cut])
         for nd in (need if carry is True else [n for n in need if carry and n in carry]):

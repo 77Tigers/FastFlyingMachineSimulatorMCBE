@@ -61,7 +61,7 @@ if __name__ == '__main__':
         c0 = tie(b, (x0 - D4[b], y0, z0)); c1 = tie(b, (x1 - D4[b], y1, z1))
         boxes[ib] = tuple((min(c0[1][i], c1[1][i]), max(c0[1][i], c1[1][i])) for i in range(3))
     bud = float(sys.argv[1]) if len(sys.argv) > 1 else 4.0
-    sol = route(d, boxes, budget=bud - (time.time() - t0), tie=tie, verbose=bool(os.environ.get('ULV')), conn=os.environ.get('ULCONN', 'lazy') if os.environ.get('ULCONN', 'lazy') == 'lazy' else True, first=bool(os.environ.get('ULFIRST')), caps=json.loads(os.environ['ULCAP']) if os.environ.get('ULCAP') else None, minload=bool(os.environ.get('ULMINLOAD')))
+    sol = route(d, boxes, budget=bud - (time.time() - t0), tie=tie, verbose=bool(os.environ.get('ULV')), conn=os.environ.get('ULCONN', 'lazy') if os.environ.get('ULCONN', 'lazy') == 'lazy' else True, first=bool(os.environ.get('ULFIRST')), caps=json.loads(os.environ['ULCAP']) if os.environ.get('ULCAP') else None, minload=bool(os.environ.get('ULMINLOAD')), hint=json.load(open(os.environ['ULHINT'])) if os.environ.get('ULHINT') else None, maxadd=int(os.environ['ULMAXADD']) if os.environ.get('ULMAXADD') else None)
     print('route', None if sol is None else {b: len(v) for b, v in sol.items()}, '%.1fs' % (time.time() - t0))
     if sol:
         for b, cs in sol.items():
