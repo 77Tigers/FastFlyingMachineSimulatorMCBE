@@ -46,5 +46,6 @@ if not sol:
 after = {b: len(d.bodies[b].cells) for b in pair}; la = mload(d, pair); cc = comps(d)
 ok = not d.check() and all(v == 1 for v in cc.values())
 print('pair', pair, 'cells', before, '->', after, 'load', lb, '->', la, 'clean+connected', ok, '%.1fs' % (time.time() - T0))
+if os.environ.get('DUMP'): pickle.dump(d, open(os.environ['DUMP'], 'wb'))
 if ok and (os.environ.get('ACCEPT') or sum(after.values()) < sum(before.values()) or la < lb):
     pickle.dump(d, open(pk, 'wb')); L = d.loads(); print('saved; max load all', max(v[0] + v[1] for v in L.values()))

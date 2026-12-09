@@ -31,6 +31,9 @@ def build(geom, core=True):
             d.piston(f'{name}{run}b', True, f, (x0 + B.D[f] + 3,) + L, name)
         if core:
             B.cells[(x0 - 1,) + K] = ('R',); B.cells[(x0 + 3,) + K] = ('R',)
+            if os.environ.get('RBS'):   # pushers' RB on the free column S = P + Q - K (glue at K@x0-1 joins K ext to the core)
+                S = (P[0] + Q[0] - K[0], P[1] + Q[1] - K[1])
+                B.cells[(x0 - 1,) + K] = ('G',); B.cells[(x0 - 1,) + S] = ('R',)
             if os.environ.get('CORE', 'full') == 'full':
                 for dx in (0, 1, 2): B.cells[(x0 + dx,) + K] = ('G',)
     return d

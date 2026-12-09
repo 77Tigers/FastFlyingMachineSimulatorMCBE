@@ -566,10 +566,39 @@ contact+3, fires with the pusher, pulls one slot later).
   from all 6 start slots at PL20, fails at PL19.  bank_add: 80/80 at PL20 ->
   **flyers/bank/pl20/push_pull_mmwmmw_tight12.flyer** (strict closed mmwmmw loop, 12 bodies, rot90-symmetric
   geometry; was PL22).  Pickle ptp/pl20_tight.pkl (not committed).
-- ~15:00 why the tight ring sits at 13 / 14 / 14 (cell accounting, pl20_tight.pkl): body = core column 5 (RB x0-1, G
+- ~14:50 why the tight ring sits at 13 / 14 / 14 (cell accounting, pl20_tight.pkl): body = core column 5 (RB x0-1, G
   x0..x0+2, RB x0+3) + contacts 2 + K ext 1 (own pushers' f+3 carry at rel -2) + cells in the pred's free column at
   a-1, a, a+3, a+4 (forced f+5 + optional f+2 runs).  The RB at x0-1 cuts K ext off the core glue, so the free
   column also needs a path K ext -> S@-2 -> S@-1 -> S@0 -> K@0.  a = -1 needs S{-2,-1,2,3} + S@0 = 5 -> 13 cells;
   a = -2 / -3 / 0 need 6 -> 14; a = 1 needs 8.  The three a's of a class cycle sum to -5 (12 links: -20), so at
   most 8 of 12 links can be a = -1 (with 4 at a = -3): some body keeps 14 cells + 6 riders = 20.  PL19 needs a
   14-cell body with 5 riders or a cheaper K ext link.
+- ~15:06 PL19 on the tight ring - fails (ptp/riders.py, touch.py, rip12m DUMP / MAXLOAD, r12.py MAXLOAD, gen2 RBS):
+  - XS sweep on layout 0 (sweep_t.sh 0, sweep_t0.log): best cells 13 / 14 / 13 (xs 0,1,0), max load 20 for every
+    XS that routes; 0,1,-1 gives 21 / 23 / 14 (load 29); six XS give no first routing.
+  - every body has two 6-rider slots (class c: c+2 and c+5): own run at f+4 (K ext + core G at x0+2: once the body
+    carries its own pusher at f+3 the relative position stays the same at f+4) + the pred's forced f+5 run + the
+    pred's optional f+2 run.  The unconnected minimum is 12 cells / 18, and with a load cap 12 cells / 17 (5
+    riders, u17.pkl: pistons split between bodies, 4 glue components), so connectivity is what costs the 1-2.
+  - MAXLOAD=19 rips (connected, 5 s): 14-cell type alone INFEASIBLE (full core: OWNR 2 / 3; free core CORE=rb:
+    OWNR 2 / 3 with NEAR 1-2, XR 1-2); type pairs (1,2), (0,1) and all three INFEASIBLE at OWNR 2, UNKNOWN at OWNR 3.
+    Routing from scratch with MAXLOAD 19 (r12.py) or with free core glue: UNKNOWN in 5 s.
+  - who could take a rider off the 14-cell body: the pred-pred carries the pred's f+2 run only where its lane touches
+    the pred's lane; in all 200 rot90 tight layouts that happens at exactly one link per segment and for one lane
+    (lane-adjacency signature, 3 rotations of one pattern), while both 6-rider slots use the same two S cells (the
+    P run at c+2 and the Q run at c+5 sit at the same relative x), so one slot stays at 6.  Carrying own pushers at
+    f+3 by the pred (no K ext) lands on the pred's 6-rider slot.
+  - pushers' RB moved from K@x0-1 to the free column S@x0-1 (gen2 RBS=1, K@x0-1 glue would join K ext to the core
+    and make every link 13 cells): the RB drags the successor's core (S is next to the successor's K column).
+- ~15:25 the ideal carry plan (rider law: E = class c-1 carries a run at f+2 / f+3, C = class c+1 at f+4 / f+5, owner
+  never, 4 riders) needs E pads on the successor's lanes; the tight ring has only C pads (successor's core on the
+  pred's free column) and self-carry (K ext + core G at x0+2), hence 6.
+  - E+C lattice (ec/lat.py): if every body's core column touches the pad columns S of the bodies it carries (C and E
+    pads with no connectors), K's two foreign neighbours are S's and S's two are K's.  Exhaustive DFS: no finite
+    cluster exists (every branch dies by 7 bodies, 0.0 s).  So E pads always need connectors; in layout 0 the
+    successor's lanes are 2-3 cells from anything the pred owns (only the two common laterals K, S of a lane pair
+    reach both lanes) -> about 5 cells per lane, worse than the 2 extra riders.
+  - relief by an extra body (tower): an optional f+2 carry of class-0 runs must come from a body that moves at f+2
+    and rests at f+3 (class 1) or carries f+2 and f+3 (class 2); every ring body of those classes is at 6 riders in
+    that slot.  A new class-1 tower's own forced f+5 carries land on class-2 bodies in their 6-rider slots (same
+    timing as the ring), so it needs its own tower chain: no gain without a non-mmwmmw front.

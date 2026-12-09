@@ -35,13 +35,14 @@ for k in range(SH):
         for s in range(12 // SH):
             cand[kk] = v; kk = tie(*kk); v = {(pm(nm), t) for nm, t in v}
 print('cand', len(cand), '%.1fs' % (time.time() - T0), flush=True)
-sol = route(d, {}, budget=1.0, conn=False, cand=cand, verbose=bool(os.environ.get('V')), tie=tie)
+ML = int(os.environ.get('MAXLOAD', 0)) or None
+sol = route(d, {}, budget=1.0, conn=False, cand=cand, verbose=bool(os.environ.get('V')), tie=tie, maxload=ML)
 if not sol: print('nocon infeasible'); sys.exit()
 print('nocon', {b: len(v) for b, v in sol.items() if b in ('X0', 'X1', 'X2')}, '%.1fs' % (time.time() - T0), flush=True)
 sub = {(b, c): v for (b, c), v in cand.items() if min(man(c, q) for q in list(sol[b]) + list(d.bodies[b].cells)) <= R}
 d = build(geom)
 sol2 = route(d, {}, budget=max(0.5, 4.8 - (time.time() - T0)), conn=('lazy' if os.environ.get('LAZY') else True) if not os.environ.get('CONNB') else os.environ['CONNB'].split(','), cand=sub,
-             caps={b: cap for b in d.bodies}, verbose=bool(os.environ.get('V')), hint=sol, tie=tie, first=bool(os.environ.get('FIRST')))
+             caps={b: cap for b in d.bodies}, verbose=bool(os.environ.get('V')), hint=sol, tie=tie, first=bool(os.environ.get('FIRST')), maxload=ML)
 print('route', sol2 and {k: len(v) for k, v in sol2.items() if k in ('X0', 'X1', 'X2')}, '%.1fs' % (time.time() - T0))
 if sol2:
     cc = comps(d)
