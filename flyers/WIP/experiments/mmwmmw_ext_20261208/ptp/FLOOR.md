@@ -35,11 +35,16 @@ Positions relative to the owner, at the starts of u0..u5, on the pusher side (th
 
 | carrier | positions |
 | --- | --- |
+| (pusher itself) | -1, -2, -3, -2, -2, -2 |
 | O | -2 (static) |
 | S1 | -2, -3, -3, -2, -3, -3 |
-| S2 | -2, -2, -1, -2, -2, -1 |
+| S2 | -1, -2, -2, -1, -2, -2 |
 | R1 | -2, -2, -3, -2, -2, -3 |
 | R2 | -1, -1, -2, -1, -1, -2 |
+
+Every successor-class cell moves s, s-1, s-1, s, s-1, s-1 and every predecessor-class cell p, p, p-1, p, p, p-1
+(owner rests at u2, u5; successor at u0, u3; predecessor at u1, u4).  The S2 row was corrected on 12-09 20:21; it
+read -2, -2, -1, ..., which does not touch the pusher at u5.  The argument below did not use the wrong row.
 
 - The pusher RB sits at K@-1. S2, R1 and R2 would sit on it or beside it while their own body moves. So K hosts
   only O and S1, and S2 must be in S.
@@ -90,6 +95,10 @@ No layout below 13 + 6 was found.  (The earlier "{O,S1,R2} 15 + 4" and "hybrid 1
 ## 4. Other ideas checked
 - **Third-party pusher power** (so that K@-1 becomes glue and the body drops to 12 cells). A neighbour's RB in S
   meets the pusher in slots where it must stay retracted.
+  The K column fails the same way (12-09 20:21).  A block moved in tick t is "moving" only in the power stage of t+1,
+  so a carried pusher is powered at every slot start it touches an RB.  A predecessor RB at K@-1 (p = -1) meets the
+  pusher at u0, and again at u5 (both at -2): it fires a slot early.  A successor RB (s = -1) meets it at u1, u4 and
+  u5.  An RB behind the pusher in its own lane lands on it (owner, predecessor) or powers it (successor) at u1.
 - **Push-push, pull-then-push.** These reach 5 riders, but the second consecutive push sits at the same offset at
   both slot starts. Owner power therefore fires it a slot early, and a successor RB swings onto the contact and is
   dragged.

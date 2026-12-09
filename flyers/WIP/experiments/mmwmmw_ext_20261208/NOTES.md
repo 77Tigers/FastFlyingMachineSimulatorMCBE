@@ -873,3 +873,9 @@ contact+3, fires with the pusher, pulls one slot later).
   - tools/slot_closure.py --assign rider floors (slot level, valid carries only): ring {M0,M1,M2} 4 (it does not see
     the geometric "no home" of {R1,S2}); with helpers {mwmmmw, mmwmwm} added, 5; with one wmwmmm, 6.  Helpers add
     pistons, so they cannot lower the slot-level floor, only the cells.
+- ~20:21 FLOOR.md section 2: the S2 position row was wrong (-2,-2,-1,...: no contact at u5); corrected to
+  -1,-2,-2,-1,-2,-2 and added the pusher's own row (-1,-2,-3,-2,-2,-2).  Rule: successor cells move
+  s,s-1,s-1,s,s-1,s-1, predecessor cells p,p,p-1,p,p,p-1.  Conclusions unchanged.  New check (section 4): an RB of a
+  neighbour in the K column cannot replace the owner's K@-1 RB.  Moved blocks are "moving" only in the next tick's
+  power stage (SIMULATION.md), so a carried pusher takes power at every slot start.  Predecessor RB: meets it at u0 and
+  u5.  Successor RB: u1, u4, u5.
