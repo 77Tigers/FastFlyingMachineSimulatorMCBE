@@ -57,7 +57,7 @@ Covers with fewer riders exist:
 | cover | riders per move |
 | --- | --- |
 | {O,S1,R2} or {S2,R1} | 4/4/4/4 |
-| pushers {O,S1,S2} + stickies {O,R1,R2} (hybrid) | 5/5/5/5 |
+| pushers {O,S1,S2} + stickies {O,R1,R2} (hybrid; invalid, uses R2) | 5/5/5/5 |
 
 All of them need a body of class o-1 to put cells in the owner's S column.
 
@@ -75,6 +75,18 @@ All of them need a body of class o-1 to put cells in the owner's S column.
   piston, which is the checker's fire-slot rule.  That leaves O{3,4}, S1{2}, S2{4,5}, R1{2,3}.  u5 needs S2, so the
   only 4-carry cover is {S2,R1}, which has no home (R1 collides with S2 in S, and with K@1/K@2 on the sticky side
   in K).  The {O,S1,R2} counts above are moot; the floor is unchanged.
+- **Valid covers with fewer riders (`tools/carry_table.py`, 20:11).** Without R2 and with all four pistons on the
+  same cover, every cover still gives 4/6/4/6.  The exception is {R1,S2}, which has no home.
+  Mixing covers between pushers and stickies:
+  - pushers {R1,S2} + stickies {O,S1,S2}: 4/5/4/5;
+  - pushers {R1,S2} + stickies {O,R1,S2}: 5/5/5/5.
+  Both put the predecessor's R1 cell in K at -2/-3, next to the pushers' RB at K@-1, which drags it.  So the pushers
+  need power from elsewhere:
+  - A predecessor observer in K@-1 is next to the owner's K@0 at the start of slots where only the owner moves, so
+    the owner's glue drags it.
+  - The owner's RB in S@-1 collides with the S2 pad.
+  - Joining the contacts without K@0 costs 3 cells.
+  No layout under 19 was found.
 
 ## 4. Other ideas checked
 - **Third-party pusher power** (so that K@-1 becomes glue and the body drops to 12 cells). A neighbour's RB in S

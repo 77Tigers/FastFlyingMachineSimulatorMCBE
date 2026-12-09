@@ -855,3 +855,13 @@ contact+3, fires with the pusher, pulls one slot later).
     only reach y <= 1.
   Count: H1 = rod 6 + n4_25 observer 2 + contacts 2 + pusher power 2 + sticky power >= 4 = 16+ cells, then 4+
   riders: load >= 20.  This confirms the 19:47 estimate.  Dropped: it would not beat PL19 and is not a ring.
+- ~20:11 Covers re-checked with R2 removed.  Uniform covers give 4/6/4/6, except {R1,S2}, which has no home.  The
+  18:30 hybrid used R2, so it is invalid too.  Mixed covers that do help:
+  - pushers {R1,S2} + stickies {O,S1,S2}: 4/5/4/5;
+  - pushers {R1,S2} + stickies {O,R1,S2}: 5/5/5/5.
+  Both need the predecessor's R1 cell in K at -2/-3, which the pushers' RB at K@-1 drags.
+  Moving the pusher power elsewhere fails:
+  - A predecessor observer in K@-1 touches the owner's K@0 at the start of c+2 / c+5, when only the owner moves.
+  - An owner RB in S@-1 meets the S2 pad.
+  - Contacts joined without K@0 cost +3 cells.
+  Estimate for the 4/5/4/5 body: 13-14 cells + 5 riders.  Not built.  FLOOR.md section 3 updated.
