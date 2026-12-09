@@ -3,7 +3,8 @@ around core column K.  Pads sit next to K (K-u, K-v) and reach N2(K) = {K-2u, K-
 Link i -> i+1: Q_{i+1} in N2(K_i) (body i carries i+1's Q run at its r+1 / r+4) and P_i in N2(K_{i+1}) (body i+1
 carries i's P run).  Then every body carries its own run + one neighbour run per move: 4 riders every slot.
 Rings: FOLD 4 (rot90, segment L), FOLD 2 (rot180, segment L), FOLD m (mirror, segment L).
-python ringA.py FOLD L [N]   (env REACH 2/3: pad reach from K; SEP same-material spacing)  -> ringA_{FOLD}_{L}.json"""
+python ringA.py FOLD L [N]   (env REACH 2/3: pad reach from K; SEP same-material spacing;
+PAIRS d / s / ds: diagonal and / or straight lane pairs)  -> ringA_{FOLD}_{L}.json"""
 import sys, json, time, os, itertools
 T0 = time.time(); fold = sys.argv[1]; L = int(sys.argv[2]); N = int(sys.argv[3]) if len(sys.argv) > 3 else 6
 TMAX = float(os.environ.get('TMAX', 4.5)); SEP = int(os.environ.get('SEP', 3))
@@ -11,7 +12,8 @@ U = [(1, 0), (-1, 0), (0, 1), (0, -1)]
 def add(a, b): return (a[0] + b[0], a[1] + b[1])
 def sub(a, b): return (a[0] - b[0], a[1] - b[1])
 def dist(a, b): return abs(a[0] - b[0]) + abs(a[1] - b[1])
-ORI = [(u, v) for u in U for v in U if u[0] * v[0] + u[1] * v[1] == 0]
+PAIRS = os.environ.get('PAIRS', 'd')   # d: diagonal lane pairs (u _|_ v), s: straight (v = -u), ds: both
+ORI = [(u, v) for u in U for v in U if ('d' in PAIRS and u[0] * v[0] + u[1] * v[1] == 0) or ('s' in PAIRS and (u[0] + v[0], u[1] + v[1]) == (0, 0))]
 def body(K, u, v): return (add(K, u), add(K, v), K, u, v)
 REACH = int(os.environ.get('REACH', 2))
 def N2(b):
@@ -107,4 +109,4 @@ for u, v in ORI: dfs([body((0, 0), u, v)])
 res.sort(key=lambda r: r[0])
 print(len(res), st, '%.1fs' % (time.time() - T0), 'TIMEOUT' if time.time() - T0 > TMAX else '')
 for r in res[:N]: print(r)
-json.dump(res[:300], open(f'ringA_{fold}_{L}.json', 'w'))
+json.dump(res[:300], open(f'ringA_{fold}_{L}{os.environ.get("TAG", "")}.json', 'w'))

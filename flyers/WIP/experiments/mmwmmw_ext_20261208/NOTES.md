@@ -531,3 +531,11 @@ contact+3, fires with the pusher, pulls one slot later).
     and 6-body segments have the same corner (corner core 2 from the pred's free column, 3 from both pred lanes).
   - split-lane rings (ringA.py: pads next to K reach the neighbours' lanes; REACH 3): 215 rot180 12-rings with
     full class+material symmetry; unconnected 12 cells / load 18 (same as the chain), connected UNKNOWN in 5 s.
+- ~14:45 contact offsets with the corner's forced carries off the redstone columns (ptp/relx.py): seen from its
+  successor, a predecessor's forced runs (f+5, only the successor) sit at relative x a, a+4 and the optional ones
+  (f+2) at a-1, a+3; a = -2 puts the forced cells next to K ext / K@2, a = -1 puts them on the RB columns.  The three
+  links' a sum to -5 for every XS (the offsets cancel around the class cycle), so one link in three is always bad.
+  XS 0,0,-1 (corner a = -2): first routing now works (was a 5 s timeout); descent gives 16 / 14 / 13, load 22
+  again, or (q1.pkl) corner 15 / load 20 with the middle type at 20 cells / load 27: the corner then drops its
+  S@0 / S@1 cells and the middle type has to carry the end type's optional sticky runs from 3 lanes away.
+  Load cap 21 on corner / corner+middle / corner+end: no route in 5 s.
