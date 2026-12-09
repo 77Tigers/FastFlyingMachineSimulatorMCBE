@@ -788,3 +788,8 @@ contact+3, fires with the pusher, pulls one slot later).
   one RB is also that path's corner cell, so removing the RB saves nothing.  n4_17's max load 15 is set by Q (13-14)
   and the towers (12-14).  Power bodies would cut only P (13), so the max stays at 14-15.  No rebuild; n4_22 stays
   the power-body example.
+- ~19:28 Rods (sim.rs power stage: a stationary rod hard-powers the solid it faces, and hard-powered glue powers every
+  adjacent piston).  K@-1 could then be glue, powered by a rod beside it, so K ext joins K@0 directly.  But the RB
+  becomes glue + rod, and K@1 is still needed for the pad gap, so the body stays at 13 cells.  Hard-powering an
+  existing cell does not work: K@2 touches the stickies at u3/u4 (misfire), and pads have the third-party timing.
+  Added to FLOOR.md section 4.

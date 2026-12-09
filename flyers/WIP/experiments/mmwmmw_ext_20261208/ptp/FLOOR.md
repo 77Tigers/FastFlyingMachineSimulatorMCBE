@@ -80,6 +80,12 @@ All of them need a body of class o-1 to put cells in the owner's S column.
 - **Pull-pull.** The first sticky extends in a rest slot: same problem.
 - **RB as the contact.** An RB at P@0, with glue at P@1, powers the pusher at u0 only, but the sticky moves to +4
   and the body becomes 15 cells.
+- **Rod power through glue.** A stationary rod hard-powers the glue cell it faces, and that glue then powers
+  every adjacent piston (`SIMULATION.md`, power stage). So K@-1 can be glue powered by a rod beside it, and the
+  pushers still see power only at u0. K ext then joins K@0 directly, but the cells only move around:
+  - the RB is replaced by K@-1 glue plus the rod;
+  - K@1 (the pad gap) is still needed, because a rod or RB is not sticky and does not link K@0 to K@2.
+  Total: 13 cells again (hand count, not built).
 - **Mixed runs per body.** The best is 6 riders.
 - **Shared RBs.** Only a same-class body 4 blocks behind can share one. Those chains cannot close, so not every
   body saves a cell.
@@ -100,7 +106,7 @@ words, which have other carry segments, or predecessor-type carriers can change 
 
 ## 6. What is still open
 - Any design outside this family:
-  - other powering (observers, carriers of other words), or
+  - other powering (observers, carriers of other words; rods are counted in section 4), or
   - front bodies of other words, driven by the ring, that carry ring pistons (waiting for the user's ruling; engine-towed plates
     do not count).
 - The cell count assumes the push-then-pull lane (pusher at x0-1, sticky at x0+3, contact at x0) and RB power.
