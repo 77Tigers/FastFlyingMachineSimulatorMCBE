@@ -716,3 +716,9 @@ contact+3, fires with the pusher, pulls one slot later).
   per-lane RB in a lane's outer column needs its own attachment cell: +2 cells.  So the pushers keep their own K@-1 RB.
 - ~18:29 Re-audit (scripts/bank_add.py --dry-run --limit 19) of both PL19 bank flyers: 3333 blocks in 10000 ticks,
   0 extension failures (6-ring 20000 / 12-ring 40000 extensions), ledger and catalogue unchanged.
+- ~18:33 Hybrid cover: the pushers carried successor-style {O,S1,S2} and the stickies predecessor-style {O,R1,R2}
+  give 5/5/5/5.  The pads do not collide: successor pads sit at -3..-1 in the owner's S and predecessor pads at
+  +1..+3, two apart at their closest.  But every body then needs pads in both S_pred and S_succ.  K has only two free
+  neighbours, and no grid layout puts S_pred and S_succ next to the same K (tight link K_succ ~ S_B forces
+  S_succ at distance >= 3).  One bridge column gives about 14 cells + 5 = 19, no gain.  A 13-cell hybrid would need a
+  bridge that also replaces a join.
