@@ -547,7 +547,7 @@ contact+3, fires with the pusher, pulls one slot later).
   7 / 13.  Load cap 19: no route.  So a push-then-pull link costs 14 cells + 6 riders = 20 also without closure:
   the successor carries the predecessor's forced (f+5) AND optional (f+2) runs plus its own run (the pred-pred is
   3+ lanes away).  Not banked (Unit A clamps a plate at load 8 with the same two towers).
-- ~14:50 tight chains are straight (ptp/tight.py): from any start, every chain of k tight links (successor's core on
+- ~14:42 tight chains are straight (ptp/tight.py): from any start, every chain of k tight links (successor's core on
   the predecessor's free column) ends exactly 3k from its start core (every link is a knight step in one fixed
   direction family), so no tight chain closes, with or without symmetry; a closed ring needs loose links where it
   turns, and the rot90 corners (core 2 from the pred's free column) are the cheapest found.
