@@ -547,3 +547,13 @@ contact+3, fires with the pusher, pulls one slot later).
   7 / 13.  Load cap 19: no route.  So a push-then-pull link costs 14 cells + 6 riders = 20 also without closure:
   the successor carries the predecessor's forced (f+5) AND optional (f+2) runs plus its own run (the pred-pred is
   3+ lanes away).  Not banked (Unit A clamps a plate at load 8 with the same two towers).
+- ~14:50 tight chains are straight (ptp/tight.py): from any start, every chain of k tight links (successor's core on
+  the predecessor's free column) ends exactly 3k from its start core (every link is a knight step in one fixed
+  direction family), so no tight chain closes, with or without symmetry; a closed ring needs loose links where it
+  turns, and the rot90 corners (core 2 from the pred's free column) are the cheapest found.
+  Corner accounting (16 cells): core column 5 + contacts 2 + K ext 1 (own pushers' f+3 carry) + 4 cells in the
+  pred's free column + 4 connectors; the pushers' redstone block at x0-1 cuts K ext off the core glue, so K ext and
+  the back group of free-column cells need their own path (2-3 connectors) whatever the order.  Pusher power can
+  only come from the body's own RB or an observer on a class r-1 body (slot_closure.py), which at the corner is
+  across the gap; replacing the pushers by a second pull per pair (pull@r+1 fired r, power ob on the successor)
+  needs a third / fourth lane.  So PL22 is the floor of the push-then-pull ring template.
