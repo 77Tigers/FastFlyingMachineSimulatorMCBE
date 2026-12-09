@@ -38,7 +38,8 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] symmetric 6-ring (rot180) and 12-ring (rot90) of the PL22 record's own bodies, A<->C link re-closed onto the
       next segment (ring6p/rec6, rip6, ringk): checker-clean, 80/80 at PL22, fail at PL21; banked
       pl22/pull_twice_mmwmmw_ring6 + _ring12 - 12-09 10:15
-- [ ] lower PL: rebalance, smaller bodies
+- [x] PL20: tight push-then-pull 12-ring with touching lanes, 13/14/14, 80/80, banked pl20/push_pull_mmwmmw_tight12 - 12-09 14:48
+- [ ] PL19: tight ring descent / other layouts / XS / load caps
 - [x] push-then-pull closed mmwmmw ring (rider floor 4): rot90 12-ring of chain lane pairs, routed by flow + coordinate
       descent (ptp/), sim 80/80 at PL22, banked pl22/push_pull_mmwmmw_ring12 - 12-09 10:55
 - [x] push-then-pull ring at PL21: corners 16 + 6 riders; contact offsets (XS), no self-carry (NOSELF), 200 layouts
@@ -47,7 +48,7 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
       lanes, so S-carry bodies always take 6 riders - 12-09 11:25
 - [x] split-lane carry ring (split/): 215 rot180 layouts, unconnected 12 / load 18 like the chain, connected UNKNOWN;
       corner trim to 15 / load 19 moves 2 runs to X10 -> 24 - 12-09 14:15
-- [ ] 80/80 bank check of the record, bank, update RESEARCH_LOG + INDEX
+- [x] 80/80 bank check of the record, bank, update RESEARCH_LOG + INDEX (rings banked + catalogued, log updated) - 12-09 14:45
 - [x] twin engines (PL15 screw + rot180 copy 3 slots later) give odd windows; flies at PL15 - 12-09 03:00
 - [x] twin + Unit A on front host B86: 80/80 at PL19 (plate at the front) - 12-09 04:10
 - [x] twin + square clamp (1-cell stub on B11) + plate tail: plate is the rearmost body, 80/80 at PL18, banked

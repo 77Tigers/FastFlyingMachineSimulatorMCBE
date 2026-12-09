@@ -557,3 +557,12 @@ contact+3, fires with the pusher, pulls one slot later).
   only come from the body's own RB or an observer on a class r-1 body (slot_closure.py), which at the corner is
   across the gap; replacing the pushers by a second pull per pair (pull@r+1 fired r, power ob on the successor)
   needs a third / fourth lane.  So PL22 is the floor of the push-then-pull ring template.
+- ~14:48 **PL20: tight push-then-pull ring with touching lanes** (ptp/tightR.py, chainL.py RELAX=1, chainF4L3r.json):
+  the "lanes of different bodies never touch" rule in chain6.py was my own caution, not a physical rule (pistons do
+  not stick to pistons; the checker counts the extra riders / touch errors).  Without it tight chains can turn:
+  tight 12-rings exist (tightR.py 12: 500+ in 2.5 s; 6-rings with SEP 2), and rot90 rings of 3-body segments close
+  at distance 1 (chainL.py 4 3 with RELAX: 384 layouts).  Layout 0 (CHAIN=chainF4L3r.json), XS 0,0,0, pipe90x.sh
+  (flow routing + rot90-tied descent): bodies 13 / 14 / 14, model load 20, checker clean, connected; sim 3.333 bps
+  from all 6 start slots at PL20, fails at PL19.  bank_add: 80/80 at PL20 ->
+  **flyers/bank/pl20/push_pull_mmwmmw_tight12.flyer** (strict closed mmwmmw loop, 12 bodies, rot90-symmetric
+  geometry; was PL22).  Pickle ptp/pl20_tight.pkl (not committed).

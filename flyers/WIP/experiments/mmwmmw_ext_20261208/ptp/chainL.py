@@ -1,9 +1,11 @@
 """Longer chain segments: FOLD-fold ring (2: rot180, 4: rot90) of segments of L bodies (L a multiple of 3).
 With FOLD 2 and L 6 the ring is a 12-ring whose rot180 keeps material (period 2) AND class (period 3).
 Closure solved directly: the image of A0's core must touch A_{L-1}'s free column S (DC 1) or lie within DC.
-python chainL.py FOLD L [N]  -> chainF{FOLD}L{L}.json"""
+python chainL.py FOLD L [N]  -> chainF{FOLD}L{L}.json   (env RELAX=1: lanes of different bodies may touch)"""
 import sys, json, time, os
-exec(open('chain6.py').read().split("res = []")[0])
+_src = open('chain6.py').read().split("res = []")[0]
+if os.environ.get('RELAX'): _src = _src.replace("if L == L2 or ad(L, L2): return False", "if L == L2: return False")   # lanes may touch
+exec(_src)
 T0 = time.time(); fold = int(sys.argv[1]); L = int(sys.argv[2]); N = int(sys.argv[3]) if len(sys.argv) > 3 else 8
 DC = int(os.environ.get('DC', 1)); TMAX = float(os.environ.get('TMAX', 4.5))
 def img(c, cen):
@@ -47,4 +49,4 @@ for a0 in pairs_at((0, 1)): dfs([a0])
 res.sort(key=lambda r: r[0])
 print(len(res), st, '%.1fs' % (time.time() - T0), 'TIMEOUT' if time.time() - T0 > TMAX else '')
 for r in res[:N]: print(r)
-json.dump([[r[0], r[1], r[2]] for r in res[:200]], open(f'chainF{fold}L{L}.json', 'w'))
+json.dump([[r[0], r[1], r[2]] for r in res[:200]], open(f'chainF{fold}L{L}{"r" if os.environ.get("RELAX") else ""}.json', 'w'))
