@@ -118,3 +118,8 @@ every load <= 10, no mmmmww body.  80/80 both orders.
 and its S1 pusher pad (11 cells), and eleven 1-2 cell bodies of the wmwmmm word class carry the pushers at u2-u4
 instead.  Ring loads 11 + 4 = 15 (PL19 ring: 13 + 6), 80/80 both orders.  The helpers are prescribed inputs; driving
 them inside a closed flyer is the open step.
+
+`n4_27` (2026-12-09) is the same PL19 ring with only its six front redstone blocks removed (12 cells, every carrier
+and pad kept).  Twelve 2-cell front bodies of the wmwmmm word class (an RB and one glue cell each) power the ring's
+stickies at their fire slots; they carry and push nothing.  Ring loads 12 + 6 = 18, 80/80 both orders, fails at 17.
+The front is empty space, so a front engine that passes these RBs would close a PL18 flyer.
