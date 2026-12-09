@@ -107,3 +107,7 @@ mmwmmw body moved only by its own pistons (push at 0, pull at 1, push at 3, pull
 shared contact and its sticky 3 ahead.  Its pistons' rides on the successor (slots 2, 5) are prescribed, and the
 predecessor's four pistons are kept as passengers, powered by the predecessor's two RBs kept as prescribed inputs.
 Loads 17 / 19 / 17 / 19: the 6-rider pulls are what holds the ring at PL19.  80/80 both orders.
+`n4_24` (Unit H, 2026-12-09) drives an mmwmmw plate with no mmmmww body.  The plate has Unit A's lanes, is moved
+by its own four pistons and powered by its own two RBs.  It carries its pistons itself at u3-u4.  Two 6-cell helper
+rods of the third four-move class carry them at u2, u3 and u5: H1 `mwmmmw` for lane A, and its 2-fold image H2
+`mmwmwm` for lane B.  Plate 11 cells + 2 riders = 13 in every move, helpers 6-8.  80/80 both orders.

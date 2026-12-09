@@ -816,3 +816,11 @@ contact+3, fires with the pusher, pulls one slot later).
   moved at tick 3 they are still moving in tick 4's power stage, so they get no power and the delay spreads.  Only
   the mv4 family (PL43-49) has odd-tick actions among 150 bank flyers scanned with flyer-ledger.  Added to FLOOR.md
   section 4.
+- ~19:43 Extension n4_24 (Unit H, plates/unitH.py + run_unitH.py): an mmwmmw plate driven with no mmmmww body.
+  The plate has Unit A's lanes and is moved by its own 4 pistons, powered by its own 2 RBs.  It carries them itself
+  at u3, u4 (K ext + 3-cell bridge for the pushers, core cell for the stickies).  wmwmmm-class helper rods carry
+  them at u2, u3, u5: H1 mwmmmw (rests 1, 5) for lane A, H2 mmwmwm for lane B.  The helper offsets come from the
+  helper segment table (19:35).  Checker clean on the first try; 80/80 both orders.  Loads: plate 13 (11 + 2) in
+  every move, helpers 6-8.
+  Helpers cannot also power the pushers: H1's offset to Ap is the same at u5, u0 and u1, so an H1 RB would fire Ap
+  a slot early.
