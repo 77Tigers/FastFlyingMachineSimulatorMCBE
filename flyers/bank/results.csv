@@ -114,3 +114,5 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 106,nk_terrace_n29,7,4684,4677,13108,580000
 107,nk_terrace_n30,7,4695,4688,1723,75000
 18,twin_screw_mmwmmw_tailplate,14,3347,3333,596,136664
+22,pull_twice_mmwmmw_ring6,0,3333,3333,128,20000
+22,pull_twice_mmwmmw_ring12,0,3333,3333,256,40000

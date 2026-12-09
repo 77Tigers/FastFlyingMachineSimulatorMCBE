@@ -459,3 +459,21 @@ worse than the passive plate's 18 - but as an extension it is new (first mutual 
   record's own 3-ring rebuilt at template level is checker-clean (only carrier gaps), but routing it from the
   template needs boxes of margin >= 3 (a carrier cell 4 layers behind the template) and spacetime_route does not
   finish in 5 s (flow or lazy).  The record's routing came from the greedy builder + ILP, not available under 5 s.
+- ~10:15 symmetric rings from the record's own links (ring6p/rec6.py, axes.py, fix6.py, rip6.py, ringk.py, fly6.py):
+  the record is the 3-ring C -> B -> A -> C (by wait).  Keep C -> B and B -> A with their record glue, drop the A <-> C
+  link glue (link.py: A (5,2,4), C (3,4,5), (3,3,4)) and close the chain with images under R = rot180 (6 bodies) or
+  rot90 (12 bodies) about an x-line.  axes.py ranks axes by how close the new carry needs sit to existing glue, then
+  the checker screens collisions: fold 2 clean at (cy2, cz2) = (7,5), (8,5); fold 4 at (1,15), (-1,7), (-1,9), (2,16).
+  - Keeping the record geometry and only adding pads fails: A's pusher P38 sits inside C0's honey, every R(C) pad
+    touches C0 (honey-honey glue_contact).  Ripping the C copies (victim cells + sources + hard-powered glue kept)
+    and routing them with the rotation as tie works: C copies 11 routed cells (16 total), A copies get 1 pad, RB on
+    A at the record cell (6,2,4) powers the next C copy's stickies.  0 checker errors, model load 22.
+  - Sim: 3.333 bps from all 6 start slots at PL22, fails at PL21; 80/80 bank audit -> banked
+    flyers/bank/pl22/pull_twice_mmwmmw_ring6.flyer (axis 7,5) and pull_twice_mmwmmw_ring12.flyer (fold 4, axis -1,7).
+  - PL21 needs every body <= 16 cells (5 riders, pull-twice floor): rip A or B alone at cap 16 INFEASIBLE (margin
+    1, 2), all three ripped at cap 16 INFEASIBLE (margin 0) / UNKNOWN (margin 1, 5 s); C at cap 15 INFEASIBLE.
+  - Observer -> RB swap (obsrb.py): in every lifecycle the carrier's RB slots equal the carried pushers' fire slots
+    (A's RB: C's S11/S8 at f0/f3 and B's P49/P24 at f0/f3, ...), so one RB could in principle replace an observer.
+    Measured: an added RB on the carrier fixes the pushers' power (A: X3 (4,3,0); B: X2 (1,4,6); C: X1 (3,2,4)) but
+    touches the other copy's slime (drags) and costs a cell on the carrier; as a REPLACEMENT of the carrier's own
+    RB nothing clears all four powers (best 4 errors left).  Swapping all three is cell-neutral.  No gain.

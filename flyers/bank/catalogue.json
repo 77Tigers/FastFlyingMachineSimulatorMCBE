@@ -507,6 +507,24 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl22/pull_twice_mmwmmw_ring12.flyer": {
+      "sha256": "14ceadd3f922ff5f056f9e36c91e51af85d1dd3c985a2f5eb1822a45f6c90bb9",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 40000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl22/pull_twice_mmwmmw_ring6.flyer": {
+      "sha256": "f86123a40c3fec9b603a69ceeb72834060077a825bdc7bbf57c35f1ffd8fe3b6",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 20000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl23/four_push_ring.flyer": {
       "sha256": "e664634e53b57b608e7f67a5963591023e0b3adf84b5cc483ed8a3ceab512108",
       "ticks": 10000,

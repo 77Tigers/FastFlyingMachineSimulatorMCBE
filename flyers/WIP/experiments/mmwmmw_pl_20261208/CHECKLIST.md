@@ -35,6 +35,9 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] annealer chain on re-timed PL22 lanes: 0 rule errors, 2 stray components, but 20-22-cell bodies (load 27) - 18:15
 - [x] hand-built push-then-pull module + sim check: Unit A (n4_15), PASS 80/80 - 2026-12-08 23:30
 - [ ] 6-tower symmetric ring
+- [x] symmetric 6-ring (rot180) and 12-ring (rot90) of the PL22 record's own bodies, A<->C link re-closed onto the
+      next segment (ring6p/rec6, rip6, ringk): checker-clean, 80/80 at PL22, fail at PL21; banked
+      pl22/pull_twice_mmwmmw_ring6 + _ring12 - 12-09 10:15
 - [ ] lower PL: rebalance, smaller bodies
 - [ ] 80/80 bank check of the record, bank, update RESEARCH_LOG + INDEX
 - [x] twin engines (PL15 screw + rot180 copy 3 slots later) give odd windows; flies at PL15 - 12-09 03:00
