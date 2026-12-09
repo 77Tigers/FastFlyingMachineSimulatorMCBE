@@ -84,9 +84,23 @@ All of them need a body of class o-1 to put cells in the owner's S column.
 - **Shared RBs.** Only a same-class body 4 blocks behind can share one. Those chains cannot close, so not every
   body saves a cell.
 
-## 5. What is still open
+## 5. Extra mmwmmw bodies (helpers) do not help
+Let class k have n_k bodies, all using owner + successor covers {O,S1,S2}.
+
+In slot c+2, the class-c bodies together carry:
+- 2 n_c riders from their own pistons (O), and
+- 4 n_{c-1} riders from class c-1 pistons (S1 + S2).
+
+So their average in that slot is 2 + 4 n_{c-1} / n_c. The ratios n_{c-1} / n_c multiply to 1 around the three
+classes, so some class has a ratio >= 1 and averages >= 6 riders.
+
+A body with 6 riders in that slot needs its own 2 riders plus 4 pads, which means 13 cells (section 2). So
+adding mmwmmw bodies anywhere (front, side, extra rings) cannot reach PL18 with this template. Only bodies of other
+words, which have other carry segments, or predecessor-type carriers can change the count.
+
+## 6. What is still open
 - Any design outside this family:
   - other powering (observers, carriers of other words), or
-  - front bodies driven by the ring that carry ring pistons (waiting for the user's ruling; engine-towed plates
+  - front bodies of other words, driven by the ring, that carry ring pistons (waiting for the user's ruling; engine-towed plates
     do not count).
 - The cell count assumes the push-then-pull lane (pusher at x0-1, sticky at x0+3, contact at x0) and RB power.
