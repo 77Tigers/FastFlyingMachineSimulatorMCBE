@@ -31,3 +31,10 @@
 do."**  So helpers of other words (mwmmmw, mmwmwm, ...) that carry ring pistons are the main direction.  Plates
 towed by complete mmmmww engines still do not count.  Earlier estimate to beat: a closed 3-body helper version
 was >= 20 (`../mmwmmw_ext_20261208/closedH/`), so helpers need a cheaper design than that.
+
+## Status 12-09 21:15
+- **n4_26** (`flyers/extension_bank/n4/n4_26`): the PL19 ring with 11 small helper bodies of the wmwmmm word class.  Ring
+  bodies have 11 cells and load 15, 80/80 in both orders.  The helpers are prescribed inputs.
+- **Closing it** (helpers move themselves) is the next task.  The first greedy attempts (`../mmwmmw_ext_20261208/hring/drive.py`)
+  drive one helper but overload ring bodies (max 20).  The plan and the counts are in `../mmwmmw_ext_20261208/NOTES.md`
+  (~21:15): place helpers in local groups that drive each other.

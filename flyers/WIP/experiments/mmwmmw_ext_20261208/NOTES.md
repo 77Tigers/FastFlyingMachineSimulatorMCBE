@@ -889,3 +889,24 @@ contact+3, fires with the pusher, pulls one slot later).
   ring loads 11 + <= 4 = 15; extension contract 80/80 both orders at 15, fails at 14.  Helpers prescribed (sim loads
   <= 6).  Next: drive the helpers.  tools/slot_closure.py: the six wmwmmm-class words close alone (rider floor 4),
   and with M0-M2 added the floor stays 4.
+- ~21:15 Driving the n4_26 helpers (closed flyer), first attempts.  Tools in hring/:
+  - drive.py: backtracking search that gives one body a piston per move (push fired t, or a sticky fired t-1 on a
+    new side cell 1-2 out), then carriers (1-2 glue cells on any body) and power (RB or observer, with an optional
+    link cell).  Options: --budget, --xmax (victim cells behind x), --cap (max load).
+  - grow.py grows a helper backward; merge.py / v2.py try to join same-word helpers.
+  Findings:
+  - Slot level: each wmwmmm-class word closes together with M0-M2 alone (slot_closure, floor 6).  The five words
+    used close among themselves (floor 5); all six give floor 4.
+  - A helper's 3-move run needs two pulls.  The stickies sit 2 ahead of a helper cell, which is inside the ring's rear,
+    already full of ring pushers, so they need side cells 2 out (a sticky beside its own rod at its fire slot
+    is touched by the moving rod).  Their carriers in the helper's two rest slots must come from other bodies that
+    move then, and at the back only the ring and the other helpers are near.
+  - h_X1Qa drives itself in the checker: 4 stickies, rod grown 4 back, 11 cells, own load 15.  But its pistons and
+    carrier cells push ring bodies X1 to 17 and X2 to 20, so max load 20.  With --cap 18 there is no solution within 5 s.
+  - Joining the two same-fire helpers (one on each side of the ring) costs 14-16 cells (v2.py: helper loads 20).
+    Merging same-word helpers is also blocked by materials: the ring alternates slime/honey, and each 1-cell helper
+    took the material its neighbours allow.
+  - Count: 11 helpers x 4 pistons x ~2 rest-slot carries = ~88 rider-slots needed from other bodies, while the ring
+    has 6 bodies x 4 moves x 3 spare riders = 72 at most below 18.  So helpers must carry each other's pistons, and the
+    next design should place them in local groups whose words drive each other (closure-feasible groups), not one
+    by one on the existing ring.
