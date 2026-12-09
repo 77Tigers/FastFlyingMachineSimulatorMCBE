@@ -13,10 +13,10 @@ SPEC = {'R1': (True, 1, 'T4', F1), 'R3': (True, 1, 'T3', F1),
         'H1': (True, 2, 'T4', FH), 'H2': (True, 2, 'T0', FH), 'H5': (False, 2, 'T0', FH)}
 YZ = {'R1': ((-3, 3), (-2, 2)), 'R2': ((-3, 3), (-1, 4)), 'R3': ((0, 3), (-1, 4)), 'R4': ((-1, 4), (0, 5)),
       'R5': ((-1, 4), (0, 5)), 'R6': ((-3, 3), (1, 5)), 'H1': ((-3, 0), (0, 3)), 'H2': ((-3, 0), (0, 4)), 'H5': ((-3, 0), (0, 4))}
-K = 25
+K = int(_os.environ.get('D6K', '25'))
 if _os.environ.get('D6SPEC') == 'caq':      # closed Unit AQ: P, Q, T1, T4 drive each other
     FQ = [('Q', 0), ('T4', 0)]
-    SPEC = {'A0s': (True, 0, 'Q', FQ), 'A5s': (True, 5, 'Q', [('P', 1)]),
+    SPEC = {'A0s': (True, 0, 'Q', FQ), 'A0p': (False, 0, 'Q', FQ), 'A5s': (True, 5, 'Q', [('P', 1)]),
             'Ta': (True, 4, 'T1', [('P', 0), ('T1', 1)]), 'Tb': (True, 5, 'T1', [('P', 1)]),
             'Tc': (False, 3, 'T1', [('Q', 0), ('T1', 0)]), 'Tc2': (True, 2, 'T1', [('P', 1)]), 'Td': (True, 3, 'T1', [('Q', 0), ('T1', 0)])}
     YZ = {m: ((-4, 4), (-2, 5)) for m in SPEC}
@@ -29,10 +29,11 @@ if __name__ == '__main__':
     if sys.argv[1] == 'cand':
         m, x0, x1 = sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
         st, f, v, pwb = SPEC[m]
-        r = scan4([], m, st, f, v, pwb, ((x0, x1),) + YZ[m], cap=4.6)
+        yz = eval(_os.environ['D6YZ']) if _os.environ.get('D6YZ') else YZ[m]
+        r = scan4([], m, st, f, v, pwb, ((x0, x1),) + yz, cap=4.0)
         old = db['cand'].get(m, [])
         allc = sorted(set(old) | {(s, (m, st, f, p, v, pw)) for s, p, pw in r})
-        db['cand'][m] = allc[:K]; db['pair'] = {k: v for k, v in db['pair'].items() if m not in k}
+        db['cand'][m] = allc[:K] if not _os.environ.get('D6REPLACE') else sorted({(s, (m, st, f, p, v, pw)) for s, p, pw in r})[:K]; db['pair'] = {k: v for k, v in db['pair'].items() if m not in k}
         print(m, len(r), 'kept', len(db['cand'][m]), db['cand'][m][:2])
     elif sys.argv[1] == 'pairs':
         ms = sorted(db['cand'])

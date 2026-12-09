@@ -28,7 +28,10 @@ def comps(b):
     return n, len(loose)
 T = time.time()
 if cmd == 'init':
-    ok, car = joint(mods, budget=3.0); print('joint', ok, len(car))
+    if os.environ.get('D6JL'):
+        from d6jl import jointL
+        ok, car, L = jointL(mods, budget=3.0); print('jointL', ok, L)
+    else: ok, car = joint(mods, budget=3.0); print('joint', ok, len(car))
     for b, c in car: st['added'].setdefault(b, []).append(c)
 elif cmd == 'gen':
     b = sys.argv[3]; m = int(sys.argv[4]) if len(sys.argv) > 4 else 2

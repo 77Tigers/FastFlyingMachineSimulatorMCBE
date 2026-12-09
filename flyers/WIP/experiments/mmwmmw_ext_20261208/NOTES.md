@@ -146,9 +146,36 @@ body by body with the symmetry tied.  Results (all checker-clean, max load):
   check comps in d6seq.py show).
 Lesson: the hopper carriers must be spread over plates and towers; then 4 bodies x (cells + ~3 riders) land at 15.
 
+## Closed Unit AQ {P, Q, T1, T4} - dropped on the load estimate (plates/d6jl.py, d6ls.py, caq*.py)
+Close n4_17 by letting the four bodies drive the towers too.  The race rule fixes the menu: T1 moves 3,4,5,0, so
+T1@4, @5, @0 must be pulls - f3 hopper (last carrier P), f4 rigid on T4, f5 hopper (last carrier Q, power only a P
+observer); T1@3 is an f3 push (P) or f2 pull (Q); Q@1 is the f0 pull A0s (P), Q@0 A5s (Q) or an f0 push (P).  16
+pistons on 4 bodies, 6 rigid (towers) and 10 hoppers.
+- New load estimate d6jl.py: CP-SAT over carrier cells next to pistons, minimising max over (body, move slot) of
+  cells + carriers + riders + a Manhattan-MST connection estimate.  On n4_17 it says 17 (true 15), so it is a
+  usable proxy.  Local search over module tuples (d6ls.py, 80 candidates per module, honey towers, line rods):
+  best estimate 31 with connection, 19-20 without.  Routing the riders-only optimum (caqH2) gives 64 (Q 62 cells).
+- Why: a pull hopper stays on its victim after the pull, and the towers are pulled three times in a row, so each
+  tower carries its three pullers plus its three rigid pistons (6-9 riders at the slots where both towers move:
+  pistons touching two co-moving bodies count for both); P is the only last carrier of the four f0 / f3 hoppers and
+  holds the f2 / f5 observers.  No pick came near 22, so the closed AQ is dropped.
+
+## Three plates behind a standard 3.333 screw (w3/) - first unit passes its contract in both orders
+Every 3.333 mmmmww engine we have (screw6, openplus6, mixed_screw PL15/16/17) uses only the windows 0-1, 2-3, 4-5,
+so Unit A's opposite-parity towers cannot be attached to any of them.  With only even windows, one plate cannot be
+driven (its fourth move needs a carrier that moves at f-1 and rests at f, which no even tower is), but all three
+mmwmmw classes together can: P (rests 1,4) clamp W23 f2 + rigid pull W45 f4 + f5 hopper carried last by Q;
+Q (rests 2,5) clamp W01 f0 + rigid pull W23 f2 + f3 hopper carried last by R; R (rests 0,3) clamp W45 f4 + rigid pull
+W01 f0 + f1 hopper carried last by P.  The hopper carriers form the forced cycle P -> Q -> R -> P.
+- w3.py (base: plates + Unit A clamps + rods, layout W3LAY), w3j.py (module scan, load-estimate local search),
+  w3seq.py / w3try.sh (body-by-body routing), run_w3.py (contract export).
+- wp1 (layout P (0,0) lane +y, Q (y 2, z 3) lane +z, R (y -2, z 2) lane -z): checker clean, every body connected,
+  max load 26 (plates 24-26, towers 16-21); contract PASS before_natural and after_natural (whole max action 24 / 26).
+
 ## Log
 - 21:26 notes written; next: exact single-template model (screw images) with 5 s cap.
 - 22:10 tmodel results recorded (ring >= 20 cells, feed-forward 25 found / bound 15-17).
 - 23:30 Unit A plate extension passes 80/80 (plate load 8); tools/spacetime_contract.py exporter.
 - ~23:50 double Unit A routed to carrier level; dropped on the load argument (notes above).
 - ~00:05 symmetric Unit AQ at load 15 (n4_17) published.
+- ~00:45 closed AQ dropped (estimate 31); three-plate unit behind an even-window screw passes (load 26).

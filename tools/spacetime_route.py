@@ -37,11 +37,13 @@ def _key(e):
 
 
 def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_carrier',), tie=None, first=False, conn=True, carry=True,
-          cand=None):
+          cand=None, minload=False):
     """tie: optional function (body, cell) -> (body, cell) (a symmetry of the design); a candidate and its image are
     chosen together.  first: stop at the first feasible answer instead of minimising.
     cand: optional precomputed candidates {(body, cell): set of (piston, slot) it carries} (see candidates());
-    lets a big box be generated body by body in separate short runs."""
+    lets a big box be generated body by body in separate short runs.
+    minload: minimise the max body load (cells + moving pistons next to its glue, per move slot) first and the
+    number of added cells second, instead of the cell count alone."""
     T0 = time.time()
     base = d.check()
     hard = [e for e in base if e[0] not in ignore]
@@ -146,7 +148,27 @@ def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_
                 m.Add(sum(inc[p]) - sum(outg[p]) == sel)
             if caps and b in caps:
                 m.Add(sum(x[(c, q)] for (c, q) in items if c == b) + len(fixed) <= caps[b])
-        if not first: m.Minimize(sum(x.values()))
+        if minload and not first:
+            Lv = m.NewIntVar(0, 1000, 'L')
+            for b, body in d.bodies.items():
+                mine = [k for k in items if k[0] == b]
+                if not mine: continue
+                glue = [p for p, k in body.cells.items() if k[0] == 'G']
+                for t in range(6):
+                    if not body.word[t]: continue
+                    fixedpos = {pos(b, p, t) for p in glue}; r0, zs = 0, []
+                    for pi in d.pistons:
+                        if pi.frozen(t): continue
+                        ad = set(add(pi.P[t], dd) for dd in NB6)
+                        if ad & fixedpos: r0 += 1; continue
+                        ks = [x[k] for k in mine if pos(*k, t) in ad]
+                        if ks:
+                            z = m.NewBoolVar('')
+                            for v in ks: m.AddImplication(v, z)
+                            zs.append(z)
+                    m.Add(Lv >= len(body.cells) + sum(x[k] for k in mine) + r0 + sum(zs))
+            m.Minimize(100 * Lv + sum(x.values()))
+        elif not first: m.Minimize(sum(x.values()))
         left = budget - (time.time() - T2) if lazy else budget
         if left <= 0.05:
             if verbose: print('budget used up', f'{time.time() - T0:.1f}s')

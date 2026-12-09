@@ -16,7 +16,13 @@ def rec(k, sel):
     if time.time() - T > 3.9: raise TimeoutError
     if k == len(order):
         leaves[0] += 1
-        ok, res = joint([s[1] for s in sel], budget=1.0)
+        if os.environ.get('D6JL'):
+            from d6jl import jointL
+            ok, res, L = jointL([s[1] for s in sel], budget=float(os.environ.get('D6JLB', '0.3')), Lmax=int(os.environ.get('D6JL')))
+            if ok: COST[0] = L
+            if not ok: res = set(order) if ok is None else res
+            if ok is False: ok = None
+        else: ok, res = joint([s[1] for s in sel], budget=1.0)
         if ok and COST[0] > CMAX:
             print('leaf', [s[0] for s in sel], 'cost', COST[0]); raise Jump(set(order))
         if ok and os.environ.get('BJALL'):
