@@ -38,7 +38,7 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [ ] lower PL: rebalance, smaller bodies
 - [ ] 80/80 bank check of the record, bank, update RESEARCH_LOG + INDEX
 - [x] twin engines (PL15 screw + rot180 copy 3 slots later) give odd windows; flies at PL15 - 12-09 03:00
-- [x] twin + Unit A on front host B86: 80/80 at PL19 (plate at the front) - 12-09 04:50
+- [x] twin + Unit A on front host B86: 80/80 at PL19 (plate at the front) - 12-09 04:10
 - [x] twin + square clamp (1-cell stub on B11) + plate tail: plate is the rearmost body, 80/80 at PL18, banked
-      flyers/bank/pl18/twin_screw_mmwmmw_tailplate.flyer - 12-09 05:25
+      flyers/bank/pl18/twin_screw_mmwmmw_tailplate.flyer - 12-09 04:16
 - [ ] PL17: split the clamp over B10 and B11 (one piston each) or drop the stub; symmetric plate

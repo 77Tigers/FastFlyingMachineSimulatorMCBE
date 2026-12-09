@@ -235,7 +235,7 @@ imported into tools/spacetime.py; occw.py instead records, per slot, every cell 
 - ~00:45 closed AQ dropped (estimate 31); three-plate unit behind an even-window screw passes (load 26).
 - ~01:25 closed c3 estimated 35 and dropped; w3 seed sweep reaches load 22.
 - ~02:00 ws12_1 published as n4_18 (publish.py now reads per-port caps and the stroke count from drive.txt).
-- ~04:15 twin engines: pair flies at PL15; Unit A on rear hosts costs >= 4-6 stub cells (host 21-23); dropped for the back.
-- ~04:50 twin front demo: Unit A plate on host B86 + image, 80/80 at PL19 (twin_unitA_front_pl19.flyer).
-- ~05:25 square clamp + 1-cell stub + tail: plate is the rear, 80/80 at PL18 (banked pl18/twin_screw_mmwmmw_tailplate).
-- ~06:05 PL17 attempts failed (stub-free clamps need >= 23-cell plates; no B11 cell removable; host B44 has no route); Unit S (square clamps, towers 1 cell + 2 pistons, plate 14) PASS 80/80 both orders, published n4_19.
+- ~04:05 twin engines: pair flies at PL15; Unit A on rear hosts costs >= 4-6 stub cells (host 21-23); dropped for the back.
+- ~04:10 twin front demo: Unit A plate on host B86 + image, 80/80 at PL19 (twin_unitA_front_pl19.flyer).
+- ~04:16 square clamp + 1-cell stub + tail: plate is the rear, 80/80 at PL18 (banked pl18/twin_screw_mmwmmw_tailplate).
+- ~04:20 PL17 attempts failed (stub-free clamps need >= 23-cell plates; no B11 cell removable; host B44 has no route); Unit S (square clamps, towers 1 cell + 2 pistons, plate 14) PASS 80/80 both orders, published n4_19.
