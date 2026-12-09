@@ -74,5 +74,7 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] pull-twice 6-ring (ring6p/build6.py): template level clean, routing > 5 s even for the 3-ring - 12-09 10:00
 - [x] W3 (n4_18, load 22): superseded by the tight 12-ring (closed three-class cycle without towers, load 20) - 12-09 15:15
 - [x] PL20 as a 2-fold 6-ring (tight 6-rings, rot180), 80/80, banked pl20/push_pull_mmwmmw_tight6 (108 blocks)
-- [ ] next: new carry geometry with E pads (4 riders) or a cheaper K ext link; ask user whether ring-driven front
-      towers (non-mmwmmw words, no own engine) may carry ring riders
+- [x] E pads / cheaper K ext link: E costs more than it saves (lane cell behind pusher ~4 cells, K-column E cell drags
+      the successor's RB); 13 = 10 elements + K@0 + 2 joins - 12-09 18:10
+- [ ] 19:15 update: report PL19, ask whether ring-driven front towers (no own engine) may carry ring riders
+- [ ] 23:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report
