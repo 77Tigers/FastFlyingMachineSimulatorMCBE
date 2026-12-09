@@ -809,7 +809,7 @@ contact+3, fires with the pusher, pulls one slot later).
   (2 riders per move) and drop the 4 pads: about 10 cells, load ~12.  The PL would then be set by the helpers, which
   need their own pistons.  n4_22 (plate load 4, towers carry everything) is the extreme case.  Not built: it only
   matters if such front bodies count.
-- ~19:44 Odd-tick idea for the u4 race.  At B14's pull (slot 1) its own B9 / B27 are at u4 and carried by both B14 (O)
+- ~19:38 Odd-tick idea for the u4 race.  At B14's pull (slot 1) its own B9 / B27 are at u4 and carried by both B14 (O)
   and B17 (S2).  Whoever moves first takes them, so the load is 17 or 19 by order, and PL18 fails on owner-first
   orders.  Delaying B14's pull by one tick (sticky held powered at tick 2 by a B17 RB that moves at tick 2) would make
   B17 always first: load 17.  It fails on the S2 riders B7 / B25.  They ride that pull at u5 and fire at tick 4, but
