@@ -6,12 +6,14 @@
 > `flyers/WIP/experiments/mmwmmw_ext_20261208/ptp/FLOOR.md` first.  It explains why push-then-pull rings of mmwmmw
 > bodies stop at 13 cells + 6 riders.  Then read the last entries of `flyers/WIP/experiments/mmwmmw_ext_20261208/NOTES.md`.
 > **The user ruled (12-09 20:25): YES, front bodies of other words may carry ring pistons, and this is the direction
-> they WANT.**  Start from extension `n4_26` (`flyers/extension_bank/n4/n4_26`): the PL19 ring at load 15, with
-> eleven 1-2 cell wmwmmm-class helpers that are still prescribed.  The task is a closed flyer: the helpers must drive
-> themselves.  Read `flyers/WIP/experiments/mmwmmw_ext_20261208/NOTES.md` 20:44-21:16 first.  Slot level allows
-> <= 5 riders on every body.  The greedy local drives in `hring/drive.py` fail because there is no room behind
-> the ring, so place helper cells and helper lanes together (router-style), or pick a ring layout with room
-> behind each body.
+> they WANT.**  Best lead: extension `n4_27` (`flyers/extension_bank/n4/n4_27`).  It is the PL19 ring with only its six
+> front redstone blocks removed: 12 cells, load 18, and the only missing thing is 12 power pulses at the ring's
+> stickies, given by twelve 2-cell front bodies (an RB + 1 glue each, wmwmmm-class words) that are still prescribed.
+> The front is empty space.  Task: a front engine of the four words {wmwmmm, mmmwmw, mwmwmm, wmmmwm} (they power all 12
+> stickies and close alone at slot level, rider floor 5: `python tools/slot_closure.py A=wmwmmm B=mmmwmw C=mwmwmm
+> D=wmmmwm --assign`).  It must be a dense interlocked cluster like the PL19 ring (each hopper touches 2-4 bodies),
+> not one body at a time (hring/drive.py fails that way).  Read NOTES.md 21:41 and 21:55 first.  Rear helpers
+> (`n4_26`, load 15) are blocked by the lack of room behind the ring (cap 22 still fails).
 > Rules: every search <= 5 s and sequential, no subagents, hand design first, run `date` before writing times.
 
 ## State
@@ -42,3 +44,11 @@ was >= 20 (`../mmwmmw_ext_20261208/closedH/`), so helpers need a cheaper design 
 - **Closing it** (helpers move themselves) is the next task.  The first greedy attempts (`../mmwmmw_ext_20261208/hring/drive.py`)
   drive one helper but overload ring bodies (max 20).  The plan and the counts are in `../mmwmmw_ext_20261208/NOTES.md`
   (~21:13): place helpers in local groups that drive each other.
+
+## Status 12-09 21:55
+- Rear helpers (n4_26): drives accumulate to 2 of 11 helpers at cap 18 and 4 of 11 at cap 20; the rest fail even at cap
+  22.  Half strips, ring-only repair and two rings carrying each other all stay at 19 or cover too little.
+- **n4_27** (front power): ring bodies 12 cells, load 18, 80/80 both orders, fails at 17.  The ring cannot power
+  itself with one RB per body (hring/rbshare.py).  A front engine passing 12 RBs would make a closed PL18 flyer.
+- A front of mmmmww towers could also pass the RBs (each mmmmww-class word powers one 2-fold sticky pair).  Ask the user
+  before using one: mmmmww engines towing the back are banned, and power-only use was not asked about.

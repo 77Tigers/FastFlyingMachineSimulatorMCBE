@@ -96,7 +96,13 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] helper-carried ring: n4_26, PL19 ring with 11 wmwmmm-class helper carriers, ring bodies 11 cells, load 15, 80/80 both orders (21:00)
 - [x] drive the helpers: first attempts (hring/drive.py): one helper drives itself but ring max 20; plan in NOTES 21:13 (local helper groups)
 - [x] helper groups: global slot floor 5 (ring + 11 helpers); pairs never close; capped local drives fail (no room behind the ring) - NOTES 21:16
-- [x] next-session prompt in HANDOFF updated for the helper direction (21:17)
-- [ ] try the strip + helper placement on the 12-ring (pl19_t12.pkl): more room behind the bodies?
-- [ ] build a ring body with helper carriers as an extension, then a closed flyer
+- [x] next-session prompt in HANDOFF updated for the helper direction (21:16)
+- [x] 12-ring helper placement (t12_help.pkl): 24 helpers (2 of them mmmmww class), no more room per body; not pursued (21:35)
+- [x] accumulate helper drives (hring/acc.py, sym.py): 2 of 11 at cap 18, 4 of 11 at cap 20, the rest fail at cap 22 (NOTES 21:41)
+- [x] half strip / ring-only repair / two rings carrying each other: 19 / 19 / 4 of 24 covered - dead ends (NOTES 21:41)
+- [x] FRONT POWER: drop only the front RB -> ring 12 cells, load 18, 12 power pulses from 2-cell front bodies: n4_27, 80/80 both orders (21:51)
+- [x] front engine at slot level: {wmwmmm, mmmwmw, mwmwmm, wmmmwm} close alone, rider floor 5 (NOTES 21:55)
+- [x] build a ring body with helper carriers as an extension (n4_26 load 15, n4_27 load 18)
+- [ ] front engine: 4 wmwmmm-class bodies in a dense cluster in front of the ring, passing the 12 RBs of n4_27 (closed PL18 flyer)
+- [x] HANDOFF prompt: front-engine direction (21:55)
 - [ ] 23:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report

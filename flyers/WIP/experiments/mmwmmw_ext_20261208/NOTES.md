@@ -944,3 +944,26 @@ contact+3, fires with the pusher, pulls one slot later).
     v=(0,7,-2), tau 0), 2 of 24 for tau 1, 2.  Dead end for a pure two-ring back.
   Conclusion so far: the drive cost of the helpers is the problem.  Each 1-cell helper needs 4 pistons, each riding
   4 slots, and the carriers have to come from bodies that already carry the ring.  Closed design so far: none.
+- ~21:55 **Front power: the PL19 ring at load 18 needs only 12 redstone pulses from the front.**
+  - Which single cell of a PL19 body can go (ring check per cell): the four K-column links are bridges (the body falls
+    apart), the six carrier pads lose riders, the two RBs lose power only.  Dropping the **front RB** (the one beside
+    both stickies) leaves 12 cells, every carrier and pad, and only 12 errors: 'power off' for the 12 stickies at their
+    fire slots.  Ring loads 12 + 6 = 18 on every body (hring/nofrontrb.pkl).
+  - hring/frontpow.py: which word can power which sticky with one RB on a separate body.  Each wmwmmm-class word
+    powers 4 stickies (2-fold pairs), each mmmmww-class word 2, each ring word its own body's pair.  An RB on a
+    separate body can't sit beside ring glue (it would stick), so the original RB cell is not available to it.
+  - hring/frontsingle.py: 12 front bodies of 2 cells (RB beside the sticky's base side at its fire slot + 1 glue),
+    words wmwmmm x4, mwmmmw x4, mmmwmw x2, wmmmwm x2: checker clean, ring load 18.  Exported (run_fs1.py, fronts
+    prescribed, cap 4): **PASS 80/80 both orders at 18, fails at 17 (push limit)**.  Banked as
+    **extension_bank/n4/n4_27**.  The front bodies carry and push nothing; they only pass an RB at one slot.
+  - The ring cannot power itself with 12 cells: hring/rbshare.py removes all 12 RBs and lists every single RB or
+    observer cell per body; each covers at most its own body's two pistons, so no cover with one block per body.
+  - Two side-by-side rings sharing RBs (hring/tworb.py, 9 s, over the 5 s rule): at most 12 of the 48 pistons have
+    the other ring's glue within distance 2 at the fire slot.  No cover.  Dead end.
+  - Closing the front: slot level (tools/slot_closure.py --assign) the four words {wmwmmm, mmmwmw, mwmwmm, wmmmwm},
+    which power all 12 stickies, close alone with **rider floor 5** (every piston a hopper).  {wmwmmm, mmmwmw,
+    mwmmmw, mmwmwm} also 5, {wmwmmm, mmmwmw, mwmmmw, wmmmwm} 6.  So a 4-word front engine with bodies of <= 13 cells
+    would close a PL18 flyer.  The front is empty, unlike the rear.
+  - drive.py on the 2-cell front bodies (cap 18, --plen 4 --width 6): F_X0Qb drives itself (15 cells); the other 11
+    then fail within 5 s.  One body at a time is not the way: the engine needs a dense interlocked cluster, the way
+    the PL19 ring is one (each hopper touches 2-4 different bodies over its life).
