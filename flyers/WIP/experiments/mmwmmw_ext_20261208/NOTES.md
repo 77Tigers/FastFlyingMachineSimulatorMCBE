@@ -702,7 +702,7 @@ contact+3, fires with the pusher, pulls one slot later).
   must reach K@0 around the RB through K's fourth column (3 cells).  That gives about 16 cells, and 16 + 4 = 20 > 19.
   So the template's best is 13 + 6.  PL18 needs a different power layout (the RB at K@-1 is what splits K ext from
   the contacts) or carriers that touch one lane (one cell per run).
-- ~18:35 Push-push instead of push-then-pull (ptp/segcover.py enumerates covers from the carrier rule alone).  A body
+- ~18:24 Push-push instead of push-then-pull (ptp/segcover.py enumerates covers from the carrier rule alone).  A body
   pushed by A at c+1 and by B at c+2 (A', B' at c+4, c+5) gets 5/5/5/5 from owner + successor carriers only.  The A
   pistons use the same segments as before.  B uses O{2,3}, O{5} and S{3,4}.  But B sits at -1 at the starts of
   both c+1 and c+2, so any owner RB that powers it at c+2 also powers it at c+1.  B needs a successor RB (the
