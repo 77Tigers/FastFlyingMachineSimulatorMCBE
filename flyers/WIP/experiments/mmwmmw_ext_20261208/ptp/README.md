@@ -58,6 +58,6 @@ python ../../../../../scripts/bank_add.py out_fly/p90r_0_0_1_0_L20_s0.flyer --na
 - The 6-rider slots are explained in ../NOTES.md (~15:06-15:21). That rider analysis still holds. The old claim
   "20 is the floor" was wrong, because it assumed a fixed 5-cell core.
 - PL18 needs 12 cells or 5 riders. Load-cap-18 rips of the 6-ring are infeasible.
-- Carry segments (`tools/segs_of.py`, `segcover.py`, ../NOTES.md ~18:18-18:24): every piston uses owner O{3,4} plus
+- Full floor argument: `FLOOR.md`. Carry segments (`tools/segs_of.py`, `segcover.py`, ../NOTES.md ~18:18-18:24): every piston uses owner O{3,4} plus
   successor pads S{2} and S{4,5}, giving riders 4/6/4/6. Covers with 4 or 5 riders need predecessor carriers in the
   owner's S column, and the column argument shows no tight ring can host them for fewer cells than they save.
