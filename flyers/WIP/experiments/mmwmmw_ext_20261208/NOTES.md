@@ -189,6 +189,33 @@ rigid pull f4 on W45; W23 clamp by W45 f4 + f5 hopper (Q) + rigid pull f0 on W01
   local search: 35 (best layout); two of three layouts had no carrier-feasible module tuple at all (W45's modules).
   Not pursued further; balancing would need tower clamps made of hoppers carried by the plates.
 
+## Twin engines: odd-window towers from a time-shifted copy (twin/) - works, but no cheap mmwmmw back
+Unit A (n4_15, plate load 8) needs one tower of each window parity; every 3.333 engine has only even windows.  A
+second copy of the PL15 mixed screw, rotated 180 deg about an x-parallel line and started 3 slots later (its state at
+tick 6), has the odd windows {1,2},{3,4},{5,0}.  The two engines never touch for many (2Ya, 2Za) placements
+(place.py / occw.feasible) and the pair flies at 3.333 bps, PL15, 0 failures (twin0.py, build.py clamps=False).
+The engine is random (hopper roles change from cycle to cycle, the state is not 12-periodic), so it cannot be
+imported into tools/spacetime.py; occw.py instead records, per slot, every cell any engine block ever visits in a
+600-tick run, and cand*.py place clamps only where no engine block ever comes (<1 s each).
+- Hosting costs: every rear body of every 3.333 engine we have (mixed_screw PL15/16/17, screw6, openplus6) already
+  runs at the engine's PL (PL15: B10/B11 = 12 cells + 3 riders = 15 in all four moves).  A clamp adds 2 riders plus
+  any stub cells.
+- cand.py (clamp square around one host cell, no stub): 0 of 80 clean - the plate (beside the host) runs into the
+  engine.  cand2/cand3 (Unit A geometry, honey stubs on B11): clean only with 4-cell stubs (host ~21), and then the
+  plate sits beside / above the engine's rear, not behind it.
+- Plate fully behind a rear host: the pusher must sit behind the contact and the plate moves 2 relative to the host,
+  so the stub is >= 5-6 cells (host 22-23).  cand3.py 7 behind 10: 0 clean.  **Dead end for an mmwmmw back.**
+- All-pull plate behind rear faces (stickies glued straight onto rear faces, no stubs, host 16) needs host windows
+  {0,1},{1,2},{3,4},{4,5}: four engine copies (shifts 0,3,1,4), whose rear hosts are >= ~12 apart -> a ~20-cell plate.
+- **Front demo: twin_unitA_front_pl19.flyer - 3.333 bps, 80/80 RNG/phase cases at PL19 (fails PL18).**  gen.py B86 5
+  (general host / window version of cand3) + build2.py: Unit A plate (7 cells, word mmwmmw, plate load 7-8) clamped by
+  the front host B86 (W01, load 13) of E and its image in O (window 3,4), each with a 4-cell slime rod forward; the
+  host + rod + 2 pistons is the max (19).  First flyer with one of our mmwmmw extensions driven by real engines; it
+  proves the time-shifted twin supplies the odd window in sim.  The plate is at the FRONT, so it does not meet the goal.
+- What remains: the engines' front bodies have slack (PL15 B83-B86: 9-13), so Unit A plates can ride the FRONT or
+  middle of a twin flyer at PL ~16-17 - not the goal.  Beating PL22 with an mmwmmw back via towers needs an engine
+  whose rear bodies have slack (rear bodies without hopper riders), or a self-driven mmwmmw ring with <= 16-cell bodies.
+
 ## Log
 - 21:26 notes written; next: exact single-template model (screw images) with 5 s cap.
 - 22:10 tmodel results recorded (ring >= 20 cells, feed-forward 25 found / bound 15-17).
@@ -198,3 +225,5 @@ rigid pull f4 on W45; W23 clamp by W45 f4 + f5 hopper (Q) + rigid pull f0 on W01
 - ~00:45 closed AQ dropped (estimate 31); three-plate unit behind an even-window screw passes (load 26).
 - ~01:25 closed c3 estimated 35 and dropped; w3 seed sweep reaches load 22.
 - ~02:00 ws12_1 published as n4_18 (publish.py now reads per-port caps and the stroke count from drive.txt).
+- ~04:15 twin engines: pair flies at PL15; Unit A on rear hosts costs >= 4-6 stub cells (host 21-23); dropped for the back.
+- ~04:50 twin front demo: Unit A plate on host B86 + image, 80/80 at PL19 (twin_unitA_front_pl19.flyer).
