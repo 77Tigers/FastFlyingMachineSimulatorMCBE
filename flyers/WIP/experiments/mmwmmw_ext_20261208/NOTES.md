@@ -728,4 +728,5 @@ contact+3, fires with the pusher, pulls one slot later).
   must keep (1,1) on a free side, and its other free side must be an S.  That forces the blocks B: K (2,1), S (3,0) and
   C: K (1,2), S (0,3), plus a block D: K (3,3), S (2,2) whose S touches K_B and K_C.  So K_B and K_C each touch exactly
   S_A and S_D.  Since A and D cannot both have two successors, either pred(B) = A, pred(C) = D (then Y_B = D, Y_C = A)
-  or the mirror.  Either way class(A) = class(A) + 4 (mod 3), a contradiction.  So the hybrid always pays a bridge.
+  or the mirror.  Then class(B) = A+1, class(D) = B+1 = A+2, class(C) = D+1 = A, and Y_C = A needs class(A) = C+1 = A+1
+  (mod 3), a contradiction; the mirror case is the same.  So the hybrid always pays a bridge.
