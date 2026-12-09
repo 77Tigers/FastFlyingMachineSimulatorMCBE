@@ -359,3 +359,10 @@ worse than the passive plate's 18 - but as an extension it is new (first mutual 
   <= 17-cell bodies to beat PL22.  Not attempted (5 s cap); recorded as the one closed mmwmmw-back architecture with
   zero-rider plate drives.  Estimate from the closed c3 (towers with 6 rigid pistons -> 35): towers here host 4-5
   riders (2 clamp pistons, a rigid push, shared stickies), so ~cells + 5 for the towers, likely 22-25 when routed.
+- ~05:37 B11's two RBs ((16,9,11), (16,9,13) at tick 0) as the cell to save: removing either (with its O image) stops
+  the PL18 flyer even at PL18 (twin/rbtrim.py: distance 4, 800+ failures); they power engine hoppers at (x,8,11) /
+  (x,9,12) inside the engine (y <= 9), where the plate (y >= 10) cannot put a replacement RB.
+- ~05:38 Unit L with plates of different materials (X slime, Y honey, so they could touch and pack closer): no carrier
+  for the f0 hoppers at slot 3.  Only T4 can carry them there (T1 moves 3,4,5,0, so a T1 cell beside the hopper at 3
+  is beside it again at its fire slot 0 while T1 moves: touches_unfired), and T4 then touches both victims' pulled
+  cells -> both plates must differ from T4 -> same material.  The material rule is forced.
