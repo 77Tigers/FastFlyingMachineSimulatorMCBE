@@ -1,4 +1,5 @@
-"""Publish the verified plate extensions into flyers/extension_bank (N4).  Rerun after rebuilding out_* dirs."""
+"""Publish the verified plate extensions into flyers/extension_bank (N4).  Rerun after rebuilding out_* dirs.
+python publish.py [ID ...]   (no IDs: all entries)"""
 import json, shutil, pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[5]
 BANK = ROOT / 'flyers/extension_bank'
@@ -128,12 +129,33 @@ Ports: T1_in, T4_in (caps 7), P1_in, P4_in (2 observers + 9 glue, caps 11) presc
 Loads (checker): X, Y 15 cells + 1-3 riders = 16-18 (n4_20: 22); sim whole max action 16 (before_natural) /
 18 (after_natural).
 '''),
+    dict(id='n4_22', src='out_unitA4', cells=18, load=4, S='mmwmmw+mwmmmw/mmwmwm',
+         key_shift=1, carriers=['TA_in', 'TB_in'], targets=['P_out'], action='push@1',
+         rebuild='python run_unitA4.py --samples  (run inside flyers/WIP/experiments/mmwmmw_ext_20261208/plates/)',
+         notes='''# n4_22  Unit A4: Unit A (n4_15) with a 4-cell plate, endogenous load 4 (N4)   STATUS: PASS both orders, 80/80 each
+Own design, flyers/WIP/experiments/mmwmmw_ext_20261208/plates/unitA4.py (+ run_unitA4.py).  Same job as n4_15:
+plate P (class 0, wmmwmm) moved by the push-then-pull clamps of towers TA (window 1,2) and TB (window 4,5).
+The plate keeps only its two contacts, the core cell joining them and the pushers' RB (4 cells).
+The stickies' RB and the two core glue cells are gone: with them, the core glue next to the sticky lanes made P
+carry its own stickies (+1 rider).  Each sticky is powered instead by a prescribed power body (RB + one glue anchor).
+- PA (wmwmmm) powers TA's sticky and PB (mmmwmw) powers TB's.
+- Relative to the plate's contact, their RBs sit 3,3,2,3,3,3 ahead from the fire slot on, so they meet the sticky
+  (3,2,1,2,2,2) only when it fires.
+- Search over all 15 four-move words: no single word serves both stickies except the plate's own (a static RB), so
+  the power needs two bodies.  Pulls take third-party power safely; pushes do not (third-party RB drag).
+Ports: TA_in, TB_in prescribed (5-cell rods carrying the pistons, caps 8), PA_in, PB_in prescribed power (caps 2);
+P_out natural.  Loads (checker): P 4 cells + 0 riders in every move, i.e. every endogenous push / pull moves 4 blocks
+(n4_15: 7-8); towers 7, power bodies 2.
+'''),
 ]
 
 def main():
+    import sys
+    only = set(sys.argv[1:])
     ix = json.loads((BANK / 'index.json').read_text())
     ids = {e['id'] for e in ix['entries']}
     for E in ENTRIES:
+        if only and E['id'] not in only: continue
         src = HERE / E['src'] if not E['src'].startswith('../') else (HERE / E['src']).resolve(); dst = BANK / 'n4' / E['id']
         dst.mkdir(parents=True, exist_ok=True)
         for f in ['candidate.flyer', 'drive.txt', 'before_natural.json', 'after_natural.json']:
@@ -155,7 +177,7 @@ def main():
                 q['caps'] = caps
             ports.append(q)
         wd = {p['name']: p['word'] for p in c['ports']}
-        key = 'N4|C:' + '/'.join(rot(wd[n], k) for n in E['carriers']) + '|S:mmwmmw|' + \
+        key = 'N4|C:' + '/'.join(rot(wd[n], k) for n in E['carriers']) + '|S:' + E.get('S', 'mmwmmw') + '|' + \
               E['action'].split('@')[0] + '@' + str((int(E['action'].split('@')[1]) - k) % 6) + '|T:' + \
               '+'.join(rot(wd[n], k) for n in E['targets'])
         ent = dict(id=E['id'], family='N4', period_ticks=12, advance=4, bps=3.333, key=key,

@@ -97,3 +97,8 @@ smallest mutual mmwmmw pair.  2-fold symmetric; plates 19 cells (load 21-22), to
 and 4,5, like T1 / T4) carry one observer per tower sticky (P1 pulses at 4, 5, 0, 1 and its offset to T4 is unique
 at T4's fire slot 4), so the plates keep only contacts and hopper carriers: plates 15 cells (load 16-18), towers
 3 (caps 7), power towers 11 (caps 11).  Four tower inputs; 2-fold symmetric; 80/80 both orders.
+`n4_22` (Unit A4, 2026-12-09) is n4_15 with a 4-cell plate.  The plate keeps its two contacts, the core cell
+joining them and the pushers' redstone block, so every endogenous push and pull moves 4 blocks (n4_15: 7-8).
+Each tower sticky is powered by a 2-block prescribed power body: PA `wmwmmm` and PB `mmmwmw`, RB + glue anchor,
+caps 2.  The RB is 3,3,2,3,3,3 ahead of the contact from the fire slot on, so it meets the sticky only when it fires.
+No single four-move word can power both stickies except the plate itself.  80/80 both orders.

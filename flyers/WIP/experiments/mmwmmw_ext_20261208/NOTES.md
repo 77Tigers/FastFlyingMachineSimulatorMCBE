@@ -773,3 +773,8 @@ contact+3, fires with the pusher, pulls one slot later).
   only at u0 because the pusher reaches -1 only then, with glue at P@1 / Q@1 behind it.  The pushed RB pushes the
   glue, and the pulled glue drags the RB.  But the sticky then pulls the glue at x=1, so it sits at +4, and K needs
   -2..+3 plus an RB at K@4: 2 RB contacts + 2 glue + 6 K + RB + 4 pads = 15 cells.  Worse than 13.
+- ~19:22 Extension n4_22 (Unit A4, plates/unitA4.py, run_unitA4.py; published with `python publish.py n4_22`).  It applies
+  the power-timing lesson of the ring to Unit A.  The 4-cell plate (contacts, core cell, pushers' RB) is moved by
+  n4_15's towers, and each sticky gets power from a 2-block prescribed power body (PA wmwmmm, PB mmmwmw, found by
+  enumerating all 15 four-move words; only the plate's own word serves both stickies).  Checker clean, 80/80 both
+  orders, plate load 4 in every move (n4_15: 7-8), towers 7, power bodies 2.
