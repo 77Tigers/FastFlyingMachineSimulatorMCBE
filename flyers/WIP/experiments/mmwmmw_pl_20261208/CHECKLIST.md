@@ -78,5 +78,7 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
       the successor's RB); 13 = 10 elements + K@0 + 2 joins - 12-09 18:05
 - [x] carry-segment theory (tools/segs_of.py, ptp/segcover.py): covers with 4-5 riders exist but need predecessor
       carriers; column argument shows the template's best is 13 + 6; push-push gives 5/5/5/5 at >= 15 cells - 12-09 18:24
+- [x] third-party pusher power, hybrid tight/reversed cover (5/5/5/5) and one-run predecessor carries: all blocked
+      (geometry / power timing); PL19 bank files re-audited - 12-09 18:33
 - [ ] 19:15 update: report PL19, ask whether ring-driven front towers (no own engine) may carry ring riders
 - [ ] 23:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report
