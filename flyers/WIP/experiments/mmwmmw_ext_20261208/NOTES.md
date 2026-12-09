@@ -778,3 +778,13 @@ contact+3, fires with the pusher, pulls one slot later).
   n4_15's towers, and each sticky gets power from a 2-block prescribed power body (PA wmwmmm, PB mmmwmw, found by
   enumerating all 15 four-move words; only the plate's own word serves both stickies).  Checker clean, 80/80 both
   orders, plate load 4 in every move (n4_15: 7-8), towers 7, power bodies 2.
+- ~19:25 Class-count argument (ptp/FLOOR.md section 5) replaces the rough helper estimate of 19:16.  Let class k have n_k
+  bodies, all with {O,S1,S2} covers.  In slot c+2 the class-c bodies carry 2 n_c own riders plus 4 n_{c-1} from class
+  c-1, so their average is 2 + 4 n_{c-1}/n_c.  The three ratios multiply to 1, so some class averages >= 6, and a
+  6-rider body needs its 4 pads (13 cells).  Extra mmwmmw bodies cannot reach PL18; only other words or R carriers can.
+- ~19:28 Power-body trick (n4_22) on the other plates, checked from their bank notes before building anything:
+  n4_21 already has it (its tower stickies are fired by observers on the P1 / P4 power towers, plates 15 instead of 19).
+  n4_19's plate load 14 is the 7-cell path joining the pushed and pulled contact groups around the piston lanes.  Its
+  one RB is also that path's corner cell, so removing the RB saves nothing.  n4_17's max load 15 is set by Q (13-14)
+  and the towers (12-14).  Power bodies would cut only P (13), so the max stays at 14-15.  No rebuild; n4_22 stays
+  the power-body example.
