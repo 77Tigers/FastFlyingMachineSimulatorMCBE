@@ -102,3 +102,9 @@ joining them and the pushers' redstone block, so every endogenous push and pull 
 Each tower sticky is powered by a 2-block prescribed power body: PA `wmwmmm` and PB `mmmwmw`, RB + glue anchor,
 caps 2.  The RB is 3,3,2,3,3,3 ahead of the contact from the fire slot on, so it meets the sticky only when it fires.
 No single four-move word can power both stickies except the plate itself.  80/80 both orders.
+
+`n4_23` (2026-12-09) is one body of the PL19 record ring (`bank/pl19/push_pull_mmwmmw_tight6.flyer`): a 13-cell
+mmwmmw body moved only by its own pistons (push at 0, pull at 1, push at 3, pull at 4), each pusher 1 behind a
+shared contact and its sticky 3 ahead.  Its pistons' rides on the successor (slots 2, 5) are prescribed, and the
+predecessor's four pistons are kept as passengers, powered by the predecessor's two RBs kept as prescribed inputs.
+Loads 17 / 19 / 17 / 19: the 6-rider pulls are what holds the ring at PL19.  80/80 both orders.

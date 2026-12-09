@@ -793,3 +793,11 @@ contact+3, fires with the pusher, pulls one slot later).
   becomes glue + rod, and K@1 is still needed for the pad gap, so the body stays at 13 cells.  Hard-powering an
   existing cell does not work: K@2 touches the stickies at u3/u4 (misfire), and pads have the third-party timing.
   Added to FLOOR.md section 4.
+- ~19:34 Extension n4_23 (ringcell/build.py, published with `python plates/publish.py n4_23`): one body of the PL19
+  tight ring as a fixture.  Subject B14 + its 4 pistons; the rides on successor B17 (slots 2, 5) are prescribed.
+  The predecessor B12's 4 pistons stay as passengers.  First try without B12's power: 0/80, because B7 never fired,
+  was not frozen at slot 3, and B14 dragged it.  B12's two RBs were then added as prescribed power inputs.  That gave
+  before 80/80 and after 0/80: at slot 3 B12 and B14 move together, and in after order B14 takes B5 / B23 first, so
+  the prescribed ride fails.  Leaving that slot natural gives 80/80 in both orders.  Loads 17 / 19 / 17 / 19.
+  publish.py now matches drive lines per port cell (two ports shared a (y, z)) and accepts partially prescribed
+  inputs (`partial=True`).

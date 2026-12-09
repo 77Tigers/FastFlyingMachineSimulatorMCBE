@@ -147,6 +147,26 @@ Ports: TA_in, TB_in prescribed (5-cell rods carrying the pistons, caps 8), PA_in
 P_out natural.  Loads (checker): P 4 cells + 0 riders in every move, i.e. every endogenous push / pull moves 4 blocks
 (n4_15: 7-8); towers 7, power bodies 2.
 '''),
+    dict(id='n4_23', src='../ringcell/out', cells=23, load=19, key_shift=0, partial=True,
+         key='N4|C:mmwmmw|S:mmwmmw|push@0|T:mmwmmw', source='flyers/bank/pl19/push_pull_mmwmmw_tight6.flyer',
+         status='reference only (one body of the PL19 record ring)',
+         carriers=[], targets=['S_out'], action='push@0',
+         rebuild='python flyers/WIP/experiments/mmwmmw_ext_20261208/ringcell/build.py',
+         notes='''# n4_23  Tight ring cell: one body of the PL19 push-then-pull mmwmmw ring (N4)   STATUS: PASS both orders, 80/80 each
+Source: flyers/bank/pl19/push_pull_mmwmmw_tight6.flyer at tick 0 (bodytrack ids).  Builder: ringcell/build.py.
+Subject B14 (mmwmmw, rests 2 and 5; 11 slime + 2 redstone blocks) is moved only by its own four pistons, all
+powered by its own RBs: pusher B11 at slot 0 then sticky B29 pulls at 1; pusher B9 at 3 then sticky B27 pulls at 4.
+Each pusher sits 1 behind the shared contact and its sticky 3 ahead of it in the same lane.
+Prescribed (cap 1 single-piston rides), standing in for the removed neighbours:
+- B14's four pistons ride its successor B17 at slots 2 and 5, while B14 rests;
+- the predecessor's pistons are kept as passengers: B5, B23 (wmmmmw) ride the removed B12 at slot 2, and B7, B25
+  (mmwwmm) at slot 5.  Their slot-3 move is left natural: B12 and B14 move together then, and whichever moves first
+  takes them;
+- B12's two RBs are kept as prescribed power inputs (word mwmmwm, cap 1), so the passengers fire and are frozen as
+  in the ring.  Without them B7 is not frozen at slot 3 and B14 drags it.
+Loads (checker): S's pushes 17, pulls 19: 13 cells + 2-6 riders.  The 6-rider pulls are why the ring needs PL19
+(ptp/FLOOR.md).  Same job as n4_13 (pull-twice body, 20 cells, loads 18-20) with a 13-cell body.
+'''),
 ]
 
 def main():
@@ -168,24 +188,29 @@ def main():
         for p in c['ports']:
             q = dict(name=p['name'], role=p['role'], word=p['word'], at=p['at'])
             if p['role'] == 'input':
-                # per-slot caps of this port: drive lines whose (y, z) is the port's
+                # per-slot caps of this port: drive lines at the port's own cell (x follows the port's word)
                 caps = [None] * 6
                 for ln in drive:
-                    if (ln[2], ln[3]) == (p['at'][1], p['at'][2]):
-                        caps[(ln[0] // 2) % 6] = ln[4]
-                assert [c is not None for c in caps] == [ch == 'm' for ch in p['word']], (E['id'], p['name'], caps)
+                    s, cyc = (ln[0] // 2) % 6, ln[0] // 12
+                    x = p['at'][0] + 4 * cyc + p['word'][:s].count('m')
+                    if (ln[1], ln[2], ln[3]) == (x, p['at'][1], p['at'][2]):
+                        caps[s] = ln[4]
+                if E.get('partial'):   # some input slots are natural (the fixture's own pieces move the port)
+                    assert all(c is None or ch == 'm' for c, ch in zip(caps, p['word'])), (E['id'], p['name'], caps)
+                else:
+                    assert [c is not None for c in caps] == [ch == 'm' for ch in p['word']], (E['id'], p['name'], caps)
                 q['caps'] = caps
             ports.append(q)
         wd = {p['name']: p['word'] for p in c['ports']}
-        key = 'N4|C:' + '/'.join(rot(wd[n], k) for n in E['carriers']) + '|S:' + E.get('S', 'mmwmmw') + '|' + \
+        key = E['key'] if 'key' in E else 'N4|C:' + '/'.join(rot(wd[n], k) for n in E['carriers']) + '|S:' + E.get('S', 'mmwmmw') + '|' + \
               E['action'].split('@')[0] + '@' + str((int(E['action'].split('@')[1]) - k) % 6) + '|T:' + \
               '+'.join(rot(wd[n], k) for n in E['targets'])
         ent = dict(id=E['id'], family='N4', period_ticks=12, advance=4, bps=3.333, key=key,
-                   source_flyer=None, cells=E['cells'], recurrence='exact', boundary_envelope=None, ports=ports,
+                   source_flyer=E.get('source'), cells=E['cells'], recurrence='exact', boundary_envelope=None, ports=ports,
                    prescribed_strokes_per_period=sum(1 for l in drive if l[0] < 12),
                    reference=dict(endogenous_max_load=E['load'],
                                   orders_80_samples=dict(before_natural=True, after_natural=True)),
-                   best=dict(status='own design (mmwmmw extension work 2026-12-08)'),
+                   best=dict(status=E.get('status', 'own design (mmwmmw extension work 2026-12-08)')),
                    path=f'flyers/extension_bank/n4/{E["id"]}', note='hand-built with tools/spacetime.py')
         ix['entries'] = [e for e in ix['entries'] if e['id'] != E['id']] + [ent]
         print(E['id'], key)

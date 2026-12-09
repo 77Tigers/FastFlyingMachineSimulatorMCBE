@@ -30007,6 +30007,223 @@
       },
       "path": "flyers/extension_bank/n4/n4_22",
       "note": "hand-built with tools/spacetime.py"
+    },
+    {
+      "id": "n4_23",
+      "family": "N4",
+      "period_ticks": 12,
+      "advance": 4,
+      "bps": 3.333,
+      "key": "N4|C:mmwmmw|S:mmwmmw|push@0|T:mmwmmw",
+      "source_flyer": "flyers/bank/pl19/push_pull_mmwmmw_tight6.flyer",
+      "cells": 23,
+      "recurrence": "exact",
+      "boundary_envelope": null,
+      "ports": [
+        {
+          "name": "S_out",
+          "role": "output",
+          "word": "mmwmmw",
+          "at": [
+            13,
+            1,
+            3
+          ]
+        },
+        {
+          "name": "p11_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            15,
+            2,
+            2
+          ],
+          "caps": [
+            null,
+            null,
+            1,
+            null,
+            null,
+            1
+          ]
+        },
+        {
+          "name": "p29_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            19,
+            2,
+            2
+          ],
+          "caps": [
+            null,
+            null,
+            1,
+            null,
+            null,
+            1
+          ]
+        },
+        {
+          "name": "p9_in",
+          "role": "input",
+          "word": "mmmwwm",
+          "at": [
+            14,
+            3,
+            3
+          ],
+          "caps": [
+            null,
+            null,
+            1,
+            null,
+            null,
+            1
+          ]
+        },
+        {
+          "name": "p27_in",
+          "role": "input",
+          "word": "mmmwwm",
+          "at": [
+            18,
+            3,
+            3
+          ],
+          "caps": [
+            null,
+            null,
+            1,
+            null,
+            null,
+            1
+          ]
+        },
+        {
+          "name": "q5_in",
+          "role": "input",
+          "word": "wmmmmw",
+          "at": [
+            14,
+            0,
+            3
+          ],
+          "caps": [
+            null,
+            null,
+            1,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "q23_in",
+          "role": "input",
+          "word": "wmmmmw",
+          "at": [
+            18,
+            0,
+            3
+          ],
+          "caps": [
+            null,
+            null,
+            1,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "q7_in",
+          "role": "input",
+          "word": "mmwwmm",
+          "at": [
+            14,
+            1,
+            2
+          ],
+          "caps": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            1
+          ]
+        },
+        {
+          "name": "q25_in",
+          "role": "input",
+          "word": "mmwwmm",
+          "at": [
+            18,
+            1,
+            2
+          ],
+          "caps": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            1
+          ]
+        },
+        {
+          "name": "rb12a_in",
+          "role": "input",
+          "word": "mwmmwm",
+          "at": [
+            15,
+            0,
+            2
+          ],
+          "caps": [
+            1,
+            null,
+            1,
+            1,
+            null,
+            1
+          ]
+        },
+        {
+          "name": "rb12b_in",
+          "role": "input",
+          "word": "mwmmwm",
+          "at": [
+            19,
+            0,
+            2
+          ],
+          "caps": [
+            1,
+            null,
+            1,
+            1,
+            null,
+            1
+          ]
+        }
+      ],
+      "prescribed_strokes_per_period": 20,
+      "reference": {
+        "endogenous_max_load": 19,
+        "orders_80_samples": {
+          "before_natural": true,
+          "after_natural": true
+        }
+      },
+      "best": {
+        "status": "reference only (one body of the PL19 record ring)"
+      },
+      "path": "flyers/extension_bank/n4/n4_23",
+      "note": "hand-built with tools/spacetime.py"
     }
   ]
 }
