@@ -1,4 +1,4 @@
-# mmwmmw back loop, 3.333 bps, minimise PL (session 2026-12-08, deadline 18:39)
+# mmwmmw back loop, 3.333 bps, minimise PL (session 2026-12-08, deadline 18:39; part 3 deadline 2026-12-09 23:59)
 
 Goal (user): lowest push limit for a working 3.333 bps flyer whose back loop is mmwmmw (rotations); front free;
 size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmmw.flyer (PL22).
@@ -41,4 +41,19 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] twin + Unit A on front host B86: 80/80 at PL19 (plate at the front) - 12-09 04:10
 - [x] twin + square clamp (1-cell stub on B11) + plate tail: plate is the rearmost body, 80/80 at PL18, banked
       flyers/bank/pl18/twin_screw_mmwmmw_tailplate.flyer - 12-09 04:16
-- [ ] PL17: split the clamp over B10 and B11 (one piston each) or drop the stub; symmetric plate
+- [x] PL17: split clamps, stub-free, mid hosts, front pushers, all-pull, moved riders - all fail; PL18 forced on
+      PL15 twins (15 + stub + 2 pistons) - 12-09 05:32 (ext NOTES)
+- [x] n4_21 Unit L4 (load 18, was 22), tools/slot_closure.py (rider floor 4) - 12-09 05:52
+- [x] strict 3-plate push-then-pull ring, diagonal split lanes (ring3s/): unconnected 12 cells / load 16, connected
+      UNKNOWN in 5 s, greedy joins 54-66; PL22 record re-timed needs 18 cells - 12-09 06:15
+- [x] user: PL18 twin = mmmmww engines towing a plate, does NOT count; strict record stays PL22 - 12-09 09:06
+- [x] cross core (cross.py): 9-cell plate (spine 3 + 4 contacts + 2 RBs), clean alone for all classes - 12-09 09:08
+- [x] 6-ring of cross plates (r6.py, 2-fold): unconnected 17 cells + 5 riders = 22 -> dead - 12-09 09:12
+- [x] braid ring with split plates (13-cell core, link tables, 6-ring + octahedral): unconnected load 21, pads
+      2-7 cells from their bodies -> estimate >= 23 cells; no strict ring below PL22 - 12-09 09:24
+- [x] front power for the PL22 record (ptower/): stickies' RBs from twin rear hosts (k = 2 serves A and B) -> hosts
+      +7 = 22; power plate D >= 20 cells; record bodies cannot be re-routed smaller (rip.py) - 12-09 09:50
+- [x] C'-less template (mmwpull idea #4) on the record placement: X never carries, V re-adds 4-5 cells - 12-09 09:55
+- [x] pull-twice 6-ring (ring6p/build6.py): template level clean, routing > 5 s even for the 3-ring - 12-09 10:00
+- [ ] W3 (n4_18, load 22) with hand cores + router joins, target <= 19 (note: W3 plates are tower-clamped; per the
+      09:06 verdict it is an extension only, not a back loop)

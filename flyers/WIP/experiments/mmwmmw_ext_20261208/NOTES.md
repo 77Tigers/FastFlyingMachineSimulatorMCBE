@@ -4,7 +4,9 @@ Goal: low-PL mmwmmw back loop / chainable mmwmmw extension (3.333 bps).  Previou
 rider law (push-then-pull lifecycle = 4 riders per push, load = cells + 4), generic routers fail on connectivity.
 
 ## Status (2026-12-09 morning) - read this first
-- Best flyer: **bank/pl18/twin_screw_mmwmmw_tailplate.flyer, 3.333 bps, 80/80 at PL18** (fails PL17).  Its rearmost
+- **User verdict (2026-12-09 ~09:06): the PL18 twin does NOT meet the goal** - it is two complete mmmmww engines
+  towing a passive plate; the back loop is still mmmmww.  The strict record stays bank/pl22 (PL22).
+- (Not the goal) bank/pl18/twin_screw_mmwmmw_tailplate.flyer, 3.333 bps, 80/80 at PL18** (fails PL17).  Its rearmost
   body is a 16-cell mmwmmw plate pulled/pushed only by the rear hosts of two PL15 screws (twin engines, section
   "Twin engines").  Open question for the user: each screw still has its own mmmmww back ring just in front of the
   plate.
@@ -388,3 +390,72 @@ worse than the passive plate's 18 - but as an extension it is new (first mutual 
   Contract PASS 80/80 both orders (sim max action 16 / 18).  The router alone (no hand core) found only 18-22-cell
   plates in 5 s; with no anchor glue the router left the power towers as bare observers (it does not ask a body
   without glue to be connected), so each power tower gets two anchor cells.
+- ~06:15 strict closed loop, push-then-pull 3-plate ring (ring3s/): r3.py builds A / B / C (classes 0 / 1 / 2), each
+  plate mapped to itself by rot180 about the x-line (y, z) = (0.5, 0.5) + 3 slots (tie = R, no x shift since every
+  class has D(3) = 2).  New lane shape: the run's pusher and sticky sit in **diagonal** lanes with the pulled cell 4
+  behind the contact, so both fire at the same x: one RB on the shared lateral column powers all four of a body's
+  pistons (pw.py), and one carrier pad on the other shared column carries a whole pusher + sticky pair.  Compact
+  layout s4.json (A (2,0)/(3,1), B (0,2)/(1,3), C (2,2)/(3,3) at x0 + 2, images across the axis): checker-clean base,
+  unconnected routing OPTIMAL at **12 cells per body, exactly 4 riders, load 16** (0.8 s).  Connected: INFEASIBLE
+  for x in [-5, 1] (C's contacts sit at x 2), UNKNOWN in 5 s for every box that contains the answer (also with
+  maxadd 33, i.e. bodies <= 17).  greedy.py (shortest checker-clean paths, cells with their images) joins A and C
+  with 54-66 cells and cannot join B.  Reason: each half body must bridge its contact to its pulled cell 4 layers
+  back (>= 5 cells outside the lanes) and the two halves must meet across the axis, all doubled by the symmetry.
+- ~06:15 PL22 record re-timed to push-then-pull on its own glue (rec.py): only 4 hard errors (A's glue in front of a
+  pusher, B beside its own unfired sticky) + 12 carrier gaps; but power needs 3 sources per body (recpw.py: one RB
+  serves both stickies of A or C, the pushers need one each), so 15 glue + 3 = 18 cells before any repair: no PL21.
+- ~09:08 cross core (ring3s/cross.py): spine (x0..x0+2) on a centre column, the four contacts at x0 on the four
+  lanes around it (pushers +-y, stickies +-z, each sticky pulls the cell beside the pushed contact), RBs at x0-1
+  (both pushers) and x0+3 (both stickies) on the centre column: 9 cells, checker-clean alone for all three classes,
+  own rider 1.  crosskit.py lists the pads: E pushes the pushers from behind (lane cell x0-4), C sits beside the
+  pushers at x0-2 and beyond the sticky lanes at x0+1 / x0+2.
+- ~09:12 6-ring of cross plates (r6.py: X_n class n mod 3, rot180 + 3 slots maps X_n -> X_{n+3}, materials S/H
+  alternate so the symmetry swaps them; R6PADS = pad-only candidates, 1.5 s): unconnected optimum 7-8 pads per
+  body; with minload 17 cells and 5 riders (4 + the cross's own rider) = **22 before any join**.  Dead: the cross
+  keeps pusher and sticky 4 layers apart, so every piston needs its own pad (8 per body).
+- Trade-off found (both ring3s variants): one pad per pusher + sticky pair needs them at the same x in diagonal
+  lanes, i.e. the pulled cell 4 behind the contact, which costs a >= 5-cell bridge per run; a compact core keeps
+  them 4 apart and doubles the pads.  Either way ~ +4 cells.  The way out would be bridges / contacts that double as
+  the neighbours' pads (braid), not a better router.
+- ~09:14-09:24 split plate + rings (ring3s/split.py, pair.py, links.py, ring6.py, ring6b.py, octa.py, cover.py,
+  ring6route.py).  Split plate: P pusher / sticky lanes diagonal around one column N (and Q the other two lanes),
+  pulled cells 4 behind the contacts, one RB at (x0-1, N) fires all four pistons, hubs on N at x0 and x0-4, bridge
+  in column 2u from x0 to x0-4 + the lane cell behind the pusher: **13 cells, clean alone, own rider 1 in two
+  moves**.  Kit: E pads at the corner columns (1,1) / (-1,-1) at x0-3 (one cell carries a whole pusher + sticky
+  pair), C pads at (1,-1) / (-1,1) at x0-2.  pair.py: a neighbour's core (its pulled cell / bridge) can be such a
+  pad for free (C at (dx, dy, dz) = (-2..1, -3, +-1) covers 6 of V's 14 needs).
+  links.py tabulates every clean placement of a ring successor (class v+1, any quarter turn) with the needs each
+  side covers for free and the remaining pad options.  6-ring (2-fold, X_n -> X_{n+3}): 21k closing chains;
+  the clean ones cover ~19 of 42 needs from cores, every need is coverable by one tied pad (cover.py), unconnected
+  routing gives 15-16 cells and **max load 21** (chains 0 / 5 / 21 of ring6_clean_200.json), but the pads sit 2-7
+  cells from their bodies: connected routing INFEASIBLE with margin 1, and the size estimate (ring6b.py, pad =
+  Manhattan distance to the carrier) is >= 23 cells for every chain.  Octahedral variant (carriers also X_{n+-2},
+  octa.py): table coverage 27 / 42 but every such packing collides; the clean ones are plain rings again.
+  Verdict: no strict mmwmmw loop below PL22 from split or cross plates; the pads, not the cores, are the cost.
+- ~09:30-09:50 **front power for the PL22 record** (ptower/; idea: the record is a self-driving mmwmmw loop, so let
+  the front supply only power).  Record power map (pt3.py): each body's RB powers the two stickies that pull the next
+  body (A's RB -> S11 f0 + S8 f3, B's -> S40 f2 + S60 f5, C's -> S26 f1 + S51 f4); each observer powers two pushers
+  (deep inside, x 1-6: no one-cell source on any other body can replace them).  Loads: A / B 15 glue + RB + obs + 5
+  riders = 22, C 21, so dropping the RBs of A and B would give PL21 if the front can power four stickies.
+  - One-cell power towers (pt1/pt2/pt3, slot model): every sticky can be powered from a tower; with the twin engine
+    started at record phase k = 2 (record slot = engine slot + 2) E's rear hosts (window {0,1}) take S8 (observer) +
+    S40 (RB) and O's rear hosts (window {3,4}) take S11 (observer) + S60 (RB) - exactly A's and B's roles.  No phase
+    serves all three bodies, and no record body can take another body's RB role (mv1.py: 0 clean cells).
+  - Placement on the real twin (pe.py E side, pa.py O side, pgeo.py joint stubs, engine occupancy from snaps.csv):
+    placements exist (record behind / beside the rear hosts, power cells on host stubs), but the cheapest joint
+    routing adds 7 cells to a rear host (anchor cell + 4-5-cell stub + second power cell): host 15 + 7 = 22 = no gain.
+  - Power plate D instead (one body, record-frame word mwmmwm, all four roles; dcap2.py): 15 cells for the cap alone
+    (4 power + 11 glue around the record's moving front) + clamp parts -> > 21.  Dead.
+  - Re-routing record bodies with the others fixed (rip.py, spacetime_route with caps): A, B <= 16 and C <= 15
+    INFEASIBLE (margin 1-2, < 3 s each); A + B together <= 16 and all three <= 16 also INFEASIBLE.  The record's glue
+    is minimal for its pistons, so PL21 needs a different piston layout, not trimming.
+  - Relaxed stub rules (stubs may touch engine / record glue of the other material, pgeo.py RELAX / RELAXENG):
+    still >= 7 cells per host side (the two spots of a side are ~4 apart and on the record's moving front).
+- ~09:55 idea #4 of mmwpull/FINDINGS ("template without the back cell C'": X carries V's pushers instead) on the
+  record's own placement (ptower/cp4.py): C' cells A (2,5,4), B (0,3,7), C (2,1,3); with C' forbidden the
+  cheapest fix re-adds 3-5 cells on V itself (B +5, C +4, A +4), never a carry by X.  Needs a new placement search
+  (mmwpull/gen.py at ~17 builds/s, loads ~30 before trim/ILP) - not done (blind search).
+- ~10:00 6-ring of pull-twice bodies (ring6p/build6.py: template + observer + RBs on X, R = rot180 images): the
+  record's own 3-ring rebuilt at template level is checker-clean (only carrier gaps), but routing it from the
+  template needs boxes of margin >= 3 (a carrier cell 4 layers behind the template) and spacetime_route does not
+  finish in 5 s (flow or lazy).  The record's routing came from the greedy builder + ILP, not available under 5 s.
