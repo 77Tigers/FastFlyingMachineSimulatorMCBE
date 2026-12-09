@@ -75,6 +75,8 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] W3 (n4_18, load 22): superseded by the tight 12-ring (closed three-class cycle without towers, load 20) - 12-09 15:15
 - [x] PL20 as a 2-fold 6-ring (tight 6-rings, rot180), 80/80, banked pl20/push_pull_mmwmmw_tight6 (108 blocks)
 - [x] E pads / cheaper K ext link: E costs more than it saves (lane cell behind pusher ~4 cells, K-column E cell drags
-      the successor's RB); 13 = 10 elements + K@0 + 2 joins - 12-09 18:10
+      the successor's RB); 13 = 10 elements + K@0 + 2 joins - 12-09 18:05
+- [x] carry-segment theory (tools/segs_of.py, ptp/segcover.py): covers with 4-5 riders exist but need predecessor
+      carriers; column argument shows the template's best is 13 + 6; push-push gives 5/5/5/5 at >= 15 cells - 12-09 18:24
 - [ ] 19:15 update: report PL19, ask whether ring-driven front towers (no own engine) may carry ring riders
 - [ ] 23:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report
