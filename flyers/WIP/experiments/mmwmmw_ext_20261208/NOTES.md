@@ -733,3 +733,10 @@ contact+3, fires with the pusher, pulls one slot later).
 - ~18:34 With one bridge cell (in K's second free column N, next to K@2 and to S_Y) the hybrid body is contacts 2, RBs 2,
   K ext, K@0, K@2, two pusher-side pads in S_pred, two R pads in S_Y, the bridge, K@1 and the pad-column join:
   14 cells + 5 riders = 19.  That ties PL19 and does not beat it.
+- ~18:36 Lower-bound summary for push-then-pull rings with owner + successor-type carriers only.  Every O/S cover is
+  {O,S1,S2} (5 carries), so the class-average riders are 4/6/4/6 and some body has >= 6 riders in a 6-slot.  PL18 then
+  needs a 12-cell body.  But K ext, K@0 and K@2 are forced, and so are the contacts, 2 RBs and 4 pads (S1/S2 x pusher and
+  sticky side; another class-c body cannot reach the predecessor's S).  The RB at K@-1 cuts K ext off, and K@1 is a gap,
+  so 2 joins are forced too: 13.  Below 19 you need predecessor-type carriers, and those cost >= 1 bridge (hybrid
+  14 + 5) or collide with the RB.  PL19 is the floor of this family.  It is not a floor for other mechanisms: push-push
+  and pull-then-push need a third-party RB, and helper bodies are the open question for the user.
