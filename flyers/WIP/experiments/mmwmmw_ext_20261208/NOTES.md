@@ -841,6 +841,6 @@ contact+3, fires with the pusher, pulls one slot later).
   - Checker clean on the first try; 80/80 both orders.
   The same trick in the PL19 ring saves nothing.  K@-1 glue makes the body 12 own cells, but the observer must sit
   on a neighbour (the owner does not move just before its pushers fire).  So every body hosts one observer: 13 again.
-- ~19:58 Correction: R2 (predecessor carry at u5) is invalid.  The contact persists into u0, and the predecessor moves
+- ~20:06 Correction: R2 (predecessor carry at u5) is invalid.  The contact persists into u0, and the predecessor moves
   at the fire slot (power.py offsets: piston - pred = 0 at f-1 and at f), so it can drag the unfired piston.  The only
   4-carry cover left is {S2,R1}, which has no home.  The floor is unchanged; FLOOR.md section 3 is updated.

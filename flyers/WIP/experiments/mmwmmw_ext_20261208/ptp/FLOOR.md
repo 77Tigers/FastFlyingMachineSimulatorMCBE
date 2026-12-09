@@ -70,7 +70,7 @@ All of them need a body of class o-1 to put cells in the owner's S column.
   contacts pair up, which again contradicts mod 3.
 - **With bridges.** Hybrid: 14 cells + 5. {O,S1,R2}: 15 + 4 (K ext loses its cheap join). Both give 19.
 - **R in K is ruled out.** It collides with the RB or drags it.
-- **R2 is never valid (found 12-09 ~19:58).** Its contact from u5 lasts into u0, and the predecessor moves at the fire
+- **R2 is never valid (found 12-09 ~20:06).** Its contact from u5 lasts into u0, and the predecessor moves at the fire
   slot (offsets piston - carrier 0, 0 at slot starts f-1, f; `plates/power.py` offsets).  So it can drag the unfired
   piston, which is the checker's fire-slot rule.  That leaves O{3,4}, S1{2}, S2{4,5}, R1{2,3}.  u5 needs S2, so the
   only 4-carry cover is {S2,R1}, which has no home (R1 collides with S2 in S, and with K@1/K@2 on the sticky side
