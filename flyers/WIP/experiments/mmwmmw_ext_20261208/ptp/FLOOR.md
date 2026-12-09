@@ -51,42 +51,41 @@ Positions relative to the owner, at the starts of u0..u5, on the pusher side (th
   offset a that costs 2 more cells: K@1 plus one pad-column cell, or two pad-column cells.
 - Total: 13 cells. The router's unconnected optimum is 10 cells / load 16, and connected it is 13.
 
-## 3. Predecessor carriers always cost a bridge
-Covers with fewer riders exist:
+## 3. Predecessor carriers do not help
+The five segments are not all usable.  R2 is never valid (found 12-09 ~20:06):
+- its contact lasts from u5 into u0, while the predecessor moves at the fire slot;
+- so the predecessor can drag the piston before it fires (the checker's fire-slot rule);
+- `tools/carry_table.py` marks such segments `!`.
 
-| cover | riders per move |
+That leaves O{3,4}, S1{2}, S2{4,5} and R1{2,3}.  Only S2 covers u5, so every cover contains S2.
+
+| cover (pushers / stickies) | riders per move |
 | --- | --- |
-| {O,S1,R2} or {S2,R1} | 4/4/4/4 |
-| pushers {O,S1,S2} + stickies {O,R1,R2} (hybrid; invalid, uses R2) | 5/5/5/5 |
+| {O,S1,S2} / {O,S1,S2} (the PL19 rings) | 4/6/4/6 |
+| {R1,S2} / {R1,S2} | 4/4/4/4 |
+| {R1,S2} / {O,S1,S2}, or the reverse | 4/5/4/5 |
+| {R1,S2} / {O,R1,S2} | 5/5/5/5 |
 
-All of them need a body of class o-1 to put cells in the owner's S column.
+Every cover below 4/6/4/6 needs R1: a predecessor-class cell at -2/-3 (pusher side) or +2/+1 (sticky side) next to
+the owner's lanes.
+- **R1 in the S column** sits on the S2 pad: same cells at u0, u1, u3 and u4.
+- **R1 in K, pusher side:** it is next to the pushers' RB at K@-1 while its own body moves, so it drags the RB.
+  Moving the pushers' power does not work:
+  - a predecessor observer in K@-1 touches the owner's K@0 at the start of slots where only the owner moves, and
+    the owner's glue drags it;
+  - an owner RB in S@-1 meets the S2 pad;
+  - joining the contacts without K@0 costs 3 cells.
+- **R1 in K, sticky side:** it sits on K@1/K@2 and next to the stickies' RB.  A hard-powered glue cell cannot replace
+  that RB, because it touches the firing sticky while its body moves.  So each sticky needs its own observer
+  (2-3 cells each).
+- **R1 in a lane's outer column** serves one lane only: 4 cells instead of 1-2, plus a bridge to the successor's
+  lanes.
+- **Ring links.** Each ring link carries one way only (K_B ~ S_A and K_A ~ S_B do not fit), so every R carrier is a
+  link between bodies that are not ring neighbours.  Bridge-free versions are impossible: every K touching two S
+  columns forces a square cluster whose classes contradict mod 3 (`../hyb/hring.py`, none at N = 6, 9; the proof is
+  in ../NOTES.md ~18:33).
 
-- **Ring links.** Each ring link carries one way only (K_B ~ S_A and K_A ~ S_B do not fit). Every body needs a
-  foreign carrier, so all links point the same way: 4/6/4/6 or 6/4/6/4. Extra carriers must come from links between
-  bodies that are not ring neighbours.
-- **Attach via K.** Every K touching S_pred and S_Y (Y of class +1) forces a 4-block square cluster, and its
-  classes contradict mod 3 (`../hyb/hring.py`; no layouts at N = 6, 9).
-- **Attach via the carrier's own pads.** This needs S-S contacts. An S has one free side besides K_succ, so the
-  contacts pair up, which again contradicts mod 3.
-- **With bridges.** Hybrid: 14 cells + 5. {O,S1,R2}: 15 + 4 (K ext loses its cheap join). Both give 19.
-- **R in K is ruled out.** It collides with the RB or drags it.
-- **R2 is never valid (found 12-09 ~20:06).** Its contact from u5 lasts into u0, and the predecessor moves at the fire
-  slot (offsets piston - carrier 0, 0 at slot starts f-1, f; `plates/power.py` offsets).  So it can drag the unfired
-  piston, which is the checker's fire-slot rule.  That leaves O{3,4}, S1{2}, S2{4,5}, R1{2,3}.  u5 needs S2, so the
-  only 4-carry cover is {S2,R1}, which has no home (R1 collides with S2 in S, and with K@1/K@2 on the sticky side
-  in K).  The {O,S1,R2} counts above are moot; the floor is unchanged.
-- **Valid covers with fewer riders (`tools/carry_table.py`, 20:11).** Without R2 and with all four pistons on the
-  same cover, every cover still gives 4/6/4/6.  The exception is {R1,S2}, which has no home.
-  Mixing covers between pushers and stickies:
-  - pushers {R1,S2} + stickies {O,S1,S2}: 4/5/4/5;
-  - pushers {R1,S2} + stickies {O,R1,S2}: 5/5/5/5.
-  Both put the predecessor's R1 cell in K at -2/-3, next to the pushers' RB at K@-1, which drags it.  So the pushers
-  need power from elsewhere:
-  - A predecessor observer in K@-1 is next to the owner's K@0 at the start of slots where only the owner moves, so
-    the owner's glue drags it.
-  - The owner's RB in S@-1 collides with the S2 pad.
-  - Joining the contacts without K@0 costs 3 cells.
-  No layout under 19 was found.
+No layout below 13 + 6 was found.  (The earlier "{O,S1,R2} 15 + 4" and "hybrid 14 + 5" counts used R2.)
 
 ## 4. Other ideas checked
 - **Third-party pusher power** (so that K@-1 becomes glue and the body drops to 12 cells). A neighbour's RB in S
@@ -111,8 +110,8 @@ All of them need a body of class o-1 to put cells in the owner's S column.
   if the successor moves first they leave with it, and the pull moves 13 + 4 = 17.  To decide that race, delay the
   pull by one tick: keep the sticky powered at tick 2s by a successor RB that moves at 2s, so it retracts at 2s+1.
   It fails on the S2 riders.  They ride this pull at u5 and fire in the next slot (tick 2s+2).  Moved at 2s+1, they
-  are still moving in tick 2s+2's power stage, so they get no power.  Every pull slot carries u5 riders (only S2 / R2
-  cover u5), so the delay spreads to the whole ring.  The banked flyers with odd-tick actions are the mv4 family
+  are still moving in tick 2s+2's power stage, so they get no power.  Every pull slot carries u5 riders (only S2
+  covers u5), so the delay spreads to the whole ring.  The banked flyers with odd-tick actions are the mv4 family
   (PL43-49).
 - **Mixed runs per body.** The best is 6 riders.
 - **Shared RBs.** Only a same-class body 4 blocks behind can share one. Those chains cannot close, so not every
@@ -130,7 +129,7 @@ classes, so some class has a ratio >= 1 and averages >= 6 riders.
 
 A body with 6 riders in that slot needs its own 2 riders plus 4 pads, which means 13 cells (section 2). So
 adding mmwmmw bodies anywhere (front, side, extra rings) cannot reach PL18 with this template. Only bodies of other
-words, which have other carry segments, or predecessor-type carriers can change the count.
+words, which have other carry segments, or R1 carriers (section 3) can change the count.
 
 ## 6. What is still open
 - Any design outside this family:
