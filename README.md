@@ -216,11 +216,13 @@ prints, per piston and per move slot u = t - f (u = 2..5; f and f+1 are its froz
 carry it: `O` owner, `S` successor, `R` predecessor, `+k` others; then the riders per body per move slot.  In a
 push-then-pull mmwmmw ring the contact offsets allow only the segments O{3,4}, S{2}, S{4,5}, R{2,3}, R{5}.  R{5} is
 invalid, because its contact lasts into the fire slot while the predecessor moves (see `carry_table.py`).
-[`tools/carry_table.py`](tools/carry_table.py) `NAME=WORD ... [--fire F,..] [--victim NAME] [--sticky]` (presets `M0`-`M2`,
+[`tools/carry_table.py`](tools/carry_table.py) `NAME=WORD ... [--fire F,..] [--victim NAME] [--sticky] [--pos OWNER]` (presets `M0`-`M2`,
 `T0`-`T5`) prints, for a piston fired at F, the carry segments that every carrier word offers.  A segment is a run of
 move slots with one constant contact offset; it is marked `!` when the contact is still there at the start of F and
 the carrier moves at F, so it could drag the unfired piston.  The pusher's own victim is exempt.  The tool then lists
-the exact covers of the piston's four move slots that use valid segments only.
+the exact covers of the piston's four move slots that use valid segments only.  `--pos OWNER` adds, per segment, the
+carrier cell's x offset to OWNER at the starts of u0..u5 (piston at -1, or +3 with `--sticky`), the table used in
+the mmwmmw floor note.
 [`tools/spacetime_contract.py`](tools/spacetime_contract.py) `export(design, out, inputs={body: cap},
 outputs=[...])` writes a Design as an extension contract (inputs prescribed by `drive.txt`, outputs natural) and runs
 `tools/extension_contract.py` on both orders (`samples=True` for the 80-sample gate).

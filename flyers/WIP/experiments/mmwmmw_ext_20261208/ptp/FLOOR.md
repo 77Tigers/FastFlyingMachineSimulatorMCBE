@@ -45,6 +45,7 @@ Positions relative to the owner, at the starts of u0..u5, on the pusher side (th
 Every successor-class cell moves s, s-1, s-1, s, s-1, s-1 and every predecessor-class cell p, p, p-1, p, p, p-1
 (owner rests at u2, u5; successor at u0, u3; predecessor at u1, u4).  The S2 row was corrected on 12-09 20:21; it
 read -2, -2, -1, ..., which does not touch the pusher at u5.  The argument below did not use the wrong row.
+Reproduce the table with `python tools/carry_table.py M0 M1 M2 --fire 1 --pos M0` (add `--sticky` for the +4 side).
 
 - The pusher RB sits at K@-1. S2, R1 and R2 would sit on it or beside it while their own body moves. So K hosts
   only O and S1, and S2 must be in S.
