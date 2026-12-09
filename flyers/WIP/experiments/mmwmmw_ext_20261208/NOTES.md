@@ -879,3 +879,5 @@ contact+3, fires with the pusher, pulls one slot later).
   neighbour in the K column cannot replace the owner's K@-1 RB.  Moved blocks are "moving" only in the next tick's
   power stage (SIMULATION.md), so a carried pusher takes power at every slot start.  Predecessor RB: meets it at u0 and
   u5.  Successor RB: u1, u4, u5.
+- **20:25 USER RULING: front bodies of other words MAY carry the ring's pistons ("100% yes, this is what I WANT you to
+  do").**  This is now the main direction.  Engine-towed plates still do not count.

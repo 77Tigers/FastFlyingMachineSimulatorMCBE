@@ -5,9 +5,9 @@
 > `flyers/bank/pl19/push_pull_mmwmmw_tight6.flyer` / `_tight12.flyer`.  Read
 > `flyers/WIP/experiments/mmwmmw_ext_20261208/ptp/FLOOR.md` first.  It explains why push-then-pull rings of mmwmmw
 > bodies stop at 13 cells + 6 riders.  Then read the last entries of `flyers/WIP/experiments/mmwmmw_ext_20261208/NOTES.md`.
-> Ask me whether front bodies of other words (driven by the ring, no engine of their own) may carry ring pistons.
-> If yes, start from extension `n4_25` (an mmwmmw plate carried by wmwmmm-class helpers, every load <= 10).
-> If no, the open directions are in FLOOR.md section 6.
+> **The user ruled (12-09 20:25): YES, front bodies of other words may carry ring pistons, and this is the direction
+> they WANT.**  Start from extension `n4_25` (an mmwmmw plate carried by wmwmmm-class helpers, every load <= 10)
+> and the "Helper carriers" section of FLOOR.md.
 > Rules: every search <= 5 s and sequential, no subagents, hand design first, run `date` before writing times.
 
 ## State
@@ -26,8 +26,8 @@
   - n4_24 / n4_25: an mmwmmw plate with no mmmmww body; n4_25 has every load <= 10.
 - **Not counted (user ruling 12-09):** `bank/pl18/twin_screw_mmwmmw_tailplate.flyer`, a plate towed by mmmmww engines.
 
-## Waiting on the user
-May ring-driven front bodies of other words carry ring pistons?  If yes, helpers can take the successor carries and
-the ring bodies shrink (n4_25 shows the mechanism).  The PL is then set by the helpers' own pistons and power.
-For a closed 3-body version that estimate is >= 20 (`../mmwmmw_ext_20261208/closedH/`), so a ring plus helpers
-needs a better helper design than that.
+## User ruling (12-09 20:25)
+"May front bodies of other words carry the ring's pistons?"  **"YES!!! 100% yes!! in fact, this is what I WANT you to
+do."**  So helpers of other words (mwmmmw, mmwmwm, ...) that carry ring pistons are the main direction.  Plates
+towed by complete mmmmww engines still do not count.  Earlier estimate to beat: a closed 3-body helper version
+was >= 20 (`../mmwmmw_ext_20261208/closedH/`), so helpers need a cheaper design than that.

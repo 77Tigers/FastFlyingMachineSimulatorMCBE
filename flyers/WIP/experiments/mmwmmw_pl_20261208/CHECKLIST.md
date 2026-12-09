@@ -92,5 +92,7 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] tools/carry_table.py: carry segments + fire-slot validity for any carrier word (shared tool, README)
 - [x] closed Unit H2: skeleton clean (closedH/closedH.py) but helper power + contacts cost >= 16 cells + 4 riders >= 20; dropped (20:09)
 - [x] HANDOFF.md with a next-session prompt (20:15)
-- [ ] after the user's answer: helper / front bodies carrying ring riders (only if allowed); otherwise keep the PL19 floor write-up
+- [x] USER RULING 20:25: front bodies of other words MAY carry ring pistons ("100% yes, this is what I WANT") - main direction now
+- [ ] helper-carried ring: which ring pistons do other-word bodies carry, cell count per ring body, helper loads (start n4_24/n4_25)
+- [ ] build a ring body with helper carriers as an extension, then a closed flyer
 - [ ] 23:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report

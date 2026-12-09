@@ -144,6 +144,6 @@ words, which have other carry segments, or R1 carriers (section 3) can change th
 ## 6. What is still open
 - Any design outside this family:
   - other powering (carriers of other words; rods and observers are counted in section 4), or
-  - front bodies of other words, driven by the ring, that carry ring pistons (waiting for the user's ruling; engine-towed plates
+  - front bodies of other words that carry ring pistons: **ALLOWED and WANTED by the user (12-09 20:25)**; engine-towed plates
     do not count).
 - The cell count assumes the push-then-pull lane (pusher at x0-1, sticky at x0+3, contact at x0) and RB power.
