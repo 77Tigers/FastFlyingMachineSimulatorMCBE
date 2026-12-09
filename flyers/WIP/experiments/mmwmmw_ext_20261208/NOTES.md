@@ -824,3 +824,12 @@ contact+3, fires with the pusher, pulls one slot later).
   every move, helpers 6-8.
   Helpers cannot also power the pushers: H1's offset to Ap is the same at u5, u0 and u1, so an H1 RB would fire Ap
   a slot early.
+- ~19:52 Can Unit H close without any mmmmww body?  plates/closure.py (slot-level drive / host / power test, < 1 s)
+  finds exactly two feasible 3-body sets containing M0: the ring {M0, M1, M2} and **{M0, W15, W24} = Unit H's
+  bodies** (plate wmmwmm + helpers mwmmmw / mmwmwm).  At 4 bodies there are 48 sets, e.g. {M0, M1, W15, W24}.
+  For {M0, W15, W24} the helpers' run (moves 2-3-4 for W15) is push / pull / pull.  The second pull cannot share the
+  first pair's lane (the second sticky's arm lands on the first sticky), so each helper needs two lanes (pair at 2 +
+  sticky at 3) plus a push at 0, i.e. 4 pistons, 2 contacts, 2-3 RBs.
+  Rider count with the best covers (helper pistons on the plate where possible): plate 5 per move, helpers 5-6.
+  Estimated loads: plate 11 + 5 = 16, helpers ~6 rod + ~8 core cells + 6 riders = 20.  So it would not beat 19,
+  and it has only one mmwmmw body (not a ring).  Not built; recorded as the minimal mmmmww-free 3.333 candidate.

@@ -86,5 +86,6 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] extension n4_22 Unit A4: 4-cell plate, endogenous load 4 (n4_15: 8), 80/80 both orders - 12-09 19:22
 - [x] try the power-body trick on n4_17 / n4_19 / n4_21 plates: n4_21 already has it, n4_19 gains nothing (path), n4_17 max set by Q/towers (NOTES 19:26)
 - [x] n4_23: PL19 ring body as an extension fixture, 80/80 both orders (19:34)
+- [x] n4_24 (Unit H): mmwmmw plate driven by wmwmmm-class helpers, no mmmmww body, 80/80 (19:43)
 - [ ] after the user's answer: helper / front bodies carrying ring riders (only if allowed); otherwise keep the PL19 floor write-up
 - [ ] 23:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report
