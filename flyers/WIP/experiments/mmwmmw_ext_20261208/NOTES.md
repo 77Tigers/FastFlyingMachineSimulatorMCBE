@@ -676,3 +676,14 @@ contact+3, fires with the pusher, pulls one slot later).
   4 of 12 (rot180-symmetric) 960 rings, 4 (not symmetric) 768, 6 (not) 1016, 8 (not) 256; never both lanes of a body,
   never all 12, no rot90-symmetric ring.  So the E route gives at most 8 bodies a 5-rider slot and the other 4 keep
   6 riders: no ring-wide PL18 from E adjacency in tight rings.
+- ~18:20 Carry segments (tools/segs_of.py).  A piston (fire f) is frozen at f, f+1 and moves at u = 2..5.  Its carrier
+  keeps a constant offset to it only while both move or both rest, so the possible contact segments are: owner
+  O{3,4} (any owner contact at u3 persists to u4), successor S1{2} and S2{4,5}, predecessor R1{2,3} and R2{5}.  The PL19
+  rings use O+S1+S2 for all 24 pistons (S1 = pads at a-1 / a+3, S2 = pads at a / a+4, O = K ext / K@2), so u4 is
+  carried twice and the riders are 4/6/4/6.  Exact covers exist: {O,S1,R2} or {S2,R1} for every piston gives 4/4/4/4
+  (PL = cells + 4), and switching only the stickies (or only the pushers) to {O,S1,R2} gives 4/5/4/5.  Every one of
+  them needs predecessor carries (R): a body cell touching its successor's pistons.  In all 216 distinct tight
+  6-rings, 4 of 6 bodies have one lane next to one successor lane and none has more, while an R carrier
+  must reach both successor lanes (one S column pad serves both runs, so dropping S2 for one run drops it for both).
+  So in tight rings R costs >= 2 bridge cells per body, which is more than the rider it saves.  This is why the
+  template stops at 13 + 6.

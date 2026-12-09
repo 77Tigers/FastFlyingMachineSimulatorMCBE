@@ -211,6 +211,10 @@ and power source can move every body in every move slot (race rule, carrier rule
 `--assign` the smallest possible maximum number of pistons riding a body in one move (CP-SAT, under a second).
 Every piston rides in all but two slots, so a word set where each move has its own piston averages 4 riders per move
 in a 6-slot cycle: a body's load is at least its cells plus that floor.
+[`tools/segs_of.py`](tools/segs_of.py) `PKL` reads a routed ring Design pickle (bodies `X0..Xn`, ring order by index) and
+prints, per piston and per move slot u = t - f (u = 2..5; f and f+1 are its frozen fire / pull slots), which bodies
+carry it: `O` owner, `S` successor, `R` predecessor, `+k` others; then the riders per body per move slot.  In a
+push-then-pull mmwmmw ring the contact offsets allow only the segments O{3,4}, S{2}, S{4,5}, R{2,3}, R{5}.
 [`tools/spacetime_contract.py`](tools/spacetime_contract.py) `export(design, out, inputs={body: cap},
 outputs=[...])` writes a Design as an extension contract (inputs prescribed by `drive.txt`, outputs natural) and runs
 `tools/extension_contract.py` on both orders (`samples=True` for the 80-sample gate).
