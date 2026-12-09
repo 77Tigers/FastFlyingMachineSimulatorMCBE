@@ -78,6 +78,8 @@ All of them need a body of class o-1 to put cells in the owner's S column.
   both slot starts. Owner power therefore fires it a slot early, and a successor RB swings onto the contact and is
   dragged.
 - **Pull-pull.** The first sticky extends in a rest slot: same problem.
+- **RB as the contact.** An RB at P@0, with glue at P@1, powers the pusher at u0 only, but the sticky moves to +4
+  and the body becomes 15 cells.
 - **Mixed runs per body.** The best is 6 riders.
 - **Shared RBs.** Only a same-class body 4 blocks behind can share one. Those chains cannot close, so not every
   body saves a cell.
