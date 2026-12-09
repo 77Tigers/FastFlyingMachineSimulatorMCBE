@@ -606,7 +606,7 @@ contact+3, fires with the pusher, pulls one slot later).
   a+4 with their joins (4 for every a: one of the two never sits beside core glue) + E pads on the successor's S
   (2 pads, 4 apart in x: at most one can touch the core column, the other needs a 3-cell run along x) -> >= 17 cells;
   riders 4 + 1 (own sticky beside core G at x0+2; dropping that G costs 3 cells) = 5 -> >= 22.  Self-carry (K ext)
-  is cheaper: the tight ring's 14 + 6 = 20 is the floor of this template family.  Moving one of the 6 riders
+  is cheaper: the tight ring's 14 + 6 = 20 is the floor of this template family WITH A FIXED 5-CELL CORE (superseded ~15:31: free core glue gives 13 + 6 = 19).  Moving one of the 6 riders
   elsewhere: own sticky at f+3 -> pred's 6-rider slot; pred's optional run -> successor (its 4-slot becomes 6 and its
   next slot 8); pred-pred -> one lane at turn links only.  XS 0,1,0 variant (13/14/13): sim 200 blocks in 600 ticks from all
   6 slots at PL20 with 216 blocks (banked one has 220); not re-banked.

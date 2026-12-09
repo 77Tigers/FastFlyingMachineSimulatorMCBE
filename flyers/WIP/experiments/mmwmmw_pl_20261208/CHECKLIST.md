@@ -40,7 +40,10 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
       pl22/pull_twice_mmwmmw_ring6 + _ring12 - 12-09 10:15
 - [x] PL20: tight push-then-pull 12-ring with touching lanes, 13/14/14, 80/80, banked pl20/push_pull_mmwmmw_tight12 - 12-09 14:48
 - [x] PL19: tight ring XS sweep (best 13/14/13), MAXLOAD 19 rips (full / free core), scratch routing, relief by
-      pred-pred / towers, RB on S, E+C lattice: all fail; 14 cells + 6 riders is the template floor - 12-09 15:15
+      pred-pred / towers, RB on S, E+C lattice: all fail with a FIXED core column (14 + 6) - 12-09 15:15
+- [x] **PL19**: free core glue (CORE=rb) + MAXLOAD 19 rips -> every body 13 + 6; 6-ring and 12-ring 80/80, banked
+      pl19/push_pull_mmwmmw_tight6 + tight12 - 12-09 15:31
+- [ ] PL18: 12 cells or 5 riders (other tight 6-rings / XS, free-core caps, hand trims)
 - [x] push-then-pull closed mmwmmw ring (rider floor 4): rot90 12-ring of chain lane pairs, routed by flow + coordinate
       descent (ptp/), sim 80/80 at PL22, banked pl22/push_pull_mmwmmw_ring12 - 12-09 10:55
 - [x] push-then-pull ring at PL21: corners 16 + 6 riders; contact offsets (XS), no self-carry (NOSELF), 200 layouts

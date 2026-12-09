@@ -43,12 +43,18 @@ python ../../../../../scripts/bank_add.py out_fly/p90r_0_0_1_0_L20_s0.flyer --na
 | `r12.py IDX R CAP XS` | first routing of a ring geometry (env MAXLOAD, FIRST, OWNR, NEAR, XR) |
 | `sweep_t.sh IDX...` | contact-offset (XS) sweep on tight layouts |
 
-## Why 20 is the floor of this template
-- Every body takes 6 riders in two of its slots:
-  - its own run in f+4 (K ext and core G at x0+2),
-  - the predecessor's forced f+5 run,
-  - the predecessor's optional f+2 run.
-- The contact offsets a of the three links in a class cycle sum to -5, so one body in three needs 14 cells
-  (a = -1 gives 13).
-- Taking a rider off a body puts it on a slot of another body that already has 6 riders. The ideal 4-rider plan
-  needs pads on the successor's lanes, and those cost more than they save (`../ec/lat.py`, NOTES ~15:11-15:17).
+## PL19 (current record)
+- Banked: `flyers/bank/pl19/push_pull_mmwmmw_tight6.flyer` (6-ring, 106 blocks) and `push_pull_mmwmmw_tight12.flyer`.
+  Both pass 80/80 at PL19 and fail at PL18.
+- Method: route as above, then run free-core rips with a load cap. Only contacts, pistons and RBs stay fixed:
+  ```bash
+  cp p90six_2_0_0_0.pkl s19.pkl   # from: RINGJ=tightR_6.json SFX=six bash pipe90x.sh 2 0,0,0
+  CORE=rb OWNR=3 NEAR=2 XR=2 RINGJ=tightR_6.json XS=0,0,0 MAXLOAD=19 FIRST=1 python rip12m.py s19.pkl 2 0,1,2 30
+  ```
+  The rip sits at about 4.7 s, so it saves on about one run in two. Repeat it.
+- 12-ring: on `p90t_0_0_0_0.pkl`, rip type 2 and then type 1 with the same environment (`CHAIN=chainF4L3r.json T90=1`).
+- Why it works: the core G at x0+1 is redundant when the body's pads in the predecessor's S column run beside
+  x0..x0+2. Every body is then 13 cells + 6 riders.
+- The 6-rider slots are explained in ../NOTES.md (~15:06-15:21). That rider analysis still holds. The old claim
+  "20 is the floor" was wrong, because it assumed a fixed 5-cell core.
+- PL18 needs 12 cells or 5 riders. Load-cap-18 rips of the 6-ring are infeasible.
