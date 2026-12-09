@@ -889,7 +889,7 @@ contact+3, fires with the pusher, pulls one slot later).
   ring loads 11 + <= 4 = 15; extension contract 80/80 both orders at 15, fails at 14.  Helpers prescribed (sim loads
   <= 6).  Next: drive the helpers.  tools/slot_closure.py: the six wmwmmm-class words close alone (rider floor 4),
   and with M0-M2 added the floor stays 4.
-- ~21:15 Driving the n4_26 helpers (closed flyer), first attempts.  Tools in hring/:
+- ~21:13 Driving the n4_26 helpers (closed flyer), first attempts.  Tools in hring/:
   - drive.py: backtracking search that gives one body a piston per move (push fired t, or a sticky fired t-1 on a
     new side cell 1-2 out), then carriers (1-2 glue cells on any body) and power (RB or observer, with an optional
     link cell).  Options: --budget, --xmax (victim cells behind x), --cap (max load).

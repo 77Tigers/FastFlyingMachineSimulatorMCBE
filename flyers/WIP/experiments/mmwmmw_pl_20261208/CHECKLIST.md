@@ -94,6 +94,7 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] HANDOFF.md with a next-session prompt (20:15)
 - [x] USER RULING 20:25: front bodies of other words MAY carry ring pistons ("100% yes, this is what I WANT") - main direction now
 - [x] helper-carried ring: n4_26, PL19 ring with 11 wmwmmm-class helper carriers, ring bodies 11 cells, load 15, 80/80 both orders (21:00)
-- [ ] drive the helpers inside a closed flyer (helper ring of wmwmmm-class words; slot floor 4)
+- [x] drive the helpers: first attempts (hring/drive.py): one helper drives itself but ring max 20; plan in NOTES 21:13 (local helper groups)
+- [ ] helper groups: pick closure-feasible local groups of helper words near each ring body and estimate cells/loads
 - [ ] build a ring body with helper carriers as an extension, then a closed flyer
 - [ ] 23:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report
