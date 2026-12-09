@@ -762,7 +762,7 @@ contact+3, fires with the pusher, pulls one slot later).
 - ~18:40 Every body on {O,S1,R2} (4/4/4/4) with one bridge: K ext, 2 RBs, K@0, K@1, K@2, contacts 2, S1 pads 2,
   R2 pads 2 and the bridge.  Without the S2 pad, K ext's join around the RB costs 2 (S_pred@-1 and @0).  That is
   15 cells + 4 = 19 again.  Every variant found so far (tight 13+6, hybrid 14+5, {O,S1,R2} 15+4) lands on 19.
-- ~19:20 ptp/FLOOR.md collects the PL19 floor argument.  Helper bodies (for the user's ruling), from the average bound:
+- ~19:16 ptp/FLOOR.md collects the PL19 floor argument.  Helper bodies (for the user's ruling), from the average bound:
   every body needs about one piston per move (a push-then-pull pair gives 2 moves), and every piston needs >= 4
   carries (5 with owner + successor covers).  So riders per move average >= 5 whatever helpers are added.  Helpers
   cannot lower the average.  They can only absorb the 4/6 imbalance: PL18 with 13-cell ring bodies needs every ring
