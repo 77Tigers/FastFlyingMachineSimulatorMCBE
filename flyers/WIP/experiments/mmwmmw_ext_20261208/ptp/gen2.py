@@ -68,6 +68,11 @@ def cands_near(d, b, box, geom, rad):
     base = d.check(); basekeys = {_key(e) for e in base}
     need = {(e[2], e[1]) for e in base if e[0] == 'no_carrier'}
     body = d.bodies[b]; out = {}
+    ereg = set()
+    if os.environ.get('EREG'):   # E-role region: successor's lanes + core column and own free column, any distance
+        gi = [g[0] for g in geom].index(b); me = geom[gi]; nx = geom[(gi + 1) % len(geom)]
+        S = (me[3][0] + me[4][0] - me[6][0], me[3][1] + me[4][1] - me[6][1])
+        ereg = {tuple(nx[3]), tuple(nx[4]), tuple(nx[6]), S}
     (x0, x1), (y0, y1), (z0, z1) = box
     for x in range(x0, x1 + 1):
         for y in range(y0, y1 + 1):
@@ -75,7 +80,7 @@ def cands_near(d, b, box, geom, rad):
                 p = (x, y, z)
                 if p in body.cells: continue
                 if min(max(abs(y - k[1]), abs(z - k[2])) for k in keys) > rad: continue
-                if OWNR and min(abs(y - k[1]) + abs(z - k[2]) for k in body.cells) > OWNR: continue
+                if OWNR and min(abs(y - k[1]) + abs(z - k[2]) for k in body.cells) > OWNR and (y, z) not in ereg: continue
                 if NOSELF and any(not pi.frozen(t) and body.word[t] and sum(abs(u - v) for u, v in zip(pi.P[t], (x + body.D[t], y, z))) == 1
                                   for pi in d.pistons if pi.victim == b for t in range(6)): continue
                 body.cells[p] = ('G',); e = d.check(); del body.cells[p]

@@ -663,3 +663,7 @@ contact+3, fires with the pusher, pulls one slot later).
 - ~18:02 PL18 sweep finished (sweep18.sh 40 216, sweep18_40_216.log).  Over all 216 distinct tight 6-rings x 2 XS:
   218 of 432 route (168 at load 20 after descent) and 214 get no first routing.  Of 332 free-core MAXLOAD 18 rips, none saved: 157
   were INFEASIBLE inside the budget and the rest timed out.  No PL18 from the tight 6-ring family with this template.
+- ~18:03 E-role candidates for the router (gen2 EREG=1: cells in the successor's lanes, its K column and the body's own
+  S column at any distance, otherwise OWNR): on pl19_six, free core + EREG + MAXLOAD 18 is INFEASIBLE at OWNR 2
+  (NEAR 3, XR 3, 3.2 s) and UNKNOWN at OWNR 3.  Unconnected with the same candidates the minimum is 10 cells / load 16, so
+  connectivity costs 3.  The 12-ring (pl19_t12) also fails: single-type MAXLOAD 18 rips are INFEASIBLE or UNKNOWN.
