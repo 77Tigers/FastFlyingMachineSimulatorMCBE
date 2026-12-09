@@ -86,6 +86,14 @@ All of them need a body of class o-1 to put cells in the owner's S column.
   - the RB is replaced by K@-1 glue plus the rod;
   - K@1 (the pad gap) is still needed, because a rod or RB is not sticky and does not link K@0 to K@2.
   Total: 13 cells again (hand count, not built).
+- **Odd-tick pulls (breaking the u4 race).** At its pull slot a body carries 6 riders: its own two pistons at u4,
+  which the successor carries too, and the predecessor's four (S1 at u2, S2 at u5).  The u4 pistons are a race:
+  if the successor moves first they leave with it, and the pull moves 13 + 4 = 17.  To decide that race, delay the
+  pull by one tick: keep the sticky powered at tick 2s by a successor RB that moves at 2s, so it retracts at 2s+1.
+  It fails on the S2 riders.  They ride this pull at u5 and fire in the next slot (tick 2s+2).  Moved at 2s+1, they
+  are still moving in tick 2s+2's power stage, so they get no power.  Every pull slot carries u5 riders (only S2 / R2
+  cover u5), so the delay spreads to the whole ring.  The banked flyers with odd-tick actions are the mv4 family
+  (PL43-49).
 - **Mixed runs per body.** The best is 6 riders.
 - **Shared RBs.** Only a same-class body 4 blocks behind can share one. Those chains cannot close, so not every
   body saves a cell.
