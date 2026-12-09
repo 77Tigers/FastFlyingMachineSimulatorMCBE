@@ -205,7 +205,7 @@ cells; `tie=` forces a symmetric answer, `caps=` bounds a body's cells, `conn='l
 a flow model (every component off the root gets a cut, also one made only of added cells; a redstone block or
 observer never joins two components; note that `route` leaves its answer in the design); `cand=` takes candidates precomputed body by body with `candidates(design, body, box)`, so a big box
 fits in several short runs; `conn=[bodies]` connects only those bodies; `minload=True` minimises the max body load - cells plus moving pistons
-next to the body's glue, per move slot - before the cell count; `hint={body: cells}` warm-starts CP-SAT from an earlier answer and `maxadd=` bounds the added cells, so a minimisation can continue over several short runs). [`tools/slot_closure.py`](tools/slot_closure.py) `BODY ... [--assign]` asks the same model at slot level for a set
+next to the body's glue, per move slot - before the cell count; `maxload=N` caps that load instead (hard, for every body that has candidates); `hint={body: cells}` warm-starts CP-SAT from an earlier answer and `maxadd=` bounds the added cells, so a minimisation can continue over several short runs). [`tools/slot_closure.py`](tools/slot_closure.py) `BODY ... [--assign]` asks the same model at slot level for a set
 of body words only (`NAME=mmwmmw` or presets `M0`-`M2`, `T0`-`T5`): which push / pull, rigid host or hopper carrier
 and power source can move every body in every move slot (race rule, carrier rule, unique power offsets), and with
 `--assign` the smallest possible maximum number of pistons riding a body in one move (CP-SAT, under a second).

@@ -519,3 +519,15 @@ contact+3, fires with the pusher, pulls one slot later).
   - ~11:13 free core glue (gen2 CORE=rb: only contacts, pistons and RBs fixed; core glue routed): whole segment at
     cap 16 / 15 times out or is UNKNOWN in 5 s; corner type alone at cap 15 is INFEASIBLE for OWNR 2 / 3 (NEAR 1-2,
     XR 2-3, 0.5-2.4 s).  The 16-cell corner is not caused by the Unit A core column.
+- ~14:15 corner trim + split-lane rings (ptp/carriers.py, show12.py, chainL.py, chainM.py; split/ringA.py, ra.py):
+  - who may carry what at the corner (carriers.py, core-only design): X11P@2 and X11Q@5 only X0; X11Q@2 and X11P@5
+    X0 or X10; X0's own pushers at f+3 X0 or X11 (X11 only through X0's S column, which X1 uses: same material).
+  - hand trim (corner.py 'X0:-(-2,-2,1);X0:-(2,-2,1);X0:G(3,-1,1)'): corner 15 cells, load 19, connected, if X10
+    takes X11Q@2 and X11P@5.  X10's type then needs 16 cells and load 24 even unconnected -> no gain.
+  - load cap 21 on the corner + middle type (rip12m MAXLOAD, new route(maxload=)): INFEASIBLE (OWNR 2), UNKNOWN
+    (OWNR 3); unconnected the ring routes at 12 cells / load 18, so connecting costs the 4.
+  - tight closure (successor's core on the predecessor's free column at every link) is impossible for rot90 with 3- or
+    6-body segments, rot180 with 6 (DC <= 2) and mirror rings (chainL.py / chainM.py); all 200 rot90 layouts with 3-
+    and 6-body segments have the same corner (corner core 2 from the pred's free column, 3 from both pred lanes).
+  - split-lane rings (ringA.py: pads next to K reach the neighbours' lanes; REACH 3): 215 rot180 12-rings with
+    full class+material symmetry; unconnected 12 cells / load 18 (same as the chain), connected UNKNOWN in 5 s.

@@ -34,14 +34,19 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
       L30; one body alone connects, two do not (incr.py) - 17:40
 - [x] annealer chain on re-timed PL22 lanes: 0 rule errors, 2 stray components, but 20-22-cell bodies (load 27) - 18:15
 - [x] hand-built push-then-pull module + sim check: Unit A (n4_15), PASS 80/80 - 2026-12-08 23:30
-- [ ] 6-tower symmetric ring
+- [x] 6-tower symmetric ring: dropped (towers are mmmmww engines; user verdict 12-09 09:06) - 12-09 14:15
 - [x] symmetric 6-ring (rot180) and 12-ring (rot90) of the PL22 record's own bodies, A<->C link re-closed onto the
       next segment (ring6p/rec6, rip6, ringk): checker-clean, 80/80 at PL22, fail at PL21; banked
       pl22/pull_twice_mmwmmw_ring6 + _ring12 - 12-09 10:15
 - [ ] lower PL: rebalance, smaller bodies
 - [x] push-then-pull closed mmwmmw ring (rider floor 4): rot90 12-ring of chain lane pairs, routed by flow + coordinate
       descent (ptp/), sim 80/80 at PL22, banked pl22/push_pull_mmwmmw_ring12 - 12-09 10:55
-- [ ] push-then-pull ring at PL21: corners 16 + 6 riders; try contact offsets (XS), no self-carry (NOSELF), other layouts
+- [x] push-then-pull ring at PL21: corners 16 + 6 riders; contact offsets (XS), no self-carry (NOSELF), 200 layouts
+      (all share the corner shape), free core glue, load cap 21 (rip12m MAXLOAD): all fail; tight closure is
+      impossible for rot90 / rot180 / mirror rings (chainL.py, chainM.py); a pred-S column cell touches both pred
+      lanes, so S-carry bodies always take 6 riders - 12-09 11:25
+- [x] split-lane carry ring (split/): 215 rot180 layouts, unconnected 12 / load 18 like the chain, connected UNKNOWN;
+      corner trim to 15 / load 19 moves 2 runs to X10 -> 24 - 12-09 14:15
 - [ ] 80/80 bank check of the record, bank, update RESEARCH_LOG + INDEX
 - [x] twin engines (PL15 screw + rot180 copy 3 slots later) give odd windows; flies at PL15 - 12-09 03:00
 - [x] twin + Unit A on front host B86: 80/80 at PL19 (plate at the front) - 12-09 04:10

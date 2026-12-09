@@ -1,7 +1,8 @@
 """Coordinate descent on a routed chain12 ring: rip the pair X_k, X_{k+6} (rot180 images) down to its core and re-route
 it with every other body fixed (flow connectivity, minimum cells or MINLOAD).  Overwrites PKL only if the pair gets
 smaller (or its max load drops) and the whole design stays checker-clean and connected.
-python rip12m.py PKL INDEX K1,K2 [CAP]  (several pairs at once)      (INDEX = chain4.json geometry the PKL was built from; env OWNR, NEAR, XR)"""
+python rip12m.py PKL INDEX K1,K2 [CAP]  (several pairs at once)      (INDEX = chain4.json geometry the PKL was built from; env OWNR, NEAR, XR,
+CAPK = per-type cell caps in K order, MAXLOAD = hard cap on the ripped bodies' model load)"""
 import sys, os, time, json, collections, pickle
 from gen2 import build, comps, cands_near, route
 T0 = time.time()
@@ -36,9 +37,10 @@ for k in ks:
     for kk, v in c0.items():
         for j in range(12 // SH): cand[kk] = v; kk = tie(*kk); v = {(pm(nm), t) for nm, t in v}
 print('cand', len(cand), '%.1fs' % (time.time() - T0), flush=True)
+capk = dict(zip(ks, [int(v) for v in os.environ['CAPK'].split(',')])) if os.environ.get('CAPK') else {}
 hint = {b: [c for c in old[b] if c not in core.bodies[b].cells] for b in pair}
-sol = route(d, {}, budget=max(0.5, 4.8 - (time.time() - T0)), conn='lazy' if os.environ.get('LAZY') else pair, cand=cand, caps={b: cap for b in pair},
-            verbose=bool(os.environ.get('V')), hint=hint, tie=tie, minload=bool(os.environ.get('MINLOAD')))
+sol = route(d, {}, budget=max(0.5, 4.8 - (time.time() - T0)), conn=False if os.environ.get('CONN') == '0' else 'lazy' if os.environ.get('LAZY') else pair, cand=cand, caps={b: capk.get(int(b[1:]) % SH, cap) for b in pair}, maxload=int(os.environ.get('MAXLOAD', 0)) or None,
+            verbose=bool(os.environ.get('V')), hint=hint, tie=tie, minload=bool(os.environ.get('MINLOAD')), first=bool(os.environ.get('FIRST')))
 if not sol:
     print('no route', '%.1fs' % (time.time() - T0)); sys.exit()
 after = {b: len(d.bodies[b].cells) for b in pair}; la = mload(d, pair); cc = comps(d)

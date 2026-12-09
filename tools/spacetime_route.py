@@ -37,13 +37,14 @@ def _key(e):
 
 
 def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_carrier',), tie=None, first=False, conn=True, carry=True,
-          cand=None, minload=False, hint=None, maxadd=None):
+          cand=None, minload=False, hint=None, maxadd=None, maxload=None):
     """tie: optional function (body, cell) -> (body, cell) (a symmetry of the design); a candidate and its image are
     chosen together.  first: stop at the first feasible answer instead of minimising.
     cand: optional precomputed candidates {(body, cell): set of (piston, slot) it carries} (see candidates());
     lets a big box be generated body by body in separate short runs.
     minload: minimise the max body load (cells + moving pistons next to its glue, per move slot) first and the
     number of added cells second, instead of the cell count alone.
+    maxload: optional hard cap on that load for every body that has candidates (each of its move slots).
     hint: optional {body: cells} from an earlier answer, given to CP-SAT as a solution hint (warm start across
     short runs); maxadd: optional upper bound on the total number of added cells."""
     T0 = time.time()
@@ -157,7 +158,7 @@ def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_
                 m.Add(sum(inc[p]) - sum(outg[p]) == sel)
             if caps and b in caps:
                 m.Add(sum(x[(c, q)] for (c, q) in items if c == b) + len(fixed) <= caps[b])
-        if minload and not first:
+        if (minload and not first) or maxload:
             Lv = m.NewIntVar(0, 1000, 'L')
             for b, body in d.bodies.items():
                 mine = [k for k in items if k[0] == b]
@@ -176,7 +177,9 @@ def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_
                             for v in ks: m.AddImplication(v, z)
                             zs.append(z)
                     m.Add(Lv >= len(body.cells) + sum(x[k] for k in mine) + r0 + sum(zs))
-            m.Minimize(100 * Lv + sum(x.values()))
+            if maxload: m.Add(Lv <= maxload)
+            if minload and not first: m.Minimize(100 * Lv + sum(x.values()))
+            elif not first: m.Minimize(sum(x.values()))
         elif not first: m.Minimize(sum(x.values()))
         left = budget - (time.time() - T2) if lazy else budget
         if left <= 0.05:
