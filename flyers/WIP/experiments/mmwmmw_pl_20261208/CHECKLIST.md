@@ -90,6 +90,6 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] n4_25 (Unit H2): observer-powered pushers, plate 8 cells, every load <= 10, no mmmmww (19:49)
 - [x] 20:06 progress update (main chat); R2 invalid (fire-slot drag) recorded in FLOOR.md
 - [x] tools/carry_table.py: carry segments + fire-slot validity for any carrier word (shared tool, README)
-- [ ] closed Unit H2 ({M0, W15, W24}, no mmmmww): build with the router and measure the real PL (estimate 20)
+- [x] closed Unit H2: skeleton clean (closedH/closedH.py) but helper power + contacts cost >= 16 cells + 4 riders >= 20; dropped (20:09)
 - [ ] after the user's answer: helper / front bodies carrying ring riders (only if allowed); otherwise keep the PL19 floor write-up
 - [ ] 23:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report

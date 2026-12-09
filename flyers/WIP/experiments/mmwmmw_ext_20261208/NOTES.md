@@ -844,3 +844,14 @@ contact+3, fires with the pusher, pulls one slot later).
 - ~20:06 Correction: R2 (predecessor carry at u5) is invalid.  The contact persists into u0, and the predecessor moves
   at the fire slot (power.py offsets: piston - pred = 0 at f-1 and at f), so it can drag the unfired piston.  The only
   4-carry cover left is {S2,R1}, which has no home.  The floor is unchanged; FLOOR.md section 3 is updated.
+- ~20:09 Closed Unit H2 attempt (closedH/closedH.py, 2-fold builder).  The skeleton is clean apart from power and
+  carriers: n4_25 plus H1's two lanes (L1 = the rod line, pair fired 2; L2 at z = -1, push fired 0 + pull fired 3)
+  and the images.  tools/slot_closure.py --assign gives a rider floor of 4 for all three bodies (all-pull hoppers),
+  so riders are not the problem.  The helpers' power and contacts are:
+  - Pushers: an RB in the rod would cut it.  The one place that powers both pushers only at fire is the helper's
+    S column at x0-1, which costs RB + a joining glue cell.
+  - Stickies: a sticky beside its own rod at its fire slot is touched by moving victim glue, so x0 >= 2.  Then an
+    own RB at the stickies' fire cells costs 3-4 cells per helper, and H2 is too far away to power H1.  P's observers
+    only reach y <= 1.
+  Count: H1 = rod 6 + n4_25 observer 2 + contacts 2 + pusher power 2 + sticky power >= 4 = 16+ cells, then 4+
+  riders: load >= 20.  This confirms the 19:47 estimate.  Dropped: it would not beat PL19 and is not a ring.
