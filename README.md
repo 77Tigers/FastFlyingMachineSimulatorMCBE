@@ -204,7 +204,13 @@ such a Design so every body is connected and every piston has a carrier (CP-SAT 
 cells; `tie=` forces a symmetric answer, `caps=` bounds a body's cells, `conn='lazy'` uses separator cuts instead of
 a flow model; `cand=` takes candidates precomputed body by body with `candidates(design, body, box)`, so a big box
 fits in several short runs; `conn=[bodies]` connects only those bodies; `minload=True` minimises the max body load - cells plus moving pistons
-next to the body's glue, per move slot - before the cell count; `hint={body: cells}` warm-starts CP-SAT from an earlier answer and `maxadd=` bounds the added cells, so a minimisation can continue over several short runs). [`tools/spacetime_contract.py`](tools/spacetime_contract.py) `export(design, out, inputs={body: cap},
+next to the body's glue, per move slot - before the cell count; `hint={body: cells}` warm-starts CP-SAT from an earlier answer and `maxadd=` bounds the added cells, so a minimisation can continue over several short runs). [`tools/slot_closure.py`](tools/slot_closure.py) `BODY ... [--assign]` asks the same model at slot level for a set
+of body words only (`NAME=mmwmmw` or presets `M0`-`M2`, `T0`-`T5`): which push / pull, rigid host or hopper carrier
+and power source can move every body in every move slot (race rule, carrier rule, unique power offsets), and with
+`--assign` the smallest possible maximum number of pistons riding a body in one move (CP-SAT, under a second).
+Every piston rides in all but two slots, so a word set where each move has its own piston averages 4 riders per move
+in a 6-slot cycle: a body's load is at least its cells plus that floor.
+[`tools/spacetime_contract.py`](tools/spacetime_contract.py) `export(design, out, inputs={body: cap},
 outputs=[...])` writes a Design as an extension contract (inputs prescribed by `drive.txt`, outputs natural) and runs
 `tools/extension_contract.py` on both orders (`samples=True` for the 80-sample gate).
 

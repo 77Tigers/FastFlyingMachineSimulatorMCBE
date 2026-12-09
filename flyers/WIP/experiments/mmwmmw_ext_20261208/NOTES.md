@@ -366,3 +366,10 @@ worse than the passive plate's 18 - but as an extension it is new (first mutual 
   for the f0 hoppers at slot 3.  Only T4 can carry them there (T1 moves 3,4,5,0, so a T1 cell beside the hopper at 3
   is beside it again at its fire slot 0 while T1 moves: touches_unfired), and T4 then touches both victims' pulled
   cells -> both plates must differ from T4 -> same material.  The material rule is forced.
+- ~05:41 tools/slot_closure.py (new shared tool, README): closure options + rider floor by CP-SAT for any word set.
+  Since every piston rides in 4 of 6 slots and each move needs its own piston, a closed word set averages exactly
+  4 riders per move, so its max riders is >= 4 (load >= cells + 4 somewhere).  Floors: {M0,M1,M2} 4 (the PL22 set;
+  the record's pushes carry 5), {M0,M1,M2,T0..T5} (round-7 set) 4, {M0,T1,T2,T4,T5} (one plate + four towers, the
+  smallest symmetric closed set with a single plate: Unit A clamps + tower ring, plate carries the tower hoppers) 5,
+  {M0,M1,M2,T0,T3} 5, {M0,M1,M2,T1,T4} 5.  So a closed sub-18 mmwmmw back needs bodies of <= 13 cells including power
+  blocks; the twin avoids the floor on the plate only because the plate's pistons ride the engine.
