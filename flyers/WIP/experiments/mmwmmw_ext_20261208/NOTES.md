@@ -881,3 +881,11 @@ contact+3, fires with the pusher, pulls one slot later).
   u5.  Successor RB: u1, u4, u5.
 - **20:25 USER RULING: front bodies of other words MAY carry the ring's pistons ("100% yes, this is what I WANT you to
   do").**  This is now the main direction.  Engine-towed plates still do not count.
+- ~20:44 **Extension n4_26 (hring/build_v1.py, run_v1.py): the PL19 ring at load 15 with helper carriers.**  Each
+  ring body drops its K ext (own pushers u3-u4) and S1 pusher pad (pred pushers u2): 11 cells, still connected.  A
+  pusher fired at f is then carried at u2-u4 by one cell of word rot(wmwmmm, f-1) (tools/carry_table.py: the only
+  single-segment u2-u4 carrier outside the mmmmww class).  Eleven 1-2 cell helpers found by v1sym.py / fix1.py
+  (checker-clean single cells, 2-fold images); two of them push their pusher from behind in its lane.  Checker clean,
+  ring loads 11 + <= 4 = 15; extension contract 80/80 both orders at 15, fails at 14.  Helpers prescribed (sim loads
+  <= 6).  Next: drive the helpers.  tools/slot_closure.py: the six wmwmmm-class words close alone (rider floor 4),
+  and with M0-M2 added the floor stays 4.

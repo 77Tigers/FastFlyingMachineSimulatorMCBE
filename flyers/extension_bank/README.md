@@ -114,3 +114,7 @@ rods of the third four-move class carry them at u2, u3 and u5: H1 `mwmmmw` for l
 `n4_25` (Unit H2) is n4_24 with the pushers fired by an observer on each helper (H1 pulses at 1, 3, 4, 5 and its
 offset to the lane-A pusher is 0 only at slot 1).  The plate's K@-1 becomes glue and the bridge goes: plate 8 cells,
 every load <= 10, no mmmmww body.  80/80 both orders.
+`n4_26` (2026-12-09) is the PL19 record ring relieved by helper carriers: each of the six ring bodies drops its K ext
+and its S1 pusher pad (11 cells), and eleven 1-2 cell bodies of the wmwmmm word class carry the pushers at u2-u4
+instead.  Ring loads 11 + 4 = 15 (PL19 ring: 13 + 6), 80/80 both orders.  The helpers are prescribed inputs; driving
+them inside a closed flyer is the open step.
