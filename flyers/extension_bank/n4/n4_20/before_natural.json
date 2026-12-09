@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "name": "unitL-before_natural",
+  "flyer": "candidate.flyer",
+  "period_ticks": 12,
+  "advance": 4,
+  "cycles": 3,
+  "recurrence": "exact",
+  "prescribed_script": "drive.txt",
+  "prescribed_order": "before_natural",
+  "ports": [
+    {
+      "name": "T4_in",
+      "role": "input",
+      "at": [
+        11,
+        2,
+        18
+      ],
+      "word": "mmmmww"
+    },
+    {
+      "name": "T1_in",
+      "role": "input",
+      "at": [
+        12,
+        2,
+        14
+      ],
+      "word": "mwwmmm"
+    },
+    {
+      "name": "X_out",
+      "role": "output",
+      "at": [
+        11,
+        2,
+        13
+      ],
+      "word": "wmmwmm"
+    },
+    {
+      "name": "Y_out",
+      "role": "output",
+      "at": [
+        11,
+        1,
+        14
+      ],
+      "word": "wmmwmm"
+    }
+  ]
+}

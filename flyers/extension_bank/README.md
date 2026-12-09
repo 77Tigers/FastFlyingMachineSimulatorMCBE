@@ -88,3 +88,8 @@ clamp, one rigid pull and one hopper carried by the next plate.  Max load 22 in 
 `n4_19` (Unit S) does n4_15's job with square clamps: each tower is one glue cell holding a pusher and a sticky
 side by side, powered by a single shared plate redstone block; towers load 3, plate 14 (no riders).  It is the clamp
 used by `bank/pl18/twin_screw_mmwmmw_tailplate.flyer`.
+`n4_20` (Unit L) is the first unit in which two mmwmmw bodies drive each other: plates X and Y of the same class
+(rests 0,3) pull each other with hoppers they carry (slots 1 and 4), and two towers (windows 1,2 and 4,5) add one
+sticky pull per plate (slots 2 and 5) and carry / power the hoppers while both plates rest.  Two plates of different
+classes can never drive each other (a plate resting at r reaches only class r-1 or its own class), so this is the
+smallest mutual mmwmmw pair.  2-fold symmetric; plates 19 cells (load 21-22), towers 3 cells (caps 7).

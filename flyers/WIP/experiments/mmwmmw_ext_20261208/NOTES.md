@@ -251,7 +251,7 @@ imported into tools/spacetime.py; occw.py instead records, per slot, every cell 
   middle of a twin flyer at PL ~16-17 - not the goal.  Beating PL22 with an mmwmmw back via towers needs an engine
   whose rear bodies have slack (rear bodies without hopper riders), or a self-driven mmwmmw ring with <= 16-cell bodies.
 
-## Which mmwmmw plates can drive each other (slot-model lemma, 05:00) and Unit L (plates/unitL.py, draft)
+## Which mmwmmw plates can drive each other (slot-model lemma, 05:00) and Unit L = n4_20 (plates/unitL*.py)
 Every piston has a tower word (frozen in its fire slot and the next), so a plate X (rests r, r+3) acts on others
 only through hoppers it carries, and it can be the last carrier only of hoppers firing at r or r+3.  A hopper firing
 at f moves its victim at f (push: victim must rest at f-1) or at f+1 (pull).  So X can push only plates of class
@@ -266,8 +266,17 @@ Unit L (unitL.py) builds this for class 0 with towers T4 / T1, 2-fold symmetric 
 R(state(t)) + 2x, so Y = R(X) at slot 4).  First draft: 4 checker errors, all one kind - the tower cell that carries
 both f0 hoppers at slot 3 lands next to the plates' contact column at slot 0 (towers trail the plates by 2 there),
 and a tower can avoid only one plate material.  Loads in the draft: plates 15 cells + 2-4 riders = 17-19, towers
-3 + 2-4.  Not pursued: as a flyer back the towers are engine rear hosts, and each would take 2 stickies + an RB +
-carry cells (>= 19), worse than the passive plate's 18.
+3 + 2-4.  As a flyer back the towers are engine rear hosts, and each would take 2 stickies + an RB + carry cells (>= 19),
+worse than the passive plate's 18 - but as an extension it is new (first mutual mmwmmw pair), so it was finished:
+- unitL2.py: anchors only (T4 glue + RB, X's contacts / pulled cells / RBs, 4 stickies + 4 hoppers given once, images
+  added), glue by spacetime_route with the symmetry tied (slot-0 tie: X -> Y R(p), T4 -> T1 R(p)+1x, T1 -> T4 R(p)-1x).
+  The draft's errors came from materials: a tower that carries a hopper at r+3 touches the victim's pulled cell at
+  r, so towers honey, plates both slime (and X, Y never touch).  Flow connectivity (lazy cuts did not converge).
+- Routes (4-5 s each): 20-24 cells per plate over 9 RB placements; best RBs (0,2,2) / (0,1,-3): plates 19 cells,
+  load 22 (greedy trim removes nothing).  A compact variant (towers at z = +-1) found only 39-cell plates in the
+  budget and is infeasible in tight boxes; cell caps <= 18 and the minload objective time out.
+- run_unitL.py unitL_sol22.json: PASS 80/80 both orders (sim max action 20 / 22, tower inputs <= 7).
+  Published as extension n4_20.
 
 ## Log
 - 21:26 notes written; next: exact single-template model (screw images) with 5 s cap.
@@ -285,3 +294,4 @@ carry cells (>= 19), worse than the passive plate's 18.
 - ~04:45 W3 with square clamps: no gain (estimate 20-23).  PL17 on the twin: B10, B11+B10 stub-free clamps and mid hosts B43/B44 with stubs all fail (plates >= 23, or 15 + a >= 6-cell tail).
 - ~04:55 front-pusher clamps and B11+B44 split clamps (sq4.py) also fail; PL18 recorded as the floor for clamps on PL15 rear hosts.
 - ~05:00 lemma: plates drive only class r-1 (push/pull) or their own class (pull); Unit L (two same-class plates pulling each other) drafted, 4 errors, dropped on cost.
+- ~05:15 Unit L routed (unitL2.py, tied symmetry): plates 19 cells / load 22, PASS 80/80 both orders, published n4_20.
