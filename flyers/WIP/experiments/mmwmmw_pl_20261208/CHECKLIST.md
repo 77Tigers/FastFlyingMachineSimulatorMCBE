@@ -39,7 +39,8 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
       next segment (ring6p/rec6, rip6, ringk): checker-clean, 80/80 at PL22, fail at PL21; banked
       pl22/pull_twice_mmwmmw_ring6 + _ring12 - 12-09 10:15
 - [x] PL20: tight push-then-pull 12-ring with touching lanes, 13/14/14, 80/80, banked pl20/push_pull_mmwmmw_tight12 - 12-09 14:48
-- [ ] PL19: tight ring descent / other layouts / XS / load caps
+- [x] PL19: tight ring XS sweep (best 13/14/13), MAXLOAD 19 rips (full / free core), scratch routing, relief by
+      pred-pred / towers, RB on S, E+C lattice: all fail; 14 cells + 6 riders is the template floor - 12-09 15:15
 - [x] push-then-pull closed mmwmmw ring (rider floor 4): rot90 12-ring of chain lane pairs, routed by flow + coordinate
       descent (ptp/), sim 80/80 at PL22, banked pl22/push_pull_mmwmmw_ring12 - 12-09 10:55
 - [x] push-then-pull ring at PL21: corners 16 + 6 riders; contact offsets (XS), no self-carry (NOSELF), 200 layouts
@@ -67,5 +68,6 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
       +7 = 22; power plate D >= 20 cells; record bodies cannot be re-routed smaller (rip.py) - 12-09 09:50
 - [x] C'-less template (mmwpull idea #4) on the record placement: X never carries, V re-adds 4-5 cells - 12-09 09:55
 - [x] pull-twice 6-ring (ring6p/build6.py): template level clean, routing > 5 s even for the 3-ring - 12-09 10:00
-- [ ] W3 (n4_18, load 22) with hand cores + router joins, target <= 19 (note: W3 plates are tower-clamped; per the
-      09:06 verdict it is an extension only, not a back loop)
+- [x] W3 (n4_18, load 22): superseded by the tight 12-ring (closed three-class cycle without towers, load 20) - 12-09 15:15
+- [ ] next: new carry geometry with E pads (4 riders) or a cheaper K ext link; ask user whether ring-driven front
+      towers (non-mmwmmw words, no own engine) may carry ring riders

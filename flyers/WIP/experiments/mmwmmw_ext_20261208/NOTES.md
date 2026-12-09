@@ -590,7 +590,7 @@ contact+3, fires with the pusher, pulls one slot later).
     f+3 by the pred (no K ext) lands on the pred's 6-rider slot.
   - pushers' RB moved from K@x0-1 to the free column S@x0-1 (gen2 RBS=1, K@x0-1 glue would join K ext to the core
     and make every link 13 cells): the RB drags the successor's core (S is next to the successor's K column).
-- ~15:25 the ideal carry plan (rider law: E = class c-1 carries a run at f+2 / f+3, C = class c+1 at f+4 / f+5, owner
+- ~15:11 the ideal carry plan (rider law: E = class c-1 carries a run at f+2 / f+3, C = class c+1 at f+4 / f+5, owner
   never, 4 riders) needs E pads on the successor's lanes; the tight ring has only C pads (successor's core on the
   pred's free column) and self-carry (K ext + core G at x0+2), hence 6.
   - E+C lattice (ec/lat.py): if every body's core column touches the pad columns S of the bodies it carries (C and E
