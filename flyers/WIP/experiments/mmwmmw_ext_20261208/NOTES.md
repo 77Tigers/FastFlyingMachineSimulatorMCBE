@@ -748,7 +748,7 @@ contact+3, fires with the pusher, pulls one slot later).
   offsets add up to -4k), so not every body can drop a cell.  The other way round (Z's RB@3 powering B's pushers)
   needs the RB in K_B or S_B.  K_B would put B's sticky and Z's pusher on the same cell, facing opposite ways, and
   S_B@-1 is the S2 pad cell.  No PL18 from shared RBs.
-- ~18:42 Link-orientation lemma.  A ring link A -> B is either forward (B's pads in S_A, B carries A: S-type) or backward
+- ~18:38 Link-orientation lemma.  A ring link A -> B is either forward (B's pads in S_A, B carries A: S-type) or backward
   (A's pads in S_B: R-type), never both (K_B ~ S_A and K_A ~ S_B do not fit in the grid).  Every body needs a
   foreign carrier for u2 and u5, so each of the n links must carry a different body, which makes all links
   forward (tight ring, 4/6/4/6) or all backward (6/4/6/4).  Alternating directions leave half the bodies uncarried.
