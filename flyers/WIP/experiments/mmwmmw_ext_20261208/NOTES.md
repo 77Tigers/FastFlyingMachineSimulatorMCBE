@@ -265,6 +265,22 @@ imported into tools/spacetime.py; occw.py instead records, per slot, every cell 
   once): each rear host then takes 2 stickies + the f0-hopper power + carry riders (>= 19) and the plates are 19+3;
   (c) a 3-plate loop with one hopper per plate: classes 1 and 2 need window-2,3 / 0,1 hosts, which sit mid-engine on
   the seam (B65, B31 / B87), so those plates would need tails.
+- Engine rear in numbers (mmw-loadbreak on round4/mixed_screw_pl15.flyer, ticks 144-168): the two rear bodies (A slime,
+  B honey, word mwwmmm) move with 10 glue + 2 RBs + 3 pistons = 15 in every move; one piston (A's rigid pusher on C, at
+  A's rear layer) rides in all four moves, the other two are C's hoppers and change from move to move and from cycle
+  to cycle (the engine is random).  Twenty bodies, a dozen at 15: there is no slack to move a rider onto a neighbour.
+- All-pull plate on two twins (05:50, paper): pulls only (the plate is behind the rear, so nobody can push it), one
+  sticky per host on the host's rear face, host 15 + 1 = 16, plate riders 0.  Class r needs host windows {r,r+1},
+  {r+1,r+2}, {r+3,r+4}, {r+4,r+5} = twin (E, O) plus a second twin shifted one slot.  Fails on power: the stickies of
+  windows {r,r+1} and {r+3,r+4} fire while the plate rests (a plate RB stays beside the sticky at f+1, so it never
+  retracts), and a plate observer pulses after every plate move with contact offsets -1,-1,-2,-2 at r+2, r+3, r+5, r
+  (contact 2 behind the face at the fire slot), so the fire-slot offset is not unique; the host and its engine have no
+  block moving at the fire slot beside its rear face.  It would need a second plate of class r+1 (moves at r and r+3)
+  carrying the RBs, i.e. a third twin.  The {r+1,r+2} / {r+4,r+5} stickies are fine: a plate RB three ahead of the
+  contact is beside the sticky only at the fire slot (offsets 0,+1,+2,+1,+1,+1).
+  Two plates P (class r) and Q (class r+1) power each other's resting-slot stickies (P moves at r+1, r+4 when Q's
+  fire; Q moves at r, r+3 when P's fire), every host stays at 16, but Q adds windows {r+2,r+3}, {r+5,r}: three twins
+  (all six windows), whose rear hosts spread over ~30 cells of cross-section, so each plate needs >= 25 cells.  Dropped.
 - Goal caveat (open question for the user): each screw keeps its own mmmmww back ring right in front of the plate,
   so the flyer may still count as "the normal mmmmww loop in the back".
 - What remains: the engines' front bodies have slack (PL15 B83-B86: 9-13), so Unit A plates can ride the FRONT or
@@ -315,3 +331,6 @@ worse than the passive plate's 18 - but as an extension it is new (first mutual 
 - ~04:55 front-pusher clamps and B11+B44 split clamps (sq4.py) also fail; PL18 recorded as the floor for clamps on PL15 rear hosts.
 - ~05:00 lemma: plates drive only class r-1 (push/pull) or their own class (pull); Unit L (two same-class plates pulling each other) drafted, 4 errors, dropped on cost.
 - ~05:15 Unit L routed (unitL2.py, tied symmetry): plates 19 cells / load 22, PASS 80/80 both orders, published n4_20.
+- ~05:35 Unit L with the f0 hoppers moved out in z (hoppers z 3/5, T4 RB z 4, X pulled cells (-3,0,3)/(-3,0,-5)):
+  z+1 collides (X and Y glue touch), z+2 has a clean base but routes to plates of 36 cells, greedy trim 33 + riders
+  (load 37); warm-started bounded runs time out at 5 s.  n4_20 (19-cell plates, load 22) stays the best Unit L.
