@@ -269,7 +269,7 @@ imported into tools/spacetime.py; occw.py instead records, per slot, every cell 
   B honey, word mwwmmm) move with 10 glue + 2 RBs + 3 pistons = 15 in every move; one piston (A's rigid pusher on C, at
   A's rear layer) rides in all four moves, the other two are C's hoppers and change from move to move and from cycle
   to cycle (the engine is random).  Twenty bodies, a dozen at 15: there is no slack to move a rider onto a neighbour.
-- All-pull plate on two twins (05:50, paper): pulls only (the plate is behind the rear, so nobody can push it), one
+- All-pull plate on two twins (05:25, paper): pulls only (the plate is behind the rear, so nobody can push it), one
   sticky per host on the host's rear face, host 15 + 1 = 16, plate riders 0.  Class r needs host windows {r,r+1},
   {r+1,r+2}, {r+3,r+4}, {r+4,r+5} = twin (E, O) plus a second twin shifted one slot.  Fails on power: the stickies of
   windows {r,r+1} and {r+3,r+4} fire while the plate rests (a plate RB stays beside the sticky at f+1, so it never
@@ -331,6 +331,31 @@ worse than the passive plate's 18 - but as an extension it is new (first mutual 
 - ~04:55 front-pusher clamps and B11+B44 split clamps (sq4.py) also fail; PL18 recorded as the floor for clamps on PL15 rear hosts.
 - ~05:00 lemma: plates drive only class r-1 (push/pull) or their own class (pull); Unit L (two same-class plates pulling each other) drafted, 4 errors, dropped on cost.
 - ~05:15 Unit L routed (unitL2.py, tied symmetry): plates 19 cells / load 22, PASS 80/80 both orders, published n4_20.
-- ~05:35 Unit L with the f0 hoppers moved out in z (hoppers z 3/5, T4 RB z 4, X pulled cells (-3,0,3)/(-3,0,-5)):
+- ~05:20 Unit L with the f0 hoppers moved out in z (hoppers z 3/5, T4 RB z 4, X pulled cells (-3,0,3)/(-3,0,-5)):
   z+1 collides (X and Y glue touch), z+2 has a clean base but routes to plates of 36 cells, greedy trim 33 + riders
   (load 37); warm-started bounded runs time out at 5 s.  n4_20 (19-cell plates, load 22) stays the best Unit L.
+- ~05:30 PL22 record re-read (flyer_graph + mmw-loadbreak): bodies A / B slime 15 glue, C honey 14, each + 1 RB + 1
+  observer; pushes carry 5 pistons (22 for A / B, 21 for C), pulls 3.  So PL21 needs one glue cell less on A and B.
+  pl22trim/trim1.py: every single glue-cell removal from A or B stops the flyer (distance <= 1 at PL21), i.e. there is
+  no free cell to drop.
+- ~05:31 split clamp with stubs, pusher on B11 and sticky on B10 (each host 15 + 1 stub + 1 piston = 17): sq4.py
+  B11 1 15 B10 1 15 17 finds 0 square clamps (the hosts are 5 rows apart, y 8-9 vs 2-3).  A split with separate
+  plate RBs would need the twin image to pair B11 with O's B10: Y2 = 11 is feasible only side by side in z (Z2 10-13 or
+  42-47, the engine spans z 6-22), which puts the hosts (z 11-17) >= 11 apart; with O above E (the PL18 placement)
+  only B11 and its image are close.  So no PL17 here either.
+- ~05:32 why the PL18 shape is forced on the twin: a body moved only by the two twin rear hosts (fire slots 4 and 1)
+  moves at 4, 5 (push, pull of the E host) and 1, 2 (O host), i.e. it is an mmwmmw plate of class 0, and each host
+  must give a push and a pull from one fire slot: 2 pistons per host.  Glued straight onto the host they need a >= 23-cell
+  plate (engine geometry), so one stub cell: 15 + 1 + 2 = 18.  Two more same-window hosts would split the pistons (16-17
+  each) but a same-phase rot180 copy pairs only with its own axis, and the E-pair and O-pair clusters are then
+  2 x (axis distance) >= the engine width (~12) apart: plate >= ~20.
+- ~05:34 related prior art: hill_climb_3p333/round7/novel_demos/mmwmmw_glazed_conductor_demo.flyer (another agent's
+  spacious demo, peak action 1268) is a 3.333 flyer whose rearmost body is an mmwmmw plate.  flyer_graph: six towers
+  A-F (all six windows) and three plates G, H, I (all three classes) as nested shells, plates outside (G is the
+  rear, x 14).  Each plate is clamped (rigid push + pull) by two towers of opposite parity; each tower gets a rigid
+  push and a pull from towers and two hoppers carried by a plate.  2-fold compatible (rot180 + 3 slots maps A<->D,
+  B<->E, C<->F and each plate to itself).  36 pistons over 36 moves -> rider law ~ cells + 4 per move, and the
+  six-tower part is the double-Unit-A / c3 routing problem that ended at 20-35 here; a compact build would need
+  <= 17-cell bodies to beat PL22.  Not attempted (5 s cap); recorded as the one closed mmwmmw-back architecture with
+  zero-rider plate drives.  Estimate from the closed c3 (towers with 6 rigid pistons -> 35): towers here host 4-5
+  riders (2 clamp pistons, a rigid push, shared stickies), so ~cells + 5 for the towers, likely 22-25 when routed.
