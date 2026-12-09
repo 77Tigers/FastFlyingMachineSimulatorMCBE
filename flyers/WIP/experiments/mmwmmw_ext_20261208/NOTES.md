@@ -373,3 +373,11 @@ worse than the passive plate's 18 - but as an extension it is new (first mutual 
   smallest symmetric closed set with a single plate: Unit A clamps + tower ring, plate carries the tower hoppers) 5,
   {M0,M1,M2,T0,T3} 5, {M0,M1,M2,T1,T4} 5.  So a closed sub-18 mmwmmw back needs bodies of <= 13 cells including power
   blocks; the twin avoids the floor on the plate only because the plate's pistons ride the engine.
+- ~05:49 Unit L with tower observers instead of plate RBs (plates/unitL3.py, ul3probe.py, ul3diag.py): T1 pulses at
+  4, 5, 0, 1 with offsets (T1 - T4) -2, -1, 0, 0, so a T1 observer powers T4's fire-4 stickies at 4 only (image: T4
+  observer for T1's fire-1 stickies).  One observer facing T4's glue between both stickies fails (it sits beside
+  that glue again in slot 3 while T4 moves: drags_moving_source); one observer per sticky facing it directly is
+  checker-clean.  Observers beside the plates' carrier spots kill the hopper carriers; on the far side (y = +-2) the
+  base is clean and the plates route to 14 cells (load 17, vs 19 / 22) when the towers need not connect, but every
+  tower must reach both stickies of the other tower (T4 core at z = +2, T1's stickies at z = -2), so the two honey
+  towers' arms cross each other: INFEASIBLE / no answer in 5 s in every box tried.  Power has to stay on the plates.
