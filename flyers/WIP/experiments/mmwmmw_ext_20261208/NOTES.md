@@ -653,3 +653,10 @@ contact+3, fires with the pusher, pulls one slot later).
   56 rings route (pipe90x: 43 at load 20, the rest 23-28) and 24 get no first routing.  The free-core MAXLOAD 18
   rips of all three types: no save, 51 of 73 INFEASIBLE inside the 4.8 s budget, the rest timed out.  Tight 3-rings do not exist
   (tightR.py 3, SEP 1-3).  PL18 stays open: it needs E-role carries for half the pistons (see ~15:37).
+- ~16:11 E role for pushers by the lane cell behind them: a cell of B (class c) in the successor C's lane at rel_C -4 /
+  -3 (B and C move with period 3 relative to each other, so one cell per lane serves both of C's runs) pushes
+  C's pusher in f+2 / f+3, rests away in f+4, and never touches it in its fire slot; physically fine.  Bookkeeping
+  per body: own pusher self-touch -1, the pred's optional pusher -1, the successor's pusher +1, so a 6-rider slot
+  drops to 5.  But B reaches C's lanes only through its own S column (S_B@x0 beside its contacts) -> hub in C's K
+  column -> one cell per lane: 4 cells, and B drops only its K ext, so the body is ~15 cells + 5 = 20.  Not built.
+  The rest of the 216 distinct 6-rings are swept in the background (sweep18.sh 40 216).
