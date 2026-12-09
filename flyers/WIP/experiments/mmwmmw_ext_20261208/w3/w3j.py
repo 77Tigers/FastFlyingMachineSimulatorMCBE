@@ -3,16 +3,23 @@
    python w3j.py ls init [seed] | ls step [seed]   local search over the module tuple, cost = load estimate
    python w3j.py show                  best tuple + per-(body, slot) load estimate
    python w3j.py write PICK            MODS file for the router"""
-import sys, os, time, pickle, random, copy
-from w3 import *
+import sys, os, time, pickle, random, copy, pathlib, json
+import importlib as _il
+sys.path.insert(0, os.getcwd()); sys.path.insert(1, str(pathlib.Path(__file__).resolve().parent))
+_B = _il.import_module(os.environ.get('W3B', 'w3')); globals().update({k: v for k, v in vars(_B).items() if not k.startswith('__')})
 from spacetime import nb as _nb
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[5] / "tools"))
 from spacetime_route import NB6
 from ortools.sat.python import cp_model
-PK = os.environ.get('W3PK', 'w3.pkl'); K = int(os.environ.get('W3K', '60'))
+ONLY = {k: [tuple(p) for p in v] for k, v in json.loads(os.environ.get('W3ONLY', '{}')).items()}
+def allowed(c): return c[1][0] not in ONLY or c[1][3] in ONLY[c[1][0]]
+PK = os.environ.get('W3PK', 'w3.pkl'); GMAX = int(os.environ.get('W3GAP', '99')); K = int(os.environ.get('W3K', '60'))
 POW = [(b, o) for b in WORDS for o in (0, 1)]
 SPEC = {'Pr': (True, 4, 'P'), 'Ph': (True, 5, 'P'), 'Qr': (True, 2, 'Q'), 'Qh': (True, 3, 'Q'),
         'Rr': (True, 0, 'R'), 'Rh': (True, 1, 'R')}
+if os.environ.get('W3B') == 'c3':
+    SPEC.update({'W01h': (True, 3, 'W01'), 'W01r': (True, 4, 'W01'), 'W23h': (True, 5, 'W23'), 'W23r': (True, 0, 'W23'),
+                 'W45h': (True, 1, 'W45'), 'W45r': (True, 2, 'W45')})
 REG = tuple(tuple(v) for v in json.loads(os.environ.get('W3REG', '[[-5, 5], [-2, 6]]')))
 
 def hostable(A, name):
@@ -157,6 +164,26 @@ if __name__ == '__main__':
                     out.append((gap(A0, A), (name, st, f, p, v, pw)))
         allc = sorted(set(db['cand'].get(name, [])) | set(out))
         db['cand'][name] = allc[:K]; print(name, len(out), 'kept', len(db['cand'][name]), allc[:2])
+    elif cmd == 'cand2':
+        # victim cell on or next to the victim's existing glue (the compact placements a random scan misses)
+        name = sys.argv[2]; st, f, v = SPEC[name]; A0 = build([]); out = []
+        B = A0.d.bodies[v]; Dv = Dw(A0.w[v], f + 1)
+        cs = {c for c, k in B.cells.items() if k[0] == 'G'}
+        near = cs | {add(c, e) for c in cs for e in LAT + [X, (-1, 0, 0)] if add(c, e) not in B.cells}
+        pts = [(c[0] + Dv + 2, c[1], c[2]) for c in near]
+        for i, p in enumerate(pts):
+            if time.time() - T > 4.0: print('time cap after', i, 'of', len(pts)); break
+            for e in LAT + [X]:
+                for b, o in POW:
+                    pw = (b, e, 'O') if o else (b, e)
+                    A = copy.deepcopy(A0)
+                    try: A.mod(name, st, f, p, v, pw)
+                    except ValueError: continue
+                    if errs(A.d): continue
+                    ok = hostable(A, name) if name.endswith('r') else carriable(A, name)
+                    if ok: out.append((gap(A0, A), (name, st, f, p, v, pw)))
+        allc = sorted(set(db['cand'].get(name, [])) | set(out))
+        db['cand'][name] = allc[:K]; print(name, len(pts), 'points', len(out), 'found', allc[:2])
     elif cmd == 'ls':
         sub = sys.argv[2]; rnd = random.Random(int(sys.argv[3]) if len(sys.argv) > 3 else 0)
         names = list(SPEC)
@@ -165,7 +192,7 @@ if __name__ == '__main__':
             while time.time() - T < 4.0:
                 mods = []
                 for n in names:
-                    opts = [c[1] for c in db['cand'][n][:15]]; rnd.shuffle(opts)
+                    opts = [c[1] for c in db['cand'][n] if c[0] <= GMAX and allowed(c)][:15]; rnd.shuffle(opts)
                     for mo in opts:
                         try: A = build(mods + [mo])
                         except ValueError: continue
@@ -178,7 +205,7 @@ if __name__ == '__main__':
         else:
             S = db['ls']; mods, L = S['mods'], S['L']
             while time.time() - T < 4.0:
-                i = rnd.randrange(len(mods)); opts = [c[1] for c in db['cand'][names[i]]]; rnd.shuffle(opts)
+                i = rnd.randrange(len(mods)); opts = [c[1] for c in db['cand'][names[i]] if c[0] <= GMAX and allowed(c)]; rnd.shuffle(opts)
                 for mo in opts[:8]:
                     if time.time() - T > 4.0: break
                     new = mods[:i] + [mo] + mods[i + 1:]; key = (tuple(map(repr, new)), L)

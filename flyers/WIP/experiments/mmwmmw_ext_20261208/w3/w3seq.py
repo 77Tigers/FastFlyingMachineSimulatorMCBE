@@ -1,6 +1,7 @@
 """Sequential routing of a w3 module pick (each run < 5 s, state PICK_seq.pkl):
    python w3seq.py PICK init | gen B [margin] | route B [budget] [cap] | show"""
 import sys, time, pickle, os, importlib, io, contextlib
+sys.path.insert(0, os.getcwd()); sys.path.insert(1, os.path.dirname(os.path.abspath(__file__)))
 from w3j import *
 from spacetime_route import route, candidates
 pick, cmd = sys.argv[1], sys.argv[2]; mods = importlib.import_module(pick).MODS

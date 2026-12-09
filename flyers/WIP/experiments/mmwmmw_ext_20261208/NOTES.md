@@ -172,6 +172,18 @@ W01 f0 + f1 hopper carried last by P.  The hopper carriers form the forced cycle
 - wp1 (layout P (0,0) lane +y, Q (y 2, z 3) lane +z, R (y -2, z 2) lane -z): checker clean, every body connected,
   max load 26 (plates 24-26, towers 16-21); contract PASS before_natural and after_natural (whole max action 24 / 26).
 
+## Closed c3 (three plates + three even towers, all moves inside) - dropped on the estimate (c3/)
+The towers follow the plates' pattern one level up (race rule): W01 clamp by W23 f2 + f3 hopper (last carrier R) +
+rigid pull f4 on W45; W23 clamp by W45 f4 + f5 hopper (Q) + rigid pull f0 on W01; W45 clamp by W01 f0 + f1 hopper
+(P) + rigid pull f2 on W23.  Every fire slot then has a last carrier (f1 / f3 / f5 only plates).  Interaction graph
+= octahedron (plate triangle, tower triangle, hexagon of clamps / pulls).
+- Layout (c3/lay3.py): with each tower's rod next to its own core the cycle of three clamps has odd parity on the
+  grid (3 x (1 + 2) steps), so one tower needs a 2-step core-rod link; tower pairs clamp each other, so line rods
+  would need three pairwise different materials - bar posts (cells only at the two piston hosts) remove that.
+- Each tower hosts 6 rigid pistons (2 clamps + 2 rigid pulls), so tower loads >= cells + 6.  Load estimate after
+  local search: 35 (best layout); two of three layouts had no carrier-feasible module tuple at all (W45's modules).
+  Not pursued further; balancing would need tower clamps made of hoppers carried by the plates.
+
 ## Log
 - 21:26 notes written; next: exact single-template model (screw images) with 5 s cap.
 - 22:10 tmodel results recorded (ring >= 20 cells, feed-forward 25 found / bound 15-17).
@@ -179,3 +191,4 @@ W01 f0 + f1 hopper carried last by P.  The hopper carriers form the forced cycle
 - ~23:50 double Unit A routed to carrier level; dropped on the load argument (notes above).
 - ~00:05 symmetric Unit AQ at load 15 (n4_17) published.
 - ~00:45 closed AQ dropped (estimate 31); three-plate unit behind an even-window screw passes (load 26).
+- ~01:25 closed c3 estimated 35 and dropped; w3 seed sweep reaches load 22.

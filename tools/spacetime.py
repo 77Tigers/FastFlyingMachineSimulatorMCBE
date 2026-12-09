@@ -9,7 +9,7 @@ home and powered when the host's moving run starts); `check` tries every order.
 Checks (state = start of a slot, after the previous slot's movement settled):
   occupancy, destinations (empty or vacated by a mover, never an arm / extending head / static block),
   carriers (every moving piston touches glue of a moving body or is pushed), drags (moving glue must not touch a
-  resting foreign RB/observer, a foreign piston in its fire slot (state 0 until it fires; random order) or glue of
+  foreign RB/observer, resting or moving - pushes run one at a time, a foreign piston in its fire slot (state 0 until it fires; random order) or glue of
   the same material), sequential pushes (an item must not move into a cell of another moving group: pushes run one
   at a time and moved blocks are immovable for the rest of the tick), victims (cell in front of a firing pusher / two ahead of a pulling sticky belongs to the
   victim, which moves), power (powered at a slot start iff it is the piston's fire slot).
@@ -190,6 +190,10 @@ class Design:
                                 errs.append(('glue_contact', t, it[1], o[1], q))
                         elif not self.moves(o, t):
                             errs.append(('drags_static_source', t, it[1], o[1], q))
+                        else:
+                            # both move this slot, but pushes run one at a time: whichever group goes first takes
+                            # the source along (glue sticks to RBs / observers) and drags it into its owner's cells
+                            errs.append(('drags_moving_source', t, it[1], o[1], q))
                     elif o[0] == 'P' and o[2].f == t and (o[2].victim != it[1] or o[2].sticky):
                         # state 0 until it fires; pushes run in random order
                         errs.append(('touches_unfired_piston', t, it[1], o[1]))
