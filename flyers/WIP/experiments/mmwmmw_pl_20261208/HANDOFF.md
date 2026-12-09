@@ -6,8 +6,12 @@
 > `flyers/WIP/experiments/mmwmmw_ext_20261208/ptp/FLOOR.md` first.  It explains why push-then-pull rings of mmwmmw
 > bodies stop at 13 cells + 6 riders.  Then read the last entries of `flyers/WIP/experiments/mmwmmw_ext_20261208/NOTES.md`.
 > **The user ruled (12-09 20:25): YES, front bodies of other words may carry ring pistons, and this is the direction
-> they WANT.**  Start from extension `n4_25` (an mmwmmw plate carried by wmwmmm-class helpers, every load <= 10)
-> and the "Helper carriers" section of FLOOR.md.
+> they WANT.**  Start from extension `n4_26` (`flyers/extension_bank/n4/n4_26`): the PL19 ring at load 15, with
+> eleven 1-2 cell wmwmmm-class helpers that are still prescribed.  The task is a closed flyer: the helpers must drive
+> themselves.  Read `flyers/WIP/experiments/mmwmmw_ext_20261208/NOTES.md` 20:44-21:16 first.  Slot level allows
+> <= 5 riders on every body.  The greedy local drives in `hring/drive.py` fail because there is no room behind
+> the ring, so place helper cells and helper lanes together (router-style), or pick a ring layout with room
+> behind each body.
 > Rules: every search <= 5 s and sequential, no subagents, hand design first, run `date` before writing times.
 
 ## State

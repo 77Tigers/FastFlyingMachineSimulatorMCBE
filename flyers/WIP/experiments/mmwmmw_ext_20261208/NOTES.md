@@ -910,3 +910,15 @@ contact+3, fires with the pusher, pulls one slot later).
     has 6 bodies x 4 moves x 3 spare riders = 72 at most below 18.  So helpers must carry each other's pistons, and the
     next design should place them in local groups whose words drive each other (closure-feasible groups), not one
     by one on the existing ring.
+- ~21:16 Helper drive, more checks.
+  - Global slot level (tools/slot_closure.py with the 6 ring words + the 11 helper words, --assign): **rider floor
+    5**; every body can stay at <= 5 riders when hoppers may ride anything that moves.  So with 11-cell ring bodies,
+    PL16 is not excluded at slot level.  What is missing is geometry.
+  - No two helper words close as a pair alone, and the per-body pairs need the ring classes.  Three helper-only
+    triples tried are not closable.
+  - drive.py with --cap 18 on every helper (grown 2 or 4 back, victims anywhere): no helper finds a full drive within
+    5 s.  Most exhaust their options in < 1 s, because the space behind the ring is full of ring pushers and of the
+    other helpers' paths.
+  So n4_26's helper placement (1 cell beside each pusher, chosen only for the carry) leaves no room for the helpers'
+  own lanes.  Next session: choose helper cells and helper lanes together (a router like ptp/gen2 with helper
+  bodies), or a ring layout with room behind each body.
