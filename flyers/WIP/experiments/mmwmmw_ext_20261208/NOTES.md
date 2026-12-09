@@ -865,3 +865,11 @@ contact+3, fires with the pusher, pulls one slot later).
   - An owner RB in S@-1 meets the S2 pad.
   - Contacts joined without K@0 cost +3 cells.
   Estimate for the 4/5/4/5 body: 13-14 cells + 5 riders.  Not built.  FLOOR.md section 3 updated.
+- ~20:16 Two last checks.
+  - Sticky side (stickies on {R1,S2}, pushers on {O,S1,S2}: 4/5/4/5).  R1 then sits at K@1-2 next to the stickies'
+    RB@3.  A hard-powered glue cell at K@3 cannot replace the RB: it touches the firing sticky while its body moves
+    (the predecessor's: it moves at the fire slot; the owner's own glue: a sticky has no victim exemption).  So each
+    sticky needs its own facing observer, about 2-3 cells each.  Not cheaper.
+  - tools/slot_closure.py --assign rider floors (slot level, valid carries only): ring {M0,M1,M2} 4 (it does not see
+    the geometric "no home" of {R1,S2}); with helpers {mwmmmw, mmwmwm} added, 5; with one wmwmmm, 6.  Helpers add
+    pistons, so they cannot lower the slot-level floor, only the cells.
