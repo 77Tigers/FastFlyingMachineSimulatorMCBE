@@ -638,3 +638,18 @@ contact+3, fires with the pusher, pulls one slot later).
   - 12-ring pl19_t12.pkl: all 13, load 19; same sim; 80/80 -> **flyers/bank/pl19/push_pull_mmwmmw_tight12.flyer**
     (212 blocks).  Strict record now PL19.
   - PL18 on the 6-ring: MAXLOAD 18 rips (CORE=rb) of each type and of all three INFEASIBLE at OWNR 2 / 3 (0.4-3.7 s).
+- ~15:37 PL18 bookkeeping.  A piston fired by class c at f rides f+2..f+5.  Its forced carriers are class c+1 in f+5
+  (a 6-rider slot for that body) and class c+1 also in f+4 (the same relative x, a 4-rider slot).  Its options are:
+  (i) E role: class c-1 carries in f+2 (4-slot) and f+3 (6-slot), so the piston costs 2 six-slot carries;
+  (iii) the tight ring: class c+1 carries in f+2 (6-slot) and the owner in f+3 / f+4 (6-slot in f+4), so it costs 3.
+  13 cells at PL18 needs <= 5 per six-slot, i.e. <= 30 six-slot carries per class triple of 12 pistons, so at least 6
+  pistons must take the E role.  One pusher per body by E is not enough.  E for a pusher means a pred cell in the
+  successor's K column at x0-2 (the K ext spot), which sits x-adjacent to the successor's pusher RB at x0-1 in f+3
+  (a drag).  The lane cell behind the pusher is reachable for one lane only.  Hand count of a 13-cell body (contacts 2,
+  RBs 2, K@0, K@2 (own sticky), K ext (own pusher), pads a-1, a, a+3, a+4, and 2 joins: K ext group -> K@0 around the RB,
+  K@0 -> K@2) gives no 12-cell body.  Sweep of distinct 6-rings with MAXLOAD 18 running (sweep18.sh, 216 rings up to
+  rotation / mirror / relabel; the pred-pred touches one lane at 2 links in every one of them).
+- ~16:10 PL18 sweep (ptp/sweep18.sh 0 40, sweep18_0_40.log): the first 40 of 216 distinct tight 6-rings x XS 0,0,0 / 0,1,0.
+  56 rings route (pipe90x: 43 at load 20, the rest 23-28) and 24 get no first routing.  The free-core MAXLOAD 18
+  rips of all three types: no save, 51 of 73 INFEASIBLE inside the 4.8 s budget, the rest timed out.  Tight 3-rings do not exist
+  (tightR.py 3, SEP 1-3).  PL18 stays open: it needs E-role carries for half the pistons (see ~15:37).
