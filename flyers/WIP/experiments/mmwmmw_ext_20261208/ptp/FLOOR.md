@@ -86,6 +86,9 @@ All of them need a body of class o-1 to put cells in the owner's S column.
   - the RB is replaced by K@-1 glue plus the rod;
   - K@1 (the pad gap) is still needed, because a rod or RB is not sticky and does not link K@0 to K@2.
   Total: 13 cells again (hand count, not built).
+- **Observer-powered pushers** (as in extension n4_25, where they bring a plate from 11 to 8 cells).  K@-1 becomes
+  glue and the body has 12 own cells.  But the owner rests just before its pushers fire, so the observer must sit on
+  a neighbour that moves then, and every body hosts one observer: 13 again.
 - **Odd-tick pulls (breaking the u4 race).** At its pull slot a body carries 6 riders: its own two pistons at u4,
   which the successor carries too, and the predecessor's four (S1 at u2, S2 at u5).  The u4 pistons are a race:
   if the successor moves first they leave with it, and the pull moves 13 + 4 = 17.  To decide that race, delay the
@@ -114,7 +117,7 @@ words, which have other carry segments, or predecessor-type carriers can change 
 
 ## 6. What is still open
 - Any design outside this family:
-  - other powering (observers, carriers of other words; rods are counted in section 4), or
+  - other powering (carriers of other words; rods and observers are counted in section 4), or
   - front bodies of other words, driven by the ring, that carry ring pistons (waiting for the user's ruling; engine-towed plates
     do not count).
 - The cell count assumes the push-then-pull lane (pusher at x0-1, sticky at x0+3, contact at x0) and RB power.
