@@ -453,6 +453,24 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl19/push_pull_mmwmmw_tight12.flyer": {
+      "sha256": "d38fa9cac3e57b3b9409efd3e923ff15005b70552738554d27c5408679e0cc90",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 40000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl19/push_pull_mmwmmw_tight6.flyer": {
+      "sha256": "d7bd6ae9706a1dd7d9fe38836bad494d18e935a8d2a74cb6568fcf5cb176cdba",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 20000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl20/crossfeed_wide_rear.flyer": {
       "sha256": "f3edd8fb7ec66a959af9bcba8b1dcde89f9052e010f73708166b9a47d915111b",
       "ticks": 10000,

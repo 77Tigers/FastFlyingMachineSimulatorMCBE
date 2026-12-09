@@ -626,3 +626,15 @@ contact+3, fires with the pusher, pulls one slot later).
   (ring 2 xs 0,1,0: 20/13/13, load 27; xs 0,-1,0: no first routing).  Ring 0 xs 0,1,0: sim 200 blocks in 600
   ticks from all 6 start slots at PL20, fails at PL19; bank_add 80/80 -> **flyers/bank/pl20/push_pull_mmwmmw_tight6.flyer**
   (6 bodies, 108 blocks, half the 12-ring).  Rebuild: RINGJ=tightR_6.json SFX=six bash pipe90x.sh 0 0,1,0.
+- ~15:33 **PL19: the "floor 20" above was wrong.**  The cell accounting fixed the core column at 5 (RB G G G RB); with
+  free core glue (gen2 CORE=rb: only contacts, pistons and RBs fixed) the core G at x0+1 is redundant whenever the
+  body's pad column in the predecessor's S already runs beside x0..x0+2 (pads S@0, S@1, S@2 join K@0 and K@2), so the
+  a != -1 bodies also drop to 13 cells: every body 13 cells + 6 riders = 19.  Found on the 6-ring (smaller CP-SAT):
+  ring 2 of tightR_6.json, xs 0,0,0, CORE=rb OWNR=3 NEAR=2 XR=2 MAXLOAD=19 FIRST=1 rip of all three types (4.7 s; the
+  same call times out at 5.1 s about half the time, run 5 of 6 saved).  Then the 12-ring: p90t_0_0_0_0 rip type 2
+  then type 1 with the same env (one type at a time; all three at once is UNKNOWN in 5 s).
+  - 6-ring pl19_six.pkl: bodies 13/13/13, model load 19, clean, connected; sim 200 in 600 ticks from all 6 start
+    slots at PL19, fails at PL18; bank_add 80/80 -> **flyers/bank/pl19/push_pull_mmwmmw_tight6.flyer** (106 blocks).
+  - 12-ring pl19_t12.pkl: all 13, load 19; same sim; 80/80 -> **flyers/bank/pl19/push_pull_mmwmmw_tight12.flyer**
+    (212 blocks).  Strict record now PL19.
+  - PL18 on the 6-ring: MAXLOAD 18 rips (CORE=rb) of each type and of all three INFEASIBLE at OWNR 2 / 3 (0.4-3.7 s).
