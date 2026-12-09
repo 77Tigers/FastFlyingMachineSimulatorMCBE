@@ -24,6 +24,7 @@ def disp(win):  # displacement at slot starts of an mmmmww body resting at win, 
     for t in range(6): D[t + 1] = D[t] + (0 if (t - win) % 6 in (0, 1) else 1)
     return D[:6]
 def hostcells(name):
+    if '+' in name: return sorted(set(sum((hostcells(n) for n in name.split('+')), [])))
     (x0, x1, y0, y1, z0, z1), kinds, fE = HOSTS[name]
     return [p for p, c in S[0].items() if x0 <= p[0] <= x1 and y0 <= p[1] <= y1 and z0 <= p[2] <= z1 and c in kinds]
 def track(H0):
@@ -34,7 +35,7 @@ def track(H0):
     return DX
 class Twin:
     def __init__(self, host):
-        self.host = host; self.H0 = hostcells(host); self.fE = HOSTS[host][2]
+        self.host = host; self.H0 = hostcells(host); self.fE = HOSTS[host.split('+')[0]][2]
         self.mat = 2 if any(S[0][p] == 2 for p in self.H0) else 1
         self.DE = disp(self.fE); self.DO = disp((self.fE + 3) % 6)
         pm = [0 if (t - self.fE - 2) % 3 == 0 else 1 for t in range(6)]   # plate rests fE+2, fE+5

@@ -222,6 +222,12 @@ imported into tools/spacetime.py; occw.py instead records, per slot, every cell 
   B11 12 cells + stub + 2 pistons + 3 riders = 18 (the max); engines 15.  build2.py writes the flyer.
   Caveat for the goal: the back is one trailing plate pulled by the engines' rear towers (the "front towers pull
   the back" picture), not an mmwmmw loop; the screws' mmmmww rear bodies sit right in front of it.
+- PL17 attempts (all fail): stub-free clamps on B11 (free.py: 64 clamps, separate plate RBs) route only with
+  >= 23-cell plates (fr3.py); pusher on B11 + sticky on B44 (same window, load 13; free.py B11+B44, 138 clamps):
+  >= 23 cells; square clamp on B44 (gen.py entry): 5 clamps, no plate under 23; removing any B11 cell breaks the engine
+  (trim.py).  So PL18 = 15 (rear host) + 1 stub + 2 pistons is the floor for clamps on these engines.
+- Goal caveat (open question for the user): each screw keeps its own mmmmww back ring right in front of the plate,
+  so the flyer may still count as "the normal mmmmww loop in the back".
 - What remains: the engines' front bodies have slack (PL15 B83-B86: 9-13), so Unit A plates can ride the FRONT or
   middle of a twin flyer at PL ~16-17 - not the goal.  Beating PL22 with an mmwmmw back via towers needs an engine
   whose rear bodies have slack (rear bodies without hopper riders), or a self-driven mmwmmw ring with <= 16-cell bodies.
