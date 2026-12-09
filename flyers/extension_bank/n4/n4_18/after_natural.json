@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "name": "ws12_1-after_natural",
+  "flyer": "candidate.flyer",
+  "period_ticks": 12,
+  "advance": 4,
+  "cycles": 3,
+  "recurrence": "exact",
+  "prescribed_script": "drive.txt",
+  "prescribed_order": "after_natural",
+  "ports": [
+    {
+      "name": "W01_in",
+      "role": "input",
+      "at": [
+        16,
+        6,
+        21
+      ],
+      "word": "wwmmmm"
+    },
+    {
+      "name": "W23_in",
+      "role": "input",
+      "at": [
+        14,
+        6,
+        16
+      ],
+      "word": "mmwwmm"
+    },
+    {
+      "name": "W45_in",
+      "role": "input",
+      "at": [
+        12,
+        2,
+        16
+      ],
+      "word": "mmmmww"
+    },
+    {
+      "name": "P_out",
+      "role": "output",
+      "at": [
+        16,
+        3,
+        16
+      ],
+      "word": "mwmmwm"
+    },
+    {
+      "name": "Q_out",
+      "role": "output",
+      "at": [
+        17,
+        4,
+        18
+      ],
+      "word": "mmwmmw"
+    },
+    {
+      "name": "R_out",
+      "role": "output",
+      "at": [
+        15,
+        1,
+        17
+      ],
+      "word": "wmmwmm"
+    }
+  ]
+}

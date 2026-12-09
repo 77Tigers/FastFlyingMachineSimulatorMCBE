@@ -29512,6 +29512,117 @@
       },
       "path": "flyers/extension_bank/n4/n4_17",
       "note": "hand-built with tools/spacetime.py"
+    },
+    {
+      "id": "n4_18",
+      "family": "N4",
+      "period_ticks": 12,
+      "advance": 4,
+      "bps": 3.333,
+      "key": "N4|C:mmmmww/wwmmmm/mmwwmm|S:mmwmmw|pull@2|T:mmwmmw+wmmwmm+mwmmwm",
+      "source_flyer": null,
+      "cells": 90,
+      "recurrence": "exact",
+      "boundary_envelope": null,
+      "ports": [
+        {
+          "name": "W01_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            16,
+            6,
+            21
+          ],
+          "caps": [
+            null,
+            null,
+            18,
+            18,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "W23_in",
+          "role": "input",
+          "word": "mmwwmm",
+          "at": [
+            14,
+            6,
+            16
+          ],
+          "caps": [
+            7,
+            7,
+            null,
+            null,
+            7,
+            7
+          ]
+        },
+        {
+          "name": "W45_in",
+          "role": "input",
+          "word": "mmmmww",
+          "at": [
+            12,
+            2,
+            16
+          ],
+          "caps": [
+            20,
+            20,
+            20,
+            20,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "P_out",
+          "role": "output",
+          "word": "mwmmwm",
+          "at": [
+            16,
+            3,
+            16
+          ]
+        },
+        {
+          "name": "Q_out",
+          "role": "output",
+          "word": "mmwmmw",
+          "at": [
+            17,
+            4,
+            18
+          ]
+        },
+        {
+          "name": "R_out",
+          "role": "output",
+          "word": "wmmwmm",
+          "at": [
+            15,
+            1,
+            17
+          ]
+        }
+      ],
+      "prescribed_strokes_per_period": 12,
+      "reference": {
+        "endogenous_max_load": 22,
+        "orders_80_samples": {
+          "before_natural": true,
+          "after_natural": true
+        }
+      },
+      "best": {
+        "status": "own design (mmwmmw extension work 2026-12-08)"
+      },
+      "path": "flyers/extension_bank/n4/n4_18",
+      "note": "hand-built with tools/spacetime.py"
     }
   ]
 }

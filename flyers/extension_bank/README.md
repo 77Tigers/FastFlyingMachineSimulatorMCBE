@@ -82,3 +82,6 @@ hopper stickies (loads 20-23, a mechanism proof).  `n4_17` (2026-12-09) is the s
 symmetric, with hopper carriers shared between plates and towers: every body's load <= 15 (sim max action 14/15),
 tower inputs capped at 14.  Build scripts and the analysis of which body sets can close into a
 flyer: `flyers/WIP/experiments/mmwmmw_ext_20261208/` (NOTES.md, plates/); republish with `plates/publish.py`.
+`n4_18` (Unit W3) drives all three mmwmmw classes P/Q/R from the three even-window towers W01/W23/W45 that every
+3.333 screw has (n4_15..17 need an odd-window tower, which none of our engines has); each plate gets one Unit A
+clamp, one rigid pull and one hopper carried by the next plate.  Max load 22 in both orders; tower caps 18/7/20.

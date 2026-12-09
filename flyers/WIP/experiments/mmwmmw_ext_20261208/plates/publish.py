@@ -51,24 +51,50 @@ the plates and the towers (towers carry 2-4 riders), which is what balances the 
 Ports: T1_in, T4_in prescribed (honey 5-cell rods + 5 glue each, caps 14); P_out (slime), Q_out (honey) natural.
 Loads (checker): P 13 cells (15 with riders), Q 11 (13-14), towers 10 (12-14); sim whole max action 14 (before_natural) / 15 (after_natural); tower input loads 11-14.
 '''),
+    dict(id='n4_18', src='../w3/out_ws12_1', cells=90, load=22,
+         key_shift=2, carriers=['W01_in', 'W23_in', 'W45_in'], targets=['P_out', 'Q_out', 'R_out'], action='pull@4',
+         rebuild="W3LAY='{\"P\": [[0,0],[1,0]], \"Q\": [[2,3],[0,1]], \"R\": [[-2,2],[0,-1]]}' python run_w3.py ws12_1 out_ws12_1 --samples  (run inside flyers/WIP/experiments/mmwmmw_ext_20261208/w3/)",
+         notes='''# n4_18  Unit W3: three mmwmmw plates behind the three even-window towers of a 3.333 screw (N4)   STATUS: PASS both orders, 80/80 each
+Own design, flyers/WIP/experiments/mmwmmw_ext_20261208/w3: w3.py (base: plates, clamps, rods; layout W3LAY),
+w3j.py (module scan + load-estimate local search), w3seq.py / w3opt.py (body-by-body routing with rip-up),
+ws12_1.py + ws12_1_sol.json (the answer), run_w3.py (export).
+Why: every 3.333 mmmmww engine we have (screw6, openplus6, mixed_screw PL15/16/17) uses only the windows 0-1, 2-3, 4-5,
+so n4_15..n4_17 (which need a window-1,2 tower) cannot be attached to them.  With even windows only, one or two plates
+cannot be driven (a plate's last-carrier at f1 / f3 / f5 must itself be a plate), but all three classes together can:
+  P (rests 1,4): clamp by W23 at f2, rigid pull f4 on W45, f5 hopper carried last by Q;
+  Q (rests 2,5): clamp by W01 at f0, rigid pull f2 on W23, f3 hopper carried last by R;
+  R (rests 0,3): clamp by W45 at f4, rigid pull f0 on W01, f1 hopper carried last by P.
+Clamps are Unit A's push-then-pull pairs (pusher + sticky 4 apart in the host's lane, powered by the plate's RBs).
+Ports: W01_in (wwmmmm), W23_in (mmwwmm), W45_in (mmmmww) prescribed, caps 18 / 7 / 20 = their model loads;
+P_out, Q_out, R_out natural.
+Loads (checker, cells + riders): P 17+3, Q 22, R 22, W01 18, W23 7 (5 cells), W45 20; sim whole max action 22 in
+both orders.  Layout P (0,0) lane +y, Q (y 2, z 3) lane +z, R (y -2, z 2) lane -z; not symmetric (the three classes
+are a 3-cycle, and 3-fold symmetry was avoided on purpose).
+'''),
 ]
 
 def main():
     ix = json.loads((BANK / 'index.json').read_text())
     ids = {e['id'] for e in ix['entries']}
     for E in ENTRIES:
-        src = HERE / E['src']; dst = BANK / 'n4' / E['id']
+        src = HERE / E['src'] if not E['src'].startswith('../') else (HERE / E['src']).resolve(); dst = BANK / 'n4' / E['id']
         dst.mkdir(parents=True, exist_ok=True)
         for f in ['candidate.flyer', 'drive.txt', 'before_natural.json', 'after_natural.json']:
             shutil.copy(src / f, dst / f)
         (dst / 'NOTES.md').write_text(E['notes'] + f'Rebuild: {E["rebuild"]}\n')
         c = json.loads((src / 'before_natural.json').read_text())
+        drive = [list(map(int, l.split())) for l in (src / 'drive.txt').read_text().splitlines() if l.strip()]
         ports = []
         k = E['key_shift']
         for p in c['ports']:
             q = dict(name=p['name'], role=p['role'], word=p['word'], at=p['at'])
             if p['role'] == 'input':
-                caps = [int((src / 'drive.txt').read_text().split()[4]) if ch == 'm' else None for ch in p['word']]
+                # per-slot caps of this port: drive lines whose (y, z) is the port's
+                caps = [None] * 6
+                for ln in drive:
+                    if (ln[2], ln[3]) == (p['at'][1], p['at'][2]):
+                        caps[(ln[0] // 2) % 6] = ln[4]
+                assert [c is not None for c in caps] == [ch == 'm' for ch in p['word']], (E['id'], p['name'], caps)
                 q['caps'] = caps
             ports.append(q)
         wd = {p['name']: p['word'] for p in c['ports']}
@@ -77,7 +103,7 @@ def main():
               '+'.join(rot(wd[n], k) for n in E['targets'])
         ent = dict(id=E['id'], family='N4', period_ticks=12, advance=4, bps=3.333, key=key,
                    source_flyer=None, cells=E['cells'], recurrence='exact', boundary_envelope=None, ports=ports,
-                   prescribed_strokes_per_period=8,
+                   prescribed_strokes_per_period=sum(1 for l in drive if l[0] < 12),
                    reference=dict(endogenous_max_load=E['load'],
                                   orders_80_samples=dict(before_natural=True, after_natural=True)),
                    best=dict(status='own design (mmwmmw extension work 2026-12-08)'),

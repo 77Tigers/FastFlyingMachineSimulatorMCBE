@@ -171,6 +171,11 @@ W01 f0 + f1 hopper carried last by P.  The hopper carriers form the forced cycle
   w3seq.py / w3try.sh (body-by-body routing), run_w3.py (contract export).
 - wp1 (layout P (0,0) lane +y, Q (y 2, z 3) lane +z, R (y -2, z 2) lane -z): checker clean, every body connected,
   max load 26 (plates 24-26, towers 16-21); contract PASS before_natural and after_natural (whole max action 24 / 26).
+- ws12_1 (same layout, P's hopper restricted by W3ONLY to two positions, rip-up passes in w3opt.py): loads P 20,
+  Q 22, R 22, W01 18, W23 7, W45 20; contract PASS 80/80 in both orders, whole max action 22.  Published as n4_18.
+- ws11_15 had model load 22 but failed in sim: Q's pull dragged R's observer while R also moved.  Fixed in
+  tools/spacetime.py (drags_moving_source: moving glue must not touch a foreign RB/observer even if that body moves
+  in the same slot, because pushes run one at a time).
 
 ## Closed c3 (three plates + three even towers, all moves inside) - dropped on the estimate (c3/)
 The towers follow the plates' pattern one level up (race rule): W01 clamp by W23 f2 + f3 hopper (last carrier R) +
@@ -192,3 +197,4 @@ rigid pull f4 on W45; W23 clamp by W45 f4 + f5 hopper (Q) + rigid pull f0 on W01
 - ~00:05 symmetric Unit AQ at load 15 (n4_17) published.
 - ~00:45 closed AQ dropped (estimate 31); three-plate unit behind an even-window screw passes (load 26).
 - ~01:25 closed c3 estimated 35 and dropped; w3 seed sweep reaches load 22.
+- ~02:00 ws12_1 published as n4_18 (publish.py now reads per-port caps and the stroke count from drive.txt).
