@@ -477,3 +477,31 @@ worse than the passive plate's 18 - but as an extension it is new (first mutual 
     Measured: an added RB on the carrier fixes the pushers' power (A: X3 (4,3,0); B: X2 (1,4,6); C: X1 (3,2,4)) but
     touches the other copy's slime (drags) and costs a cell on the carrier; as a REPLACEMENT of the carrier's own
     RB nothing clears all four powers (best 4 errors left).  Swapping all three is cell-neutral.  No gain.
+
+## Push-then-pull closed mmwmmw rings (ptp/, 10:20-10:55) - first sim-verified, PL22, banked
+Rider law (mmwmmw_pl_20261208/NOTES): pull-twice floor = cells + 5, push-then-pull floor = cells + 4.  Each run of a
+class-r body starts with a push (pusher at contact-1, fires r+1 / r+4) and ends with a sticky pull (sticky at
+contact+3, fires with the pusher, pulls one slot later).
+- ptp1.py re-times the record's lanes; pow1.py: every body powers its own four pistons with two RBs on a shared lateral
+  of its diagonal lane pair (x0-1: both pushers, x0+3: both stickies) - Unit A's core column RB,G,G,G,RB.
+  The record's lanes are too spread: connected bodies 19-20 cells, load 26 (rt2.py).
+- gen2.py: parametric geometries (lane pair, contact x0, core column per body) + two-phase routing.  Pitfalls found:
+  route() leaves its answer in the design (a second phase on the same design treats the pads as fixed - fake
+  "connected" answers); the checker does not test connectivity (gen2.comps does); a core column next to a foreign lane
+  powers that lane's pistons (pinwheel layouts die on power).
+- Tight chains (chain6.py / chain12.py): successor's core column touches the predecessor's free shared column (and no
+  foreign lane).  A chain steps by (2,1); 3-rings and rot180 6-rings cannot close; the rot90 12-ring closes with one
+  connecting layer at each corner (256 layouts, chain4.json).  Materials alternate (period 2) while classes repeat
+  (period 3), so rot90 is a geometric symmetry only (X0 S / X3 H); rot180 keeps both.
+- tools/spacetime_route.py lazy cuts fixed: components made only of added cells were never cut (floating pads were
+  returned as connected); a redstone block shared by two components made the cut infinite.  Now every component off
+  the root gets a separator cut (an implication for added-only components).
+- Routing that works: (1) flow connectivity in feasibility mode (first=True) with the rot90 tie gives a connected but
+  fat ring (40-cell bodies); (2) coordinate descent rip12.py / rip12m.py: rip one body type (all its rot90 images)
+  to its core and re-route it with everything else fixed (1-3 s per step).  pipe90.sh does both.
+- Result (geometry 0, contact offsets 0): bodies 16 (corner) / 14 / 14, model load 22 = sim: 3.333 bps from all 6
+  start slots at PL22, fails at PL21; 80/80 -> banked flyers/bank/pl22/push_pull_mmwmmw_ring12.flyer.  Loads: middle
+  bodies 14 + 4..6 riders = 18-20; corners 16 + 6 = 22 at slots 2 / 5.  Riders alternate 4 / 6 (not the ideal 4):
+  a body's own pusher / sticky at the slot after its self-carry slot touches both the body and its successor.
+  Corner 15 cells (drop the own-carry connector) = load 21 but disconnects the own-carry pad; the predecessor cannot
+  take the carry (its pad would touch the next slime body).

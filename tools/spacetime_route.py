@@ -116,7 +116,10 @@ def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_
             for k in items: m.AddHint(x[k], k in hs)
         if maxadd is not None: m.Add(sum(x.values()) <= maxadd)
         for ng in nogoods: m.AddBoolOr([x[k].Not() for k in ng])
-        for cut in cuts: m.AddBoolOr([x[k] for k in cut])
+        for cut in cuts:
+            if isinstance(cut, tuple):   # ('imp', key, separator): key chosen -> some separator cell chosen
+                m.AddBoolOr([x[cut[1]].Not()] + [x[k] for k in cut[2]])
+            else: m.AddBoolOr([x[k] for k in cut])
         for nd in (need if carry is True else [n for n in need if carry and n in carry]):
             fx = [x[k] for k in items if nd in cand[k]]
             if not fx:
@@ -262,7 +265,7 @@ def _cuts(d, sol, items):
         groups = {}
         for c, k in comp.items(): groups.setdefault(k, set()).add(c)
         R0 = groups[comp[root]]
-        bad = [K for k, K in groups.items() if root not in K and any(c in body.cells for c in K)]
+        bad = [K for k, K in groups.items() if root not in K]   # components of chosen cells only count too
         if not bad: continue
         nodes = set(body.cells) | cand_of.get(b, set())
         G = nx.DiGraph()
@@ -275,18 +278,24 @@ def _cuts(d, sol, items):
                     G.add_edge((u, 1), (v, 0), capacity=INF)
         for K in bad:
             H = G.copy()
-            for c in K:
-                if c in body.cells: H.add_edge('S', (c, 0), capacity=INF)
+            # sources: the component's fixed GLUE cells (a redstone block / observer is a leaf that may touch several
+            # components and connects none of them); a component without fixed glue is cut from one chosen cell
+            fixedK = [c for c in K if c in body.cells and isglue(c)]
+            chosenK = sorted(c for c in K if c not in body.cells)
+            if not fixedK and not chosenK: continue
+            src = fixedK or [chosenK[0]]
+            for c in src: H.add_edge('S', (c, 0), capacity=INF)
+            if not fixedK: H.remove_edge((src[0], 0), (src[0], 1)); H.add_edge((src[0], 0), (src[0], 1), capacity=INF)
             for c in R0:
-                if c in body.cells: H.add_edge((c, 1), 'T', capacity=INF)
-            # leaves only pass on from the source side
-            for c in nodes:
-                if c in body.cells and not isglue(c) and c not in K:
+                if c in body.cells and isglue(c): H.add_edge((c, 1), 'T', capacity=INF)
+            for c in nodes:   # leaves pass nothing on
+                if c in body.cells and not isglue(c):
                     for dd in NB6:
                         v = add(c, dd)
                         if H.has_edge((c, 1), (v, 0)): H.remove_edge((c, 1), (v, 0))
             val, (A, Bset) = nx.minimum_cut(H, 'S', 'T')
-            if val >= INF: continue          # cannot be connected at all: leave it to the solver / no-goods
+            if val >= INF: continue   # joined through fixed glue already (cannot happen for true components)
             sep = [(b, v) for v in nodes if v not in body.cells and (v, 0) in A and (v, 1) in Bset]
-            if sep: out.append(sorted(sep))
+            if not fixedK: out.append(('imp', (b, src[0]), sorted(sep)))   # sep empty (val 0): never connectable
+            else: out.append(sorted(sep))                                   # sep empty: infeasible
     return out

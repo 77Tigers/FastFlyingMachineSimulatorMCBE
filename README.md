@@ -202,7 +202,8 @@ Design (bodies, words, pistons with fire slots and victims, from `hoptrace`) and
 [`tools/spacetime_route.py`](tools/spacetime_route.py) `route(design, boxes, budget)` adds the fewest glue cells to
 such a Design so every body is connected and every piston has a carrier (CP-SAT over checker-filtered candidate
 cells; `tie=` forces a symmetric answer, `caps=` bounds a body's cells, `conn='lazy'` uses separator cuts instead of
-a flow model; `cand=` takes candidates precomputed body by body with `candidates(design, body, box)`, so a big box
+a flow model (every component off the root gets a cut, also one made only of added cells; a redstone block or
+observer never joins two components; note that `route` leaves its answer in the design); `cand=` takes candidates precomputed body by body with `candidates(design, body, box)`, so a big box
 fits in several short runs; `conn=[bodies]` connects only those bodies; `minload=True` minimises the max body load - cells plus moving pistons
 next to the body's glue, per move slot - before the cell count; `hint={body: cells}` warm-starts CP-SAT from an earlier answer and `maxadd=` bounds the added cells, so a minimisation can continue over several short runs). [`tools/slot_closure.py`](tools/slot_closure.py) `BODY ... [--assign]` asks the same model at slot level for a set
 of body words only (`NAME=mmwmmw` or presets `M0`-`M2`, `T0`-`T5`): which push / pull, rigid host or hopper carrier

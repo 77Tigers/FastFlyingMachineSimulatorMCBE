@@ -116,3 +116,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 18,twin_screw_mmwmmw_tailplate,14,3347,3333,596,136664
 22,pull_twice_mmwmmw_ring6,0,3333,3333,128,20000
 22,pull_twice_mmwmmw_ring12,0,3333,3333,256,40000
+22,push_pull_mmwmmw_ring12,13,3346,3333,232,40000

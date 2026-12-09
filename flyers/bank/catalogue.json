@@ -525,6 +525,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl22/push_pull_mmwmmw_ring12.flyer": {
+      "sha256": "5e86bc55b87cb43c7ff1de207303e069f833751d1b7e6835d07f444c88e0219d",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 40000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl23/four_push_ring.flyer": {
       "sha256": "e664634e53b57b608e7f67a5963591023e0b3adf84b5cc483ed8a3ceab512108",
       "ticks": 10000,
