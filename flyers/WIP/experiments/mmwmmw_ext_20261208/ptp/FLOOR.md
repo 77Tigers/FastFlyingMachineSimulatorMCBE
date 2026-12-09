@@ -20,7 +20,7 @@ For push-then-pull pistons this allows only five contact segments (`segcover.py`
 | --- | --- |
 | owner | O{3,4} |
 | successor class | S1{2}, S2{4,5} |
-| predecessor class | R1{2,3}, R2{5} |
+| predecessor class | R1{2,3}, R2{5} (R2 invalid, section 3) |
 
 The O segment always contains u4: a contact that exists at u3 still exists at u4. So every cover built from
 owner and successor alone is {O,S1,S2}, which carries u4 twice.
