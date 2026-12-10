@@ -74,3 +74,12 @@ was >= 20 (`../mmwmmw_ext_20261208/closedH/`), so helpers need a cheaper design 
 - Contact graphs (tools/contact_plans.py): six-phase screw octahedron (floor 4), prism without offset 1 (floor 5,
   mirror layout possible, rot180 not); 4-word front K4 (floor 5), K4 - AB (floor 7, rot180 possible).  Sheets (each
   body one x level) are impossible (screw6w/sheet1d.py).
+
+## Status 12-10 02:10
+- First closed W-class engine: banked `flyers/bank/pl56/wmwmmm_screw6.flyer`.  It is a six-phase screw of all six
+  wmwmmm rotations, 80/80 at PL56, fails at 55.  Built from the carriers-only grid skeleton (`screw6w/w6_3_up_nocon0.pkl`,
+  load 15) by glue joins over precomputed free cells (`screw6w/free6.py`, `joinfree.py`; each run < 1 s).  It is
+  expensive: each skeleton body needs a Manhattan MST of 23-28 join cells.  Other grids join at 63-76, and a cube-face
+  layout has no 2-fold symmetry.  So the W-class front cannot get below 19.  screw6w/README.md has the details.
+- Two tower engines in front of the n4_27 ring do not beat one: the engines are 12 x 17 against a 6 x 5 ring face
+  (NOTES 02:07).
