@@ -73,7 +73,7 @@ that stack each body's carriers are all at one local x, and every lane pierces e
   family cannot go much below ~40.  CP-SAT with connectivity, warm-started from the PL56 design (`improve6.py`,
   candidates = free cells within R of the current cells), returns the hint unchanged at R=1.  With caps 52 (R=1) or
   54 (R=2) it finds nothing in 5 s.
-- Cube faces for the octahedron (checked on paper, 02:06): A_k and B_k = sigma(A_k) would be opposite faces, so they
+- Cube faces for the octahedron (checked on paper, 02:04): A_k and B_k = sigma(A_k) would be opposite faces, so they
   never touch, and the other four are adjacent.  The trouble is the x-axis pair: both bodies sit in the centre (y, z)
   column, one in front and one behind, and they are a sigma pair.  But sigma keeps body-local x (shift DXS(k) in
   {-1, 0, 1}), and the two must be a lane length apart in x.  Six bodies have no 4-fold symmetry.  So a symmetric cube
