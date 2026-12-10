@@ -1335,3 +1335,11 @@ contact+3, fires with the pusher, pulls one slot later).
     engine centres differ by a half block in z, so no common rot180 axis).  Even towers do not close at slot level
     (contact_plans: no plan for T0 T2 (+T4, +T1/T3/T5, +mwmwmm), with or without the ring's spare): only a self-timed
     engine like mixed_screw can be the front.
+- ~07:00 (12-10) How mixed_screw_pl15 makes the even-tower moves the slot model cannot (T0@4, T2@0, T4@2; hoptrace
+  48 24 12).  Example: piston 121 pushes E (wwmmmm).  Cycle 1: powered at slots 2, 3, 4, it rides E at 2 and 3
+  (E is pushed by other pistons then, so 121 is moving and skipped) and fires on E at 4, a push right after a move.
+  Cycle 2: powered at 2 only, it fires on E at 2 itself.  So every body has a pool of pushers powered over windows.
+  Whichever one is free acts first, and the others ride the victim and act later.  The slot model's race rule
+  (no push right after a move) and its fixed fire slot exclude exactly this.  slot_closure --norace alone does not
+  help: T0@4 still has no power source with a unique offset.  A slot model with pusher pools would need power
+  windows plus a "victim moving -> skip" rule.  Not built.
