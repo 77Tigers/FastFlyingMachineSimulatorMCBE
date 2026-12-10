@@ -142,4 +142,5 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] n4_35 power bodies open to the front, 3-6 steps (tfront/open12.py, NOTES 10:22)
 - [x] symmetric tower fronts: rot90 centres never match mixed_screw's; one parity powers at most 5 of 6 sticky classes on the 6-ring; ring spare cannot carry tower pistons (NOTES 10:24)
 - [x] extension n4_36: 6-ring one-parity (odd) front by mixing RB drop + pad shed, 80/80 both orders at 18, fails 17; X0Pb carrier enclosed (NOTES 10:28)
+- [x] 6-ring one-parity splits: b1 variant also blocked by the axis pocket (2, 2..3, 1): +x exit drags a moving piston, other sides occupied or glue contact (NOTES 10:29)
 - [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report

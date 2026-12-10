@@ -1529,3 +1529,6 @@ contact+3, fires with the pusher, pulls one slot later).
   (y = 2.5, z = 1), and every other neighbour adds a checker error.  So the pocket on the 6-ring's axis at
   (2, 2..3, 1) holds a carrier in every split tried (n4_32, n4_36, b1), and it is closed to the front.  Not verified
   in sim (same interface as n4_36 apart from which sticky the pocket serves).
+  Why the pocket is closed (b1, X1Pb carrier (2,3,1)): +x neighbour (3,3,1) drags a moving source (a piston passes
+  there at slot 0), (1,3,1) touches X1 / X4 glue, (2,4,1) / (2,3,2) are occupied by ring cells over the cycle,
+  (2,3,0) moves into another group, and (2,2,1) is its own image's cell.
