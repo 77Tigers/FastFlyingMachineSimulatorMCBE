@@ -42,6 +42,9 @@
 >   same way.
 > - A six-tower screw with the rigid slot plan puts 6 lanes on each body's 4 sides, an estimated 21-25 per host
 >   (tscrew/README.md).
+> - Pusher pools (ring with push-push, both pushers powered by the owner's RB over a window, random order) are
+>   legal in the sim; a 12-cell body template exists on paper, but its foreign carrier cells cost 4 more per body
+>   (x-offset obstruction around the class cycle; NOTES 07:13-07:19).
 > Open ideas: hopper-based tower plans with fewer lanes per body; helper drives whose lanes are designed with the
 > ring.  Tools: `tools/contact_plans.py`, `tools/slot_closure.py`, `tools/spacetime_join.py` (free-cell joins),
 > `tools/spacetime_route.py`.
