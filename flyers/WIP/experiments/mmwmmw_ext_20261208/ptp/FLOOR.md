@@ -225,13 +225,15 @@ with T1 and T3 instead, every piston is rigid (the prism, floor 4, 12 bodies).
    apply) whose bodies stay <= 13 cells at 5 riders.  A one-sheet-per-body stack has no layout (`../screw6w/sheet4.py`).
 
 4. a tower engine in front of the 12-ring (n4_33: 16 one-cell carriers of wwmmmm / mmwwmm; n4_34: the same for the
-   other tower phase, mwwmmm / mmmwwm; all open to the front; the 12-ring's stickies can also all be powered by
-   towers).  Tower parity is relative to the engine's start phase, so any tower engine can serve either.  Towers
+   other tower phase, mwwmmm / mmmwwm; all open to the front; n4_35: the 12-ring's 24 stickies powered by 2-cell
+   bodies of T0, T2, T4 only, all open to the front, 3-6 cells to x >= 9).  Tower parity is relative to the engine's start phase, so any tower engine can serve either.  Towers
    of one parity close at slot level only with two more words (floor 5, e.g. T1 T3 T5 + T0 + mmwmwm).  The cheap
    tower-only engines (mixed_screw_pl15, screw6_pl18, openplus6_pl18) close with pusher pools instead (power
    windows, several pushers riding one victim, the schedule changing from cycle to cycle: ../NOTES.md 12-10
    06:52-06:54), which neither slot_closure nor contact_plans models.  mixed_screw_pl15 as placed is 3-8 cells from
    the carrier cells, and the PL18 engines have no spare load.  n4_34's T3 cells sit inside the ring's hollow and
-   its T1 cells outside the corners (NOTES 07:11), so the front would be many small bodies.
+   its T1 cells outside the corners (NOTES 07:11), so the front would be many small bodies.  mixed_screw_pl15 has exactly
+   n4_35's words and about 3 spare load per push, but its rot180 centre is half a block off the ring's, so a joint
+   placement is not symmetric, and 3-6 finger cells exceed that spare.
 
 None of these is a small search.
