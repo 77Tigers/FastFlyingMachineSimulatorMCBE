@@ -167,8 +167,9 @@ The user's ruling lets front bodies of other words carry or power ring pistons. 
 | n4_32 | everything but one front pad per body, relinked by one new cell (13 cells, both RBs) | 18 |
 | n4_33 | n4_32's change on the 12-ring; carriers: 16 one-cell even-tower bodies, open to the front | 18 |
 | n4_34 | n4_33 for the other tower phase (carriers mwwmmm, mmmwwm), 16 one-cell bodies | 18 |
+| n4_35 | n4_27's change on the 12-ring; 24 two-cell power bodies of T0, T2, T4 only | 18 |
 
-All ten extensions pass 80/80 in both orders, but their front bodies are prescribed inputs.  A record needs those
+All eleven extensions pass 80/80 in both orders, but their front bodies are prescribed inputs.  A record needs those
 front bodies driven by a closed front whose own load is <= 18.  Every attempt to close one fails:
 
 - **Tower engines (the only cheap 3.333 engines: PL15-18, all tower class).**  A tower T_w powers fire slot w+2 with

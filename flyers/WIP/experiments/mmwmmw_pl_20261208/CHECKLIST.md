@@ -137,4 +137,6 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] 10:11 progress update given
 - [x] evidence re-run 10:15: PL19 rings pass at 19, fail 80/80 at 18; PL56 screw passes; n4_32..n4_34 80/80 both orders (NOTES 10:15)
 - [x] 12-ring rbshare: no RB powers another body's pistons (NOTES 10:13); pool offset sums for all provider types (NOTES 10:14)
+- [x] pool step verified in the simulator (pooltest.py, NOTES 10:16)
+- [x] extension n4_35: 12-ring front power by T0 / T2 / T4 only, 80/80 both orders at 18, fails 17 (NOTES 10:20)
 - [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report

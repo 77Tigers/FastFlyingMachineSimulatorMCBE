@@ -1483,3 +1483,10 @@ contact+3, fires with the pusher, pulls one slot later).
   the -y pusher fires at tick 1 (state 1, now at x -2 from X), the +y pusher is dragged along (still at -1, state 0),
   and at tick 3 (the next slot start) it fires and X moves again.  Seeds 1-5: the same with the roles swapped.  So
   X moves at two consecutive slots whichever pusher goes first, powered only by its own RB, as 07:19 assumed.
+- ~10:20 (12-10) **Extension n4_35: the 12-ring without its 12 front RBs (12 + 6 = 18), its 24 stickies powered by
+  three even tower words only** (tfront/pow12sym.py, 2.7 s: first clean rot90-symmetric 2-cell option per sticky of
+  X0-X2).  X0Pb T4 observer, X0Qb T2 RB, X1Pb T0 RB, X1Qb T2 observer, X2Pb T0 observer, X2Qb T4 RB, each x4.
+  run_fs1.py 18: PASS 80/80 both orders (44.1 s / 41.2 s); 17: both orders fail (push limit exceeded at tick 2).
+  On the 6-ring X0Pb needed T5 (n4_30 / n4_31); on the 12-ring T0, T2, T4 suffice, which is mixed_screw_pl15's word
+  set.  But mixed_screw's rot180 centre and the ring's differ by half a block in z (NOTES 06:4x), so a joint
+  placement is not symmetric.

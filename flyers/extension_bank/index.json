@@ -34009,6 +34009,585 @@
       },
       "path": "flyers/extension_bank/n4/n4_34",
       "note": "hand-built with tools/spacetime.py"
+    },
+    {
+      "id": "n4_35",
+      "family": "N4",
+      "period_ticks": 12,
+      "advance": 4,
+      "bps": 3.333,
+      "key": "N4|C:wwmmmm/mmwwmm/mmmmww|S:mmwmmw|power@0|T:mmwmmw*12",
+      "source_flyer": null,
+      "cells": 192,
+      "recurrence": "exact",
+      "boundary_envelope": null,
+      "ports": [
+        {
+          "name": "P0_0_in",
+          "role": "input",
+          "word": "mmmmww",
+          "at": [
+            19,
+            6,
+            0
+          ],
+          "caps": [
+            18,
+            18,
+            18,
+            18,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "P0_1_in",
+          "role": "input",
+          "word": "mmmmww",
+          "at": [
+            19,
+            0,
+            5
+          ],
+          "caps": [
+            18,
+            18,
+            18,
+            18,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "P0_2_in",
+          "role": "input",
+          "word": "mmmmww",
+          "at": [
+            19,
+            5,
+            11
+          ],
+          "caps": [
+            18,
+            18,
+            18,
+            18,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "P0_3_in",
+          "role": "input",
+          "word": "mmmmww",
+          "at": [
+            19,
+            11,
+            6
+          ],
+          "caps": [
+            18,
+            18,
+            18,
+            18,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "P1_0_in",
+          "role": "input",
+          "word": "mmwwmm",
+          "at": [
+            21,
+            5,
+            2
+          ],
+          "caps": [
+            18,
+            18,
+            null,
+            null,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "P1_1_in",
+          "role": "input",
+          "word": "mmwwmm",
+          "at": [
+            21,
+            2,
+            6
+          ],
+          "caps": [
+            18,
+            18,
+            null,
+            null,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "P1_2_in",
+          "role": "input",
+          "word": "mmwwmm",
+          "at": [
+            21,
+            6,
+            9
+          ],
+          "caps": [
+            18,
+            18,
+            null,
+            null,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "P1_3_in",
+          "role": "input",
+          "word": "mmwwmm",
+          "at": [
+            21,
+            9,
+            5
+          ],
+          "caps": [
+            18,
+            18,
+            null,
+            null,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "P2_0_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            22,
+            8,
+            2
+          ],
+          "caps": [
+            null,
+            null,
+            18,
+            18,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "P2_1_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            22,
+            2,
+            3
+          ],
+          "caps": [
+            null,
+            null,
+            18,
+            18,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "P2_2_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            22,
+            3,
+            9
+          ],
+          "caps": [
+            null,
+            null,
+            18,
+            18,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "P2_3_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            22,
+            9,
+            8
+          ],
+          "caps": [
+            null,
+            null,
+            18,
+            18,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "P3_0_in",
+          "role": "input",
+          "word": "mmwwmm",
+          "at": [
+            20,
+            6,
+            3
+          ],
+          "caps": [
+            18,
+            18,
+            null,
+            null,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "P3_1_in",
+          "role": "input",
+          "word": "mmwwmm",
+          "at": [
+            20,
+            3,
+            5
+          ],
+          "caps": [
+            18,
+            18,
+            null,
+            null,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "P3_2_in",
+          "role": "input",
+          "word": "mmwwmm",
+          "at": [
+            20,
+            5,
+            8
+          ],
+          "caps": [
+            18,
+            18,
+            null,
+            null,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "P3_3_in",
+          "role": "input",
+          "word": "mmwwmm",
+          "at": [
+            20,
+            8,
+            6
+          ],
+          "caps": [
+            18,
+            18,
+            null,
+            null,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "P4_0_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            21,
+            11,
+            3
+          ],
+          "caps": [
+            null,
+            null,
+            18,
+            18,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "P4_1_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            21,
+            3,
+            0
+          ],
+          "caps": [
+            null,
+            null,
+            18,
+            18,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "P4_2_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            21,
+            0,
+            8
+          ],
+          "caps": [
+            null,
+            null,
+            18,
+            18,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "P4_3_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            21,
+            8,
+            11
+          ],
+          "caps": [
+            null,
+            null,
+            18,
+            18,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "P5_0_in",
+          "role": "input",
+          "word": "mmmmww",
+          "at": [
+            20,
+            8,
+            4
+          ],
+          "caps": [
+            18,
+            18,
+            18,
+            18,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "P5_1_in",
+          "role": "input",
+          "word": "mmmmww",
+          "at": [
+            20,
+            4,
+            3
+          ],
+          "caps": [
+            18,
+            18,
+            18,
+            18,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "P5_2_in",
+          "role": "input",
+          "word": "mmmmww",
+          "at": [
+            20,
+            3,
+            7
+          ],
+          "caps": [
+            18,
+            18,
+            18,
+            18,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "P5_3_in",
+          "role": "input",
+          "word": "mmmmww",
+          "at": [
+            20,
+            7,
+            8
+          ],
+          "caps": [
+            18,
+            18,
+            18,
+            18,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "X0_out",
+          "role": "output",
+          "word": "wmmwmm",
+          "at": [
+            14,
+            4,
+            1
+          ]
+        },
+        {
+          "name": "X1_out",
+          "role": "output",
+          "word": "mwmmwm",
+          "at": [
+            13,
+            6,
+            2
+          ]
+        },
+        {
+          "name": "X2_out",
+          "role": "output",
+          "word": "mmwmmw",
+          "at": [
+            13,
+            8,
+            3
+          ]
+        },
+        {
+          "name": "X3_out",
+          "role": "output",
+          "word": "wmmwmm",
+          "at": [
+            14,
+            10,
+            4
+          ]
+        },
+        {
+          "name": "X4_out",
+          "role": "output",
+          "word": "mwmmwm",
+          "at": [
+            13,
+            9,
+            6
+          ]
+        },
+        {
+          "name": "X5_out",
+          "role": "output",
+          "word": "mmwmmw",
+          "at": [
+            13,
+            8,
+            8
+          ]
+        },
+        {
+          "name": "X6_out",
+          "role": "output",
+          "word": "wmmwmm",
+          "at": [
+            14,
+            6,
+            10
+          ]
+        },
+        {
+          "name": "X7_out",
+          "role": "output",
+          "word": "mwmmwm",
+          "at": [
+            13,
+            5,
+            9
+          ]
+        },
+        {
+          "name": "X8_out",
+          "role": "output",
+          "word": "mmwmmw",
+          "at": [
+            13,
+            3,
+            8
+          ]
+        },
+        {
+          "name": "X9_out",
+          "role": "output",
+          "word": "wmmwmm",
+          "at": [
+            14,
+            1,
+            6
+          ]
+        },
+        {
+          "name": "X10_out",
+          "role": "output",
+          "word": "mwmmwm",
+          "at": [
+            13,
+            2,
+            5
+          ]
+        },
+        {
+          "name": "X11_out",
+          "role": "output",
+          "word": "mmwmmw",
+          "at": [
+            13,
+            3,
+            3
+          ]
+        }
+      ],
+      "prescribed_strokes_per_period": 96,
+      "reference": {
+        "endogenous_max_load": 18,
+        "orders_80_samples": {
+          "before_natural": true,
+          "after_natural": true
+        }
+      },
+      "best": {
+        "status": "own design (mmwmmw extension work 2026-12-08)"
+      },
+      "path": "flyers/extension_bank/n4/n4_35",
+      "note": "hand-built with tools/spacetime.py"
     }
   ]
 }

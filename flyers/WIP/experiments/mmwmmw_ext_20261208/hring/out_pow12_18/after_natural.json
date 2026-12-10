@@ -1,0 +1,373 @@
+{
+  "version": 1,
+  "name": "front_power_pow12-after_natural",
+  "flyer": "candidate.flyer",
+  "period_ticks": 12,
+  "advance": 4,
+  "cycles": 3,
+  "recurrence": "exact",
+  "prescribed_script": "drive.txt",
+  "prescribed_order": "after_natural",
+  "ports": [
+    {
+      "name": "P0_0_in",
+      "role": "input",
+      "at": [
+        19,
+        6,
+        0
+      ],
+      "word": "mmmmww"
+    },
+    {
+      "name": "P0_1_in",
+      "role": "input",
+      "at": [
+        19,
+        0,
+        5
+      ],
+      "word": "mmmmww"
+    },
+    {
+      "name": "P0_2_in",
+      "role": "input",
+      "at": [
+        19,
+        5,
+        11
+      ],
+      "word": "mmmmww"
+    },
+    {
+      "name": "P0_3_in",
+      "role": "input",
+      "at": [
+        19,
+        11,
+        6
+      ],
+      "word": "mmmmww"
+    },
+    {
+      "name": "P1_0_in",
+      "role": "input",
+      "at": [
+        21,
+        5,
+        2
+      ],
+      "word": "mmwwmm"
+    },
+    {
+      "name": "P1_1_in",
+      "role": "input",
+      "at": [
+        21,
+        2,
+        6
+      ],
+      "word": "mmwwmm"
+    },
+    {
+      "name": "P1_2_in",
+      "role": "input",
+      "at": [
+        21,
+        6,
+        9
+      ],
+      "word": "mmwwmm"
+    },
+    {
+      "name": "P1_3_in",
+      "role": "input",
+      "at": [
+        21,
+        9,
+        5
+      ],
+      "word": "mmwwmm"
+    },
+    {
+      "name": "P2_0_in",
+      "role": "input",
+      "at": [
+        22,
+        8,
+        2
+      ],
+      "word": "wwmmmm"
+    },
+    {
+      "name": "P2_1_in",
+      "role": "input",
+      "at": [
+        22,
+        2,
+        3
+      ],
+      "word": "wwmmmm"
+    },
+    {
+      "name": "P2_2_in",
+      "role": "input",
+      "at": [
+        22,
+        3,
+        9
+      ],
+      "word": "wwmmmm"
+    },
+    {
+      "name": "P2_3_in",
+      "role": "input",
+      "at": [
+        22,
+        9,
+        8
+      ],
+      "word": "wwmmmm"
+    },
+    {
+      "name": "P3_0_in",
+      "role": "input",
+      "at": [
+        20,
+        6,
+        3
+      ],
+      "word": "mmwwmm"
+    },
+    {
+      "name": "P3_1_in",
+      "role": "input",
+      "at": [
+        20,
+        3,
+        5
+      ],
+      "word": "mmwwmm"
+    },
+    {
+      "name": "P3_2_in",
+      "role": "input",
+      "at": [
+        20,
+        5,
+        8
+      ],
+      "word": "mmwwmm"
+    },
+    {
+      "name": "P3_3_in",
+      "role": "input",
+      "at": [
+        20,
+        8,
+        6
+      ],
+      "word": "mmwwmm"
+    },
+    {
+      "name": "P4_0_in",
+      "role": "input",
+      "at": [
+        21,
+        11,
+        3
+      ],
+      "word": "wwmmmm"
+    },
+    {
+      "name": "P4_1_in",
+      "role": "input",
+      "at": [
+        21,
+        3,
+        0
+      ],
+      "word": "wwmmmm"
+    },
+    {
+      "name": "P4_2_in",
+      "role": "input",
+      "at": [
+        21,
+        0,
+        8
+      ],
+      "word": "wwmmmm"
+    },
+    {
+      "name": "P4_3_in",
+      "role": "input",
+      "at": [
+        21,
+        8,
+        11
+      ],
+      "word": "wwmmmm"
+    },
+    {
+      "name": "P5_0_in",
+      "role": "input",
+      "at": [
+        20,
+        8,
+        4
+      ],
+      "word": "mmmmww"
+    },
+    {
+      "name": "P5_1_in",
+      "role": "input",
+      "at": [
+        20,
+        4,
+        3
+      ],
+      "word": "mmmmww"
+    },
+    {
+      "name": "P5_2_in",
+      "role": "input",
+      "at": [
+        20,
+        3,
+        7
+      ],
+      "word": "mmmmww"
+    },
+    {
+      "name": "P5_3_in",
+      "role": "input",
+      "at": [
+        20,
+        7,
+        8
+      ],
+      "word": "mmmmww"
+    },
+    {
+      "name": "X0_out",
+      "role": "output",
+      "at": [
+        14,
+        4,
+        1
+      ],
+      "word": "wmmwmm"
+    },
+    {
+      "name": "X1_out",
+      "role": "output",
+      "at": [
+        13,
+        6,
+        2
+      ],
+      "word": "mwmmwm"
+    },
+    {
+      "name": "X2_out",
+      "role": "output",
+      "at": [
+        13,
+        8,
+        3
+      ],
+      "word": "mmwmmw"
+    },
+    {
+      "name": "X3_out",
+      "role": "output",
+      "at": [
+        14,
+        10,
+        4
+      ],
+      "word": "wmmwmm"
+    },
+    {
+      "name": "X4_out",
+      "role": "output",
+      "at": [
+        13,
+        9,
+        6
+      ],
+      "word": "mwmmwm"
+    },
+    {
+      "name": "X5_out",
+      "role": "output",
+      "at": [
+        13,
+        8,
+        8
+      ],
+      "word": "mmwmmw"
+    },
+    {
+      "name": "X6_out",
+      "role": "output",
+      "at": [
+        14,
+        6,
+        10
+      ],
+      "word": "wmmwmm"
+    },
+    {
+      "name": "X7_out",
+      "role": "output",
+      "at": [
+        13,
+        5,
+        9
+      ],
+      "word": "mwmmwm"
+    },
+    {
+      "name": "X8_out",
+      "role": "output",
+      "at": [
+        13,
+        3,
+        8
+      ],
+      "word": "mmwmmw"
+    },
+    {
+      "name": "X9_out",
+      "role": "output",
+      "at": [
+        14,
+        1,
+        6
+      ],
+      "word": "wmmwmm"
+    },
+    {
+      "name": "X10_out",
+      "role": "output",
+      "at": [
+        13,
+        2,
+        5
+      ],
+      "word": "mwmmwm"
+    },
+    {
+      "name": "X11_out",
+      "role": "output",
+      "at": [
+        13,
+        3,
+        3
+      ],
+      "word": "mmwmmw"
+    }
+  ]
+}
