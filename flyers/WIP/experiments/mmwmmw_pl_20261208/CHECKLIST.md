@@ -108,7 +108,7 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] mmmmww tower front for n4_27: assessed on paper, needs 6 screws whose rear hosts can't all reach the 6x5 front face -> >= 19; not built (NOTES 00:12)
 - [x] wmwmmm-class front engine (main research project): six-phase screw (screw6w/) and 4-word front analysed - grid router >= 19 connected, tight layouts block the f-1 sticky carrier, octahedron / K4 contact graphs have no symmetric planar layout, single sheets impossible; tools/contact_plans.py (NOTES 01:01-01:35)
 - [x] HANDOFF prompt: point to n4_29 and the contact-graph results (01:37)
-- [x] local closure of n4_29 helpers: per helper, plans with carriers restricted to its spatial neighbours (contact_plans), to see which placements can ever be driven - 23 of 25 close at contact level, f_X0Qb / f_X3Qb never (NOTES 01:45)
+- [x] local closure of n4_29 helpers: per helper, plans with carriers restricted to its spatial neighbours (contact_plans), to see which placements can ever be driven - 23 of 25 close at contact level, f_X0Qb / f_X3Qb never (NOTES 01:39)
 - [x] front bodies take more ring duties to go below 18: n4_28, ring cut to x <= 1 (9-10 cells), load 14, 80/80 both orders (00:29)
 - [x] n4_28 + n4_26 rear duties: n4_29, ring 7-8 cells, load 10, 80/80 both orders (00:35)
 - [x] rear RB (pusher power) on helpers too: not possible for the pusher each ring RB powers in its own body (helper RBs there touch ring glue); 10 stays (NOTES 00:44)
