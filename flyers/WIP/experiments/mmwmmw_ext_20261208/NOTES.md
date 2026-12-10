@@ -1310,3 +1310,4 @@ contact+3, fires with the pusher, pulls one slot later).
   more free cell.  X0 / X3's other sheds do not relink, and relink choice b leaves X2Qb at slot 3 with no carrier.
   Tower carriers fit the duties in the model (T0 for Pb, T2 for Qb: relhelp_t.py, clean), with the same enclosure.
   The Qb carriers are open to the front: 2-3 cells to x >= 3, then one per x step.
+- ~06:40 (12-10) n4_27's X0Pb power options are open to the front (tfront/powopen.py: glue cell + BFS over free cells reaches x >= 6 for wmmmmw, wmmmwm, wmwmmm), unlike n4_32's carriers.  HANDOFF prompt updated.
