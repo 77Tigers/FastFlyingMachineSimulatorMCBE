@@ -77,7 +77,9 @@ def self_hit(prev, c, y):
     orb = set()
     while prev.get(c) is not None:
         orb.update(imgs(c)); c = prev[c]
-    return any(x in orb for x in imgs(y))
+    iy = imgs(y)
+    # also no image straight in front of / behind another image cell (S pushing H of the same word: into_other_group)
+    return any(x in orb or (x[0] + 1, x[1], x[2]) in orb or (x[0] - 1, x[1], x[2]) in orb for x in iy[1:]) or iy[0] in orb
 def stalk(B, piece, XV):
     """grow one glue path from piece to x >= XV (A*), re-checked cell by cell; returns True when added"""
     prev = {c: None for c in piece}; bad = set()

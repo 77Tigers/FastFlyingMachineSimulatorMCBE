@@ -1559,3 +1559,6 @@ contact+3, fires with the pusher, pulls one slot later).
   (first at the axis orbit (0,5),(1,5),(1,6),(0,6), then further out), so merge12.py now bans the axis orbit and
   checks each A* branch against its own image orbit; with stalks to x >= 8 first (--via 8) the T2 quarters join
   (T2 S 74 cells: long), the T4 quarters do not within 5 s (via 8, 10, 11, xmax 16).  Not pursued further.
+  Later (10:55): T4 first instead joins at --via 6 (T4 S 50 cells, 0.5 s), but then T2 does not join at via 6, 8,
+  10 or 12 (xmax 16) within 5 s; the bans are S / H images of one path meeting head-on in x (into_other_group), now
+  also excluded per branch.  The six-body front stays open; the 16-body front (n4_38) is the verified one.
