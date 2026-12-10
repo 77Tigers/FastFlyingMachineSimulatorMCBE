@@ -9,7 +9,7 @@ wwmmmm 15 cells (powers 2 stickies, joined by an 11-cell glue path), mmwwmm 6 (2
 Picked by backtracking over every checker-clean (RB or observer, glue side, material) option per sticky pair; the
 wwmmmm pieces are joined over precomputed free cells (tools/spacetime_join.py).
 Ports: the 8 front bodies are prescribed inputs (caps 18); the six ring bodies are natural outputs.
-Loads: ring bodies 12 + <= 6 riders = 18; fails at 17 (movement failure at tick 2).
+Loads: ring bodies 12 + <= 6 riders = 18; fails at 17 (push limit exceeded at tick 2).
 Why: fewer words and bodies to drive.  At slot level (tools/slot_closure.py) the four words do not close alone
 (wwmmmm@4, mmmmww@2, wmmmmw@2, wmmmmw@4 have no option); with one more word, mwmwmm, they close with rider floor 5
 (all six tower words close with floor 4 but need 12 bodies).  The ring cannot carry the missing hoppers: they ride
