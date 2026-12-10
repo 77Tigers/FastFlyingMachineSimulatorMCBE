@@ -1589,3 +1589,10 @@ contact+3, fires with the pusher, pulls one slot later).
   it only by 7-9 cell routes (open12.py), so the Manhattan bound is far too low: a quarter body with carriers costs
   about 13-16 cells, as in n4_38.  With 3 riders (slot level, 10:53) plus its ring carries that is 17-20: the
   front needs its carriers as separate light bodies, or carriers placed outside the ring face.
+- ~11:00 (12-10) **Extension n4_39: n4_37 with light power bodies.**  pick12.py --nocarriers groups only the power
+  cells (carriers stay 1-cell bodies): best MST T4 1, T2 0, T0 0 (picked total 3); merge12.py --merge none joins
+  them: T2 S 4 cells (X1Qb observer (3,1,3), X0Qb RB (4,0,2), glue (4,1,2), (4,1,3)), T0 S 4 cells (X2Pb observer
+  (4,5,2), X1Pb RB (5,3,2), glue (5,4,2), (5,5,2)), T4 S 7 cells (X0Pb observer (2,-5,5), X2Qb RB (4,-3,7), 5 glue);
+  x4 rot90.  Front 28 bodies, 76 cells.  run_fs1.py 17: PASS 80/80 both orders (33.2 s / 46.1 s); 16 fails (push
+  limit exceeded at tick 2).  Open to the front (open12.py): 5, 4, 7 steps.  Rebuild reproduces pp12m.pkl exactly.
+  Banked as extension_bank/n4/n4_39.  With 3 riders per front move (10:53) these bodies would be at 7-10.

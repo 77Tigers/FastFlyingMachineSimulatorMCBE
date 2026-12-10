@@ -2,7 +2,7 @@
 image so that the slime pieces of one tower word lie close together in one quarter, then hand the design to
 merge12.py (one body M<word>S_<j> per word and quarter, pieces still apart).  Cost of a word = Manhattan MST over its pieces (closest cells, minus 1 = glue cells needed at best).
 Combinations in order of total cost are checked whole (no new checker error) until one is clean.
-usage: python pick12.py OUT.pkl   (RING=../s1t/s12norb.pkl: ring + n4_33's carriers)"""
+usage: python pick12.py OUT.pkl [--nocarriers]   (RING=../s1t/s12norb.pkl: ring + n4_33's carriers)"""
 import sys, os, pickle, time, itertools
 sys.path.insert(0, '../../../../../tools')
 from slot_closure import PRESETS
@@ -19,7 +19,8 @@ flip = {'S': 'H', 'H': 'S'}
 TW = {(0, 0, 1, 1, 1, 1): 'T0', (1, 1, 0, 0, 1, 1): 'T2', (1, 1, 1, 1, 0, 0): 'T4'}
 # members: carriers F<i> (cells of F<i>_k, k = image index) and power duties (option, image index)
 mem = {}   # word -> list of (label, [candidates]); candidate = (cells of the S image {cell: kind}, build info)
-for i in sorted({n[1:-2] for n in d.bodies if n[0] == 'F'}):
+NOF = '--nocarriers' in sys.argv   # carriers stay separate 1-cell bodies; only the power cells are grouped
+for i in ([] if NOF else sorted({n[1:-2] for n in d.bodies if n[0] == 'F'})):
     B = [d.bodies[f'F{i}_{j}'] for j in range(4)]
     w = TW[tuple(B[0].word)]
     cands = [(dict(B[k].cells), ('F', i, k)) for k in range(4) if B[k].mat == 'S']
@@ -60,7 +61,7 @@ for w, ms in mem.items():
     print(w, [lab for lab, _ in ms], 'combos', len(combos), 'best MST glue', combos[0][0], f'{time.time() - t0:.1f}s')
 def build(picks):
     e = pickle.loads(pickle.dumps(d)); k = 0
-    for n in [n for n in e.bodies if n[0] == 'F']: del e.bodies[n]
+    for n in [n for n in e.bodies if n[0] == 'F' and not NOF]: del e.bodies[n]
     for w, pick in picks.items():
         word = tuple(1 if c == 'm' else 0 for c in PRESETS[w])
         for cells, info in pick:

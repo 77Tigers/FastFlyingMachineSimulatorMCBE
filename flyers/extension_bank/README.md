@@ -166,3 +166,6 @@ front RB (n4_35), 12 cells + <= 5 riders.  A front of only the three even tower 
 (tfront/open12.py).  80/80 both orders at 17, fails at 16.  The lowest ring load with every ring piston kept.
 `n4_38` (2026-12-10) is n4_37 with the 40 front bodies merged into 16 (per quarter one body per tower word and
 material: T2 S 13 cells, T0 S 16, T0 H 1, T4 S 16; tfront/merge12.py).  80/80 both orders at 17, fails at 16.
+`n4_39` (2026-12-10) is n4_37 with a light front: per quarter one power body per tower word, its two power cells
+placed side by side (T2 4 cells, T0 4, T4 7; tfront/powopts12.py + pick12.py), plus the 16 one-cell carriers:
+28 bodies, 76 cells, all power bodies open.  80/80 both orders at 17, fails at 16.

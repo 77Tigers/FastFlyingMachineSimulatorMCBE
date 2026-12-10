@@ -145,4 +145,6 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] 6-ring one-parity splits: b1 variant also blocked by the axis pocket (2, 2..3, 1): +x exit drags a moving piston, other sides occupied or glue contact (NOTES 10:29)
 - [x] extension n4_37: 12-ring at ring load 17 (pad shed + RB drop), front of T0/T2/T4 only, all 40 front bodies open; 80/80 both orders at 17, fails 16 (NOTES 10:36)
 - [x] extension n4_38: n4_37's front merged into 16 bodies (tfront/merge12.py), 80/80 both orders at 17, fails 16; 6-body merge: T2 joins, T4 not within 5 s (NOTES 10:50)
+- [x] slot level: even-tower front vs n4_37's ring closes at 3 riders with the ring at 18 (slot_closure --given/--base/--cap, NOTES 10:53)
+- [x] extension n4_39: n4_37 with light power bodies (4-7 cells) + 16 carriers, 80/80 both orders at 17, fails 16 (NOTES 11:00)
 - [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report
