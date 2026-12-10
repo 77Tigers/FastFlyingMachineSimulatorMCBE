@@ -138,3 +138,7 @@ an mmmmww-class word, one word per 2-fold sticky pair (all six rotations, each t
 by backtracking.  Ring loads 18, 80/80 both orders, fails at 17.  Tower bodies are the ones that can carry a piston
 alone, so this is the interface for a tower front engine.  That engine would need all six tower words; every
 3.333 engine we have uses even windows only.
+`n4_31` (2026-12-10) powers the same ring from four tower words only (wwmmmm, mmwwmm, mmmmww, wmmmmw), RBs and
+observers, with same-word power cells merged into one body: 8 front bodies (each word twice, slime / honey images;
+15, 6, 2 and 2 cells).  Ring loads 18, 80/80 both orders, fails at 17.  The four words close at slot level with one
+more word (mwmwmm, rider floor 5), so its engine needs 10 bodies instead of n4_30's 12.

@@ -1204,3 +1204,26 @@ contact+3, fires with the pusher, pulls one slot later).
   in hring/frontpow.py (12-09 21:55); tfront/towerpow.py re-derived it.  Banked via plates/publish.py; contracts
   re-verified with tools/extension_contract.py --samples.
 
+- ~05:35 (12-10) mixed_screw_pl15's structure (`hoptrace`): 20 glue bodies of three even words (mmmmww, mmwwmm,
+  wwmmmm; 6-11 cells), and pistons that change carrier and fire pattern from cycle to cycle (e.g. piston 0 rides A
+  three cycles, then C).  So it is not slot-periodic, and the slot model cannot describe it: at slot level the even
+  towers alone do not close (T0@4, T2@0, T4@2 need pulls fired at odd slots with no carrier;
+  `slot_closure.py T0 T2 T4`).  No six-word variant of it is evident.
+- ~05:45 (12-10) **Ring at 17 that keeps both RBs (s1t/).**  The worst-slot riders of X_{i+1} always include both
+  lanes of X_i.  So removing one pad cell that carries X_i's two stickies (or pushers) in those slots drops X_{i+1} to
+  12 cells + 5 riders = 17 (`s1t/base.py`, `s1t/shed1.py` lists every such cell).  1-cell tower bodies of words T0
+  and T2 can take over every shed duty (`s1t/carry1.py`, `s1t/combo.py`: clean model design, ring 16/17).  But:
+  - the front sticky pads (S1 at x = 1, S2 at x = 2) are the only glue link to K@+2 and the front RB in X1, X2, X4 and
+    X5 (the run_fs1 export warns that the bodies split; `shed1.py` marks them SPLITS);
+  - X2Qb / X5Qb cannot be carried from outside at u2 or u5 (every cell beside them touches X1Pb in its fire slot or
+    same-material ring glue), so X0 / X3 cannot shed a front pad either.
+  So every connected shed is at the rear (S1 pusher pad, K ext; as in n4_26).  Rear tower helpers would put tower
+  bodies in the back, so this was not pursued.
+- ~05:50 (12-10) **Extension n4_31: n4_27 powered by four tower words, 8 front bodies; 80/80 both orders at 18,
+  fails at 17** (pow4/).  Even towers can power most stickies, some through observers: X1Pb T0 RB, X1Qb T2 obs,
+  X2Pb T0 obs, X2Qb T4 RB, X0Qb T2 RB (`tfront/pow2.py`, 2-cell bodies with the glue on any side).  Only X0Pb needs an
+  odd word (T5, or W-class wmmmwm / wmwmmm, or M0).  pick4.py puts same-word, same-material power cells in one body
+  (8 bodies: T0, T2, T4, T5 as slime / honey images) and backtracks; enum4.py lists the picks, and the one with X1Pb's
+  RB forward at (5, 3, 2) lets tools/spacetime_join.py join the T0 pieces (15 cells).  Slot level: {T0, T2, T4, T5}
+  does not close; adding mwmwmm closes it with rider floor 5; the ring's spare (only in its 16-load slots) does not
+  replace mwmwmm.  So the engine target is 10 bodies (n4_30 needed 12, of six words).

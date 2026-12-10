@@ -32713,6 +32713,237 @@
       },
       "path": "flyers/extension_bank/n4/n4_30",
       "note": "hand-built with tools/spacetime.py"
+    },
+    {
+      "id": "n4_31",
+      "family": "N4",
+      "period_ticks": 12,
+      "advance": 4,
+      "bps": 3.333,
+      "key": "N4|C:wwmmmm/mmwwmm/mmmmww/wmmmmw|S:mmwmmw|power@0|T:mmwmmw*6",
+      "source_flyer": null,
+      "cells": 122,
+      "recurrence": "exact",
+      "boundary_envelope": null,
+      "ports": [
+        {
+          "name": "F_T0H_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            21,
+            0,
+            15
+          ],
+          "caps": [
+            null,
+            null,
+            18,
+            18,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "F_T0S_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            21,
+            3,
+            15
+          ],
+          "caps": [
+            null,
+            null,
+            18,
+            18,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "F_T5S_in",
+          "role": "input",
+          "word": "wmmmmw",
+          "at": [
+            20,
+            1,
+            17
+          ],
+          "caps": [
+            null,
+            18,
+            18,
+            18,
+            18,
+            null
+          ]
+        },
+        {
+          "name": "F_T5H_in",
+          "role": "input",
+          "word": "wmmmmw",
+          "at": [
+            20,
+            6,
+            17
+          ],
+          "caps": [
+            null,
+            18,
+            18,
+            18,
+            18,
+            null
+          ]
+        },
+        {
+          "name": "F_T4S_in",
+          "role": "input",
+          "word": "mmmmww",
+          "at": [
+            20,
+            6,
+            18
+          ],
+          "caps": [
+            18,
+            18,
+            18,
+            18,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "F_T4H_in",
+          "role": "input",
+          "word": "mmmmww",
+          "at": [
+            20,
+            1,
+            16
+          ],
+          "caps": [
+            18,
+            18,
+            18,
+            18,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "F_T2S_in",
+          "role": "input",
+          "word": "mmwwmm",
+          "at": [
+            20,
+            0,
+            18
+          ],
+          "caps": [
+            18,
+            18,
+            null,
+            null,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "F_T2H_in",
+          "role": "input",
+          "word": "mmwwmm",
+          "at": [
+            20,
+            5,
+            15
+          ],
+          "caps": [
+            18,
+            18,
+            null,
+            null,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "X0_out",
+          "role": "output",
+          "word": "wmmwmm",
+          "at": [
+            14,
+            1,
+            16
+          ]
+        },
+        {
+          "name": "X1_out",
+          "role": "output",
+          "word": "mwmmwm",
+          "at": [
+            13,
+            2,
+            18
+          ]
+        },
+        {
+          "name": "X2_out",
+          "role": "output",
+          "word": "mmwmmw",
+          "at": [
+            13,
+            4,
+            19
+          ]
+        },
+        {
+          "name": "X3_out",
+          "role": "output",
+          "word": "wmmwmm",
+          "at": [
+            14,
+            6,
+            17
+          ]
+        },
+        {
+          "name": "X4_out",
+          "role": "output",
+          "word": "mwmmwm",
+          "at": [
+            13,
+            5,
+            16
+          ]
+        },
+        {
+          "name": "X5_out",
+          "role": "output",
+          "word": "mmwmmw",
+          "at": [
+            13,
+            3,
+            15
+          ]
+        }
+      ],
+      "prescribed_strokes_per_period": 32,
+      "reference": {
+        "endogenous_max_load": 18,
+        "orders_80_samples": {
+          "before_natural": true,
+          "after_natural": true
+        }
+      },
+      "best": {
+        "status": "own design (mmwmmw extension work 2026-12-08)"
+      },
+      "path": "flyers/extension_bank/n4/n4_31",
+      "note": "hand-built with tools/spacetime.py"
     }
   ]
 }

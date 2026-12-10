@@ -1,0 +1,153 @@
+{
+  "version": 1,
+  "name": "front_power_pow4-before_natural",
+  "flyer": "candidate.flyer",
+  "period_ticks": 12,
+  "advance": 4,
+  "cycles": 3,
+  "recurrence": "exact",
+  "prescribed_script": "drive.txt",
+  "prescribed_order": "before_natural",
+  "ports": [
+    {
+      "name": "F_T0H_in",
+      "role": "input",
+      "at": [
+        21,
+        0,
+        15
+      ],
+      "word": "wwmmmm"
+    },
+    {
+      "name": "F_T0S_in",
+      "role": "input",
+      "at": [
+        21,
+        3,
+        15
+      ],
+      "word": "wwmmmm"
+    },
+    {
+      "name": "F_T5S_in",
+      "role": "input",
+      "at": [
+        20,
+        1,
+        17
+      ],
+      "word": "wmmmmw"
+    },
+    {
+      "name": "F_T5H_in",
+      "role": "input",
+      "at": [
+        20,
+        6,
+        17
+      ],
+      "word": "wmmmmw"
+    },
+    {
+      "name": "F_T4S_in",
+      "role": "input",
+      "at": [
+        20,
+        6,
+        18
+      ],
+      "word": "mmmmww"
+    },
+    {
+      "name": "F_T4H_in",
+      "role": "input",
+      "at": [
+        20,
+        1,
+        16
+      ],
+      "word": "mmmmww"
+    },
+    {
+      "name": "F_T2S_in",
+      "role": "input",
+      "at": [
+        20,
+        0,
+        18
+      ],
+      "word": "mmwwmm"
+    },
+    {
+      "name": "F_T2H_in",
+      "role": "input",
+      "at": [
+        20,
+        5,
+        15
+      ],
+      "word": "mmwwmm"
+    },
+    {
+      "name": "X0_out",
+      "role": "output",
+      "at": [
+        14,
+        1,
+        16
+      ],
+      "word": "wmmwmm"
+    },
+    {
+      "name": "X1_out",
+      "role": "output",
+      "at": [
+        13,
+        2,
+        18
+      ],
+      "word": "mwmmwm"
+    },
+    {
+      "name": "X2_out",
+      "role": "output",
+      "at": [
+        13,
+        4,
+        19
+      ],
+      "word": "mmwmmw"
+    },
+    {
+      "name": "X3_out",
+      "role": "output",
+      "at": [
+        14,
+        6,
+        17
+      ],
+      "word": "wmmwmm"
+    },
+    {
+      "name": "X4_out",
+      "role": "output",
+      "at": [
+        13,
+        5,
+        16
+      ],
+      "word": "mwmmwm"
+    },
+    {
+      "name": "X5_out",
+      "role": "output",
+      "at": [
+        13,
+        3,
+        15
+      ],
+      "word": "mmwmmw"
+    }
+  ]
+}

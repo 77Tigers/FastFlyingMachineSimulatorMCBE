@@ -120,4 +120,8 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] tower power layer spec: 12 tower bodies (T0..T5 twice, rot180 without time shift), one RB each, directly in front of each sticky, all checker-clean (NOTES 05:09)
 - [x] 12-body tower engine with feet in those columns: first a six-tower screw (tscrew/); naive grids give loads 68+ or collide (NOTES 05:16)
 - [x] extension n4_30: tower-word power bodies on the n4_27 ring, 80/80 both orders at 18 (NOTES 05:26)
+- [x] mixed_screw structure: hill-climbed, irregular schedules, outside the slot model (NOTES 05:35)
+- [x] ring at 17 keeping both RBs by shedding one pad per body (s1t/): front pads are structural, X2Qb/X5Qb uncarriable, only rear sheds connect (NOTES 05:45)
+- [x] extension n4_31: n4_27 powered by four tower words, 8 front bodies, 80/80 both orders at 18 (NOTES 05:50)
+- [ ] engine for n4_31: 8 front bodies + mwmwmm pair, slot plan floor 5 (pow4/)
 - [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report
