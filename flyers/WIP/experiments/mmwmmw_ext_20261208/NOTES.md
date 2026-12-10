@@ -1132,7 +1132,7 @@ contact+3, fires with the pusher, pulls one slot later).
   are 50/36/33 cells.  Rerouting A0 from every root gives 50-52 again, so this skeleton costs ~40 join cells per
   body.  This is an existence result, not a record: W engines exist, and cheap ones need a compact skeleton
   (README: contact graphs).
-- ~02:08 (12-10) Lowering it: no luck.  Each skeleton body's 10 cells need a Manhattan MST of 23-28 join cells (each
+- ~02:06 (12-10) Lowering it: no luck.  Each skeleton body's 10 cells need a Manhattan MST of 23-28 join cells (each
   W body touches four others across the 2x3 grid).  Warm-started CP-SAT (`improve6.py`) keeps 56.  Other grid
   skeletons join at 63-76.  A cube-face octahedron layout has no 2-fold symmetry: the x-axis pair is a sigma pair,
   and sigma keeps local x.  screw6w/README.md has the details.

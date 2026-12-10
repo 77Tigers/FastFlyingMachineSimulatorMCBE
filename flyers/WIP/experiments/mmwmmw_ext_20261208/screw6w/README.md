@@ -73,7 +73,7 @@ that stack each body's carriers are all at one local x, and every lane pierces e
   family cannot go much below ~40.  CP-SAT with connectivity, warm-started from the PL56 design (`improve6.py`,
   candidates = free cells within R of the current cells), returns the hint unchanged at R=1.  With caps 52 (R=1) or
   54 (R=2) it finds nothing in 5 s.
-- Other grid skeletons (02:08), carriers-only with CORE=full (compact core, NBUD=4): w6d1_3_up has 13 cells in 7-8
+- Other grid skeletons (02:06), carriers-only with CORE=full (compact core, NBUD=4): w6d1_3_up has 13 cells in 7-8
   pieces per body (load 18), and w6_3_right has 14 cells in 9 pieces (load 20).  CORE=rb is infeasible for both.
   Free-cell joins of w6d1_3_up in all six orders connect at load 63-76.  So the w6_3_up skeleton (56) stays the best.
 - Cube faces for the octahedron (checked on paper, 02:04): A_k and B_k = sigma(A_k) would be opposite faces, so they
