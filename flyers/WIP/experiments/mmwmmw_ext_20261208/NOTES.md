@@ -1456,3 +1456,7 @@ contact+3, fires with the pusher, pulls one slot later).
     arrangement closes.  Separate foreign cells cost 4 per body: 16 cells + 5-6 riders, worse than 19.
   So this template does not beat PL19.  A pool body would need provider cells that sit two or three blocks below
   the provider's core with no glue above them in that column (about -7 summed over the three classes).
+- ~10:13 (12-10) The 12-ring cannot power itself with one RB per body either (hring/rbshare.py ../ptp/pl19_t12.pkl,
+  2.0 s): with all 12 RBs removed, every single-RB option of every body powers at most its own two pistons (P + Q at
+  the same fire slot), so 24 RBs are needed, as built.  With observers (--obs) the run took over 5 s and was stopped;
+  not repeated.
