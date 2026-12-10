@@ -1621,3 +1621,14 @@ contact+3, fires with the pusher, pulls one slot later).
   they sit elsewhere was wrong and is removed).  Power by odd towers (pow12sym.py --words T1,T3,T5): X0Qb has no
   option at all (X0Pb T5 RB, X1Pb T5 observer, X1Qb T3 RB, X2Pb T1 RB, X2Qb T3 observer), so on the 12-ring the
   load-17 interface needs even towers.
+- ~11:07 (12-10) **The T0 body cannot fit: lower bound 18 cells.**  tfront/t0steiner.py: the cells where one glue
+  cell of the T0 body (+ rot90 images) adds no checker error, with the loose piston rule (glue may touch a ring
+  piston when both move), in x 1..7, y -8..6, z -4..6: 812 cells (2.9 s).  Node-weighted Steiner tree
+  (Dreyfus-Wagner, 4 terminal groups: carrier (2,2,1), carrier (2,-3,2), any X1Pb RB cell, any X2Pb observer cell
+  of powopts12.pkl touching a tree glue cell): **16 tree cells + 2 power cells = 18** (budget 16).  The free set is a
+  relaxation (single cells, loose rule, pair clashes ignored), so 18 is a lower bound for this body.  At 18 cells
+  the T0 body has no rider room (it already carries X0Pb at 3 and X1Pb at 4: 19).  Splitting it (carriers-only
+  body C0 + power-only T0, caps from their cell counts) has no slot-level assignment at ring load 18
+  (slot_closure.py ... C0=wwmmmm --cap C0=5,T0=14,...: none).  So **n4_37's interface with an even-tower front of
+  one body per word and quarter cannot give PL18**; a PL18 front needs other carrier cells for X0Pb / X1Pb (another
+  ring shed choice) or a different front word for them.
