@@ -1034,3 +1034,18 @@ contact+3, fires with the pusher, pulls one slot later).
   The 2 riders are the predecessor's pistons (the ring links), so 10 is where this family stops.
   Joining n4_29's 41 helper pieces into fewer bodies (hring/helpmerge.py, BFS glue paths per word and material):
   mmmwmw S joins 3 pieces into 11 cells (load 13), the rest find no clean path of <= 5 cells; merging buys little.
+- ~01:45 (12-10) **A wmwmmm-class engine of all six phases** (screw6w/; first try at a non-tower 3.333 engine).
+  - Slot level (tools/slot_closure.py): the six rotations R_k = rot(wmwmmm, k) close with **rider floor 4** (four
+    words: 5); with the ring M0 M1 M2 added, still 4 everywhere.  screw6w/plan.py: screw-symmetric plans with
+    2-segment covers reach 4; every plan needs carriers at ring distance 2 (R_k's sticky fired 4-k needs R_k+2 or
+    R_k-2 at slot 3-k), so with S/H alternating, some carriers come from a body of the same material.
+  - Template (screw6w/gen6w.py, ptp/gen2.py routing): lane P a push-then-pull run fired 3-k, lane Q a pusher fired
+    1-k and a sticky fired 4-k, core column with RB at x0-1.  The Q sticky sits at +3 both before and at its fire
+    slot (the body moves with it in slot 3-k), so no own RB can power it: an RB on the ring predecessor (which rests
+    in that slot) does.  2-fold symmetry with a time shift: B_k = R_k+3 is A_k's rot180 image 3 slots later, and the
+    body frames need an x shift of D_k[3] - 2 (sigma: x+2, t+3) for one consistent symmetry.
+  - 2x3 grid layouts (p = 3, 4; lanes toward either row): skeletons are clean, every carrier need has candidates
+    once the candidate box spans all lanes, and the carriers-only route closes (all errors gone) - but bodies are
+    12-15 cells in 7-9 pieces with up to 7-9 riders (load 21-23 before any connection), and the connected route is
+    infeasible at R = 2..4 (also lazy).  Same wall as the front engine: the router minimises cells, not riders, and
+    cannot connect.  Not a path below 19 in this form.
