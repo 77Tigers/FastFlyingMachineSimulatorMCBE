@@ -1495,3 +1495,13 @@ contact+3, fires with the pusher, pulls one slot later).
   x >= 9 takes 6 / 4 / 3 / 5 / 4 / 5 steps for the X0Pb / X0Qb / X1Pb / X1Qb / X2Pb / X2Qb bodies.  So a T0 / T2 / T4
   front engine could reach every power cell of the 12-ring with 3-6 finger cells per body, unlike the 6-ring's
   enclosed X0Pb carrier in n4_32.
+- ~10:24 (12-10) Two small facts for n4_35's front:
+  - Symmetry centres: a rot90 ring's centre has both (y, z) coordinates integer or both half-integer (the 12-ring:
+    (0.5, 5.5)); mixed_screw_pl15's rot180 centre is (5.5, 14), one half and one integer, and swapping or mirroring
+    axes keeps that mismatch.  So no rot90 ring shares a symmetry centre with mixed_screw; only 2-fold rings can
+    (the 6-ring, (2.5, 1), as tfront/fit.py used), and there X0Pb needs a T5 power body.
+  - Slot level (tools/contact_plans.py --only T0,T2,T4, the towers' moves planned, everything else a carrier):
+    with the ring words M0-M2 as carriers the towers close at rider floor 2, but with the ring's real spare
+    (--cap M0=2@1.4,M1=2@2.5,M2=2@0.3, n4_27 / n4_35 ring light slots) there is no plan.  So the tower front needs
+    its own carriers (front M bodies would be a second ring) or pools.  slot_closure: T0 T2 T4 + M0 or + M0 M1
+    still has open moves; with M0 M1 M2 it closes (floor 4).
