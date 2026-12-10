@@ -1098,4 +1098,17 @@ contact+3, fires with the pusher, pulls one slot later).
   f_X0Qb and f_X3Qb (mmmwmw, neighbours X0 / X3 plus two helpers) have none: those two placements can never be
   driven from where they sit.  For the rest the contact level is not what blocks a drive; room for the helpers'
   own lanes is (as drive.py found at 21:13).
+- ~01:48 (12-10) **Tower power front, checked in the model** (tfront/: engine.py segments a flyer into glue bodies,
+  fit.py places the n4_27 ring behind mixed_screw_pl15).
+  - New fact: a tower T_w powers f = w+2 with an RB and f = w+3 with an observer (slot_closure's unique-offset rule),
+    so the even engine (T4, T0, T2) covers all six fire slots; the 00:12 paper count (one slot per word, six screws)
+    missed observers.  mixed_screw's rear layer holds all three words (B10/B11 T4 at x 15-17, B28/B29 T0 and
+    B14/B15 T2 at x 16-18), each body at load 13-15 (bodytrack), so +3 cells would still give PL18.
+  - Both machines are rot180-symmetric in (y, z) with no time shift, so the ring's axis goes on the engine's:
+    (dy, dz) = (3, 13); free are dx and the phase.  fit.py builds ring + engine bodies in the ring's slot frame,
+    tries an RB or observer beside each sticky at its fire slot on a rear engine body with the right word, joined by
+    up to 3 glue finger cells, keeps only checker-clean choices that stay off the engine's pistons (snapshots).
+  - Result: closest clean offsets (dx 10-13) reach at most 6 of the 12 stickies (phase 4), and only with 3 finger
+    cells (+4 cells on a load-15 body = 19).  The P stickies sit inside the ring's front face, 4-6 cells from any
+    engine glue.  So this pairing does not give PL18; a front engine would need rear hosts shaped to the ring.
 
