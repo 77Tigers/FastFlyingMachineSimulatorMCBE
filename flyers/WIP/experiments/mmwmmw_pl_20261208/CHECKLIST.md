@@ -140,4 +140,5 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] pool step verified in the simulator (pooltest.py, NOTES 10:16)
 - [x] extension n4_35: 12-ring front power by T0 / T2 / T4 only, 80/80 both orders at 18, fails 17 (NOTES 10:20)
 - [x] n4_35 power bodies open to the front, 3-6 steps (tfront/open12.py, NOTES 10:22)
+- [x] symmetric tower fronts: rot90 centres never match mixed_screw's; one parity powers at most 5 of 6 sticky classes on the 6-ring; ring spare cannot carry tower pistons (NOTES 10:24)
 - [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report

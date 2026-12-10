@@ -234,6 +234,8 @@ with T1 and T3 instead, every piston is rigid (the prism, floor 4, 12 bodies).
    the carrier cells, and the PL18 engines have no spare load.  n4_34's T3 cells sit inside the ring's hollow and
    its T1 cells outside the corners (NOTES 07:11), so the front would be many small bodies.  mixed_screw_pl15 has exactly
    n4_35's words and about 3 spare load per push, but its rot180 centre is half a block off the ring's, so a joint
-   placement is not symmetric, and 3-6 finger cells exceed that spare.
+   placement is not symmetric, and 3-6 finger cells exceed that spare.  More generally (NOTES 10:24): a rot90 ring's centre is never
+   of mixed_screw's half / integer type, and on the 6-ring (which can share it) one tower parity powers at most 5
+   of the 6 sticky classes (even: all but X0Pb; odd: all but X2Qb).
 
 None of these is a small search.
