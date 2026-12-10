@@ -102,7 +102,12 @@ No layout below 13 + 6 was found.  (The earlier "{O,S1,R2} 15 + 4" and "hybrid 1
   u5.  An RB behind the pusher in its own lane lands on it (owner, predecessor) or powers it (successor) at u1.
 - **Push-push, pull-then-push.** These reach 5 riders, but the second consecutive push sits at the same offset at
   both slot starts. Owner power therefore fires it a slot early, and a successor RB swings onto the contact and is
-  dragged.
+  dragged.  Correction (12-10 07:13-10:16): firing a slot early is harmless if both pushers are powered by the owner's RB
+  and either may go first (a pusher pool): the first push drags the other pusher along with X, and it fires at the
+  next slot (checked in the simulator, ../pooltest.py).  The cost moves to carrying: both pushers lose 1-2 blocks
+  on X per run and need foreign carries in X's rest slots.  On paper a 12-cell body plus about 4 foreign carrier
+  cells, which neighbours cannot supply from their own cells (an x-offset sum around the class cycle), so about
+  16 + 5 (../NOTES.md 07:19, 10:14).
 - **Pull-pull.** The first sticky extends in a rest slot: same problem.
 - **RB as the contact.** An RB at P@0, with glue at P@1, powers the pusher at u0 only, but the sticky moves to +4
   and the body becomes 15 cells.
