@@ -1311,3 +1311,8 @@ contact+3, fires with the pusher, pulls one slot later).
   Tower carriers fit the duties in the model (T0 for Pb, T2 for Qb: relhelp_t.py, clean), with the same enclosure.
   The Qb carriers are open to the front: 2-3 cells to x >= 3, then one per x step.
 - ~06:40 (12-10) n4_27's X0Pb power options are open to the front (tfront/powopen.py: glue cell + BFS over free cells reaches x >= 6 for wmmmmw, wmmmwm, wmwmmm), unlike n4_32's carriers.  HANDOFF prompt updated.
+- ~06:39 (12-10) The 4-body W cluster joined the screw's way (feng/r0_quad2.pkl: carriers routed, 8-9 single cells per
+  body, load 17 unconnected; tools/spacetime_join.py free + join in 4 orders, < 0.5 s each; feng/pow_join.py adds
+  power with hring/drive.fix_power): connected at 30-53 cells per body, load 54-57 before power, and 4-5 of the 16
+  pistons then have no power option (plen 3).  So spread-out carriers cost ~25-40 join cells per body here too, as
+  in the PL56 screw: a W front at 18 needs a compact template, not joins over a lane grid.
