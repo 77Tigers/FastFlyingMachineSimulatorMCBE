@@ -134,16 +134,21 @@ def run(geom, R=2, cap=20, m=1, T0=None, tag='g', sym=None, ext=3):
     print('cand', len(cand), '%.1fs' % (gen2.time.time() - T0), flush=True)
     if not cfile.exists() or CB:
         gen2.pickle.dump(cand, open(cfile, 'wb')); print('candidates saved; run again to route'); return None
-    NCAP = int(gen2.os.environ.get('NCAP', 0))
-    sol = gen2.route(d, {}, budget=float(gen2.os.environ.get('NBUD', 1.0)), conn=False, cand=cand, verbose=bool(gen2.os.environ.get('V')), tie=tie, **({'caps': {b: NCAP for b in d.bodies}} if NCAP else {}))
+    sfile = gen2.pathlib.Path(f'{tag}_sol.pkl')
+    if sfile.exists() and not gen2.os.environ.get('NOCON'):
+        sol = gen2.pickle.load(open(sfile, 'rb')); T0 = gen2.time.time()   # carriers from an earlier run: connect only
+    else:
+        NCAP = int(gen2.os.environ.get('NCAP', 0))
+        sol = gen2.route(d, {}, budget=float(gen2.os.environ.get('NBUD', 1.0)), conn=False, cand=cand, verbose=bool(gen2.os.environ.get('V')), tie=tie, minload=bool(gen2.os.environ.get('MINLOAD')), **({'maxload': NCAP} if NCAP else {}))
     if not sol: print('nocon infeasible', '%.1fs' % (gen2.time.time() - T0)); return None
     print('nocon', {b: len(v) for b, v in sol.items()}, len(cand), '%.1fs' % (gen2.time.time() - T0), flush=True)
-    gen2.pickle.dump(d, open(f'{tag}_nocon.pkl', 'wb'))
-    if gen2.os.environ.get('NOCON'): return d
+    if gen2.os.environ.get('NOCON'):
+        gen2.pickle.dump(d, open(f'{tag}_nocon.pkl', 'wb')); gen2.pickle.dump(sol, open(sfile, 'wb')); return d
     sub = {(b, c): v for (b, c), v in cand.items() if min(gen2.man(c, q) for q in list(sol[b]) + list(d.bodies[b].cells)) <= R}
     d = build(geom)
     sol2 = gen2.route(d, {}, budget=max(0.5, 4.8 - (gen2.time.time() - T0)), conn='lazy' if gen2.os.environ.get('LAZY') else True, cand=sub, caps={b: cap for b in d.bodies},
-                 verbose=bool(gen2.os.environ.get('V')), hint=sol, tie=tie)
+                 verbose=bool(gen2.os.environ.get('V')), hint=sol, tie=tie, minload=bool(gen2.os.environ.get('MINLOAD')),
+                 **({'maxload': int(gen2.os.environ['CMAX'])} if gen2.os.environ.get('CMAX') else {}))
     print('route', sol2 and {k: len(v) for k, v in sol2.items()}, '%.1fs' % (gen2.time.time() - T0))
     if not sol2: return None
     print({b: len(B.cells) for b, B in d.bodies.items()}, gen2.collections.Counter(x[0] for x in d.check()), 'components', gen2.comps(d))

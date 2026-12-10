@@ -1049,3 +1049,9 @@ contact+3, fires with the pusher, pulls one slot later).
     12-15 cells in 7-9 pieces with up to 7-9 riders (load 21-23 before any connection), and the connected route is
     infeasible at R = 2..4 (also lazy).  Same wall as the front engine: the router minimises cells, not riders, and
     cannot connect.  Not a path below 19 in this form.
+  - ~01:20 Free core (CORE=rb: only contacts, pistons, RBs fixed) + the router's minload: carriers-only min load
+    **15** (10 cells, 5 riders; cap 14 infeasible).  But each body is in ~10 pieces.  Flow connectivity: infeasible
+    at R = 2, out of time at R = 3 (a 2-step run: carriers saved, then connect with 5 s).  Greedy symmetric BFS joins
+    (screw6w/join6.py) climb 19 -> 23 -> 28 after three rounds with 7 pieces left and A1 unjoinable.  So the
+    grid-skeleton screw is >= 19 once connected; a real design needs bodies that are compact by construction
+    (as in the PL19 ring's tight links), not carrier cells scattered by a router.
