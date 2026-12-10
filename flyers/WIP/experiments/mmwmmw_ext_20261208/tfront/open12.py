@@ -1,14 +1,14 @@
 """Are n4_35's power bodies open to the front?  For power body P<k>_0 of pow12.pkl, BFS over cells where one more glue
 cell of P<k>_0 (plus its rot90 images on P<k>_1..3) adds no checker error, from the body's glue cell, until x >= XT
 (slot-0 frame of the body).  usage: [PKL=pow12.pkl] python open12.py K [XT] [CAP]
-K = 3 means power body P3; K = F2 means carrier body F2 (e.g. PKL=../s1t/s12both.pkl, n4_37)."""
+K = 3 means power body P3; otherwise a body prefix: F2 (n4_37 carrier, PKL=../s1t/s12both.pkl), MT0S (n4_38, PKL=../s1t/m12c.pkl)."""
 import sys, pickle, time
 from collections import deque
 sys.path.insert(0, '../../../../../tools')
 from spacetime import nb
 t0 = time.time()
 d = pickle.load(open(__import__('os').environ.get('PKL', 'pow12.pkl'), 'rb')); base = {repr(e) for e in d.check()}
-k = sys.argv[1]; k = k if k[0] == 'F' else f'P{k}'; XT = int(sys.argv[2]) if len(sys.argv) > 2 else 9; CAP = int(sys.argv[3]) if len(sys.argv) > 3 else 60
+k = sys.argv[1]; k = f'P{k}' if k.isdigit() else k; XT = int(sys.argv[2]) if len(sys.argv) > 2 else 9; CAP = int(sys.argv[3]) if len(sys.argv) > 3 else 60
 rot = lambda c: (c[0], c[2] - 5, 6 - c[1])
 B = [d.bodies[f'{k}_{j}'] for j in range(4)]
 def ok(c):

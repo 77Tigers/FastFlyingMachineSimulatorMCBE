@@ -233,6 +233,8 @@ Two simulator facts the checker lacks (tools/spacetime_trace.py): only glue stic
 body's RB joins nothing (the RB is pushed along, the glue behind it stays); and glue next to a ring piston sticks to it.
 Ports: the 16 front bodies are prescribed inputs (caps 18); the twelve ring bodies are natural outputs.
 Loads: ring 17; fails at 16 (push limit exceeded at tick 2).
+All four quarter bodies are open to the front with their rot90 images (tfront/open12.py, PKL=../s1t/m12c.pkl):
+7-9 glue steps from their first glue cell to x >= 9.
 Open: one body per word and material (6 bodies): the T2 quarters join through the front (stalks to x >= 8,
 --full --via 8), the T4 quarters did not within 5 s; and a drive for these bodies.
 '''),

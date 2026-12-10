@@ -1578,3 +1578,5 @@ contact+3, fires with the pusher, pulls one slot later).
   needs the ring's heavy slots, not only its light ones.  Command (in the tool's docstring):
   python tools/slot_closure.py T0 T2 T4 M0 M1 M2 --assign --given M0,M1,M2 --cap M0=6,M1=6,M2=6
          --base M0:1=3/2=5/4=3/5=5,M1:0=5/2=4/3=5/5=4,M2:0=4/1=5/3=4/4=5
+- ~10:54 (12-10) n4_38's four quarter bodies are open to the front with their rot90 images (tfront/open12.py now takes
+  any body prefix; PKL=../s1t/m12c.pkl): MT2S 9, MT0S 8, MT0H 9, MT4S 7 glue steps to x >= 9.
