@@ -68,7 +68,14 @@ that stack each body's carriers are all at one local x, and every lane pierces e
   errors at model load 56 -> banked `bank/pl56/wmwmmm_screw6.flyer`, 80/80 at 56.  Order A2, A0, A1 gives 61.  A0, A1, A2 leaves A2 cut
   off: its piece (2,1,0) is walled in by B0's join cells.  Rip-up and reroute of A0 from every root piece
   (`ripup6.py`, `--root`) gives 50-52 cells every time.  `prune6.py` drops 1 cell.  The skeleton's pieces are too far
-  apart: ~40 join cells per body.
+  apart: ~40 join cells per body.  The Manhattan MST of each skeleton body's 10 cells already needs 28 / 26 / 23 join
+  cells (A0 / A1 / A2), because each W body touches four others (octahedron) across the 2x3 grid.  So this layout
+  family cannot go much below ~40.  CP-SAT with connectivity, warm-started from the PL56 design (`improve6.py`,
+  candidates = free cells within R of the current cells), returns the hint unchanged at R=1.  With caps 52 (R=1) or
+  54 (R=2) it finds nothing in 5 s.
+- Next idea, not tried: put the octahedron on cube faces.  A_k and B_k = sigma(A_k) are opposite faces, so they never
+  touch, and the other four are adjacent.  Bodies would then share columns at different x (x-adjacent carriers behind
+  piston bases), instead of reaching across a planar grid.
 - PL19 tight layouts (`tight6`, `scan6.py`): the sticky fired at 4-k has no carrier one slot before it fires.
 
 ## Counting
@@ -81,4 +88,4 @@ points below 19.  With the 7-rider K4 minus A-B front, PL18 would need <= 11 cel
 - `gen6w.py`: the six-phase template (lane P push-then-pull, lane Q pusher + sticky), with `grid6` and `tight6` layouts.
 - `cover6.py`, `scan6.py`, `need.py`, `join6.py`: coverage, layout scan, uncovered needs, greedy joins.
 - `sheet1d.py`: the sheet stack in x only.
-- `free6.py`, `joinfree.py`, `ripup6.py`, `prune6.py`: free-cell joins (above); banked as `bank/pl56/wmwmmm_screw6.flyer`, samples CSV `screw6w_pl56_samples.csv`.
+- `free6.py`, `joinfree.py`, `ripup6.py`, `prune6.py`: free-cell joins (above); `improve6.py` warm-started CP-SAT; banked as `bank/pl56/wmwmmm_screw6.flyer`, samples CSV `screw6w_pl56_samples.csv`.
