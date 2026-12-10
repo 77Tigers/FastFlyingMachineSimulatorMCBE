@@ -1264,3 +1264,21 @@ contact+3, fires with the pusher, pulls one slot later).
   power from an even tower whose RB touches it at slot starts 0 and 1, and n4_31's T5 bodies could go.  It needs a
   blocker in the head cell at slot 0 that leaves during slot 0, and the window must end at f (power at f+1 would
   stop the pull).
+- ~06:16 (12-10) **Front engine for n4_27 with the ring's spare as a carrier** (rdrive/pwsat.py; tools/contact_plans.py
+  gains `--cap NAME=K@slots`).  The n4_27 ring bodies load 16 in two of their moving slots (X0/X3 at 1, 4; X1/X4 at
+  2, 5; X2/X5 at 0, 3), so each could carry 2 more pistons there.
+  - Slot level (pwsat.py: CP-SAT picks front words that power all 12 stickies and drive themselves): the smallest set
+    is still {wmwmmm, mmmwmw, mwmwmm, wmmmwm}; with the ring's spare the rider floor drops from 5 to 4 (the ring
+    carries 2 pistons in each of its light slots); without it, {mmwmwm, mwmmmw, mwmwmm, wmmmwm} also closes at 5.
+  - Exact single-cell carriers (contact_plans.py ... M0 M1 M2 --only A,B,C,D --cap M0=2@1.4,M1=2@2.5,M2=2@0.3): no
+    plan uses a ring cell; floors and graphs are unchanged (K4 at 5, K4 - AB at 7, C4 at 6, none without C-D).  A
+    ring cell at a fixed x meets a T_f piston in slots that are never only its light slots.  So the ring's spare does
+    not help the W front.
+  - Correction to the 01:35 layout argument: it holds for a 4-body front mapped to itself with a 3-slot time shift
+    (A <-> B, C <-> D).  The ring's own symmetry has no time shift (X_i <-> X_i+3, same word), and n4_27's power front
+    may be two separate 4-body clusters, one per half ring (X0-X2 stickies, then the image for X3-X5): each word in
+    a cluster powers the stickies it can (X0Pb A/D, X0Qb A/B/C, X1Pb C/D, X1Qb B/C/D, X2Pb A/C, X2Qb B).  A cluster
+    needs no symmetry of its own, and a planar K4 (triangle with a centre body) is fine.  What still blocks it is the
+    cell count: at 5 riders a front body may have 13 cells, and it needs ~3 lane contacts, ~4 carrier cells, ~4 power
+    cells for the 16 engine pistons, 1-2 ring power cells, plus the joins (the W screw's bodies are 33-50 cells,
+    feng/'s routes never connected).  Not built.

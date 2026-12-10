@@ -1,6 +1,7 @@
 """Slot plans with exact single-cell carriers, and the contact graph each plan needs.
 
 Usage: python tools/contact_plans.py BODY [BODY ...] [--nseg N] [--forbid A-B,C-D] [--only A,B] [--budget SEC] [--all-graphs]
+                                    [--cap NAME=K@s1.s2,...]
   BODY = NAME=WORD (m / w per slot) or a preset of tools/slot_closure.py (M0-M2, T0-T5).
 
 Model (tools/spacetime.py reduced to x and slots, as in tools/carry_table.py):
@@ -18,7 +19,8 @@ one slot is smallest (riders, as in slot_closure --assign; power is not modelled
 Output: that floor, the plan, the riders per body and slot, and the contact graph: pairs {carrier, victim} with
 carrier != victim.  --only plans the moves of those bodies only (the others are carriers, e.g. a helper's
 spatial neighbours: a local closure test).  --forbid removes pairs from the graph (a cover touching a forbidden pair is not allowed), to ask
-what a layout without that contact costs; --all-graphs lists the floor for every minimal contact graph found by
+what a layout without that contact costs; --cap M0=2@1.4 lets body M0 carry only in slots 1 and 4, at most 2 pistons
+per slot (spare capacity of a body whose load is fixed elsewhere, e.g. a ring under a front); --all-graphs lists the floor for every minimal contact graph found by
 repeatedly forbidding one pair of the current optimum (small word sets only).
 Why the graph matters: with bodies one per (y, z) column, the contact graph is drawn in the plane, and a 2-fold
 symmetry (rot180 or mirror, body k -> its image) must map the outer face to itself.  The six-phase wmwmmm screw
@@ -81,7 +83,8 @@ def build(words, nseg, only=None):
     return moves
 
 
-def solve(words, moves, forbid=frozenset(), budget=5.0):
+def solve(words, moves, forbid=frozenset(), budget=5.0, cap=None):
+    cap = cap or {}
     from ortools.sat.python import cp_model
     m = cp_model.CpModel()
     X, R = [], {}
@@ -89,13 +92,16 @@ def solve(words, moves, forbid=frozenset(), budget=5.0):
         xs = []
         for j, (kind, f, cv) in enumerate(alts):
             if any(frozenset((o[0], b)) in forbid for o in cv if o[0] != b): continue
+            if any(o[0] in cap and not set(o[2]) <= cap[o[0]][1] for o in cv): continue
             v = m.NewBoolVar(f'x{i}_{j}'); xs.append((j, v))
             for c, d, sl in cv:
                 for s in sl: R.setdefault((c, s), []).append(v)
         if not xs: return None
         m.AddExactlyOne(v for _, v in xs); X.append(xs)
     M = m.NewIntVar(0, 64, 'M')
-    for vs in R.values(): m.Add(sum(vs) <= M)
+    for (c, sl), vs in R.items():
+        if c in cap: m.Add(sum(vs) <= cap[c][0])
+        else: m.Add(sum(vs) <= M)
     m.Minimize(M)
     s = cp_model.CpSolver(); s.parameters.max_time_in_seconds = budget; s.parameters.num_workers = 8
     st = s.Solve(m)
@@ -115,7 +121,7 @@ def gname(g): return ' '.join(sorted('-'.join(sorted(p)) for p in g))
 
 
 def main(argv):
-    args, nseg, forbid, budget, allg, only = [], 3, set(), 5.0, False, None
+    args, nseg, forbid, budget, allg, only, cap = [], 3, set(), 5.0, False, None, {}
     it = iter(argv)
     for a in it:
         if a == '--nseg': nseg = int(next(it))
@@ -123,6 +129,10 @@ def main(argv):
         elif a == '--budget': budget = float(next(it))
         elif a == '--all-graphs': allg = True
         elif a == '--only': only = set(next(it).split(','))
+        elif a == '--cap':
+            for c in next(it).split(','):
+                n, _, r = c.partition('='); k, _, sl = r.partition('@')
+                cap[n] = (int(k), {int(x) for x in sl.split('.')} if sl else set(range(6)))
         else: args.append(a)
     words = {}
     for a in args:
@@ -131,7 +141,7 @@ def main(argv):
     t0 = time.time()
     moves = build(words, nseg, only)
     print('moves', len(moves), 'alternatives', sum(len(a) for _, _, a in moves), '%.1fs' % (time.time() - t0))
-    r = solve(words, moves, frozenset(forbid), budget)
+    r = solve(words, moves, frozenset(forbid), budget, cap)
     if not r: print('no plan' + (' without ' + gname(forbid) if forbid else '')); return
     M, plan, riders, graph, st = r
     print('rider floor', M, st, 'contact graph', gname(graph))
@@ -144,7 +154,7 @@ def main(argv):
         seen, todo = {graph: M}, [frozenset(forbid)]
         while todo and time.time() - t0 < budget * 4:
             fb = todo.pop()
-            r = solve(words, moves, fb, budget)
+            r = solve(words, moves, fb, budget, cap)
             if not r: continue
             if r[3] not in seen: seen[r[3]] = r[0]
             for p in r[3]:
