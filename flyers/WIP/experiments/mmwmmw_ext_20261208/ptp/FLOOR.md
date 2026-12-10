@@ -177,7 +177,9 @@ The user's ruling lets front bodies of other words carry or power ring pistons. 
 against this ring at 3 riders per move if the ring takes front hoppers in its heavy slots (ring 18); the front
 bodies may then have T0 <= 16, T2 <= 14, T4 ~10 cells.  T2 fits (13, n4_38), T4 fits (7, n4_39), but the T0 body
 (both Pb carriers + X1Pb RB + X2Pb observer) needs >= 18 cells (Steiner bound over its clean cells,
-tfront/t0steiner.py), and splitting it has no slot-level assignment.  So this interface gives no PL18 with that front.
+tfront/t0steiner.py), and splitting it has no slot-level assignment.  So n4_37's carrier words give no PL18 with that
+front.  With the same cells but T4 carrying the Qb, T0 X0Pb and T2 X1Pb (11:12) the bodies' bounds are 10 / 12 / 14,
+all within budget alone; built one after another they clash (open: a joint layout).
 
 All fifteen extensions pass 80/80 in both orders, but their front bodies are prescribed inputs.  A record needs those
 front bodies driven by a closed front whose own load is <= 18 (n4_37: the ring itself is at 17).  Every attempt to close one fails:

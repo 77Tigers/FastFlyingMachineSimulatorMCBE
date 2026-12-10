@@ -1629,9 +1629,9 @@ contact+3, fires with the pusher, pulls one slot later).
   relaxation (single cells, loose rule, pair clashes ignored), so 18 is a lower bound for this body.  At 18 cells
   the T0 body has no rider room (it already carries X0Pb at 3 and X1Pb at 4: 19).  Splitting it (carriers-only
   body C0 + power-only T0, caps from their cell counts) has no slot-level assignment at ring load 18
-  (slot_closure.py ... C0=wwmmmm --cap C0=5,T0=14,...: none).  So **n4_37's interface with an even-tower front of
-  one body per word and quarter cannot give PL18**; a PL18 front needs other carrier cells for X0Pb / X1Pb (another
-  ring shed choice) or a different front word for them.
+  (slot_closure.py ... C0=wwmmmm --cap C0=5,T0=14,...: none).  So **n4_37 as built (T2 carries the Qb, T0 both Pb) with
+  an even-tower front of one body per word and quarter cannot give PL18**; a PL18 front needs other carrier cells for
+  X0Pb / X1Pb or a different front word for them (11:12: another word assignment on the same cells is not excluded).
 - ~11:12 (12-10) **Another carrier assignment on the load-17 ring** (s1t: RING=relbase12_norb.pkl python sym12.py
   s12norb_t4.pkl --words mmmmww,mmwwmm,wwmmmm): T4 carries both Qb (mmmmww S (1,0,3), (1,2,4)), T0 carries X0Pb
   (wwmmmm S (2,2,1)), T2 carries X1Pb (mmwwmm H (2,4,2)); same cells, so the T0 body loses one carrier.
