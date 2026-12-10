@@ -1343,7 +1343,7 @@ contact+3, fires with the pusher, pulls one slot later).
   (no push right after a move) and its fixed fire slot exclude exactly this.  slot_closure --norace alone does not
   help: T0@4 still has no power source with a unique offset.  A slot model with pusher pools would need power
   windows plus a "victim moving -> skip" rule.  Not built.
-- ~06:56 (12-10) The 12-ring's stickies can all be powered by even towers (tfront/pow2_env.py, RING=ptp/pl19_t12.pkl,
+- ~06:53 (12-10) The 12-ring's stickies can all be powered by even towers (tfront/pow2_env.py, RING=ptp/pl19_t12.pkl,
   tower words only, 2-cell bodies): X0Pb T4 observer (or T5 RB), X0Qb T2 RB, X1Pb T0 RB, X1Qb T2 observer, X2Pb T0
   observer, X2Qb T4 RB (rot90 images the same).  On the 6-ring X0Pb needed T5.  So both 12-ring interfaces (front
   power as n4_27, front carriers as n4_33) use even towers only.  The power version was not built.
