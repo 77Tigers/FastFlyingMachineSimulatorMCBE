@@ -35722,6 +35722,441 @@
       },
       "path": "flyers/extension_bank/n4/n4_37",
       "note": "hand-built with tools/spacetime.py"
+    },
+    {
+      "id": "n4_38",
+      "family": "N4",
+      "period_ticks": 12,
+      "advance": 4,
+      "bps": 3.333,
+      "key": "N4|C:wwmmmm/mmwwmm/mmmmww|S:mmwmmw|pull@0|T:mmwmmw*12|merged16",
+      "source_flyer": null,
+      "cells": 328,
+      "recurrence": "exact",
+      "boundary_envelope": null,
+      "ports": [
+        {
+          "name": "MT2S_0_in",
+          "role": "input",
+          "word": "mmwwmm",
+          "at": [
+            17,
+            5,
+            3
+          ],
+          "caps": [
+            18,
+            18,
+            null,
+            null,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "MT2S_1_in",
+          "role": "input",
+          "word": "mmwwmm",
+          "at": [
+            17,
+            3,
+            6
+          ],
+          "caps": [
+            18,
+            18,
+            null,
+            null,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "MT2S_2_in",
+          "role": "input",
+          "word": "mmwwmm",
+          "at": [
+            17,
+            4,
+            7
+          ],
+          "caps": [
+            18,
+            18,
+            null,
+            null,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "MT2S_3_in",
+          "role": "input",
+          "word": "mmwwmm",
+          "at": [
+            17,
+            7,
+            5
+          ],
+          "caps": [
+            18,
+            18,
+            null,
+            null,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "MT0S_0_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            18,
+            7,
+            0
+          ],
+          "caps": [
+            null,
+            null,
+            18,
+            18,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "MT0S_1_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            18,
+            0,
+            2
+          ],
+          "caps": [
+            null,
+            null,
+            18,
+            18,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "MT0S_2_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            18,
+            2,
+            10
+          ],
+          "caps": [
+            null,
+            null,
+            18,
+            18,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "MT0S_3_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            18,
+            10,
+            7
+          ],
+          "caps": [
+            null,
+            null,
+            18,
+            18,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "MT0H_0_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            18,
+            9,
+            2
+          ],
+          "caps": [
+            null,
+            null,
+            18,
+            18,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "MT0H_1_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            18,
+            2,
+            2
+          ],
+          "caps": [
+            null,
+            null,
+            18,
+            18,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "MT0H_2_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            18,
+            2,
+            9
+          ],
+          "caps": [
+            null,
+            null,
+            18,
+            18,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "MT0H_3_in",
+          "role": "input",
+          "word": "wwmmmm",
+          "at": [
+            18,
+            9,
+            9
+          ],
+          "caps": [
+            null,
+            null,
+            18,
+            18,
+            18,
+            18
+          ]
+        },
+        {
+          "name": "MT4S_0_in",
+          "role": "input",
+          "word": "mmmmww",
+          "at": [
+            19,
+            6,
+            0
+          ],
+          "caps": [
+            18,
+            18,
+            18,
+            18,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "MT4S_1_in",
+          "role": "input",
+          "word": "mmmmww",
+          "at": [
+            19,
+            0,
+            5
+          ],
+          "caps": [
+            18,
+            18,
+            18,
+            18,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "MT4S_2_in",
+          "role": "input",
+          "word": "mmmmww",
+          "at": [
+            19,
+            5,
+            11
+          ],
+          "caps": [
+            18,
+            18,
+            18,
+            18,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "MT4S_3_in",
+          "role": "input",
+          "word": "mmmmww",
+          "at": [
+            19,
+            11,
+            6
+          ],
+          "caps": [
+            18,
+            18,
+            18,
+            18,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "X0_out",
+          "role": "output",
+          "word": "wmmwmm",
+          "at": [
+            14,
+            4,
+            1
+          ]
+        },
+        {
+          "name": "X1_out",
+          "role": "output",
+          "word": "mwmmwm",
+          "at": [
+            13,
+            6,
+            2
+          ]
+        },
+        {
+          "name": "X2_out",
+          "role": "output",
+          "word": "mmwmmw",
+          "at": [
+            13,
+            8,
+            3
+          ]
+        },
+        {
+          "name": "X3_out",
+          "role": "output",
+          "word": "wmmwmm",
+          "at": [
+            14,
+            10,
+            4
+          ]
+        },
+        {
+          "name": "X4_out",
+          "role": "output",
+          "word": "mwmmwm",
+          "at": [
+            13,
+            9,
+            6
+          ]
+        },
+        {
+          "name": "X5_out",
+          "role": "output",
+          "word": "mmwmmw",
+          "at": [
+            13,
+            8,
+            8
+          ]
+        },
+        {
+          "name": "X6_out",
+          "role": "output",
+          "word": "wmmwmm",
+          "at": [
+            14,
+            6,
+            10
+          ]
+        },
+        {
+          "name": "X7_out",
+          "role": "output",
+          "word": "mwmmwm",
+          "at": [
+            13,
+            5,
+            9
+          ]
+        },
+        {
+          "name": "X8_out",
+          "role": "output",
+          "word": "mmwmmw",
+          "at": [
+            13,
+            3,
+            8
+          ]
+        },
+        {
+          "name": "X9_out",
+          "role": "output",
+          "word": "wmmwmm",
+          "at": [
+            14,
+            1,
+            6
+          ]
+        },
+        {
+          "name": "X10_out",
+          "role": "output",
+          "word": "mwmmwm",
+          "at": [
+            13,
+            2,
+            5
+          ]
+        },
+        {
+          "name": "X11_out",
+          "role": "output",
+          "word": "mmwmmw",
+          "at": [
+            13,
+            3,
+            3
+          ]
+        }
+      ],
+      "prescribed_strokes_per_period": 64,
+      "reference": {
+        "endogenous_max_load": 17,
+        "orders_80_samples": {
+          "before_natural": true,
+          "after_natural": true
+        }
+      },
+      "best": {
+        "status": "own design (mmwmmw extension work 2026-12-08)"
+      },
+      "path": "flyers/extension_bank/n4/n4_38",
+      "note": "hand-built with tools/spacetime.py"
     }
   ]
 }

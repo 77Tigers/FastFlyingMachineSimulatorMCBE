@@ -196,7 +196,9 @@ x layer (glue bodies lettered by mean x, p/s pistons, r redstone blocks), and wi
 [`tools/spacetime.py`](tools/spacetime.py) checks a hand-made or solver-made design given as bodies (glue / redstone /
 observer cells plus a 6-slot move word) and once-per-cycle pistons (frozen in their fire slot and the next): occupancy,
 destinations, carriers, drags, sequential-push hazards (pushes of one tick run one at a time and moved blocks stay
-immovable for the rest of the tick), power per slot and per-push loads; `Design.to_flyer(slot)` exports a `.flyer`.
+immovable for the rest of the tick), power per slot and per-push loads; `Design.to_flyer(slot)` exports a `.flyer`.  It does not check that a body
+holds together: only glue sticks, so a body whose glue pieces meet only at a redstone block or observer falls apart
+in the simulator; and new glue next to a non-firing piston sticks to it (found with `tools/spacetime_trace.py`).
 [`tools/flyer_to_spacetime.py`](tools/flyer_to_spacetime.py) `FILE PERIOD_SLOTS [--check]` imports a working flyer into such a
 Design (bodies, words, pistons with fire slots and victims, from `hoptrace`) and runs the checker on it.
 [`tools/spacetime_route.py`](tools/spacetime_route.py) `route(design, boxes, budget)` adds the fewest glue cells to

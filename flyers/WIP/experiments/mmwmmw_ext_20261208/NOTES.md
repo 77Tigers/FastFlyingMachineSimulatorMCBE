@@ -1544,3 +1544,18 @@ contact+3, fires with the pusher, pulls one slot later).
   carriers F0-F3 9, 9, 7, 8 steps to x >= 9; power P0-P5 6, 4, 3, 5, 4, 5.  Banked as extension_bank/n4/n4_37
   (208 cells, 40 prescribed bodies, 64 front cells).  Front words: T0, T2, T4 only (mixed_screw_pl15's set; centre
   mismatch as before).  A closing front now has 2 rider slots of slack per ring body below 19.
+- ~10:44 (12-10) **n4_37's 40 front bodies merged by word** (tfront/merge12.py: per quarter one body per (tower word,
+  material), pieces joined by A* glue paths with rot90 images; 16 bodies: T2S 4 pieces, T0S 3, T0H 1, T4S 2).
+  Two simulator facts the checker does not have, both found by tools/spacetime_trace.py:
+  (1) only glue sticks.  A path that reaches a body's RB joins nothing: the RB is pushed along but does not pull the
+  glue behind it (m12b: the T0S quarter body's observer piece stayed put at slot 2, "prescribed input failed",
+  also at cap 30).  merge12.py now joins glue-glue components only.
+  (2) new glue next to a ring piston sticks to it; joins keep off every piston / arm cell (per slot positions).
+  One-group merges: T2S and T4S alone pass (natural True), T0S alone failed by (1).
+- ~10:50 (12-10) **Extension n4_38: n4_37's front in 16 bodies.**  merge12.py with glue-only pieces (m12c.pkl):
+  T2S 13 cells (+7 glue), T0S 16 (+11), T0H 1, T4S 16 (+12), x4 rot90.  run_fs1.py 17: PASS 80/80 both orders
+  (45.9 s / 40.6 s); 16 fails (push limit exceeded at tick 2).  Banked as extension_bank/n4/n4_38.
+  Six bodies (one per word and material, --full): a path between opposite quarters meets its own rot90 images
+  (first at the axis orbit (0,5),(1,5),(1,6),(0,6), then further out), so merge12.py now bans the axis orbit and
+  checks each A* branch against its own image orbit; with stalks to x >= 8 first (--via 8) the T2 quarters join
+  (T2 S 74 cells: long), the T4 quarters do not within 5 s (via 8, 10, 11, xmax 16).  Not pursued further.

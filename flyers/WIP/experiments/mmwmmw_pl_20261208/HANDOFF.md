@@ -27,6 +27,7 @@
 >   n4_36: the 6-ring at 18 with odd towers only (X0Pb carrier enclosed);
 > - n4_37 (best interface): the 12-ring with both changes (pad shed + relink AND front RB dropped), ring load 17;
 >   40 rot90 front bodies of only T0, T2, T4 (16 carriers + 24 power), all open; 80/80 both orders, fails at 16;
+> - n4_38: n4_37 with the front merged into 16 bodies (4 per quarter: T2 S, T0 S, T0 H, T4 S; tfront/merge12.py);
 > - n4_28: ring load 14;
 > - n4_29: ring load 10.
 > Closing any of them needs a driven front at load <= 18.  Known so far:
