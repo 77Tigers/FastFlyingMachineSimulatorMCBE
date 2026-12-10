@@ -1,6 +1,6 @@
 """Slot plans with exact single-cell carriers, and the contact graph each plan needs.
 
-Usage: python tools/contact_plans.py BODY [BODY ...] [--nseg N] [--forbid A-B,C-D] [--budget SEC] [--all-graphs]
+Usage: python tools/contact_plans.py BODY [BODY ...] [--nseg N] [--forbid A-B,C-D] [--only A,B] [--budget SEC] [--all-graphs]
   BODY = NAME=WORD (m / w per slot) or a preset of tools/slot_closure.py (M0-M2, T0-T5).
 
 Model (tools/spacetime.py reduced to x and slots, as in tools/carry_table.py):
@@ -16,7 +16,8 @@ Model (tools/spacetime.py reduced to x and slots, as in tools/carry_table.py):
 CP-SAT picks one push / pull and one cover per move so that the largest number of pistons carried by one body in
 one slot is smallest (riders, as in slot_closure --assign; power is not modelled).
 Output: that floor, the plan, the riders per body and slot, and the contact graph: pairs {carrier, victim} with
-carrier != victim.  --forbid removes pairs from the graph (a cover touching a forbidden pair is not allowed), to ask
+carrier != victim.  --only plans the moves of those bodies only (the others are carriers, e.g. a helper's
+spatial neighbours: a local closure test).  --forbid removes pairs from the graph (a cover touching a forbidden pair is not allowed), to ask
 what a layout without that contact costs; --all-graphs lists the floor for every minimal contact graph found by
 repeatedly forbidding one pair of the current optimum (small word sets only).
 Why the graph matters: with bodies one per (y, z) column, the contact graph is drawn in the plane, and a 2-fold
@@ -65,9 +66,10 @@ def covers(opts, need, nseg):
     return out
 
 
-def build(words, nseg):
+def build(words, nseg, only=None):
     moves = []
     for b, w in words.items():
+        if only and b not in only: continue
         for t in range(6):
             if w[t] != 'm': continue
             ks = [('pull', (t - 1) % 6)] + ([('push', t)] if w[(t - 1) % 6] == 'w' else [])
@@ -113,20 +115,21 @@ def gname(g): return ' '.join(sorted('-'.join(sorted(p)) for p in g))
 
 
 def main(argv):
-    args, nseg, forbid, budget, allg = [], 3, set(), 5.0, False
+    args, nseg, forbid, budget, allg, only = [], 3, set(), 5.0, False, None
     it = iter(argv)
     for a in it:
         if a == '--nseg': nseg = int(next(it))
         elif a == '--forbid': forbid = {frozenset(p.split('-')) for p in next(it).split(',') if p}
         elif a == '--budget': budget = float(next(it))
         elif a == '--all-graphs': allg = True
+        elif a == '--only': only = set(next(it).split(','))
         else: args.append(a)
     words = {}
     for a in args:
         n, _, w = a.partition('=')
         words[n] = w if w else PRESETS[n]
     t0 = time.time()
-    moves = build(words, nseg)
+    moves = build(words, nseg, only)
     print('moves', len(moves), 'alternatives', sum(len(a) for _, _, a in moves), '%.1fs' % (time.time() - t0))
     r = solve(words, moves, frozenset(forbid), budget)
     if not r: print('no plan' + (' without ' + gname(forbid) if forbid else '')); return
@@ -135,6 +138,7 @@ def main(argv):
     for b, t, (kind, f, cv) in plan:
         print(f'  {b}@{t}: {kind} fired {f}  ' + ' + '.join(f'{c}[x{d:+d}]{set(sl)}' for c, d, sl in cv))
     for b, w in words.items():
+        if not any((b, t) in riders for t in range(6)): continue
         print(f'  riders {b}:', {t: riders.get((b, t), 0) for t in range(6) if w[t] == 'm'})
     if allg:
         seen, todo = {graph: M}, [frozenset(forbid)]

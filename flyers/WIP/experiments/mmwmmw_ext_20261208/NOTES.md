@@ -1093,3 +1093,9 @@ contact+3, fires with the pusher, pulls one slot later).
   - So the 2D-symmetric wmwmmm designs cost >= 7 riders (front) or need bridges through x (screw), on top of
     ~4 lane contacts, ~4 power cells and the carrier cells.  None of this points below 19; recorded as the result
     of the wmwmmm-class research item.
+- ~01:45 (12-10) Local closure of the n4_29 helpers (contact_plans.py --only H, carriers = the bodies within 1 in
+  (y, z) and 3 in x of H, lanes ignored).  23 of 25 helpers have plans (1-2 added riders on their neighbours);
+  f_X0Qb and f_X3Qb (mmmwmw, neighbours X0 / X3 plus two helpers) have none: those two placements can never be
+  driven from where they sit.  For the rest the contact level is not what blocks a drive; room for the helpers'
+  own lanes is (as drive.py found at 21:13).
+
