@@ -1250,3 +1250,12 @@ contact+3, fires with the pusher, pulls one slot later).
   material (`rdrive/merge.py`) and joined over free cells, the mmmwmw helper becomes 29-31 cells and three other
   words do not connect at all.  So a ring-driven front needs helpers placed for the drive from the start (few
   compact bodies), not n4_28's placement.  Not continued.
+- ~06:15 (12-10) **How mixed_screw_pl15 closes with even towers only** (hoptrace, 4 cycles).  Almost all of its
+  ~50 pistons are pushers (P+x; 4 stickies).  Many are powered for a window of 2-4 slots (by RBs on bodies whose
+  offset to the piston stays put for a while) and fire in whichever slot of the window the push can go through; a
+  blocked push leaves the piston angry and it retries later.  So a piston's fire slot changes from cycle to cycle
+  (piston 10: powered at 4, 5, carried on; fires at 0 next cycle; then at 1), and a piston is carried by different
+  bodies in different cycles.  The slot model (`tools/spacetime.py`, `tools/slot_closure.py`: one fire slot per
+  piston, powered exactly then, one carrier plan per cycle) excludes this, which is why it says the even towers do
+  not close.  A front engine for n4_31 in this self-timed regime might need no T1 / T3 / mwmwmm bodies; designing one
+  needs a model with power windows and retries (or a hill climb, which is a search).
