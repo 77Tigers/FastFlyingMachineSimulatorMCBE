@@ -1357,3 +1357,8 @@ contact+3, fires with the pusher, pulls one slot later).
   The current slot_closure / contact_plans models (fixed fire slot, unique-offset power, race rule) are the
   deterministic special case.  Even towers close only in the pool model, so any even-tower front for n4_33 has to be
   designed in it.
+- ~06:56 (12-10) The small PL18 3.333 engines in hill_climb_3p333 (screw6_pl18, 5x10x11; openplus6_pl18, towerless
+  6x8x10) and openplus3_pl19 are all odd-tower engines: flyer_graph gives words mwwmmm / wmmmmw / mmmwwm only
+  (rotations of mmmmww).  So they are complete mmmmww engines: as a back they break the 12-09 ruling, and as a front
+  they are odd towers, which n4_33's carriers (T0 wwmmmm, T2 mmwwmm) do not take.  Their bodies carry 10-12 cells,
+  so there is no spare load for ring pistons either.
