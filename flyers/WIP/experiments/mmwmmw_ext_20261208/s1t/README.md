@@ -15,6 +15,7 @@ takes < 5 s.
 | `one.py PKL WORD MAT x,y,z ...` | which duties a given set of helper cells fixes |
 | `relhelp.py` / `relhelp_t.py` | n4_32's helper cells (W words / tower words) on `relbase_a.pkl` |
 | `greedy12.py`, `sym12.py` | carriers for the 12-ring: greedy, and rot90 symmetric with images (n4_33) |
+| `ringself12.py` (`ONLY=duty@slot,..`) | can the 12-ring carry its own open duties?  one cell added to a ring body (with rot90 images) plus one dropped; best load 19 (NOTES 07:09) |
 | `encl.py`, `encl_env.py` | is a carrier cell enclosed?  BFS over cells where one more glue cell of that body adds no checker error |
 | `base.py`, `combo.py` | the earlier pad-removal variants (12 cells + 5 riders, rear sheds only) |
 
@@ -29,6 +30,8 @@ takes < 5 s.
   fails at 17.
 - **n4_34**: the same 24 carries for the other tower phase (mmmwwm, mwwmmm; an engine started one slot later; `sym12.py s12odd.pkl --words mwwmmm,mmmwwm,wmmmmw`),
   80/80 both orders at 18, fails at 17.  Odd towers close at slot level with two more words (floor 5).
+- The ring cannot carry these duties itself: a duty slot is the first slot of the spare body's two-slot run, so
+  the carried sticky is charged again in the next (heavy) slot: load 19 (`ringself12.py`).
 - Closing n4_33 needs an even-tower engine whose T0 / T2 bodies reach all 16 cells.  Even towers do not close at slot
   level, so the engine would have to be self-timed, like mixed_screw_pl15.  The cells are spread over the 12 x 12
   ring face, so the engine's carrier bodies would carry 4 fingers each.
