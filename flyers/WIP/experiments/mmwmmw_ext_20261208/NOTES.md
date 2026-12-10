@@ -967,7 +967,7 @@ contact+3, fires with the pusher, pulls one slot later).
   - drive.py on the 2-cell front bodies (cap 18, --plen 4 --width 6): F_X0Qb drives itself (15 cells); the other 11
     then fail within 5 s.  One body at a time is not the way: the engine needs a dense interlocked cluster, the way
     the PL19 ring is one (each hopper touches 2-4 different bodies over its life).
-- ~01:05 (12-10) Front engine, first geometry attempts (feng/).
+- ~00:12 (12-10) Front engine, first geometry attempts (feng/).
   - Tower front (paper, checklist item): the rear hosts of a 3.333 screw all share one word, and each word powers one
     2-fold sticky pair, so a twin (2 screws) covers 4 of the 12 stickies; all 12 need three twins at phase shifts
     0, 1, 2, i.e. six screws.  One screw is 12 x 17 in cross-section, the twin 23 x 21 (fastflyer bounding boxes), and
