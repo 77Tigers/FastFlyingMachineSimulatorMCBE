@@ -116,5 +116,5 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] lower the W engine: skeleton MST 23-28 join cells per body, CP-SAT warm start keeps 56, other grids 63-76, cube layout not symmetric (NOTES 02:06)
 - [x] two tower engines in front of n4_27: paper check, no better than one (NOTES 02:07)
 - [x] check that no older bank flyer already has a W-class engine: ab_push_pull_9body (PL71/85) has W bodies mixed with T and M; the PL56 screw is the first all-W engine (02:16)
-- [ ] ring + tower front designed together: reshape the ring front (n4_28-style) so every sticky sits on the front surface where mixed_screw rear hosts reach it with <= 1 extra cell -> closed PL18?
+- [x] ring + tower front designed together: swapped ring materials bring the engine 1 block closer, but at most 6 of 12 stickies get power at any phase, even with 3 fingers (NOTES 04:10)
 - [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report

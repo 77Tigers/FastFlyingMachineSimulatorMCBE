@@ -7,7 +7,7 @@ phi (ring slot r = engine slot r + phi... ring slot r <-> engine slot r + phi).
 Model frame = ring slots; engine bodies enter as spacetime bodies (rotated words, cells at ring slot 0, i.e. engine
 tick 2 phi, minus the translation).  Engine pistons are not in the model: new cells are checked against their
 snapshot positions (eng_snap.csv) separately.
-usage: python fit.py PHI DX [--fingers N]"""
+usage: [SWAP=1] python fit.py PHI DX [--fingers N]"""
 import sys, csv, collections, itertools, pickle, time
 sys.path.insert(0, '../../../../../tools'); sys.path.insert(0, '../../../../..')
 from spacetime import Design, sx
@@ -20,6 +20,8 @@ DIRV = {0: (1, 0, 0), 1: (-1, 0, 0), 2: (0, 1, 0), 3: (0, -1, 0), 4: (0, 0, 1), 
 add = lambda a, b: tuple(x + y for x, y in zip(a, b))
 sub = lambda a, b: tuple(x - y for x, y in zip(a, b))
 REAR = [0, 1, 2, 3, 4, 5]
+import os
+SWAP = bool(os.environ.get('SWAP'))   # SWAP=1: ring materials swapped
 
 
 def engine_data():
@@ -41,6 +43,7 @@ def build(phi, T, bl, comps, extra, disp, ring='../ptp/pl19_six.pkl'):
     d = pickle.load(open(ring, 'rb'))
     for b in d.bodies.values():
         for c in [c for c, v in b.cells.items() if v[0] == 'R' and c[0] == 3]: del b.cells[c]
+        if SWAP: b.mat = 'H' if b.mat == 'S' else 'S'   # ring with slime and honey swapped (still alternating)
     for i, (k, comp) in enumerate(comps):
         we = ''.join('m' if disp[i][j + 1] != disp[i][j] else 'w' for j in range(6))
         wr = tuple(1 if we[(r + phi) % 6] == 'm' else 0 for r in range(6))

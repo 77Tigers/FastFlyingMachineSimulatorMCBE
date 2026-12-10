@@ -1142,4 +1142,15 @@ contact+3, fires with the pusher, pulls one slot later).
   bodies (comps 0-5) span about 8 x 7.  So one engine centred on the ring already sits over the whole ring face, and
   two engines that do not overlap each reach only one edge of it.  This does not beat the single engine (6 of 12,
   load 19).  Not built.
+- ~02:15-04:10 (12-10) Ring + tower front, second pass (tfront/scanpd.py, gap.py, fit.py SWAP=1).  The first contact
+  between the n4_27 ring and mixed_screw_pl15 is always X0/X3 against the rear T4 bodies E0/E1, and it is a
+  same-material glue contact.  Swapping the ring's slime and honey (still alternating) removes it, so the closest
+  clean offset comes one block nearer in every phase: phi 0-1 dx 11, phi 2-3 dx 12, phi 4 dx 13, phi 5 dx 14
+  (was 10-13).  Power coverage (an RB or observer on a rear engine body of the right word, at most 3 finger cells):
+  phi 3 dx 12 and phi 4 dx 13 reach 4 and 6 of 12 stickies; the other phases reach 0-2.  X0Pb/X3Pb are never
+  reached.  So coverage is capped by matching words to positions, not only by distance: each rear host powers one
+  fire slot by RB (w+2) and one by observer (w+3), and only at its own (y, z).  The set cover with load budgets is
+  moot.  **mixed_screw_pl15 cannot power the whole n4_27 ring; PL18 this way needs an engine whose rear hosts are
+  laid out for the ring.**
+  (02:21-04:10 paused at the user's request.)
 
