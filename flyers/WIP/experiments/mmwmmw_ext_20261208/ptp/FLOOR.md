@@ -238,6 +238,8 @@ with T1 and T3 instead, every piston is rigid (the prism, floor 4, 12 bodies).
    placement is not symmetric, and 3-6 finger cells exceed that spare.  More generally (NOTES 10:24): a rot90 ring's centre is never
    of mixed_screw's half / integer type, and on the 6-ring (which can share it) one tower parity powers at most 5
    of the 6 sticky classes (even: all but X0Pb; odd: all but X2Qb).  Mixing RB drops and pad sheds gives a
-   one-parity (odd) 6-ring interface (n4_36), but its X0Pb carrier (2,2,1) is enclosed again.
+   one-parity (odd) 6-ring interface (n4_36), but its X0Pb carrier (2,2,1) is enclosed again.  Every split tried
+   leaves a carrier in the pocket on the 6-ring's axis at (2, 2..3, 1) or a clash (even towers: X0 must shed its
+   own carrier, enclosed; odd: DROP X0 / X0+X1 and both shed choices; ../NOTES.md 10:28-10:29).
 
 None of these is a small search.
