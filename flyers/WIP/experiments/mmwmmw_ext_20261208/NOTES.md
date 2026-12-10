@@ -1055,3 +1055,23 @@ contact+3, fires with the pusher, pulls one slot later).
     (screw6w/join6.py) climb 19 -> 23 -> 28 after three rounds with 7 pieces left and A1 unjoinable.  So the
     grid-skeleton screw is >= 19 once connected; a real design needs bodies that are compact by construction
     (as in the PL19 ring's tight links), not carrier cells scattered by a router.
+- ~01:25 (12-10) **Six-phase wmwmmm screw: which layouts can exist at all** (screw6w/plan3.py, cover6.py, scan6.py).
+  - PL19 tight 6-ring layouts (ptp/tightR_6.json, 250 distinct) with the screw words: 74 give a clean skeleton
+    (free K2 RB beside P, predecessor power RB off every lane), but in every one the Q sticky has no carrier at
+    f-1 (cover6.py: 1 s per layout, a carrier is only ever a cell beside the piston or behind it).  Its four sides
+    are its own core, the predecessor's power RB and two lanes of neighbours; a core-side carrier touches the P
+    sticky, which fires in that slot.  Tight links are too tight for this template.
+  - plan3.py (covers of up to 4 segments, carriers restricted to ring offsets): the move at slot 5 (pull, fired 4,
+    push impossible since R_0 moves at 4) has no cover without offset +-2.  Offsets {+-1}, {0, +-1}, {+-1, 3},
+    {0, +-1, 3}, {0, +-2} never close; {0, +-1, +-2} closes at 4 riders (plan.py) and {0, +-2, 3} at 4 riders with
+    3-segment covers (four stickies per body, fired 0, 2, 3, 4).
+  - Planar argument, one body per (y, z) column: the contact graph of {+-1, +-2} is the octahedron, of {+-2, 3} the
+    triangular prism, and of {+-1, +-2, 3} K6 (not planar).  rho: R_k -> R_k+3 fixes no face of the octahedron, but
+    the outer face of any symmetric drawing is fixed: no 2-fold symmetric 2D layout, rot180 or mirror.  The prism's
+    fixed faces are its three quads, on which rho acts as a reflection, so a rot180 layout is impossible (the PL19
+    symmetry); a mirror layout (reflect y, swap S/H, time +3) is possible.  So a rot180 screw needs bodies that share
+    columns at different x (bridges behind or in front of the lanes) and pays cells for them.
+  - Mirror prism plan, counted by hand: 4 sticky lanes + 4 power RBs + carriers for the mirror partner (4 stickies)
+    and for R_k+-2 (3 stickies, one with 2 segments) ~ 16 cells + 4 riders ~ 20, before any ring duty.  With the
+    router's carriers-only minimum 15 (~01:05) and every connected attempt >= 19, a wmwmmm-class front does not look
+    like a way below 19.  Not built.

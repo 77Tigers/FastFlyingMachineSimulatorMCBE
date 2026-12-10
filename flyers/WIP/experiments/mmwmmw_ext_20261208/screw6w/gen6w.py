@@ -33,6 +33,17 @@ def build(geom, core=True):
             # the front RB powers lane P's sticky (fired 3-k) only: it sits beside P, not beside Q (the Q sticky is at
             # +3 both before and at its fire slot, so an own RB beside Q would power it a slot early)
             K2 = (2 * P[0] - K[0], 2 * P[1] - K[1]) if os.environ.get('K2', 'opp') == 'opp' else (2 * P[0] - Q[0] + K[0] - P[0], 2 * P[1] - Q[1] + K[1] - P[1])
+            sym = SYMG.get(id(geom))
+            if sym:   # tight layouts: K2 beside P, off every lane / core, not beside own Q; B bodies take the image
+                taken = {tuple(g[j]) for g in geom for j in (3, 4, 6)}
+                if name[0] == 'A':
+                    opts = [(P[0] + a, P[1] + b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+                    opts = [c for c in opts if c not in taken and abs(c[0] - Q[0]) + abs(c[1] - Q[1]) > 1]
+                    opts.sort(key=lambda c: (c != K2, c))
+                    K2 = K2S[name] = opts[0] if opts else K2
+                else:
+                    a = K2S.get('A' + name[1:])
+                    if a: K2 = (sym[0] - a[0], sym[1] - a[1])
             B.cells[(x0 + 3,) + K2] = ('R',)
             if os.environ.get('CORE', 'full') == 'full':
                 for dx in (0, 1, 2): B.cells[(x0 + dx,) + K] = ('G',)
@@ -49,7 +60,7 @@ def build(geom, core=True):
         p = next(pi for pi in d.pistons if pi.name == f'{name}Qb'); f = p.f; pos = p.P[f]
         gp = next(g for g in geom if g[0] == pred)
         cands = [(pos[0], pos[1] + dy, pos[2] + dz) for dy, dz in ((1, 0), (-1, 0), (0, 1), (0, -1))]
-        cands = [c for c in cands if (c[1], c[2]) not in (P, Q, K)]
+        cands = [c for c in cands if (c[1], c[2]) not in (P, Q, K, tuple(gp[3]), tuple(gp[4]), tuple(gp[6]))]
         cands.sort(key=lambda c: min(abs(c[1] - L[0]) + abs(c[2] - L[1]) for L in (gp[3], gp[4], gp[6])))
         best = None
         for c in cands:
@@ -61,7 +72,7 @@ def build(geom, core=True):
             if best is None or len(errs) < best[0]: best = (len(errs), loc)
         Bp.cells[best[1]] = ('R',); CHOSEN[name] = best[1]
     return d
-CHOSEN, SYMG = {}, {}
+CHOSEN, SYMG, K2S = {}, {}, {}
 gen2.build = build
 def cands_near(d, b, box, geom, rad):
     """candidates() restricted to cells within rad (y/z Chebyshev) of the body's own cells or its ring neighbours' lanes."""
@@ -71,7 +82,7 @@ def cands_near(d, b, box, geom, rad):
     if gen2.os.environ.get('ALLLANES'):   # every body's lanes and core, any ring distance (the screw needs +-2 and 3)
         for g in geom: keys += [(0,) + tuple(g[3]), (0,) + tuple(g[4])]
     elif gen2.os.environ.get('RINGNB', '1') == '1':
-        order = ['A0', 'A1', 'A2', 'B0', 'B1', 'B2'] if len(geom) == 6 and geom[0][0] == 'A0' else names
+        order = [g[0] for g in sorted(geom, key=lambda g: g[1])]   # ring order = word order
         i = order.index(b)
         for nbn in (order[i - 1], order[(i + 1) % len(order)]):
             g = next(x for x in geom if x[0] == nbn); keys += [(0,) + g[3], (0,) + g[4]]
@@ -177,6 +188,25 @@ for p in (2, 3, 4):
         GEOMS[f'w6_{p}_{core}'] = grid6(p=p, core=core); SYMS[f'w6_{p}_{core}'] = (3 * p - 1, 2 * p - 1)
         for b in (0, 1):   # Q lane toward the other row
             GEOMS[f'w6d{b}_{p}_{core}'] = grid6(p=p, core=core, b=b + 1, s=-1); SYMS[f'w6d{b}_{p}_{core}'] = (3 * p - 1, 2 * p - 1)
+def tight6(idx, rev=True, xs=(0, 0, 0)):
+    """tight 6-ring idx of ../ptp/tightR_6.json (body i: P, Q, K, S; the successor's K touches the predecessor's S;
+    bodies 3..5 = rot180 images of 0..2 about K0 + K3).  rev: body i gets word R_-i, so a body's *predecessor* in
+    word order sits on its tight link (plan.py's 4-rider plans with partners {3, 4, 5} carry from predecessors)."""
+    R = TIGHT[idx]
+    Sy, Sz = R[0][2][0] + R[3][2][0], R[0][2][1] + R[3][2][1]
+    out = []
+    for i in range(3):
+        P, Q, K, S = (tuple(c) for c in R[i])
+        k = (-i) % 6 if rev else i
+        im = lambda c: (Sy - c[0], Sz - c[1])
+        out.append((f'A{k}', k, 'SH'[i % 2], P, Q, xs[i], K))
+        out.append((f'B{k}', (k + 3) % 6, 'HS'[i % 2], im(P), im(Q), xs[i] + DXS(k), im(K)))
+    return sorted(out), (Sy, Sz)   # A bodies first: B bodies take their K2 / power RB as images
+import json
+TIGHT = json.load(open(HERE.parent / 'ptp' / 'tightR_6.json'))
+for i in range(200):
+    for rev in (0, 1):
+        GEOMS[f't6_{i}_{rev}'], SYMS[f't6_{i}_{rev}'] = tight6(i, bool(rev))
 for g in GEOMS: SYMG[id(GEOMS[g])] = SYMS[g]
 
 if __name__ == '__main__':
