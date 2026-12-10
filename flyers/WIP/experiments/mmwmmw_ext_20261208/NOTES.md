@@ -1383,3 +1383,14 @@ contact+3, fires with the pusher, pulls one slot later).
   more words (floor 5: for T1 T3 T5 these are T0 + mmwmwm, T2 + wmmmwm, T4 + wmwmmm, or a front M_i + a W word; for
   T0 T2 T4 the same rotated by one slot).  The 06:56 sentence "odd towers, which n4_33's carriers do not take" is
   wrong: screw6 / openplus6 run one slot shifted are even.  Their bodies still have no spare load.
+- ~07:09 (12-10) **Can the 12-ring carry its own 24 open duties?** (s1t/ringself12.py, ONLY= per duty pair, each run
+  < 2 s.)  Capacity fits exactly: relbase12's loads per slot are X0 16/18/16/18 (slots 1 2 4 5), X1 18/17/18/17
+  (0 2 3 5), X2 17/18/17/18 (0 1 3 4), so the spare is 2 at slots 1, 4 (class 0) and 1 at 0, 3 (class 2), and per
+  three ring bodies the duties need 1, 2, 1, 2 carries at slots 0, 1, 3, 4.  Geometry also fits: every duty has 9-14
+  ring cells that carry it with no checker error (any class, own body or a neighbour).  But every such cell plus the
+  best drop of one glue cell from the same body still gives load 19.  Reason: a duty slot is the first slot of the
+  carrier's two-slot run (X0 moves 1-2, 4-5; X2 0-1, 3-4).  Carrier and sticky move together in that slot, so they
+  still touch at the start of the next one, where the carrier moves again and the sticky is charged to it: its
+  heavy slot reaches 6 riders.  So no mmwmmw body at the ring's load can carry these duties.  The same holds for a
+  second copy of the ring in front.  Single-slot carriers at a run start need a body that rests in the next slot
+  (a T or W word) or one light enough to take the extra rider.
