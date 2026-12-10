@@ -225,7 +225,11 @@ carrier cell's x offset to OWNER at the starts of u0..u5 (piston at -1, or +3 wi
 the mmwmmw floor note.
 [`tools/spacetime_contract.py`](tools/spacetime_contract.py) `export(design, out, inputs={body: cap},
 outputs=[...])` writes a Design as an extension contract (inputs prescribed by `drive.txt`, outputs natural) and runs
-`tools/extension_contract.py` on both orders (`samples=True` for the 80-sample gate).
+`tools/extension_contract.py` on both orders (`samples=True` for the 80-sample gate). Each input body must be one connected
+piece in the sim (the drive moves the port's cell and what sticks to it): split bodies with loose RBs first.
+[`tools/spacetime_trace.py`](tools/spacetime_trace.py) `DESIGN.pkl OUT_DIR [before|after]` runs the prescribed sim
+of such an export and, at every slot start, compares each model cell and piston with the sim block there; it prints
+the first slot where they differ, with model names (to find why a design that passes `check()` fails in the sim).
 
 The Python editor and native solver need no third-party Python packages. For the
 optional offline synthesis scripts that use OR-Tools, NumPy or SciPy, install the

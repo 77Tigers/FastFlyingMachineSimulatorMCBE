@@ -123,3 +123,9 @@ them inside a closed flyer is the open step.
 and pad kept).  Twelve 2-cell front bodies of the wmwmmm word class (an RB and one glue cell each) power the ring's
 stickies at their fire slots; they carry and push nothing.  Ring loads 12 + 6 = 18, 80/80 both orders, fails at 17.
 The front is empty space, so a front engine that passes these RBs would close a PL18 flyer.
+
+`n4_28` (2026-12-10) cuts every ring body of the PL19 ring to its cells at x <= 1 (9-10 cells: no own sticky
+carrier, no sticky pads for the predecessor, no front RB; rear RB and all 24 pistons kept).  2-fold symmetric
+prescribed front bodies (mostly 1 cell each, 30 connected pieces, words mmmwmw, mmwmwm, mwmwmm, wmmmwm, mwmmmw and
+two 1-cell wmmwmm) carry the 12 stickies at u2-u5 and power them.  Ring loads 10 + 4 = 14, 80/80 both orders, fails
+at 13.

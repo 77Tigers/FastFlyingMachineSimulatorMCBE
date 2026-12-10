@@ -991,3 +991,18 @@ contact+3, fires with the pusher, pulls one slot later).
   Lesson: the router can place carriers, but the bodies need a geometric template, as the PL19 ring had.  Next idea:
   each body as a perforated sheet at its own x, with every lane piercing all four sheets; a piston is carried by
   the sheet it is passing through, so the carry segments become relative x offsets between sheets.
+- ~00:29 (12-10) **n4_28: ring cut to its rear half, load 14** (hring/frontstrip2.py, run_fs1.py; banked).
+  - Every PL19 ring body loses all cells at x >= 2 (own sticky carrier K@+2, the predecessor's sticky pads, front RB):
+    9-10 cells, rear RB and all 24 pistons kept.  Front bodies (prescribed) carry the 12 stickies at u2-u5 and power
+    them; every addition is made with its 2-fold image, so only X0-X2 are worked on (~2 s).
+  - Per sticky: try each 1-cell rot(wmwmmm) carrier (and none), then finish the missing slots with cells on helpers
+    or new 1-3 cell bodies; keep the first choice that leaves nothing missing (the greedy one-shot version,
+    frontstrip.py, blocked X0Pb at u5 with its own first cell and left 3-6 carriers open).
+  - X2Qb / X5Qb at u5 has one free carrier only: the old ring cell X3 (3,5,2) / X0 (3,0,0).  On the ring it is cut
+    off from its body (the sim moves only the connected part: tick 4 mismatch); as a 1-cell front body of word
+    wmmwmm it works.  No other word fits there (all 4-move words tried).
+  - Sim (tools/spacetime_trace.py, new): the first export failed because front bodies were not connected (lone RBs:
+    the drive moves the port cell and what sticks to it); run_fs1.py now splits helpers into connected pieces
+    (30 pieces, 30 cells).  Then 80/80 both orders at push limit 14; 13 fails (push limit exceeded).
+  - Ring 14 < n4_26's 15 < n4_27's 18 < the closed PL19.  Next: also take n4_26's rear duties (pusher K ext, S1
+    pusher pad) off the same ring, then the front engine.

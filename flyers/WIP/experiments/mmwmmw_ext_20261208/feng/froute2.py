@@ -23,8 +23,10 @@ else:
     hp = pathlib.Path(a[3] + '.hint')
     if hp.exists(): hint = pickle.load(open(hp, 'rb'))
     ml = int(sys.argv[sys.argv.index('--maxload') + 1]) if '--maxload' in sys.argv else None
+    mx = int(sys.argv[sys.argv.index('--maxadd') + 1]) if '--maxadd' in sys.argv else None
+    if '--nohint' in sys.argv: hint = None
     sol = route(d, {}, budget=bud, ignore=IG, conn=('lazy' if '--lazy' in sys.argv else (False if '--noconn' in sys.argv else True)), cand=cand, first='--min' not in sys.argv,
-                minload='--minload' in sys.argv, maxload=ml, hint=hint, verbose='-v' in sys.argv)
+                minload='--minload' in sys.argv, maxload=ml, hint=hint, maxadd=mx, verbose='-v' in sys.argv)
     print('routed', sol is not None, 'time %.1f' % (time.time() - t))
     if sol:
         pickle.dump(sol, open(hp, 'wb'))

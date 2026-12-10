@@ -40,7 +40,8 @@ if __name__ == '__main__':
     d = pickle.load(open(a[0], 'rb')); ml = int(a[2]) if len(a) > 2 else 6
     dl = time.time() + (float(sys.argv[sys.argv.index('--deadline') + 1]) if '--deadline' in sys.argv else 4.5)
     ok = True
-    for name in d.bodies:
+    only = sys.argv[sys.argv.index('--body') + 1].split(',') if '--body' in sys.argv else list(d.bodies)
+    for name in only:
         while True:
             cs = comps(d.bodies[name])
             if len(cs) <= 1: break

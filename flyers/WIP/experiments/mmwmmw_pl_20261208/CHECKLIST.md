@@ -105,4 +105,8 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] build a ring body with helper carriers as an extension (n4_26 load 15, n4_27 load 18)
 - [ ] front engine: 4 wmwmmm-class bodies in a dense cluster in front of the ring, passing the 12 RBs of n4_27 (closed PL18 flyer)
 - [x] HANDOFF prompt: front-engine direction (21:55)
-- [ ] 23:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report
+- [x] mmmmww tower front for n4_27: assessed on paper, needs 6 screws whose rear hosts can't all reach the 6x5 front face -> >= 19; not built (NOTES 00:12)
+- [ ] wmwmmm-class front engine {wmwmmm, mmmwmw, mwmwmm, wmmmwm} (main research project): dense cluster, hand + router
+- [x] front bodies take more ring duties to go below 18: n4_28, ring cut to x <= 1 (9-10 cells), load 14, 80/80 both orders (00:29)
+- [ ] n4_28 + n4_26 rear duties (pusher K ext / S1 pad on helpers): ring below 14
+- [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report

@@ -25,9 +25,10 @@ def _shift(flyer):
 
 
 def _pick(body):
-    """a glue cell of the body (lowest x, then y, z) used as its port / stroke anchor."""
+    """a glue cell of the body (lowest x, then y, z) used as its port / stroke anchor; a body without glue (a lone
+    redstone block or observer) uses its lowest cell."""
     glue = sorted(p for p, k in body.cells.items() if k[0] == 'G')
-    return glue[0]
+    return glue[0] if glue else min(body.cells)
 
 
 def export(d, out, inputs, outputs, cycles=3, limit=1000, samples=False, name='spacetime', period_slots=6,
