@@ -181,6 +181,11 @@ front bodies driven by a closed front whose own load is <= 18.  Every attempt to
 - **Driving the helpers from the ring itself (n4_29 has 8 spare load per ring body).**  At contact level 23 of 25
   helpers can be carried by their neighbours.  f_X0Qb and f_X3Qb cannot.  The greedy drives (`../hring/drive.py`)
   fail on lane room, not on contacts.
+- **The ring carrying its own open duties (n4_33 / n4_34, 12-10 07:09, `../s1t/ringself12.py`).**  The spare fits
+  exactly (2 at class 0's slots 1, 4, 1 at class 2's slots 0, 3, against 1, 2, 1, 2 duties per three bodies), and
+  9-14 ring cells per duty carry it with no checker error.  But a duty slot is the first slot of the spare body's
+  two-slot run: carrier and sticky still touch at the next slot start, where the carrier moves again, so the sticky
+  is charged in its heavy slot (19).  A second mmwmmw ring in front fails the same way.
 
 **Which single change brings a ring body to 18?** (12-10 05:45, `../s1t/`)
 - Its worst move has 6 riders, so it needs 12 cells, or 13 cells and 5 riders.
@@ -213,10 +218,14 @@ with T1 and T3 instead, every piston is rigid (the prism, floor 4, 12 bodies).
 3. a 4-body W cluster per half ring (K4 is planar; with no time-shift symmetry the 01:35 layout argument does not
    apply) whose bodies stay <= 13 cells at 5 riders.  A one-sheet-per-body stack has no layout (`../screw6w/sheet4.py`).
 
-4. an even-tower engine in front of the 12-ring (n4_33: 16 one-cell carriers of wwmmmm / mmwwmm, all open to the
-   front; the 12-ring's stickies can also all be powered by even towers).  The cheap 3.333 engines are even
-   towers, but even towers close only with pusher pools (power windows, several pushers riding one victim, the
-   schedule changing from cycle to cycle, as in mixed_screw_pl15: ../NOTES.md 12-10 06:52-06:54), which neither
-   slot_closure nor contact_plans models.  mixed_screw_pl15 as placed is 3-8 cells from the carrier cells.
+4. a tower engine in front of the 12-ring (n4_33: 16 one-cell carriers of wwmmmm / mmwwmm; n4_34: the same for the
+   other tower phase, mwwmmm / mmmwwm; all open to the front; the 12-ring's stickies can also all be powered by
+   towers).  Tower parity is relative to the engine's start phase, so any tower engine can serve either.  Towers
+   of one parity close at slot level only with two more words (floor 5, e.g. T1 T3 T5 + T0 + mmwmwm).  The cheap
+   tower-only engines (mixed_screw_pl15, screw6_pl18, openplus6_pl18) close with pusher pools instead (power
+   windows, several pushers riding one victim, the schedule changing from cycle to cycle: ../NOTES.md 12-10
+   06:52-06:54), which neither slot_closure nor contact_plans models.  mixed_screw_pl15 as placed is 3-8 cells from
+   the carrier cells, and the PL18 engines have no spare load.  n4_34's T3 cells sit inside the ring's hollow and
+   its T1 cells outside the corners (NOTES 07:11), so the front would be many small bodies.
 
 None of these is a small search.
