@@ -168,8 +168,9 @@ The user's ruling lets front bodies of other words carry or power ring pistons. 
 | n4_33 | n4_32's change on the 12-ring; carriers: 16 one-cell even-tower bodies, open to the front | 18 |
 | n4_34 | n4_33 for the other tower phase (carriers mwwmmm, mmmwwm), 16 one-cell bodies | 18 |
 | n4_35 | n4_27's change on the 12-ring; 24 two-cell power bodies of T0, T2, T4 only | 18 |
+| n4_36 | 6-ring: X0 / X3 drop the RB, the rest shed a pad; front of odd towers only (X0Pb carrier enclosed) | 18 |
 
-All eleven extensions pass 80/80 in both orders, but their front bodies are prescribed inputs.  A record needs those
+All twelve extensions pass 80/80 in both orders, but their front bodies are prescribed inputs.  A record needs those
 front bodies driven by a closed front whose own load is <= 18.  Every attempt to close one fails:
 
 - **Tower engines (the only cheap 3.333 engines: PL15-18, all tower class).**  A tower T_w powers fire slot w+2 with
@@ -236,6 +237,7 @@ with T1 and T3 instead, every piston is rigid (the prism, floor 4, 12 bodies).
    n4_35's words and about 3 spare load per push, but its rot180 centre is half a block off the ring's, so a joint
    placement is not symmetric, and 3-6 finger cells exceed that spare.  More generally (NOTES 10:24): a rot90 ring's centre is never
    of mixed_screw's half / integer type, and on the 6-ring (which can share it) one tower parity powers at most 5
-   of the 6 sticky classes (even: all but X0Pb; odd: all but X2Qb).
+   of the 6 sticky classes (even: all but X0Pb; odd: all but X2Qb).  Mixing RB drops and pad sheds gives a
+   one-parity (odd) 6-ring interface (n4_36), but its X0Pb carrier (2,2,1) is enclosed again.
 
 None of these is a small search.

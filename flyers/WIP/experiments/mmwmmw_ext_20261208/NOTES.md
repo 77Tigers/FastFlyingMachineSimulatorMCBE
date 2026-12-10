@@ -1512,3 +1512,13 @@ contact+3, fires with the pusher, pulls one slot later).
   mixed_screw-type front (one parity, rot180 centre half / integer) can share a symmetry axis only with 2-fold
   rings like the 6-ring, which it cannot fully power, while the 12-ring it can power (n4_35) has a rot90 centre it
   cannot share.  So a symmetric ring + one-parity tower front needs a different ring or engine geometry.
+- ~10:28 (12-10) **Extension n4_36: the 6-ring at load 18 with a one-parity (odd) tower front** (s1t/hyb6.py: per
+  body either drop the front RB or shed a front pad + relink; then a DFS over the individually clean 1-2 cell
+  options of every open duty, with 2-fold images; 1.2 s).  DROP=X0: X0 / X3 drop their RB, X1 X2 X4 X5 shed
+  (relbase.py a).  Front: mwwmmm H carry X0Qb@0, mmmwwm S carry X1Qb@1, mwwmmm S (2,2,1) carry X0Pb@3 and X1Pb@4,
+  wmmmmw S RB power X0Pb, mwwmmm S observer power X0Qb, x2.  run_fs1.py 18: PASS 80/80 both orders (24.8 s /
+  14.0 s); 17 fails (push limit exceeded at tick 2).  Banked as extension_bank/n4/n4_36.
+  But the (2,2,1) carrier is enclosed again (s1t/open6.py: reach 1); the other four bodies are open (3-9 steps to
+  x >= 8).  Other splits: DROP=X0,X1 clashes (X1Pb's only odd carrier, mwwmmm H moving into (3,3,1) at slot 0, hits
+  every X1Pb power observer); relbase.py b's X2 shed leaves X2Qb with no carrier.  So on the 6-ring the X0Pb pocket
+  blocks every one-parity front found so far.

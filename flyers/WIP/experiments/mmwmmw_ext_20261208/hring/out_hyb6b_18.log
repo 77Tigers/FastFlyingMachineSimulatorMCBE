@@ -1,0 +1,5 @@
+prescribed pieces 10 cells 14
+before_natural True
+front_power_hyb6b-before_natural: PASS (80/80 samples; 24.75s; prescribed input injection (before_natural); validated start/settlement ledger + sampled ports + exact translated state recurrence; does not establish natural driver realization)
+after_natural True
+front_power_hyb6b-after_natural: PASS (80/80 samples; 13.98s; prescribed input injection (after_natural); validated start/settlement ledger + sampled ports + exact translated state recurrence; does not establish natural driver realization)

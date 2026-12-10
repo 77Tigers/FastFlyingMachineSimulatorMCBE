@@ -157,3 +157,6 @@ words (floor 5), e.g. T1 T3 T5 + T0 + mmwmwm, or + a front mmwmmw-class body + a
 `n4_35` (2026-12-10) is n4_27's change on the rot90 12-ring: 12 front RBs removed (12 + 6 = 18), the 24 stickies
 powered by 24 two-cell bodies of only three even tower words (T0, T2, T4; on the 6-ring X0Pb needed T5).  80/80 both
 orders at 18, fails at 17.  These are mixed_screw_pl15's words, but its symmetry centre is half a block off the ring's.
+`n4_36` (2026-12-10) is the 6-ring at 18 with a front of one tower parity (mwwmmm, mmmwwm, wmmmmw): X0 / X3 drop
+their front RB, the other bodies shed a pad + relink, and 10 front bodies (14 cells) carry and power the rest.
+80/80 both orders, fails at 17.  Its X0Pb carrier (2,2,1) is enclosed, as in n4_32.

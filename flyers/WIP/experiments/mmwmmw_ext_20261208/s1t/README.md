@@ -16,6 +16,8 @@ takes < 5 s.
 | `relhelp.py` / `relhelp_t.py` | n4_32's helper cells (W words / tower words) on `relbase_a.pkl` |
 | `greedy12.py`, `sym12.py` | carriers for the 12-ring: greedy, and rot90 symmetric with images (n4_33) |
 | `ringself12.py` (`ONLY=duty@slot,..`) | can the 12-ring carry its own open duties?  one cell added to a ring body (with rot90 images) plus one dropped; best load 19 (NOTES 07:09) |
+| `hyb6.py` (`DROP=X0`, `CH=b`) | 6-ring: some bodies drop the front RB, the rest shed a pad + relink; DFS over 1-2 cell odd-tower options with 2-fold images (n4_36) |
+| `open6.py PKL K` | is a 2-fold front body open to the front?  BFS over cells that add no checker error |
 | `encl.py`, `encl_env.py` | is a carrier cell enclosed?  BFS over cells where one more glue cell of that body adds no checker error |
 | `base.py`, `combo.py` | the earlier pad-removal variants (12 cells + 5 riders, rear sheds only) |
 
