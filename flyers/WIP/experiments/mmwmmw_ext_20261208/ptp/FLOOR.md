@@ -160,8 +160,9 @@ The user's ruling lets front bodies of other words carry or power ring pistons. 
 | n4_29 | n4_26 and n4_28 together: victims, links, rear RB | 10 |
 | n4_30 / n4_31 | as n4_27, powered by tower-word bodies (six words / four words, 8 bodies) | 18 |
 | n4_32 | everything but one front pad per body, relinked by one new cell (13 cells, both RBs) | 18 |
+| n4_33 | n4_32's change on the 12-ring; carriers: 16 one-cell even-tower bodies, open to the front | 18 |
 
-All eight extensions pass 80/80 in both orders, but their front bodies are prescribed inputs.  A record needs those
+All nine extensions pass 80/80 in both orders, but their front bodies are prescribed inputs.  A record needs those
 front bodies driven by a closed front whose own load is <= 18.  Every attempt to close one fails:
 
 - **Tower engines (the only cheap 3.333 engines: PL15-18, all tower class).**  A tower T_w powers fire slot w+2 with
@@ -192,6 +193,8 @@ front bodies driven by a closed front whose own load is <= 18.  Every attempt to
   (2,0,1).  The open duties are then 12 single-slot sticky carries at u2 / u3, which six front cells of two words
   (mwmmmw, mmwmwm) take: n4_32, no front power at all.  But X0Pb / X3Pb's open carry (slot 4) can only sit at (1,2,1) or
   (2,2,1), which is enclosed for every word (`../s1t/encl.py`), so n4_32's front can never be connected to an engine.
+  On the 12-ring the same change leaves every carrier open (n4_33, two even tower words only), so the 12-ring with
+  an even-tower front engine is the open route for front carriers.
 So for a front-only closure the front RB is still the cell to drop (n4_27, front power); one pad + relink (n4_32,
 front carriers) reaches 18 only with an enclosed carrier.  Both fronts need four W words to close (K4, rider floor 5; no 2- or 3-word set closes,
 and the ring's light-slot spare is never usable by exact single-cell carriers, `tools/contact_plans.py --cap`).
