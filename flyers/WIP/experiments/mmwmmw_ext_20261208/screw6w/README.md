@@ -79,7 +79,8 @@ that stack each body's carriers are all at one local x, and every lane pierces e
 - Compact skeletons (`compact6.py`, 02:15): limiting w6_3_up's carrier candidates to (y, z) distance <= R of the
   body's own template cells is infeasible for R = 1..4 (0.1-0.8 s each).  With all candidates the skeleton is the
   known load 15 in 10 pieces.  So the spread is forced: in the 2x3 grid every W body must carry pistons of bodies more
-  than 4 columns from its own lanes.  (A CORE=full run of the same script took 28.5 s, over the 5 s cap; not repeated.)
+  than 4 columns from its own lanes.  The tighter grid w6_2_up fails already as a template: its RBs drag and
+  mis-power neighbours (4 + 4 + 4 checker errors before any carrier).  (A CORE=full run of the same script took 28.5 s, over the 5 s cap; not repeated.)
 - Cube faces for the octahedron (checked on paper, 02:04): A_k and B_k = sigma(A_k) would be opposite faces, so they
   never touch, and the other four are adjacent.  The trouble is the x-axis pair: both bodies sit in the centre (y, z)
   column, one in front and one behind, and they are a sigma pair.  But sigma keeps body-local x (shift DXS(k) in
