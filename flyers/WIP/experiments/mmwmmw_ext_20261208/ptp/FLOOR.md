@@ -212,4 +212,10 @@ with T1 and T3 instead, every piston is rigid (the prism, floor 4, 12 bodies).
 3. a 4-body W cluster per half ring (K4 is planar; with no time-shift symmetry the 01:35 layout argument does not
    apply) whose bodies stay <= 13 cells at 5 riders.  A one-sheet-per-body stack has no layout (`../screw6w/sheet4.py`).
 
-Neither is a small search.
+4. an even-tower engine in front of the 12-ring (n4_33: 16 one-cell carriers of wwmmmm / mmwwmm, all open to the
+   front; the 12-ring's stickies can also all be powered by even towers).  The cheap 3.333 engines are even
+   towers, but even towers close only with pusher pools (power windows, several pushers riding one victim, the
+   schedule changing from cycle to cycle, as in mixed_screw_pl15: ../NOTES.md 12-10 06:52-06:54), which neither
+   slot_closure nor contact_plans models.  mixed_screw_pl15 as placed is 3-8 cells from the carrier cells.
+
+None of these is a small search.
