@@ -1111,4 +1111,14 @@ contact+3, fires with the pusher, pulls one slot later).
   - Result: closest clean offsets (dx 10-13) reach at most 6 of the 12 stickies (phase 4), and only with 3 finger
     cells (+4 cells on a load-15 body = 19).  The P stickies sit inside the ring's front face, 4-6 cells from any
     engine glue.  So this pairing does not give PL18; a front engine would need rear hosts shaped to the ring.
+- ~01:52 (12-10) Correction to 01:25 / 01:35: **a mirror layout cannot have partner carriers either.**  The mirror axis
+  lies between two columns and fixes every point on it.  A connected body with squares on both sides would share the
+  two squares where it crosses with its own image.  So no body crosses the axis.  Across the axis, column (0, z) faces
+  only its image (1, z).  The image of R_k's lane is R_k+3's lane, so R_k+3 can never touch R_k's lane.
+  Consequences, with one body per (y, z) column:
+  - the prism plans (they use offset-3 = partner carriers) have no mirror layout;
+  - the six-phase screw has **no** 2-fold symmetric planar layout for any plan: every plan needs offset 2, so its
+    graph contains the octahedron, the prism or K6;
+  - the 4-word front's K4 - AB keeps its rot180 layout, and only that one.
+  screw6w/README.md updated.
 

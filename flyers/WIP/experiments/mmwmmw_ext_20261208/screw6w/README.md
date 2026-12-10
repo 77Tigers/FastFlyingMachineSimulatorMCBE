@@ -38,9 +38,12 @@ mirror, body k -> its image) maps the drawing to itself, so it maps the outer fa
 - The octahedron has no face that k -> k+3 maps to itself, so there is no symmetric layout.
 - K4's outer face is a triangle, and an involution of three bodies fixes one of them.  Bodies are never their own
   images, so there is no symmetric layout.
-- The prism's quads are fixed, but k -> k+3 reverses their orientation.  So a mirror layout is possible, but a
-  rot180 layout is not.
-- K4 minus A-B: rot180 is possible (C-D through the centre), but a mirror layout is not.
+- The prism's quads are fixed, but k -> k+3 reverses their orientation, so a rot180 layout is impossible.  A mirror
+  layout is impossible too.  The axis fixes every point on it, so no body may cross it: the body would share its
+  crossing squares with its own image.  Across the axis a column faces only its image.  The image of R_k's lane is
+  R_k+3's lane, so partner (offset 3) carriers never touch it.
+- Hence the six-phase screw has no 2-fold symmetric planar layout for any plan, because every plan needs offset 2.
+- K4 minus A-B: rot180 is possible (C-D through the centre).  A mirror layout is not (C-D is a partner contact).
 
 So the cheap plans (octahedron at 4 riders, K4 at 5) need bodies that share columns at different x.  These are
 bridges behind or in front of the lanes, and they cost cells.
