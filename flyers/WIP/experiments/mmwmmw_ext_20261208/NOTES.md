@@ -1299,24 +1299,24 @@ contact+3, fires with the pusher, pulls one slot later).
     relinked ring at the closest clean offsets, glue + <= 4 fingers on any engine body of the right word): the Pb
     duties are never reached, the Qb duties only at phi 2 dx 12 with 4 fingers.  (These fit_rel runs took 6.6-7.9 s,
     over the 5 s cap; not repeated.)
-- ~06:45 (12-10) Sheets for the 4-word W cluster (screw6w/sheet4.py: each body one yz sheet at local x = 0, lanes
+- ~06:33 (12-10) Sheets for the 4-word W cluster (screw6w/sheet4.py: each body one yz sheet at local x = 0, lanes
   pierce all sheets, holes allowed, no symmetry): no offsets in -6..6 give every move a cover.  mwmwmm's move at
   slot 2 (pull fired 1 or push fired 2) never meets a sheet at its level in all its moving slots.  The same holds
   for {mwmmmw, mmwmwm, mmmwmw, wmwmmm} (n4_32's words).  With towers as n4_32's carriers (T0 / T1 for Pb,
   T2-T4 for Qb) the best 4-word sets have floor 6-8 (exact single-cell carriers), worse than the W set.
-- ~06:55 (12-10) **n4_32 cannot be closed as built: the X0Pb / X3Pb carrier is enclosed** (s1t/encl.py: BFS over
+- ~06:35 (12-10) **n4_32 cannot be closed as built: the X0Pb / X3Pb carrier is enclosed** (s1t/encl.py: BFS over
   cells where a slime cell of the word and its honey image add no checker error).  Every carrier of X0Pb at slot 4
   sits at (1,2,1) or (2,2,1) (mwmmmw, mmmwmw, mmwmwm, mwmwmm, wmwmmm, T0, T1 all tried) and reaches at most one
   more free cell.  X0 / X3's other sheds do not relink, and relink choice b leaves X2Qb at slot 3 with no carrier.
   Tower carriers fit the duties in the model (T0 for Pb, T2 for Qb: relhelp_t.py, clean), with the same enclosure.
   The Qb carriers are open to the front: 2-3 cells to x >= 3, then one per x step.
-- ~06:40 (12-10) n4_27's X0Pb power options are open to the front (tfront/powopen.py: glue cell + BFS over free cells reaches x >= 6 for wmmmmw, wmmmwm, wmwmmm), unlike n4_32's carriers.  HANDOFF prompt updated.
+- ~06:37 (12-10) n4_27's X0Pb power options are open to the front (tfront/powopen.py: glue cell + BFS over free cells reaches x >= 6 for wmmmmw, wmmmwm, wmwmmm), unlike n4_32's carriers.  HANDOFF prompt updated.
 - ~06:39 (12-10) The 4-body W cluster joined the screw's way (feng/r0_quad2.pkl: carriers routed, 8-9 single cells per
   body, load 17 unconnected; tools/spacetime_join.py free + join in 4 orders, < 0.5 s each; feng/pow_join.py adds
   power with hring/drive.fix_power): connected at 30-53 cells per body, load 54-57 before power, and 4-5 of the 16
   pistons then have no power option (plen 3).  So spread-out carriers cost ~25-40 join cells per body here too, as
   in the PL56 screw: a W front at 18 needs a compact template, not joins over a lane grid.
-- ~06:50 (12-10) Why n4_32's carrier is enclosed, and why every relink variant has the same problem: the Pb stickies
+- ~06:40 (12-10) Why n4_32's carrier is enclosed, and why every relink variant has the same problem: the Pb stickies
   face the ring's centre (the 2-fold axis, y 2.5, z 1), and their u2-u3 carriers sit at (1..2, 2..3, 1), inside the
   ring.  Every shed cell in shed1.py's list carries a P and a Q piston together (both stickies of one body, or both
   pushers), so every shed leaves a Pb duty in that pocket.  Only the Qb carriers are open to the front.
@@ -1335,7 +1335,7 @@ contact+3, fires with the pusher, pulls one slot later).
     engine centres differ by a half block in z, so no common rot180 axis).  Even towers do not close at slot level
     (contact_plans: no plan for T0 T2 (+T4, +T1/T3/T5, +mwmwmm), with or without the ring's spare): only a self-timed
     engine like mixed_screw can be the front.
-- ~07:00 (12-10) How mixed_screw_pl15 makes the even-tower moves the slot model cannot (T0@4, T2@0, T4@2; hoptrace
+- ~06:52 (12-10) How mixed_screw_pl15 makes the even-tower moves the slot model cannot (T0@4, T2@0, T4@2; hoptrace
   48 24 12).  Example: piston 121 pushes E (wwmmmm).  Cycle 1: powered at slots 2, 3, 4, it rides E at 2 and 3
   (E is pushed by other pistons then, so 121 is moving and skipped) and fires on E at 4, a push right after a move.
   Cycle 2: powered at 2 only, it fires on E at 2 itself.  So every body has a pool of pushers powered over windows.

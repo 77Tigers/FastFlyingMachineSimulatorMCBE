@@ -18,7 +18,7 @@ takes < 5 s.
 | `encl.py`, `encl_env.py` | is a carrier cell enclosed?  BFS over cells where one more glue cell of that body adds no checker error |
 | `base.py`, `combo.py` | the earlier pad-removal variants (12 cells + 5 riders, rear sheds only) |
 
-## Results (NOTES.md 12-10 05:45-06:55)
+## Results (NOTES.md 12-10 05:45-06:49)
 - Every front pad shed splits the body, but one new glue cell relinks it (`relink.py`).  Each body then stays at 13
   cells with 5 riders and keeps both RBs and all of its pistons.
 - **n4_32** (6-ring): 12 single-slot sticky carries at u2 / u3, taken by 6 front cells of two words.  Ring load 18,

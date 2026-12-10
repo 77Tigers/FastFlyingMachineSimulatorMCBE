@@ -1,6 +1,6 @@
 # Handoff: mmwmmw back loop at 3.333 bps (branch mmwmmw-pl, 2026-12-09)
 
-## Prompt for the next session (updated 12-10 06:40)
+## Prompt for the next session (updated 12-10 06:37)
 > Continue the mmwmmw push-limit work on branch `mmwmmw-pl` (do not push).  The strict record is PL19:
 > `flyers/bank/pl19/push_pull_mmwmmw_tight6.flyer` / `_tight12.flyer` (a closed ring of mmwmmw bodies).  Read
 > `flyers/WIP/experiments/mmwmmw_ext_20261208/ptp/FLOOR.md` first: sections 1-6 say why the ring alone stops at 19;
