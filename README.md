@@ -211,6 +211,9 @@ next to the body's glue, per move slot - before the cell count; `maxload=N` caps
 of body words only (`NAME=mmwmmw` or presets `M0`-`M2`, `T0`-`T5`): which push / pull, rigid host or hopper carrier
 and power source can move every body in every move slot (race rule, carrier rule, unique power offsets), and with
 `--assign` the smallest possible maximum number of pistons riding a body in one move (CP-SAT, under a second).
+`--given B,.. --base B:s=r/s=r,.. --cap B=N,..` fixes part of the set: the given bodies are already driven, carry
+`base` riders per moving slot and may host new hoppers / rigid pistons up to `cap`; the floor is then over the rest
+(e.g. a front's words against a finished ring's spare riders).
 Every piston rides in all but two slots, so a word set where each move has its own piston averages 4 riders per move
 in a 6-slot cycle: a body's load is at least its cells plus that floor.
 [`tools/segs_of.py`](tools/segs_of.py) `PKL` reads a routed ring Design pickle (bodies `X0..Xn`, ring order by index) and

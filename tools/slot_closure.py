@@ -1,6 +1,12 @@
 """Slot-level closure test and rider floor for a set of body words (one cycle of S slots, default 6).
 
 Usage: python tools/slot_closure.py BODY [BODY ...] [--assign] [--strict] [--norace] [--budget SEC]
+         [--given B,..] [--base B:s=r/s=r,..] [--cap B=N,..]
+  --given: these bodies are already driven (their moves need no option); --base: riders they already carry per
+  moving slot; --cap: their largest allowed riders (base + new hoppers / rigid pistons).  The floor is then over
+  the other bodies.  Example (n4_37's ring at 12 cells, cap 18 -> 6 riders):
+  python tools/slot_closure.py T0 T2 T4 M0 M1 M2 --assign --given M0,M1,M2 --cap M0=6,M1=6,M2=6
+         --base M0:1=3/2=5/4=3/5=5,M1:0=5/2=4/3=5/5=4,M2:0=4/1=5/3=4/4=5
   BODY = NAME=WORD (WORD over m / w, one letter per slot, m = the body moves +1 in that slot) or a preset:
   M0 M1 M2 (mmwmmw classes, Mc rests at c and c+3) and T0..T5 (mmmmww towers, Tw rests at w and w+1).
   Example: python tools/slot_closure.py M0 T1 T4      (Unit A: the plate closes, the towers do not)
@@ -93,9 +99,13 @@ class Closure:
                 opts[(v, t)] = o
         return opts
 
-    def assign(self, budget=4.0):
+    def assign(self, budget=4.0, given=(), base=None, cap=None):
+        """given: bodies whose moves are already driven (no option picked for them); base[(b, s)]: riders b already
+        has in moving slot s; cap[b]: largest riders b may have (base + new).  The floor is over bodies without a cap."""
+        base = base or {}; cap = cap or {}
         from ortools.sat.python import cp_model
         opts = self.options()
+        opts = {k: o for k, o in opts.items() if k[0] not in given}
         if not all(opts.values()): return None
         m = cp_model.CpModel(); S = self.S
         rid = {(b, s): [] for b, w in self.B.items() for s in range(S) if w[s]}
@@ -116,13 +126,15 @@ class Closure:
                                 rid[(c, s)].append(z); choice[(v, t, kind, f, 'hop', s, c)] = z
             m.AddExactlyOne(ys)
         top = m.NewIntVar(0, 8 * len(self.B), 'top')
-        for k, xs in rid.items(): m.Add(sum(xs) <= top)
+        for k, xs in rid.items():
+            if k[0] in cap: m.Add(sum(xs) + base.get(k, 0) <= cap[k[0]])
+            else: m.Add(sum(xs) + base.get(k, 0) <= top)
         m.Minimize(top)
         sol = cp_model.CpSolver(); sol.parameters.max_time_in_seconds = budget; sol.parameters.num_workers = 8
         st = sol.Solve(m)
         if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE): return None
         picked = [k for k, y in choice.items() if sol.Value(y)]
-        riders = {k: sum(sol.Value(x) for x in xs) for k, xs in rid.items()}
+        riders = {k: sum(sol.Value(x) for x in xs) + base.get(k, 0) for k, xs in rid.items()}
         return dict(status=sol.StatusName(st), floor=sol.Value(top), bound=sol.BestObjectiveBound(), picked=picked, riders=riders)
 
 
@@ -130,7 +142,7 @@ def main(argv):
     flags = [a for a in argv if a.startswith('--')]
     budget = 4.0
     if '--budget' in argv: budget = float(argv[argv.index('--budget') + 1])
-    names = [a for a in argv if not a.startswith('--') and not (argv.index(a) > 0 and argv[argv.index(a) - 1] == '--budget')]
+    names = [a for a in argv if not a.startswith('--') and not (argv.index(a) > 0 and argv[argv.index(a) - 1] in ('--budget', '--given', '--base', '--cap'))]
     words = {}
     for a in names:
         if '=' in a: n, w = a.split('=', 1); words[n] = w
@@ -141,10 +153,18 @@ def main(argv):
     for (v, t), os_ in sorted(opts.items()):
         txt = '; '.join(f"{k}@{t if k == 'push' else (f + 1) % c.S} fired {f} on {'/'.join(h)} power {'/'.join(s)}" for k, f, h, s in os_)
         print(f'  {v} moves at {t}: {txt or "NO OPTION"}')
-    ok = all(opts.values())
+    given = set(argv[argv.index('--given') + 1].split(',')) if '--given' in argv else set()
+    base, cap = {}, {}
+    if '--base' in argv:   # B:s=r/s=r,B2:...
+        for part in argv[argv.index('--base') + 1].split(','):
+            b, rest = part.split(':')
+            for sr in rest.split('/'): s_, r_ = sr.split('='); base[(b, int(s_))] = int(r_)
+    if '--cap' in argv:
+        for part in argv[argv.index('--cap') + 1].split(','): b, n = part.split('='); cap[b] = int(n)
+    ok = all(o for (v, t), o in opts.items() if v not in given)
     print('every move has an option' if ok else 'not closable: ' + ', '.join(f'{v}@{t}' for (v, t), o in sorted(opts.items()) if not o))
     if ok and '--assign' in flags:
-        t0 = time.time(); r = c.assign(budget)
+        t0 = time.time(); r = c.assign(budget, given, base, cap)
         if r is None: print('assignment: none found'); return
         print(f"rider floor {r['floor']} ({r['status']}, bound {r['bound']:.0f}, {time.time() - t0:.1f}s)")
         for k in sorted(k for k in r['picked'] if len(k) == 5):

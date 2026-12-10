@@ -1569,3 +1569,12 @@ contact+3, fires with the pusher, pulls one slot later).
   some front pistons and the front some ring pistons, as with the odd towers (n4_34).  At 4 riders a ring body of
   12-13 cells is at 16-17, so slot level does not exclude a PL18 here; the merged front bodies (13-16 cells,
   n4_38) are too heavy to carry 4 riders, the 1-2 cell bodies of n4_37 are not.
+- ~10:53 (12-10) **The even-tower front against n4_37's finished ring** (tools/slot_closure.py, new flags --given /
+  --base / --cap): the ring's moves are driven already, its riders per moving slot are X0 1:3 2:5 4:3 5:5,
+  X1 0:5 2:4 3:5 5:4, X2 0:4 1:5 3:4 4:5 (12 cells, s12both.pkl loads()).  With cap 6 (load 18) on the ring:
+  the front words T0 T2 T4 close at **3 riders per front move** (OPTIMAL, 0.6 s); the ring then sits at 6 riders in
+  its heavy slots (M0 2:6 5:6, M1 0:6 3:6, M2 1:6 4:6), carrying front hoppers there.  With cap 5 (ring stays at 17):
+  no assignment.  So at slot level a PL18 with this ring and a three-word tower front is not excluded, and the front
+  needs the ring's heavy slots, not only its light ones.  Command (in the tool's docstring):
+  python tools/slot_closure.py T0 T2 T4 M0 M1 M2 --assign --given M0,M1,M2 --cap M0=6,M1=6,M2=6
+         --base M0:1=3/2=5/4=3/5=5,M1:0=5/2=4/3=5/5=4,M2:0=4/1=5/3=4/4=5
