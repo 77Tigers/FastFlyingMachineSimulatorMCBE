@@ -1,6 +1,6 @@
 # Handoff: mmwmmw back loop at 3.333 bps (branch mmwmmw-pl, 2026-12-09)
 
-## Prompt for the next session (updated 12-10 10:15)
+## Prompt for the next session (updated 12-10 10:54)
 > Continue the mmwmmw push-limit work on branch `mmwmmw-pl` (do not push).  The strict record is PL19:
 > `flyers/bank/pl19/push_pull_mmwmmw_tight6.flyer` / `_tight12.flyer` (a closed ring of mmwmmw bodies).  Read
 > `flyers/WIP/experiments/mmwmmw_ext_20261208/ptp/FLOOR.md` first: sections 1-6 say why the ring alone stops at 19;
@@ -53,6 +53,12 @@
 >   (x-offset obstruction around the class cycle, for successor and predecessor providers; NOTES 07:13-10:14).
 > - The 12-ring cannot power itself with one RB per body (hring/rbshare.py, NOTES 10:13).  Evidence re-run 10:15:
 >   PL19 rings pass at 19 and fail 80/80 at 18; n4_32..n4_34 80/80 both orders.
+> - **Most promising (12-10 10:53):** n4_37's ring (12 cells, riders 3-5 per slot) with an even-tower front closes
+>   at slot level at 3 riders per front move if the ring may go to 18 (6 riders) in its heavy slots, carrying front
+>   hoppers there (`tools/slot_closure.py ... --given M0,M1,M2 --cap ...`, command in NOTES 10:53); at 17 it does not.
+>   The work left is geometric: one light front body per word and quarter (n4_38's are 13-16 cells, too heavy for
+>   3 riders + their ring carries; the essential cells are 4-6 per body), with lanes for those hoppers.
+>   Checker gaps to keep in mind (README, spacetime.py): only glue sticks; glue next to a non-firing piston sticks.
 > Open ideas: hopper-based tower plans with fewer lanes per body; helper drives whose lanes are designed with the
 > ring.  Tools: `tools/contact_plans.py`, `tools/slot_closure.py`, `tools/spacetime_join.py` (free-cell joins),
 > `tools/spacetime_route.py`.
