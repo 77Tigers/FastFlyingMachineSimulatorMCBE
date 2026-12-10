@@ -1184,4 +1184,15 @@ contact+3, fires with the pusher, pulls one slot later).
   has 4 sides, so lanes stack in x or bodies take two columns (`embed.py`: no one-lane-per-side grid embedding of the
   prism).  Estimate: 16 unstacked, ~21-25 with stacking and the ring foot.  The tower front does not reach PL18
   with this slot plan.
+- ~05:22 (12-10) Twin engine + a time-shift-symmetric ring (paper check).
+  - The twin mixed_screw has all six rear tower words.  Its symmetry is rot180 with a 3-slot time shift (E <-> O,
+    T_w <-> T_w+3).
+  - A ring with the same symmetry needs X_{i+3} = rot180(X_i) with lanes P and Q swapped.  250 of the 2000 tight
+    6-rings in ptp/tightR_6.json have that property (e.g. index 7: bodies 0-2 as ring 0, bodies 3-5 with P/Q
+    swapped).  Sticky pairs then need T_{f-2} and T_{f+1}, one even and one odd, so E and O would each serve one
+    sticky of every pair.  Symmetry is consistent.
+  - Geometry kills it.  In twin_screw_mmwmmw_tailplate the axis is (y, z) = (11, 12), on the E / O boundary.  Within
+    +-3 of it, E's rear layer (x 15-18) has only B23 (mmmmww = T4); its T0 and T2 hosts (B59, B60, B29, B30) are 4-8
+    away.  So each engine reaches about one word's 2-4 stickies, not 6.  The engines are 12 x 17 each and cannot
+    move closer to the axis without touching.  Not built (the sigma-ring routing was not needed).
 
