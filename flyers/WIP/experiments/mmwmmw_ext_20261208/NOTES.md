@@ -1603,3 +1603,8 @@ contact+3, fires with the pusher, pulls one slot later).
   slot.  Budget per body at load 18: T2 (two Qb carriers + X0Qb RB + X1Qb observer) <= 14 cells: n4_38 has 13, fits;
   T4 (power only) <= 15: n4_39 has 7; T0 (X0Pb carrier (2,2,1), the S image of X1Pb's carrier (2,4,2), X1Pb RB,
   X2Pb observer) <= 14: n4_38's T0 S has 16 without the second carrier.  T0 is the open body.
+- ~11:03 (12-10) T0 body attempt (spec 11:02): n4_39's T0 S power body (4 cells) + carrier (2,2,1) + the S image of
+  X1Pb's carrier, (2,-3,2) (s1t/t0c.pkl, clean as pieces).  merge12.py --words T0S: from the power piece no join in
+  5 s; growing from a carrier (--rootsmall, new) with --loosep joins one carrier with 11 glue cells (17 cells, over
+  the 14 budget) and not the second.  Without --loosep nothing joins.  So the T0 body does not fit with these
+  power cells; next would be T0 power options chosen next to the carriers' exit routes (powopts12.pkl has 23 + 17).

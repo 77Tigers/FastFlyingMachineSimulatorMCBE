@@ -112,7 +112,7 @@ def join(g, B):
         P = pieces(B[0].cells)
         if len(P) == 1 or time.time() - t0 > BUDGET: break
         _Q = d.instantiate(); OCC[:] = [{pos: it[1] for pos, it in d.state(_Q, t)[0].items()} for t in range(6)]
-        P.sort(key=len, reverse=True); root = P[0]; others = set().union(*P[1:])
+        P.sort(key=len, reverse='--rootsmall' not in sys.argv); root = P[0]; others = set().union(*P[1:])   # --rootsmall: grow from the smallest piece (a carrier)
         tgt = [y for o in others for y in nb(o)]
         h = lambda c: min(abs(c[0] - t[0]) + abs(c[1] - t[1]) + abs(c[2] - t[2]) for t in tgt)
         prev = {c: None for c in root}; gd = {c: 0 for c in root}; bad = set(ban); hit = None
