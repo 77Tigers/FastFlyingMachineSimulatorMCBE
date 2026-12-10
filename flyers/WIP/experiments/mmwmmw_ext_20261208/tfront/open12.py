@@ -1,15 +1,16 @@
 """Are n4_35's power bodies open to the front?  For power body P<k>_0 of pow12.pkl, BFS over cells where one more glue
 cell of P<k>_0 (plus its rot90 images on P<k>_1..3) adds no checker error, from the body's glue cell, until x >= XT
-(slot-0 frame of the body).  usage: python open12.py K [XT] [CAP]"""
+(slot-0 frame of the body).  usage: [PKL=pow12.pkl] python open12.py K [XT] [CAP]
+K = 3 means power body P3; K = F2 means carrier body F2 (e.g. PKL=../s1t/s12both.pkl, n4_37)."""
 import sys, pickle, time
 from collections import deque
 sys.path.insert(0, '../../../../../tools')
 from spacetime import nb
 t0 = time.time()
-d = pickle.load(open('pow12.pkl', 'rb')); base = {repr(e) for e in d.check()}
-k = int(sys.argv[1]); XT = int(sys.argv[2]) if len(sys.argv) > 2 else 9; CAP = int(sys.argv[3]) if len(sys.argv) > 3 else 60
+d = pickle.load(open(__import__('os').environ.get('PKL', 'pow12.pkl'), 'rb')); base = {repr(e) for e in d.check()}
+k = sys.argv[1]; k = k if k[0] == 'F' else f'P{k}'; XT = int(sys.argv[2]) if len(sys.argv) > 2 else 9; CAP = int(sys.argv[3]) if len(sys.argv) > 3 else 60
 rot = lambda c: (c[0], c[2] - 5, 6 - c[1])
-B = [d.bodies[f'P{k}_{j}'] for j in range(4)]
+B = [d.bodies[f'{k}_{j}'] for j in range(4)]
 def ok(c):
     cs = [c]
     for j in range(3): cs.append(rot(cs[-1]))
@@ -28,4 +29,4 @@ while q and len(seen) < CAP and time.time() - t0 < 4.5:
             seen.add(y); q.append(y); dist[y] = dist[c] + 1
             if y[0] >= XT and hit is None: hit = dist[y]
     if hit is not None: break
-print(f'P{k}', c0, 'steps to x>=%d:' % XT, hit, 'reach', len(seen), 'max x', max(s[0] for s in seen), f'{time.time() - t0:.1f}s')
+print(k, c0, 'steps to x>=%d:' % XT, hit, 'reach', len(seen), 'max x', max(s[0] for s in seen), f'{time.time() - t0:.1f}s')

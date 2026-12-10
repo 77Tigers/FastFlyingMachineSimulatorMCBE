@@ -24,6 +24,9 @@
 >   ring's hollow, the 8 T1 cells outside its corners (NOTES 07:11), so the front must be many small bodies;
 > - n4_35: the 12-ring without its front RBs (12 + 6 = 18), its 24 stickies powered by 2-cell bodies of only T0,
 >   T2, T4 (mixed_screw's words), all open to the front (tfront/open12.py); mixed_screw's centre is half a block off;
+>   n4_36: the 6-ring at 18 with odd towers only (X0Pb carrier enclosed);
+> - n4_37 (best interface): the 12-ring with both changes (pad shed + relink AND front RB dropped), ring load 17;
+>   40 rot90 front bodies of only T0, T2, T4 (16 carriers + 24 power), all open; 80/80 both orders, fails at 16;
 > - n4_28: ring load 14;
 > - n4_29: ring load 10.
 > Closing any of them needs a driven front at load <= 18.  Known so far:

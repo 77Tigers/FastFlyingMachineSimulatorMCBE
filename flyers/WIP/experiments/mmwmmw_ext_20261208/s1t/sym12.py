@@ -8,7 +8,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[5] / 'tools'))
 import spacetime
 from spacetime import nb, sx
 t0 = time.time()
-d = pickle.load(open('relbase12.pkl', 'rb')); OUT = sys.argv[1]
+d = pickle.load(open(__import__('os').environ.get('RING', 'relbase12.pkl'), 'rb')); OUT = sys.argv[1]
 W = sys.argv[sys.argv.index('--words') + 1].split(',') if '--words' in sys.argv else ['wwmmmm', 'mmwwmm', 'mmmmww']
 rot = lambda c: (c[0], c[2] - 5, 6 - c[1])
 flip = {'S': 'H', 'H': 'S'}

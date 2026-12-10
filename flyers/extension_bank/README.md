@@ -160,3 +160,7 @@ orders at 18, fails at 17.  These are mixed_screw_pl15's words, but its symmetry
 `n4_36` (2026-12-10) is the 6-ring at 18 with a front of one tower parity (mwwmmm, mmmwwm, wmmmmw): X0 / X3 drop
 their front RB, the other bodies shed a pad + relink, and 10 front bodies (14 cells) carry and power the rest.
 80/80 both orders, fails at 17.  Its X0Pb carrier (2,2,1) is enclosed, as in n4_32.
+`n4_37` (2026-12-10) is the 12-ring at ring load 17: each body sheds a front pad + relinks (n4_33) AND drops its
+front RB (n4_35), 12 cells + <= 5 riders.  A front of only the three even tower words (T0, T2, T4) takes all of it:
+16 one-cell carriers (T0, T2) + 24 two-cell power bodies (T0, T2, T4), rot90 symmetric, every one open to the front
+(tfront/open12.py).  80/80 both orders at 17, fails at 16.  The lowest ring load with every ring piston kept.

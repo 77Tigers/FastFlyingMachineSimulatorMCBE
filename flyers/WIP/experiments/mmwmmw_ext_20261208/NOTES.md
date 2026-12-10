@@ -1532,3 +1532,15 @@ contact+3, fires with the pusher, pulls one slot later).
   Why the pocket is closed (b1, X1Pb carrier (2,3,1)): +x neighbour (3,3,1) drags a moving source (a piston passes
   there at slot 0), (1,3,1) touches X1 / X4 glue, (2,4,1) / (2,3,2) are occupied by ring cells over the cycle,
   (2,3,0) moves into another group, and (2,2,1) is its own image's cell.
+- ~10:40 (12-10) **Extension n4_37: the 12-ring at ring load 17 with an all-even-tower front.**  Both ways to reach
+  18 at once: relbase12 (one front pad shed + one relink cell, 13 + 5) with the 12 front RBs (R at x == 3) also
+  removed (s1t/norb12.py -> relbase12_norb.pkl: 12 cells, max load 17).  Carriers: `RING=relbase12_norb.pkl python
+  sym12.py s12norb.pkl` adds n4_33's cells unchanged (mmwwmm S (1,0,3) X0Qb@0, mmwwmm S (1,2,4) X1Qb@1, wwmmmm S
+  (2,2,1) X0Pb@3, wwmmmm H (2,4,2) X1Pb@4, x4 rot90; open 0, only power errors left).  Power: `RING=../s1t/s12norb.pkl
+  python pow12sym.py ../s1t/s12both.pkl --words T0,T2,T4`: X0Pb T4 observer, X0Qb T2 RB, X1Pb T0 RB, X1Qb T2
+  observer, X2Pb T0 observer, X2Qb T4 RB, x4 (power left 0, 2.9 s).  So the 24 power and 24 carry duties need no
+  new cell positions: the two interfaces are independent.  run_fs1.py 17: PASS 80/80 both orders (52.3 s /
+  52.8 s); 16 fails (push limit exceeded at tick 2).  Openness with rot90 images (tfront/open12.py, now PKL=):
+  carriers F0-F3 9, 9, 7, 8 steps to x >= 9; power P0-P5 6, 4, 3, 5, 4, 5.  Banked as extension_bank/n4/n4_37
+  (208 cells, 40 prescribed bodies, 64 front cells).  Front words: T0, T2, T4 only (mixed_screw_pl15's set; centre
+  mismatch as before).  A closing front now has 2 rider slots of slack per ring body below 19.

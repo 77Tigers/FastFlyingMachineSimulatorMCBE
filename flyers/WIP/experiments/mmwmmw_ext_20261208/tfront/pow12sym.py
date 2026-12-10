@@ -8,7 +8,7 @@ sys.path.insert(0, '../../../../../tools')
 from spacetime import sx
 from slot_closure import PRESETS
 t0 = time.time()
-d = pickle.load(open('../ptp/pl19_t12.pkl', 'rb'))
+d = pickle.load(open(__import__('os').environ.get('RING', '../ptp/pl19_t12.pkl'), 'rb'))
 for b in d.bodies.values():
     for c in [c for c, v in b.cells.items() if v[0] == 'R' and c[0] == 3]: del b.cells[c]
 NB = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]

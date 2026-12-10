@@ -16,6 +16,7 @@ takes < 5 s.
 | `relhelp.py` / `relhelp_t.py` | n4_32's helper cells (W words / tower words) on `relbase_a.pkl` |
 | `greedy12.py`, `sym12.py` | carriers for the 12-ring: greedy, and rot90 symmetric with images (n4_33) |
 | `ringself12.py` (`ONLY=duty@slot,..`) | can the 12-ring carry its own open duties?  one cell added to a ring body (with rot90 images) plus one dropped; best load 19 (NOTES 07:09) |
+| `norb12.py` | `relbase12.pkl` with every front RB (R at x == 3) removed: `relbase12_norb.pkl`, ring load 17 (n4_37) |
 | `hyb6.py` (`DROP=X0`, `CH=b`) | 6-ring: some bodies drop the front RB, the rest shed a pad + relink; DFS over 1-2 cell odd-tower options with 2-fold images (n4_36) |
 | `open6.py PKL K` | is a 2-fold front body open to the front?  BFS over cells that add no checker error |
 | `encl.py`, `encl_env.py` | is a carrier cell enclosed?  BFS over cells where one more glue cell of that body adds no checker error |
@@ -32,6 +33,9 @@ takes < 5 s.
   fails at 17.
 - **n4_34**: the same 24 carries for the other tower phase (mmmwwm, mwwmmm; an engine started one slot later; `sym12.py s12odd.pkl --words mwwmmm,mmmwwm,wmmmmw`),
   80/80 both orders at 18, fails at 17.  Odd towers close at slot level with two more words (floor 5).
+- **n4_37** (10:40): both changes on the 12-ring (`norb12.py`, then `RING=relbase12_norb.pkl python sym12.py s12norb.pkl`,
+  then `../tfront/pow12sym.py` with `RING=../s1t/s12norb.pkl --words T0,T2,T4`): ring 12 cells + <= 5 riders = 17,
+  front 16 carriers (T0, T2) + 24 power bodies (T0, T2, T4), all open.  80/80 both orders at 17, fails at 16.
 - The ring cannot carry these duties itself: a duty slot is the first slot of the spare body's two-slot run, so
   the carried sticky is charged again in the next (heavy) slot: load 19 (`ringself12.py`).
 - Closing n4_33 needs an even-tower engine whose T0 / T2 bodies reach all 16 cells.  Even towers do not close at slot
