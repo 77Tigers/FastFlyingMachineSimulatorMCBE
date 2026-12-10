@@ -1562,3 +1562,10 @@ contact+3, fires with the pusher, pulls one slot later).
   Later (10:51): T4 first instead joins at --via 6 (T4 S 50 cells, 0.5 s), but then T2 does not join at via 6, 8,
   10 or 12 (xmax 16) within 5 s; the bans are S / H images of one path meeting head-on in x (into_other_group), now
   also excluded per branch.  The six-body front stays open; the 16-body front (n4_38) is the verified one.
+- ~10:52 (12-10) Slot level for n4_37 / n4_38's words (tools/slot_closure.py --assign): T0 T2 T4 alone do not close
+  (known); with one or two ring words they still do not (T0 T2 T4 + M0: M0@2, T2@0, T4@2 have no option; + M0 M1:
+  M1@0, T2@0; + M1 M2: M2@4, T0@4; + M0 M2: M0@2, T4@2).  With all three ring words they close at 4 riders on every
+  move of every body (no move left without an option).  So the even-tower front closes only if the ring carries
+  some front pistons and the front some ring pistons, as with the odd towers (n4_34).  At 4 riders a ring body of
+  12-13 cells is at 16-17, so slot level does not exclude a PL18 here; the merged front bodies (13-16 cells,
+  n4_38) are too heavy to carry 4 riders, the 1-2 cell bodies of n4_37 are not.
