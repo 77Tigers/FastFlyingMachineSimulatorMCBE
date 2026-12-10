@@ -9,6 +9,8 @@
 > Engine-towed plates do not count.
 > Best extensions (`flyers/extension_bank/n4/`, 80/80 both orders, front bodies prescribed):
 > - n4_27: ring load 18, needs only 12 power pulses;
+> - n4_30: the same ring powered by twelve 2-cell tower-word bodies, one tower word per sticky pair (the interface
+>   a tower front engine would drive);
 > - n4_28: ring load 14;
 > - n4_29: ring load 10.
 > Closing any of them needs a driven front at load <= 18.  Known so far:
