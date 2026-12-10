@@ -180,7 +180,9 @@ front bodies driven by a closed front whose own load is <= 18.  Every attempt to
 
 **So PL18 needs one of:**
 1. a tower engine whose rear hosts are laid out for the ring: 12 power cells, one directly in front of each
-   sticky, from towers T_{f-2} (RB) or T_{f-3} (observer), with each host at load <= 17;
+   sticky, from towers T_{f-2} (RB) or T_{f-3} (observer), with each host at load <= 17.  With RBs, each image pair
+   needs its own word (T5, T4, T0, T2, T1, T3; `../tfront/towerpow.py`), so this is a 2-fold symmetric 12-body
+   engine of all six tower words, with no time shift.  A first six-tower screw (`../tscrew/`) is far from cheap;
 2. a helper drive with lanes designed with the ring, not added greedily afterwards.
 
 Neither is a small search.
