@@ -1121,4 +1121,8 @@ contact+3, fires with the pusher, pulls one slot later).
     graph contains the octahedron, the prism or K6;
   - the 4-word front's K4 - AB keeps its rot180 layout, and only that one.
   screw6w/README.md updated.
+- ~01:53 (12-10) Two-level sheets (screw6w/sheet2.py): every body has its contact sheet plus one more x level.  There
+  is no screw-symmetric stack for any template, offsets -6..6 (13 runs of 0.4 s).  So W-class bodies carry at >= 3
+  x levels of their own frame.  They are thick in x, not sheets, and the shared columns of a symmetric design
+  must interleave at several depths.
 
