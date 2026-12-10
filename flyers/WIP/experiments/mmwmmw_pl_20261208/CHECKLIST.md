@@ -112,4 +112,5 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] front bodies take more ring duties to go below 18: n4_28, ring cut to x <= 1 (9-10 cells), load 14, 80/80 both orders (00:29)
 - [x] n4_28 + n4_26 rear duties: n4_29, ring 7-8 cells, load 10, 80/80 both orders (00:35)
 - [x] rear RB (pusher power) on helpers too: not possible for the pusher each ring RB powers in its own body (helper RBs there touch ring glue); 10 stays (NOTES 00:44)
+- [x] first closed W-class engine at any PL: bank/pl56/wmwmmm_screw6.flyer, six wmwmmm rotations, 80/80 at PL56, fails at 55 (free-cell joins; NOTES 02:00)
 - [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report

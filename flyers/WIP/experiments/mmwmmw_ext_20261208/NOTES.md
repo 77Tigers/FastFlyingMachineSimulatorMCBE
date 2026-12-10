@@ -1125,4 +1125,11 @@ contact+3, fires with the pusher, pulls one slot later).
   is no screw-symmetric stack for any template, offsets -6..6 (13 runs of 0.4 s).  So W-class bodies carry at >= 3
   x levels of their own frame.  They are thick in x, not sheets, and the shared columns of a symmetric design
   must interleave at several depths.
+- ~02:00 (12-10) **First closed W-class engine: banked `bank/pl56/wmwmmm_screw6.flyer`, 80/80 at PL56, fails at 55.**  It is a
+  six-phase screw of all six wmwmmm rotations (24 pistons, 266 blocks, 2-fold symmetric).  Built from the
+  carriers-only grid skeleton (load 15, 10 pieces per body) by glue joins over precomputed free cells
+  (`screw6w/free6.py`, `joinfree.py`; join runs < 0.5 s; order A1, A2, A0).  The model load equals the sim PL.  Bodies
+  are 50/36/33 cells.  Rerouting A0 from every root gives 50-52 again, so this skeleton costs ~40 join cells per
+  body.  This is an existence result, not a record: W engines exist, and cheap ones need a compact skeleton
+  (README: contact graphs).
 

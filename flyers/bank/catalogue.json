@@ -849,6 +849,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl56/wmwmmm_screw6.flyer": {
+      "sha256": "7db4cb2989c4dcacc2c11ec9f6b0aae29e02a2181d9230895d03ef1a1e8c53f4",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
+      "extensions": 20000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl57/nk_square_n14.flyer": {
       "sha256": "c33ccfd6ce801b39cb205aefc3de4aecf17ed583c5fa36c297d5e74b6b09715c",
       "ticks": 10000,

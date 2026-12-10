@@ -2,7 +2,13 @@
 
 Question: can bodies of the wmwmmm word class (the six rotations of wmwmmm, called W words here) form a closed
 3.333 bps engine cheap enough to drive the n4_27 / n4_29 ring helpers below PL19?  Every 3.333 engine we have is
-tower class (mmmmww rotations), and no closed W-class engine exists.
+tower class (mmmmww rotations), and until 12-10 02:00 no closed W-class engine existed.
+
+**First closed W-class engine (12-10 02:00): `bank/pl56/wmwmmm_screw6.flyer` (banked).** It is a six-phase screw of all six wmwmmm rotations
+(A0 wmwmmm, A1 mwmmmw, A2 wmmmwm, B0 mmmwmw, B1 mmwmwm, B2 mwmwmm), slime/honey alternating, 24 pistons, 3 RBs per
+body, 2-fold symmetric (B_k = sigma(A_k)), 266 blocks.  It flies 3.333 bps with nothing else in the world: 80/80
+samples at PL56 (`screw6w_pl56_samples.csv`), fails at PL55.  Bodies are 50/36/33 cells; the model load
+(cells + riders) is exactly the sim PL.  So W-class engines exist; they are just expensive (see Router results).
 
 ## Word classes
 A 3.333 body moves in 4 of 6 slots, so its two rests are:
@@ -54,6 +60,15 @@ that stack each body's carriers are all at one local x, and every lane pierces e
 ## Router results
 - 2x3 grid skeletons (`gen6w.py`): carriers alone route at load 15 (10 cells + 5 riders, CORE=rb, minload), but in
   ~10 pieces per body.  Connected routes are infeasible or time out.  Greedy joins (`join6.py`) climb 19 -> 28.
+- Free-cell joins (`free6.py`, `joinfree.py`, 12-10 02:00): start from the carriers-only grid skeleton
+  `w6_3_up_nocon0.pkl` (10 pieces per body, load 15).  Precompute each body's free cells: positions where one glue
+  cell plus its sigma image adds no checker error (5 x-chunks, < 5 s each).  Then BFS over free cells only, from the
+  body's main piece to the nearest other piece, add the path with its image, and re-check.  A cell that adds errors
+  is banned and the BFS reruns.  Each join run takes < 0.5 s.  Order A1, A2, A0 connects all six bodies with 0
+  errors at model load 56 -> banked `bank/pl56/wmwmmm_screw6.flyer`, 80/80 at 56.  Order A2, A0, A1 gives 61.  A0, A1, A2 leaves A2 cut
+  off: its piece (2,1,0) is walled in by B0's join cells.  Rip-up and reroute of A0 from every root piece
+  (`ripup6.py`, `--root`) gives 50-52 cells every time.  `prune6.py` drops 1 cell.  The skeleton's pieces are too far
+  apart: ~40 join cells per body.
 - PL19 tight layouts (`tight6`, `scan6.py`): the sticky fired at 4-k has no carrier one slot before it fires.
 
 ## Counting
@@ -66,3 +81,4 @@ points below 19.  With the 7-rider K4 minus A-B front, PL18 would need <= 11 cel
 - `gen6w.py`: the six-phase template (lane P push-then-pull, lane Q pusher + sticky), with `grid6` and `tight6` layouts.
 - `cover6.py`, `scan6.py`, `need.py`, `join6.py`: coverage, layout scan, uncovered needs, greedy joins.
 - `sheet1d.py`: the sheet stack in x only.
+- `free6.py`, `joinfree.py`, `ripup6.py`, `prune6.py`: free-cell joins (above); banked as `bank/pl56/wmwmmm_screw6.flyer`, samples CSV `screw6w_pl56_samples.csv`.
