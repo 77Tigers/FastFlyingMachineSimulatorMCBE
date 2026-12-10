@@ -1259,3 +1259,8 @@ contact+3, fires with the pusher, pulls one slot later).
   piston, powered exactly then, one carrier plan per cycle) excludes this, which is why it says the even towers do
   not close.  A front engine for n4_31 in this self-timed regime might need no T1 / T3 / mwmwmm bodies; designing one
   needs a model with power windows and retries (or a hill climb, which is a search).
+  Consequence for the ring's power (idea, not tested): a sticky may be powered for a window [f-1, f] if its
+  extension is blocked at f-1 (head cell occupied at that slot start), so it fires at f.  Then X0Pb (f = 1) could take
+  power from an even tower whose RB touches it at slot starts 0 and 1, and n4_31's T5 bodies could go.  It needs a
+  blocker in the head cell at slot 0 that leaves during slot 0, and the window must end at f (power at f+1 would
+  stop the pull).
