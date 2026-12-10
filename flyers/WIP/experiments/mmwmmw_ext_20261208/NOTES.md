@@ -1316,3 +1316,7 @@ contact+3, fires with the pusher, pulls one slot later).
   power with hring/drive.fix_power): connected at 30-53 cells per body, load 54-57 before power, and 4-5 of the 16
   pistons then have no power option (plen 3).  So spread-out carriers cost ~25-40 join cells per body here too, as
   in the PL56 screw: a W front at 18 needs a compact template, not joins over a lane grid.
+- ~06:50 (12-10) Why n4_32's carrier is enclosed, and why every relink variant has the same problem: the Pb stickies
+  face the ring's centre (the 2-fold axis, y 2.5, z 1), and their u2-u3 carriers sit at (1..2, 2..3, 1), inside the
+  ring.  Every shed cell in shed1.py's list carries a P and a Q piston together (both stickies of one body, or both
+  pushers), so every shed leaves a Pb duty in that pocket.  Only the Qb carriers are open to the front.
