@@ -18,7 +18,7 @@ takes < 5 s.
 | `encl.py`, `encl_env.py` | is a carrier cell enclosed?  BFS over cells where one more glue cell of that body adds no checker error |
 | `base.py`, `combo.py` | the earlier pad-removal variants (12 cells + 5 riders, rear sheds only) |
 
-## Results (NOTES.md 12-10 05:45-06:49)
+## Results (NOTES.md 12-10 05:45-07:04)
 - Every front pad shed splits the body, but one new glue cell relinks it (`relink.py`).  Each body then stays at 13
   cells with 5 riders and keeps both RBs and all of its pistons.
 - **n4_32** (6-ring): 12 single-slot sticky carries at u2 / u3, taken by 6 front cells of two words.  Ring load 18,
@@ -27,6 +27,8 @@ takes < 5 s.
 - **n4_33** (12-ring): 24 carries by 16 one-cell bodies of only two even tower words (wwmmmm, mmwwmm), rot90
   symmetric.  Every carrier is open to the front, with straight paths to x = 9.  Ring load 18, 80/80 both orders,
   fails at 17.
+- **n4_34**: the same 24 carries by odd tower words (mmmwwm, mwwmmm; `sym12.py s12odd.pkl --words mwwmmm,mmmwwm,wmmmmw`),
+  80/80 both orders at 18, fails at 17.  Odd towers close at slot level with two more words (floor 5).
 - Closing n4_33 needs an even-tower engine whose T0 / T2 bodies reach all 16 cells.  Even towers do not close at slot
   level, so the engine would have to be self-timed, like mixed_screw_pl15.  The cells are spread over the 12 x 12
   ring face, so the engine's carrier bodies would carry 4 fingers each.

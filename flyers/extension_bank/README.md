@@ -150,3 +150,6 @@ and X0Pb / X3Pb's carrier is enclosed by the ring, so n4_32 cannot be closed as 
 `n4_33` (2026-12-10) does the same on the rot90 12-ring: 13 cells + 5 riders per body, 24 single-slot sticky carries
 by 16 one-cell front bodies of two even tower words only (wwmmmm, mmwwmm), rot90 symmetric, every carrier open to
 the front by straight paths.  Ring loads 18, 80/80 both orders, fails at 17: the interface for an even-tower engine.
+`n4_34` (2026-12-10) is n4_33 with odd tower carriers (mwwmmm, mmmwwm: the words of screw6 / openplus6, the compact
+PL18 engines): 16 one-cell bodies, rot90 symmetric, ring loads 18, 80/80 both orders, fails at 17.  Odd towers close
+at slot level with two more words (floor 5), e.g. T0 + mmwmwm or a front mmwmmw-class body + a W word.

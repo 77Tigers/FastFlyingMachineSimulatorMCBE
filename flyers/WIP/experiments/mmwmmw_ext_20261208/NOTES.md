@@ -1362,3 +1362,14 @@ contact+3, fires with the pusher, pulls one slot later).
   (rotations of mmmmww).  So they are complete mmmmww engines: as a back they break the 12-09 ruling, and as a front
   they are odd towers, which n4_33's carriers (T0 wwmmmm, T2 mmwwmm) do not take.  Their bodies carry 10-12 cells,
   so there is no spare load for ring pistons either.
+- ~07:04 (12-10) **n4_34**: n4_33 with odd tower carriers.  carry1.py --pkl relbase12.pkl --words T1,T3,T5 finds
+  carriers for every open duty, and sym12.py --words mwwmmm,mmmwwm,wmmmmw closes all 24 with 16 one-cell bodies:
+  mmmwwm S (1,0,3), mmmwwm S (1,2,4), mwwmmm S (2,2,1), mwwmmm H (2,4,2), each with its three rot90 images (0.4 s).
+  run_fs1.py 18: PASS 80/80 both orders (38.8 s / 31.3 s); at 17 both orders fail (push limit exceeded at tick 2).
+  Banked as extension_bank/n4/n4_34.  Odd towers are the words of the compact PL18 engines (screw6, openplus6).
+  Slot level: T1 T3 T5 alone leave T1@5, T3@1, T5@3 open (slot_closure); contact_plans finds no plan for T1 T3 T5 plus
+  any one word (T0 T2 T4, M0-M2, the six W words).  With two more words, floor 5 for {T0, mmwmwm}, {T2, wmmmwm},
+  {T4, wmwmmm} (the same set rotated by 2 slots) and for {M_i, W word} (M0+mmwmwm, M1+wmwmmm, M2+wmmmwm); floor 6 for
+  two W words.  The contact graph is K5 minus one edge.  The M word must be a front body: with the ring's spare in
+  its place (--cap M0=K@..., K <= 2) there is no plan.  One body per word and material would need 4 fingers over an
+  8 x 10 patch of the ring face (about 20 glue cells), so the front has to be many light bodies.
