@@ -1136,4 +1136,10 @@ contact+3, fires with the pusher, pulls one slot later).
   W body touches four others across the 2x3 grid).  Warm-started CP-SAT (`improve6.py`) keeps 56.  Other grid
   skeletons join at 63-76.  A cube-face octahedron layout has no 2-fold symmetry: the x-axis pair is a sigma pair,
   and sigma keeps local x.  screw6w/README.md has the details.
+- ~02:07 (12-10) Two tower engines in front of the n4_27 ring (one engine plus its rot180 image about the ring axis,
+  each covering one sticky of every image pair), checked on paper with tfront/fit.py's geometry.  The ring's
+  stickies span only y 0..5, z -1..3 (6 x 5, at x 3..6).  mixed_screw_pl15 spans 12 x 17 in (y, z), and its rear
+  bodies (comps 0-5) span about 8 x 7.  So one engine centred on the ring already sits over the whole ring face, and
+  two engines that do not overlap each reach only one edge of it.  This does not beat the single engine (6 of 12,
+  load 19).  Not built.
 
