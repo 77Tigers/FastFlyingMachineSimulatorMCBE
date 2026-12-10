@@ -5,7 +5,7 @@ the stickies of X0, X1, X2 are worked on.
 Steps per sticky: (1) a 1-cell body of word rot(wmwmmm, f-1) carrying u2..u4; (2) for each slot still missing, a cell
 on a helper body, a new 1-cell body, or a new 2-cell body; then (3) power: an RB on a helper (drive.fix_power) or a
 new 1-cell RB body.
-usage: python frontstrip2.py OUT.pkl [--ringcap N] [--budget S] [--keep 'X1:2,1,2;X3:3,5,2'] (ring cells x >= 2 kept, with images) [--base DESIGN.pkl] (default ../ptp/pl19_six.pkl; e.g. v1_s3.pkl = n4_26) [--noring] [--detach] (kept cells moved to 1-cell front bodies k_X*)"""
+usage: python frontstrip2.py OUT.pkl [--ringcap N] [--budget S] [--keep 'X1:2,1,2;X3:3,5,2'] (ring cells x >= 2 kept, with images) [--base DESIGN.pkl] (default ../ptp/pl19_six.pkl; e.g. v1_s3.pkl = n4_26) [--noring] [--rbstrip [--rbkeep X0,X1]] (ring RBs off too except on the named bodies and images, pistons powered by helpers) [--detach] (kept cells moved to 1-cell front bodies k_X*)"""
 import sys, pickle, copy, itertools, time, re
 import v1add
 from v1 import HERE, wrot
@@ -55,6 +55,9 @@ if '--keep' in sys.argv:
 for b in d.bodies.values():
     if not b.name.startswith('X'): continue
     for c in [c for c in b.cells if c[0] >= 2 and (b.name, c) not in KEEP]: del b.cells[c]
+    RBKEEP = sys.argv[sys.argv.index('--rbkeep') + 1].split(',') if '--rbkeep' in sys.argv else []
+    if '--rbstrip' in sys.argv and b.name not in RBKEEP + [iname(n) for n in RBKEEP]:   # the ring's rear RB goes too
+        for c in [c for c, v in b.cells.items() if v[0] != 'G']: del b.cells[c]
 P = {p.name: p for p in d.instantiate()}
 STICKY = sorted(n for n, p in P.items() if p.sticky and n[1] in '012')
 k = 0
@@ -112,7 +115,8 @@ for pn in STICKY:
     if got is not None: d = got
     print(pn, 'f', p.f, 'missing', miss(d, pn), miss(d, iname(pn)), 'time %.1f' % (time.time() - t0))
 drive.CAP = 99
-for pn in STICKY:
+POWER = sorted(n for n in P if n[1] in '012') if '--rbstrip' in sys.argv else STICKY
+for pn in POWER:
     if not any(e[0] == 'power' and e[2] in (pn, iname(pn)) for e in d.check()): continue
     base = errset(d); p = {q.name: q for q in d.instantiate()}[pn]; f = p.f; pos = p.P[f]
     tries = []
@@ -128,7 +132,7 @@ for pn in STICKY:
                 k += 1; n = f'r{k}_{pn}'; tries.append([('body', n, W(w), m), ('rb', n, c0)])
     best = None
     for ops in tries:
-        if time.time() - t0 > BUDGET + 2: break
+        if time.time() - t0 > BUDGET + 0.5: break
         d2 = apply(d, ops)
         if not (errset(d2) - base) and not any(e[0] == 'power' and e[2] in (pn, iname(pn)) for e in d2.check()):
             best = d2; break

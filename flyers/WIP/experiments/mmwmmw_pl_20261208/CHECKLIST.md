@@ -109,5 +109,5 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [ ] wmwmmm-class front engine {wmwmmm, mmmwmw, mwmwmm, wmmmwm} (main research project): dense cluster, hand + router
 - [x] front bodies take more ring duties to go below 18: n4_28, ring cut to x <= 1 (9-10 cells), load 14, 80/80 both orders (00:29)
 - [x] n4_28 + n4_26 rear duties: n4_29, ring 7-8 cells, load 10, 80/80 both orders (00:35)
-- [ ] rear RB (pusher power) on helpers too: ring below 10
+- [x] rear RB (pusher power) on helpers too: not possible for the pusher each ring RB powers in its own body (helper RBs there touch ring glue); 10 stays (NOTES 00:47)
 - [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report

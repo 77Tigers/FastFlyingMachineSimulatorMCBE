@@ -1015,3 +1015,22 @@ contact+3, fires with the pusher, pulls one slot later).
   - run_fs1.py now warns when a ring body is not one connected piece, and takes --cap for the input caps.
   Ring loads: closed PL19 -> n4_27 18 -> n4_28 14 -> n4_29 10.  Every duty but push victims, pull victims, the
   rear RB and the links is now on helpers.  Next: the rear RB (pusher power) on helpers too.
+- ~00:42 (12-10) What a closing front must be (facts, no search).
+  - Every 3.333 engine we have is of the tower class, and in every one the rest windows ww sit at slots of one
+    parity: nk_lat_n4 (PL18, 12 bodies), screw6 (PL18, 6), openplus6 (PL18, 6), mixed_screw (PL15/16/17, 18-20
+    bodies) all use only mmmmww, mmwwmm, wwmmmm (hoptrace words).  No closed engine of the wmwmmm class exists.
+  - A tower body can power a sticky with an RB only at f = its first move after the window (w at f-1, m at f),
+    so one engine powers f in {0,2,4} or {1,3,5}.  The ring's stickies fire at all six slots, so a tower front needs
+    two engines one slot apart (each PL >= 15, plus the fingers that reach the stickies): no gain below 18 likely.
+  - Pistons need carriers at 4 slots out of 6 with the frozen pair f, f+1 consecutive.  Only tower words rest at
+    two consecutive slots, so only a tower body can carry a piston alone; a wmwmmm-class or ring body never can
+    (that is why every ring piston has 2-3 carriers and why driving a helper always asks for new carriers).
+  - drive.py on n4_29 pieces (cap 18): f_X2Pb's moves at slots 0 and 1 have no piston whose carriers close; the
+    others fail the same way within 1 s.
+- ~00:47 (12-10) Rear RB off the ring (frontstrip2.py --rbstrip [--rbkeep]): the helpers power every pusher except
+  X0Pa, X1Pa, X2Qa (+ images), the ones each ring RB powers in its own body.  Every free cell beside those pushers at
+  their fire slot touches ring glue, so a helper RB there is dragged (drags_moving / drags_static_source); observers
+  likewise.  Dropping only X0/X3's RB is clean (load 9 on X0) but X1-type bodies keep 8 cells + 2 riders = 10.
+  The 2 riders are the predecessor's pistons (the ring links), so 10 is where this family stops.
+  Joining n4_29's 41 helper pieces into fewer bodies (hring/helpmerge.py, BFS glue paths per word and material):
+  mmmwmw S joins 3 pieces into 11 cells (load 13), the rest find no clean path of <= 5 cells; merging buys little.
