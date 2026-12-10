@@ -63,6 +63,9 @@
 >   Spec (NOTES 11:02): separate carrier bodies cannot be driven at ring load 18 (slot level), so per quarter one
 >   body per word: T2 <= 14 cells (n4_38: 13, fits), T4 <= 15 (n4_39: 7), T0 with both Pb carriers + X1Pb RB + X2Pb
 >   observer <= 14 (n4_38 has 16 with one carrier): the T0 body is the open part.
+>   **Update 11:07: closed negatively.**  With rider caps the T0 body may have 16 cells, but its Steiner bound is 18
+>   (tfront/t0steiner.py) and a split T0 has no slot assignment.  Next: other X0Pb / X1Pb carrier cells (another
+>   shed / relink choice on the ring) or another word for those carriers.
 > Open ideas: hopper-based tower plans with fewer lanes per body; helper drives whose lanes are designed with the
 > ring.  Tools: `tools/contact_plans.py`, `tools/slot_closure.py`, `tools/spacetime_join.py` (free-cell joins),
 > `tools/spacetime_route.py`.
