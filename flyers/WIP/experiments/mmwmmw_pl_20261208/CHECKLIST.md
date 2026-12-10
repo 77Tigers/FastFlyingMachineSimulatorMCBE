@@ -124,4 +124,6 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] ring at 17 keeping both RBs by shedding one pad per body (s1t/): front pads are structural, X2Qb/X5Qb uncarriable, only rear sheds connect (NOTES 05:45)
 - [x] extension n4_31: n4_27 powered by four tower words, 8 front bodies, 80/80 both orders at 18 (NOTES 05:50)
 - [x] engine for n4_31: paper only. Twelve-body bipartite double cover (S hosts only H) removes the same-material problem, but each body keeps 6 lanes on 4 sides (~20 per body before feet); not built (tscrew/README.md, NOTES 05:57)
+- [x] ring spare (16-load slots) as carrier for a W front: no help at exact-carrier level; correction: two 4-body clusters (one per half ring) escape the K4 layout argument, cell count still blocks (NOTES 06:16)
+- [x] evidence re-run 06:2x: PL19 tight6/tight12 80/80, PL56 screw 80/80, n4_26..n4_31 80/80 both orders
 - [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report
