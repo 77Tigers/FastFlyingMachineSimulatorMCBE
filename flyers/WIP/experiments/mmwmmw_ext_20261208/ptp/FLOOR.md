@@ -190,9 +190,10 @@ front bodies driven by a closed front whose own load is <= 18.  Every attempt to
 - Correction (06:29, `../s1t/relink.py`): a split pad shed can be repaired with one new glue cell, so the body stays
   at 13 cells with 5 riders.  This works for every front pad of X1, X2, X4, X5 and for X0 / X3's own sticky carrier
   (2,0,1).  The open duties are then 12 single-slot sticky carries at u2 / u3, which six front cells of two words
-  (mwmmmw, mmwmwm) take: n4_32, no front power at all.
-So for a front-only closure there are two cells to drop: the front RB (n4_27, front power) or one pad + relink
-(n4_32, front carriers).  Both fronts need four W words to close (K4, rider floor 5; no 2- or 3-word set closes,
+  (mwmmmw, mmwmwm) take: n4_32, no front power at all.  But X0Pb / X3Pb's open carry (slot 4) can only sit at (1,2,1) or
+  (2,2,1), which is enclosed for every word (`../s1t/encl.py`), so n4_32's front can never be connected to an engine.
+So for a front-only closure the front RB is still the cell to drop (n4_27, front power); one pad + relink (n4_32,
+front carriers) reaches 18 only with an enclosed carrier.  Both fronts need four W words to close (K4, rider floor 5; no 2- or 3-word set closes,
 and the ring's light-slot spare is never usable by exact single-cell carriers, `tools/contact_plans.py --cap`).
 
 **Power words** (`../tfront/pow2.py`, 2-cell bodies, glue on any side): X0Pb needs T5 (or wmmmwm, wmwmmm, M0); every
