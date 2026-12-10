@@ -1412,3 +1412,21 @@ contact+3, fires with the pusher, pulls one slot later).
   Each word and material has 4 cells in a rot180 quadruple.  Joined into one body, with straight stalks to x = 5 and
   a frame there, that is about 25 cells, so the front must be many small bodies: at least an inner group in the
   hollow and four corner groups outside.
+- ~07:13 (12-10) Idea, not built: **a pusher-pool ring (push-push without a third-party RB).**  FLOOR section 4
+  drops push-push because the second pusher B sits at the same offset (-1) at the starts of c+1 and c+2, so the
+  owner's RB powers it a slot early.  In a pool that is the point.  Let both pushers A, B of body X (class c)
+  ride X and be powered by X's own RB at both starts (a window [c+1, c+2]).  At c+1 one of them fires (random
+  order); the other cannot push the now immovable X, X's glue carries it +1, and it fires at c+2.  X moves at
+  c+1 and c+2 in either order, with no sticky and no third-party RB.  What it costs:
+  - roles swap at random from cycle to cycle.  The first pusher ends c+2 at -3 and must be carried in all of
+    c+3, c+4, c+5, c (4 moves against X's 2); the second ends at -2, is frozen through c+3 and needs c+4, c+5, c.
+    So the carriers of each pusher must work for both roles: touch it at c+3 in role 1 (at -3) but not in role 2
+    (at -2, extended).  This is a one-block offset, so it is possible in principle;
+  - the run c+4, c+5 needs a second pool (A', B'): after the first run neither pusher is back at -1 by c+4;
+  - two contacts per pool (A and B cannot share one cell's -1), so 4 contacts per body.  FLOOR's lane estimate for
+    push-push (>= 15 cells) assumed fixed fire slots; with pools A' and B' could share A's and B's lanes at other
+    offsets.  Not worked out;
+  - the models do not cover it: slot_closure / contact_plans have fixed fire slots and the race rule, spacetime.py
+    one carrier plan per cycle.  NOTES 06:54 lists what a pool model needs.
+  If a pool body fits in 13 cells with <= 5 riders, this is a single-ring PL18 with no front, which no current
+  argument excludes.
