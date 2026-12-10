@@ -139,4 +139,5 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] 12-ring rbshare: no RB powers another body's pistons (NOTES 10:13); pool offset sums for all provider types (NOTES 10:14)
 - [x] pool step verified in the simulator (pooltest.py, NOTES 10:16)
 - [x] extension n4_35: 12-ring front power by T0 / T2 / T4 only, 80/80 both orders at 18, fails 17 (NOTES 10:20)
+- [x] n4_35 power bodies open to the front, 3-6 steps (tfront/open12.py, NOTES 10:22)
 - [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report
