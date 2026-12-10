@@ -24,3 +24,16 @@ Results:
 
 So a cheap six-tower screw needs a compact hand layout, with lanes between host and victim, shared host glue and
 shared power.  Neither grid gives one.  Not continued tonight.
+
+## Why a cheap six-tower screw is unlikely (counting, 05:18)
+- Every tower body takes part in 6 directed lanes: 3 as victim (hosts v+2, v+3, v+4) and 3 as host (victims f-2,
+  f-3, f-4).  Every lane column must touch both the host's and the victim's glue.
+- A one-column body has 4 side columns.  So at least two sides hold two lanes each, stacked in x.  `embed.py`
+  finds no grid embedding of the prism with one lane per side column (0 layouts, N = 5).
+- One lane spans pusher (x0 - 1) to sticky (x0 + 2..5), so stacking doubles the body's x span.  A domino body (6
+  sides) doubles the columns instead.
+- Unstacked estimate per body: home column x -1..5 (7 cells, carriers of its 4 hosted pistons included) + 3 contact
+  cells + power RBs for the 4 pistons hosted elsewhere (shared: >= 2) = 12 + 4 riders = 16.  Stacking or dominoes
+  add ~5-7 cells, and the ring foot (RB + leg) adds 2 more.
+- So a six-tower front host lands at about 21-25, not <= 18.  The tower route to a closed PL18 needs a different
+  plan with fewer lanes per body, e.g. hoppers as in mixed_screw, whose even-only words this ring cannot use.

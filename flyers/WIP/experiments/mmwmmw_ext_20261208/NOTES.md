@@ -1180,4 +1180,8 @@ contact+3, fires with the pusher, pulls one slot later).
   everywhere, with the prism as contact graph.  On a 2x3 grid at spacing 3, carriers alone route at load 19 in 8-9
   pieces per body, and free-cell joins leave bodies split at loads 68-82.  At spacing 2 the lanes collide.  Not a
   cheap engine; a compact hand layout would be needed.
+- ~05:18 (12-10) Counting for the six-tower screw (tscrew/README.md): each body sits in 6 directed lanes, but a column
+  has 4 sides, so lanes stack in x or bodies take two columns (`embed.py`: no one-lane-per-side grid embedding of the
+  prism).  Estimate: 16 unstacked, ~21-25 with stacking and the ring foot.  The tower front does not reach PL18
+  with this slot plan.
 
