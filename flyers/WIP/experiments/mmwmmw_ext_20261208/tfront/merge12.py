@@ -31,7 +31,8 @@ for g, fs in groups.items():
         for f in fs:
             m.cells.update(d.bodies.pop(f + f'_{j}').cells)
         d.bodies[m.name] = m
-base = d.check(); print('groups', {g: fs for g, fs in groups.items()}, 'errors after merge', len(base))
+base = d.check(); BASE = {repr(x) for x in base}   # errors already there (e.g. unpowered stickies) are not new
+print('groups', {g: fs for g, fs in groups.items()}, 'errors after merge', len(base))
 def pieces(cells):
     # only glue sticks: a glue cell takes every neighbour along, an RB or observer takes nothing.  So a piece is a
     # glue-glue component (plus the sources it touches); a source next to two components does not join them.
@@ -71,7 +72,7 @@ def ok(B, c):
     if all(OCC[t].get(q, own) in own for j in range(4) for t in range(6)
            for p in [B[j].pos(cs[j], t)] for q in [p] + list(nb(p))): return True
     for j in range(4): B[j].cells[cs[j]] = ('G',)
-    e = d.check()
+    e = [x for x in d.check() if repr(x) not in BASE]
     for j in range(4): del B[j].cells[cs[j]]
     return not e
 only = sys.argv[sys.argv.index('--words') + 1].split(',') if '--words' in sys.argv else list(groups)
@@ -101,7 +102,7 @@ def stalk(B, piece, XV):
     while prev[hit] is not None: path.append(hit); hit = prev[hit]
     for c in reversed(path):
         for j, cj in enumerate(imgs(c)): B[j].cells[cj] = ('G',)
-    if d.check():
+    if [x for x in d.check() if repr(x) not in BASE]:
         for c in path:
             for j, cj in enumerate(imgs(c)): B[j].cells.pop(cj, None)
         return False
@@ -133,7 +134,7 @@ def join(g, B):
         for c in path:
             for j, cj in enumerate(imgs(c)): B[j].cells[cj] = ('G',)
             done.append(c)
-            ee = d.check()
+            ee = [x for x in d.check() if repr(x) not in BASE]
             if ee:
                 if '-v' in sys.argv: print('  ban', c, 'path', len(path), ee[:2])
                 for x in done:

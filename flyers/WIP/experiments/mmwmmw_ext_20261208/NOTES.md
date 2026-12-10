@@ -1608,3 +1608,11 @@ contact+3, fires with the pusher, pulls one slot later).
   5 s; growing from a carrier (--rootsmall, new) with --loosep joins one carrier with 11 glue cells (17 cells, over
   the 14 budget) and not the second.  Without --loosep nothing joins.  So the T0 body does not fit with these
   power cells; next would be T0 power options chosen next to the carriers' exit routes (powopts12.pkl has 23 + 17).
+- ~11:05 (12-10) **How heavy may each front body be?**  slot_closure.py with the front bodies capped too
+  (--cap T0=c,T2=5,T4=11 --base ...,T0:3=1/4=1,T2:0=1/1=1: the ring stickies they carry): T0 cap 2 still has an
+  assignment, cap 1 none; T2 cap 4 also works.  So at load 18: T0 body <= 16 cells, T2 <= 14, T4 <= 10-ish.
+  T0 tries: the two Pb carriers alone join with 11 glue (13 cells, s1t/t0k.pkl -> merge12.py --rootsmall); no X1Pb /
+  X2Pb option has its power or glue cell next to that body (tfront/t0fit.py: 0 variants).  Joining carriers + chosen
+  power options together (tfront/t0try.py, 16 pairs of options near the carrier route): 18-22 cells, best 19 that
+  joins fully.  So the T0 body is ~3 cells over its budget with A* joins; a Steiner-optimal join or other carrier
+  cells (n4_34's odd phase has carriers elsewhere) is the next thing to try.
