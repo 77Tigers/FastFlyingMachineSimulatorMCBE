@@ -27,7 +27,7 @@ takes < 5 s.
 - **n4_33** (12-ring): 24 carries by 16 one-cell bodies of only two even tower words (wwmmmm, mmwwmm), rot90
   symmetric.  Every carrier is open to the front, with straight paths to x = 9.  Ring load 18, 80/80 both orders,
   fails at 17.
-- **n4_34**: the same 24 carries by odd tower words (mmmwwm, mwwmmm; `sym12.py s12odd.pkl --words mwwmmm,mmmwwm,wmmmmw`),
+- **n4_34**: the same 24 carries for the other tower phase (mmmwwm, mwwmmm; an engine started one slot later; `sym12.py s12odd.pkl --words mwwmmm,mmmwwm,wmmmmw`),
   80/80 both orders at 18, fails at 17.  Odd towers close at slot level with two more words (floor 5).
 - Closing n4_33 needs an even-tower engine whose T0 / T2 bodies reach all 16 cells.  Even towers do not close at slot
   level, so the engine would have to be self-timed, like mixed_screw_pl15.  The cells are spread over the 12 x 12

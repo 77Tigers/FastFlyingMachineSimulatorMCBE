@@ -130,5 +130,5 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] n4_32 closure: no 2-3 word set closes, 4 W words (K4, floor 5); mixed_screw can't reach the Pb duties; no sheet stack for the W cluster (NOTES 06:29, 06:33)
 - [x] n4_32 carriers enclosed (Pb carriers face the 6-ring's centre); feng 4-body W cluster joined at 54-57 (NOTES 06:35-06:40)
 - [x] extension n4_33: 12-ring version, 16 even-tower carriers (wwmmmm, mmwwmm), rot90 symmetric, all open to the front; 80/80 both orders at 18, fails 17 (NOTES 06:49)
-- [x] extension n4_34: n4_33 with odd-tower carriers (mwwmmm, mmmwwm; screw6 / openplus6 words); 80/80 both orders at 18, fails 17; odd towers close with 2 more words, floor 5 (NOTES 07:04)
+- [x] extension n4_34: n4_33 for the other tower phase (mwwmmm, mmmwwm; parity is relative to engine start phase, NOTES 07:06); 80/80 both orders at 18, fails 17; odd towers close with 2 more words, floor 5 (NOTES 07:04)
 - [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report

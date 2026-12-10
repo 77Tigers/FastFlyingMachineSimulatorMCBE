@@ -161,7 +161,7 @@ The user's ruling lets front bodies of other words carry or power ring pistons. 
 | n4_30 / n4_31 | as n4_27, powered by tower-word bodies (six words / four words, 8 bodies) | 18 |
 | n4_32 | everything but one front pad per body, relinked by one new cell (13 cells, both RBs) | 18 |
 | n4_33 | n4_32's change on the 12-ring; carriers: 16 one-cell even-tower bodies, open to the front | 18 |
-| n4_34 | n4_33 with odd-tower carriers (mwwmmm, mmmwwm), 16 one-cell bodies | 18 |
+| n4_34 | n4_33 for the other tower phase (carriers mwwmmm, mmmwwm), 16 one-cell bodies | 18 |
 
 All ten extensions pass 80/80 in both orders, but their front bodies are prescribed inputs.  A record needs those
 front bodies driven by a closed front whose own load is <= 18.  Every attempt to close one fails:

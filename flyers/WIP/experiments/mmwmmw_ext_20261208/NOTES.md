@@ -1373,3 +1373,13 @@ contact+3, fires with the pusher, pulls one slot later).
   two W words.  The contact graph is K5 minus one edge.  The M word must be a front body: with the ring's spare in
   its place (--cap M0=K@..., K <= 2) there is no plan.  One body per word and material would need 4 fingers over an
   8 x 10 patch of the ring face (about 20 glue cells), so the front has to be many light bodies.
+- ~07:06 (12-10) **Correction to 06:56 and 07:04: tower parity is relative to the engine's start phase.**  hoptrace on
+  openplus6_pl18 with W0 = 24 reads its words as mmmmww / mmwwmm / wwmmmm (even); flyer_graph from tick 0 reads
+  mwwmmm / wmmmmw / mmmwwm (odd).  Starting an engine one slot (2 ticks) later turns every word into the other parity,
+  and the joined flyer may start the engine at any phase.  So "odd" and "even" engines are the same engines, and
+  n4_33 (T0 / T2 carriers) and n4_34 (T1 / T3 carriers) are two phase choices of one interface, at different cells.
+  What stays true: one engine's bodies all have one parity (relative to each other), so for a fixed phase it gives
+  either n4_33's or n4_34's words.  The closure facts are the same up to rotation: towers of one parity close with two
+  more words (floor 5: for T1 T3 T5 these are T0 + mmwmwm, T2 + wmmmwm, T4 + wmwmmm, or a front M_i + a W word; for
+  T0 T2 T4 the same rotated by one slot).  The 06:56 sentence "odd towers, which n4_33's carriers do not take" is
+  wrong: screw6 / openplus6 run one slot shifted are even.  Their bodies still have no spare load.
