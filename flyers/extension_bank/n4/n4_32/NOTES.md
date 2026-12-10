@@ -15,4 +15,7 @@ Loads: ring bodies 13 + <= 5 riders = 18; fails at 17 (push limit exceeded at ti
 Compare n4_27 (front RBs moved to 12 front bodies) and n4_26 (helpers carry pushers, ring 11 cells, load 15).
 Open: a closed flyer needs the two front words driven.  With exact single-cell carriers (tools/contact_plans.py
 --cap) the ring's spare never helps and the front needs four words (K4, rider floor 5), as for n4_27.
+And the X0Pb / X3Pb carriers are enclosed: every cell that carries X0Pb at slot 4 ((1,2,1) or (2,2,1), any word)
+has no free neighbour beyond one more cell (s1t/encl.py), so no connected front body can hold it.  As built, n4_32
+cannot be closed; another X0 / X3 shed would be needed, and their other sheds do not relink.
 Rebuild: cd flyers/WIP/experiments/mmwmmw_ext_20261208/s1t && python relbase.py a && python relhelp.py && cd ../hring && python run_fs1.py 18 --pkl ../s1t/rel_a.pkl --tag rel_a --cap 18 --samples

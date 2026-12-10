@@ -1304,3 +1304,9 @@ contact+3, fires with the pusher, pulls one slot later).
   slot 2 (pull fired 1 or push fired 2) never meets a sheet at its level in all its moving slots.  The same holds
   for {mwmmmw, mmwmwm, mmmwmw, wmwmmm} (n4_32's words).  With towers as n4_32's carriers (T0 / T1 for Pb,
   T2-T4 for Qb) the best 4-word sets have floor 6-8 (exact single-cell carriers), worse than the W set.
+- ~06:55 (12-10) **n4_32 cannot be closed as built: the X0Pb / X3Pb carrier is enclosed** (s1t/encl.py: BFS over
+  cells where a slime cell of the word and its honey image add no checker error).  Every carrier of X0Pb at slot 4
+  sits at (1,2,1) or (2,2,1) (mwmmmw, mmmwmw, mmwmwm, mwmwmm, wmwmmm, T0, T1 all tried) and reaches at most one
+  more free cell.  X0 / X3's other sheds do not relink, and relink choice b leaves X2Qb at slot 3 with no carrier.
+  Tower carriers fit the duties in the model (T0 for Pb, T2 for Qb: relhelp_t.py, clean), with the same enclosure.
+  The Qb carriers are open to the front: 2-3 cells to x >= 3, then one per x step.
