@@ -1614,5 +1614,10 @@ contact+3, fires with the pusher, pulls one slot later).
   T0 tries: the two Pb carriers alone join with 11 glue (13 cells, s1t/t0k.pkl -> merge12.py --rootsmall); no X1Pb /
   X2Pb option has its power or glue cell next to that body (tfront/t0fit.py: 0 variants).  Joining carriers + chosen
   power options together (tfront/t0try.py, 16 pairs of options near the carrier route): 18-22 cells, best 19 that
-  joins fully.  So the T0 body is ~3 cells over its budget with A* joins; a Steiner-optimal join or other carrier
-  cells (n4_34's odd phase has carriers elsewhere) is the next thing to try.
+  joins fully.  So the T0 body is ~3 cells over its budget with A* joins; a Steiner-optimal join is the next thing
+  to try.
+- ~11:06 (12-10) Odd phase of n4_37 (RING=relbase12_norb.pkl sym12.py --words mwwmmm,mmmwwm,wmmmmw): the carriers
+  land on the same four cells as the even phase (n4_33 / n4_34 differ in words, not cells; my 11:05 remark that
+  they sit elsewhere was wrong and is removed).  Power by odd towers (pow12sym.py --words T1,T3,T5): X0Qb has no
+  option at all (X0Pb T5 RB, X1Pb T5 observer, X1Qb T3 RB, X2Pb T1 RB, X2Qb T3 observer), so on the 12-ring the
+  load-17 interface needs even towers.
