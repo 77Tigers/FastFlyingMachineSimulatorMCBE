@@ -1299,3 +1299,8 @@ contact+3, fires with the pusher, pulls one slot later).
     relinked ring at the closest clean offsets, glue + <= 4 fingers on any engine body of the right word): the Pb
     duties are never reached, the Qb duties only at phi 2 dx 12 with 4 fingers.  (These fit_rel runs took 6.6-7.9 s,
     over the 5 s cap; not repeated.)
+- ~06:45 (12-10) Sheets for the 4-word W cluster (screw6w/sheet4.py: each body one yz sheet at local x = 0, lanes
+  pierce all sheets, holes allowed, no symmetry): no offsets in -6..6 give every move a cover.  mwmwmm's move at
+  slot 2 (pull fired 1 or push fired 2) never meets a sheet at its level in all its moving slots.  The same holds
+  for {mwmmmw, mmwmwm, mmmwmw, wmwmmm} (n4_32's words).  With towers as n4_32's carriers (T0 / T1 for Pb,
+  T2-T4 for Qb) the best 4-word sets have floor 6-8 (exact single-cell carriers), worse than the W set.

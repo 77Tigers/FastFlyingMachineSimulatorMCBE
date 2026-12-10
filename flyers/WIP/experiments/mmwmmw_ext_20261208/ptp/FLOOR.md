@@ -159,8 +159,9 @@ The user's ruling lets front bodies of other words carry or power ring pistons. 
 | n4_28 | the cells at x <= 1 | 14 |
 | n4_29 | n4_26 and n4_28 together: victims, links, rear RB | 10 |
 | n4_30 / n4_31 | as n4_27, powered by tower-word bodies (six words / four words, 8 bodies) | 18 |
+| n4_32 | everything but one front pad per body, relinked by one new cell (13 cells, both RBs) | 18 |
 
-All seven extensions pass 80/80 in both orders, but their front bodies are prescribed inputs.  A record needs those
+All eight extensions pass 80/80 in both orders, but their front bodies are prescribed inputs.  A record needs those
 front bodies driven by a closed front whose own load is <= 18.  Every attempt to close one fails:
 
 - **Tower engines (the only cheap 3.333 engines: PL15-18, all tower class).**  A tower T_w powers fire slot w+2 with
@@ -186,7 +187,13 @@ front bodies driven by a closed front whose own load is <= 18.  Every attempt to
   (`../s1t/shed1.py` lists them; the body drops to 12 + 5 = 17).  In X1, X2, X4 and X5 the front pads are the only
   glue link to K@+2 and the front RB, and X2Qb / X5Qb cannot be carried from outside at u2 or u5.  So every connected
   pad shed is at the rear (as in n4_26), which puts helper bodies in the back.
-So for a front-only closure, the front RB is the cell to drop.
+- Correction (06:29, `../s1t/relink.py`): a split pad shed can be repaired with one new glue cell, so the body stays
+  at 13 cells with 5 riders.  This works for every front pad of X1, X2, X4, X5 and for X0 / X3's own sticky carrier
+  (2,0,1).  The open duties are then 12 single-slot sticky carries at u2 / u3, which six front cells of two words
+  (mwmmmw, mmwmwm) take: n4_32, no front power at all.
+So for a front-only closure there are two cells to drop: the front RB (n4_27, front power) or one pad + relink
+(n4_32, front carriers).  Both fronts need four W words to close (K4, rider floor 5; no 2- or 3-word set closes,
+and the ring's light-slot spare is never usable by exact single-cell carriers, `tools/contact_plans.py --cap`).
 
 **Power words** (`../tfront/pow2.py`, 2-cell bodies, glue on any side): X0Pb needs T5 (or wmmmwm, wmwmmm, M0); every
 other sticky can be powered by T0, T2 or T4 (RB or observer).  n4_31 uses T0, T2, T4 and T5 only, with same-word
@@ -197,6 +204,8 @@ with T1 and T3 instead, every piston is rigid (the prism, floor 4, 12 bodies).
 1. a tower engine of the n4_31 front bodies (T0, T2, T4, T5, each twice, feet fixed at the ring) plus a mwmwmm pair
    (hoppers with 2-3 carriers each) or plus T1 and T3 pairs (all rigid, the six-tower prism, each body in 6 lanes),
    with every body at load <= 18.  A first six-tower screw (`../tscrew/`) is far from cheap;
-2. a helper drive with lanes designed with the ring, not added greedily afterwards.
+2. a helper drive with lanes designed with the ring, not added greedily afterwards;
+3. a 4-body W cluster per half ring (K4 is planar; with no time-shift symmetry the 01:35 layout argument does not
+   apply) whose bodies stay <= 13 cells at 5 riders.  A one-sheet-per-body stack has no layout (`../screw6w/sheet4.py`).
 
 Neither is a small search.
