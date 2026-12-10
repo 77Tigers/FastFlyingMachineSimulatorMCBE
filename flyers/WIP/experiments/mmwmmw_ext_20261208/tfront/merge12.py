@@ -26,7 +26,8 @@ for f in front:
 if '--merge' in sys.argv: groups = {g: fs for g, fs in groups.items() if g in sys.argv[sys.argv.index('--merge') + 1].split(',')}
 for g, fs in groups.items():
     for j in range(4):
-        m = copy.deepcopy(d.bodies[fs[0] + f'_{j}']); m.name = f'M{g}_{j}'; m.cells = {}
+        m = d.bodies.get(f'M{g}_{j}')   # an existing merged body (pick12.py) takes the members in
+        if m is None: m = copy.deepcopy(d.bodies[fs[0] + f'_{j}']); m.name = f'M{g}_{j}'; m.cells = {}
         for f in fs:
             m.cells.update(d.bodies.pop(f + f'_{j}').cells)
         d.bodies[m.name] = m

@@ -60,6 +60,9 @@
 >   The work left is geometric: one light front body per word and quarter (n4_38's are 13-16 cells, too heavy for
 >   3 riders + their ring carries; the essential cells are 4-6 per body), with lanes for those hoppers.
 >   Checker gaps to keep in mind (README, spacetime.py): only glue sticks; glue next to a non-firing piston sticks.
+>   Spec (NOTES 11:02): separate carrier bodies cannot be driven at ring load 18 (slot level), so per quarter one
+>   body per word: T2 <= 14 cells (n4_38: 13, fits), T4 <= 15 (n4_39: 7), T0 with both Pb carriers + X1Pb RB + X2Pb
+>   observer <= 14 (n4_38 has 16 with one carrier): the T0 body is the open part.
 > Open ideas: hopper-based tower plans with fewer lanes per body; helper drives whose lanes are designed with the
 > ring.  Tools: `tools/contact_plans.py`, `tools/slot_closure.py`, `tools/spacetime_join.py` (free-cell joins),
 > `tools/spacetime_route.py`.

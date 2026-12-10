@@ -1596,3 +1596,10 @@ contact+3, fires with the pusher, pulls one slot later).
   x4 rot90.  Front 28 bodies, 76 cells.  run_fs1.py 17: PASS 80/80 both orders (33.2 s / 46.1 s); 16 fails (push
   limit exceeded at tick 2).  Open to the front (open12.py): 5, 4, 7 steps.  Rebuild reproduces pp12m.pkl exactly.
   Banked as extension_bank/n4/n4_39.  With 3 riders per front move (10:53) these bodies would be at 7-10.
+- ~11:02 (12-10) **What a PL18 front on n4_37's ring needs, at slot level** (slot_closure.py --given M0,M1,M2 --base
+  as 10:53): with the carriers as separate bodies of their words (C0 = wwmmmm, C2 = mmwwmm beside T0 T2 T4) no
+  assignment exists at ring cap 6 (load 18); cap 7 gives floor 5, cap 8 floor 3.  So the carriers must sit in the
+  power bodies: one body per tower word and quarter, 3 riders per move (10:53), plus one ring sticky carried in one
+  slot.  Budget per body at load 18: T2 (two Qb carriers + X0Qb RB + X1Qb observer) <= 14 cells: n4_38 has 13, fits;
+  T4 (power only) <= 15: n4_39 has 7; T0 (X0Pb carrier (2,2,1), the S image of X1Pb's carrier (2,4,2), X1Pb RB,
+  X2Pb observer) <= 14: n4_38's T0 S has 16 without the second carrier.  T0 is the open body.
