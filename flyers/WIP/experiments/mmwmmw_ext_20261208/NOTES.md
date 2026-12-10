@@ -1233,3 +1233,14 @@ contact+3, fires with the pusher, pulls one slot later).
   problem disappears.  But each body still sits in 6 lanes with 4 side columns (one more in line with its own
   column), so one lane per body stacks in x: ~20 per body before the ring feet.  The hexagonal prism's outer hexagon
   must enclose the inner one, which at lane spacing 2 needs long plate bodies.  Not built.
+- ~06:00 (12-10) Two more power ideas for n4_27's ring, both negative.
+  - **Hard power through ring glue** (`tfront/powhard.py`): an observer facing a ring glue cell that touches the
+    sticky.  Each sticky touches exactly one ring glue cell at its fire slot (the successor's S2 pad), and no
+    observer of any of the 15 words fits there cleanly.
+  - **Pushed passengers (paper).**  A front block directly in front (+x) of a moving ring cell is pushed along, with
+    no piston of its own, and its cells count in that push.  Ring bodies have 2 spare blocks only in their two light
+    slots (16 there, 18 in the others): 6 bodies x 2 slots x 2 = 24 block-pushes per cycle.  A power block moves 4
+    times per cycle, so 12 blocks need 48.  6 blocks (one per ring body, powering both of its stickies) would fit
+    exactly, but no single block can do it: an RB needs the ring body's own word (then it stays in front of that
+    body in its heavy slots too: 19), and an observer has one output direction, while X0Pb and X0Qb are on different
+    sides of it at their fire slots.
