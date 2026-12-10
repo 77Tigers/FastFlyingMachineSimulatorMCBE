@@ -1034,7 +1034,7 @@ contact+3, fires with the pusher, pulls one slot later).
   The 2 riders are the predecessor's pistons (the ring links), so 10 is where this family stops.
   Joining n4_29's 41 helper pieces into fewer bodies (hring/helpmerge.py, BFS glue paths per word and material):
   mmmwmw S joins 3 pieces into 11 cells (load 13), the rest find no clean path of <= 5 cells; merging buys little.
-- ~01:45 (12-10) **A wmwmmm-class engine of all six phases** (screw6w/; first try at a non-tower 3.333 engine).
+- ~01:01 (12-10) **A wmwmmm-class engine of all six phases** (screw6w/; first try at a non-tower 3.333 engine).
   - Slot level (tools/slot_closure.py): the six rotations R_k = rot(wmwmmm, k) close with **rider floor 4** (four
     words: 5); with the ring M0 M1 M2 added, still 4 everywhere.  screw6w/plan.py: screw-symmetric plans with
     2-segment covers reach 4; every plan needs carriers at ring distance 2 (R_k's sticky fired 4-k needs R_k+2 or
