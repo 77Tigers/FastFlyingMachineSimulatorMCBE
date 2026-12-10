@@ -147,3 +147,40 @@ words, which have other carry segments, or R1 carriers (section 3) can change th
   - front bodies of other words that carry ring pistons: **ALLOWED and WANTED by the user (12-09 20:25)**; engine-towed plates
     do not count).
 - The cell count assumes the push-then-pull lane (pusher at x0-1, sticky at x0+3, contact at x0) and RB power.
+
+## 7. Front bodies of other words (12-09 20:25 to 12-10 05:07)
+The user's ruling lets front bodies of other words carry or power ring pistons.  The ring then gets cheap:
+
+| extension (`flyers/extension_bank/n4/`) | ring keeps | ring load |
+|---|---|---|
+| closed PL19 ring | everything | 19 |
+| n4_27 | all but the 6 front RBs | 18 |
+| n4_26 | all but the K ext and S1 pusher pads | 15 |
+| n4_28 | the cells at x <= 1 | 14 |
+| n4_29 | n4_26 and n4_28 together: victims, links, rear RB | 10 |
+
+All five extensions pass 80/80 in both orders, but their front bodies are prescribed inputs.  A record needs those
+front bodies driven by a closed front whose own load is <= 18.  Every attempt to close one fails:
+
+- **Tower engines (the only cheap 3.333 engines: PL15-18, all tower class).**  A tower T_w powers fire slot w+2 with
+  an RB and w+3 with an observer, so one even-window engine covers all six slots in time.  It does not cover them
+  in space.  Behind mixed_screw_pl15 (the only engine with room: rear hosts at load 13-15), the n4_27 ring gets at
+  most 6 of its 12 stickies powered, at any phase, even with 3 finger cells.  That holds with the ring's materials
+  swapped, which brings the engine one block closer (`../tfront/`).  Each ring body's single front RB powers both
+  of its own stickies, so a body is relieved only if both are covered.  No phase covers both stickies of any body.
+  Two engines do not fit: each is 12 x 17 in (y, z) against the ring's 6 x 5 face.
+- **wmwmmm-class engines (the helper words).**  A closed one exists: `flyers/bank/pl56/wmwmmm_screw6.flyer`, a
+  six-phase screw of all six rotations, 80/80 at PL56.  W bodies never carry a piston alone, and each touches four
+  others (octahedron).  The octahedron and K4 have no 2-fold symmetric planar layout, and a cube layout has no
+  2-fold symmetry either.  So grid layouts force spread-out bodies (skeleton MST 23-28 join cells).  Counting says
+  a W body costs >= ~15 cells + 5 riders.  See `../screw6w/README.md`.
+- **Driving the helpers from the ring itself (n4_29 has 8 spare load per ring body).**  At contact level 23 of 25
+  helpers can be carried by their neighbours.  f_X0Qb and f_X3Qb cannot.  The greedy drives (`../hring/drive.py`)
+  fail on lane room, not on contacts.
+
+**So PL18 needs one of:**
+1. a tower engine whose rear hosts are laid out for the ring: 12 power cells, one directly in front of each
+   sticky, from towers T_{f-2} (RB) or T_{f-3} (observer), with each host at load <= 17;
+2. a helper drive with lanes designed with the ring, not added greedily afterwards.
+
+Neither is a small search.
