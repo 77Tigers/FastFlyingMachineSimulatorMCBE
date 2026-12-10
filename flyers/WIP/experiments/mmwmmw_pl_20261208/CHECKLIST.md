@@ -135,5 +135,6 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] n4_34 carrier map: T3 cells in the hollow, T1 outside the corners (NOTES 07:11)
 - [x] pusher-pool ring on paper: legal in sim, 12-cell template, offset obstruction around the class cycle (NOTES 07:13, 07:19)
 - [x] 10:11 progress update given
-- [ ] evidence re-run 10:1x: PL19 rings at 19 / 18, PL56 screw, n4_32..n4_34
+- [x] evidence re-run 10:15: PL19 rings pass at 19, fail 80/80 at 18; PL56 screw passes; n4_32..n4_34 80/80 both orders (NOTES 10:15)
+- [x] 12-ring rbshare: no RB powers another body's pistons (NOTES 10:13); pool offset sums for all provider types (NOTES 10:14)
 - [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report

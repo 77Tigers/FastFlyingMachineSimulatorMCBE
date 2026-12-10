@@ -1471,3 +1471,10 @@ contact+3, fires with the pusher, pulls one slot later).
     column (above it would be X's -1, which drags the second pusher at c+2).  Reaching such a cell sideways costs
     about 2 extra cells per corner (e.g. (-1,2,-1), (0,2,-1), (0,2,0) instead of (0,1,-1)), so the template stays at
     about 16 cells.
+- ~10:15 (12-10) Evidence re-run for the final report:
+  - bank/pl19/push_pull_mmwmmw_tight6.flyer: scripts/bank_add.py --dry-run --limit 19 passes (bank standard 80/80;
+    distance 3333 in 10000 ticks, 20000 extensions, 0 failures, 106 blocks); tight12 the same (40000 extensions,
+    212 blocks).  Both with the file push limit patched to 18: "80 sample(s) failed".
+  - bank/pl56/wmwmmm_screw6.flyer at 56: passes (20000 extensions, 0 failures).
+  - n4_32 / n4_33 / n4_34 rebuilt from their pickles (hring/run_fs1.py 18 --samples): PASS 80/80 in both orders each
+    (25.0 / 18.4 s, 27.3 / 30.4 s, 38.9 / 34.8 s).
