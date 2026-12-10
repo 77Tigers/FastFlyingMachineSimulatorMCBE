@@ -158,8 +158,9 @@ The user's ruling lets front bodies of other words carry or power ring pistons. 
 | n4_26 | all but the K ext and S1 pusher pads | 15 |
 | n4_28 | the cells at x <= 1 | 14 |
 | n4_29 | n4_26 and n4_28 together: victims, links, rear RB | 10 |
+| n4_30 / n4_31 | as n4_27, powered by tower-word bodies (six words / four words, 8 bodies) | 18 |
 
-All five extensions pass 80/80 in both orders, but their front bodies are prescribed inputs.  A record needs those
+All seven extensions pass 80/80 in both orders, but their front bodies are prescribed inputs.  A record needs those
 front bodies driven by a closed front whose own load is <= 18.  Every attempt to close one fails:
 
 - **Tower engines (the only cheap 3.333 engines: PL15-18, all tower class).**  A tower T_w powers fire slot w+2 with
@@ -178,11 +179,24 @@ front bodies driven by a closed front whose own load is <= 18.  Every attempt to
   helpers can be carried by their neighbours.  f_X0Qb and f_X3Qb cannot.  The greedy drives (`../hring/drive.py`)
   fail on lane room, not on contacts.
 
+**Which single change brings a ring body to 18?** (12-10 05:45, `../s1t/`)
+- Its worst move has 6 riders, so it needs 12 cells, or 13 cells and 5 riders.
+- 12 cells: drop the front RB (n4_27).  Then the two stickies need outside power.
+- 5 riders: drop one pad cell that carries the predecessor's two stickies (or pushers) in that body's worst slots
+  (`../s1t/shed1.py` lists them; the body drops to 12 + 5 = 17).  In X1, X2, X4 and X5 the front pads are the only
+  glue link to K@+2 and the front RB, and X2Qb / X5Qb cannot be carried from outside at u2 or u5.  So every connected
+  pad shed is at the rear (as in n4_26), which puts helper bodies in the back.
+So for a front-only closure, the front RB is the cell to drop.
+
+**Power words** (`../tfront/pow2.py`, 2-cell bodies, glue on any side): X0Pb needs T5 (or wmmmwm, wmwmmm, M0); every
+other sticky can be powered by T0, T2 or T4 (RB or observer).  n4_31 uses T0, T2, T4 and T5 only, with same-word
+cells merged into 8 bodies.  At slot level these four words close with one more word, mwmwmm (rider floor 5);
+with T1 and T3 instead, every piston is rigid (the prism, floor 4, 12 bodies).
+
 **So PL18 needs one of:**
-1. a tower engine whose rear hosts are laid out for the ring: 12 power cells, one directly in front of each
-   sticky, from towers T_{f-2} (RB) or T_{f-3} (observer), with each host at load <= 17.  With RBs, each image pair
-   needs its own word (T5, T4, T0, T2, T1, T3; `../tfront/towerpow.py`), so this is a 2-fold symmetric 12-body
-   engine of all six tower words, with no time shift.  A first six-tower screw (`../tscrew/`) is far from cheap;
+1. a tower engine of the n4_31 front bodies (T0, T2, T4, T5, each twice, feet fixed at the ring) plus a mwmwmm pair
+   (hoppers with 2-3 carriers each) or plus T1 and T3 pairs (all rigid, the six-tower prism, each body in 6 lanes),
+   with every body at load <= 18.  A first six-tower screw (`../tscrew/`) is far from cheap;
 2. a helper drive with lanes designed with the ring, not added greedily afterwards.
 
 Neither is a small search.

@@ -1,6 +1,6 @@
 # Handoff: mmwmmw back loop at 3.333 bps (branch mmwmmw-pl, 2026-12-09)
 
-## Prompt for the next session (updated 12-10 05:19)
+## Prompt for the next session (updated 12-10 05:55)
 > Continue the mmwmmw push-limit work on branch `mmwmmw-pl` (do not push).  The strict record is PL19:
 > `flyers/bank/pl19/push_pull_mmwmmw_tight6.flyer` / `_tight12.flyer` (a closed ring of mmwmmw bodies).  Read
 > `flyers/WIP/experiments/mmwmmw_ext_20261208/ptp/FLOOR.md` first: sections 1-6 say why the ring alone stops at 19;
@@ -11,14 +11,16 @@
 > - n4_27: ring load 18, needs only 12 power pulses;
 > - n4_30: the same ring powered by twelve 2-cell tower-word bodies, one tower word per sticky pair (the interface
 >   a tower front engine would drive);
+> - n4_31: the same ring powered by 8 front bodies of only four tower words (T0, T2, T4, T5; same-word power cells
+>   merged); its engine needs these 8 + a mwmwmm pair at slot level (floor 5), or + T1 / T3 pairs (all rigid);
 > - n4_28: ring load 14;
 > - n4_29: ring load 10.
 > Closing any of them needs a driven front at load <= 18.  Known so far:
 > - W-class engines exist but are expensive: `bank/pl56/wmwmmm_screw6` (screw6w/README.md, counting >= 19).
 > - mixed_screw_pl15 powers <= 6 of n4_27's 12 stickies (tfront/).
-> - Every sticky can be powered by a 2-cell tower body, one tower word per image pair
->   (T5, T4, T0, T2, T1, T3; tfront/towerpow.py).  That calls for a 2-fold symmetric (no time shift) 12-body
->   engine of all six tower words.
+> - Every sticky can be powered by a 2-cell tower body; with observers allowed, T0, T2, T4 cover all but X0Pb / X3Pb,
+>   which need T5 (tfront/pow2.py).  Front-only pad sheds do not exist (front pads are links; s1t/), so the
+>   front RB is the cell to drop.
 > - A six-tower screw with the rigid slot plan puts 6 lanes on each body's 4 sides, an estimated 21-25 per host
 >   (tscrew/README.md).
 > Open ideas: hopper-based tower plans with fewer lanes per body; helper drives whose lanes are designed with the
