@@ -1,6 +1,6 @@
 # Handoff: mmwmmw back loop at 3.333 bps (branch mmwmmw-pl, 2026-12-09)
 
-## Prompt for the next session (updated 12-10 06:37)
+## Prompt for the next session (updated 12-10 07:11)
 > Continue the mmwmmw push-limit work on branch `mmwmmw-pl` (do not push).  The strict record is PL19:
 > `flyers/bank/pl19/push_pull_mmwmmw_tight6.flyer` / `_tight12.flyer` (a closed ring of mmwmmw bodies).  Read
 > `flyers/WIP/experiments/mmwmmw_ext_20261208/ptp/FLOOR.md` first: sections 1-6 say why the ring alone stops at 19;
@@ -18,7 +18,10 @@
 >   (s1t/encl.py);
 > - n4_33: the 12-ring version of n4_32: 24 single-slot carries by 16 one-cell bodies of two even tower words
 >   (wwmmmm, mmwwmm), rot90 symmetric, all open to the front.  This is the cleanest interface for a front engine:
->   an even-tower (self-timed, mixed_screw-like) engine whose T0 / T2 bodies reach those 16 cells;
+>   a tower (self-timed, mixed_screw-like) engine whose T0 / T2 bodies reach those 16 cells;
+> - n4_34: n4_33 for the other tower phase (T1 / T3 carriers at other cells).  Tower parity is relative: an engine
+>   started one slot later has the other parity, so any tower engine can serve either.  The 8 T3 cells sit inside the
+>   ring's hollow, the 8 T1 cells outside its corners (NOTES 07:11), so the front must be many small bodies;
 > - n4_28: ring load 14;
 > - n4_29: ring load 10.
 > Closing any of them needs a driven front at load <= 18.  Known so far:
@@ -32,6 +35,11 @@
 >   spare never helps (contact_plans.py --cap); no 2- or 3-word set closes; a one-sheet-per-body W cluster has no
 >   layout (screw6w/sheet4.py).  Two 4-body clusters (one per half ring, no time shift) escape the K4 layout argument;
 >   the open question is whether a W body fits in <= 13 cells at 5 riders.
+> - Towers of one parity close at slot level only with two more words (floor 5, contact graph K5 minus an edge):
+>   T1 T3 T5 + T0 + mmwmwm (or rotations), or + a front mmwmmw-class body + a W word.
+> - The ring cannot carry its own open duties: a duty slot is the first slot of the spare body's two-slot run, so
+>   the sticky is charged again in its heavy slot (load 19, s1t/ringself12.py).  A second ring in front fails the
+>   same way.
 > - A six-tower screw with the rigid slot plan puts 6 lanes on each body's 4 sides, an estimated 21-25 per host
 >   (tscrew/README.md).
 > Open ideas: hopper-based tower plans with fewer lanes per body; helper drives whose lanes are designed with the
