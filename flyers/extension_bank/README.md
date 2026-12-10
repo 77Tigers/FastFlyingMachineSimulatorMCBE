@@ -129,3 +129,7 @@ carrier, no sticky pads for the predecessor, no front RB; rear RB and all 24 pis
 prescribed front bodies (mostly 1 cell each, 30 connected pieces, words mmmwmw, mmwmwm, mwmwmm, wmmmwm, mwmmmw and
 two 1-cell wmmwmm) carry the 12 stickies at u2-u5 and power them.  Ring loads 10 + 4 = 14, 80/80 both orders, fails
 at 13.
+`n4_29` (2026-12-10) puts both reliefs on one ring: n4_26's rear helpers (pushers' K ext and S1 pusher pad off the
+ring) plus n4_28's front cut.  Ring bodies 7-8 cells (rear RB and all 24 pistons kept), 25 helper bodies of the
+wmwmmm class (two 1-cell wmmwmm, none mmmmww) in 41 connected pieces, prescribed.  Ring loads 8 + 2 = 10, 80/80 both
+orders, fails at 9.  Driving the helpers (behind and in front of the ring) is the open step.

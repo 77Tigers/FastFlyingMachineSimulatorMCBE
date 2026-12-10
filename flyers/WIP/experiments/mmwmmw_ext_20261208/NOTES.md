@@ -1006,3 +1006,12 @@ contact+3, fires with the pusher, pulls one slot later).
     (30 pieces, 30 cells).  Then 80/80 both orders at push limit 14; 13 fails (push limit exceeded).
   - Ring 14 < n4_26's 15 < n4_27's 18 < the closed PL19.  Next: also take n4_26's rear duties (pusher K ext, S1
     pusher pad) off the same ring, then the front engine.
+- ~00:35 (12-10) **n4_29: both reliefs on one ring, load 10** (banked).
+  - frontstrip2.py --base v1_s3.pkl (n4_26's design: rear helpers carry the pushers, ring 11 cells) applies the same
+    front cut: ring bodies 7-8 cells, model clean in 2.5 s with the same kept cell (X3 (3,5,2) -> k_X3 / k_X0).
+  - --noring: new helpers never take the ring's word class (only k_X0 / k_X3 have it); still clean.
+  - Sim: 80/80 both orders at push limit 10 (9 fails, push limit).  The input cap had to go to 6: in before_natural
+    order the rear helper h_X0Pa moves first and takes 6 blocks (after_natural: 4).
+  - run_fs1.py now warns when a ring body is not one connected piece, and takes --cap for the input caps.
+  Ring loads: closed PL19 -> n4_27 18 -> n4_28 14 -> n4_29 10.  Every duty but push victims, pull victims, the
+  rear RB and the links is now on helpers.  Next: the rear RB (pusher power) on helpers too.

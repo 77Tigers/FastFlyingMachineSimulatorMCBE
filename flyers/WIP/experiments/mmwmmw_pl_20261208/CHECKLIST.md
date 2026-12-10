@@ -108,5 +108,6 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] mmmmww tower front for n4_27: assessed on paper, needs 6 screws whose rear hosts can't all reach the 6x5 front face -> >= 19; not built (NOTES 00:12)
 - [ ] wmwmmm-class front engine {wmwmmm, mmmwmw, mwmwmm, wmmmwm} (main research project): dense cluster, hand + router
 - [x] front bodies take more ring duties to go below 18: n4_28, ring cut to x <= 1 (9-10 cells), load 14, 80/80 both orders (00:29)
-- [ ] n4_28 + n4_26 rear duties (pusher K ext / S1 pad on helpers): ring below 14
+- [x] n4_28 + n4_26 rear duties: n4_29, ring 7-8 cells, load 10, 80/80 both orders (00:35)
+- [ ] rear RB (pusher power) on helpers too: ring below 10
 - [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report

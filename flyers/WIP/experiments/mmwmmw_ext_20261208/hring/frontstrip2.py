@@ -5,7 +5,7 @@ the stickies of X0, X1, X2 are worked on.
 Steps per sticky: (1) a 1-cell body of word rot(wmwmmm, f-1) carrying u2..u4; (2) for each slot still missing, a cell
 on a helper body, a new 1-cell body, or a new 2-cell body; then (3) power: an RB on a helper (drive.fix_power) or a
 new 1-cell RB body.
-usage: python frontstrip2.py OUT.pkl [--ringcap N] [--budget S] [--keep 'X1:2,1,2;X3:3,5,2'] (ring cells x >= 2 kept, with images) [--detach] (kept cells moved to 1-cell front bodies k_X*)"""
+usage: python frontstrip2.py OUT.pkl [--ringcap N] [--budget S] [--keep 'X1:2,1,2;X3:3,5,2'] (ring cells x >= 2 kept, with images) [--base DESIGN.pkl] (default ../ptp/pl19_six.pkl; e.g. v1_s3.pkl = n4_26) [--noring] [--detach] (kept cells moved to 1-cell front bodies k_X*)"""
 import sys, pickle, copy, itertools, time, re
 import v1add
 from v1 import HERE, wrot
@@ -18,6 +18,8 @@ RINGCAP = int(sys.argv[sys.argv.index('--ringcap') + 1]) if '--ringcap' in sys.a
 W = lambda s: tuple(1 if c == 'm' else 0 for c in s)
 TOWER = {''.join('w' if (t - w) % 6 in (0, 1) else 'm' for t in range(6)) for w in range(6)}
 WORDS = [w for w in (''.join(x) for x in itertools.product('mw', repeat=6)) if w.count('m') == 4 and w not in TOWER]
+RINGW = {'mmwmmw'[k:] + 'mmwmmw'[:k] for k in range(3)}
+if '--noring' in sys.argv: WORDS = [w for w in WORDS if w not in RINGW]   # no new helper of the ring's word class
 def img(c): return (c[0], 5 - c[1], 2 - c[2])
 IMGD = {0: 0, 1: 1, 2: 3, 3: 2, 4: 5, 5: 4}
 def iname(n): return re.sub(r'X(\d)', lambda g: 'X%d' % ((int(g.group(1)) + 3) % 6), n)
@@ -44,12 +46,14 @@ def ok(d2, base, pn, t=None):
     if RINGCAP is not None and drive.maxload(d2) > RINGCAP: return False
     return True
 
-d = pickle.load(open(HERE.parent / 'ptp' / 'pl19_six.pkl', 'rb'))
+BASE = sys.argv[sys.argv.index('--base') + 1] if '--base' in sys.argv else str(HERE.parent / 'ptp' / 'pl19_six.pkl')
+d = pickle.load(open(BASE, 'rb'))
 KEEP = set()
 if '--keep' in sys.argv:
     for x in filter(None, sys.argv[sys.argv.index('--keep') + 1].split(';')):
         n, c = x.split(':'); c = tuple(int(v) for v in c.split(',')); KEEP |= {(n, c), (iname(n), img(c))}
 for b in d.bodies.values():
+    if not b.name.startswith('X'): continue
     for c in [c for c in b.cells if c[0] >= 2 and (b.name, c) not in KEEP]: del b.cells[c]
 P = {p.name: p for p in d.instantiate()}
 STICKY = sorted(n for n, p in P.items() if p.sticky and n[1] in '012')
@@ -69,7 +73,7 @@ def finish(d, pn, quiet=True):
                 if not b.word[t] or (b.name.startswith('X') and RINGCAP is None): continue
                 if b.name[2:3] in '345' and b.name.startswith('X'): continue
                 c0 = sx(q, -b.D[t])
-                if c0 not in b.cells: tries.append([('glue', b.name, c0)])
+                if c0 not in b.cells and iname(b.name) in d.bodies: tries.append([('glue', b.name, c0)])
         for q in Q:
             for w in WORDS:
                 if w[t] != 'm': continue
@@ -117,7 +121,7 @@ for pn in STICKY:
         for b in sorted(d.bodies.values(), key=lambda b: b.name.startswith('X')):
             if b.name.startswith('X'): continue
             c0 = sx(q, -b.D[f])
-            if c0 not in b.cells: tries.append([('rb', b.name, c0)])
+            if c0 not in b.cells and iname(b.name) in d.bodies: tries.append([('rb', b.name, c0)])
         for w in WORDS + sorted(TOWER):
             c0 = sx(q, -w[:f].count('m'))
             for m in 'SH':
