@@ -1478,3 +1478,8 @@ contact+3, fires with the pusher, pulls one slot later).
   - bank/pl56/wmwmmm_screw6.flyer at 56: passes (20000 extensions, 0 failures).
   - n4_32 / n4_33 / n4_34 rebuilt from their pickles (hring/run_fs1.py 18 --samples): PASS 80/80 in both orders each
     (25.0 / 18.4 s, 27.3 / 30.4 s, 38.9 / 34.8 s).
+- ~10:16 (12-10) **Pool step checked in the simulator** (pooltest.py: slime plus with an RB behind its centre, two
+  free pushers in the +y / -y lanes at x = -1, one tick per fastflyer-sim run; under 2 s for 2-4 seeds).  Seed 0:
+  the -y pusher fires at tick 1 (state 1, now at x -2 from X), the +y pusher is dragged along (still at -1, state 0),
+  and at tick 3 (the next slot start) it fires and X moves again.  Seeds 1-5: the same with the roles swapped.  So
+  X moves at two consecutive slots whichever pusher goes first, powered only by its own RB, as 07:19 assumed.
