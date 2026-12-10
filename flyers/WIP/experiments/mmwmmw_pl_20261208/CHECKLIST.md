@@ -118,5 +118,5 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] check that no older bank flyer already has a W-class engine: ab_push_pull_9body (PL71/85) has W bodies mixed with T and M; the PL56 screw is the first all-W engine (02:16)
 - [x] ring + tower front designed together: swapped ring materials bring the engine 1 block closer, but at most 6 of 12 stickies get power at any phase, even with 3 fingers (NOTES 04:10)
 - [x] tower power layer spec: 12 tower bodies (T0..T5 twice, rot180 without time shift), one RB each, directly in front of each sticky, all checker-clean (NOTES 05:09)
-- [ ] 12-body tower engine with feet in those columns (<= 14 cells per body): try a layout
+- [x] 12-body tower engine with feet in those columns: first a six-tower screw (tscrew/); naive grids give loads 68+ or collide (NOTES 05:16)
 - [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report

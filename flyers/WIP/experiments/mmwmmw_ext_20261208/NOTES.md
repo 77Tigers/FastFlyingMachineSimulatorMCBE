@@ -1176,4 +1176,8 @@ contact+3, fires with the pusher, pulls one slot later).
     needs its foot (RB + leg) in its column, and <= 14 cells at 4 riders.  The twin mixed_screw has all six rear
     words, but its symmetry has time shift 3, which the ring lacks (X0Pb fires at 1, its rot180 image X3Pb also at
     1).  So the twin cannot share the ring's axis.  This engine does not exist yet; it is the next design target.
+- ~05:16 (12-10) First try at that engine's core, a six-tower screw (tscrew/README.md).  Its slot plan is rigid
+  everywhere, with the prism as contact graph.  On a 2x3 grid at spacing 3, carriers alone route at load 19 in 8-9
+  pieces per body, and free-cell joins leave bodies split at loads 68-82.  At spacing 2 the lanes collide.  Not a
+  cheap engine; a compact hand layout would be needed.
 
