@@ -22,6 +22,8 @@
 > - n4_34: n4_33 for the other tower phase (T1 / T3 carriers at other cells).  Tower parity is relative: an engine
 >   started one slot later has the other parity, so any tower engine can serve either.  The 8 T3 cells sit inside the
 >   ring's hollow, the 8 T1 cells outside its corners (NOTES 07:11), so the front must be many small bodies;
+> - n4_35: the 12-ring without its front RBs (12 + 6 = 18), its 24 stickies powered by 2-cell bodies of only T0,
+>   T2, T4 (mixed_screw's words), all open to the front (tfront/open12.py); mixed_screw's centre is half a block off;
 > - n4_28: ring load 14;
 > - n4_29: ring load 10.
 > Closing any of them needs a driven front at load <= 18.  Known so far:
