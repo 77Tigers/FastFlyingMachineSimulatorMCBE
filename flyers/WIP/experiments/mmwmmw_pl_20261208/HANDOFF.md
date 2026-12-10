@@ -1,6 +1,6 @@
 # Handoff: mmwmmw back loop at 3.333 bps (branch mmwmmw-pl, 2026-12-09)
 
-## Prompt for the next session (updated 12-10 07:11)
+## Prompt for the next session (updated 12-10 10:15)
 > Continue the mmwmmw push-limit work on branch `mmwmmw-pl` (do not push).  The strict record is PL19:
 > `flyers/bank/pl19/push_pull_mmwmmw_tight6.flyer` / `_tight12.flyer` (a closed ring of mmwmmw bodies).  Read
 > `flyers/WIP/experiments/mmwmmw_ext_20261208/ptp/FLOOR.md` first: sections 1-6 say why the ring alone stops at 19;
@@ -44,7 +44,9 @@
 >   (tscrew/README.md).
 > - Pusher pools (ring with push-push, both pushers powered by the owner's RB over a window, random order) are
 >   legal in the sim; a 12-cell body template exists on paper, but its foreign carrier cells cost 4 more per body
->   (x-offset obstruction around the class cycle; NOTES 07:13-07:19).
+>   (x-offset obstruction around the class cycle, for successor and predecessor providers; NOTES 07:13-10:14).
+> - The 12-ring cannot power itself with one RB per body (hring/rbshare.py, NOTES 10:13).  Evidence re-run 10:15:
+>   PL19 rings pass at 19 and fail 80/80 at 18; n4_32..n4_34 80/80 both orders.
 > Open ideas: hopper-based tower plans with fewer lanes per body; helper drives whose lanes are designed with the
 > ring.  Tools: `tools/contact_plans.py`, `tools/slot_closure.py`, `tools/spacetime_join.py` (free-cell joins),
 > `tools/spacetime_route.py`.
