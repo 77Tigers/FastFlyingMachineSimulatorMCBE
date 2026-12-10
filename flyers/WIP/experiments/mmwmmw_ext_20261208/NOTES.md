@@ -1195,4 +1195,12 @@ contact+3, fires with the pusher, pulls one slot later).
     +-3 of it, E's rear layer (x 15-18) has only B23 (mmmmww = T4); its T0 and T2 hosts (B59, B60, B29, B30) are 4-8
     away.  So each engine reaches about one word's 2-4 stickies, not 6.  The engines are 12 x 17 each and cannot
     move closer to the axis without touching.  Not built (the sigma-ring routing was not needed).
+- ~05:26 (12-10) **Extension n4_30: n4_27 with tower-word power bodies, 80/80 both orders at 18, fails at 17.**
+  hring/frontsingle_t.py caches every checker-clean (word, material, RB cell, glue cell) option per sticky (two
+  runs < 5 s), then backtracks: fewest options first, keep a choice only if the design stays clean.  The greedy
+  frontsingle.py --tower fails because the X1Pb and X2Qb power blocks interfere for the default glue directions.
+  The result is 2-fold symmetric in position.  Words: X0Pb/X3Pb wmmmmw, X1Pb/X4Pb wwmmmm, X2Qb/X5Qb mmmmww,
+  X0Qb/X3Qb mmwwmm, X1Qb/X4Qb mmmwwm, X2Pb/X5Pb mwwmmm.  That each tower word powers one sticky pair was already
+  in hring/frontpow.py (12-09 21:55); tfront/towerpow.py re-derived it.  Banked via plates/publish.py; contracts
+  re-verified with tools/extension_contract.py --samples.
 

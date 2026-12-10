@@ -133,3 +133,8 @@ at 13.
 ring) plus n4_28's front cut.  Ring bodies 7-8 cells (rear RB and all 24 pistons kept), 25 helper bodies of the
 wmwmmm class (two 1-cell wmmwmm, none mmmmww) in 41 connected pieces, prescribed.  Ring loads 8 + 2 = 10, 80/80 both
 orders, fails at 9.  Driving the helpers (behind and in front of the ring) is the open step.
+`n4_30` (2026-12-10) is n4_27 with tower-word power bodies.  Each of the twelve 2-cell front bodies (RB + glue) is
+an mmmmww-class word, one word per 2-fold sticky pair (all six rotations, each twice), placed 2-fold symmetrically
+by backtracking.  Ring loads 18, 80/80 both orders, fails at 17.  Tower bodies are the ones that can carry a piston
+alone, so this is the interface for a tower front engine.  That engine would need all six tower words; every
+3.333 engine we have uses even windows only.

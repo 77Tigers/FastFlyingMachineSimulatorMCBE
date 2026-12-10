@@ -1,5 +1,6 @@
 """PL19 ring without its six front RBs (12 cells, load 18) + one small front body per ring sticky (RB beside the sticky at its fire slot + one glue cell), word from the
-wmwmmm class, chosen greedily so the whole design stays checker-clean.  usage: python frontsingle.py OUT.pkl"""
+wmwmmm class (--tower: mmmmww class), chosen greedily so the whole design stays checker-clean.
+usage: python frontsingle.py OUT.pkl [--tower]"""
 import sys, pickle, copy, itertools, time
 import v1add
 from spacetime import nb, sx
@@ -13,9 +14,10 @@ pickle.dump(d, open(HERE / 'nofrontrb.pkl', 'wb'))
 need = {e[2]: e[1] for e in d.check() if e[0] == 'power'}
 P = {p.name: p for p in d.instantiate()}
 CLASS = ['wmwmmm', 'mwmmmw', 'wmmmwm', 'mmmwmw', 'mmwmwm', 'mwmwmm']
+if '--tower' in sys.argv: CLASS = ['mmmmww', 'mmmwwm', 'mmwwmm', 'mwwmmm', 'wwmmmm', 'wmmmmw']   # mmmmww class (towers)
 if '--all' in sys.argv: CLASS = [''.join(w) for w in itertools.product('mw', repeat=6) if w.count('m') == 4]
 W = lambda s: tuple(1 if c == 'm' else 0 for c in s)
-ORDER = ['X2Qb', 'X5Qb']
+ORDER = ['X1Pb', 'X4Pb', 'X2Qb', 'X5Qb'] if '--tower' in sys.argv else ['X2Qb', 'X5Qb']
 for s in ORDER + sorted(n for n in need if n not in ORDER):
     f = need[s]; pos = P[s].P[f]; front = sx(pos, P[s].face); done = False
     base = set(E(d))

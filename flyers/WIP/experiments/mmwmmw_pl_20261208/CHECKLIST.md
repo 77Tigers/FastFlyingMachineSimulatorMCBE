@@ -119,4 +119,5 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] ring + tower front designed together: swapped ring materials bring the engine 1 block closer, but at most 6 of 12 stickies get power at any phase, even with 3 fingers (NOTES 04:10)
 - [x] tower power layer spec: 12 tower bodies (T0..T5 twice, rot180 without time shift), one RB each, directly in front of each sticky, all checker-clean (NOTES 05:09)
 - [x] 12-body tower engine with feet in those columns: first a six-tower screw (tscrew/); naive grids give loads 68+ or collide (NOTES 05:16)
+- [x] extension n4_30: tower-word power bodies on the n4_27 ring, 80/80 both orders at 18 (NOTES 05:26)
 - [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report
