@@ -131,4 +131,9 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] n4_32 carriers enclosed (Pb carriers face the 6-ring's centre); feng 4-body W cluster joined at 54-57 (NOTES 06:35-06:40)
 - [x] extension n4_33: 12-ring version, 16 even-tower carriers (wwmmmm, mmwwmm), rot90 symmetric, all open to the front; 80/80 both orders at 18, fails 17 (NOTES 06:49)
 - [x] extension n4_34: n4_33 for the other tower phase (mwwmmm, mmmwwm; parity is relative to engine start phase, NOTES 07:06); 80/80 both orders at 18, fails 17; odd towers close with 2 more words, floor 5 (NOTES 07:04)
+- [x] ring self-carry of the 12-ring's open duties: load 19 (run-start carries charge the heavy slot; s1t/ringself12.py, NOTES 07:09)
+- [x] n4_34 carrier map: T3 cells in the hollow, T1 outside the corners (NOTES 07:11)
+- [x] pusher-pool ring on paper: legal in sim, 12-cell template, offset obstruction around the class cycle (NOTES 07:13, 07:19)
+- [x] 10:11 progress update given
+- [ ] evidence re-run 10:1x: PL19 rings at 19 / 18, PL56 screw, n4_32..n4_34
 - [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report
