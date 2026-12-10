@@ -30,7 +30,7 @@ for ch in itertools.product(*opts):
     R = [0] * 6   # riders of R_0 per slot: R_0 carries R_{-k}'s piston at slots sl shifted
     for t, kind, f, cov in ch:
         for k, sl in cov:
-            for s in sl: R[(s - k) % 6] += 1   # body R_k carries R_0's piston at s -> R_0 carries R_{-k}'s at s - k
+            for s in sl: R[(s + k) % 6] += 1   # R_k carries R_0's piston at s -> R_0 carries R_-k's at s + k (R_k at s = R_0 at s + k)
     mx = max(R)
     if best is None or mx < best[0]: best = (mx, ch, R)
 if best:

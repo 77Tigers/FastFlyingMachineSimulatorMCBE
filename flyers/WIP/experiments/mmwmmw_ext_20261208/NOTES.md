@@ -1064,7 +1064,8 @@ contact+3, fires with the pusher, pulls one slot later).
   - plan3.py (covers of up to 4 segments, carriers restricted to ring offsets): the move at slot 5 (pull, fired 4,
     push impossible since R_0 moves at 4) has no cover without offset +-2.  Offsets {+-1}, {0, +-1}, {+-1, 3},
     {0, +-1, 3}, {0, +-2} never close; {0, +-1, +-2} closes at 4 riders (plan.py) and {0, +-2, 3} at 4 riders with
-    3-segment covers (four stickies per body, fired 0, 2, 3, 4).
+    3-segment covers (four stickies per body, fired 0, 2, 3, 4).  [Correction ~01:35: plan3.py first counted R_0's
+    riders at s - k instead of s + k; fixed, the prism floor is **5** (octahedron still 4).]
   - Planar argument, one body per (y, z) column: the contact graph of {+-1, +-2} is the octahedron, of {+-2, 3} the
     triangular prism, and of {+-1, +-2, 3} K6 (not planar).  rho: R_k -> R_k+3 fixes no face of the octahedron, but
     the outer face of any symmetric drawing is fixed: no 2-fold symmetric 2D layout, rot180 or mirror.  The prism's
@@ -1075,3 +1076,20 @@ contact+3, fires with the pusher, pulls one slot later).
     and for R_k+-2 (3 stickies, one with 2 segments) ~ 16 cells + 4 riders ~ 20, before any ring duty.  With the
     router's carriers-only minimum 15 (~01:05) and every connected attempt >= 19, a wmwmmm-class front does not look
     like a way below 19.  Not built.
+- ~01:35 (12-10) **Contact graphs decide the layout** (tools/contact_plans.py, new shared tool; screw6w/sheet1d.py).
+  - contact_plans.py: exact single-cell carriers (a cell at a fixed x in its body's frame touches the piston at
+    every slot start where their x agree, so a returning offset counts too; plan.py's segments turned out to agree),
+    CP-SAT over push / pull and covers of <= 3-4 cells, prints the contact graph.  --forbid drops pairs.
+  - 4-word front {A wmwmmm, B mmmwmw, C mwmwmm, D wmmmwm} (n4_27's power front): floor **5** with exact covers (the
+    2-3 segment fplan.py said 6), and every optimum uses all six pairs (K4).  In a 2-fold layout (A<->B, C<->D) the
+    outer triangle of a planar K4 would need a body mapped to itself: impossible, rot180 or mirror.  Without A-B the
+    floor is **7** (K4 - AB: two triangles on C-D, rot180 possible with C-D through the centre); without C-D, or
+    without both, no plan.  This is why every feng/ layout (grids, checkerboard, region map) jammed: the region map
+    drew K4 with A-B through the C|D line.  A symmetric 2D front costs 7 riders, so PL18 needs <= 11 cells per body.
+  - Six-phase screw: floor 4 (octahedron, plus offset 3 optional), prism (no offset 1) 5, no plan without offset 2.
+  - Sheets (sheet1d.py): every body one yz sheet at its own x (all its carrier cells at one local x, lanes
+    piercing every sheet) would make the planar argument void.  No screw-symmetric sheet stack exists for any
+    push / pull template (offsets -6..6): each body has to carry at two or more x levels.
+  - So the 2D-symmetric wmwmmm designs cost >= 7 riders (front) or need bridges through x (screw), on top of
+    ~4 lane contacts, ~4 power cells and the carrier cells.  None of this points below 19; recorded as the result
+    of the wmwmmm-class research item.
