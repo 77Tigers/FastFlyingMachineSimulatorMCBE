@@ -2,7 +2,7 @@
 them slime in quarter 0) merged into body M_j of one tower word, plus one power cell for each listed sticky (any
 option of powopts12.pkl touching a tree glue cell).  Free cells: one glue cell of M_0 (+ rot90 images) adds no new
 checker error, loose piston rule, other power bodies absent (a relaxation, so the result is a lower bound).
-usage: python stbound.py PKL WORD F0:0,F1:0 X0Pb,X2Qb [X0 X1 Y0 Y1 Z0 Z1] [--build OUT.pkl]
+usage: python stbound.py PKL WORD F0:0,F1:0 X0Pb,X2Qb [X0 X1 Y0 Y1 Z0 Z1] [--build OUT.pkl] [--avoid X0Pb,X2Qb]
   F<i>:<k> takes F<i>_<(j+k)%4> into M_j (k = 1 when F<i>_0 is honey).  Prints tree cells + power cells."""
 import sys, pickle, time, heapq, itertools
 sys.path.insert(0, '../../../../../tools')
@@ -50,6 +50,16 @@ for c in itertools.product(range(X0, X1 + 1), range(Y0, Y1 + 1), range(Z0, Z1 + 
     for j in range(4): del M[j].cells[cs[j]]
     if ok: free.add(c)
 opts = pickle.load(open('powopts12.pkl', 'rb')); PW = []
+if '--avoid' in sys.argv:   # keep the tree off the S power cells (and their neighbours) of other stickies, all images
+    av = set()
+    for s_ in sys.argv[sys.argv.index('--avoid') + 1].split(','):
+        for _, w, kind, mat, q, gq, v in opts[s_]:
+            m, qq = mat, q
+            for k in range(4):
+                if m == 'S':
+                    for x in imgs(qq): av.add(x); av.update(nb(x))
+                qq, m = rot(qq), fl[m]
+    free -= av; print('avoid', len(av), 'free left', len(free))
 _qc = {}
 def qok(q, pk):
     """the power cell alone (with images) adds no error but its own sticky's power fix (clashes with other bodies)"""

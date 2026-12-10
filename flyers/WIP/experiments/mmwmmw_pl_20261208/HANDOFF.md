@@ -68,6 +68,8 @@
 >   the Qb, T0 X0Pb and T2 X1Pb (s1t/s12norb_t4.pkl) the bounds are T0 10, T2 12, T4 14, all <= 15 (rider caps 3/3/3
 >   close at slot level).  Built one after another they clash (tfront/stbound.py --build).  NEXT: a joint layout of
 >   the three bodies per quarter (fix T2's scarce power cells first: X1Qb has 3 options, X0Qb 6), then sim at 17.
+>   11:13: greedy orders fail (T2 then T4: T4 >= 19; T4 then T2: X1Qb power unreachable); an exact joint search of
+>   the three trees is the remaining test.
 > Open ideas: hopper-based tower plans with fewer lanes per body; helper drives whose lanes are designed with the
 > ring.  Tools: `tools/contact_plans.py`, `tools/slot_closure.py`, `tools/spacetime_join.py` (free-cell joins),
 > `tools/spacetime_route.py`.

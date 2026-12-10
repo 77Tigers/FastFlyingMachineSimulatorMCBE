@@ -1644,3 +1644,9 @@ contact+3, fires with the pusher, pulls one slot later).
   no reachable clean X2Qb power for T4; T4 first (12 cells, clean) leaves no clean X0Qb power for T2; T0 first
   (10 cells) pushes T2's bound to 20.  The three bodies compete for the same cells near the quarter's front face.
   Open: a joint layout (all three trees at once, or T2's scarce power cells (X1Qb 3 options, X0Qb 6) fixed first).
+- ~11:13 (12-10) Joint layout tries for 11:12 (stbound.py --avoid S1,S2: keep a tree off other stickies' power cells
+  and their neighbours, all images): T2 first avoiding T4's power cells: 12 cells, clean; then T4's bound over what
+  is left is 19 (alone 14), also with avoid of T0's power cells.  T4 first avoiding all other power cells: 17 cells
+  (bound 18), then T2's X1Qb power is unreachable.  So in one quarter the T2 and T4 bodies do not both fit their
+  budgets (<= 15-16) with greedy order; only an exact joint search (all three bodies' trees at once) could still say
+  yes, and the crowding suggests no.  Stopping this line at the deadline; handoff updated.
