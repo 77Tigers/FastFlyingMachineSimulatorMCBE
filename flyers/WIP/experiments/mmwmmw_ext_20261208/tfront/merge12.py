@@ -2,7 +2,8 @@
 paths, rot90 symmetric ((x,y,z) -> (x,z-5,6-y), slime <-> honey).  Bodies of one word move identically, so a merged
 body is a legal body as soon as its pieces are glued together.  The join is an A* search per word body over cells where one
 more glue cell (plus its three rot90 images) adds no checker error, from the growing body to any other piece.
-usage: [PKL=../s1t/s12both.pkl] python merge12.py OUT.pkl [--words T2S,T0S,...] [--budget 4.5] [--full [--fwords T0S,..]] [--merge T0S,..] [--xmin X] [--via X]
+usage: [PKL=../s1t/s12both.pkl] python merge12.py OUT.pkl [--words T2S,T0S,...] [--budget 4.5] [--full [--fwords T0S,..]] [--merge T0S,..] [--xmin X] [--via X] [--loosep]
+--loosep: new glue may touch a ring piston in slots where the piston moves too or the body rests (default: never).
 --full then merges the quarter bodies into one body per (word, material): six bodies, images under rot90."""
 import sys, os, copy, pickle, time
 import heapq
@@ -49,7 +50,8 @@ _P = d.instantiate(); NEARP = [set() for t in range(6)]
 for t in range(6):
     occ, _ = d.state(_P, t)
     for pos, it in occ.items():
-        if it[0] in 'PA': NEARP[t].update(nb(pos)); NEARP[t].add(pos)
+        if it[0] == 'A' or (it[0] == 'P' and ('--loosep' not in sys.argv or it[2].frozen(t))):
+            NEARP[t].update(nb(pos)); NEARP[t].add(pos)
 OCC = []
 AXIS = {(0, 5), (1, 5), (1, 6), (0, 6)}
 def imgs(c):
@@ -61,7 +63,7 @@ def ok(B, c):
     if any(cs[j] in B[j].cells for j in range(4)): return False
     if c[0] < XMIN: return False
     if (c[1], c[2]) in AXIS: return False   # the rot90 orbit around the axis: a path there meets its own images
-    if '--nopiston' not in sys.argv and any(B[j].pos(cs[j], t) in NEARP[t] for j in range(4) for t in range(6)): return False
+    if '--nopiston' not in sys.argv and any(B[j].pos(cs[j], t) in NEARP[t] for j in range(4) for t in range(6) if '--loosep' not in sys.argv or B[j].word[t]): return False
     if any(cs[j] in b.cells for j in range(4) for b in d.bodies.values()): return False
     # fast path: no cell of another body, piston or arm next to any image in any slot -> no new checker error
     own = {b.name for b in B}
@@ -72,6 +74,7 @@ def ok(B, c):
     for j in range(4): del B[j].cells[cs[j]]
     return not e
 only = sys.argv[sys.argv.index('--words') + 1].split(',') if '--words' in sys.argv else list(groups)
+if not groups and '--words' not in sys.argv: only = sorted({n[1:-2] for n in d.bodies if n[0] == 'M'})   # pre-merged (pick12.py)
 def self_hit(prev, c, y):
     """does y's rot90 orbit meet the orbit of a cell on the branch path root -> c?  (ok() checks cells alone)"""
     orb = set()

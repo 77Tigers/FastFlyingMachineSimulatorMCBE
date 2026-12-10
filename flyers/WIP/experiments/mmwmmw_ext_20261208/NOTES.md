@@ -1580,3 +1580,12 @@ contact+3, fires with the pusher, pulls one slot later).
          --base M0:1=3/2=5/4=3/5=5,M1:0=5/2=4/3=5/5=4,M2:0=4/1=5/3=4/4=5
 - ~10:54 (12-10) n4_38's four quarter bodies are open to the front with their rot90 images (tfront/open12.py now takes
   any body prefix; PKL=../s1t/m12c.pkl): MT2S 9, MT0S 8, MT0H 9, MT4S 7 glue steps to x >= 9.
+- ~10:58 (12-10) **Lighter quarter bodies?**  tfront/powopts12.py lists every clean power option per sticky on
+  s12norb.pkl (words forced: X0Pb T4 O 9 options, X0Qb T2 R 11, X1Pb T0 R 23, X1Qb T2 O 11, X2Pb T0 O 17, X2Qb T4 R 21;
+  1 s each).  tfront/pick12.py picks options and carrier images so that each word's slime pieces of one quarter lie
+  close (Manhattan MST): best clean layout needs >= 10 glue cells in all (T4 1, T2 ~3, T0 ~6) against n4_38's 30.
+  But merge12.py cannot join them: T4 joins (5 cells), T2 and T0 do not within 5 s (reach 840-880 cells), also with
+  --loosep (glue may touch a ring piston where both move).  The carriers sit in the ring face at x = 1-2 and leave
+  it only by 7-9 cell routes (open12.py), so the Manhattan bound is far too low: a quarter body with carriers costs
+  about 13-16 cells, as in n4_38.  With 3 riders (slot level, 10:53) plus its ring carries that is 17-20: the
+  front needs its carriers as separate light bodies, or carriers placed outside the ring face.
