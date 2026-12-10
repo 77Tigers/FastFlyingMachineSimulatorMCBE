@@ -1532,7 +1532,7 @@ contact+3, fires with the pusher, pulls one slot later).
   Why the pocket is closed (b1, X1Pb carrier (2,3,1)): +x neighbour (3,3,1) drags a moving source (a piston passes
   there at slot 0), (1,3,1) touches X1 / X4 glue, (2,4,1) / (2,3,2) are occupied by ring cells over the cycle,
   (2,3,0) moves into another group, and (2,2,1) is its own image's cell.
-- ~10:40 (12-10) **Extension n4_37: the 12-ring at ring load 17 with an all-even-tower front.**  Both ways to reach
+- ~10:36 (12-10) **Extension n4_37: the 12-ring at ring load 17 with an all-even-tower front.**  Both ways to reach
   18 at once: relbase12 (one front pad shed + one relink cell, 13 + 5) with the 12 front RBs (R at x == 3) also
   removed (s1t/norb12.py -> relbase12_norb.pkl: 12 cells, max load 17).  Carriers: `RING=relbase12_norb.pkl python
   sym12.py s12norb.pkl` adds n4_33's cells unchanged (mmwwmm S (1,0,3) X0Qb@0, mmwwmm S (1,2,4) X1Qb@1, wwmmmm S
@@ -1559,6 +1559,6 @@ contact+3, fires with the pusher, pulls one slot later).
   (first at the axis orbit (0,5),(1,5),(1,6),(0,6), then further out), so merge12.py now bans the axis orbit and
   checks each A* branch against its own image orbit; with stalks to x >= 8 first (--via 8) the T2 quarters join
   (T2 S 74 cells: long), the T4 quarters do not within 5 s (via 8, 10, 11, xmax 16).  Not pursued further.
-  Later (10:55): T4 first instead joins at --via 6 (T4 S 50 cells, 0.5 s), but then T2 does not join at via 6, 8,
+  Later (10:51): T4 first instead joins at --via 6 (T4 S 50 cells, 0.5 s), but then T2 does not join at via 6, 8,
   10 or 12 (xmax 16) within 5 s; the bans are S / H images of one path meeting head-on in x (into_other_group), now
   also excluded per branch.  The six-body front stays open; the 16-body front (n4_38) is the verified one.

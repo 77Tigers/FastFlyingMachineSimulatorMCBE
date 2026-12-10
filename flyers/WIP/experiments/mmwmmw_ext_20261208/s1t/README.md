@@ -33,7 +33,7 @@ takes < 5 s.
   fails at 17.
 - **n4_34**: the same 24 carries for the other tower phase (mmmwwm, mwwmmm; an engine started one slot later; `sym12.py s12odd.pkl --words mwwmmm,mmmwwm,wmmmmw`),
   80/80 both orders at 18, fails at 17.  Odd towers close at slot level with two more words (floor 5).
-- **n4_37** (10:40): both changes on the 12-ring (`norb12.py`, then `RING=relbase12_norb.pkl python sym12.py s12norb.pkl`,
+- **n4_37** (10:36): both changes on the 12-ring (`norb12.py`, then `RING=relbase12_norb.pkl python sym12.py s12norb.pkl`,
   then `../tfront/pow12sym.py` with `RING=../s1t/s12norb.pkl --words T0,T2,T4`): ring 12 cells + <= 5 riders = 17,
   front 16 carriers (T0, T2) + 24 power bodies (T0, T2, T4), all open.  80/80 both orders at 17, fails at 16.
 - The ring cannot carry these duties itself: a duty slot is the first slot of the spare body's two-slot run, so
