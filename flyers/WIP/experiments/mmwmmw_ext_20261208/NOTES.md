@@ -1460,3 +1460,14 @@ contact+3, fires with the pusher, pulls one slot later).
   2.0 s): with all 12 RBs removed, every single-RB option of every body powers at most its own two pistons (P + Q at
   the same fire slot), so 24 RBs are needed, as built.  With observers (--obs) the run took over 5 s and was stopped;
   not repeated.
+- ~10:14 (12-10) Addendum to the 07:19 offset obstruction (pool ring).  Let s be the provider-frame x of the provider
+  cell that lands at X's -2 (the K-column top gives s = 0), so r = -2 - s.
+  - Serve cycles through successors (X(c) <- c+1 <- c+2 <- c): sum of r = +1, so the sum of s is -7.
+  - A class c+2 provider (predecessor) drags the first pusher as it fires at c+1.  Under pool rules that is only a
+    role swap if it touches one pool-1 lane: the dragged pusher stays at -1 and fires at c+2.  Cycles through
+    predecessors then need sum of r = -2 (sum of s = -4).  A mixed 2-cycle (X <- S, then S <- a class c body acting
+    as S's predecessor) needs r_a + r_b = -1 (s_a + s_b = -3).
+  - In every case some provider cell sits at frame x <= -1 with no glue of the provider directly above it in that
+    column (above it would be X's -1, which drags the second pusher at c+2).  Reaching such a cell sideways costs
+    about 2 extra cells per corner (e.g. (-1,2,-1), (0,2,-1), (0,2,0) instead of (0,1,-1)), so the template stays at
+    about 16 cells.
