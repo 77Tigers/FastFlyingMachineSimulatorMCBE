@@ -1632,3 +1632,15 @@ contact+3, fires with the pusher, pulls one slot later).
   (slot_closure.py ... C0=wwmmmm --cap C0=5,T0=14,...: none).  So **n4_37's interface with an even-tower front of
   one body per word and quarter cannot give PL18**; a PL18 front needs other carrier cells for X0Pb / X1Pb (another
   ring shed choice) or a different front word for them.
+- ~11:12 (12-10) **Another carrier assignment on the load-17 ring** (s1t: RING=relbase12_norb.pkl python sym12.py
+  s12norb_t4.pkl --words mmmmww,mmwwmm,wwmmmm): T4 carries both Qb (mmmmww S (1,0,3), (1,2,4)), T0 carries X0Pb
+  (wwmmmm S (2,2,1)), T2 carries X1Pb (mmwwmm H (2,4,2)); same cells, so the T0 body loses one carrier.
+  Slot level (slot_closure.py with base T4:0=1/1=1, T2:4=1, T0:3=1, ring cap 6): rider caps 3/3/3 work (bodies
+  <= 15 cells each), also 2/4/4, 4/2/4, 4/4/2, 2/3/4; 2/2/2 and 2/4/3 do not.
+  Steiner bounds, each body alone (tfront/stbound.py, the general form of t0steiner.py; power options recomputed on
+  this design, powopts12.pkl; the even-phase options are kept as powopts12_even.pkl): **T0 10, T2 12, T4 14**, all
+  within 15.  So this assignment is not excluded.  Built one after another (stbound.py --build: greedy Steiner over
+  the free cells, power cells checked against the bodies already built) they clash: T2 first (12 cells, clean) leaves
+  no reachable clean X2Qb power for T4; T4 first (12 cells, clean) leaves no clean X0Qb power for T2; T0 first
+  (10 cells) pushes T2's bound to 20.  The three bodies compete for the same cells near the quarter's front face.
+  Open: a joint layout (all three trees at once, or T2's scarce power cells (X1Qb 3 options, X0Qb 6) fixed first).
