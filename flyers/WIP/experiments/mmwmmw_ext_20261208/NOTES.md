@@ -1282,3 +1282,20 @@ contact+3, fires with the pusher, pulls one slot later).
     cell count: at 5 riders a front body may have 13 cells, and it needs ~3 lane contacts, ~4 carrier cells, ~4 power
     cells for the 16 engine pistons, 1-2 ring power cells, plus the joins (the W screw's bodies are 33-50 cells,
     feng/'s routes never connected).  Not built.
+- ~06:29 (12-10) **Extension n4_32: the PL19 ring keeps both RBs at load 18; the front only carries 12 single-slot
+  sticky moves, 6 cells of two words** (s1t/relink.py, relbase.py, relhelp.py; banked, 80/80 both orders, fails at
+  17 with push limit exceeded at tick 2).
+  - The 05:45 result said front pad sheds split the ring body.  relink.py adds one glue cell after the shed: for
+    X1, X2 (and images) every front pad shed relinks with one cell, and X0 / X3 relink after shedding their own
+    sticky carrier (2,0,1) with (1,0,0).  Each body stays at 13 cells with worst 5 riders.  X0 / X3's S1 / S2 sheds
+    (2,0,0), (3,0,0) do not (none / X5Qb at u5).
+  - Open duties (relbase_a): X0Pb at slots 3, 4, X1Pb at 4, X0Qb at 0, 1, X1Qb at 1 and images: u2 / u3 only.
+    carry1.py --pkl: one mwmmmw slime cell at (1,2,1) carries X0Pb u2-u3 and X4Pb u2, its honey image (1,3,1)
+    X3Pb u2-u3 and X1Pb u2; mmwmwm cells (1,-1,2) and (1,1,3) carry X0Qb u2-u3 and X1Qb u2 (T0 / T1 / wmwmmm and
+    T2-T4 / mmmwmw fit the same places).
+  - Closing it: the helpers need driving.  With ring caps (contact_plans --cap: X0 class 2 spare at slots 1, 4,
+    X1 / X2 classes 1 spare) no {P, Q} pair has a plan, and with two extra words the best is K4 at 5 riders, never
+    using the ring: the same 4-word W front as n4_27.  mixed_screw_pl15 as a carrier front (tfront/fit_rel.py, the
+    relinked ring at the closest clean offsets, glue + <= 4 fingers on any engine body of the right word): the Pb
+    duties are never reached, the Qb duties only at phi 2 dx 12 with 4 fingers.  (These fit_rel runs took 6.6-7.9 s,
+    over the 5 s cap; not repeated.)

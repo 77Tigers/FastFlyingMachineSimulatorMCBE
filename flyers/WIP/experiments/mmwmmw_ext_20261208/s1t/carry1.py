@@ -1,6 +1,6 @@
 """For each missing S1 duty of s1base.pkl (sticky s in its u2 slot), the 1-cell carrier bodies that fix it cleanly:
 word (all 15 four-move words), material, position (any side of the sticky at that slot start except its face).
-usage: python carry1.py [--b | --c] [--words T0,T2,T4]"""
+usage: python carry1.py [--b | --c | --pkl DESIGN.pkl] [--words T0,T2,T4]"""
 import sys, pickle, pathlib, itertools
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[5] / 'tools'))
 import spacetime
@@ -8,9 +8,12 @@ from spacetime import nb, sx
 from slot_closure import PRESETS
 inv = {v: k for k, v in PRESETS.items()}
 V = 'c' if '--c' in sys.argv else 'b' if '--b' in sys.argv else ''
-d = pickle.load(open(f's1base{"_" + V if V else ""}.pkl', 'rb'))
+SRC = sys.argv[sys.argv.index('--pkl') + 1] if '--pkl' in sys.argv else f's1base{"_" + V if V else ""}.pkl'
+if '--pkl' in sys.argv: V = pathlib.Path(SRC).stem
+d = pickle.load(open(SRC, 'rb'))
 base = d.check(); bk = {repr(e) for e in base}
 duties = [(e[2], e[1], e[3]) for e in base if e[0] == 'no_carrier']
+if '--pkl' in sys.argv: duties = [x for x in duties if x[0][1] in '012']
 W = [''.join(w) for w in itertools.product('mw', repeat=6) if w.count('m') == 4]
 if '--words' in sys.argv: W = [PRESETS[k] for k in sys.argv[sys.argv.index('--words') + 1].split(',')]
 res = {}
