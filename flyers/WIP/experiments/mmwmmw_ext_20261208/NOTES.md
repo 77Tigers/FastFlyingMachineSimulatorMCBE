@@ -1490,3 +1490,8 @@ contact+3, fires with the pusher, pulls one slot later).
   On the 6-ring X0Pb needed T5 (n4_30 / n4_31); on the 12-ring T0, T2, T4 suffice, which is mixed_screw_pl15's word
   set.  But mixed_screw's rot180 centre and the ring's differ by half a block in z (NOTES 06:4x), so a joint
   placement is not symmetric.
+- ~10:22 (12-10) n4_35's power bodies are all open to the front (tfront/open12.py: BFS over cells where one more glue
+  cell of the body, with its three rot90 images, adds no checker error; each run < 1 s): from the glue cell to
+  x >= 9 takes 6 / 4 / 3 / 5 / 4 / 5 steps for the X0Pb / X0Qb / X1Pb / X1Qb / X2Pb / X2Qb bodies.  So a T0 / T2 / T4
+  front engine could reach every power cell of the 12-ring with 3-6 finger cells per body, unlike the 6-ring's
+  enclosed X0Pb carrier in n4_32.
