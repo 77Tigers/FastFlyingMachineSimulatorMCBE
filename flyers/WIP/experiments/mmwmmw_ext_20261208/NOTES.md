@@ -1027,7 +1027,7 @@ contact+3, fires with the pusher, pulls one slot later).
     (that is why every ring piston has 2-3 carriers and why driving a helper always asks for new carriers).
   - drive.py on n4_29 pieces (cap 18): f_X2Pb's moves at slots 0 and 1 have no piston whose carriers close; the
     others fail the same way within 1 s.
-- ~00:47 (12-10) Rear RB off the ring (frontstrip2.py --rbstrip [--rbkeep]): the helpers power every pusher except
+- ~00:44 (12-10) Rear RB off the ring (frontstrip2.py --rbstrip [--rbkeep]): the helpers power every pusher except
   X0Pa, X1Pa, X2Qa (+ images), the ones each ring RB powers in its own body.  Every free cell beside those pushers at
   their fire slot touches ring glue, so a helper RB there is dragged (drags_moving / drags_static_source); observers
   likewise.  Dropping only X0/X3's RB is clean (load 9 on X0) but X1-type bodies keep 8 cells + 2 riders = 10.

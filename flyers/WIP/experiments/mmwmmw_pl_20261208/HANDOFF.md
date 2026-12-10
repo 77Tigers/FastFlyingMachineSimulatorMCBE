@@ -52,3 +52,15 @@ was >= 20 (`../mmwmmw_ext_20261208/closedH/`), so helpers need a cheaper design 
   itself with one RB per body (hring/rbshare.py).  A front engine passing 12 RBs would make a closed PL18 flyer.
 - A front of mmmmww towers could also pass the RBs (each mmmmww-class word powers one 2-fold sticky pair).  Ask the user
   before using one: mmmmww engines towing the back are banned, and power-only use was not asked about.
+
+## Status 12-10 00:50
+- **n4_28** (`flyers/extension_bank/n4/n4_28`): ring bodies cut to x <= 1 (9-10 cells); prescribed front bodies carry
+  and power the 12 stickies; ring load 14, 80/80 both orders.  Build: `hring/frontstrip2.py` (2-fold symmetric, ~2 s).
+- **n4_29** (`flyers/extension_bank/n4/n4_29`): n4_26's rear helpers + the n4_28 cut: ring bodies 7-8 cells, **load 10**,
+  80/80 both orders.  41 prescribed helper pieces (25 bodies).  10 is this family's end: the 2 riders are the ring links
+  and the rear RB cannot move to a helper (NOTES 00:44).
+- Closing any of them needs the helpers driven.  Every 3.333 engine we have is tower class with one window parity, a
+  tower front powers only half the stickies, and only tower words can carry a piston alone (NOTES 00:42).  A front
+  engine has to share carriers with the ring (the ring now has 8 spare load), in a dense cluster.
+- Sim tip: an exported input body must be one connected piece (hring/run_fs1.py splits them); `tools/spacetime_trace.py`
+  shows the first slot where the sim differs from the model.
