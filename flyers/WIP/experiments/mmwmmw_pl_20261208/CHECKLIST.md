@@ -113,4 +113,8 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] n4_28 + n4_26 rear duties: n4_29, ring 7-8 cells, load 10, 80/80 both orders (00:35)
 - [x] rear RB (pusher power) on helpers too: not possible for the pusher each ring RB powers in its own body (helper RBs there touch ring glue); 10 stays (NOTES 00:44)
 - [x] first closed W-class engine at any PL: bank/pl56/wmwmmm_screw6.flyer, six wmwmmm rotations, 80/80 at PL56, fails at 55 (free-cell joins; NOTES 02:00)
+- [x] lower the W engine: skeleton MST 23-28 join cells per body, CP-SAT warm start keeps 56, other grids 63-76, cube layout not symmetric (NOTES 02:06)
+- [x] two tower engines in front of n4_27: paper check, no better than one (NOTES 02:07)
+- [x] check that no older bank flyer already has a W-class engine: ab_push_pull_9body (PL71/85) has W bodies mixed with T and M; the PL56 screw is the first all-W engine (02:16)
+- [ ] ring + tower front designed together: reshape the ring front (n4_28-style) so every sticky sits on the front surface where mixed_screw rear hosts reach it with <= 1 extra cell -> closed PL18?
 - [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report

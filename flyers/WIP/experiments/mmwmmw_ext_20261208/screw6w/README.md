@@ -4,7 +4,7 @@ Question: can bodies of the wmwmmm word class (the six rotations of wmwmmm, call
 3.333 bps engine cheap enough to drive the n4_27 / n4_29 ring helpers below PL19?  Every 3.333 engine we have is
 tower class (mmmmww rotations), and until 12-10 02:00 no closed W-class engine existed.
 
-**First closed W-class engine (12-10 02:00): `bank/pl56/wmwmmm_screw6.flyer` (banked).** It is a six-phase screw of all six wmwmmm rotations
+**First closed W-class engine (12-10 02:00): `bank/pl56/wmwmmm_screw6.flyer` (banked).** (the first engine made only of W-class bodies: a bodytrack scan of the bank's 3.333 flyers at 02:16 finds W bodies only in ab_push_pull_9body PL71/PL85, mixed with tower and mmwmmw bodies; 15 large flyers gave no words) It is a six-phase screw of all six wmwmmm rotations
 (A0 wmwmmm, A1 mwmmmw, A2 wmmmwm, B0 mmmwmw, B1 mmwmwm, B2 mwmwmm), slime/honey alternating, 24 pistons, 3 RBs per
 body, 2-fold symmetric (B_k = sigma(A_k)), 266 blocks.  It flies 3.333 bps with nothing else in the world: 80/80
 samples at PL56 (`screw6w_pl56_samples.csv`), fails at PL55.  Bodies are 50/36/33 cells; the model load
