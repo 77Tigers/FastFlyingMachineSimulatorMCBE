@@ -128,4 +128,6 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] evidence re-run 06:2x: PL19 tight6/tight12 80/80, PL56 screw 80/80, n4_26..n4_31 80/80 both orders
 - [x] extension n4_32: front pad shed + one relink cell per body keeps both RBs (13 + 5 = 18); 12 single-slot sticky carries by 6 front cells of two words; 80/80 both orders, fails at 17 (NOTES 06:29)
 - [x] n4_32 closure: no 2-3 word set closes, 4 W words (K4, floor 5); mixed_screw can't reach the Pb duties; no sheet stack for the W cluster (NOTES 06:29, 06:45)
+- [x] n4_32 carriers enclosed (Pb carriers face the 6-ring's centre); feng 4-body W cluster joined at 54-57 (NOTES 06:39-06:55)
+- [x] extension n4_33: 12-ring version, 16 even-tower carriers (wwmmmm, mmwwmm), rot90 symmetric, all open to the front; 80/80 both orders at 18, fails 17 (NOTES 06:49)
 - [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report

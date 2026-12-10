@@ -16,6 +16,9 @@
 > - n4_32: the ring keeps both RBs (front pad shed + one relink cell, 13 + 5); 12 single-slot sticky carries by 6
 >   front cells of two words.  Not closable as built: the X0Pb / X3Pb carrier cell is enclosed for every word
 >   (s1t/encl.py);
+> - n4_33: the 12-ring version of n4_32: 24 single-slot carries by 16 one-cell bodies of two even tower words
+>   (wwmmmm, mmwwmm), rot90 symmetric, all open to the front.  This is the cleanest interface for a front engine:
+>   an even-tower (self-timed, mixed_screw-like) engine whose T0 / T2 bodies reach those 16 cells;
 > - n4_28: ring load 14;
 > - n4_29: ring load 10.
 > Closing any of them needs a driven front at load <= 18.  Known so far:
