@@ -1,23 +1,29 @@
 # Handoff: mmwmmw back loop at 3.333 bps (branch mmwmmw-pl, 2026-12-09)
 
-## Prompt for the next session
+## Prompt for the next session (updated 12-10 05:19)
 > Continue the mmwmmw push-limit work on branch `mmwmmw-pl` (do not push).  The strict record is PL19:
 > `flyers/bank/pl19/push_pull_mmwmmw_tight6.flyer` / `_tight12.flyer` (a closed ring of mmwmmw bodies).  Read
-> `flyers/WIP/experiments/mmwmmw_ext_20261208/ptp/FLOOR.md` (why the ring alone stops at 19), then the entries of
-> `flyers/WIP/experiments/mmwmmw_ext_20261208/NOTES.md` from 12-10 00:29 on.
+> `flyers/WIP/experiments/mmwmmw_ext_20261208/ptp/FLOOR.md` first: sections 1-6 say why the ring alone stops at 19;
+> section 7 covers front bodies of other words (what closes, what fails, what PL18 would need).
 > **User ruling (12-09 20:25): front bodies of other words may carry ring pistons; this is the direction they WANT.**
-> Best extension: `n4_29` (`flyers/extension_bank/n4/n4_29`): ring bodies 7-8 cells, load 10, 80/80 both orders,
-> with 25 prescribed helper bodies (wmwmmm-class words, 41 pieces) that carry and power everything else.  The open
-> problem is driving the helpers (a closed flyer below 19).  What is known about that:
-> - only tower words (mmmmww class) carry a piston alone; every 3.333 engine we have is tower class with one window
->   parity, so one tower engine powers half the ring's stickies (NOTES 00:42);
-> - `python tools/contact_plans.py WORDS... [--forbid A-B]` gives the rider floor of a word set with exact
->   single-cell carriers and the contact graph the plan needs.  The 4-word front {wmwmmm, mmmwmw, mwmwmm, wmmmwm}
->   needs K4 (floor 5) and the six-phase wmwmmm screw the octahedron (floor 4); neither has a 2-fold symmetric
->   layout with one body per (y, z) column, so such engines need bodies sharing columns at different x (NOTES 01:35);
-> - suggested next step: local closure of the n4_29 helpers (per helper, plans whose carriers are only its spatial
->   neighbours), then place helpers where such plans exist.
-> Rules: every search <= 5 s and sequential, no subagents, hand design first, run `date` before writing times.
+> Engine-towed plates do not count.
+> Best extensions (`flyers/extension_bank/n4/`, 80/80 both orders, front bodies prescribed):
+> - n4_27: ring load 18, needs only 12 power pulses;
+> - n4_28: ring load 14;
+> - n4_29: ring load 10.
+> Closing any of them needs a driven front at load <= 18.  Known so far:
+> - W-class engines exist but are expensive: `bank/pl56/wmwmmm_screw6` (screw6w/README.md, counting >= 19).
+> - mixed_screw_pl15 powers <= 6 of n4_27's 12 stickies (tfront/).
+> - Every sticky can be powered by a 2-cell tower body, one tower word per image pair
+>   (T5, T4, T0, T2, T1, T3; tfront/towerpow.py).  That calls for a 2-fold symmetric (no time shift) 12-body
+>   engine of all six tower words.
+> - A six-tower screw with the rigid slot plan puts 6 lanes on each body's 4 sides, an estimated 21-25 per host
+>   (tscrew/README.md).
+> Open ideas: hopper-based tower plans with fewer lanes per body; helper drives whose lanes are designed with the
+> ring.  Tools: `tools/contact_plans.py`, `tools/slot_closure.py`, `tools/spacetime_join.py` (free-cell joins),
+> `tools/spacetime_route.py`.
+> Rules: every search <= 5 s and sequential, no subagents, hand design first, run `date` in its own call before
+> writing any time.
 
 ## State
 - **Strict record:** a closed ring of mmwmmw bodies, PL19, 80/80.  It fails all 80 samples at PL18.
