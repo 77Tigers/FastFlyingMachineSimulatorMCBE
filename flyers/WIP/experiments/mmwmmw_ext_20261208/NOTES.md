@@ -1244,3 +1244,9 @@ contact+3, fires with the pusher, pulls one slot later).
     exactly, but no single block can do it: an RB needs the ring body's own word (then it stays in front of that
     body in its heavy slots too: 19), and an observer has one output direction, while X0Pb and X0Qb are on different
     sides of it at their fire slots.
+- ~06:05 (12-10) Ring-driven front, first look (rdrive/).  Slot level: n4_28's six helper words (mmmwmw, mwmwmm,
+  wmmmwm, mmwmwm, mwmmmw, wmmwmm) close with only the ring (M0-M2) as hopper carriers and no tower engine, adding at
+  most 3 riders per body (ring 14 + 3 = 17).  But n4_28's helpers are 30 scattered pieces: merged by word and
+  material (`rdrive/merge.py`) and joined over free cells, the mmmwmw helper becomes 29-31 cells and three other
+  words do not connect at all.  So a ring-driven front needs helpers placed for the drive from the start (few
+  compact bodies), not n4_28's placement.  Not continued.
