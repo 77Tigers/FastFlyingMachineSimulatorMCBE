@@ -1227,3 +1227,9 @@ contact+3, fires with the pusher, pulls one slot later).
   RB forward at (5, 3, 2) lets tools/spacetime_join.py join the T0 pieces (15 cells).  Slot level: {T0, T2, T4, T5}
   does not close; adding mwmwmm closes it with rider floor 5; the ring's spare (only in its 16-load slots) does not
   replace mwmwmm.  So the engine target is 10 bodies (n4_30 needed 12, of six words).
+- ~05:57 (12-10) Engine for n4_31, paper only (tscrew/README.md).  With T1 / T3 pairs added every piston is rigid.
+  If each copy-S victim takes its hosts from copy H and vice versa, the contact graph is the bipartite double cover
+  of the prism (the hexagonal prism), and every lane joins slime to honey, so the single screw's same-material
+  problem disappears.  But each body still sits in 6 lanes with 4 side columns (one more in line with its own
+  column), so one lane per body stacks in x: ~20 per body before the ring feet.  The hexagonal prism's outer hexagon
+  must enclose the inner one, which at lane spacing 2 needs long plate bodies.  Not built.

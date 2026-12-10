@@ -37,3 +37,17 @@ shared power.  Neither grid gives one.  Not continued tonight.
   add ~5-7 cells, and the ring foot (RB + leg) adds 2 more.
 - So a six-tower front host lands at about 21-25, not <= 18.  The tower route to a closed PL18 needs a different
   plan with fewer lanes per body, e.g. hoppers as in mixed_screw, whose even-only words this ring cannot use.
+
+## Twelve bodies: the bipartite double cover (12-10 ~06:00, paper)
+The ring front needs each tower word twice anyway (slime / honey rot180 images).  If every victim of copy S takes
+its three hosts from copy H and vice versa (T_v,S <- T_v+2,H / T_v+3,H / T_v+4,H), the contact graph is bipartite
+(S bodies only touch H bodies), 3-regular on 12 vertices, and the swap S <-> H is the ring's own rot180.  So the
+same-material problem of the single screw (triangles 0-2-4 and 1-3-5 cannot be 2-coloured) disappears: every lane
+joins a slime body to a honey body.  Each edge still carries two lanes (one each way) and each body is still in 6
+lanes, so the side-column count above (4 sides, plus at most one lane in line with the body's own column) still
+forces one stacked lane per body: about 12 + 4 = 16 unstacked, ~20 with one stacked lane, before the ring feet.
+Not built.
+Embedding: the double cover is the hexagonal prism (hexagon 0S 2H 4S 0H 2S 4H, hexagon 1S 3H 5S 1H 3S 5H, rungs
+v <-> v+3).  It is planar, but with one body per column and lanes in shared side columns (bodies 2 apart), the
+inner hexagon fits a 2 x 3 block while the outer one must enclose it: its perimeter at spacing 2 is 14 steps, not 6,
+so outer bodies become long plates.  No cheap layout found on paper.

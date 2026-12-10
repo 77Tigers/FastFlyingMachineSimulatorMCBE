@@ -123,5 +123,5 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] mixed_screw structure: hill-climbed, irregular schedules, outside the slot model (NOTES 05:35)
 - [x] ring at 17 keeping both RBs by shedding one pad per body (s1t/): front pads are structural, X2Qb/X5Qb uncarriable, only rear sheds connect (NOTES 05:45)
 - [x] extension n4_31: n4_27 powered by four tower words, 8 front bodies, 80/80 both orders at 18 (NOTES 05:50)
-- [ ] engine for n4_31: 8 front bodies + mwmwmm pair, slot plan floor 5 (pow4/)
+- [x] engine for n4_31: paper only. Twelve-body bipartite double cover (S hosts only H) removes the same-material problem, but each body keeps 6 lanes on 4 sides (~20 per body before feet); not built (tscrew/README.md, NOTES 05:57)
 - [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report
