@@ -1430,3 +1430,29 @@ contact+3, fires with the pusher, pulls one slot later).
     one carrier plan per cycle.  NOTES 06:54 lists what a pool model needs.
   If a pool body fits in 13 cells with <= 5 riders, this is a single-ring PL18 with no front, which no current
   argument excludes.
+- ~07:19 (12-10) Pusher-pool ring, worked on paper (follows 07:13).  Sim check of the core step (SIMULATION.md):
+  power is cached per tick from the start arrangement, and a candidate piston is re-checked before its update.
+  When A pushes X first, X's glue (also the contact directly in front of B) drags the retracted B (state 0 is
+  movable), B is skipped that tick, receives no power while moving, and fires at the next slot start.  Either order
+  gives X two moves.  So the pool step is legal in the simulator.
+  A cheap body template (X frame at the start of X's rest slot c; pool 1 fires at c+1 / c+2, pool 2 at c+4 / c+5):
+  - glue centre (0,0,0), four contacts (0,+-1,0), (0,0,+-1), RB (-1,0,0) powering all four pushers when they sit at
+    x = -1 (only at the starts of their two fire slots); pool 1 in lanes +-y, pool 2 in lanes +-z;
+  - the contacts themselves carry the pool partner at x = -1 (adhesion to the block behind them);
+  - pushers sit at x = -2 while X moves in the other pool's run, so X needs glue beside the lanes at x = -2: two
+    corner columns (0,1,-1), (-1,1,-1), (-2,1,-1) and (0,-1,1), (-1,-1,1), (-2,-1,1), each beside one pool-1 and one
+    pool-2 lane;
+  - 12 cells.  Own riders 3 / 2 / 3 / 2 (c+1, c+2, c+4, c+5).
+  - In X's rest slots the pushers must gain on X: at c both pool-1 pushers from -2 and pool 2's first pusher from -3;
+    at c+3 the reverse.  One foreign glue cell at (-2, 1, 1) serves the +y lane at c and the +z lane at c+3, and
+    (-3, 1, 1) serves the first pushers; the same at (-2..-3, -1, -1).  Tracing every slot: the provider must be of
+    class c+1 (a class c+2 cell drags the firing pushers at c+1), and it may have no cell at x = -1 in that column
+    (at c+2 it would drag the second pusher as it fires); cells at -4 are harmless.
+  - Riders with foreign carries: X serves two class c-1 bodies in their rest slots (X's c+2, c+5), 3 carries each
+    split over two providers, so X's worst slot is 2 + 4 = 6 (12 + 6 = 18), average 2 + 3.
+  - Obstruction: the foreign cells are not free.  A provider's corner column reaches up to its contacts at x = 0,
+    so used as X's foreign corner it must sit at r = -2 (cells at -2, -3, -4).  Around any serve cycle (classes
+    c -> c+1 -> c+2 -> c) the slot-0 x offsets then sum to (-2) + (-2) + (-1) = -5, not 0, so no finite
+    arrangement closes.  Separate foreign cells cost 4 per body: 16 cells + 5-6 riders, worse than 19.
+  So this template does not beat PL19.  A pool body would need provider cells that sit two or three blocks below
+  the provider's core with no glue above them in that column (about -7 summed over the three classes).
