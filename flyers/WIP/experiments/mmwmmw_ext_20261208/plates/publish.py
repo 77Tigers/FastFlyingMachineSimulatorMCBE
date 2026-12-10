@@ -231,6 +231,7 @@ observer, X2Qb T4 RB, and their images.  Only three words, all towers of one par
 mixed_screw_pl15.  (On the 6-ring, n4_30 / n4_31, X0Pb needed T5.)
 Ports: the 24 power bodies are prescribed inputs (caps 18); the twelve ring bodies are natural outputs.
 Loads: ring bodies 12 + <= 6 riders = 18; fails at 17 (push limit exceeded at tick 2).
+Every power body is open to the front: 3-6 glue steps to x >= 9 with its rot90 images (tfront/open12.py).
 Open: a front engine of T0 / T2 / T4 bodies carrying these power cells.  mixed_screw_pl15 has exactly these words,
 but its rot180 centre and the ring's differ by half a block in z, so no common symmetric placement exists.
 '''),
