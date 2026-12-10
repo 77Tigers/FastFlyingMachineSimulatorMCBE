@@ -1153,4 +1153,27 @@ contact+3, fires with the pusher, pulls one slot later).
   moot.  **mixed_screw_pl15 cannot power the whole n4_27 ring; PL18 this way needs an engine whose rear hosts are
   laid out for the ring.**
   (02:21-04:10 paused at the user's request.)
+- ~05:09 (12-10) **Spec for a tower front laid out for the ring** (tfront/towerpow.py, tools/slot_closure.py).
+  - Every n4_27 sticky can be powered by a 2-cell tower body: an RB directly in front of the sticky's base (+x) and
+    one glue cell beyond it, checker-clean, either material.  The words are forced or nearly forced:
+
+    | sticky (image) | fire slot | RB host word | RB column (y, z) |
+    |---|---|---|---|
+    | X0Pb (X3Pb) | 1 | T5 only | (1, 1) / (4, 1) |
+    | X1Pb (X4Pb) | 2 | T4 only | (3, 2) / (2, 0) |
+    | X2Qb (X5Qb) | 0 | T0 only | (4, 2) / (1, 0) |
+    | X0Qb (X3Qb) | 4 | T2 (or T3 observer) | (0, 2) / (5, 0) |
+    | X1Qb (X4Qb) | 5 | T1 (or T2 observer) | (2, 3) / (3, -1) |
+    | X2Pb (X5Pb) | 3 | T3 (or T4 observer) | (5, 3) / (0, -1) |
+
+    So with RBs only, twelve tower bodies (each of T0..T5 twice, as rot180 images with **no** time shift, like the
+    ring) each power exactly one sticky.  The 12 columns lie inside the ring's 6 x 5 face, at x 4..7.  Wherever two
+    of them are adjacent (T4-T0, T0-T5, T5-T0, T0-T4) they must alternate slime / honey, and they can.
+  - Slot level: the six towers close alone with rider floor 4, nearly all rigid (`slot_closure.py T0..T5 --assign`).
+    {T0, T2, T4, T5} alone do not close (T0@4, T4@2, T5@2, T5@4).  With the ring words they do (floor 5), but only by
+    pulling the ring with tower pistons, which is engine tow.
+  - So a PL18 closure needs a 2-fold symmetric (no time shift) 12-body tower engine of all six words.  Each body
+    needs its foot (RB + leg) in its column, and <= 14 cells at 4 riders.  The twin mixed_screw has all six rear
+    words, but its symmetry has time shift 3, which the ring lacks (X0Pb fires at 1, its rot180 image X3Pb also at
+    1).  So the twin cannot share the ring's axis.  This engine does not exist yet; it is the next design target.
 
