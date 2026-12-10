@@ -1,19 +1,22 @@
 # Handoff: mmwmmw back loop at 3.333 bps (branch mmwmmw-pl, 2026-12-09)
 
 ## Prompt for the next session
-> Continue the mmwmmw push-limit work on branch `mmwmmw-pl` (do not push).  The record is PL19:
-> `flyers/bank/pl19/push_pull_mmwmmw_tight6.flyer` / `_tight12.flyer`.  Read
-> `flyers/WIP/experiments/mmwmmw_ext_20261208/ptp/FLOOR.md` first.  It explains why push-then-pull rings of mmwmmw
-> bodies stop at 13 cells + 6 riders.  Then read the last entries of `flyers/WIP/experiments/mmwmmw_ext_20261208/NOTES.md`.
-> **The user ruled (12-09 20:25): YES, front bodies of other words may carry ring pistons, and this is the direction
-> they WANT.**  Best lead: extension `n4_27` (`flyers/extension_bank/n4/n4_27`).  It is the PL19 ring with only its six
-> front redstone blocks removed: 12 cells, load 18, and the only missing thing is 12 power pulses at the ring's
-> stickies, given by twelve 2-cell front bodies (an RB + 1 glue each, wmwmmm-class words) that are still prescribed.
-> The front is empty space.  Task: a front engine of the four words {wmwmmm, mmmwmw, mwmwmm, wmmmwm} (they power all 12
-> stickies and close alone at slot level, rider floor 5: `python tools/slot_closure.py A=wmwmmm B=mmmwmw C=mwmwmm
-> D=wmmmwm --assign`).  It must be a dense interlocked cluster like the PL19 ring (each hopper touches 2-4 bodies),
-> not one body at a time (hring/drive.py fails that way).  Read NOTES.md 21:41 and 21:55 first.  Rear helpers
-> (`n4_26`, load 15) are blocked by the lack of room behind the ring (cap 22 still fails).
+> Continue the mmwmmw push-limit work on branch `mmwmmw-pl` (do not push).  The strict record is PL19:
+> `flyers/bank/pl19/push_pull_mmwmmw_tight6.flyer` / `_tight12.flyer` (a closed ring of mmwmmw bodies).  Read
+> `flyers/WIP/experiments/mmwmmw_ext_20261208/ptp/FLOOR.md` (why the ring alone stops at 19), then the entries of
+> `flyers/WIP/experiments/mmwmmw_ext_20261208/NOTES.md` from 12-10 00:29 on.
+> **User ruling (12-09 20:25): front bodies of other words may carry ring pistons; this is the direction they WANT.**
+> Best extension: `n4_29` (`flyers/extension_bank/n4/n4_29`): ring bodies 7-8 cells, load 10, 80/80 both orders,
+> with 25 prescribed helper bodies (wmwmmm-class words, 41 pieces) that carry and power everything else.  The open
+> problem is driving the helpers (a closed flyer below 19).  What is known about that:
+> - only tower words (mmmmww class) carry a piston alone; every 3.333 engine we have is tower class with one window
+>   parity, so one tower engine powers half the ring's stickies (NOTES 00:42);
+> - `python tools/contact_plans.py WORDS... [--forbid A-B]` gives the rider floor of a word set with exact
+>   single-cell carriers and the contact graph the plan needs.  The 4-word front {wmwmmm, mmmwmw, mwmwmm, wmmmwm}
+>   needs K4 (floor 5) and the six-phase wmwmmm screw the octahedron (floor 4); neither has a 2-fold symmetric
+>   layout with one body per (y, z) column, so such engines need bodies sharing columns at different x (NOTES 01:35);
+> - suggested next step: local closure of the n4_29 helpers (per helper, plans whose carriers are only its spatial
+>   neighbours), then place helpers where such plans exist.
 > Rules: every search <= 5 s and sequential, no subagents, hand design first, run `date` before writing times.
 
 ## State
@@ -64,3 +67,10 @@ was >= 20 (`../mmwmmw_ext_20261208/closedH/`), so helpers need a cheaper design 
   engine has to share carriers with the ring (the ring now has 8 spare load), in a dense cluster.
 - Sim tip: an exported input body must be one connected piece (hring/run_fs1.py splits them); `tools/spacetime_trace.py`
   shows the first slot where the sim differs from the model.
+
+## Status 12-10 01:37
+- wmwmmm-class engines (screw6w/, feng/): no connected design below 19.  The grid router reaches carriers-only 15 but
+  never connects; the PL19 tight layouts leave no carrier for the sticky fired at 4-k one slot before it fires.
+- Contact graphs (tools/contact_plans.py): six-phase screw octahedron (floor 4), prism without offset 1 (floor 5,
+  mirror layout possible, rot180 not); 4-word front K4 (floor 5), K4 - AB (floor 7, rot180 possible).  Sheets (each
+  body one x level) are impossible (screw6w/sheet1d.py).

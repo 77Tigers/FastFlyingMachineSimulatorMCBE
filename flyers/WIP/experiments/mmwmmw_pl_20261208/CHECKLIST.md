@@ -103,10 +103,12 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] FRONT POWER: drop only the front RB -> ring 12 cells, load 18, 12 power pulses from 2-cell front bodies: n4_27, 80/80 both orders (21:51)
 - [x] front engine at slot level: {wmwmmm, mmmwmw, mwmwmm, wmmmwm} close alone, rider floor 5 (NOTES 21:55)
 - [x] build a ring body with helper carriers as an extension (n4_26 load 15, n4_27 load 18)
-- [ ] front engine: 4 wmwmmm-class bodies in a dense cluster in front of the ring, passing the 12 RBs of n4_27 (closed PL18 flyer)
+- [x] front engine: 4 wmwmmm-class bodies in a dense cluster in front of the ring, passing the 12 RBs of n4_27 (closed PL18 flyer): assessed, not built - every optimal plan needs contact graph K4, which has no 2-fold symmetric planar layout; without A-B the floor is 7 and the hubs C, D supply ~10 carrier cells each (NOTES 01:35)
 - [x] HANDOFF prompt: front-engine direction (21:55)
 - [x] mmmmww tower front for n4_27: assessed on paper, needs 6 screws whose rear hosts can't all reach the 6x5 front face -> >= 19; not built (NOTES 00:12)
-- [ ] wmwmmm-class front engine {wmwmmm, mmmwmw, mwmwmm, wmmmwm} (main research project): dense cluster, hand + router
+- [x] wmwmmm-class front engine (main research project): six-phase screw (screw6w/) and 4-word front analysed - grid router >= 19 connected, tight layouts block the f-1 sticky carrier, octahedron / K4 contact graphs have no symmetric planar layout, single sheets impossible; tools/contact_plans.py (NOTES 01:01-01:35)
+- [x] HANDOFF prompt: point to n4_29 and the contact-graph results (01:37)
+- [ ] local closure of n4_29 helpers: per helper, plans with carriers restricted to its spatial neighbours (contact_plans), to see which placements can ever be driven
 - [x] front bodies take more ring duties to go below 18: n4_28, ring cut to x <= 1 (9-10 cells), load 14, 80/80 both orders (00:29)
 - [x] n4_28 + n4_26 rear duties: n4_29, ring 7-8 cells, load 10, 80/80 both orders (00:35)
 - [x] rear RB (pusher power) on helpers too: not possible for the pusher each ring RB powers in its own body (helper RBs there touch ring glue); 10 stays (NOTES 00:44)
