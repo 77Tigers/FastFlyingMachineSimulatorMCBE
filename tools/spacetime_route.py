@@ -201,7 +201,7 @@ def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_
                 continue
         for b, ps in sol.items():
             for p in ps: d.bodies[b].cells[p] = ('G',)
-        e = d.check()
+        e = [er for er in d.check() if er[0] == 'no_carrier' or er[0] not in ignore]  # other ignored kinds may stay
         if verbose: print('round', it, s.StatusName(st), 'added', sum(map(len, sol.values())),
                           'bound', s.BestObjectiveBound() if not first else '-', 'errors', len(e), f'{time.time() - T0:.1f}s')
         if not e:

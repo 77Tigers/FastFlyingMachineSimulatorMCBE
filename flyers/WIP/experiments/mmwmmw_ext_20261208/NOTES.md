@@ -967,3 +967,27 @@ contact+3, fires with the pusher, pulls one slot later).
   - drive.py on the 2-cell front bodies (cap 18, --plen 4 --width 6): F_X0Qb drives itself (15 cells); the other 11
     then fail within 5 s.  One body at a time is not the way: the engine needs a dense interlocked cluster, the way
     the PL19 ring is one (each hopper touches 2-4 different bodies over its life).
+- ~01:05 (12-10) Front engine, first geometry attempts (feng/).
+  - Tower front (paper, checklist item): the rear hosts of a 3.333 screw all share one word, and each word powers one
+    2-fold sticky pair, so a twin (2 screws) covers 4 of the 12 stickies; all 12 need three twins at phase shifts
+    0, 1, 2, i.e. six screws.  One screw is 12 x 17 in cross-section, the twin 23 x 21 (fastflyer bounding boxes), and
+    the ring's front face is 6 x 5, so the rear hosts can't all be within a 1-2 cell finger of it.  Mid-engine bodies
+    need fingers of >= 4 cells through the rear layer: >= 19.  Not built.  The importer (tools/flyer_to_spacetime.py)
+    also fails on the random mixed screw (a piston with no fire in the first cycle).
+  - Segment plan (feng/fplan.py, covers from tools/carry_table.py): with each piston carried in 2-3 segments (one
+    contact each), the best choice of push/pull per move and cover per piston gives **max riders 6** (32 segments);
+    the free slot-level floor of 5 needs more contacts.  So a front body of <= 12 cells would make 18.
+  - Router runs (tools/spacetime_route.py; feng1/feng2/feng3.py skeletons, froute2.py two-step candidates/route):
+    - dense lane grids: carriers blocked (every side cell of a lane is another lane);
+    - lanes 2 apart (quad2): carriers alone route at 21 cells, max load 17, but connecting the bodies does not finish
+      in 5 s (flow model UNKNOWN; lazy cuts keep adding cells);
+    - checkerboard (all four bodies beside every lane): side cells touch up to four lanes, frozen pistons get dragged;
+    - region map (feng3.py: A top, B bottom, C left, D right, C|D line from A to B with the four triple lanes at its
+      ends): carriers route (31 cells) but C and D take 9 riders at one slot, because lanes on the line sit side by
+      side and every contact also carries its neighbour lane's piston.  Connected routes are first-feasible fills
+      (~900 cells) that do not shrink within 5 s; greedy BFS joining (fconnect.py) leaves C and D in 9-12 pieces.
+  - tools/spacetime_route.py: residual errors of kinds listed in `ignore` (other than no_carrier) are now allowed
+    to remain (power is placed later); default behaviour unchanged.
+  Lesson: the router can place carriers, but the bodies need a geometric template, as the PL19 ring had.  Next idea:
+  each body as a perforated sheet at its own x, with every lane piercing all four sheets; a piston is carried by
+  the sheet it is passing through, so the carry segments become relative x offsets between sheets.
