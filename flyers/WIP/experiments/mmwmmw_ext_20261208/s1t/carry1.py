@@ -13,9 +13,9 @@ if '--pkl' in sys.argv: V = pathlib.Path(SRC).stem
 d = pickle.load(open(SRC, 'rb'))
 base = d.check(); bk = {repr(e) for e in base}
 duties = [(e[2], e[1], e[3]) for e in base if e[0] == 'no_carrier']
-if '--pkl' in sys.argv: duties = [x for x in duties if x[0][1] in '012']
+if '--pkl' in sys.argv and '--all' not in sys.argv: duties = [x for x in duties if x[0][1] in '012' and len(x[0]) == 4]
 W = [''.join(w) for w in itertools.product('mw', repeat=6) if w.count('m') == 4]
-if '--words' in sys.argv: W = [PRESETS[k] for k in sys.argv[sys.argv.index('--words') + 1].split(',')]
+if '--words' in sys.argv: W = [PRESETS.get(k, k) for k in sys.argv[sys.argv.index('--words') + 1].split(',')]
 res = {}
 for s, t, pos in duties:
     p = [q for q in d.pistons if q.name == s][0]

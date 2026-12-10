@@ -145,4 +145,8 @@ more word (mwmwmm, rider floor 5), so its engine needs 10 bodies instead of n4_3
 `n4_32` (2026-12-10) keeps the PL19 ring's redstone: each ring body sheds one front pad that rides in both of its
 6-rider slots and gets one relink cell instead (13 cells, both RBs, all pistons).  The 12 sticky carries left open
 are single slots at u2 / u3, taken by 1-2 cell front bodies of two words (mwmmmw, mmwmwm; 6 cells in all, no front
-power).  Ring loads 18, 80/80 both orders, fails at 17.  The two words still need two more to close (K4, floor 5).
+power).  Ring loads 18, 80/80 both orders, fails at 17.  The two words still need two more to close (K4, floor 5),
+and X0Pb / X3Pb's carrier is enclosed by the ring, so n4_32 cannot be closed as built.
+`n4_33` (2026-12-10) does the same on the rot90 12-ring: 13 cells + 5 riders per body, 24 single-slot sticky carries
+by 16 one-cell front bodies of two even tower words only (wwmmmm, mmwwmm), rot90 symmetric, every carrier open to
+the front by straight paths.  Ring loads 18, 80/80 both orders, fails at 17: the interface for an even-tower engine.

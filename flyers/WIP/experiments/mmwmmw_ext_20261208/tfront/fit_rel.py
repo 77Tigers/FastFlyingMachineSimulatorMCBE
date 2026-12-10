@@ -2,13 +2,15 @@
 its 12 shed duties are carried) behind the engine, as in fit.py.  For each open duty (no_carrier: sticky s at slot t),
 try a glue cell beside the piston at that slot start on an engine body (any comp), joined to that body's glue by at
 most N finger cells; keep checker-clean choices that stay off the engine's pistons (snapshots).
-usage: [SWAP=1] python fit_rel.py PHI DX [--fingers N] [--scan]   (--scan: closest clean dx per phase, dx 4..16)"""
+usage: [SWAP=1] [RING=PKL] [AX=dy,dz] [ONLY=s1,s2] python fit_rel.py PHI DX [--fingers N] [--scan]   (--scan: closest clean dx per phase, dx 4..16)"""
 import sys, collections, pickle, time
 sys.path.insert(0, '../../../../../tools'); sys.path.insert(0, '../../../../..')
 import fit
 from fit import engine_data, engine_pistons, finger_paths, NB, add, sub
 from fastflyer import Kind
-RING = '../s1t/relbase_a.pkl'
+import os
+RING = os.environ.get('RING', '../s1t/relbase_a.pkl')
+AX = tuple(int(v) for v in os.environ.get('AX', '3,13').split(','))
 
 
 def build(phi, T, comps, extra, disp):
@@ -28,7 +30,7 @@ def build(phi, T, comps, extra, disp):
 
 def main(phi, dx, fingers, verbose=True, data=None):
     bl, comps, extra, snap, disp = data or engine_data()
-    T = (dx, 3, 13)
+    T = (dx,) + AX
     d = build(phi, T, comps, extra, disp)
     base = d.check()
     hard = [e for e in base if e[0] != 'no_carrier']
@@ -36,6 +38,7 @@ def main(phi, dx, fingers, verbose=True, data=None):
         if verbose: print('phi', phi, 'dx', dx, 'hard', collections.Counter(e[0] for e in hard))
         return None
     duties = [(e[2], e[1], e[3]) for e in base if e[0] == 'no_carrier']
+    if os.environ.get('ONLY'): duties = [x for x in duties if x[0] in os.environ['ONLY'].split(',')]
     ep = engine_pistons(snap, phi, T)
     pist = {p.name: p for p in d.pistons}
     sol = {}

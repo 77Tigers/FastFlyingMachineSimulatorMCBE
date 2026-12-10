@@ -1320,3 +1320,18 @@ contact+3, fires with the pusher, pulls one slot later).
   face the ring's centre (the 2-fold axis, y 2.5, z 1), and their u2-u3 carriers sit at (1..2, 2..3, 1), inside the
   ring.  Every shed cell in shed1.py's list carries a P and a Q piston together (both stickies of one body, or both
   pushers), so every shed leaves a Pb duty in that pocket.  Only the Qb carriers are open to the front.
+- ~06:49 (12-10) **Extension n4_33: the 12-ring version of n4_32, with even-tower carriers that are open to the
+  front** (s1t/relink_env.py, relbase12.py, sym12.py; banked, 80/80 both orders at 18, fails at 17).
+  - Every 12-ring body has front relinks (relink_env.py on ptp/pl19_t12.pkl); relbase12.py uses one pattern per
+    class (class 0 its own sticky carrier, classes 1 / 2 the S1 sticky pad), rot90 symmetric: 13 cells, worst 5
+    riders, 24 open single-slot sticky carries.
+  - sym12.py places a 1-cell body with its three rot90 images ((x,y,z) -> (x,z-5,6-y), slime <-> honey) per orbit:
+    mmwwmm at (1,0,3) and (1,2,4) (Qb), wwmmmm at (2,2,1) and (2,4,2) (Pb), 16 cells, only even tower words.  (A
+    non-symmetric greedy pass, greedy12.py, found W words or mmmmww as well.)
+  - Unlike the 6-ring, the 12-ring's Pb carriers are not enclosed: from every carrier cell a straight glue path
+    reaches x = 9 (encl_env.py, BFS 8-9 steps).
+  - Closing it needs an even-tower engine whose T0 / T2 bodies reach these 16 cells.  mixed_screw_pl15 does not as
+    placed (tfront/gap_rel.py: nearest right-word engine glue 3-8 cells away at the closest clean offset; ring and
+    engine centres differ by a half block in z, so no common rot180 axis).  Even towers do not close at slot level
+    (contact_plans: no plan for T0 T2 (+T4, +T1/T3/T5, +mwmwmm), with or without the ring's spare): only a self-timed
+    engine like mixed_screw can be the front.
