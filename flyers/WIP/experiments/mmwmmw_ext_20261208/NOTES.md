@@ -1505,3 +1505,10 @@ contact+3, fires with the pusher, pulls one slot later).
     (--cap M0=2@1.4,M1=2@2.5,M2=2@0.3, n4_27 / n4_35 ring light slots) there is no plan.  So the tower front needs
     its own carriers (front M bodies would be a second ring) or pools.  slot_closure: T0 T2 T4 + M0 or + M0 M1
     still has open moves; with M0 M1 M2 it closes (floor 4).
+- ~10:24 (12-10) **One-parity tower power for the 6-ring is impossible either way** (tfront/pow2_env.py per sticky
+  pair, < 1 s each).  Odd towers T1 T3 T5: X0Pb T5 RB, X0Qb T1 observer, X1Pb T5 observer, X1Qb T3 RB, X2Pb T1 RB,
+  but X2Qb has no option.  Even towers (12-10 05:50): everything but X0Pb.  Any single tower engine has one parity
+  at a time, so it powers at most 5 of the 6 sticky classes of n4_27's ring.  With 10:24's centre fact: a
+  mixed_screw-type front (one parity, rot180 centre half / integer) can share a symmetry axis only with 2-fold
+  rings like the 6-ring, which it cannot fully power, while the 12-ring it can power (n4_35) has a rot90 centre it
+  cannot share.  So a symmetric ring + one-parity tower front needs a different ring or engine geometry.
