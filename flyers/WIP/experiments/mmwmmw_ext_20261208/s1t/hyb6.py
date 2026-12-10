@@ -14,6 +14,7 @@ imgv = lambda v: (v[0], -v[1], -v[2])
 import os
 SHEDS = {'X0': ((2, 0, 1), (1, 0, 0)), 'X1': ((1, 1, 2), (1, 2, 2)), 'X2': ((1, 3, 3), (1, 4, 3))}   # relbase.py a
 if os.environ.get('CH') == 'b': SHEDS.update({'X1': ((2, 2, 2), (3, 1, 2)), 'X2': ((2, 4, 3), (3, 3, 3))})   # relbase.py b
+if os.environ.get('CH') == 'b1': SHEDS.update({'X1': ((2, 2, 2), (3, 1, 2))})   # X1 from b, X2 from a
 DROP = os.environ.get('DROP', 'X0,X1').split(',')
 for n in ('X0', 'X1', 'X2'):
     m = 'X' + str(int(n[1]) + 3)

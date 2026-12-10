@@ -1522,3 +1522,10 @@ contact+3, fires with the pusher, pulls one slot later).
   x >= 8).  Other splits: DROP=X0,X1 clashes (X1Pb's only odd carrier, mwwmmm H moving into (3,3,1) at slot 0, hits
   every X1Pb power observer); relbase.py b's X2 shed leaves X2Qb with no carrier.  So on the 6-ring the X0Pb pocket
   blocks every one-parity front found so far.
+- ~10:29 (12-10) n4_36 variant CH=b1 (X1 sheds relbase b's (2,2,2) -> (3,1,2), X2 sheds a's pad; DROP=X0): also
+  solved with odd towers only and no X0Pb carry duty (4 front body pairs: X1Qb@1 mmmwwm S (1,1,3), X1Pb@4 mwwmmm S
+  (2,3,1), X0Pb wmmmmw RB, X0Qb mwwmmm observer; 1.1 s).  But now X1Pb's carrier (2,3,1) is enclosed (open6.py:
+  reach 1).  Its 2-fold image is X4Pb's carrier at (2,2,1), the cell next to it across the ring's symmetry axis
+  (y = 2.5, z = 1), and every other neighbour adds a checker error.  So the pocket on the 6-ring's axis at
+  (2, 2..3, 1) holds a carrier in every split tried (n4_32, n4_36, b1), and it is closed to the front.  Not verified
+  in sim (same interface as n4_36 apart from which sticky the pocket serves).
