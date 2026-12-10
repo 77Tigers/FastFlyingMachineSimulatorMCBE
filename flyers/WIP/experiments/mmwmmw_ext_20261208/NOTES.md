@@ -1347,3 +1347,13 @@ contact+3, fires with the pusher, pulls one slot later).
   tower words only, 2-cell bodies): X0Pb T4 observer (or T5 RB), X0Qb T2 RB, X1Pb T0 RB, X1Qb T2 observer, X2Pb T0
   observer, X2Qb T4 RB (rot90 images the same).  On the 6-ring X0Pb needed T5.  So both 12-ring interfaces (front
   power as n4_27, front carriers as n4_33) use even towers only.  The power version was not built.
+- ~06:54 (12-10) What a pusher-pool slot model would need (from the 06:52 trace, for the next session):
+  - pool members ride their own victim V (V's glue carries them), so when another member pushes V first in a tick,
+    the rest are moved with V and skipped that tick (moving pistons do not act);
+  - the race rule's case "the carrier at f-1 does not rest at f" is harmless when that carrier is the victim and its
+    move at f is this push (121 rides E at 3 and pushes E at 4);
+  - power may be on over a window, as long as in every slot where V should rest no member is powered and free, and in
+    every slot where V should move at least one is (the schedule then changes from cycle to cycle, as in mixed_screw).
+  The current slot_closure / contact_plans models (fixed fire slot, unique-offset power, race rule) are the
+  deterministic special case.  Even towers close only in the pool model, so any even-tower front for n4_33 has to be
+  designed in it.
