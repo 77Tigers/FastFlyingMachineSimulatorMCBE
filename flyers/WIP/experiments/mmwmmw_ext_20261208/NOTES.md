@@ -1394,3 +1394,21 @@ contact+3, fires with the pusher, pulls one slot later).
   heavy slot reaches 6 riders.  So no mmwmmw body at the ring's load can carry these duties.  The same holds for a
   second copy of the ring in front.  Single-slot carriers at a run start need a body that rests in the next slot
   (a T or W word) or one light enough to take the extra rider.
+- ~07:11 (12-10) Where n4_34's 16 carrier cells sit (y-z map of s12odd.pkl, ring cells #):
+  ```
+   10  .  .  .  . 1s  #  #  #  #  .  .  .
+    9  .  . 1h  #  #  #  #  #  # 1s  .  .
+    8  .  #  #  #  #  . 3s  .  #  #  .  .
+    7  .  #  #  . 3s  .  . 3h  #  # 1h  .
+    6  .  #  # 3h  .  .  .  .  .  #  #  .
+    5  .  #  #  .  .  .  .  . 3h  #  #  .
+    4  . 1h  #  # 3h  .  . 3s  .  #  #  .
+    3  .  .  #  #  . 3s  .  #  #  #  #  .
+    2  .  . 1s  #  #  #  #  #  # 1h  .  .
+    1  .  .  .  #  #  #  # 1s  .  .  .  .
+      -5 -4 -3 -2 -1  0  1  2  3  4  5  6   (y; rows z; 3 = mmmwwm at x 1, 1 = mwwmmm at x 2; s / h material)
+  ```
+  The eight T3 cells are inside the ring's hollow (about 6 x 6), and the eight T1 cells sit outside its four corners.
+  Each word and material has 4 cells in a rot180 quadruple.  Joined into one body, with straight stalks to x = 5 and
+  a frame there, that is about 25 cells, so the front must be many small bodies: at least an inner group in the
+  hollow and four corner groups outside.
