@@ -1650,3 +1650,12 @@ contact+3, fires with the pusher, pulls one slot later).
   (bound 18), then T2's X1Qb power is unreachable.  So in one quarter the T2 and T4 bodies do not both fit their
   budgets (<= 15-16) with greedy order; only an exact joint search (all three bodies' trees at once) could still say
   yes, and the crowding suggests no.  Stopping this line at the deadline; handoff updated.
+- ~11:15 (12-10) Hybrid carrier words on the load-17 ring (s1t/s12norb_e.pkl: carriers as s12norb.pkl except quarter
+  F3, taken from s12norb_t4.pkl): slot level (tools/slot_closure.py --cap) closes only with caps 3/3/3; Steiner bounds
+  T2 18 (over budget), T0 10, T4 5.  Four more mixed assignments built (s1t/s12norb_{aba,abb,baa,bab}.pkl, each with
+  only the 24 power errors), not evaluated: no Steiner bounds or sims.  Work stopped here.
+- Wrap-up written 2026-12-12 21:46 (the 11:59 wrap-up was not done on 12-10).  Final state: strict record PL19
+  (bank/pl19/push_pull_mmwmmw_tight6.flyer, _tight12.flyer, 80/80 at 19, fail at 18).  Best interfaces with
+  other-word fronts: extension_bank/n4/n4_37, n4_38, n4_39, ring load 17, 80/80 both orders, fail at 16; their fronts
+  are prescribed T0/T2/T4 tower bodies, not driven.  No closed PL18.  Open: exact joint T0/T2/T4 tree search per
+  quarter for the alternative carrier words (11:12), the four unevaluated mixed assignments, the six-body front.

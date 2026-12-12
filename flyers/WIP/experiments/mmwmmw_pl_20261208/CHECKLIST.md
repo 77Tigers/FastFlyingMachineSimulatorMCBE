@@ -149,4 +149,4 @@ size irrelevant; symmetric if possible. Start record: bank/pl22/pull_twice_mmwmm
 - [x] extension n4_39: n4_37 with light power bodies (4-7 cells) + 16 carriers, 80/80 both orders at 17, fails 16 (NOTES 11:00)
 - [x] T0 front body: budget 16 at load 18, Steiner bound 18 -> no PL18 with n4_37's carrier words + per-quarter even-tower front (NOTES 11:05-11:07)
 - [x] other carrier words on the same cells (T4 Qb, T0 X0Pb, T2 X1Pb): bounds 10/12/14 fit alone, sequential builds clash (NOTES 11:12)
-- [ ] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report
+- [x] Dec 10 11:59 final: NOTES, RESEARCH_LOG, CHECKLIST, commit, final report (done late, 12-12 21:46)
