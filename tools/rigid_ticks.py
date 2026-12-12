@@ -15,7 +15,8 @@ moving: the odd-tick release.  H must not start a move while the piston is not r
 A push is the extension at t of a pusher whose victim V starts its move at t (V at offset c = d_V - d_H); a pull
 is the retraction at t of a sticky whose victim starts its move at t.  Every extension (pusher) or retraction
 (sticky) of a piston must be such a move, all at one offset c.  Race rule (as tools/slot_closure.py): no push at t
-on a victim that started a move at t-2.  The chosen pistons cover every move exactly once; CP-SAT minimises the
+on a victim that started a move at t-2.  Lanes (off with --nolanes): each piston and its victim's contact cell share an
+X lane; the contact may never hit, shove or drag the piston (see lane_ok).  The chosen pistons cover every move exactly once; CP-SAT minimises the
 most pistons on one body.  Slot level geometry only: no cells, no glue, no contacts.
 
 With --pairs a piston may have two sources (power = OR): e.g. one turns a sticky on, the other holds it and
@@ -73,6 +74,32 @@ def simulate(H, srcs):
     return [(t, k) for t, k in ev if t >= T * W], ok
 
 pairs = '--pairs' in sys.argv
+lanes = '--nolanes' not in sys.argv
+
+def lane_ok(H, V, kind, fires, ev):
+    """The piston and its victim's contact cell share one X lane.  rel(t) = contact - piston (settled positions).
+    push: contact = V's cell in front of the pusher, rel = 1 at the fire; always rel >= 1; while rel == 1 neither
+    H may move (it would shove V) nor V be moved by another piston (its glue drags the idle pusher).
+    pull: contact = V's cell two behind the sticky at the retraction, rel = -2 then -1; always rel <= -1; V must
+    not move while rel == -1 (it would hit or drag the sticky); the arm cell (rel -1) must be free from the
+    extension to the retraction."""
+    t0 = fires[0]
+    base = (1 if kind == 'push' else -2) - (D(V, t0) - D(H, t0))
+    rel = lambda t: base + D(V, t) - D(H, t)
+    fset = {t % T for t in fires}
+    exts = [t % T for t, e in ev if e == 'ext']
+    for t in range(T, 2 * T):
+        r = rel(t)
+        if kind == 'push':
+            if r < 1 or (r == 1 and st(H, t)) or (r == 1 and st(V, t) and t % T not in fset): return False
+        else:
+            if r > -1 or (r == -1 and st(V, t)): return False
+    if kind == 'pull':
+        for e in exts:
+            ret = next(t for t in range(e + 2, e + 2 * T) if (t % T) in fset)
+            for t in range(e, ret):
+                if rel(t) > -2 or (st(V, t) and rel(t) > -3): return False
+    return True
 pist = []  # (H, V, kind, power, o, covered moves)
 for H in names:
     single = [(X, src, o) for X in names if X != H for o in sorted({D(X, t) - D(H, t) for t in range(T, 2 * T)})
@@ -91,6 +118,7 @@ for H in names:
                 if any(not st(V, t) or moving(V, t) for t in fires): continue
                 if kind == 'push' and any(st(V, t - 2) for t in fires): continue
                 if len({D(V, t) - D(H, t) for t in fires}) != 1: continue
+                if lanes and not lane_ok(H, V, kind, fires, ev): continue
                 pist.append((H, V, kind, label, len(srcs), tuple(sorted({(V, t % T) for t in fires}))))
 moves = [(V, t) for V in names for t in range(T) if start[V][t]]
 bad = [k for k in moves if not any(k in p[5] for p in pist)]

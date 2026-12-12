@@ -106,3 +106,27 @@ arrival, observer pulse, or the host itself settling), so pushes and extensions 
 Why the race rings (N4 four_push_ring, nk_lat_n4) cannot simply be slowed: a race-ring body's cycle is its lag to
 the next body + 8 (the next body's 3rd and 4th moves carry the spent pushers back), so a 13-tick cycle needs every
 lag 5 or 7, and 3 lags per winding cannot sum to 13 (and 12 cannot sum to 52).
+
+## 22:58 Hoppers at tick level: `tools/hopper_ticks.py`; the literal reading has the same rider floor as 3.333
+
+`tools/rigid_ticks.py` now also checks lanes (a piston and its victim's contact share an X lane and may never hit,
+shove or drag each other).  With lanes, rigid-only rings fail at 12 ticks too (towers: middle moves), as design_sat
+found ("N4 rigid needs riders").  New `tools/hopper_ticks.py`: tick-level closure with hopping pistons (the
+simulator's state machine, holds and releases, one carrier per hopper move, lanes, drags) and the rider floor.
+Calibration at 12 ticks: mmwmmw classes `m.m...m.m...` x {0,2,4} floor **4** (the push-then-pull ideal); towers
+x 6 floor 6.
+
+Literal 13 rt results:
+- `m.m...m.m....` (gaps 2,4,2,5) at all 13 residues: floor **4**, single sources only (no releases needed);
+- same word at shifts {0,1,4,5,9} (two pairs one tick apart): floor 5 (first config found by `scan13.py 5 --words
+  2425` within 5 s; 3- and 4-body sets of any word: none close, with or without holds);
+- towers `m.m.m.m......` at all 13 residues: floor 6 (= 3.333 towers); at {0,2,..,10}: body 0's first two moves
+  have no option even with holds.
+
+Why the floor cannot drop below 4 in the literal reading: a piston is frozen 4 rt per fire and moves 4 x 2 rt, so
+in 13 rt it fires once (1 rt spare); 4 moves per body need 4 fires, 4 pistons per body, each riding 4 times per
+period: average riders per move = 4, exactly as at 3.333.  The spare rt shows up only as choice: a hopper has 5
+possible move schedules per fire instead of 1 (carrier choice, closure), so any PL gain has to come from cells.
+The 13-residue `m.m...m.m....` ring is the push-then-pull 12-ring (bank/pl19/push_pull_mmwmmw_tight12, lag 2 rt
+per link) with one more link; for neighbours up to ~5 links apart the relative motion is the 3.333 one with one
+extra tick of joint rest.  Next: build it from the tight12 link geometry.
