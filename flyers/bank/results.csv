@@ -113,3 +113,6 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 100,nk_terrace_n28,7,4674,4667,5984,280000
 106,nk_terrace_n29,7,4684,4677,13108,580000
 107,nk_terrace_n30,7,4695,4688,1723,75000
+15,mixed_screw_pl15,15,3348,3333,282,66664
+16,mixed_screw_pl16,14,3348,3334,264,60000
+17,mixed_screw_pl17,14,3348,3334,258,60000
