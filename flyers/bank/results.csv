@@ -122,3 +122,6 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 19,push_pull_mmwmmw_tight6,13,3346,3333,106,20000
 19,push_pull_mmwmmw_tight12,13,3346,3333,212,40000
 56,wmwmmm_screw6,11,3345,3334,266,20000
+15,mixed_screw_pl15,15,3348,3333,282,66664
+16,mixed_screw_pl16,14,3348,3334,264,60000
+17,mixed_screw_pl17,14,3348,3334,258,60000

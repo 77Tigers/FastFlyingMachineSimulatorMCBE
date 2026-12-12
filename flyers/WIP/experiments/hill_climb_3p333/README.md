@@ -31,6 +31,8 @@ All flyers below passed 80/80 canonical RNG x chunk-phase cases for 10,000 ticks
 | [round1/screw6_pl18.flyer](round1/screw6_pl18.flyer) | 18 | 108 | 5x10x11 | 3.333 bps | Compact 6-body pure hopper screw |
 | [round2/openplus3_pl19.flyer](round2/openplus3_pl19.flyer) | 19 | 55 | 6x6x6 | 3.333 bps | Compact 3-body self-pulled cluster |
 
+Banked 2026-12-12 with `scripts/bank_add.py` (80/80 speed standard, distance >= 3333): `flyers/bank/pl15/mixed_screw_pl15.flyer`, `flyers/bank/pl16/mixed_screw_pl16.flyer`, `flyers/bank/pl17/mixed_screw_pl17.flyer`.
+
 ## Novel mechanism demos and fixtures
 
 - [round7/novel_demos/](round7/novel_demos/README.md): four spacious 3.333 bps proof-of-concept flyers that pass 10,000-tick `fastsim-bank-stats` with zero failures, demonstrating glazed-terracotta obstruction-conductor gating (`mmwmmw_glazed_conductor_demo.flyer`), 3 simultaneous leaf-pushed stickies (`all_sticky_3leafpush_demo.flyer`), 2-hopper + 2-sticky leaf-push timing (`two_hopper_two_sticky_demo.flyer`), and a 9-slot double-pull ring (`nine_slot_double_pull_pl150.flyer`).
