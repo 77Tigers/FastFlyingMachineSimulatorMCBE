@@ -1,0 +1,65 @@
+# 40/13 bps (3.333 bps plus 1 rt per cycle), branch bps-40-13
+
+Task (user, 2026-12-12): a 40/13 bps flyer = 4 blocks per 13 rt (1 sim tick = 1 rt, a slot = 2 rt).  Discuss the
+approach first; the user reviews the plan.  The user's reading is the **literal** one: a 13 rt period with events on
+odd ticks.  Same speed with even ticks only: 8 moves in 13 slots (26 rt).
+
+## 22:24 (12-12) Odd ticks exist: release latency is 1 rt
+
+Power arrives 2 rt after its source starts moving (the source is moving for one tick, then supplies power), but it
+goes away after 1 rt (a moving source powers nothing).  A piston already extended (state 2) whose power source starts
+moving at tick t retracts at t+1.  `oddtick.py` builds the test (held sticky P, its redstone block pushed away at tick
+0); `target/release/fastflyer-research trace oddtick.flyer 0 2` shows `Tick 1 · retract @ (0, 0, 0)`.  A sticky that
+extended in the same slot cannot use this (it is still in state 1 at t+1, so it retracts at t+2, as in all our
+designs): the piston must be held for >= 1 tick first, so it is frozen >= 5 rt (extend t, finish, held, retract,
+finish) instead of 4.  Every other causal step (redstone block arrives, observer pulses, piston retracts after its own
+extension) costs 2 rt, so a cycle has an odd period only through an odd number of such releases.
+
+## 22:24 Slot reading closes at slot level: 13-slot towers
+
+New tool `tools/rigid_slots.py WORD SHIFTS` (rigid pistons only, any period; a piston fires at every slot its power is
+on, so one piston may fire several times per period; see its docstring).  Calibration: `mmmmww` with all 6 rotations
+gives 4 pistons per body (the known 3.333 tower floor).
+
+| word (13 slots, 8 moves) | bodies | max pistons per body |
+|---|---|---|
+| `mmmmwwmmmmwww` | all 13 rotations | 4 (52 pistons, each fires twice: gaps 6 and 7 slots) |
+| `mmmwwmmmwwmmw` | all 13 rotations | 5 |
+| `mmwmmwmmwmmww` | all 13 rotations | 8 (rigid only; mmwmmw needs hoppers) |
+| any of them | shifts {0,2,..,12}, {0..6}, {0,3,6,9} | some move has no option |
+
+The 13-slot tower ring is the 3.333 tower ring in which every body takes one extra rest per period, body r at slot
+r+12: the delay runs round the ring.  It closes, but with the same 4 pistons per body as 3.333: the extra slot is
+wasted.  Slot level only (no geometry, no glue).
+
+## 22:24 Expected speed / PL trade-off
+
+Let u = moves per slot of every block (v = 5u bps).  A piston firing is frozen 2 slots (4 rt: extend, finish,
+retract, finish) and moves with the flyer otherwise, so it fires at most (1-u)/2 times per slot; each body needs u
+fires per slot.  So pistons per body
+
+    p >= 2u/(1-u) = 2v/(5-v)        (= k for the N_k speeds v = 5k/(k+2))
+
+Each action moves one body, every block moves u of the time, so the average action load = all blocks / bodies (the
+hill climb's "4 + non-piston cells per body" is the u = 2/3 case).  The bank's frontier fits PL ~ 4p (cells ~ 3 per
+piston: power + glue): 2.5 bps PL8 (p 2), 3.0 PL12 (3), 3.333 PL15 (4), 3.75 PL26 (6), 4.0 PL34 (8), 4.09 PL37 (9).
+
+    continuous:  PL ~ 8v/(5-v)     <=>  v ~ 5 PL/(PL+8)
+    steps:       PL ~ 4 ceil(2v/(5-v))   (every piston fires a whole number of times per period)
+
+| v | 2v/(5-v) | continuous PL | step PL | bank |
+|---|---|---|---|---|
+| 2.5 | 2 | 8 | 8 | 8 |
+| 30/11 = 2.727 | 2.4 | 9.6 | 12 | - |
+| 3.0 | 3 | 12 | 12 | 12 |
+| 40/13 = 3.077 | 3.2 | 12.8 | 16 | - |
+| 3.333 | 4 | 16 | 16 | 15 |
+
+The fraction only pays if pistons can pool their slack across periods.  In one 13-slot period a piston rests 5 slots
+and so fires at most twice (4 slots), with 1 slot left over: p >= 8/2 = 4, the 3.333 value (this is what the tower
+ring above shows).  p = 3.2 needs pistons that fire 5 times in 26 slots (10 rest slots, none spare), i.e. a 26-slot
+(52 rt) pattern per piston, with hoppers whose rests do not follow their carriers' words.  The literal 13 rt reading
+has the same bound: a 13 rt period with 4 moves leaves 5 rt of rest, one fire (4 rt) plus 1 rt; held pistons for the
+release cost at least 1 more rt.  Predictions: 40/13 at PL13 if the slack is pooled, otherwise no better than
+3.333's PL15; 30/11 (2.72 bps) at PL10 if pooled, otherwise PL12 like 3.0.  By the continuous law the best speeds
+are about 3.10 at PL13, 3.18 at PL14, 2.78 at PL10.
