@@ -1,0 +1,154 @@
+geom 0 xs 0,0,0: no first routing
+ring 0 xs 0,0,0 ML 18 try 1: no route 4.8s
+ring 0 xs 0,0,0 ML 18 try 2: cand 1434 0.9s
+geom 0 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 0 xs 0,1,0 ML 18 try 1: cand 1430 0.9s
+ring 0 xs 0,1,0 ML 18 try 2: no route 3.6s
+geom 1 xs 0,0,0 cells [20, 13, 13, 20, 13, 13] max load 27
+ring 1 xs 0,0,0 ML 18 try 1: no route 4.8s
+ring 1 xs 0,0,0 ML 18 try 2: cand 1462 0.9s
+geom 1 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 1 xs 0,1,0 ML 18 try 1: cand 1430 0.9s
+ring 1 xs 0,1,0 ML 18 try 2: no route 3.8s
+geom 2 xs 0,0,0: no first routing
+ring 2 xs 0,0,0 ML 18 try 1: no route 5.0s
+ring 2 xs 0,0,0 ML 18 try 2: cand 1434 0.9s
+geom 2 xs 0,1,0 cells [20, 13, 13, 20, 13, 13] max load 27
+ring 2 xs 0,1,0 ML 18 try 1: cand 1522 0.9s
+ring 2 xs 0,1,0 ML 18 try 2: no route 3.9s
+geom 3 xs 0,0,0 cells [13, 14, 14, 13, 14, 14] max load 20
+ring 3 xs 0,0,0 ML 18 try 1: no route 4.4s
+geom 3 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 3 xs 0,1,0 ML 18 try 1: no route 4.2s
+geom 4 xs 0,0,0 cells [21, 13, 13, 21, 13, 13] max load 28
+ring 4 xs 0,0,0 ML 18 try 1: no route 5.1s
+ring 4 xs 0,0,0 ML 18 try 2: cand 1462 0.9s
+geom 4 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 4 xs 0,1,0 ML 18 try 1: no route 3.7s
+geom 5 xs 0,0,0 cells [13, 14, 14, 13, 14, 14] max load 20
+ring 5 xs 0,0,0 ML 18 try 1: cand 1434 0.9s
+ring 5 xs 0,0,0 ML 18 try 2: no route 5.0s
+geom 5 xs 0,1,0 cells [16, 17, 13, 16, 17, 13] max load 25
+ring 5 xs 0,1,0 ML 18 try 1: no route 3.9s
+geom 6 xs 0,0,0: no first routing
+geom 6 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 6 xs 0,1,0 ML 18 try 1: no route 3.7s
+geom 7 xs 0,0,0 cells [19, 13, 13, 19, 13, 13] max load 26
+ring 7 xs 0,0,0 ML 18 try 1: cand 1462 0.9s
+ring 7 xs 0,0,0 ML 18 try 2: no route 4.5s
+geom 7 xs 0,1,0: no first routing
+geom 9 xs 0,0,0: no first routing
+geom 9 xs 0,1,0: no first routing
+geom 10 xs 0,0,0 cells [19, 13, 13, 19, 13, 13] max load 26
+ring 10 xs 0,0,0 ML 18 try 1: cand 1462 0.9s
+ring 10 xs 0,0,0 ML 18 try 2: no route 5.1s
+geom 10 xs 0,1,0: no first routing
+geom 11 xs 0,0,0 cells [13, 14, 14, 13, 14, 14] max load 20
+ring 11 xs 0,0,0 ML 18 try 1: cand 1434 0.9s
+ring 11 xs 0,0,0 ML 18 try 2: no route 4.5s
+geom 11 xs 0,1,0: no first routing
+geom 12 xs 0,0,0: no first routing
+geom 12 xs 0,1,0 cells [20, 13, 13, 20, 13, 13] max load 27
+ring 12 xs 0,1,0 ML 18 try 1: no route 3.8s
+geom 13 xs 0,0,0: no first routing
+geom 13 xs 0,1,0: no first routing
+geom 14 xs 0,0,0: no first routing
+geom 14 xs 0,1,0: no first routing
+geom 15 xs 0,0,0 cells [13, 14, 14, 13, 14, 14] max load 20
+ring 15 xs 0,0,0 ML 18 try 1: no route 5.1s
+ring 15 xs 0,0,0 ML 18 try 2: cand 1434 0.9s
+geom 15 xs 0,1,0: no first routing
+geom 16 xs 0,0,0 cells [13, 14, 14, 13, 14, 14] max load 20
+ring 16 xs 0,0,0 ML 18 try 1: no route 3.6s
+geom 16 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 16 xs 0,1,0 ML 18 try 1: no route 3.8s
+geom 17 xs 0,0,0 cells [13, 14, 14, 13, 14, 14] max load 20
+ring 17 xs 0,0,0 ML 18 try 1: no route 4.2s
+geom 17 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 17 xs 0,1,0 ML 18 try 1: no route 3.9s
+geom 18 xs 0,0,0 cells [13, 14, 14, 13, 14, 14] max load 20
+ring 18 xs 0,0,0 ML 18 try 1: no route 4.0s
+geom 18 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 18 xs 0,1,0 ML 18 try 1: no route 3.3s
+geom 19 xs 0,0,0 cells [13, 15, 18, 13, 15, 18] max load 25
+ring 19 xs 0,0,0 ML 18 try 1: no route 3.4s
+geom 19 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 19 xs 0,1,0 ML 18 try 1: no route 3.6s
+geom 20 xs 0,0,0 cells [13, 14, 14, 13, 14, 14] max load 20
+ring 20 xs 0,0,0 ML 18 try 1: no route 3.7s
+geom 20 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 20 xs 0,1,0 ML 18 try 1: no route 4.0s
+geom 21 xs 0,0,0 cells [13, 14, 14, 13, 14, 14] max load 20
+ring 21 xs 0,0,0 ML 18 try 1: no route 4.4s
+geom 21 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 21 xs 0,1,0 ML 18 try 1: no route 3.6s
+geom 22 xs 0,0,0 cells [21, 13, 13, 21, 13, 13] max load 28
+ring 22 xs 0,0,0 ML 18 try 1: no route 3.3s
+geom 22 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 22 xs 0,1,0 ML 18 try 1: no route 3.6s
+geom 23 xs 0,0,0 cells [13, 14, 14, 13, 14, 14] max load 20
+ring 23 xs 0,0,0 ML 18 try 1: no route 4.2s
+geom 23 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 23 xs 0,1,0 ML 18 try 1: no route 3.5s
+geom 25 xs 0,0,0 cells [13, 14, 14, 13, 14, 14] max load 20
+ring 25 xs 0,0,0 ML 18 try 1: no route 3.7s
+geom 25 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 25 xs 0,1,0 ML 18 try 1: no route 3.2s
+geom 26 xs 0,0,0 cells [18, 14, 14, 18, 14, 14] max load 25
+ring 26 xs 0,0,0 ML 18 try 1: no route 3.6s
+geom 26 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 26 xs 0,1,0 ML 18 try 1: no route 3.3s
+geom 27 xs 0,0,0 cells [13, 14, 14, 13, 14, 14] max load 20
+ring 27 xs 0,0,0 ML 18 try 1: no route 3.6s
+geom 27 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 27 xs 0,1,0 ML 18 try 1: no route 3.2s
+geom 28 xs 0,0,0 cells [18, 14, 14, 18, 14, 14] max load 25
+ring 28 xs 0,0,0 ML 18 try 1: no route 3.5s
+geom 28 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 28 xs 0,1,0 ML 18 try 1: no route 3.3s
+geom 29 xs 0,0,0 cells [13, 14, 14, 13, 14, 14] max load 20
+ring 29 xs 0,0,0 ML 18 try 1: no route 3.7s
+geom 29 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 29 xs 0,1,0 ML 18 try 1: no route 3.1s
+geom 30 xs 0,0,0 cells [13, 14, 14, 13, 14, 14] max load 20
+ring 30 xs 0,0,0 ML 18 try 1: no route 3.7s
+geom 30 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 30 xs 0,1,0 ML 18 try 1: no route 3.2s
+geom 31 xs 0,0,0 cells [13, 14, 14, 13, 14, 14] max load 20
+ring 31 xs 0,0,0 ML 18 try 1: no route 3.7s
+geom 31 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 31 xs 0,1,0 ML 18 try 1: no route 3.3s
+geom 34 xs 0,0,0 cells [13, 14, 14, 13, 14, 14] max load 20
+ring 34 xs 0,0,0 ML 18 try 1: no route 4.5s
+ring 34 xs 0,0,0 ML 18 try 2: cand 1434 0.9s
+geom 34 xs 0,1,0: no first routing
+geom 35 xs 0,0,0 cells [13, 14, 14, 13, 14, 14] max load 20
+ring 35 xs 0,0,0 ML 18 try 1: no route 4.3s
+geom 35 xs 0,1,0 cells [20, 13, 15, 20, 13, 15] max load 27
+ring 35 xs 0,1,0 ML 18 try 1: no route 4.2s
+geom 36 xs 0,0,0: no first routing
+geom 36 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 36 xs 0,1,0 ML 18 try 1: no route 3.5s
+geom 37 xs 0,0,0 cells [16, 14, 14, 16, 14, 14] max load 23
+ring 37 xs 0,0,0 ML 18 try 1: cand 1504 0.9s
+ring 37 xs 0,0,0 ML 18 try 2: no route 4.5s
+geom 37 xs 0,1,0: no first routing
+geom 38 xs 0,0,0 cells [13, 14, 14, 13, 14, 14] max load 20
+ring 38 xs 0,0,0 ML 18 try 1: no route 3.5s
+geom 38 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 38 xs 0,1,0 ML 18 try 1: no route 3.5s
+geom 39 xs 0,0,0 cells [13, 14, 14, 13, 14, 14] max load 20
+ring 39 xs 0,0,0 ML 18 try 1: cand 1434 0.9s
+ring 39 xs 0,0,0 ML 18 try 2: no route 3.5s
+geom 39 xs 0,1,0: no first routing
+geom 43 xs 0,0,0: no first routing
+geom 43 xs 0,1,0 cells [13, 14, 13, 13, 14, 13] max load 20
+ring 43 xs 0,1,0 ML 18 try 1: no route 3.6s
+geom 44 xs 0,0,0: no first routing
+geom 44 xs 0,1,0: no first routing
+geom 45 xs 0,0,0 cells [13, 14, 14, 13, 14, 14] max load 20
+ring 45 xs 0,0,0 ML 18 try 1: no route 4.0s
+geom 45 xs 0,1,0: no first routing
+geom 46 xs 0,0,0: no first routing
+geom 46 xs 0,1,0: no first routing
+SWEEP DONE

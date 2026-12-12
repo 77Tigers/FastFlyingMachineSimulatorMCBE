@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "name": "unitS-after_natural",
+  "flyer": "candidate.flyer",
+  "period_ticks": 12,
+  "advance": 4,
+  "cycles": 3,
+  "recurrence": "exact",
+  "prescribed_script": "drive.txt",
+  "prescribed_order": "after_natural",
+  "ports": [
+    {
+      "name": "TA_in",
+      "role": "input",
+      "at": [
+        13,
+        0,
+        15
+      ],
+      "word": "mwwmmm"
+    },
+    {
+      "name": "TB_in",
+      "role": "input",
+      "at": [
+        12,
+        2,
+        17
+      ],
+      "word": "mmmmww"
+    },
+    {
+      "name": "P_out",
+      "role": "output",
+      "at": [
+        11,
+        1,
+        15
+      ],
+      "word": "wmmwmm"
+    }
+  ]
+}

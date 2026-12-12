@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "name": "unitA4-after_natural",
+  "flyer": "candidate.flyer",
+  "period_ticks": 12,
+  "advance": 4,
+  "cycles": 3,
+  "recurrence": "exact",
+  "prescribed_script": "drive.txt",
+  "prescribed_order": "after_natural",
+  "ports": [
+    {
+      "name": "TA_in",
+      "role": "input",
+      "at": [
+        15,
+        4,
+        0
+      ],
+      "word": "mwwmmm"
+    },
+    {
+      "name": "TB_in",
+      "role": "input",
+      "at": [
+        14,
+        0,
+        0
+      ],
+      "word": "mmmmww"
+    },
+    {
+      "name": "PA_in",
+      "role": "input",
+      "at": [
+        20,
+        3,
+        2
+      ],
+      "word": "wmwmmm"
+    },
+    {
+      "name": "PB_in",
+      "role": "input",
+      "at": [
+        19,
+        1,
+        2
+      ],
+      "word": "mmmwmw"
+    },
+    {
+      "name": "P_out",
+      "role": "output",
+      "at": [
+        17,
+        1,
+        0
+      ],
+      "word": "wmmwmm"
+    }
+  ]
+}

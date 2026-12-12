@@ -1,0 +1,483 @@
+{
+  "version": 1,
+  "name": "front_power_fs3n-before_natural",
+  "flyer": "candidate.flyer",
+  "period_ticks": 12,
+  "advance": 4,
+  "cycles": 3,
+  "recurrence": "exact",
+  "prescribed_script": "drive.txt",
+  "prescribed_order": "before_natural",
+  "ports": [
+    {
+      "name": "h_X0Pa_in",
+      "role": "input",
+      "at": [
+        14,
+        3,
+        17
+      ],
+      "word": "wmwmmm"
+    },
+    {
+      "name": "f_X0Qb_in",
+      "role": "input",
+      "at": [
+        17,
+        0,
+        18
+      ],
+      "word": "mmmwmw"
+    },
+    {
+      "name": "f_X3Qb_in",
+      "role": "input",
+      "at": [
+        17,
+        7,
+        16
+      ],
+      "word": "mmmwmw"
+    },
+    {
+      "name": "f_X1Pb_in",
+      "role": "input",
+      "at": [
+        18,
+        4,
+        17
+      ],
+      "word": "mwmwmm"
+    },
+    {
+      "name": "f_X4Pb_in",
+      "role": "input",
+      "at": [
+        18,
+        3,
+        17
+      ],
+      "word": "mwmwmm"
+    },
+    {
+      "name": "g1139_X1Pb_in",
+      "role": "input",
+      "at": [
+        18,
+        3,
+        18
+      ],
+      "word": "mmwmwm"
+    },
+    {
+      "name": "g1139_X4Pb_in",
+      "role": "input",
+      "at": [
+        18,
+        4,
+        16
+      ],
+      "word": "mmwmwm"
+    },
+    {
+      "name": "f_X1Qb_in",
+      "role": "input",
+      "at": [
+        18,
+        3,
+        20
+      ],
+      "word": "wmmmwm"
+    },
+    {
+      "name": "f_X4Qb_in",
+      "role": "input",
+      "at": [
+        18,
+        4,
+        14
+      ],
+      "word": "wmmmwm"
+    },
+    {
+      "name": "f_X2Pb_in",
+      "role": "input",
+      "at": [
+        18,
+        7,
+        19
+      ],
+      "word": "mmwmwm"
+    },
+    {
+      "name": "f_X5Pb_in",
+      "role": "input",
+      "at": [
+        18,
+        0,
+        15
+      ],
+      "word": "mmwmwm"
+    },
+    {
+      "name": "f_X2Qb_in",
+      "role": "input",
+      "at": [
+        18,
+        5,
+        19
+      ],
+      "word": "mwmmmw"
+    },
+    {
+      "name": "f_X5Qb_in",
+      "role": "input",
+      "at": [
+        18,
+        2,
+        15
+      ],
+      "word": "mwmmmw"
+    },
+    {
+      "name": "k_X0_in",
+      "role": "input",
+      "at": [
+        19,
+        1,
+        16
+      ],
+      "word": "wmmwmm"
+    },
+    {
+      "name": "k_X3_in",
+      "role": "input",
+      "at": [
+        19,
+        6,
+        18
+      ],
+      "word": "wmmwmm"
+    },
+    {
+      "name": "h_X0Qa#0_in",
+      "role": "input",
+      "at": [
+        13,
+        0,
+        18
+      ],
+      "word": "mmmwmw"
+    },
+    {
+      "name": "h_X0Qa#1_in",
+      "role": "input",
+      "at": [
+        19,
+        1,
+        18
+      ],
+      "word": "mmmwmw"
+    },
+    {
+      "name": "h_X0Qa#2_in",
+      "role": "input",
+      "at": [
+        20,
+        5,
+        18
+      ],
+      "word": "mmmwmw"
+    },
+    {
+      "name": "h_X3Qa#0_in",
+      "role": "input",
+      "at": [
+        13,
+        7,
+        16
+      ],
+      "word": "mmmwmw"
+    },
+    {
+      "name": "h_X3Qa#1_in",
+      "role": "input",
+      "at": [
+        19,
+        6,
+        16
+      ],
+      "word": "mmmwmw"
+    },
+    {
+      "name": "h_X3Qa#2_in",
+      "role": "input",
+      "at": [
+        20,
+        2,
+        16
+      ],
+      "word": "mmmwmw"
+    },
+    {
+      "name": "h_X1Qa#0_in",
+      "role": "input",
+      "at": [
+        14,
+        2,
+        19
+      ],
+      "word": "wmmmwm"
+    },
+    {
+      "name": "h_X1Qa#1_in",
+      "role": "input",
+      "at": [
+        18,
+        1,
+        19
+      ],
+      "word": "wmmmwm"
+    },
+    {
+      "name": "h_X1Qa#2_in",
+      "role": "input",
+      "at": [
+        20,
+        2,
+        17
+      ],
+      "word": "wmmmwm"
+    },
+    {
+      "name": "h_X1Qa#3_in",
+      "role": "input",
+      "at": [
+        20,
+        3,
+        19
+      ],
+      "word": "wmmmwm"
+    },
+    {
+      "name": "h_X4Qa#0_in",
+      "role": "input",
+      "at": [
+        14,
+        5,
+        15
+      ],
+      "word": "wmmmwm"
+    },
+    {
+      "name": "h_X4Qa#1_in",
+      "role": "input",
+      "at": [
+        18,
+        6,
+        15
+      ],
+      "word": "wmmmwm"
+    },
+    {
+      "name": "h_X4Qa#2_in",
+      "role": "input",
+      "at": [
+        20,
+        4,
+        15
+      ],
+      "word": "wmmmwm"
+    },
+    {
+      "name": "h_X4Qa#3_in",
+      "role": "input",
+      "at": [
+        20,
+        5,
+        17
+      ],
+      "word": "wmmmwm"
+    },
+    {
+      "name": "h_X2Pa#0_in",
+      "role": "input",
+      "at": [
+        14,
+        7,
+        19
+      ],
+      "word": "mmwmwm"
+    },
+    {
+      "name": "h_X2Pa#1_in",
+      "role": "input",
+      "at": [
+        20,
+        6,
+        19
+      ],
+      "word": "mmwmwm"
+    },
+    {
+      "name": "h_X5Pa#0_in",
+      "role": "input",
+      "at": [
+        14,
+        0,
+        15
+      ],
+      "word": "mmwmwm"
+    },
+    {
+      "name": "h_X5Pa#1_in",
+      "role": "input",
+      "at": [
+        20,
+        1,
+        15
+      ],
+      "word": "mmwmwm"
+    },
+    {
+      "name": "g_X2Qa#0_in",
+      "role": "input",
+      "at": [
+        13,
+        5,
+        19
+      ],
+      "word": "mmmwmw"
+    },
+    {
+      "name": "g_X2Qa#1_in",
+      "role": "input",
+      "at": [
+        18,
+        2,
+        19
+      ],
+      "word": "mmmwmw"
+    },
+    {
+      "name": "g_X5Qa#0_in",
+      "role": "input",
+      "at": [
+        13,
+        2,
+        15
+      ],
+      "word": "mmmwmw"
+    },
+    {
+      "name": "g_X5Qa#1_in",
+      "role": "input",
+      "at": [
+        18,
+        5,
+        15
+      ],
+      "word": "mmmwmw"
+    },
+    {
+      "name": "g2_X2Qa#0_in",
+      "role": "input",
+      "at": [
+        13,
+        5,
+        18
+      ],
+      "word": "mwmmmw"
+    },
+    {
+      "name": "g2_X2Qa#1_in",
+      "role": "input",
+      "at": [
+        20,
+        4,
+        18
+      ],
+      "word": "mwmmmw"
+    },
+    {
+      "name": "g2_X5Qa#0_in",
+      "role": "input",
+      "at": [
+        13,
+        2,
+        16
+      ],
+      "word": "mwmmmw"
+    },
+    {
+      "name": "g2_X5Qa#1_in",
+      "role": "input",
+      "at": [
+        20,
+        3,
+        16
+      ],
+      "word": "mwmmmw"
+    },
+    {
+      "name": "X0_out",
+      "role": "output",
+      "at": [
+        15,
+        1,
+        16
+      ],
+      "word": "wmmwmm"
+    },
+    {
+      "name": "X1_out",
+      "role": "output",
+      "at": [
+        14,
+        2,
+        18
+      ],
+      "word": "mwmmwm"
+    },
+    {
+      "name": "X2_out",
+      "role": "output",
+      "at": [
+        14,
+        4,
+        19
+      ],
+      "word": "mmwmmw"
+    },
+    {
+      "name": "X3_out",
+      "role": "output",
+      "at": [
+        15,
+        6,
+        18
+      ],
+      "word": "wmmwmm"
+    },
+    {
+      "name": "X4_out",
+      "role": "output",
+      "at": [
+        14,
+        5,
+        16
+      ],
+      "word": "mwmmwm"
+    },
+    {
+      "name": "X5_out",
+      "role": "output",
+      "at": [
+        14,
+        3,
+        15
+      ],
+      "word": "mmwmmw"
+    }
+  ]
+}

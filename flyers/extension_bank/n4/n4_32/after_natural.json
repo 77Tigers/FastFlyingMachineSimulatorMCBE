@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "name": "front_power_rel_a-after_natural",
+  "flyer": "candidate.flyer",
+  "period_ticks": 12,
+  "advance": 4,
+  "cycles": 3,
+  "recurrence": "exact",
+  "prescribed_script": "drive.txt",
+  "prescribed_order": "after_natural",
+  "ports": [
+    {
+      "name": "F_PS_in",
+      "role": "input",
+      "at": [
+        17,
+        3,
+        17
+      ],
+      "word": "mwmmmw"
+    },
+    {
+      "name": "F_PH_in",
+      "role": "input",
+      "at": [
+        17,
+        4,
+        17
+      ],
+      "word": "mwmmmw"
+    },
+    {
+      "name": "F_QS#0_in",
+      "role": "input",
+      "at": [
+        17,
+        0,
+        18
+      ],
+      "word": "mmwmwm"
+    },
+    {
+      "name": "F_QS#1_in",
+      "role": "input",
+      "at": [
+        17,
+        2,
+        19
+      ],
+      "word": "mmwmwm"
+    },
+    {
+      "name": "F_QH#0_in",
+      "role": "input",
+      "at": [
+        17,
+        5,
+        15
+      ],
+      "word": "mmwmwm"
+    },
+    {
+      "name": "F_QH#1_in",
+      "role": "input",
+      "at": [
+        17,
+        7,
+        16
+      ],
+      "word": "mmwmwm"
+    },
+    {
+      "name": "X0_out",
+      "role": "output",
+      "at": [
+        14,
+        1,
+        16
+      ],
+      "word": "wmmwmm"
+    },
+    {
+      "name": "X1_out",
+      "role": "output",
+      "at": [
+        13,
+        2,
+        18
+      ],
+      "word": "mwmmwm"
+    },
+    {
+      "name": "X2_out",
+      "role": "output",
+      "at": [
+        13,
+        4,
+        19
+      ],
+      "word": "mmwmmw"
+    },
+    {
+      "name": "X3_out",
+      "role": "output",
+      "at": [
+        14,
+        6,
+        17
+      ],
+      "word": "wmmwmm"
+    },
+    {
+      "name": "X4_out",
+      "role": "output",
+      "at": [
+        13,
+        5,
+        16
+      ],
+      "word": "mwmmwm"
+    },
+    {
+      "name": "X5_out",
+      "role": "output",
+      "at": [
+        13,
+        3,
+        15
+      ],
+      "word": "mmwmmw"
+    }
+  ]
+}

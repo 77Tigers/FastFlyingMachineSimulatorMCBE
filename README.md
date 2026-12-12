@@ -193,6 +193,49 @@ piston and redstone block: fires on / rides which body; `HOP_POS=1` also prints 
 its load). [`tools/flyer_graph.py`](tools/flyer_graph.py) `FILE PERIOD_SLOTS` turns them into the body graph of a
 flyer: each body's word, rigid pushes (X =rigid=> Y) and hoppers with their carriers (Y <= hop[Z]). [`tools/flyer_slices.py`](tools/flyer_slices.py) `FILE [--bodies]` prints a flyer as lane maps, one per
 x layer (glue bodies lettered by mean x, p/s pistons, r redstone blocks), and with `--bodies` each body's cells per layer.
+[`tools/spacetime.py`](tools/spacetime.py) checks a hand-made or solver-made design given as bodies (glue / redstone /
+observer cells plus a 6-slot move word) and once-per-cycle pistons (frozen in their fire slot and the next): occupancy,
+destinations, carriers, drags, sequential-push hazards (pushes of one tick run one at a time and moved blocks stay
+immovable for the rest of the tick), power per slot and per-push loads; `Design.to_flyer(slot)` exports a `.flyer`.  It does not check that a body
+holds together: only glue sticks, so a body whose glue pieces meet only at a redstone block or observer falls apart
+in the simulator; and new glue next to a non-firing piston sticks to it (found with `tools/spacetime_trace.py`).
+[`tools/flyer_to_spacetime.py`](tools/flyer_to_spacetime.py) `FILE PERIOD_SLOTS [--check]` imports a working flyer into such a
+Design (bodies, words, pistons with fire slots and victims, from `hoptrace`) and runs the checker on it.
+[`tools/spacetime_route.py`](tools/spacetime_route.py) `route(design, boxes, budget)` adds the fewest glue cells to
+such a Design so every body is connected and every piston has a carrier (CP-SAT over checker-filtered candidate
+cells; `tie=` forces a symmetric answer, `caps=` bounds a body's cells, `conn='lazy'` uses separator cuts instead of
+a flow model (every component off the root gets a cut, also one made only of added cells; a redstone block or
+observer never joins two components; note that `route` leaves its answer in the design); `cand=` takes candidates precomputed body by body with `candidates(design, body, box)`, so a big box
+fits in several short runs; `conn=[bodies]` connects only those bodies; `minload=True` minimises the max body load - cells plus moving pistons
+next to the body's glue, per move slot - before the cell count; `maxload=N` caps that load instead (hard, for every body that has candidates); `hint={body: cells}` warm-starts CP-SAT from an earlier answer and `maxadd=` bounds the added cells, so a minimisation can continue over several short runs). [`tools/spacetime_join.py`](tools/spacetime_join.py) `free DESIGN.pkl BODY --part I N` / `join DESIGN.pkl --order B1,B2,..` / `prune DESIGN.pkl --keep SKEL.pkl` (all with optional `--tie MODULE:FUNC`, the same tie as `route`) connects a design's bodies where `route`'s connectivity model times out: it caches each body's free cells (empty cells where one glue cell plus its image adds no checker error, in x chunks of < 5 s), then joins pieces by BFS over free cells to the nearest piece, re-checking after each path and banning a cell that adds errors (< 1 s a run); `--root`/`--seed` vary the result, `prune` drops added cells that are not needed.  It turned the carriers-only wmwmmm screw skeleton into the first closed W-class engine (`bank/pl56/wmwmmm_screw6`). [`tools/slot_closure.py`](tools/slot_closure.py) `BODY ... [--assign]` asks the same model at slot level for a set
+of body words only (`NAME=mmwmmw` or presets `M0`-`M2`, `T0`-`T5`): which push / pull, rigid host or hopper carrier
+and power source can move every body in every move slot (race rule, carrier rule, unique power offsets), and with
+`--assign` the smallest possible maximum number of pistons riding a body in one move (CP-SAT, under a second).
+`--given B,.. --base B:s=r/s=r,.. --cap B=N,..` fixes part of the set: the given bodies are already driven, carry
+`base` riders per moving slot and may host new hoppers / rigid pistons up to `cap`; the floor is then over the rest
+(e.g. a front's words against a finished ring's spare riders).
+Every piston rides in all but two slots, so a word set where each move has its own piston averages 4 riders per move
+in a 6-slot cycle: a body's load is at least its cells plus that floor.
+[`tools/segs_of.py`](tools/segs_of.py) `PKL` reads a routed ring Design pickle (bodies `X0..Xn`, ring order by index) and
+prints, per piston and per move slot u = t - f (u = 2..5; f and f+1 are its frozen fire / pull slots), which bodies
+carry it: `O` owner, `S` successor, `R` predecessor, `+k` others; then the riders per body per move slot.  In a
+push-then-pull mmwmmw ring the contact offsets allow only the segments O{3,4}, S{2}, S{4,5}, R{2,3}, R{5}.  R{5} is
+invalid, because its contact lasts into the fire slot while the predecessor moves (see `carry_table.py`).
+[`tools/contact_plans.py`](tools/contact_plans.py) `BODY ... [--nseg N] [--forbid A-B,..] [--only A,..] [--cap NAME=K@s1.s2,..] [--all-graphs]` is the plan version of that table: every carrier is one glue cell at a fixed x in its body's frame, which touches the piston whenever their x agree (also when the offset comes back later in the cycle); CP-SAT picks push / pull and a cover of at most N cells per move to minimise the riders, and prints the contact graph (carrier-victim pairs) the plan needs.  `--forbid` drops pairs, to see what a layout without them costs; `--only` plans only those bodies' moves (the rest are carriers); `--cap` limits a carrier to K pistons in the given slots only (e.g. a ring's spare under a front).  With one body per (y, z) column the graph is drawn in the plane, and a 2-fold symmetric layout must fix its outer face: the six-phase wmwmmm screw (octahedron, floor 4) and the 4-word front (K4, floor 5) have no such layout when the front is mapped to itself with a time shift (two separate 4-body clusters, one per half ring, avoid that); without the A-B pair the front floor is 7, the screw without offset-1 pairs (prism) 5.
+[`tools/carry_table.py`](tools/carry_table.py) `NAME=WORD ... [--fire F,..] [--victim NAME] [--sticky] [--pos OWNER]` (presets `M0`-`M2`,
+`T0`-`T5`) prints, for a piston fired at F, the carry segments that every carrier word offers.  A segment is a run of
+move slots with one constant contact offset; it is marked `!` when the contact is still there at the start of F and
+the carrier moves at F, so it could drag the unfired piston.  The pusher's own victim is exempt.  The tool then lists
+the exact covers of the piston's four move slots that use valid segments only.  `--pos OWNER` adds, per segment, the
+carrier cell's x offset to OWNER at the starts of u0..u5 (piston at -1, or +3 with `--sticky`), the table used in
+the mmwmmw floor note.
+[`tools/spacetime_contract.py`](tools/spacetime_contract.py) `export(design, out, inputs={body: cap},
+outputs=[...])` writes a Design as an extension contract (inputs prescribed by `drive.txt`, outputs natural) and runs
+`tools/extension_contract.py` on both orders (`samples=True` for the 80-sample gate). Each input body must be one connected
+piece in the sim (the drive moves the port's cell and what sticks to it): split bodies with loose RBs first.
+[`tools/spacetime_trace.py`](tools/spacetime_trace.py) `DESIGN.pkl OUT_DIR [before|after]` runs the prescribed sim
+of such an export and, at every slot start, compares each model cell and piston with the sim block there; it prints
+the first slot where they differ, with model names (to find why a design that passes `check()` fails in the sim).
 
 The Python editor and native solver need no third-party Python packages. For the
 optional offline synthesis scripts that use OR-Tools, NumPy or SciPy, install the
