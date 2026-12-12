@@ -130,3 +130,46 @@ possible move schedules per fire instead of 1 (carrier choice, closure), so any 
 The 13-residue `m.m...m.m....` ring is the push-then-pull 12-ring (bank/pl19/push_pull_mmwmmw_tight12, lag 2 rt
 per link) with one more link; for neighbours up to ~5 links apart the relative motion is the 3.333 one with one
 extra tick of joint rest.  Next: build it from the tight12 link geometry.
+
+## 23:51 (12-12) FIRST LITERAL 40/13 FLYER: 26-body ring, 80/80 at PL42 (banked `bank/pl42/ring26_40_13_obs.flyer`)
+
+3077 blocks in 10,000 ticks in all 80 cases (= 4 per 13 rt exactly), fails at PL41.  Model and simulator agree block
+for block for 27+ ticks from every start tick.  How it was found:
+
+1. **Start files mid-cycle.** With only 2 rt causal steps (no releases) a 13 rt orbit has two strands (even / odd
+   ticks), and at every tick some bodies are mid-move.  The flyer format stores moving blocks, piston states 1-3 and
+   each piston's moved-block list, so the start file is simply the orbit's state at tick g (user: pistons may be
+   placed at any stage).  New `tools/ticktime.py` (spacetime.py per tick, any period): its `to_flyer(g)` writes
+   those states.  Validation (`from_slots.py`): the banked PL19 tight12 ring converted to ticks checks clean and its
+   start files at all 12 ticks, odd ones mid-move, fly 200 blocks / 600 ticks.
+2. **Ring.** Bodies of the word m.m...m.m.... at lag 2 rt: 26 bodies (26 x 2 rt = 4 periods; even count for
+   slime / honey), rot180-symmetric (body i+13 = image of i, same timing, other material), tight12 link geometry:
+   side A of 6 bodies, corner, side B of 7, corner, images (`ring13.py`).
+3. **Where the extra rt bites (ring-local hopper_ticks, `lagscan.py`, new `--near`):** the run after the 5-tick
+   gap has its pair's quiet tick right before it, so pistons carried in at f-2 by the successor would arrive at f-3
+   and fire one tick early.  With carriers and power from ring neighbours only, the ONLY closing word / lag (of all
+   14 words x lags 1-6) is m.m...m.m.... at lag 2 (floor 4), and it needs that run fired by **observers on the
+   predecessor** (they pulse 2 rt after the predecessor's move at f-2); its pistons arrive early and sit unpowered.
+   Template: contacts in P and Q, the predecessor's two observers in this body's core column facing lane L1, this
+   body's redstone blocks in the outer column of lane L2 (adjacent to L2 only), L1 schedule f+4,6,8,10, L2 schedule
+   f+4,7,9,11.
+4. **Link offsets (closure law):** own-frame contact offsets sum to 16 over the ring (u x sum of lags = 4/13 x 52);
+   straight links need t = 1 (t = 0 straight links lose the successor's L2 carry), so the corners take t = -1 / -2.
+   Corner offsets (1,2) / (-2,0) (the tight12 corner (0,2) leaves no free column for the last side-A body's L2 RB).
+5. **Model fix found by `compare13.py`:** a block that started moving at t-1 is immovable only until its pusher's
+   finish action in tick t (random order), so it may be dragged by another mover in t; `ticktime.check` now flags it.
+6. **Routing:** `spacetime_route.py` (now period-generic, tie lists, `force`), candidates in 5-body local designs
+   (`route13.py cand`), carriers-only phase 1, then one body type per short run with earlier ones forced and local
+   repairs (`seq13.py`); every solve < 5 s.  Not minimised for load yet (bodies 23-36 cells + 3-8 riders).
+Exact recurrence (`verify --period 13`) fails only on bookkeeping: a carried piston touched by two bodies that move
+on the same tick is listed under either pusher (random order); positions, states and distance repeat.
+Rebuild (in this folder, every python run < 5 s; work/ is scratch output):
+```bash
+export CORNERS=1,2,-2,0; P=1,1,1,1,1,-1,1,1,1,1,1,1,-2
+bash cands13.sh 6 $P                                   # candidates per body + coverage
+OWNR=2 TRANS=1 python route13.py route 6 $P            # phase 1 (carriers only)
+python seq13.py 6 $P X11,X12:3/X0/X5,X6/X1/X4/X2/X3/X7/X10/X8/X9   # one type per run, local repairs
+python assemble13.py 6 $P work/full_v2.pkl             # check (0 errors) + loads
+python route13.py fly work/full_v2.pkl 42              # every start tick 0..12: 200 blocks / 650 ticks
+python compare13.py work/full_v2.pkl 0 27 60           # model vs simulator per tick
+```

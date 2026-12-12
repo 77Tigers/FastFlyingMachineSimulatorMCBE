@@ -20,7 +20,9 @@ CP-SAT picks one option per move and one carrier per hopper move, minimising the
 riding one body in one move (riders).  Cells and geometry beyond one lane and one contact per carrier are not
 modelled; load >= body cells + riders.
 
-usage: python tools/hopper_ticks.py WORD SHIFT,..  [--hold] [--race] [--budget S] [-v]
+usage: python tools/hopper_ticks.py WORD SHIFT,..  [--hold] [--race] [--near D,..] [--budget S] [-v]
+       --near: only bodies whose shift differs from the victim's by one of D (mod period) carry or power its
+       pistons (ring locality: in a ring with lag L use --near=-L,0,L)
        python tools/hopper_ticks.py --bodies A=WORD,B=WORD,..  [--hold] [--budget S] [-v]
 example (3.333 mmwmmw classes in ticks): python tools/hopper_ticks.py m.m...m.m... 0,2,4
 """
@@ -28,14 +30,16 @@ import itertools, sys, time
 from ortools.sat.python import cp_model
 
 HOLD = RACE = False
+NEAR = None    # optional {(victim, body)} pairs allowed as carrier / power source (ring locality)
 T = M = 0
 names, start = [], {}
 
 
-def configure(bodies, hold=False, race=False):
-    """set the module's bodies {name: tick word}"""
-    global HOLD, RACE, T, M, names, start
-    HOLD, RACE = hold, race
+def configure(bodies, hold=False, race=False, near=None):
+    """set the module's bodies {name: tick word}; near: optional set of (victim, helper) name pairs allowed to carry
+    or power the victim's pistons (e.g. ring neighbours only)"""
+    global HOLD, RACE, T, M, names, start, NEAR
+    HOLD, RACE, NEAR = hold, race, near
     B = {k: v.replace('.', 'w') for k, v in bodies.items()}
     T = len(next(iter(B.values())))
     names = list(B)
@@ -152,13 +156,13 @@ def options():
                 span = len(fz)
                 for w in words_in(e + span, e + T - 1):
                     P = Piston(w)
-                    car = {x % T: carriers(P, x, fz) for x in w}
+                    car = {x % T: [C for C in carriers(P, x, fz) if NEAR is None or (V, C) in NEAR] for x in w}
                     if not all(car.values()): continue
-                    srcs1 = [(X, s, o) for X in names for o in {D(X, x) - P.D(x) for x in range(T, 2 * T)} for s in ('rb', 'ob')
+                    srcs1 = [(X, s, o) for X in names if NEAR is None or (V, X) in NEAR for o in {D(X, x) - P.D(x) for x in range(T, 2 * T)} for s in ('rb', 'ob')
                              if powered(P, X, s, o, T + e)]
                     combos = [[a] for a in srcs1]
                     if span > 4:                              # held: a second source keeps it on, its departure releases it
-                        hold = [(X, s, o) for X in names for o in {D(X, x) - P.D(x) for x in range(T, 2 * T)} for s in ('rb',)
+                        hold = [(X, s, o) for X in names if NEAR is None or (V, X) in NEAR for o in {D(X, x) - P.D(x) for x in range(T, 2 * T)} for s in ('rb',)
                                 if powered(P, X, s, o, T + r - 1)]
                         combos = [[a, b] for a in srcs1 for b in hold if a != b] + combos
                     for srcs in combos:
@@ -203,13 +207,18 @@ def assign(opts, budget=3.0):
 def main():
     t0 = time.time()
     budget = float(sys.argv[sys.argv.index('--budget') + 1]) if '--budget' in sys.argv else 3.0
-    args = [a for a in sys.argv[1:] if not a.startswith('-') and a != (sys.argv[sys.argv.index('--budget') + 1] if '--budget' in sys.argv else None)]
+    skip = {sys.argv.index(k) + 1 for k in ('--budget', '--near') if k in sys.argv}
+    args = [a for i, a in enumerate(sys.argv) if i and i not in skip and not a.startswith('-')]
     if '--bodies' in sys.argv:
         spec = sys.argv[sys.argv.index('--bodies') + 1]
         bodies = dict(e.split('=') for e in spec.split(','))
     else:
         bodies = rotations(args[0], [int(x) for x in args[1].split(',')])
-    B = configure(bodies, '--hold' in sys.argv, '--race' in sys.argv)
+    near = None
+    if '--near' in sys.argv:        # shift differences helper - victim allowed (rotation mode), e.g. --near=-2,0,2
+        ds = {int(v) % len(next(iter(bodies.values()))) for v in sys.argv[sys.argv.index('--near') + 1].split(',')}
+        near = {(a, b) for a in bodies for b in bodies if (int(b) - int(a)) % len(bodies[a]) in ds}
+    B = configure(bodies, '--hold' in sys.argv, '--race' in sys.argv, near)
     opts = options()
     bad = [k for k, L in opts.items() if not L]
     print(f'period {T} ticks, {len(names)} bodies, {M} moves each; options built in {time.time() - t0:.1f} s')

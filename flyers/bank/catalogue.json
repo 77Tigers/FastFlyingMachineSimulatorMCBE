@@ -777,6 +777,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl42/ring26_40_13_obs.flyer": {
+      "sha256": "e4e03f6910897845e72421d8053558c40f064b072d5b7fceb158218d9a94e1f6",
+      "ticks": 10000,
+      "distance": 3077,
+      "speed_bps": 3.077,
+      "extensions": 80000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl43/mv4_symmetric_easy.flyer": {
       "sha256": "e0801f3b6d30b98ee21c7ab19767fd4981748f568b260a78fd5dce704ec06b5d",
       "ticks": 10000,
