@@ -81,3 +81,28 @@ helps exactly if lag-2 links are cheap; nobody has catalogued them (the hill cli
 Rigid-only slot check (`tools/rigid_slots.py`): towers 4-ring lags 1,2,1,2 (shifts 0,1,3,4) leave 4 of 16 moves
 without a rigid option; 13-slot towers 8-rings (shifts 0,2,4,5,7,9,10,12 and two others) leave 3 of 64; hoppers not
 modelled.
+
+## 22:50 Tick-level schedules: `tools/rigid_ticks.py`
+
+Same model as rigid_slots but per tick (1 rt), any period (odd too), with the simulator's piston state machine, so
+holds and odd-tick releases come out by themselves; `--pairs` lets a piston have two sources (one turns it on, the
+other holds it and releases it).  Calibration: 3.333 towers `m.m.m.m.....` x 6 (shifts 0,2,..,10) -> 4 pistons per
+body, all pulls (host h pulls h+4, h+6, h+8, h+10 at tick h+10 from one redstone block).
+
+Literal 40/13 towers `m.m.m.m......` (moves at 0,2,4,6 of 13 ticks):
+- all 13 residues: 4 per body, single sources only (no releases: chains of 2-rt steps wrap round the odd period,
+  so the flyer is two interleaved even-tick strands; every causal cycle spans 2 periods = 26 rt);
+- **6 bodies, shifts 0,2,4,6,8,10 (the 3.333 ring's set) with --pairs: 4 per body**, all pulls; three stickies near
+  the wrap (host 2 -> body 0, host 4 -> bodies 0 and 2) need two sources: one source extends the sticky, a second
+  one holds it and its departure releases it one tick later.  Without --pairs two moves have no option.  So the
+  extra rt costs nothing in pistons; it is paid by three two-source stickies at the place where the ring wraps
+  (lag 3 rt there instead of 2);
+- 7 bodies (shifts 0,2,..,12): 5 per body; 3 or 4 bodies: no rigid option for some moves (the 3.333 3-body set
+  {0,4,8} has none either: real 3-body flyers use hoppers, which this tool does not model).
+Power rule found on the way: a rising power edge at t needs some body to have started a move at t-2 (redstone
+arrival, observer pulse, or the host itself settling), so pushes and extensions inherit the parity of the moves
+2 rt earlier; only releases (falling edges, 1 rt) change parity.
+
+Why the race rings (N4 four_push_ring, nk_lat_n4) cannot simply be slowed: a race-ring body's cycle is its lag to
+the next body + 8 (the next body's 3rd and 4th moves carry the spent pushers back), so a 13-tick cycle needs every
+lag 5 or 7, and 3 lags per winding cannot sum to 13 (and 12 cannot sum to 52).
