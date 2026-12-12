@@ -63,3 +63,21 @@ has the same bound: a 13 rt period with 4 moves leaves 5 rt of rest, one fire (4
 release cost at least 1 more rt.  Predictions: 40/13 at PL13 if the slack is pooled, otherwise no better than
 3.333's PL15; 30/11 (2.72 bps) at PL10 if pooled, otherwise PL12 like 3.0.  By the continuous law the best speeds
 are about 3.10 at PL13, 3.18 at PL14, 2.78 at PL10.
+
+## 22:33 Slack and ring closure (correction: idle time is not pure loss)
+
+The piston bound above is only one of the two things that set PL; the other is closing the ring, and the 3.333
+records are closure-limited: the hill climb had local PL12-14 witnesses (`round5/local_witness_pl13.fixture`,
+`round7/two_plane.fixture`, `ext_a` towers PL10-12) but no closed ring below PL15 ("max sum(t) = -3 vs -2 required").
+
+Closure law: going round a ring, the phase lags (slots) add to whole periods and the X offsets of successors behind
+predecessors add to the blocks moved meanwhile, so  sum t_i = -u * sum lag_i  (u = moves per slot).  The hill climb's
+cheap links are lag 1 with t <= -1 (`round1/SUMMARY.md`), giving sum t = -N where the timing needs -uN: too far
+behind in X (6-ring -6 vs -4).  Cheap links close only if some links take an extra slot of lag at the same X offset
+(an "idle" slot at that link: lag 2, t = -1).  With N cheap links and k idle slots per winding, closure needs
+k/N = (1-u)/u: 1/2 at 3.333, 5/8 at 40/13, 2/3 at 3.0, 1 at 2.5.  So slack does not relax the equation; it raises the
+share of lag-2 links the ring must have (3.333: 4-ring with lags 1,2,1,2; 40/13: 8-ring with five lag-2 links).  It
+helps exactly if lag-2 links are cheap; nobody has catalogued them (the hill climb's link search was lag 1 only).
+Rigid-only slot check (`tools/rigid_slots.py`): towers 4-ring lags 1,2,1,2 (shifts 0,1,3,4) leave 4 of 16 moves
+without a rigid option; 13-slot towers 8-rings (shifts 0,2,4,5,7,9,10,12 and two others) leave 3 of 64; hoppers not
+modelled.
