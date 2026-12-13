@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "test": "node --test \"multiplayer/*.test.js\""
+    "test": "node --test \"multiplayer/*.test.js\" \"graph/*.test.js\""
   },
   "dependencies": {
     "@trystero-p2p/nostr": "0.25.4",

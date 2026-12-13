@@ -41,7 +41,7 @@
       </div>
     </section>
     <aside class="right-panel">
-      <div class="right-tabs" role="tablist" aria-label="Sidebar panels"><button id="tab-general" type="button" role="tab" aria-selected="true" aria-controls="panel-general" class="active">General</button><button id="tab-debug" type="button" role="tab" aria-selected="false" aria-controls="panel-debug">Debug</button></div>
+      <div class="right-tabs" role="tablist" aria-label="Sidebar panels"><button id="tab-general" type="button" role="tab" aria-selected="true" aria-controls="panel-general" class="active">General</button><button id="tab-debug" type="button" role="tab" aria-selected="false" aria-controls="panel-debug">Debug</button><button id="tab-graph" type="button" role="tab" aria-selected="false" aria-controls="panel-graph">Graph</button></div>
       <div id="panel-general" class="right-tab-content" role="tabpanel" aria-labelledby="tab-general">
       <div id="status" class="status panel-section" role="status" aria-live="polite">Loading…</div>
       <div class="panel-section navigation-panel">
@@ -64,6 +64,12 @@
         <div class="panel-section"><label class="piston-info-control" for="piston-info"><span>PISTON INFO</span><select id="piston-info"><option value="none">None</option><option value="max-load">Max load</option><option value="update-order">Update order</option></select></label></div>
         <details class="panel-section slice-panel"><summary>Slice filter <span>optional</span></summary><div class="slice-footer-controls"><div class="slice-row"><label><input id="slice-x-on" type="checkbox"> X</label><input id="slice-x" type="number" value="0"></div><div class="slice-row"><label><input id="slice-y-on" type="checkbox"> Y</label><input id="slice-y" type="number" value="1"></div><div class="slice-row"><label><input id="slice-z-on" type="checkbox"> Z</label><input id="slice-z" type="number" value="0"></div></div></details>
         <div class="panel-section playback-detail-panel"><div class="section-head"><span>PLAYBACK DETAIL</span></div><div class="segmented mode-select" role="group" aria-label="Playback detail"><button id="mode-ticks" class="active" aria-pressed="true">Ticks</button><button id="mode-detailed" aria-pressed="false">Detailed</button></div></div>
+      </div>
+      <div id="panel-graph" class="right-tab-content graph-panel" role="tabpanel" aria-labelledby="tab-graph" hidden>
+        <p id="graph-info" class="graph-info" aria-live="polite"></p>
+        <div id="graph" class="graph"></div>
+        <p id="graph-note" class="graph-note" role="status"></p>
+        <p class="graph-note"><span class="push">X → Y</span>: X brings pistons that push Y, <span class="pull">or pull it</span>. Arrow number: times per cycle. Node number: blocks moved by its heaviest move; a thick ring marks the heaviest. Click a node or arrow to see it in the flyer.</p>
       </div>
     </aside>
   </main>
@@ -129,7 +135,8 @@
           <dl>
             <dt>Browse flyer bank</dt><dd>Search, filter and sort the collection, or click a bar in the chart to open a fastest flyer at that push limit. “At frontier” keeps new speed records (over 0.002 bps better than lower limits), one-limit-higher improvements, and flyers within 0.005 bps of each retained limit’s best. Flyers open paused; copy the page URL to share the selected bank flyer.</dd>
             <dt>Open .flyer</dt><dd>Load a file from your computer. It stays in your browser and is never uploaded. Click its title to rename it.</dd>
-            <dt>Slime and honey</dt><dd>In View mode, click a slime or honey block to color its segment purple. Other slime and honey blocks with the same tick-by-tick movement over the cached history are colored too.</dd>
+            <dt>Slime and honey</dt><dd>In View mode, click a slime or honey block to color its whole connected segment purple. It stays marked while the flyer moves, and in the Graph tab.</dd>
+            <dt>Graph</dt><dd>The Graph tab shows which slime or honey segments bring pistons to which others. Click a node to color that segment, or an arrow to outline its pistons.</dd>
             <dt>New flyer</dt><dd>Start an Untitled six-block engine at push limit 12. You will be warned before replacing substantial edits.</dd>
             <dt>Edit / View</dt><dd>Edit resets to tick 0 and disables playback. Choose a hotbar slot with 1–9 or 0. Right-click a block within 36 blocks to place beside it; pistons default to +X and stickies to −X. While holding right-click, directional blocks use the last player-movement direction; mouse turning does not change facing. With a non-directional block, the first cell looks placed immediately. Your first movement chooses an axis, then aiming into empty space previews further ghost blocks along that axis, stopping before an occupied cell. Release to place. Left-click deletes; in fullscreen, hold it to break blocks within 36 blocks. Z or middle-click picks a block type. T cycles piston states or toggles observer power. Change push limit in the bar above the canvas.</dd>
             <dt>Export</dt><dd>Download the current time-zero design, including edits, as a .flyer file.</dd>

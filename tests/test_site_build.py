@@ -50,7 +50,8 @@ class SiteBuildTests(unittest.TestCase):
             bank.mkdir(parents=True)
             for name in ("app.js", "index.html", "style.css", "flyer-io.js"):
                 shutil.copy2(build_site.VIEWER / name, viewer / name)
-            shutil.copytree(build_site.VIEWER / build_site.MULTIPLAYER, viewer / build_site.MULTIPLAYER)
+            for folder in build_site.MODULES:
+                shutil.copytree(build_site.VIEWER / folder, viewer / folder)
             modules = viewer / "node_modules"
             for source in build_site.VENDOR:
                 dependency = modules / source.replace("*", "index")
@@ -88,10 +89,11 @@ class SiteBuildTests(unittest.TestCase):
             self.assertIn(f"bank.json?v={manifest_hash}", app)
             self.assertNotIn("__BANK_HASH__", app)
             self.assertNotIn("__IO_HASH__", app)
-            self.assertNotIn("__MP_HASH__", app)
-            for module in (dist / build_site.MULTIPLAYER).glob("*.js"):
-                self.assertNotIn("__MP_HASH__", module.read_text(encoding="utf-8"))
-            self.assertFalse(list((dist / build_site.MULTIPLAYER).glob("*.test.js")))
+            for folder, placeholder in build_site.MODULES.items():
+                self.assertNotIn(placeholder, app)
+                for module in (dist / folder).glob("*.js"):
+                    self.assertNotIn("_HASH__", module.read_text(encoding="utf-8"))
+                self.assertFalse(list((dist / folder).glob("*.test.js")))
             # Vendored .mjs modules are served as .js with matching relative imports.
             core = (dist / "vendor/trystero-core/index.js").read_text(encoding="utf-8")
             self.assertIn('import "./utils.js";', core)

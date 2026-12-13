@@ -2,14 +2,16 @@ import * as THREE from 'three';
 
 import {parseFlyer,serializeFlyer} from './flyer-io.js?v=__IO_HASH__';
 import {setupMultiplayer} from './multiplayer/ui.js?v=__MP_HASH__';
+import {identify,movesOf,applyMoves} from './graph/tracker.js?v=__GRAPH_HASH__';
+import {drawGraph,rounded} from './graph/view.js?v=__GRAPH_HASH__';
 
-let wasm;
+let wasm,wasmModule;
 const utf8 = new TextDecoder();
 async function loadWasm() {
   const response = await fetch('./fastflyer.wasm?v=__WASM_HASH__');
   if (!response.ok) throw Error(`Could not load simulation engine (${response.status})`);
-  const {instance} = await WebAssembly.instantiate(await response.arrayBuffer(), {});
-  wasm = instance.exports;
+  const {instance,module} = await WebAssembly.instantiate(await response.arrayBuffer(), {});
+  wasm = instance.exports;wasmModule = module;
 }
 function runEngine(input,tick=0,simulate=false,detailed=false) {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
@@ -345,123 +347,44 @@ function rememberFlyer(){
   });
 }
 let history = [], frontier = 0, detailTrace = null, detailBase = 0, playbackAccumulator = 0;
-let segmentLedger=null,segmentLedgerRunning=false,segmentLedgerWanted=-1,segmentLedgerGeneration=0;
-let selectedSegmentId=null,selectedSegmentAnchor=null,segmentHighlightCache=null;
-function resetSegmentTracking(){
-  segmentLedgerGeneration++;segmentLedger=null;segmentLedgerRunning=false;segmentLedgerWanted=-1;
-  selectedSegmentId=null;selectedSegmentAnchor=null;segmentHighlightCache=null;
+// Block tracking. `identity` numbers the blocks at tick 0 and `tracked.at` maps
+// positions to those numbers at `tracked.tick`; it steps along with the history.
+// A selected block or body is remembered by number, so it never gets lost.
+let identity=null,tracked=null,selectedId=null,highlight=null;
+function tickMoves(tick){
+  const item=entry(tick);
+  return item.moves||=movesOf(parseFlyer(item.bytes),item.origin);
 }
-function moveSegmentIdentities(positions,step,motion){
-  if(!['extend','retract'].includes(step.action)||step.movement?.failure)return;
-  const moves=[];
-  for(let i=0;i<(step.movement?.sources.length||0);i++){
-    const source=step.movement.sources[i],destination=step.movement.destinations[i];
-    const id=positions.get(key(source));
-    if(id!==undefined&&destination)moves.push([key(source),key(destination),id,source,destination]);
+function trackTo(tick){
+  while(tracked.tick<tick)applyMoves(tracked.at,tickMoves(++tracked.tick));
+  while(tracked.tick>tick)applyMoves(tracked.at,tickMoves(tracked.tick--),true);
+  return tracked.at;
+}
+// Block numbers by position for what is on screen, including a half-done tick.
+function blocksAtView(){
+  if(!detailTrace||stepIndex>=detailTrace.steps.length)return trackTo(tickIndex);
+  const at=new Map(trackTo(detailBase));
+  for(const step of detailTrace.steps.slice(0,stepIndex))
+    if(['extend','retract'].includes(step.action)&&step.movement&&!step.movement.failure)
+      applyMoves(at,[{from:step.movement.sources.map(key),to:step.movement.destinations.map(key)}]);
+  return at;
+}
+// Positions of the highlighted body (purple) and pistons (outlined). Also moves
+// the selected block along with the flyer.
+function highlightAtView(){
+  const body=new Set(),pistons=[];
+  if(editorMode==='view'&&(selectedId!==null||highlight))for(const [pos,id] of blocksAtView()){
+    if(id===selectedId)selected=pos.split(',').map(Number);
+    if(highlight?.body!==undefined&&identity.bodyOf[id]===highlight.body)body.add(pos);
+    if(highlight?.arrow?.pistons.includes(id))pistons.push(pos.split(',').map(Number));
   }
-  for(const [source] of moves)positions.delete(source);
-  for(const [,destination,id,source,target] of moves){
-    positions.set(destination,id);
-    const prior=motion.get(id)||[0,0,0];
-    motion.set(id,prior.map((value,i)=>value+target[i]-source[i]));
-  }
-}
-function segmentPositionsAtView(){
-  if(!segmentLedger)return null;
-  const partial=detailTrace&&stepIndex<detailTrace.steps.length;
-  const positions=segmentLedger.positions.get(partial?detailBase:tickIndex);
-  if(!positions)return null;
-  if(!partial)return positions;
-  const current=new Map(positions),partialMotion=new Map();
-  for(let i=0;i<stepIndex;i++)moveSegmentIdentities(current,detailTrace.steps[i],partialMotion);
-  return current;
-}
-function resolveSelectedSegmentId(){
-  if(selectedSegmentId!==null||!selectedSegmentAnchor||!segmentLedger)return;
-  const {tick,position,steps}=selectedSegmentAnchor;
-  const start=segmentLedger.positions.get(tick);
-  if(!start)return;
-  const positions=new Map(start),motion=new Map();
-  for(const step of steps)moveSegmentIdentities(positions,step,motion);
-  selectedSegmentId=positions.get(position)??null;
-}
-function connectedMaterial(cells,start,kind){
-  const result=new Set(),queue=[start];
-  while(queue.length){
-    const pos=queue.pop(),id=key(pos);
-    if(result.has(id)||(cells.get(id)&15)!==kind)continue;
-    result.add(id);
-    for(const direction of directions)queue.push(pos.map((value,i)=>value+direction[i]));
-  }
-  return result;
-}
-function highlightedSegments(cells){
-  if(editorMode!=='view'||!selectedSegmentAnchor||!selected)return new Set();
-  const positions=segmentPositionsAtView();
-  resolveSelectedSegmentId();
-  if(positions&&selectedSegmentId!==null){
-    const tracked=[...positions].find(([,id])=>id===selectedSegmentId);
-    if(tracked)selected=tracked[0].split(',').map(Number);
-    const cacheKey=`${segmentLedger.start}:${tickIndex}:${detailTrace?stepIndex:'tick'}:${selectedSegmentId}`;
-    if(segmentHighlightCache?.key===cacheKey)return segmentHighlightCache.cells;
-    const through=detailTrace&&stepIndex<detailTrace.steps.length?detailBase:tickIndex;
-    if(through===segmentLedger.start){
-      const kind=cells.get(key(selected))&15;
-      return [1,2].includes(kind)?connectedMaterial(cells,selected,kind):new Set();
-    }
-    const sameMotion=id=>{
-      for(let tick=segmentLedger.start+1;tick<=through;tick++){
-        const moves=segmentLedger.motion.get(tick),a=moves?.get(id)||[0,0,0],b=moves?.get(selectedSegmentId)||[0,0,0];
-        if(a.some((value,i)=>value!==b[i]))return false;
-      }
-      return true;
-    };
-    const matches=new Set([...positions].filter(([pos,id])=>
-      [1,2].includes(cells.get(pos)&15)&&sameMotion(id)).map(([pos])=>pos));
-    segmentHighlightCache={key:cacheKey,cells:matches};return matches;
-  }
-  const kind=cells.get(key(selected))&15;
-  return [1,2].includes(kind)?connectedMaterial(cells,selected,kind):new Set();
+  return {body,pistons};
 }
 function selectViewBlock(pos){
-  selected=pos;selectedSegmentId=null;segmentHighlightCache=null;
-  const cell=pos&&stateAt(stepIndex).cells.get(key(pos));
-  const partial=detailTrace&&stepIndex<detailTrace.steps.length;
-  selectedSegmentAnchor=cell!==undefined&&[1,2].includes(cell&15)?{
-    tick:partial?detailBase:tickIndex,position:key(pos),
-    steps:partial?detailTrace.steps.slice(0,stepIndex):[]}:null;
-  if(!selectedSegmentAnchor)segmentLedgerWanted=segmentLedger?.end??-1;
-  render();
-  if(selectedSegmentAnchor)requestSegmentLedger(frontier);
-}
-async function requestSegmentLedger(target){
-  segmentLedgerWanted=Math.max(segmentLedgerWanted,target);
-  if(segmentLedgerRunning||!selectedSegmentAnchor)return;
-  segmentLedgerRunning=true;const generation=segmentLedgerGeneration;
-  try{
-    if(!segmentLedger||segmentLedger.end<history[0].tick){
-      const first=history[0],initial=shiftTrace(runEngine(first.bytes).trace,first.origin);
-      const positions=new Map(initial.initial.filter(row=>[1,2].includes(row[3]&15))
-        .map(row=>[key(row.slice(0,3)),key(row.slice(0,3))]));
-      segmentLedger={start:first.tick,end:first.tick,positions:new Map([[first.tick,positions]]),motion:new Map()};
-    }
-    while(segmentLedger.end<segmentLedgerWanted&&generation===segmentLedgerGeneration){
-      const previous=entry(segmentLedger.end);
-      if(!previous)break;
-      const tick=segmentLedger.end+1;
-      const data=shiftTrace(runEngine(previous.bytes,tick,true,true).trace,previous.origin);
-      const positions=new Map(segmentLedger.positions.get(segmentLedger.end)),motion=new Map();
-      for(const step of data.steps)moveSegmentIdentities(positions,step,motion);
-      segmentLedger.positions.set(tick,positions);segmentLedger.motion.set(tick,motion);segmentLedger.end=tick;
-      while(segmentLedger.start<history[0].tick){
-        segmentLedger.positions.delete(segmentLedger.start);
-        segmentLedger.motion.delete(segmentLedger.start+1);segmentLedger.start++;
-      }
-      if((tick&7)===0)await new Promise(resolve=>setTimeout(resolve,0));
-    }
-    if(generation===segmentLedgerGeneration){segmentHighlightCache=null;render();}
-  }catch(error){if(generation===segmentLedgerGeneration)showError(error);}
-  finally{if(generation===segmentLedgerGeneration)segmentLedgerRunning=false;}
+  selected=pos;selectedId=pos?blocksAtView().get(key(pos))??null:null;
+  const body=selectedId===null?-1:identity.bodyOf[selectedId];
+  highlight=body<0?null:{body};
+  showSelection();render();
 }
 let pistonInfoKey='',pistonLabels=[];
 let orderCache=null,maxLoadGeneration=0,maxLoadScanned=-1,maxLoadBytes=null,maxLoadOrigin=null;
@@ -719,8 +642,7 @@ const frontFacingOutlines=[];
 const geometryCache=new Map(),materialCache=new Map();
 const sharedGeometries=new Set(),sharedMaterials=new Set();
 const segmentPurple=new THREE.MeshStandardMaterial({color:0xa77af2,emissive:0x381766,emissiveIntensity:.22,roughness:.72});
-const movingSegmentPurple=segmentPurple.clone();
-sharedMaterials.add(segmentPurple);sharedMaterials.add(movingSegmentPurple);
+sharedMaterials.add(segmentPurple);
 function geometry(id,create){
   if(!geometryCache.has(id)){const value=create();geometryCache.set(id,value);sharedGeometries.add(value);}
   return geometryCache.get(id);
@@ -875,7 +797,7 @@ function makeBlock(pos,cell,arms,armStickiness,powered=false,glassMask=63,purple
   const block=decode(cell);
   if(block.kind===10) {makeArm(pos,block,arms.get(key(pos)),armStickiness.get(key(pos))||false);return;}
   if(block.kind===8) {makeRod(pos,block);return;}
-  const material=purple?(block.moving?movingSegmentPurple:segmentPurple):[7,9].includes(block.kind)?faceMaterials(block,powered&&!block.moving):standardMaterial(displayedTexture(plainTexture(block.kind),block.moving),.73,{metalness:.03,transparent:block.kind===4,opacity:block.kind===4?.42:1,depthWrite:block.kind!==4});
+  const material=purple?segmentPurple:[7,9].includes(block.kind)?faceMaterials(block,powered&&!block.moving):standardMaterial(displayedTexture(plainTexture(block.kind),block.moving),.73,{metalness:.03,transparent:block.kind===4,opacity:block.kind===4?.42:1,depthWrite:block.kind!==4});
   const shortened=block.kind===9&&block.state!==0;
   const depth=shortened ? .75 : 1;
   const mesh=new THREE.Mesh(block.kind===4?glassGeometry(glassMask):box(1,1,depth),material);
@@ -913,7 +835,7 @@ function makeBulkBlocks(entries,cells,motionByDestination,highlighted) {
   const cube=box(),dummy=new THREE.Object3D();
   for(const group of groups.values()) {
     const block=group[0][1],mask=group[0][2],purple=group[0][3];
-    const material=purple?(block.moving?movingSegmentPurple:segmentPurple):standardMaterial(displayedTexture(plainTexture(block.kind),block.moving),.73,{metalness:.03,transparent:block.kind===4,opacity:block.kind===4?.42:1,depthWrite:block.kind!==4});
+    const material=purple?segmentPurple:standardMaterial(displayedTexture(plainTexture(block.kind),block.moving),.73,{metalness:.03,transparent:block.kind===4,opacity:block.kind===4?.42:1,depthWrite:block.kind!==4});
     const mesh=new THREE.InstancedMesh(block.kind===4?glassGeometry(mask):cube,material,group.length);
     mesh.userData.positions=group.map(([pos])=>pos);
     group.forEach(([pos],i)=>{dummy.position.copy(point(pos));dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
@@ -945,7 +867,7 @@ function trackMoving(objects,delta){
 function trackMovingFlash(objects){
   for(const object of objects)object.traverse(child=>{
     const materials=Array.isArray(child.material)?child.material:child.material?[child.material]:[];
-    for(const material of materials)if(material.isMeshStandardMaterial){
+    for(const material of materials)if(material.isMeshStandardMaterial&&material!==segmentPurple){
       material.emissive.set(0xffffff);movingFlashMaterials.add(material);
     }
   });
@@ -978,8 +900,7 @@ function render() {
   if(!trace)return;
   clearContent();
   const {cells,owners,arms,info,middle,minimumX}=stateAt(stepIndex);
-  const segmentHighlight=highlightedSegments(cells);
-  if(selectedSegmentAnchor&&(!segmentLedger||segmentLedger.end<frontier))requestSegmentLedger(frontier);
+  const {body:segmentHighlight,pistons:pistonHighlight}=highlightAtView();
   flyerMiddle.copy(middle);
   if(!detailTrace&&stepIndex===0){const item=entry(tickIndex);if(item)item.middle=middle.toArray();}
   const armDirections=new Map(arms.map(([pos,direction])=>[key(pos),direction]));
@@ -1062,6 +983,14 @@ function render() {
       const delta=motionByDestination.get(key(selected));if(delta)trackMoving([outline],delta);
     }
   }
+  for(const pos of pistonHighlight)if(allowed(pos)){
+    // Drawn over everything, because most pistons sit inside the flyer.
+    const color=highlight.arrow.kind==='pull'?0xff5a50:0x3d9dff,look={color,depthTest:false,transparent:true};
+    const parts=[new THREE.Mesh(box(1.02,1.02,1.02),new THREE.MeshBasicMaterial({...look,opacity:.4})),
+      new THREE.LineSegments(geometry('piston-highlight',()=>new THREE.EdgesGeometry(box(1.02,1.02,1.02))),new THREE.LineBasicMaterial(look))];
+    for(const part of parts){part.position.copy(point(pos));part.renderOrder=5;content.add(part);}
+    const delta=motionByDestination.get(key(pos));if(delta)trackMoving(parts,delta);
+  }
   updateMovingVisuals(performance.now());
   updatePistonHeads(performance.now());
   updateMovingFlash(performance.now());
@@ -1118,7 +1047,7 @@ function ensureNext(tick,detailed=false) {
     const origin=current.origin.map((value,i)=>value-result.shift[i]);
     history.push({tick:tick+1,bytes:result.bytes,origin});frontier=tick+1;
     // Retain 200 previous tick states at the frontier; rewinding never resimulates them.
-    while(history.length>201)history.shift();
+    while(history.length>201){if(tracked.tick===history[0].tick)trackTo(tracked.tick+1);history.shift();}
   }
   if(detailed)result.trace=shiftTrace(result.trace,current.origin);
   return result;
@@ -1242,7 +1171,6 @@ function displayName(name){return name.trim().replace(/\.flyer$/i,'').trim()||'U
 function captureBaseline(){loadedBaseline={bytes:sourceBytes.slice(),origin:[...sourceOrigin]};}
 function installFlyer(bytes,title,origin=[0,0,0],preserveCamera=false) {
   const result=runEngine(bytes);
-  resetSegmentTracking();
   clearPistonStats();
   motionFrameKey='';
   sourceBytes=result.bytes;sourceTitle=displayName(title);sourceOrigin=origin.map((value,i)=>value-result.shift[i]);
@@ -1250,6 +1178,7 @@ function installFlyer(bytes,title,origin=[0,0,0],preserveCamera=false) {
   detailTrace=null;detailBase=0;stepIndex=0;trace=shiftTrace(result.trace,sourceOrigin);selected=null;
   travelOriginX=trace.initial.length?trace.initial.reduce((min,row)=>Math.min(min,row[0]),Infinity):0;
   editFlyer=parseFlyer(sourceBytes);
+  identity=identify(editFlyer,sourceOrigin);tracked={tick:0,at:new Map(identity.at)};selectedId=null;highlight=null;
   if(sourceOrigin.some(Boolean)){
     const world=id=>id.split(',').map((value,i)=>Number(value)+sourceOrigin[i]).join(',');
     editFlyer.cells=new Map([...editFlyer.cells].map(([id,cell])=>[world(id),cell]));
@@ -1261,12 +1190,14 @@ function installFlyer(bytes,title,origin=[0,0,0],preserveCamera=false) {
   $('status').textContent='';$('status').classList.remove('error');
   $('export').disabled=false;
   stopPlayback();if(!preserveCamera)frameCamera();render();followAnchor.copy(flyerMiddle);followVelocity.set(0,0,0);
+  showSelection();refreshGraph();
   emitApp('flyer');
 }
 // Back to tick 0 of the same design, keeping a following camera in place.
 function restartFromSource(){
-  const previousMiddle=flyerMiddle.clone();
+  const previousMiddle=flyerMiddle.clone(),keep=[selectedId,highlight];
   installFlyer(sourceBytes,sourceTitle,sourceOrigin,true);
+  if(keep[0]!==null||keep[1]){[selectedId,highlight]=keep;showSelection();render();}
   if($('follow-flyer').checked)camera.position.x+=flyerMiddle.x-previousMiddle.x;
 }
 const paletteSlots=[
@@ -1337,7 +1268,7 @@ function setEditorMode(mode,{remote=false}={}){
     if(playbackMode!=='ticks')setMode('ticks');
   }
   editorMode=mode;
-  selected=null;
+  selected=null;selectedId=null;highlight=null;
   for(const choice of ['view','edit']){
     const active=choice===mode;
     $('mode-'+choice).classList.toggle('active',active);
@@ -1392,14 +1323,62 @@ $('push-limit').addEventListener('change',commitPushLimit);
 $('push-limit').addEventListener('keydown',event=>{
   if(event.key==='Enter'){event.preventDefault();commitPushLimit();$('push-limit').blur();}
 });
-for(const tabName of ['general','debug'])$('tab-'+tabName).onclick=()=>{
-  for(const name of ['general','debug']){
+const panelTabs=['general','debug','graph'];
+for(const tabName of panelTabs)$('tab-'+tabName).onclick=()=>{
+  for(const name of panelTabs){
     const active=name===tabName;
     $('tab-'+name).classList.toggle('active',active);
     $('tab-'+name).setAttribute('aria-selected',String(active));
     $('panel-'+name).hidden=!active;
   }
+  document.querySelector('.layout').classList.toggle('graph-open',tabName==='graph');
+  refreshGraph();
 };
+// Graph tab: a worker simulates the time-zero design whenever the tab shows a new one.
+let graphWorker=null,graphBytes=null,graph=null,showInGraph=null;
+function refreshGraph(){
+  if($('panel-graph').hidden||!sourceBytes||(graphBytes?.length===sourceBytes.length&&graphBytes.every((byte,i)=>byte===sourceBytes[i])))return;
+  graphBytes=sourceBytes;graph=null;showInGraph=null;graphWorker?.terminate();
+  $('graph').replaceChildren();$('graph-info').textContent='';$('graph-note').textContent='Simulating…';
+  graphWorker=new Worker(new URL('./graph/worker.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
+  const fail=message=>{$('graph-note').textContent=`Could not make the graph: ${message}`;};
+  graphWorker.onerror=event=>fail(event.message||'the worker did not start');
+  graphWorker.onmessage=({data})=>{
+    if(data.error)return fail(data.error);
+    if(!data.graph){$('graph-note').textContent=`Simulating… ${Math.min(99,Math.round(data.progress*100))}%`;return;}
+    const changed=!graph||data.done;graph=data.graph;
+    if(changed)paintGraph();
+    const {cycle,cycles}=graph;
+    $('graph-note').textContent=!graph.edges.length?'No body carries pistons to another one.':
+      !cycle?'No repeating cycle, so the numbers are per second.':
+      `One cycle = ${cycle/2} rt${graph.edges.some(edge=>edge.moves%1)?` · decimals are averages${data.done?` over ${cycles} cycles`:', still measuring…'}`:''}`;
+  };
+  graphWorker.postMessage({module:wasmModule,bytes:sourceBytes});
+}
+function paintGraph(){
+  $('graph').replaceChildren();showInGraph=null;
+  if(!graph.edges.length)return;
+  if(highlight?.arrow)highlight.arrow=graph.edges.find(({src,dst,kind})=>
+    src===highlight.arrow.src&&dst===highlight.arrow.dst&&kind===highlight.arrow.kind)||highlight.arrow;
+  showInGraph=drawGraph($('graph'),graph,choice=>{
+    if(editorMode==='edit')return;
+    selected=null;selectedId=null;highlight=choice;showSelection();render();
+  });
+  showSelection();
+}
+// Mark the highlighted body or arrow in the graph and describe it.
+function showSelection(){
+  showInGraph?.(highlight);
+  const per=graph?.cycle?'per cycle':'per second';let text='';
+  if(graph&&highlight?.arrow){
+    const {src,dst,kind,moves,pistons}=highlight.arrow,[a,b]=[src,dst].map(i=>graph.nodes[i].name);
+    text=`${a} brings ${pistons.length} piston${pistons.length===1?'':'s'} that ${kind} ${b} ${rounded(moves)}× ${per} (marked in the flyer)`;
+  }else if(graph&&highlight){
+    const node=graph.nodes[highlight.body];
+    text=`${node.name}: ${node.cells} ${node.material} blocks · moves ${rounded(node.moves)}× ${per} · heaviest move ${node.load} blocks`;
+  }
+  $('graph-info').textContent=text;
+}
 $('export').onclick=()=>{
   if(!sourceBytes)return;
   const url=URL.createObjectURL(new Blob([sourceBytes],{type:'application/octet-stream'}));

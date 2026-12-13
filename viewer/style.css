@@ -220,3 +220,23 @@ html,body{height:100%;overflow:hidden}
 #join-name:focus{outline:2px solid #6bdecc;outline-offset:1px}
 .join-error{min-height:16px;margin-top:6px;color:#ff9c90;font-size:11px}
 .join-error:empty{min-height:0}
+/* Graph tab */
+@media(min-width:901px){.layout.graph-open{grid-template-columns:minmax(0,1fr) clamp(310px,36vw,520px)}}
+.graph-panel{padding:12px;gap:10px}
+.graph-info,.graph-note{margin:0;font-size:12px;line-height:1.5;color:#9bb3b7}
+.graph-info{min-height:36px;color:#d4fff5}
+.graph svg{display:block;width:100%;height:auto;margin:0 auto}
+.graph .arrow{fill:none;stroke-linecap:round}
+.graph .arrow.push{stroke:#4c9be8}.graph .arrow.pull{stroke:#e5605a}
+.graph .head.push{fill:#4c9be8}.graph .head.pull{fill:#e5605a}
+.graph .hit{fill:none;stroke:transparent;stroke-width:16;cursor:pointer}
+.graph .body{cursor:pointer}
+.graph circle{fill:#16232a;stroke:#c9d8da;stroke-width:1.2}
+.graph .heaviest circle{stroke-width:3.2}
+.graph text{fill:#eaf2f3;text-anchor:middle;font-size:12px;pointer-events:none}
+.graph .name{font-size:14px;font-weight:600}
+.graph .load{font-size:11px}
+.graph .count{paint-order:stroke;stroke:#10191d;stroke-width:4px}
+.graph .focused .arrow:not(.on),.graph .focused .count:not(.on),.graph .focused .body:not(.on){opacity:.22}
+.graph .picked circle{fill:#5f3fa0}
+.graph-note .push{color:#6db8ff}.graph-note .pull{color:#ff7d75}

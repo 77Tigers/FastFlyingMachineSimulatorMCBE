@@ -15,7 +15,8 @@ from fastflyer import Block, Flyer, Kind
 from scripts.update_bank import engine_fingerprint
 
 VIEWER = ROOT / "viewer"
-MULTIPLAYER = "multiplayer"
+# Folders of browser modules, with the placeholder that stands for their hash.
+MODULES = {"multiplayer": "__MP_HASH__", "graph": "__GRAPH_HASH__"}
 # Browser copies of npm packages, as {node_modules source: dist/vendor destination}.
 VENDOR = {
     "three/build/three.module.js": "three.module.js",
@@ -44,6 +45,12 @@ def categories(flyer: Flyer) -> list[str]:
 def copy(source: Path, destination: Path) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, destination)
+
+
+def fill(text: str, hashes: dict[str, str]) -> str:
+    for placeholder, value in hashes.items():
+        text = text.replace(placeholder, value)
+    return text
 
 
 def copy_module(source: Path, destination: Path) -> None:
@@ -78,16 +85,18 @@ def main() -> None:
                 copy_module(match, DIST / "vendor" / destination / match.name)
         else:
             copy_module(modules / source, DIST / "vendor" / destination)
-    # Multiplayer modules import each other with ?v=__MP_HASH__, so one hash of
+    # Modules of a folder import each other with ?v=<placeholder>, so one hash of
     # the whole folder busts every cached module together.
-    multiplayer_sources = sorted(path for path in (VIEWER / MULTIPLAYER).glob("*.js")
-                                 if not path.name.endswith(".test.js"))
-    multiplayer_hash = sha256(b"".join(path.read_bytes() for path in multiplayer_sources)).hexdigest()[:12]
-    shutil.rmtree(DIST / MULTIPLAYER, ignore_errors=True)
-    for path in multiplayer_sources:
-        target = DIST / MULTIPLAYER / path.name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(path.read_text(encoding="utf-8").replace("__MP_HASH__", multiplayer_hash), encoding="utf-8")
+    hashes = {"__IO_HASH__": digest(DIST / "flyer-io.js")}
+    for folder, placeholder in MODULES.items():
+        sources = sorted(path for path in (VIEWER / folder).glob("*.js") if not path.name.endswith(".test.js"))
+        hashes[placeholder] = sha256(b"".join(path.read_bytes() for path in sources)
+                                     + hashes["__IO_HASH__"].encode()).hexdigest()[:12]
+        shutil.rmtree(DIST / folder, ignore_errors=True)
+        for path in sources:
+            target = DIST / folder / path.name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(fill(path.read_text(encoding="utf-8"), hashes), encoding="utf-8")
 
     demo = Flyer(rng_state=2)
     demo.set((0, 0, 0), Block.piston(0))
@@ -129,11 +138,8 @@ def main() -> None:
     # Include the bank contents in the app URL too: a bank-only deployment must
     # invalidate both the manifest and any previously cached flyer downloads.
     app = DIST / "app.js"
-    app.write_text(app.read_text(encoding="utf-8")
-        .replace("__WASM_HASH__", digest(wasm))
-        .replace("__BANK_HASH__", digest(DIST / "bank.json"))
-        .replace("__IO_HASH__", digest(DIST / "flyer-io.js"))
-        .replace("__MP_HASH__", multiplayer_hash), encoding="utf-8")
+    hashes |= {"__WASM_HASH__": digest(wasm), "__BANK_HASH__": digest(DIST / "bank.json")}
+    app.write_text(fill(app.read_text(encoding="utf-8"), hashes), encoding="utf-8")
     html = DIST / "index.html"
     html.write_text(html.read_text(encoding="utf-8")
         .replace("__STYLE_HASH__", digest(DIST / "style.css"))

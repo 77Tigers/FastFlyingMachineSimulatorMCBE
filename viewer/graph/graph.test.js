@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {identify,movesOf,applyMoves} from './tracker.js';
+import {recorder} from './analyse.js';
+import {serializeFlyer} from '../flyer-io.js';
+
+const SLIME=1,HONEY=2,PISTON=9,ARM=10,MOVING=16;
+const piston=({sticky=false,direction=0,state=0}={})=>PISTON|direction<<5|(sticky?256:0)|state<<10;
+const flyer=(cells,lists={})=>({phaseX:0,phaseZ:0,rngState:0n,pushLimit:12,
+  cells:new Map(Object.entries(cells)),pistonLists:new Map(Object.entries(lists))});
+
+test('bodies are connected pieces of one material, named back to front',()=>{
+  const {at,bodies,bodyOf}=identify(flyer({'5,0,0':SLIME,'6,0,0':SLIME,'7,0,0':HONEY,'0,0,0':SLIME,'1,0,0':piston(),'2,0,0':ARM}));
+  assert.deepEqual(bodies.map(body=>[body.name,body.material,body.members.length]),[['A','slime',1],['B','slime',2],['C','honey',1]]);
+  assert.equal(at.has('2,0,0'),false);
+  assert.equal(bodyOf[at.get('6,0,0')],1);
+  assert.equal(bodyOf[at.get('1,0,0')],-1);
+});
+
+test('pushes and pulls are read from pistons in states 1 and 3, and can be undone',()=>{
+  const pushed=movesOf(flyer({'0,0,0':piston({state:1}),'1,0,0':ARM,'2,0,0':SLIME|MOVING,'3,0,0':SLIME|MOVING},{'0,0,0':['2,0,0','3,0,0']}),[10,0,0]);
+  assert.deepEqual(pushed,[{piston:'10,0,0',pull:false,from:['11,0,0','12,0,0'],to:['12,0,0','13,0,0']}]);
+  const pulled=movesOf(flyer({'5,0,0':piston({sticky:true,direction:1,state:3}),'4,0,0':SLIME|MOVING},{'5,0,0':['4,0,0']}));
+  assert.deepEqual(pulled,[{piston:'5,0,0',pull:true,from:['3,0,0'],to:['4,0,0']}]);
+  assert.deepEqual(movesOf(flyer({'0,0,0':piston({state:2})},{'0,0,0':['2,0,0']})),[]);
+  const at=new Map([['11,0,0',0],['12,0,0',1]]);
+  applyMoves(at,pushed);assert.deepEqual([...at],[['12,0,0',0],['13,0,0',1]]);
+  applyMoves(at,pushed,true);assert.deepEqual(new Map([...at].sort()),new Map([['11,0,0',0],['12,0,0',1]]));
+});
+
+test('a push counts for the body that brought the piston',()=>{
+  // Every 4 ticks: body A (and the piston on it) moves at tick 0, the piston pushes B at tick 2.
+  const A=SLIME,B=HONEY,width=1000;
+  const frame=(a,b,cells={},lists={})=>serializeFlyer(flyer({'0,0,0':SLIME,[`${a},1,0`]:A,[`${b},0,0`]:B,
+    [`${width},3,0`]:piston(),...cells},lists)).bytes;
+  const p=a=>`${a},0,1`,start=frame(5,9,{[p(5)]:piston(),'0,5,5':piston()});
+  const record=recorder(start);
+  let a=5,b=9;
+  for(let tick=0;tick<600;tick++){
+    let cells={[p(a)]:piston(),'0,5,5':piston()},lists={};
+    if(tick%4===0){a++;cells={[p(a)]:piston()|MOVING,'0,5,5':piston({state:1})};lists={'0,5,5':[`${a},1,0`,p(a)]};}
+    if(tick%4===2){b++;cells={[p(a)]:piston({state:1}),'0,5,5':piston()};lists={[p(a)]:[`${b},0,0`]};}
+    record.record(frame(a,b,cells,lists),[0,0,0]);
+  }
+  const graph=record.graph();
+  assert.equal(graph.cycle,4);
+  const names=graph.edges.map(({src,dst,kind,moves})=>[graph.nodes[src].material,graph.nodes[dst].material,kind,moves]);
+  assert.deepEqual(names,[['slime','honey','push',1]]);
+  assert.deepEqual(graph.nodes.map(node=>node.load),[0,2,1]);
+});
