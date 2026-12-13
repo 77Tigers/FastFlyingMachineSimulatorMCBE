@@ -346,3 +346,8 @@ heaviest first), trees hung outward.  Readings:
 - (v3) Node number = heaviest move of the body (cells + every block riding it).  Its maximum equals the banked
   PL on all 9 picks, so the graph shows where the PL is set and where there is slack (e.g. tm_smol: 9 bodies
   at 12, L M at 9; PL15: back ring all at 15, tower tips 12-13).  Self loops and the flat-4 card dropped.
+- (v4) Added tm_7pl, twin_screw tailplate, wmwmmm_screw6, ab_push_pull_9body, mv4_symmetric_easy_compact and one
+  N_k flyer per class (k=2 link, k=3 link (80 bodies), k=4 nu chains, k=5 square, k=6 lat, k=10 latbig, k=14
+  terrace).  Max load = banked PL on all 19 (mv4 drifts: needs a 200+400 tick window to reach 43).  hoptrace
+  labels bodies past 'z' as U+0100+rank now, so any body count parses.  The N_k square/latbig/terrace graphs
+  are single push rings with every body at the same load: the constructor's flat-load design is visible.

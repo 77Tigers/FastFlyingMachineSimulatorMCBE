@@ -1,5 +1,5 @@
 // hoptrace FILE TICKS W0 PERIOD [LIMIT]
-// Glue bodies = same-material face-connected glue components at tick 0 (labelled A,B,C,... by mean x).
+// Glue bodies = same-material face-connected glue components at tick 0 (labelled A,B,C,... by mean x; past z, U+0100+rank).
 // Prints, for every non-glue block, one cell per slot from W0: Fx = fired (extend) pushing body x,
 // R = retract action (Rx = sticky pull of body x), rx = moved together with body x, .. = still. Pistons get a second line with
 // power at the slot's even tick (P) / odd tick (p) / both (B).
@@ -27,7 +27,7 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
   nb+=1;}
  let mut mx:Vec<(f64,usize)>=(0..nb).map(|b|{let v:Vec<i64>=(0..n).filter(|&i|body[i]==b).map(|i|init[i].x).collect();(v.iter().sum::<i64>() as f64/v.len() as f64,b)}).collect();
  mx.sort_by(|x,y|x.partial_cmp(y).unwrap());
- let mut lab=vec![' ';nb];for (r,(_,b)) in mx.iter().enumerate(){lab[*b]=(b'A'+r as u8) as char;}
+ let mut lab=vec![' ';nb];for (r,(_,b)) in mx.iter().enumerate(){lab[*b]=if r<58{(b'A'+r as u8) as char}else{char::from_u32(0x100+r as u32).unwrap()};}
  for (_,b) in &mx{let c=(0..n).filter(|&i|body[i]==*b).count();println!("body {} = {} {} cells",lab[*b],c,if kinds[(0..n).find(|&i|body[i]==*b).unwrap()].kind()==Kind::Slime{"slime"}else{"honey"});}
  if std::env::var("HOP_CENTRE").is_ok(){for (_,b) in &mx{let v:Vec<usize>=(0..n).filter(|&i|body[i]==*b).collect();let m=|g:&dyn Fn(&Coord)->i64|v.iter().map(|&i|g(&init[i])).sum::<i64>() as f64/v.len() as f64;
   println!("centre {} {:.2} {:.2} {:.2}",lab[*b],m(&|c|c.x),m(&|c|c.y),m(&|c|c.z));}}

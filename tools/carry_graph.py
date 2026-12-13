@@ -28,7 +28,7 @@ def period(words):
 
 def carry(path, warm=40, window=240, _again=False):
     out = subprocess.run([HOP, path, str(warm + window), str(warm), str(window)],
-                         env={**os.environ, 'HOP_CENTRE': '1'}, capture_output=True, encoding='latin-1',
+                         env={**os.environ, 'HOP_CENTRE': '1'}, capture_output=True, encoding='utf-8',
                          check=True).stdout
     cells, cen, words, rows, others = {}, {}, {}, [], []
     for ln in out.splitlines():
@@ -95,7 +95,8 @@ def carry(path, warm=40, window=240, _again=False):
         n['push'], n['pull'] = round(n['push'], 2), round(n['pull'], 2)
     es = [dict(src=c, dst=o, w=round(float(e['w']), 2), pistons=e['pistons'], kind=k)
           for (c, o, k), e in sorted(edges.items())]
-    nm = lambda c: (lambda i: chr(65 + i) if i < 26 else chr(71 + i) if i < 52 else f'Z{i - 51}')(ord(c) - 65)
+    rank = {b: i for i, b in enumerate(cells)}  # hoptrace order = mean x
+    nm = lambda c: (lambda i: chr(65 + i) if i < 26 else chr(71 + i) if i < 52 else f'z{i - 51}')(rank[c])
     for n in nodes.values():
         n['id'] = nm(n['id'])
     for e in es:
