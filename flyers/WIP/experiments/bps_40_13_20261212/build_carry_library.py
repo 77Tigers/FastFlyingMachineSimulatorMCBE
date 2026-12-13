@@ -28,11 +28,11 @@ def proposal():
     for i, b in enumerate('VWU'):  # start slots 0, 2, 4
         a = math.pi / 2 + 2 * math.pi * i / 3
         nodes.append(dict(id=b, cells=0, x=0, y=3 * math.sin(a), z=3 * math.cos(a), moves=4, push=4,
-                          pull=0, pistons=4, riders=4))
-    nodes.append(dict(id='R', cells=0, x=0, y=0, z=0, moves=4, push=0, pull=4, pistons=2, riders=0,
+                          pull=0, pistons=4, riders=4, max_riders=4))
+    nodes.append(dict(id='R', cells=0, x=0, y=0, z=0, moves=4, push=0, pull=4, pistons=2, riders=0, max_riders=0,
                       dashed=True))
     for c, o in [('W', 'V'), ('U', 'W'), ('V', 'U')]:
-        edges.append(dict(src=c, dst=o, w=10, pistons=4, kind='push'))
+        edges.append(dict(src=c, dst=o, w=10, pistons=4, kind='push'))  # 3 returned pushers + kicker
     for b in 'VWU':
         edges.append(dict(src=b, dst=b, w=6, pistons=3, kind='push'))
     for c in 'WU':

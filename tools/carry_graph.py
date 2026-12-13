@@ -7,7 +7,7 @@ pulls) and the body it rides in every slot (carrier). Each edge carrier -> owner
 piston-slots per cycle (one piston riding one move = 1), one edge for pushers and one for pullers
 (a piston that ever pulls its owner is a puller). carrier == owner is a self loop: the piston is
 dragged along by the very body it acts on (e.g. a race pusher sitting on its victim's back face). Per body: moves, pushes and pulls received per cycle, piston riders
-per move, and its mean x y z at tick 0. The cycle is the smallest period of the body words.
+per move (mean and max over its moves), and its mean x y z at tick 0. The cycle is the smallest period of the body words.
 """
 import json, os, re, subprocess, sys
 from collections import defaultdict
@@ -69,6 +69,13 @@ def carry(path, warm=40, window=240, _again=False):
             e['w'] += Fraction(k) / cyc
             e['pistons'] += 1
             nodes[c]['riders'] += float(Fraction(k) / cyc)
+    per = defaultdict(int)  # (body, slot) -> pistons riding that move
+    for pid, kind, toks in rows:
+        for i, t in enumerate(toks):
+            if t[0] == 'r' and t[1:] in nodes:
+                per[(t[1:], i)] += 1
+    for b, n in nodes.items():
+        n['max_riders'] = max([per[(b, i)] for i, c in enumerate(words[b]) if c == 'm'] or [0])
     for n in nodes.values():
         n['riders'] = round(n['riders'] / n['moves'], 2) if n['moves'] else 0.0
         n['push'], n['pull'] = round(n['push'], 2), round(n['pull'], 2)
@@ -99,7 +106,7 @@ def main(a):
         print(f"{g['file']}  cycle {g['period_slots']} slots  unowned pistons {g['unowned_pistons']}")
         for n in g['nodes']:
             print(f"  {n['id']} moves {n['moves']:g} push {n['push']:g} pull {n['pull']:g} "
-                  f"pistons {n['pistons']} riders/move {n['riders']:g}")
+                  f"pistons {n['pistons']} riders/move {n['riders']:g} max {n['max_riders']}")
         for e in g['edges']:
             print(f"  {e['src']}->{e['dst']} {e['w']:g} ({e['pistons']} {e['kind']})")
     if js:
