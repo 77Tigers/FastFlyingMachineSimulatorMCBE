@@ -4,8 +4,9 @@
 
 Runs hoptrace (HOP_CENTRE=1) and reads, per piston, its victim (owner: the body it fires on or
 pulls) and the body it rides in every slot (carrier). Each edge carrier -> owner is weighted by
-piston-slots per cycle (one piston riding one move = 1). carrier == owner is a self loop (race
-pushers riding their victim). Per body: moves, pushes and pulls received per cycle, piston riders
+piston-slots per cycle (one piston riding one move = 1), one edge for pushers and one for pullers
+(a piston that ever pulls its owner is a puller). carrier == owner is a self loop: the piston is
+dragged along by the very body it acts on (e.g. a race pusher sitting on its victim's back face). Per body: moves, pushes and pulls received per cycle, piston riders
 per move, and its mean x y z at tick 0. The cycle is the smallest period of the body words.
 """
 import json, os, re, subprocess, sys
@@ -26,15 +27,15 @@ def period(words):
 
 def carry(path, warm=40, window=240, _again=False):
     out = subprocess.run([HOP, path, str(warm + window), str(warm), str(window)],
-                         env={**os.environ, 'HOP_CENTRE': '1'}, capture_output=True, text=True,
+                         env={**os.environ, 'HOP_CENTRE': '1'}, capture_output=True, encoding='latin-1',
                          check=True).stdout
     cells, cen, words, rows = {}, {}, {}, []
     for ln in out.splitlines():
-        if m := re.match(r'body (\w) = (\d+) (\w+) cells', ln):
+        if m := re.match(r'body (\S) = (\d+) (\w+) cells', ln):
             cells[m[1]] = (int(m[2]), m[3])
-        elif m := re.match(r'centre (\w) (\S+) (\S+) (\S+)', ln):
+        elif m := re.match(r'centre (\S) (\S+) (\S+) (\S+)', ln):
             cen[m[1]] = tuple(float(v) for v in m.group(2, 3, 4))
-        elif m := re.match(r'word (\w) (\S+)', ln):
+        elif m := re.match(r'word (\S) (\S+)', ln):
             words[m[1]] = m[2]
         elif m := re.match(r'\s*(\d+) ([PS][+-][xyz])\s+(.*)', ln):
             rows.append((int(m[1]), m[2], m[3].replace('|', '').split()))
@@ -46,7 +47,7 @@ def carry(path, warm=40, window=240, _again=False):
     nodes = {b: dict(id=b, cells=cells[b][0], glue=cells[b][1], x=cen[b][0], y=cen[b][1],
                      z=cen[b][2], moves=float(Fraction(words[b].count('m')) / cyc), push=0.0,
                      pull=0.0, pistons=0, riders=0.0) for b in cells}
-    edges = defaultdict(lambda: dict(w=Fraction(0), push=0, pull=0, pistons=0))
+    edges = defaultdict(lambda: dict(w=Fraction(0), pistons=0))
     unowned = 0
     for pid, kind, toks in rows:
         fire = [t[1:] for t in toks if t[0] == 'F' and t[1:] != '-']
@@ -64,17 +65,20 @@ def carry(path, warm=40, window=240, _again=False):
             if t[0] == 'r' and t[1:] in nodes:
                 rides[t[1:]] += 1
         for c, k in rides.items():
-            e = edges[(c, o)]
+            e = edges[(c, o, 'pull' if pull else 'push')]
             e['w'] += Fraction(k) / cyc
             e['pistons'] += 1
-            e['pull' if pull else 'push'] += 1
             nodes[c]['riders'] += float(Fraction(k) / cyc)
     for n in nodes.values():
         n['riders'] = round(n['riders'] / n['moves'], 2) if n['moves'] else 0.0
         n['push'], n['pull'] = round(n['push'], 2), round(n['pull'], 2)
-    es = [dict(src=c, dst=o, w=round(float(e['w']), 2), pistons=e['pistons'],
-               kind='pull' if e['pull'] and not e['push'] else 'push' if not e['pull'] else 'mixed')
-          for (c, o), e in sorted(edges.items())]
+    es = [dict(src=c, dst=o, w=round(float(e['w']), 2), pistons=e['pistons'], kind=k)
+          for (c, o, k), e in sorted(edges.items())]
+    nm = lambda c: (lambda i: chr(65 + i) if i < 26 else chr(71 + i) if i < 52 else f'Z{i - 51}')(ord(c) - 65)
+    for n in nodes.values():
+        n['id'] = nm(n['id'])
+    for e in es:
+        e['src'], e['dst'] = nm(e['src']), nm(e['dst'])
     return dict(file=os.path.relpath(path, ROOT).replace('\\', '/'), period_slots=p,
                 unowned_pistons=unowned, nodes=list(nodes.values()), edges=es)
 

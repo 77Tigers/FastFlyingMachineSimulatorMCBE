@@ -9,16 +9,16 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 from carry_graph import carry
 
-PICKS = [  # (file, PL, bps, short note)
-    ('flyers/bank/pl12/ab_push_pull_2body.flyer', 12, 2.5, ''),
-    ('flyers/bank/pl12/human_hopping_pistons_uneven.flyer', 12, 2.5, ''),
-    ('flyers/bank/pl15/four_segment_ring.flyer', 15, 2.5, ''),
-    ('flyers/bank/pl19/five_segment_ring_low.flyer', 19, 3.0, ''),
-    ('flyers/WIP/experiments/hill_climb_3p333/round1/screw6_pl18.flyer', 18, 3.333, ''),
-    ('flyers/bank/pl18/nk_lat_n4.flyer', 18, 3.333, ''),
-    ('flyers/bank/pl19/push_pull_mmwmmw_tight12.flyer', 19, 3.333, ''),
+PICKS = [  # (file, PL, bps, short note), most interesting first
     ('flyers/bank/pl15/mixed_screw_pl15.flyer', 15, 3.333, ''),
+    ('flyers/bank/pl12/human_tm_smol_3bps.flyer', 12, 3.0, ''),
+    ('flyers/bank/pl14/mmwmw_two_pulls.flyer', 14, 3.0, ''),
     ('flyers/bank/pl39/ring26_40_13_obs39.flyer', 39, 3.077, '40/13'),
+    ('flyers/bank/pl26/n6_screw_ring_3p75.flyer', 26, 3.75, ''),
+    ('flyers/bank/pl13/exclusive_roles_3bps.flyer', 13, 3.0, ''),
+    ('flyers/bank/pl12/human_3bps_original.flyer', 12, 3.0, ''),
+    ('flyers/bank/pl19/push_pull_mmwmmw_tight12.flyer', 19, 3.333, ''),
+    ('flyers/WIP/experiments/hill_climb_3p333/round1/screw6_pl18.flyer', 18, 3.333, ''),
 ]
 
 
@@ -48,7 +48,7 @@ def main():
         g = carry(os.path.join(ROOT, f))
         g.update(name=os.path.basename(f)[:-6], pl=pl, bps=bps, note=note)
         lib.append(g)
-    lib.insert(5, proposal())  # beside screw6: same graph
+    lib.append(proposal())  # after screw6: same graph
     tpl = open(os.path.join(HERE, 'carry_library.tpl.html'), encoding='utf-8').read()
     out = tpl.replace('/*DATA*/null', json.dumps(lib))
     open(os.path.join(HERE, 'carry_library.html'), 'w', encoding='utf-8').write(out)

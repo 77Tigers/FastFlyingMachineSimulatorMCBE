@@ -16,13 +16,11 @@ h1{font-weight:600;font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 12
 .key{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px;color:var(--mute);margin:0 0 24px}
 .key span{display:inline-flex;align-items:center;gap:8px}
 .sw{width:30px;height:0;border-top:3px solid}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:20px}
+.grid{display:grid;grid-template-columns:1fr;gap:20px}
 .card{background:var(--panel);border-radius:10px;padding:14px 16px 10px}
-.card.big{grid-column:span 2}
-@media (max-width:860px){.card.big{grid-column:auto}}
 h2{font-weight:600;font-size:19px;line-height:1.2;margin:0}
 .meta{font-size:13.5px;color:var(--mute);margin:2px 0 0}
-svg{display:block;width:100%;height:auto}
+svg{display:block;width:100%;height:auto;margin:0 auto}
 details{font-size:13px;color:var(--mute)}
 summary{cursor:pointer}
 table{border-collapse:collapse;margin:6px 0}
@@ -36,12 +34,11 @@ th{font-weight:600}
 <div class="wrap">
 <h1>Carry graphs</h1>
 <div class="key">
-<span><i class="sw" style="border-color:var(--push)"></i>carries pistons that push the owner</span>
-<span><i class="sw" style="border-color:var(--pull)"></i>pull</span>
-<span><i class="sw" style="border-color:var(--mixed)"></i>both</span>
-<span>arrow carrier → owner · number = piston-slots per cycle · loop = pistons riding their own victim · number in node = piston riders per move · ring drawn as a circle, everything else hangs off it</span>
+<span><i class="sw" style="border-color:var(--push)"></i>X → Y: X carries pistons that push Y</span>
+<span><i class="sw" style="border-color:var(--pull)"></i>… that pull Y</span>
+<span>number = piston-slots per cycle · loop on Y = Y's own pistons dragged along by Y · number in node = piston riders per move · nodes at mean (z, y)</span>
 </div>
-<label class="key" style="margin-top:-12px"><input type="checkbox" id="real"> true positions (mean z, y) instead of ring on a circle</label>
+<label class="key" style="margin-top:-12px"><input type="checkbox" id="tidy"> main ring on a circle</label>
 <div class="grid" id="grid"></div>
 </div>
 <div id="tip"></div>
@@ -95,7 +92,7 @@ function layout(g,W,H,pad,real){
   P=P.map(p=>[p[0]/ext,p[1]/ext]);
   if(!real){P=tidy(g,P);ext=Math.max(...P.map(p=>Math.hypot(p[0],p[1])));P=P.map(p=>[p[0]/ext,p[1]/ext])}
   // separate nodes that sit on top of each other (bodies stacked along x)
-  const dmin=nodes.length>=10?0.2:0.42;
+  const dmin=Math.max(0.16,1.6/nodes.length);
   for(let it=0;it<200;it++){let moved=false;
     for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){
       let dx=P[j][0]-P[i][0],dy=P[j][1]-P[i][1],d=Math.hypot(dx,dy);
@@ -110,38 +107,47 @@ function layout(g,W,H,pad,real){
 }
 
 function draw(g,card){
-  const big=g.nodes.length>=14, W=big?820:420, H=big?560:340, R=big?16:18;
-  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':`Carry graph of ${g.name}`},card);
+  const N=g.nodes.length,big=N>=14,W=Math.round(Math.min(1100,300+32*N)),H=Math.round(W*0.8),R=big?16:18;
+  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':`Carry graph of ${g.name}`,style:`max-width:${W}px`},card);
   const defs=el('defs',{},svg);
   const uid=Math.random().toString(36).slice(2,8);
-  for(const k of ['push','pull','mixed']){const m=el('marker',{id:`a-${k}-${uid}`,viewBox:'0 0 10 10',refX:8.5,refY:5,markerWidth:5,markerHeight:5,orient:'auto-start-reverse',markerUnits:'strokeWidth'},defs);
+  for(const k of ['push','pull']){const m=el('marker',{id:`a-${k}-${uid}`,viewBox:'0 0 10 10',refX:8.5,refY:5,markerWidth:5,markerHeight:5,orient:'auto-start-reverse',markerUnits:'strokeWidth'},defs);
     el('path',{d:'M0,1 L9,5 L0,9 z',style:`fill:var(--${k})`},m)}
-  const pos=layout(g,W,H,big?50:58,REAL), idx={};g.nodes.forEach((n,i)=>idx[n.id]=i);
+  const pos=layout(g,W,H,60,REAL), idx={};g.nodes.forEach((n,i)=>idx[n.id]=i);
   const C=[pos.reduce((s,p)=>s+p[0],0)/pos.length,pos.reduce((s,p)=>s+p[1],0)/pos.length];
   const eg=el('g',{},svg), lg=el('g',{},svg), ng=el('g',{},svg);
   const wid=w=>0.6+1.1*Math.sqrt(w);
-  const items=[];
+  const items=[],geo=new Map(),seen={},occ={};g.nodes.forEach(n=>occ[n.id]=[]);
+  // plain edges: a pair's edges in one direction get growing bends, so push and pull never sit on each other
+  for(const e of g.edges){if(e.src===e.dst)continue;
+    const key=e.src+'>'+e.dst,k=seen[key]=(seen[key]||0)+1;
+    const a=pos[idx[e.src]],b=pos[idx[e.dst]],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),px=-dy/L,py=dx/L;
+    const bend=Math.min(0.17*L,40)*(k===1?1:2.3);
+    const c=[(a[0]+b[0])/2+px*bend,(a[1]+b[1])/2+py*bend];
+    const t1=[c[0]-a[0],c[1]-a[1]],t2=[b[0]-c[0],b[1]-c[1]],l1=Math.hypot(...t1),l2=Math.hypot(...t2);
+    const st=[a[0]+t1[0]/l1*(R+2),a[1]+t1[1]/l1*(R+2)],en=[b[0]-t2[0]/l2*(R+4),b[1]-t2[1]/l2*(R+4)];
+    occ[e.src].push(Math.atan2(t1[1],t1[0]));occ[e.dst].push(Math.atan2(-t2[1],-t2[0]));
+    geo.set(e,{d:`M${st} Q${c} ${en}`,lx:0.25*st[0]+0.5*c[0]+0.25*en[0],ly:0.25*st[1]+0.5*c[1]+0.25*en[1]});
+  }
+  // self loops go into the widest free angle around their node
+  for(const e of g.edges){if(e.src!==e.dst)continue;
+    const a=pos[idx[e.src]],o=occ[e.src];let ang;
+    if(!o.length){ang=Math.atan2(a[1]-C[1],a[0]-C[0])||-Math.PI/2}
+    else{const v=o.map(x=>(x+2*Math.PI)%(2*Math.PI)).sort((x,y)=>x-y);let gw=-1;
+      v.forEach((x,i)=>{const nx=i+1<v.length?v[i+1]:v[0]+2*Math.PI;if(nx-x>gw){gw=nx-x;ang=(x+nx)/2}})}
+    o.push(ang-0.6,ang,ang+0.6);
+    const F=R*2.9,P=(t,r)=>[a[0]+r*Math.cos(ang+t),a[1]+r*Math.sin(ang+t)];
+    geo.set(e,{d:`M${P(-0.55,R)} C${P(-0.75,F)} ${P(0.75,F)} ${P(0.55,R+3)}`,lx:P(0,R*2.6)[0],ly:P(0,R*2.6)[1]});
+  }
   for(const e of g.edges){
-    const a=pos[idx[e.src]],b=pos[idx[e.dst]],col=`var(--${e.kind})`;
-    let d,lx,ly;
-    if(e.src===e.dst){
-      let ux=a[0]-C[0],uy=a[1]-C[1],L=Math.hypot(ux,uy);if(L<1){ux=0;uy=-1}else{ux/=L;uy/=L}
-      const ang=Math.atan2(uy,ux),s1=[a[0]+R*Math.cos(ang-0.55),a[1]+R*Math.sin(ang-0.55)],s2=[a[0]+R*Math.cos(ang+0.55),a[1]+R*Math.sin(ang+0.55)],F=R*2.9;
-      const c1=[a[0]+F*Math.cos(ang-0.75),a[1]+F*Math.sin(ang-0.75)],c2=[a[0]+F*Math.cos(ang+0.75),a[1]+F*Math.sin(ang+0.75)];
-      d=`M${s1} C${c1} ${c2} ${s2}`;lx=a[0]+ux*R*2.55;ly=a[1]+uy*R*2.55;
-    }else{
-      const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),px=-dy/L,py=dx/L,bend=Math.min(0.2*L,48);
-      const c=[(a[0]+b[0])/2+px*bend,(a[1]+b[1])/2+py*bend];
-      const t1=[c[0]-a[0],c[1]-a[1]],t2=[b[0]-c[0],b[1]-c[1]],l1=Math.hypot(...t1),l2=Math.hypot(...t2);
-      const s=[a[0]+t1[0]/l1*(R+2),a[1]+t1[1]/l1*(R+2)],t=[b[0]-t2[0]/l2*(R+4),b[1]-t2[1]/l2*(R+4)];
-      d=`M${s} Q${c} ${t}`;lx=0.25*s[0]+0.5*c[0]+0.25*t[0];ly=0.25*s[1]+0.5*c[1]+0.25*t[1];
-    }
+    const {d,lx,ly}=geo.get(e),col=`var(--${e.kind})`;
     const p=el('path',{d,fill:'none',style:`stroke:${col}`,'stroke-width':wid(e.w),'stroke-linecap':'round','marker-end':`url(#a-${e.kind}-${uid})`},eg);
     if(e.dashed)p.setAttribute('stroke-dasharray','5 5');
     const hit=el('path',{d,fill:'none',stroke:'transparent','stroke-width':14},eg);
     const lab=el('text',{x:lx,y:ly+4,'text-anchor':'middle','font-size':big?11:12,style:'fill:var(--ink);stroke:var(--panel);stroke-width:4px;paint-order:stroke'},lg);
     lab.textContent=fmt(e.w);
-    const html=`<b>${e.src} → ${e.dst}</b>${e.src===e.dst?' (own victim)':''}<br>${fmt(e.w)} piston-slots / cycle<br>${e.pistons} piston${e.pistons>1?'s':''}, ${e.kind}`;
+    const html=e.src===e.dst?`<b>${e.src} → ${e.src}</b><br>${e.pistons} ${e.kind}er${e.pistons>1?'s':''} of ${e.src} dragged along by ${e.src} itself<br>${fmt(e.w)} piston-slots / cycle`
+      :`<b>${e.src} → ${e.dst}</b><br>${e.src} carries ${e.pistons} ${e.kind}er${e.pistons>1?'s':''} of ${e.dst}<br>${fmt(e.w)} piston-slots / cycle`;
     const it={e,parts:[p,lab]};items.push(it);
     hit.addEventListener('mousemove',ev=>{showTip(ev,html);focus(it)});hit.addEventListener('mouseleave',()=>{hideTip();focus(null)});
   }
@@ -161,10 +167,10 @@ function draw(g,card){
   }
 }
 
-let REAL=false;const grid=document.getElementById('grid');
+let REAL=true;const grid=document.getElementById('grid');
 function render(){grid.innerHTML='';
 for(const g of LIB){
-  const card=document.createElement('div');card.className='card'+(g.nodes.length>=14?' big':'');
+  const card=document.createElement('div');card.className='card';
   const rs=g.nodes.filter(n=>!n.dashed).map(n=>n.riders),lo=Math.min(...rs),hi=Math.max(...rs);
   const moves=g.nodes[0].moves;
   card.innerHTML=`<h2>${g.name}</h2><p class="meta">${g.pl?'PL'+g.pl+' · ':''}${g.bps} bps · ${fmt(moves)} moves / ${g.period_slots} slots · riders/move ${lo===hi?fmt(lo):fmt(lo)+'–'+fmt(hi)}${g.note?' · '+g.note:''}</p>`;
@@ -173,7 +179,7 @@ for(const g of LIB){
   det.innerHTML=`<summary>table</summary><table><tr><th>carrier</th><th>owner</th><th>slots/cycle</th><th>pistons</th><th>kind</th></tr>${g.edges.map(e=>`<tr><td>${e.src}</td><td>${e.dst}</td><td>${fmt(e.w)}</td><td>${e.pistons}</td><td>${e.kind}</td></tr>`).join('')}</table>`;
   card.appendChild(det);
 }}
-render();document.getElementById('real').addEventListener('change',ev=>{REAL=ev.target.checked;render()});
+render();document.getElementById('tidy').addEventListener('change',ev=>{REAL=!ev.target.checked;render()});
 </script>
 </body>
 </html>

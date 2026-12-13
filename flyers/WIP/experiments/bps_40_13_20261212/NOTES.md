@@ -338,3 +338,8 @@ heaviest first), trees hung outward.  Readings:
   move while A, B, E, F carry 3 and the tower tips 1.5: the PL15 win is uneven riders, not flat ones.
 - push_pull_mmwmmw_tight12: 12-ring, every edge mixed (push + pull pistons), riders 3.8-4.2.
 - ring26_40_13_obs39: one 26-cycle of ~19 piston-slot edges plus short back edges; riders 3.2-4.6.
+- (v2) No piston both pushes and pulls its owner in any picked flyer, so push and pull carry edges are drawn
+  separately.  Picks now by interest: mixed_screw_pl15, human_tm_smol_3bps, mmwmw_two_pulls, ring26, n6 3.75,
+  exclusive_roles_3bps, human_3bps_original, tight12, screw6, flat-4.  Pulled-only rear plates already exist:
+  mmwmw_two_pulls F (riders 0, pulled twice), exclusive_roles K (riders 0.25, pulled 3 times).
+  hoptrace labels break past ~190 bodies (u8 wrap), so long chains like nk_link_n3 are not drawn.
