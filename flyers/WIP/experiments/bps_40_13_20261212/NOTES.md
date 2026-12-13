@@ -358,3 +358,20 @@ heaviest first), trees hung outward.  Readings:
   moves as a passenger of B).  Changed graphs: tm_7pl, ring26, human_3bps_original, tight12, wmwmmm, ab9, mv4.
   ring26 is a single 26-cycle, 4 pushes + 4 pulls per arrow pair; mv4 is mainly a 6-ring (1.5-1.8 of 2 moves)
   with the rest arriving from the body two back.  Carries that never lead to a push are only in the tables.
+- (v5 fix) mmwmw_two_pulls F is NOT pulled-only: 2 pulls + 1 push per cycle (v2 above is wrong).
+
+### What the graph predicts (2026-12-13 22:09, `graph_predicts_pl.py`)
+
+- Fractional arrows = a piston touching two bodies that both move in that slot; update order picks one.
+  wmwmmm_screw6 (4800 ticks): 6 of the 24 pushes/pulls per cycle have exactly two possible bringers, each
+  48-53 %, so an equal split is right.  mv4: all 12 have two possible bringers but 75-90 % / 10-25 %, so an equal
+  split would be wrong there; use long averages.  n04's fractions are start-up only (gone after 200 ticks).
+  Not yet applied to the page.
+- PL >= blocks / bodies (each move carries blocks/bodies on average).  73 steady bank flyers: no violation, PL is
+  median 1.11x, quartiles 1.03-1.25x, worst 1.53x.  PL from blocks/bodies alone: 9 % median leave-one-out error.
+- PL from graph features only (bodies, neighbours, pushes, pulls): 23 % median error, 69 % at the 90th
+  percentile; plus speed 20 % / 46 %.  Families leak between folds, so a new design will do worse.  The missing
+  number is glue cells per body.
+- Neighbours per body: every bank flyer at PL <= 19 averages <= 2.8; every one averaging >= 3.7 is PL >= 34.
+- mixed_screw_pl15: 13.6 blocks per body (7.3 glue, 4 pistons, 2.3 other).  Perfect balancing only gives PL14;
+  PL12 at 3.33 needs <= 12, i.e. at most 8 glue + power per body next to 4 pistons (now 9.6).
