@@ -36,7 +36,7 @@ def period(words):
 
 def carry(path, warm=40, window=240, _again=False):
     out = subprocess.run([HOP, path, str(warm + window), str(warm), str(window)],
-                         env={**os.environ, 'HOP_CENTRE': '1'}, capture_output=True, encoding='utf-8',
+                         env={**os.environ, 'HOP_CENTRE': '1', 'HOP_SLOT': '1'}, capture_output=True, encoding='utf-8',
                          check=True).stdout
     cells, cen, words, rows, others = {}, {}, {}, [], []
     for ln in out.splitlines():
@@ -50,10 +50,11 @@ def carry(path, warm=40, window=240, _again=False):
             rows.append((int(m[1]), m[2], m[3].replace('|', '').split()))
         elif m := re.match(r'\s*(\d+) (\S+)\s+(.*)', ln):
             others.append(m[3].replace('|', '').split())
-    slots = len(next(iter(words.values())))
+    slots = len(next(iter(words.values())))  # 1-tick slots
     p = period(list(words.values()))
+    p *= 1 + p % 2  # whole redstone ticks
     if slots % p and not _again:
-        return carry(path, warm, 2 * p * -(-slots // p), True)
+        return carry(path, warm, p * -(-slots // p), True)
     cyc = Fraction(slots, p)
     nodes = {b: dict(id=b, cells=cells[b][0], glue=cells[b][1], x=cen[b][0], y=cen[b][1],
                      z=cen[b][2], moves=float(Fraction(words[b].count('m')) / cyc), push=0.0,
@@ -123,7 +124,7 @@ def carry(path, warm=40, window=240, _again=False):
         n['id'] = nm(n['id'])
     for e in es:
         e['src'], e['dst'] = nm(e['src']), nm(e['dst'])
-    return dict(file=os.path.relpath(path, ROOT).replace('\\', '/'), period_slots=p,
+    return dict(file=os.path.relpath(path, ROOT).replace('\\', '/'), period_slots=p // 2,
                 unowned_pistons=unowned, nodes=list(nodes.values()), edges=es)
 
 

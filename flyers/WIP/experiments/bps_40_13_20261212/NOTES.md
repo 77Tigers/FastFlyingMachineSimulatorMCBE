@@ -381,3 +381,9 @@ heaviest first), trees hung outward.  Readings:
   0.30-0.38 / 1.62-1.70, n04 and tm_smol all whole.
   mv4 exactly: a finite Markov chain, but 999 cycles gave 999 distinct whole states (per body's four pistons
   10-76 states, so up to 28^2 76^2 10^2 = 4.5e8 combinations), and chunk borders shift the odds.  Not worth it.
+- CORRECTION (2026-12-13 22:59): every mv4 arrow number above is wrong.  mv4's bodies move every 3 ticks, and hoptrace kept only
+  one event per block per 2-tick slot, losing ~6 % of them.  `HOP_SLOT=1` (now used by carry_graph.py) fixes it:
+  mv4 is 1.3-1.4 from the neighbour and 0.6-0.7 from the body two back.  The other 18 graphs are unchanged.
+- The same graph is now a tab in the 3D viewer (branch `graph-tab`, 628ac2c, not pushed; `viewer/graph/`).  It reads
+  the moves from the saved state of each tick, so it needs no trace.  130/130 bank flyers on that branch give a
+  steady cycle, and max load = folder PL on 129 (pl10/human_observer_hop reaches 9 in the window).
