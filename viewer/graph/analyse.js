@@ -74,22 +74,27 @@ export function recorder(bytes){
 
 /** Simulate and report graphs. Whole numbers are final after a short run; if the
  * random update order decides who brings a piston, keep averaging. `step` advances
- * one tick; `report` gets {graph, done} or {progress}. Stops after `budget` ms. */
-export function analyse(bytes,step,report,budget=20000){
+ * one tick; `report` gets {graph, done} or {progress}. Stops after `budget` ms, or
+ * as soon as `cancelled()` is true. */
+export async function analyse(bytes,step,report,{budget=20000,cancelled=()=>false}={}){
   const record=recorder(bytes),began=performance.now();
-  let lastNote=began;
-  const run=until=>{
-    while(record.tick<until){
+  let lastPause=began;
+  const run=async until=>{
+    while(record.tick<until&&!cancelled()){
       const result=step(bytes,record.tick+1);bytes=result.bytes;record.record(bytes,result.shift);
-      const now=performance.now();
-      if(now-lastNote>250){lastNote=now;report({progress:record.tick/SHORT});}
+      if(performance.now()-lastPause<100)continue;
+      report({progress:record.tick/SHORT});
+      await new Promise(resolve=>setTimeout(resolve)); // let a newer request in
+      lastPause=performance.now();
     }
   };
-  run(SHORT);
+  await run(SHORT);
+  if(cancelled())return;
   let graph=record.graph();
   while(graph.edges.some(edge=>edge.moves%1)&&graph.cycle&&record.tick<LONG&&performance.now()-began<budget){
     report({graph,done:false});
-    run(Math.min(LONG,record.tick*2));
+    await run(Math.min(LONG,record.tick*2));
+    if(cancelled())return;
     graph=record.graph();
   }
   report({graph,done:true});

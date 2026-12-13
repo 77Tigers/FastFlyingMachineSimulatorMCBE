@@ -1335,25 +1335,39 @@ for(const tabName of panelTabs)$('tab-'+tabName).onclick=()=>{
   refreshGraph();
 };
 // Graph tab: a worker simulates the time-zero design whenever the tab shows a new one.
-let graphWorker=null,graphBytes=null,graph=null,showInGraph=null;
+// It loads with the page, so the tab keeps working if the server goes away later.
+let graphWorker=null,graphJob=0,graphBytes=null,graph=null,showInGraph=null;
+function graphFailed(message){
+  graphBytes=null; // so that opening the tab again retries
+  $('graph-note').textContent=`Could not make the graph: ${message}`;
+}
+function startGraphWorker(){
+  const worker=graphWorker=new Worker(new URL('./graph/worker.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
+  worker.onerror=event=>{
+    worker.terminate();graphWorker=null;
+    if(graphBytes)graphFailed(event.message||'its code did not load. Check that the site is still reachable, then open this tab again.');
+  };
+  worker.onmessage=({data})=>{if(data.job===graphJob)showGraphResult(data);};
+}
 function refreshGraph(){
   if($('panel-graph').hidden||!sourceBytes||(graphBytes?.length===sourceBytes.length&&graphBytes.every((byte,i)=>byte===sourceBytes[i])))return;
-  graphBytes=sourceBytes;graph=null;showInGraph=null;graphWorker?.terminate();
+  graphBytes=sourceBytes;graph=null;showInGraph=null;
   $('graph').replaceChildren();$('graph-info').textContent='';$('graph-note').textContent='Simulating…';
-  graphWorker=new Worker(new URL('./graph/worker.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
-  const fail=message=>{$('graph-note').textContent=`Could not make the graph: ${message}`;};
-  graphWorker.onerror=event=>fail(event.message||'the worker did not start');
-  graphWorker.onmessage=({data})=>{
-    if(data.error)return fail(data.error);
-    if(!data.graph){$('graph-note').textContent=`Simulating… ${Math.min(99,Math.round(data.progress*100))}%`;return;}
-    const changed=!graph||data.done;graph=data.graph;
-    if(changed)paintGraph();
-    const {cycle,cycles}=graph;
-    $('graph-note').textContent=!graph.edges.length?'No body carries pistons to another one.':
-      !cycle?'No repeating cycle, so the numbers are per second.':
-      `One cycle = ${cycle/2} rt${graph.edges.some(edge=>edge.moves%1)?` · decimals are averages${data.done?` over ${cycles} cycles`:', still measuring…'}`:''}`;
-  };
-  graphWorker.postMessage({module:wasmModule,bytes:sourceBytes});
+  if(!graphWorker)startGraphWorker();
+  graphWorker.postMessage({job:++graphJob,module:wasmModule,bytes:sourceBytes});
+}
+function showGraphResult(data){
+  if(data.error)return graphFailed(data.error);
+  if(!data.graph){
+    if(!graph)$('graph-note').textContent=`Simulating… ${Math.min(99,Math.round(data.progress*100))}%`;
+    return;
+  }
+  const changed=!graph||data.done;graph=data.graph;
+  if(changed)paintGraph();
+  const {cycle,cycles}=graph;
+  $('graph-note').textContent=!graph.edges.length?'No body carries pistons to another one.':
+    !cycle?'No repeating cycle, so the numbers are per second.':
+    `One cycle = ${cycle/2} rt${graph.edges.some(edge=>edge.moves%1)?` · decimals are averages${data.done?` over ${cycles} cycles`:', still measuring…'}`:''}`;
 }
 function paintGraph(){
   $('graph').replaceChildren();showInGraph=null;
@@ -2271,7 +2285,7 @@ let bankLoaded=false,bankRequest=null;
 const multiplayer=setupMultiplayer(multiplayerPort);
 async function initialize(){
   try{
-    await loadWasm();
+    await loadWasm();startGraphWorker();
     bankRequest=loadBank().then(items=>{bankLoaded=true;return {items};},error=>({error}));
     if(multiplayer.invite){
       // A guest's flyer comes from the host; nothing local is loaded or saved.
