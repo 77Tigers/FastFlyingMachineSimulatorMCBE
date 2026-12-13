@@ -24,6 +24,8 @@ Model (slot rules of tools/slot_closure.py, without power and cell geometry):
   - race rule: a push at t on a victim that also moved at t-1 needs the pusher riding that victim at t-1 (as in
     bank/pl15/mixed_screw_pl15; otherwise the move right after a move is a pull);
   - the body carrying a piston into its fire slot f (ride at f-1) rests at f, unless it is that push's victim;
+  - no back-to-back fires (fire at f and again at f+2): the second victim's contact would have to sit in the
+    piston's front cell while the first fire still holds it (arm / first victim); --double allows it anyway;
   - lanes: when a piston fires at the same victim more than once in the cycle, its position relative to that
     victim is the same each time (one contact per victim and piston).
 CP-SAT minimises the largest riders of one body in one moving slot (riders = pistons it carries then); body load
@@ -31,6 +33,7 @@ CP-SAT minimises the largest riders of one body in one moving slot (riders = pis
 """
 import sys, time, collections
 STRETCH = HOPS = False
+DOUBLE = False   # --double: allow back-to-back fires (geometrically impossible, see the model notes)
 CARRIERS = 0
 from ortools.sat.python import cp_model
 
@@ -76,6 +79,9 @@ def solve(word, shifts, P, sticky=None, reps=2, budget=4.5, verbose=False):
         for t in range(S):
             frozen = [fb[j, t], fb[j, (t - 1) % S]]
             m.Add(sum(frozen) <= 1)
+            # no back-to-back fires: a second victim would have to sit in front of the piston (in the cell its
+            # arm or the first victim's contact holds) while the first fire is still going on
+            if not DOUBLE: m.Add(fb[j, t] + fb[j, (t + 2) % S] <= 1)
             m.Add(sum(r[j, t, b] for b in range(N) if W[b][t]) + sum(frozen) <= 1)
         m.Add(sum(r[j, t, b] for t in range(S) for b in range(N) if W[b][t]) == A)
         # the carrier into the fire slot rests then, unless it is the push's own victim (race push: a push right
@@ -163,7 +169,7 @@ def solve(word, shifts, P, sticky=None, reps=2, budget=4.5, verbose=False):
 if __name__ == '__main__':
     a = sys.argv[1:]
     opt = lambda k, d=None: a[a.index(k) + 1] if k in a else d
-    STRETCH = '--stretch' in a; HOPS = '--hops' in a; CARRIERS = int(opt('--carriers', 0))
+    DOUBLE = '--double' in a; STRETCH = '--stretch' in a; HOPS = '--hops' in a; CARRIERS = int(opt('--carriers', 0))
     word = a[0]; shifts = [int(v) for v in a[1].split(',')]
     solve(word, shifts, int(opt('--pistons')), None if opt('--sticky') is None else int(opt('--sticky')),
           int(opt('--reps', 2)), float(opt('--budget', 4.5)), '-v' in a)

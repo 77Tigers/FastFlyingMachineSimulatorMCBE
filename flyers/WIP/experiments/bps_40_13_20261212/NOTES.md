@@ -287,3 +287,20 @@ body 4 ...KRRR..DRRR...KRRR..KRRR
 - The unpooled 3.333 model (mmmmww 0,2,4) also uses D, so D is a general trick, not the pooling itself.  The
   pooling is visible as riders: pistons leave a body for its long (www) rest on the moving successor, average
   riders 3.2 instead of 4.
+
+## 02:51 (12-13) Correction: double fires (D) are impossible; model fixed
+
+User: "double fire?? that sounds crazy" - right.  A piston that fires at f (pushing V) and again at f+2 (pushing
+W) never moves, so W's contact must be in its front cell at f+2.  If W rested at f+1 (D starts W's run, as in
+every D found), W's contact was already there at f, where V's contact / the arm is: two blocks in one cell.  If W
+moved in at f+1 instead, it enters the cell the retracting arm is leaving (and the move at f+2 is then a race push
+without a riding pusher).  pool_slots had no cell model, so it allowed it.  Now forbidden (`--double` restores it).
+Rechecked (one < 5 s solve each):
+- 3.333 calibration unchanged (mmmmww 0,2,4: 12 pistons, riders 4).
+- N2 + 1 rt (mmwwmmwww, 5 bodies, 8 pistons = bound 1.6): still OPTIMAL, riders 2 (lags 1, 2; uses pulls), so
+  pooling itself does not need D.
+- 2.0 bps (mmwww): 3 bodies need 5 pistons now, but **6 bodies / 8 pistons = 4/3 (bound): riders 2**.
+- 30/11 (5 bodies): 13 pistons riders 3 (lags 1, 3); 12 (bound) not decided in 5 s.
+- 40/13 (5 bodies): 17 pistons riders 4 (lag 4); **16 (bound) undecided in 4.5 s at lags 2-6**, infeasible at 1.
+- 20/7 (mmmmwww, 3 bodies, 8 pistons = bound): riders 5 (was 4 with D).
+The anatomy section above (K / D / R grids) is from the D-allowed model: read every D there as invalid.
