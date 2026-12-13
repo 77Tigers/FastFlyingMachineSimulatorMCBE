@@ -37,7 +37,7 @@ th{font-weight:600}
 <div class="key">
 <span><i class="sw" style="border-color:var(--push)"></i>X → Y: X brings the piston that pushes Y</span>
 <span><i class="sw" style="border-color:var(--pull)"></i>… that pulls Y</span>
-<span>arrow number = pushes or pulls per cycle · node number = blocks moved by its heaviest move (cells + riders) · thick ring = sets the PL · nodes near their mean (z, y)</span>
+<span>arrow number = pushes or pulls per cycle (an average where the update order decides who brings the piston) · node number = blocks moved by its heaviest move (cells + riders) · thick ring = sets the PL · nodes near their mean (z, y)</span>
 </div>
 <label class="key" style="margin-top:-12px"><input type="checkbox" id="tidy"> main ring on a circle</label>
 <div class="grid" id="grid"></div>
@@ -50,7 +50,7 @@ for(const g of LIB){g.all=g.edges;g.edges=g.all.filter(e=>e.src!==e.dst&&e.moves
 const NS='http://www.w3.org/2000/svg';
 const el=(t,a={},p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
 const tip=document.getElementById('tip');
-const fmt=v=>(Math.round(v*100)/100).toString();
+const fmt=v=>(Math.round(v*10)/10).toString();
 function showTip(ev,html){tip.innerHTML=html;tip.style.opacity=1;const x=Math.min(ev.clientX+14,innerWidth-270);tip.style.left=x+'px';tip.style.top=(ev.clientY+14)+'px'}
 function hideTip(){tip.style.opacity=0}
 

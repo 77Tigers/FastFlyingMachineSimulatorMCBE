@@ -1,6 +1,9 @@
 """Carry graph of a flyer: who carries whose pistons.
 
-    python tools/carry_graph.py FLYER [FLYER ...] [--warm TICKS] [--window TICKS] [--json OUT]
+    python tools/carry_graph.py FLYER [FLYER ...] [--warm TICKS --window TICKS] [--json OUT]
+
+By default it skips 200 ticks and measures 400. If any push count is not whole, the update order decides who
+brings some piston, so it measures 6000 ticks instead and the numbers are averages.
 
 Runs hoptrace (HOP_CENTRE=1) and reads, per piston, its owner (the body it pushes or pulls) and the
 bodies it rides (carriers). Edges carrier -> owner, separately for pushes and pulls, have:
@@ -124,8 +127,15 @@ def carry(path, warm=40, window=240, _again=False):
                 unowned_pistons=unowned, nodes=list(nodes.values()), edges=es)
 
 
+def steady(path):
+    g = carry(path, 200, 400)
+    if any(e['moves'] % 1 for e in g['edges']):
+        g = carry(path, 200, 6000)
+    return g
+
+
 def main(a):
-    warm, window, js = 40, 240, None
+    warm, window, js = 200, None, None
     files = []
     i = 0
     while i < len(a):
@@ -135,7 +145,7 @@ def main(a):
         else: files.append(a[i]); i += 1
     res = []
     for f in files:
-        g = carry(f, warm, window)
+        g = carry(f, warm, window) if window else steady(f)
         res.append(g)
         print(f"{g['file']}  cycle {g['period_slots']} slots  unowned pistons {g['unowned_pistons']}")
         for n in g['nodes']:
