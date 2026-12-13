@@ -1163,7 +1163,9 @@ function sliderStop(id,stops,unityIndex){
 }
 function playbackSpeed(){return sliderStop('speed',speedStops,11);}
 function playerSpeed(){return sliderStop('player-speed',playerSpeedStops,5);}
-function mouseSensitivity(){return .015*sliderStop('sensitivity',sensitivityStops,6);}
+// Radians per pixel at slider stop 1; the slider's 1× is stop .4.
+const BASE_SENSITIVITY=.012;
+function mouseSensitivity(){return BASE_SENSITIVITY*sliderStop('sensitivity',sensitivityStops,6);}
 function rotateSpeed(){return sliderStop('rotate-speed',rotateSpeedStops,3);}
 function multiplier(value){return `${Number(value.toFixed(2))}×`;}
 function showError(error){$('status').textContent=error.message;$('status').classList.add('error');console.error(error);}
@@ -1331,9 +1333,39 @@ for(const tabName of panelTabs)$('tab-'+tabName).onclick=()=>{
     $('tab-'+name).setAttribute('aria-selected',String(active));
     $('panel-'+name).hidden=!active;
   }
-  document.querySelector('.layout').classList.toggle('graph-open',tabName==='graph');
-  refreshGraph();
+  applyPanelWidth();refreshGraph();
 };
+// Side panel width, dragged with the splitter. The graph wants more room than the
+// other tabs, so it keeps its own width, as a share of the window.
+const defaultPanelWidths={side:'310px',graph:'50%'};
+let panelWidths={...defaultPanelWidths};
+try{panelWidths={...panelWidths,...JSON.parse(localStorage.getItem('fastflyer-panel-widths'))};}catch{/* Storage is optional. */}
+const panelWidthName=()=>$('panel-graph').hidden?'side':'graph';
+function applyPanelWidth(){document.querySelector('.layout').style.setProperty('--panel-width',panelWidths[panelWidthName()]);}
+function setPanelWidth(pixels){
+  const name=panelWidthName(),total=document.querySelector('.layout').clientWidth;
+  const width=Math.max(230,Math.min(total-300,pixels));
+  panelWidths[name]=pixels===null?defaultPanelWidths[name]:name==='graph'?`${(100*width/total).toFixed(2)}%`:`${Math.round(width)}px`;
+  applyPanelWidth();
+  try{localStorage.setItem('fastflyer-panel-widths',JSON.stringify(panelWidths));}catch{/* Storage is optional. */}
+}
+{
+  const splitter=$('splitter');let grab=null;
+  splitter.onpointerdown=event=>{
+    if(event.button!==0)return;
+    event.preventDefault();splitter.setPointerCapture(event.pointerId);splitter.classList.add('dragging');
+    grab=event.clientX-$('right-panel').getBoundingClientRect().left;
+  };
+  splitter.onpointermove=event=>{if(grab!==null)setPanelWidth(document.querySelector('.layout').clientWidth-event.clientX+grab);};
+  splitter.onlostpointercapture=()=>{grab=null;splitter.classList.remove('dragging');};
+  splitter.ondblclick=()=>setPanelWidth(null);
+  splitter.onkeydown=event=>{
+    if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+    event.preventDefault();event.stopPropagation();
+    setPanelWidth($('right-panel').clientWidth+(event.key==='ArrowLeft'?20:-20));
+  };
+}
+applyPanelWidth();
 // Graph tab: a worker simulates the time-zero design whenever the tab shows a new one.
 // It loads with the page, so the tab keeps working if the server goes away later.
 let graphWorker=null,graphJob=0,graphBytes=null,graph=null,showInGraph=null;
@@ -1660,7 +1692,7 @@ $('step').onclick=()=>{if(editorMode==='view'){userPlayback();advance(direction)
 function updateSpeedLabel(){const label=`${playbackSpeed()}×`;$('speed-label').textContent=label;$('speed').setAttribute('aria-valuetext',label);}
 $('speed').oninput=event=>{updateSpeedLabel();if(event.isTrusted)userPlayback();};
 $('player-speed').oninput=()=>{const label=multiplier(playerSpeed()/playerSpeedStops[5]);$('player-speed-label').textContent=label;$('player-speed').setAttribute('aria-valuetext',label);};
-$('sensitivity').oninput=()=>{const label=multiplier(mouseSensitivity()/(.015*sensitivityStops[6]));$('sensitivity-label').textContent=label;$('sensitivity').setAttribute('aria-valuetext',label);};
+$('sensitivity').oninput=()=>{const label=multiplier(mouseSensitivity()/(BASE_SENSITIVITY*sensitivityStops[6]));$('sensitivity-label').textContent=label;$('sensitivity').setAttribute('aria-valuetext',label);};
 $('rotate-speed').oninput=()=>{const label=multiplier(rotateSpeed());$('rotate-speed-label').textContent=label;$('rotate-speed').setAttribute('aria-valuetext',label);};
 function resetSpeedControls(){
   for(const id of ['speed','player-speed','sensitivity','rotate-speed']){
@@ -2186,7 +2218,8 @@ function orbitCamera(deltaSeconds){
   camera.position.copy(flyerMiddle).add(offset.applyQuaternion(orbitQuaternion));
   camera.quaternion.premultiply(orbitQuaternion);
 }
-function resize(){const el=$('canvas');renderer.setSize(el.clientWidth,el.clientHeight);camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();}
+function resize(){const el=$('canvas');renderer.setSize(el.clientWidth,el.clientHeight);camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();
+  renderer.render(scene,camera);} // Resizing clears the canvas; redraw at once so it never flickers.
 new ResizeObserver(resize).observe($('canvas'));resize();
 let lastFrame=performance.now();
 let lastHoverCheck=0;

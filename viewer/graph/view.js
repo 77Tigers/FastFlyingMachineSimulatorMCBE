@@ -59,7 +59,7 @@ export function drawGraph(parent,graph,pick){
   const width=Math.max(300,(high[0]-low[0])*scale+2*margin),height=(high[1]-low[1])*scale+2*margin;
   const offset=(width-((high[0]-low[0])*scale+2*margin))/2;for(const point of at)point[0]+=offset;
   const svg=el('svg',{viewBox:`0 0 ${width} ${height}`,role:'img','aria-label':'Carry graph'},parent);
-  svg.style.maxWidth=`${width*1.15}px`;
+  svg.style.maxWidth=`${width*1.5}px`;
   const defs=el('defs',{},svg);
   for(const kind of ['push','pull'])el('path',{d:'M0,1 L9,5 L0,9 z',class:`head ${kind}`},
     el('marker',{id:`arrow-${kind}`,viewBox:'0 0 10 10',refX:8.5,refY:5,markerWidth:11,markerHeight:11,orient:'auto',markerUnits:'userSpaceOnUse'},defs));
