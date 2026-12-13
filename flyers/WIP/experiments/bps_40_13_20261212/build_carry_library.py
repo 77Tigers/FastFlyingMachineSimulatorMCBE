@@ -48,7 +48,6 @@ def main():
         g = carry(os.path.join(ROOT, f))
         g.update(name=os.path.basename(f)[:-6], pl=pl, bps=bps, note=note)
         lib.append(g)
-    lib.append(proposal())  # after screw6: same graph
     tpl = open(os.path.join(HERE, 'carry_library.tpl.html'), encoding='utf-8').read()
     out = tpl.replace('/*DATA*/null', json.dumps(lib))
     open(os.path.join(HERE, 'carry_library.html'), 'w', encoding='utf-8').write(out)

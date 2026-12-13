@@ -343,3 +343,6 @@ heaviest first), trees hung outward.  Readings:
   exclusive_roles_3bps, human_3bps_original, tight12, screw6, flat-4.  Pulled-only rear plates already exist:
   mmwmw_two_pulls F (riders 0, pulled twice), exclusive_roles K (riders 0.25, pulled 3 times).
   hoptrace labels break past ~190 bodies (u8 wrap), so long chains like nk_link_n3 are not drawn.
+- (v3) Node number = heaviest move of the body (cells + every block riding it).  Its maximum equals the banked
+  PL on all 9 picks, so the graph shows where the PL is set and where there is slack (e.g. tm_smol: 9 bodies
+  at 12, L M at 9; PL15: back ring all at 15, tower tips 12-13).  Self loops and the flat-4 card dropped.

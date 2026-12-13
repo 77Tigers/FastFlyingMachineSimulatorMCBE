@@ -7,7 +7,8 @@ pulls) and the body it rides in every slot (carrier). Each edge carrier -> owner
 piston-slots per cycle (one piston riding one move = 1), one edge for pushers and one for pullers
 (a piston that ever pulls its owner is a puller). carrier == owner is a self loop: the piston is
 dragged along by the very body it acts on (e.g. a race pusher sitting on its victim's back face). Per body: moves, pushes and pulls received per cycle, piston riders
-per move (mean and max over its moves), and its mean x y z at tick 0. The cycle is the smallest period of the body words.
+per move (mean and max over its moves), max load (blocks moved by one of its moves: its cells plus
+every block riding it; the flyer's PL is the largest), and its mean x y z at tick 0. The cycle is the smallest period of the body words.
 """
 import json, os, re, subprocess, sys
 from collections import defaultdict
@@ -29,7 +30,7 @@ def carry(path, warm=40, window=240, _again=False):
     out = subprocess.run([HOP, path, str(warm + window), str(warm), str(window)],
                          env={**os.environ, 'HOP_CENTRE': '1'}, capture_output=True, encoding='latin-1',
                          check=True).stdout
-    cells, cen, words, rows = {}, {}, {}, []
+    cells, cen, words, rows, others = {}, {}, {}, [], []
     for ln in out.splitlines():
         if m := re.match(r'body (\S) = (\d+) (\w+) cells', ln):
             cells[m[1]] = (int(m[2]), m[3])
@@ -39,6 +40,8 @@ def carry(path, warm=40, window=240, _again=False):
             words[m[1]] = m[2]
         elif m := re.match(r'\s*(\d+) ([PS][+-][xyz])\s+(.*)', ln):
             rows.append((int(m[1]), m[2], m[3].replace('|', '').split()))
+        elif m := re.match(r'\s*(\d+) (\S+)\s+(.*)', ln):
+            others.append(m[3].replace('|', '').split())
     slots = len(next(iter(words.values())))
     p = period(list(words.values()))
     if slots % p and not _again:
@@ -74,8 +77,15 @@ def carry(path, warm=40, window=240, _again=False):
         for i, t in enumerate(toks):
             if t[0] == 'r' and t[1:] in nodes:
                 per[(t[1:], i)] += 1
+    rid = defaultdict(int)  # (body, slot) -> non-glue blocks moved with it (pistons, redstone, ...)
+    for toks in [r[2] for r in rows] + others:
+        for i, t in enumerate(toks):
+            if t[0] == 'r' and t[1:] in nodes:
+                rid[(t[1:], i)] += 1
     for b, n in nodes.items():
-        n['max_riders'] = max([per[(b, i)] for i, c in enumerate(words[b]) if c == 'm'] or [0])
+        ms = [i for i, c in enumerate(words[b]) if c == 'm']
+        n['max_riders'] = max([per[(b, i)] for i in ms] or [0])
+        n['max_load'] = n['cells'] + max([rid[(b, i)] for i in ms] or [0])
     for n in nodes.values():
         n['riders'] = round(n['riders'] / n['moves'], 2) if n['moves'] else 0.0
         n['push'], n['pull'] = round(n['push'], 2), round(n['pull'], 2)
@@ -106,7 +116,7 @@ def main(a):
         print(f"{g['file']}  cycle {g['period_slots']} slots  unowned pistons {g['unowned_pistons']}")
         for n in g['nodes']:
             print(f"  {n['id']} moves {n['moves']:g} push {n['push']:g} pull {n['pull']:g} "
-                  f"pistons {n['pistons']} riders/move {n['riders']:g} max {n['max_riders']}")
+                  f"pistons {n['pistons']} riders/move {n['riders']:g} max {n['max_riders']} load {n['max_load']}")
         for e in g['edges']:
             print(f"  {e['src']}->{e['dst']} {e['w']:g} ({e['pistons']} {e['kind']})")
     if js:
