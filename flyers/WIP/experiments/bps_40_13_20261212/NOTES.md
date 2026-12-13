@@ -244,3 +244,23 @@ victim), but the cycle is two copies of the word (26 slots) and a piston may fir
 - Floor from timing: load >= cells + 4 riders, so PL12 needs <= 8 cells per body on the heaviest move.
 Next: the K = 2 host/helper pattern by hand (which pairs A, B make the spare slots line up), then pool_slots with
 that structure fixed so the solver only places fires.
+
+## 02:20 (12-13) General case: N_k plus e rt per cycle (user asked for the maths, no flyers)
+
+Slot = 2 rt, u = moves per slot, v = 5u bps.  A fire freezes a piston 2 slots (4 rt); it must ride u of the time,
+so it fires at most (1-u)/2 per slot and **p = 2u/(1-u) = 2v/(5-v)** pistons per body (average riders = p when
+nothing idles).  N_k (k moves, 2 rests): p = k.  N_k plus e rt per cycle: v = 10k/(2k+4+e), **p = 4k/(4+e)**:
+each cycle gives a piston 4 rt of free time (one fire) plus e spare; pooled, the spare is e/4 extra fires per
+cycle, so the pool spans 4/gcd(4,e) cycles and the body count is a multiple of the denominator of p.
+Checks: N5 + 1 rt = 3.333 = N4 (p = 4), N3 + 2 rt = 2.5 = N2 (p = 2), N_k + 4 rt: p = k/2 (2 fires per cycle).
+`pool_cases.py` (constant-lag chains 0, d, 2d, ..; one < 5 s solve per lag), riders = max riders per move:
+| case | word (slots) | v | p | bodies / pistons | result | one piston fewer |
+|---|---|---|---|---|---|---|
+| N2 + 1 rt | mmwwmmwww | 20/9 = 2.22 | 1.6 | 5 / 8 | riders 2 at lags 1, 2, 3 | infeasible |
+| N3 + 1 rt | mmmwwmmmwww | 30/11 = 2.73 | 2.4 | 5 / 12 | riders 4 at lags 1-4 (bound 3, open) | infeasible |
+| N4 + 1 rt | mmmmwwmmmmwww | 40/13 = 3.08 | 3.2 | 5 / 16 | riders 4 at lag 4 (others 6) | infeasible |
+| N2 + 2 rt | mmwww | 2.0 | 4/3 | 3 / 4 | riders 2 at lag 2 | infeasible |
+| N4 + 2 rt | mmmmwww | 20/7 = 2.86 | 8/3 | 3 / 8 | riders 4 at lag 2 | infeasible |
+Smallest picture (mmwww, bodies at 0,2,4, 4 pistons each firing 3 times in 10 slots, never idle): see
+`python tools/pool_slots.py mmwww 0,2,4 --pistons 4 -v`.  Pooling turns the PL frontier's integer-p staircase
+(PL ~ 4 ceil(p)) into the continuous curve PL ~ 4p = 8v/(5-v).
