@@ -196,3 +196,51 @@ firing (needed only for the odd 13 rt) and the RBs' outer column spread each bod
 Next (proposed to the user): the slot reading, 8 moves in 13 slots (26 rt), even ticks only: `mmmmwwmmmmwww` x 13
 rotations closes at slot level with 4 pistons per body (the 3.333 tower ring plus one rest per period), 13 bodies,
 no observers, ordinary start files, existing slot tools; estimate PL ~18-22.
+
+## 01:30 (12-13) Step 1 of the PL12 plan: what the PL15 3.333 record (bank/pl15/mixed_screw_pl15) is
+
+User (12-13): we already have 3.333 at PL15, the goal is 40/13 at PL12 - start from PL15.  `hoptrace` over 4
+periods (`work/ht_pl15.txt`, `HOP_POS=1 target/release/hoptrace FLYER 48 0 12`):
+- **All 20 bodies have the tower word mmmmww** at three phases (`mmmmww` x8, `mmwwmm` x6, `wwmmmm` x6): a 6-body
+  back ring B0..B5 plus 3- and 4-level towers over B1, B2, B4, B5.  Body cells 6-11 glue + 1-3 RB (192 glue+RB /
+  20 bodies = 9.6 per body).
+- **80 pistons = 4 per body** (68 hoppers, 12 rigid stickies), 80 loaded actions per 6 slots = 4 per body.
+- **Zero idle**: in all 1920 piston-slots every piston is firing (extend / retract) or riding a body that moves in
+  that slot; none ever rides a resting body or sits still.  So the bound p >= 2u/(1-u) = 4 is met with equality.
+- **Firing drifts between periods**: 61 of 80 pistons fire once in each of the 4 periods, the others 2,0,1,1 /
+  1,2,1,0 / ... (random order decides which ready hopper fires); positions repeat every period, roles do not.
+- Loads 12-15 everywhere (cells + 3-6 hopper riders); average action load = 282 blocks / 20 bodies = 14.1.
+
+What this means for 40/13 (slot reading, 8 moves in 13 slots, u = 8/13): pistons ride 8 of 13 slots, so 5 slots
+are left per period: 2 fires + 1 spare slot.  p = 3.2 needs the spare slots pooled: a piston fires 5 times in 26
+slots (2 or 3 per period, like PL15's drift), still never idle.  PL15's mechanism - free hoppers that ride
+whichever body is moving and fire when powered - is the pooling mechanism; what is new is that the drift has to be
+systematic (every piston 2,3,2,3,...) instead of occasional.  Estimate with PL15's cells per piston: 9.6 x 3.2/4 =
+7.7 cells + 3.2 riders per move = 10.9 average, PL12 if the maximum stays within ~1 of it.
+Next: slot-level model with pistons that fire several times per period (26 slots), words mmmmwwmmmmwww at chosen
+rotations: does a zero-idle schedule with 16 pistons per 5 bodies exist, and how flat are its riders?
+
+## 01:43 (12-13) Timing check: pooled 40/13 schedules exist at the bound (`tools/pool_slots.py`)
+
+New `tools/pool_slots.py`: slot model of `slot_closure` (race push only with the pusher riding its victim, as
+PL15 does; the carrier into a fire slot rests then unless it is that push's victim; one offset per piston and
+victim), but the cycle is two copies of the word (26 slots) and a piston may fire any number of times.
+- Calibration: `mmmmww 0,2,4 --pistons 12 --reps 1` -> 4 pistons per body, max riders 4 (PL15's floor); 11
+  pistons infeasible.
+- **40/13, `mmmmwwmmmmwww` at shifts 0,3,4,8,12 (5 bodies), 16 pistons = 3.2 per body: OPTIMAL, max riders 4**
+  (average 3.2), every piston fires exactly 5 times in 26 slots, zero idle piston-slots.  15 pistons: INFEASIBLE.
+  Shifts 0,2,4,6,8 / 0,3,6,9,12 / 0,2,5,7,10 / 0,1,2,3,4: feasible at 16 (riders 6 within 4 s).
+- **Catch: geometry.** The solver's pistons hop between carriers almost every slot: 162 distinct (piston,
+  carrier, offset) contacts, ~33 per body (PL15 bodies have a few pickups each).  With `--carriers 2` or 3 (each
+  piston on <= K bodies, one offset each) CP-SAT decides nothing within 4.5 s.  Hand analysis:
+  - K = 1 is a rigid piston: it must ride every move of its host, so it fires only in the host's rests, 4 per 26
+    slots: p = 4, no gain.  Pooling needs pistons on >= 2 carriers.
+  - K = 2, host A + helper B: A rests in blocks 2,3,2,3 (10 slots); the piston fires once in each 2-rest, once
+    in each 3-rest (+1 slot riding B), and its 5th fire is a race push on A itself (A's own move), after which it
+    is 2 behind A and must ride B through those 2 spare slots before returning: each piston needs 2 pickups.
+  - No 13-fold symmetric design can pool: with all 13 timings equally represented the piston count is a
+    multiple of 13 per 13 bodies (3 per body is too few, 4 is no gain).  Pooled designs use 5k bodies at
+    unequal timings (5, 10, 20, ...).
+- Floor from timing: load >= cells + 4 riders, so PL12 needs <= 8 cells per body on the heaviest move.
+Next: the K = 2 host/helper pattern by hand (which pairs A, B make the spare slots line up), then pool_slots with
+that structure fixed so the solver only places fires.
