@@ -304,3 +304,25 @@ Rechecked (one < 5 s solve each):
 - 40/13 (5 bodies): 17 pistons riders 4 (lag 4); **16 (bound) undecided in 4.5 s at lags 2-6**, infeasible at 1.
 - 20/7 (mmmmwww, 3 bodies, 8 pistons = bound): riders 5 (was 4 with D).
 The anatomy section above (K / D / R grids) is from the D-allowed model: read every D there as invalid.
+
+## 03:12 (12-13) Lanes kill pooling: every piston has one victim, so pistons per body = ceil(2u/(1-u))
+
+User asked for real layouts with piston sharing.  Geometry first: every move is +x, so every block keeps its
+(y, z) forever and blocks in one lane never pass each other.  A pusher pushes the next block ahead in its lane
+(a sticky puller the block two behind its face), and that block is the same block for the flyer's whole life, so
+**every piston has exactly one victim body** (barring push chains, where one action moves two bodies and their
+loads add).  Checked on the bank with hoptrace: mixed_screw_pl15 80/80 pistons, tight12 48/48, four_segment_ring
+8/8, human_hopping_pistons_uneven 4/4 have a single victim.
+Consequence: body V's u moves per slot come from its own pistons, each firing <= (1-u)/2 per slot, so V needs an
+integer n_V >= 2u/(1-u) of them: **p = ceil(2u/(1-u))**, 4 at 40/13 (as at 3.333), 3 at 30/11, 2 at N2 + 1 rt.  The
+pool_slots schedules at 3.2 / 2.4 / 1.6 use pistons with several victims and cannot be built; the "pooling turns
+the staircase into a curve" claim above is wrong - the PL staircase PL ~ 4 ceil(p) stands, and the extra rt of
+40/13 buys only slack (2 idle slots per piston per 26), not pistons or average riders (still 4 per move).
+What sharing does exist is carrier sharing (hoppers sliding on and off other bodies' glue), as in PL15.
+New `tools/lane_pool.py` (single victim, gap to the contact, adhesion-only rides, finite carrier rods):
+- 40/13 `mmmmwwmmmmwww 0,2,4,6,8 --pistons 20 --reps 1`: OPTIMAL, max riders 6, **20 rod cells = one glue cell of
+  one helper body per piston** (each piston: its victim's contact + one helper cell at a fixed relative x, it
+  slides on and off it); shifts 0,4,8,12,3 and 0,1,2,3,4 infeasible.  (span 2, < 5 s.)
+- 3.333 calibration (mmmmww 0,2,4, 12 pistons): riders 6, rods 12; N3 (mmmww) needs all 5 rotations.
+So 40/13 at PL12 needs the 3.333 frontier itself beaten (~8 cells + 4 riders per body): the delay alone does not do
+it.
