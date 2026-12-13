@@ -768,6 +768,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl39/ring26_40_13_obs39.flyer": {
+      "sha256": "e743b3b69d17be4d5ae1372debd21eb5476f7653b7b840ac6aa24249596f74e0",
+      "ticks": 10000,
+      "distance": 3077,
+      "speed_bps": 3.077,
+      "extensions": 80000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl42/nk_latbig_n10.flyer": {
       "sha256": "fae082cfd1efaaca0f6ad8fcff1c6b4db8fcf6e9a5a012aab363d84f440117d3",
       "ticks": 10000,

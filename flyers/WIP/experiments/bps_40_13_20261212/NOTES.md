@@ -173,3 +173,26 @@ python assemble13.py 6 $P work/full_v2.pkl             # check (0 errors) + load
 python route13.py fly work/full_v2.pkl 42              # every start tick 0..12: 200 blocks / 650 ticks
 python compare13.py work/full_v2.pkl 0 27 60           # model vs simulator per tick
 ```
+
+## 00:15 (12-13) Load cut to PL39 (banked `bank/pl39/ring26_40_13_obs39.flyer`, 80/80, fails at 38)
+
+`spacetime_route` `maxload` now also takes `{body: cap}`; `route13.py` PHASE=3 with `CAP=L` caps the bodies routed in
+that run, and an undone body may always take its old cells back (they may lie outside the phase-2 radius, so before
+this a plain re-route of one type was infeasible).  The router's rider count ignores pistons chained behind riders,
+so both rip scripts tighten the cap until the real `ticktime.loads` drops.
+- `rip13.py`: re-route the heaviest type alone / with a ring neighbour: 42 -> 41 (X0), then stuck.
+- `rip13b.py`: undo the heaviest type AND its spatial neighbour types (yz contact), route it first under a tight cap,
+  then put the neighbours back under the old max - 1: X0 41 -> 34 (with X1, X12); X5, X7, X12 stuck at 39.
+Loads per type now 34 31 32 34 39 31 39 34 37 31 37 39 (X0..X12, max over move ticks).
+
+Why ~39 and not ~19 (tight12): riders per move are the same (3-8, mean 4, the floor argument above); the gap is
+cells: tight12 212 blocks / 12 bodies (~14 non-piston cells), this ring 844 / 26 (~28).  Per body the template fixes
+6 cells (2 contacts, 2 RBs, 2 observers) and phase 1 needs 6 carrier cells; a free rectilinear tree joining them is
+~14 glue (MST estimate), i.e. ~18 cells, PL ~24 = floor of this template.  The router adds 17-30 cells because
+bodies interleave (X0 shares its yz columns with X25), every glue cell must avoid same-material contact, idle
+pistons and neighbours' swept cells, and types were routed one at a time with earlier ones frozen.  The observer
+firing (needed only for the odd 13 rt) and the RBs' outer column spread each body.
+
+Next (proposed to the user): the slot reading, 8 moves in 13 slots (26 rt), even ticks only: `mmmmwwmmmmwww` x 13
+rotations closes at slot level with 4 pistons per body (the 3.333 tower ring plus one rest per period), 13 bodies,
+no observers, ordinary start files, existing slot tools; estimate PL ~18-22.

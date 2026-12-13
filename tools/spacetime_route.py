@@ -45,7 +45,8 @@ def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_
     lets a big box be generated body by body in separate short runs.
     minload: minimise the max body load (cells + moving pistons next to its glue, per move slot) first and the
     number of added cells second, instead of the cell count alone.
-    maxload: optional hard cap on that load for every body that has candidates (each of its move slots).
+    maxload: optional hard cap on that load for every body that has candidates (each of its move slots), or a dict
+    body -> cap for some bodies only.
     hint: optional {body: cells} from an earlier answer, given to CP-SAT as a solution hint (warm start across
     short runs); maxadd: optional upper bound on the total number of added cells; force: candidate keys that must be
     chosen (e.g. bodies routed in an earlier short run)."""
@@ -181,8 +182,10 @@ def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_
                             z = m.NewBoolVar('')
                             for v in ks: m.AddImplication(v, z)
                             zs.append(z)
-                    m.Add(Lv >= len(body.cells) + sum(x[k] for k in mine) + r0 + sum(zs))
-            if maxload: m.Add(Lv <= maxload)
+                    expr = len(body.cells) + sum(x[k] for k in mine) + r0 + sum(zs)
+                    m.Add(Lv >= expr)
+                    if isinstance(maxload, dict) and b in maxload: m.Add(expr <= maxload[b])
+            if maxload and not isinstance(maxload, dict): m.Add(Lv <= maxload)
             if minload and not first: m.Minimize(100 * Lv + sum(x.values()))
             elif not first: m.Minimize(sum(x.values()))
         elif not first: m.Minimize(sum(x.values()))

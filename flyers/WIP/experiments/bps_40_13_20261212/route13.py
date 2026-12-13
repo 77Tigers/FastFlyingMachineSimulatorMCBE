@@ -104,16 +104,22 @@ if __name__ == '__main__':
                 return {nm(j) for j in g} | {nm(j + 13) for j in g}
             sf = W / f's_{NA}_{pat}_{os.environ.get("CORNERS", "")}.pkl'
             st = pickle.load(open(sf, 'rb')) if sf.exists() and not os.environ.get('RESET') else {'done': [], 'sol': {}}
+            old = {}
             if os.environ.get('UNDO'):
                 for r in os.environ['UNDO'].split(','):
                     st['done'].remove(r)
-                    for b in group(r): st['sol'].pop(b, None)
+                    for b in group(r): old[b] = st['sol'].pop(b, set())
+            for b, cs in old.items():     # an undone body may always take its old cells back (they were found at any radius)
+                for c in cs: sub.setdefault((b, c), cand.get((b, c), set()))
+            if old: sol1 = {**sol1, **{b: set(cs) for b, cs in old.items()}}
             cur = os.environ['TYPE'].split(',')
             doneb = set().union(*[group(r) for r in st['done']]) if st['done'] else set()
             sub = {(b, c): v for (b, c), v in sub.items() if b not in doneb or c in st['sol'].get(b, ())}
             for b in doneb:
                 for c in st['sol'].get(b, ()): sub[(b, c)] = cand.get((b, c), set())
             force = [(b, c) for b in doneb for c in st['sol'].get(b, ())]
+            if os.environ.get('CAP'):     # load cap for the bodies routed in this run (cells + riders, every move tick)
+                ML = {b: int(os.environ['CAP']) for r in cur for b in group(r)}
             sol = route(d, {}, budget=max(0.5, 4.6 - (time.time() - T0)), cand=sub, tie=tie, caps={b: cap for b in d.bodies},
                         conn=st['done'] + cur, first=bool(os.environ.get('FIRST')), maxload=ML, verbose=True, hint=sol1, force=force)
             if sol:
