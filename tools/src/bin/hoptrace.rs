@@ -4,6 +4,7 @@
 // R = retract action (Rx = sticky pull of body x), rx = moved together with body x, .. = still. Pistons get a second line with
 // power at the slot's even tick (P) / odd tick (p) / both (B).
 // HOP_POS=1 prints each block's position at the start of slot W0.
+// HOP_CENTRE=1 prints each glue body's mean x y z at tick 0.
 // HOP_REL=X additionally prints positions (dx to body X reference block : y : z) at each slot start.
 use fastflyer::{debug::TickTrace,Block,Coord,Flyer,Kind};
 use std::collections::{BTreeMap,BTreeSet};
@@ -28,6 +29,8 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
  mx.sort_by(|x,y|x.partial_cmp(y).unwrap());
  let mut lab=vec![' ';nb];for (r,(_,b)) in mx.iter().enumerate(){lab[*b]=(b'A'+r as u8) as char;}
  for (_,b) in &mx{let c=(0..n).filter(|&i|body[i]==*b).count();println!("body {} = {} {} cells",lab[*b],c,if kinds[(0..n).find(|&i|body[i]==*b).unwrap()].kind()==Kind::Slime{"slime"}else{"honey"});}
+ if std::env::var("HOP_CENTRE").is_ok(){for (_,b) in &mx{let v:Vec<usize>=(0..n).filter(|&i|body[i]==*b).collect();let m=|g:&dyn Fn(&Coord)->i64|v.iter().map(|&i|g(&init[i])).sum::<i64>() as f64/v.len() as f64;
+  println!("centre {} {:.2} {:.2} {:.2}",lab[*b],m(&|c|c.x),m(&|c|c.y),m(&|c|c.z));}}
  let slots=(ticks-w0)/2;
  let mut row:Vec<Vec<String>>=vec![vec!["..".to_string();slots];n];
  let mut gw:Vec<Vec<char>>=vec![vec!['w';slots];nb];

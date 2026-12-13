@@ -1,0 +1,107 @@
+"""Carry graph of a flyer: who carries whose pistons.
+
+    python tools/carry_graph.py FLYER [FLYER ...] [--warm TICKS] [--window TICKS] [--json OUT]
+
+Runs hoptrace (HOP_CENTRE=1) and reads, per piston, its victim (owner: the body it fires on or
+pulls) and the body it rides in every slot (carrier). Each edge carrier -> owner is weighted by
+piston-slots per cycle (one piston riding one move = 1). carrier == owner is a self loop (race
+pushers riding their victim). Per body: moves, pushes and pulls received per cycle, piston riders
+per move, and its mean x y z at tick 0. The cycle is the smallest period of the body words.
+"""
+import json, os, re, subprocess, sys
+from collections import defaultdict
+from fractions import Fraction
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HOP = os.path.join(ROOT, 'target', 'release', 'hoptrace')
+
+
+def period(words):
+    n = len(words[0])
+    for p in range(1, n + 1):
+        if all(w[i] == w[i % p] for w in words for i in range(n)):
+            return p
+    return n
+
+
+def carry(path, warm=40, window=240, _again=False):
+    out = subprocess.run([HOP, path, str(warm + window), str(warm), str(window)],
+                         env={**os.environ, 'HOP_CENTRE': '1'}, capture_output=True, text=True,
+                         check=True).stdout
+    cells, cen, words, rows = {}, {}, {}, []
+    for ln in out.splitlines():
+        if m := re.match(r'body (\w) = (\d+) (\w+) cells', ln):
+            cells[m[1]] = (int(m[2]), m[3])
+        elif m := re.match(r'centre (\w) (\S+) (\S+) (\S+)', ln):
+            cen[m[1]] = tuple(float(v) for v in m.group(2, 3, 4))
+        elif m := re.match(r'word (\w) (\S+)', ln):
+            words[m[1]] = m[2]
+        elif m := re.match(r'\s*(\d+) ([PS][+-][xyz])\s+(.*)', ln):
+            rows.append((int(m[1]), m[2], m[3].replace('|', '').split()))
+    slots = len(next(iter(words.values())))
+    p = period(list(words.values()))
+    if slots % p and not _again:
+        return carry(path, warm, 2 * p * -(-slots // p), True)
+    cyc = Fraction(slots, p)
+    nodes = {b: dict(id=b, cells=cells[b][0], glue=cells[b][1], x=cen[b][0], y=cen[b][1],
+                     z=cen[b][2], moves=float(Fraction(words[b].count('m')) / cyc), push=0.0,
+                     pull=0.0, pistons=0, riders=0.0) for b in cells}
+    edges = defaultdict(lambda: dict(w=Fraction(0), push=0, pull=0, pistons=0))
+    unowned = 0
+    for pid, kind, toks in rows:
+        fire = [t[1:] for t in toks if t[0] == 'F' and t[1:] != '-']
+        pull = [t[1:] for t in toks if t[0] == 'R' and len(t) > 1]
+        victims = set(fire) | set(pull)
+        if len(victims) != 1:
+            unowned += 1
+            continue
+        o = victims.pop()
+        nodes[o]['pistons'] += 1
+        nodes[o]['push'] += float(Fraction(len(fire)) / cyc)
+        nodes[o]['pull'] += float(Fraction(len(pull)) / cyc)
+        rides = defaultdict(int)
+        for t in toks:
+            if t[0] == 'r' and t[1:] in nodes:
+                rides[t[1:]] += 1
+        for c, k in rides.items():
+            e = edges[(c, o)]
+            e['w'] += Fraction(k) / cyc
+            e['pistons'] += 1
+            e['pull' if pull else 'push'] += 1
+            nodes[c]['riders'] += float(Fraction(k) / cyc)
+    for n in nodes.values():
+        n['riders'] = round(n['riders'] / n['moves'], 2) if n['moves'] else 0.0
+        n['push'], n['pull'] = round(n['push'], 2), round(n['pull'], 2)
+    es = [dict(src=c, dst=o, w=round(float(e['w']), 2), pistons=e['pistons'],
+               kind='pull' if e['pull'] and not e['push'] else 'push' if not e['pull'] else 'mixed')
+          for (c, o), e in sorted(edges.items())]
+    return dict(file=os.path.relpath(path, ROOT).replace('\\', '/'), period_slots=p,
+                unowned_pistons=unowned, nodes=list(nodes.values()), edges=es)
+
+
+def main(a):
+    warm, window, js = 40, 240, None
+    files = []
+    i = 0
+    while i < len(a):
+        if a[i] == '--warm': warm = int(a[i + 1]); i += 2
+        elif a[i] == '--window': window = int(a[i + 1]); i += 2
+        elif a[i] == '--json': js = a[i + 1]; i += 2
+        else: files.append(a[i]); i += 1
+    res = []
+    for f in files:
+        g = carry(f, warm, window)
+        res.append(g)
+        print(f"{g['file']}  cycle {g['period_slots']} slots  unowned pistons {g['unowned_pistons']}")
+        for n in g['nodes']:
+            print(f"  {n['id']} moves {n['moves']:g} push {n['push']:g} pull {n['pull']:g} "
+                  f"pistons {n['pistons']} riders/move {n['riders']:g}")
+        for e in g['edges']:
+            print(f"  {e['src']}->{e['dst']} {e['w']:g} ({e['pistons']} {e['kind']})")
+    if js:
+        with open(js, 'w') as fh:
+            json.dump(res, fh, indent=1)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

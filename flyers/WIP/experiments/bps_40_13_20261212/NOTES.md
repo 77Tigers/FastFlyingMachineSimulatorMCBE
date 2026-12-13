@@ -326,3 +326,15 @@ New `tools/lane_pool.py` (single victim, gap to the contact, adhesion-only rides
 - 3.333 calibration (mmmmww 0,2,4, 12 pistons): riders 6, rods 12; N3 (mmmww) needs all 5 rotations.
 So 40/13 at PL12 needs the 3.333 frontier itself beaten (~8 cells + 4 riders per body): the delay alone does not do
 it.
+
+## Carry graphs (2026-12-13)
+
+`tools/carry_graph.py` + `build_carry_library.py` -> `carry_library.html` (artifact "Carry graphs"): node = glue
+body, arrow carrier -> owner weighted by piston-slots per cycle, ring drawn as a circle (longest push cycle,
+heaviest first), trees hung outward.  Readings:
+- screw6_pl18 and nk_lat_n4 already ARE the flat-4 graph (self 6, next 10, riders 4 on every body); the flat-4
+  proposal is screw6 on 3 bodies, not a new idea.
+- mixed_screw_pl15: back ring A C E B D F (self 3, next 9); towers hang off C and D, which carry 6.25 riders per
+  move while A, B, E, F carry 3 and the tower tips 1.5: the PL15 win is uneven riders, not flat ones.
+- push_pull_mmwmmw_tight12: 12-ring, every edge mixed (push + pull pistons), riders 3.8-4.2.
+- ring26_40_13_obs39: one 26-cycle of ~19 piston-slot edges plus short back edges; riders 3.2-4.6.

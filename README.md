@@ -189,8 +189,8 @@ The Python wrappers in [`fastflyer/research.py`](fastflyer/research.py) call the
 
 Other shared diagnostics in the same crate include `hoptrace FILE TICKS W0 PERIOD_TICKS` (per-slot role of every
 piston and redstone block: fires on / rides which body; `HOP_POS=1` also prints each block's position at slot W0,
-`HOP_REL=X` positions relative to body X per slot) and `flyer-ledger FILE --period P` (every piston action with
-its load). [`tools/flyer_graph.py`](tools/flyer_graph.py) `FILE PERIOD_SLOTS` turns them into the body graph of a
+`HOP_REL=X` positions relative to body X per slot, `HOP_CENTRE=1` each body's mean x y z) and `flyer-ledger FILE --period P` (every piston action with
+its load). [`tools/carry_graph.py`](tools/carry_graph.py) `FILE.. [--json OUT]` gives a flyer's carry graph from hoptrace: per piston its owner (the one body it pushes or pulls) and the bodies it rides, so edges carrier -> owner weighted by piston-slots per cycle (self loops = pistons riding their own victim), pushes/pulls received and piston riders per move per body, and body centres (page: `flyers/WIP/experiments/bps_40_13_20261212/build_carry_library.py`). [`tools/flyer_graph.py`](tools/flyer_graph.py) `FILE PERIOD_SLOTS` turns them into the body graph of a
 flyer: each body's word, rigid pushes (X =rigid=> Y) and hoppers with their carriers (Y <= hop[Z]). [`tools/flyer_slices.py`](tools/flyer_slices.py) `FILE [--bodies]` prints a flyer as lane maps, one per
 x layer (glue bodies lettered by mean x, p/s pistons, r redstone blocks), and with `--bodies` each body's cells per layer.
 [`tools/spacetime.py`](tools/spacetime.py) checks a hand-made or solver-made design given as bodies (glue / redstone /

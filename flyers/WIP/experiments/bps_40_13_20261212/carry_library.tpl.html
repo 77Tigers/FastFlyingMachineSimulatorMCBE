@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carry graphs</title>
+<meta name="claude:search" content="Library of carry graphs of piston flying machines: each glue body is a node at its mean cross-section position, and an arrow from carrier to owner shows how many piston-slots per cycle the carrier body carries pistons that push or pull the owner. Hand-picked flyers from 2.5 to 3.333 bps plus a proposed flat-load three-body ring. Also known as a drive graph, who-carries-whom graph or rider graph.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8eaef);--mute:light-dark(#5b6170,#9aa1b0);--push:light-dark(#1f6fb8,#4c9be8);--pull:light-dark(#c1121f,#e5605a);--mixed:light-dark(#7a3fb0,#b07ad8);--panel:light-dark(#f3f5f8,#171b22);--line:light-dark(#d6dae2,#2a303b)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Literata,Georgia,serif;overflow-x:clip}
+.wrap{max-width:1280px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px)}
+h1{font-weight:600;font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 12px}
+.key{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px;color:var(--mute);margin:0 0 24px}
+.key span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:30px;height:0;border-top:3px solid}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:20px}
+.card{background:var(--panel);border-radius:10px;padding:14px 16px 10px}
+.card.big{grid-column:span 2}
+@media (max-width:860px){.card.big{grid-column:auto}}
+h2{font-weight:600;font-size:19px;line-height:1.2;margin:0}
+.meta{font-size:13.5px;color:var(--mute);margin:2px 0 0}
+svg{display:block;width:100%;height:auto}
+details{font-size:13px;color:var(--mute)}
+summary{cursor:pointer}
+table{border-collapse:collapse;margin:6px 0}
+td,th{padding:2px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{font-weight:600}
+#tip{position:fixed;pointer-events:none;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:13px;line-height:1.35;opacity:0;transition:opacity .08s;z-index:9;max-width:260px}
+.dim{opacity:.12}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Carry graphs</h1>
+<div class="key">
+<span><i class="sw" style="border-color:var(--push)"></i>carries pistons that push the owner</span>
+<span><i class="sw" style="border-color:var(--pull)"></i>pull</span>
+<span><i class="sw" style="border-color:var(--mixed)"></i>both</span>
+<span>arrow carrier → owner · number = piston-slots per cycle · loop = pistons riding their own victim · number in node = piston riders per move · ring drawn as a circle, everything else hangs off it</span>
+</div>
+<label class="key" style="margin-top:-12px"><input type="checkbox" id="real"> true positions (mean z, y) instead of ring on a circle</label>
+<div class="grid" id="grid"></div>
+</div>
+<div id="tip"></div>
+<script>
+const LIB=/*DATA*/null;
+const NS='http://www.w3.org/2000/svg';
+const el=(t,a={},p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const tip=document.getElementById('tip');
+const fmt=v=>(Math.round(v*100)/100).toString();
+function showTip(ev,html){tip.innerHTML=html;tip.style.opacity=1;const x=Math.min(ev.clientX+14,innerWidth-270);tip.style.left=x+'px';tip.style.top=(ev.clientY+14)+'px'}
+function hideTip(){tip.style.opacity=0}
+
+function ringOf(g){
+  const ids=g.nodes.map(n=>n.id),out={};ids.forEach(i=>out[i]=[]);
+  for(const e of g.edges)if(e.src!==e.dst&&e.kind!=='pull')out[e.src].push(e);
+  for(const i of ids)out[i].sort((a,b)=>b.w-a.w);
+  let best=[],bw=-1,steps=0;
+  for(const s of ids){const path=[s],on=new Set([s]);
+    (function dfs(u,w){if(++steps>400000)return;
+      for(const e of out[u]){if(e.dst===s&&path.length>=2){const better=path.length>best.length||(path.length===best.length&&w+e.w>bw);if(better){best=path.slice();bw=w+e.w}}
+        else if(!on.has(e.dst)){on.add(e.dst);path.push(e.dst);dfs(e.dst,w+e.w);path.pop();on.delete(e.dst)}}})(s,0)}
+  return best;
+}
+function tidy(g,P){ // P: real positions (centred). Ring on a circle, trees hang outward from their ring node.
+  const ring=ringOf(g),n=ring.length;if(n<2)return P;
+  const idx={};g.nodes.forEach((v,i)=>idx[v.id]=i);
+  const ang=i=>Math.atan2(P[i][1],P[i][0]);
+  let bestE=1e9,th0=0,dir=1;
+  for(const d of [1,-1]){let sx=0,sy=0;ring.forEach((id,k)=>{const a=ang(idx[id])-d*2*Math.PI*k/n;sx+=Math.cos(a);sy+=Math.sin(a)});
+    const t=Math.atan2(sy,sx);let err=0;ring.forEach((id,k)=>{const a=ang(idx[id])-d*2*Math.PI*k/n-t;err+=1-Math.cos(a)});if(err<bestE){bestE=err;th0=t;dir=d}}
+  const Q=P.map(p=>p.slice()),A={},depth={};
+  ring.forEach((id,k)=>{const a=th0+dir*2*Math.PI*k/n;A[id]=a;depth[id]=0;Q[idx[id]]=[Math.cos(a),Math.sin(a)]});
+  const adj={};g.nodes.forEach(v=>adj[v.id]=[]);
+  for(const e of g.edges)if(e.src!==e.dst){adj[e.src].push([e.dst,e.w]);adj[e.dst].push([e.src,e.w])}
+  let front=ring.slice(),d=0;
+  while(front.length){d++;const kids={};
+    for(const v of g.nodes)if(depth[v.id]===undefined){let par=null,pw=-1;for(const [u,w] of adj[v.id])if(depth[u]===d-1&&w>pw){par=u;pw=w}
+      if(par!==null)(kids[par]=kids[par]||[]).push(v.id)}
+    front=[];
+    for(const par in kids){const ks=kids[par].sort((a,b)=>ang(idx[a])-ang(idx[b])),r=1+0.55*d,sp=Math.min(0.7,4.5/(n*r));
+      ks.forEach((id,j)=>{const a=A[par]+(j-(ks.length-1)/2)*sp*(ks.length>1?1:0);A[id]=a;depth[id]=d;Q[idx[id]]=[r*Math.cos(a),r*Math.sin(a)];front.push(id)})}}
+  g.nodes.forEach((v,i)=>{if(v.dashed&&depth[v.id]!==0)Q[i]=[0,0]});
+  return Q;
+}
+function layout(g,W,H,pad,real){
+  const nodes=g.nodes;
+  let P=nodes.map(n=>[n.z,-n.y]);
+  const cx=P.reduce((s,p)=>s+p[0],0)/P.length, cy=P.reduce((s,p)=>s+p[1],0)/P.length;
+  P=P.map(p=>[p[0]-cx,p[1]-cy]);
+  let ext=Math.max(1e-6,...P.map(p=>Math.max(Math.abs(p[0]),Math.abs(p[1]))));
+  P=P.map(p=>[p[0]/ext,p[1]/ext]);
+  if(!real){P=tidy(g,P);ext=Math.max(...P.map(p=>Math.hypot(p[0],p[1])));P=P.map(p=>[p[0]/ext,p[1]/ext])}
+  // separate nodes that sit on top of each other (bodies stacked along x)
+  const dmin=nodes.length>=10?0.2:0.42;
+  for(let it=0;it<200;it++){let moved=false;
+    for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){
+      let dx=P[j][0]-P[i][0],dy=P[j][1]-P[i][1],d=Math.hypot(dx,dy);
+      if(d<dmin){if(d<1e-6){const s=nodes[j].x>=nodes[i].x?1:-1;dx=s;dy=0;d=1}
+        const m=(dmin-d)/2;P[i][0]-=dx/d*m;P[i][1]-=dy/d*m;P[j][0]+=dx/d*m;P[j][1]+=dy/d*m;moved=true}}
+    if(!moved)break}
+  const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const s=Math.min((W-2*pad)/Math.max(x1-x0,1e-6),(H-2*pad)/Math.max(y1-y0,1e-6));
+  const ox=(W-(x1-x0)*s)/2-x0*s, oy=(H-(y1-y0)*s)/2-y0*s;
+  return P.map(p=>[p[0]*s+ox,p[1]*s+oy]);
+}
+
+function draw(g,card){
+  const big=g.nodes.length>=14, W=big?820:420, H=big?560:340, R=big?16:18;
+  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':`Carry graph of ${g.name}`},card);
+  const defs=el('defs',{},svg);
+  const uid=Math.random().toString(36).slice(2,8);
+  for(const k of ['push','pull','mixed']){const m=el('marker',{id:`a-${k}-${uid}`,viewBox:'0 0 10 10',refX:8.5,refY:5,markerWidth:5,markerHeight:5,orient:'auto-start-reverse',markerUnits:'strokeWidth'},defs);
+    el('path',{d:'M0,1 L9,5 L0,9 z',style:`fill:var(--${k})`},m)}
+  const pos=layout(g,W,H,big?50:58,REAL), idx={};g.nodes.forEach((n,i)=>idx[n.id]=i);
+  const C=[pos.reduce((s,p)=>s+p[0],0)/pos.length,pos.reduce((s,p)=>s+p[1],0)/pos.length];
+  const eg=el('g',{},svg), lg=el('g',{},svg), ng=el('g',{},svg);
+  const wid=w=>0.6+1.1*Math.sqrt(w);
+  const items=[];
+  for(const e of g.edges){
+    const a=pos[idx[e.src]],b=pos[idx[e.dst]],col=`var(--${e.kind})`;
+    let d,lx,ly;
+    if(e.src===e.dst){
+      let ux=a[0]-C[0],uy=a[1]-C[1],L=Math.hypot(ux,uy);if(L<1){ux=0;uy=-1}else{ux/=L;uy/=L}
+      const ang=Math.atan2(uy,ux),s1=[a[0]+R*Math.cos(ang-0.55),a[1]+R*Math.sin(ang-0.55)],s2=[a[0]+R*Math.cos(ang+0.55),a[1]+R*Math.sin(ang+0.55)],F=R*2.9;
+      const c1=[a[0]+F*Math.cos(ang-0.75),a[1]+F*Math.sin(ang-0.75)],c2=[a[0]+F*Math.cos(ang+0.75),a[1]+F*Math.sin(ang+0.75)];
+      d=`M${s1} C${c1} ${c2} ${s2}`;lx=a[0]+ux*R*2.55;ly=a[1]+uy*R*2.55;
+    }else{
+      const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),px=-dy/L,py=dx/L,bend=Math.min(0.2*L,48);
+      const c=[(a[0]+b[0])/2+px*bend,(a[1]+b[1])/2+py*bend];
+      const t1=[c[0]-a[0],c[1]-a[1]],t2=[b[0]-c[0],b[1]-c[1]],l1=Math.hypot(...t1),l2=Math.hypot(...t2);
+      const s=[a[0]+t1[0]/l1*(R+2),a[1]+t1[1]/l1*(R+2)],t=[b[0]-t2[0]/l2*(R+4),b[1]-t2[1]/l2*(R+4)];
+      d=`M${s} Q${c} ${t}`;lx=0.25*s[0]+0.5*c[0]+0.25*t[0];ly=0.25*s[1]+0.5*c[1]+0.25*t[1];
+    }
+    const p=el('path',{d,fill:'none',style:`stroke:${col}`,'stroke-width':wid(e.w),'stroke-linecap':'round','marker-end':`url(#a-${e.kind}-${uid})`},eg);
+    if(e.dashed)p.setAttribute('stroke-dasharray','5 5');
+    const hit=el('path',{d,fill:'none',stroke:'transparent','stroke-width':14},eg);
+    const lab=el('text',{x:lx,y:ly+4,'text-anchor':'middle','font-size':big?11:12,style:'fill:var(--ink);stroke:var(--panel);stroke-width:4px;paint-order:stroke'},lg);
+    lab.textContent=fmt(e.w);
+    const html=`<b>${e.src} → ${e.dst}</b>${e.src===e.dst?' (own victim)':''}<br>${fmt(e.w)} piston-slots / cycle<br>${e.pistons} piston${e.pistons>1?'s':''}, ${e.kind}`;
+    const it={e,parts:[p,lab]};items.push(it);
+    hit.addEventListener('mousemove',ev=>{showTip(ev,html);focus(it)});hit.addEventListener('mouseleave',()=>{hideTip();focus(null)});
+  }
+  const nodeEls={};
+  g.nodes.forEach((n,i)=>{
+    const [x,y]=pos[i],gr=el('g',{style:'cursor:default'},ng);
+    const c=el('circle',{cx:x,cy:y,r:R,style:'fill:var(--panel);stroke:var(--ink)','stroke-width':1.6},gr);
+    if(n.dashed)c.setAttribute('stroke-dasharray','4 3');
+    const t=el('text',{x,y:y-1,'text-anchor':'middle','font-size':big?13:14,'font-weight':600,style:'fill:var(--ink)'},gr);t.textContent=n.id;
+    const r=el('text',{x,y:y+11,'text-anchor':'middle','font-size':10,style:'fill:var(--mute)'},gr);r.textContent=n.dashed?'':fmt(n.riders);
+    const html=`<b>${n.id}</b>${n.cells?` · ${n.cells} ${n.glue||''} cells`:''}<br>moves ${fmt(n.moves)} / cycle<br>pushed ${fmt(n.push)} · pulled ${fmt(n.pull)}<br>owns ${n.pistons} pistons · ${fmt(n.riders)} riders / move`;
+    nodeEls[n.id]=gr;
+    gr.addEventListener('mousemove',ev=>{showTip(ev,html);focus(null,n.id)});gr.addEventListener('mouseleave',()=>{hideTip();focus(null)});
+  });
+  function focus(it,nid){
+    for(const o of items){const on=it?o===it:nid?(o.e.src===nid||o.e.dst===nid):true;o.parts.forEach(p=>p.classList.toggle('dim',!on))}
+  }
+}
+
+let REAL=false;const grid=document.getElementById('grid');
+function render(){grid.innerHTML='';
+for(const g of LIB){
+  const card=document.createElement('div');card.className='card'+(g.nodes.length>=14?' big':'');
+  const rs=g.nodes.filter(n=>!n.dashed).map(n=>n.riders),lo=Math.min(...rs),hi=Math.max(...rs);
+  const moves=g.nodes[0].moves;
+  card.innerHTML=`<h2>${g.name}</h2><p class="meta">${g.pl?'PL'+g.pl+' · ':''}${g.bps} bps · ${fmt(moves)} moves / ${g.period_slots} slots · riders/move ${lo===hi?fmt(lo):fmt(lo)+'–'+fmt(hi)}${g.note?' · '+g.note:''}</p>`;
+  grid.appendChild(card);draw(g,card);
+  const det=document.createElement('details');
+  det.innerHTML=`<summary>table</summary><table><tr><th>carrier</th><th>owner</th><th>slots/cycle</th><th>pistons</th><th>kind</th></tr>${g.edges.map(e=>`<tr><td>${e.src}</td><td>${e.dst}</td><td>${fmt(e.w)}</td><td>${e.pistons}</td><td>${e.kind}</td></tr>`).join('')}</table>`;
+  card.appendChild(det);
+}}
+render();document.getElementById('real').addEventListener('change',ev=>{REAL=ev.target.checked;render()});
+</script>
+</body>
+</html>
