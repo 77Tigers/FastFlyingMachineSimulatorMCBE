@@ -351,3 +351,10 @@ heaviest first), trees hung outward.  Readings:
   terrace).  Max load = banked PL on all 19 (mv4 drifts: needs a 200+400 tick window to reach 43).  hoptrace
   labels bodies past 'z' as U+0100+rank now, so any body count parses.  The N_k square/latbig/terrace graphs
   are single push rings with every body at the same load: the constructor's flat-load design is visible.
+- (v5) CORRECTION: the v3/v4 arrow number was "pistons ever carried", which counts a piston on every body it rides
+  (spotted on human_3bps_original: M showed 3 + 1 for 3 pistons, the 1 being a stray ride on F, 0.08 slots per
+  cycle, never followed by a push).  Arrows are now pushes / pulls per cycle credited to the body that last brought
+  the piston; incoming totals equal the body's moves on all 19 flyers (except tm_7pl A, which makes one of its 2
+  moves as a passenger of B).  Changed graphs: tm_7pl, ring26, human_3bps_original, tight12, wmwmmm, ab9, mv4.
+  ring26 is a single 26-cycle, 4 pushes + 4 pulls per arrow pair; mv4 is mainly a 6-ring (1.5-1.8 of 2 moves)
+  with the rest arriving from the body two back.  Carries that never lead to a push are only in the tables.

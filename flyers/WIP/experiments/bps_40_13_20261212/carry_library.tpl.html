@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Carry graphs</title>
-<meta name="claude:search" content="Library of carry graphs of piston flying machines: each glue body is a node at its mean cross-section position, and an arrow from carrier to owner shows how many piston-slots per cycle the carrier body carries pistons that push or pull the owner. Hand-picked flyers from 2.5 to 3.333 bps plus a proposed flat-load three-body ring. Also known as a drive graph, who-carries-whom graph or rider graph.">
+<meta name="claude:search" content="Library of carry graphs of piston flying machines: each glue body is a node near its mean cross-section position, labelled with the blocks moved by its heaviest move, and an arrow X to Y counts the pushes or pulls of Y per cycle made by pistons that X brought there. Hand-picked flyers from 2.5 to 4.375 bps, including one N_k flyer per class. Also known as a drive graph or who-pushes-whom graph.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
 <style>
@@ -35,9 +35,9 @@ th{font-weight:600}
 <div class="wrap">
 <h1>Carry graphs</h1>
 <div class="key">
-<span><i class="sw" style="border-color:var(--push)"></i>X → Y: X carries pistons that push Y</span>
-<span><i class="sw" style="border-color:var(--pull)"></i>… that pull Y</span>
-<span>arrow number = how many pistons · node number = blocks moved by its heaviest move (cells + riders) · thick ring = sets the PL · nodes near their mean (z, y)</span>
+<span><i class="sw" style="border-color:var(--push)"></i>X → Y: X brings the piston that pushes Y</span>
+<span><i class="sw" style="border-color:var(--pull)"></i>… that pulls Y</span>
+<span>arrow number = pushes or pulls per cycle · node number = blocks moved by its heaviest move (cells + riders) · thick ring = sets the PL · nodes near their mean (z, y)</span>
 </div>
 <label class="key" style="margin-top:-12px"><input type="checkbox" id="tidy"> main ring on a circle</label>
 <div class="grid" id="grid"></div>
@@ -45,6 +45,8 @@ th{font-weight:600}
 <div id="tip"></div>
 <script>
 const LIB=/*DATA*/null;
+// draw only the body that brings a piston to its push or pull; the table keeps every body that carries it
+for(const g of LIB){g.all=g.edges;g.edges=g.all.filter(e=>e.src!==e.dst&&e.moves>=0.05)}
 const NS='http://www.w3.org/2000/svg';
 const el=(t,a={},p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
 const tip=document.getElementById('tip');
@@ -157,12 +159,12 @@ function draw(g,card){
   }
   for(const e of g.edges){if(e.src===e.dst)continue;
     const {d,lx,ly}=geo.get(e),col=`var(--${e.kind})`;
-    const p=el('path',{d,fill:'none',style:`stroke:${col}`,'stroke-width':wid(e.pistons),'stroke-linecap':'round','marker-end':`url(#a-${e.kind}-${uid})`},eg);
+    const p=el('path',{d,fill:'none',style:`stroke:${col}`,'stroke-width':wid(e.moves),'stroke-linecap':'round','marker-end':`url(#a-${e.kind}-${uid})`},eg);
     if(e.dashed)p.setAttribute('stroke-dasharray','5 5');
     const hit=el('path',{d,fill:'none',stroke:'transparent','stroke-width':14},eg);
     const lab=el('text',{x:lx,y:ly+4,'text-anchor':'middle','font-size':big?11:12,style:'fill:var(--ink);stroke:var(--panel);stroke-width:4px;paint-order:stroke'},lg);
-    lab.textContent=e.pistons;
-    const html=`<b>${e.src} → ${e.dst}</b><br>${e.src} carries ${e.pistons} ${e.kind}er${e.pistons>1?'s':''} of ${e.dst}`;
+    lab.textContent=Math.round(e.moves*10)/10;
+    const html=`<b>${e.src} → ${e.dst}</b><br>${e.kind==='push'?'pushes':'pulls'} ${e.dst} ${fmt(e.moves)}× per cycle, with pistons brought by ${e.src}`;
     const it={e,parts:[p,lab]};items.push(it);
     hit.addEventListener('mousemove',ev=>{showTip(ev,html);focus(it)});hit.addEventListener('mouseleave',()=>{hideTip();focus(null)});
   }
@@ -173,7 +175,7 @@ function draw(g,card){
     if(n.dashed)c.setAttribute('stroke-dasharray','4 3');
     const t=el('text',{x,y:y-2,'text-anchor':'middle','font-size':big?13:14,'font-weight':600,style:'fill:var(--ink)'},gr);t.textContent=n.id;
     const r=el('text',{x,y:y+11,'text-anchor':'middle','font-size':11,style:'fill:var(--ink)'},gr);r.textContent=n.max_load;
-    const own=(g.edges.filter(e=>e.src===n.id&&e.dst===n.id).reduce((s,e)=>s+e.pistons,0));
+    const own=(g.all.filter(e=>e.src===n.id&&e.dst===n.id).reduce((s,e)=>s+e.pistons,0));
     const html=`<b>${n.id}</b> · heaviest move ${n.max_load} blocks<br>${n.cells} ${n.glue||''} cells + up to ${n.max_load-n.cells} riders (${n.max_riders} pistons)<br>carries ${own} of its own pistons<br>pushed ${fmt(n.push)} · pulled ${fmt(n.pull)} per cycle`;
     nodeEls[n.id]=gr;
     gr.addEventListener('mousemove',ev=>{showTip(ev,html);focus(null,n.id)});gr.addEventListener('mouseleave',()=>{hideTip();focus(null)});
@@ -193,7 +195,7 @@ for(const g of LIB){
   card.innerHTML=`<h2>${g.name}</h2><p class="meta">${g.pl?'PL'+g.pl+' · ':''}${g.bps} bps · ${fmt(moves)} moves / ${g.period_slots} slots · loads ${lo===hi?lo:lo+'–'+hi}${g.note?' · '+g.note:''}</p>`;
   grid.appendChild(card);draw(g,card);
   const det=document.createElement('details');
-  det.innerHTML=`<summary>table</summary><table><tr><th>carrier</th><th>owner</th><th>pistons</th><th>kind</th></tr>${g.edges.map(e=>`<tr><td>${e.src}</td><td>${e.dst}</td><td>${e.pistons}</td><td>${e.kind}</td></tr>`).join('')}</table>`;
+  det.innerHTML=`<summary>table</summary><table><tr><th>carrier</th><th>owner</th><th>per cycle</th><th>pistons carried</th><th>kind</th></tr>${g.all.map(e=>`<tr><td>${e.src}</td><td>${e.dst}</td><td>${fmt(e.moves)}</td><td>${e.pistons}</td><td>${e.kind}</td></tr>`).join('')}</table>`;
   card.appendChild(det);
 }}
 render();document.getElementById('tidy').addEventListener('change',ev=>{REAL=!ev.target.checked;render()});
