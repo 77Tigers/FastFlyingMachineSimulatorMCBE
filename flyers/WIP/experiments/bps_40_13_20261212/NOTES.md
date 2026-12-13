@@ -264,3 +264,26 @@ Checks: N5 + 1 rt = 3.333 = N4 (p = 4), N3 + 2 rt = 2.5 = N2 (p = 2), N_k + 4 rt
 Smallest picture (mmwww, bodies at 0,2,4, 4 pistons each firing 3 times in 10 slots, never idle): see
 `python tools/pool_slots.py mmwww 0,2,4 --pistons 4 -v`.  Pooling turns the PL frontier's integer-p staircase
 (PL ~ 4 ceil(p)) into the continuous curve PL ~ 4p = 8v/(5-v).
+
+## 02:33 (12-13) Anatomy of the pooled schedules (`pool_flow.py`, `pool_runs.py`)
+
+Every move is one of: K kick (push by a piston carried in on another body, which rests at the fire slot), D double
+fire (push by a piston that fired the slot before and kicks again from where it stands), R race push (push by a
+piston riding the victim, the slot after the victim's previous move), S pull.  The first move of a run can only be
+K / D (the victim rested before); the others only R / S.
+- 40/13 relay (shifts 0,4,8,12,3, 16 pistons, riders 4): **every run = K or D + 3 R, no pulls** (60 R, 14 K, 6 D).
+  Every kick comes from the ring predecessor 4 -> 0 -> 1 -> 2 -> 3 -> 4 (K: a rider of the predecessor, which has
+  just stopped; D: a piston that just race-pushed the predecessor).  Grid (K/D/R per move, . = rest):
+```
+      01234567890123456789012345
+body 0 KRRR..DRRR...KRRR..DRRR...
+body 1 R...KRRR..DRRR...KRRR..DRR
+body 2 .DRRR...KRRR..KRRR...KRRR.
+body 3 RRR..KRRR...KRRR..KRRR...K
+body 4 ...KRRR..DRRR...KRRR..KRRR
+```
+- 30/11 relay (0,3,6,9,1, 12 pistons): every run = K/D + 2 R, no pulls (40 R, 20 K/D).
+- The real PL15 flyer (hoptrace): 186 R, 74 K, 46 pulls, 0 D: race pushes already carry most of the record.
+- The unpooled 3.333 model (mmmmww 0,2,4) also uses D, so D is a general trick, not the pooling itself.  The
+  pooling is visible as riders: pistons leave a body for its long (www) rest on the moving successor, average
+  riders 3.2 instead of 4.
