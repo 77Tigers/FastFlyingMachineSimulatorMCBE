@@ -123,7 +123,7 @@ and an arrow X → Y counts how often per cycle a piston brought by X pushes (bl
 or pulls (red) Y. A node's number is the size of its heaviest move. Click a node
 or arrow to see it in the 3D view. A worker simulates 600 ticks, or up to 6,200
 when the random update order makes a number fractional. The code lives in
-`viewer/graph/`; `tracker.js` also keeps clicked segments highlighted as they move.
+`viewer/graph/`; `blocks.js` also keeps clicked segments highlighted as they move.
 
 **Multiplayer.** *Host session* creates an invite link; guests connect
 browser-to-browser over WebRTC (signalled through public Nostr relays via

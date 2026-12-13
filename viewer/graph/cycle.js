@@ -1,7 +1,7 @@
 // Carry graph: bodies are nodes, and an arrow X -> Y counts the pushes or pulls of Y
 // per cycle made by pistons that X brought there.
 import {parseFlyer} from '../flyer-io.js?v=__IO_HASH__';
-import {identify,movesOf,applyMoves} from './tracker.js?v=__GRAPH_HASH__';
+import {identify,movesOf,applyMoves} from './blocks.js?v=__GRAPH_HASH__';
 
 const WARM=200,SHORT=600,LONG=6200;
 

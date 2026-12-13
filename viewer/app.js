@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import {parseFlyer,serializeFlyer} from './flyer-io.js?v=__IO_HASH__';
 import {setupMultiplayer} from './multiplayer/ui.js?v=__MP_HASH__';
-import {identify,movesOf,applyMoves} from './graph/tracker.js?v=__GRAPH_HASH__';
+import {identify,movesOf,applyMoves} from './graph/blocks.js?v=__GRAPH_HASH__';
 import {drawGraph,rounded} from './graph/view.js?v=__GRAPH_HASH__';
 
 let wasm,wasmModule;
@@ -1377,7 +1377,7 @@ function startGraphWorker(){
   const worker=graphWorker=new Worker(new URL('./graph/worker.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
   worker.onerror=event=>{
     worker.terminate();graphWorker=null;
-    if(graphBytes)graphFailed(event.message||'its code did not load. Check that the site is still reachable, then open this tab again.');
+    if(graphBytes)graphFailed(event.message||'its code did not load. The site may be unreachable, or an ad blocker may be stopping it. Fix that, then open this tab again.');
   };
   worker.onmessage=({data})=>{if(data.job===graphJob)showGraphResult(data);};
 }

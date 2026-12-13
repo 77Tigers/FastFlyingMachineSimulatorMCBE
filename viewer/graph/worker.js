@@ -1,6 +1,6 @@
 // Runs the analysis off the main thread, with its own copy of the simulator. One
 // worker serves the whole page; a new request cancels the one before it.
-import {analyse} from './analyse.js?v=__GRAPH_HASH__';
+import {analyse} from './cycle.js?v=__GRAPH_HASH__';
 
 let engine=null,latest=0;
 const copy=(pointer,length)=>new Uint8Array(engine.memory.buffer,pointer,length).slice();

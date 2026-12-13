@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {identify,movesOf,applyMoves} from './tracker.js';
-import {recorder} from './analyse.js';
+import {identify,movesOf,applyMoves} from './blocks.js';
+import {recorder} from './cycle.js';
 import {serializeFlyer} from '../flyer-io.js';
 
 const SLIME=1,HONEY=2,PISTON=9,ARM=10,MOVING=16;
