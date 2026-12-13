@@ -52,40 +52,44 @@ def carry(path, warm=40, window=240, _again=False):
                      pull=0.0, pistons=0, riders=0.0) for b in cells}
     edges = defaultdict(lambda: dict(w=Fraction(0), pistons=0))
     unowned = 0
+    # a token may name several bodies when one push moves them together (e.g. 'rBA'): then a piston
+    # rides all of them, its owner is the body common to all its actions (else the most frequent),
+    # and the load of that move is their cells together plus everything riding it
+    good = lambda t: t != '' and all(ch in nodes for ch in t)
     for pid, kind, toks in rows:
-        fire = [t[1:] for t in toks if t[0] == 'F' and t[1:] != '-']
-        pull = [t[1:] for t in toks if t[0] == 'R' and len(t) > 1]
-        victims = set(fire) | set(pull)
-        if len(victims) != 1:
+        fire = [t[1:] for t in toks if t[0] == 'F' and good(t[1:])]
+        pull = [t[1:] for t in toks if t[0] == 'R' and good(t[1:])]
+        acts = fire + pull
+        if not acts:
             unowned += 1
             continue
-        o = victims.pop()
+        common = set(acts[0]).intersection(*acts)
+        cnt = defaultdict(int)
+        for t in acts:
+            for ch in t: cnt[ch] += 1
+        o = min(common) if len(common) == 1 else max(cnt, key=lambda ch: (cnt[ch], ch))
         nodes[o]['pistons'] += 1
         nodes[o]['push'] += float(Fraction(len(fire)) / cyc)
         nodes[o]['pull'] += float(Fraction(len(pull)) / cyc)
         rides = defaultdict(int)
         for t in toks:
-            if t[0] == 'r' and t[1:] in nodes:
-                rides[t[1:]] += 1
+            if t[0] == 'r' and good(t[1:]):
+                for ch in t[1:]: rides[ch] += 1
         for c, k in rides.items():
             e = edges[(c, o, 'pull' if pull else 'push')]
             e['w'] += Fraction(k) / cyc
             e['pistons'] += 1
             nodes[c]['riders'] += float(Fraction(k) / cyc)
-    per = defaultdict(int)  # (body, slot) -> pistons riding that move
-    for pid, kind, toks in rows:
+    per, rid = defaultdict(int), defaultdict(int)  # (moved set, slot) -> pistons / all non-glue riders
+    for src, toks in [(1, r[2]) for r in rows] + [(0, t) for t in others]:
         for i, t in enumerate(toks):
-            if t[0] == 'r' and t[1:] in nodes:
-                per[(t[1:], i)] += 1
-    rid = defaultdict(int)  # (body, slot) -> non-glue blocks moved with it (pistons, redstone, ...)
-    for toks in [r[2] for r in rows] + others:
-        for i, t in enumerate(toks):
-            if t[0] == 'r' and t[1:] in nodes:
+            if t[0] == 'r' and good(t[1:]):
                 rid[(t[1:], i)] += 1
+                per[(t[1:], i)] += src
     for b, n in nodes.items():
-        ms = [i for i, c in enumerate(words[b]) if c == 'm']
-        n['max_riders'] = max([per[(b, i)] for i in ms] or [0])
-        n['max_load'] = n['cells'] + max([rid[(b, i)] for i in ms] or [0])
+        n['max_riders'] = max([v for (k, i), v in per.items() if b in k] or [0])
+        n['max_load'] = max([n['cells']] + [sum(nodes[ch]['cells'] for ch in k) + v
+                                            for (k, i), v in rid.items() if b in k])
     for n in nodes.values():
         n['riders'] = round(n['riders'] / n['moves'], 2) if n['moves'] else 0.0
         n['push'], n['pull'] = round(n['push'], 2), round(n['pull'], 2)

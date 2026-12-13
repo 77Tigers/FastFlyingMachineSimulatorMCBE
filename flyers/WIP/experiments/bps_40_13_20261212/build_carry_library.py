@@ -15,10 +15,8 @@ PICKS = [  # (file, PL, bps, short note), most interesting first
     ('flyers/bank/pl14/mmwmw_two_pulls.flyer', 14, 3.0, ''),
     ('flyers/bank/pl39/ring26_40_13_obs39.flyer', 39, 3.077, '40/13'),
     ('flyers/bank/pl26/n6_screw_ring_3p75.flyer', 26, 3.75, ''),
-    ('flyers/bank/pl13/exclusive_roles_3bps.flyer', 13, 3.0, ''),
     ('flyers/bank/pl12/human_3bps_original.flyer', 12, 3.0, ''),
     ('flyers/bank/pl19/push_pull_mmwmmw_tight12.flyer', 19, 3.333, ''),
-    ('flyers/WIP/experiments/hill_climb_3p333/round1/screw6_pl18.flyer', 18, 3.333, ''),
 ]
 
 
