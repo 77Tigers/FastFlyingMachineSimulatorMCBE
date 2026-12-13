@@ -375,3 +375,9 @@ heaviest first), trees hung outward.  Readings:
 - Neighbours per body: every bank flyer at PL <= 19 averages <= 2.8; every one averaging >= 3.7 is PL >= 34.
 - mixed_screw_pl15: 13.6 blocks per body (7.3 glue, 4 pistons, 2.3 other).  Perfect balancing only gives PL14;
   PL12 at 3.33 needs <= 12, i.e. at most 8 glue + power per body next to 4 pistons (now 9.6).
+- Arrow numbers, decided simpler (2026-12-13 22:23): no equal split and no per-flyer exception.  One rule, the
+  average over many cycles: `carry(path, 200, 400)`, and if any arrow is not whole `carry(path, 200, 6000)`, shown
+  to one decimal.  wmwmmm gives 0.48-0.52 (exactly 1/2: one piston against one in a uniform shuffle), mv4
+  0.30-0.38 / 1.62-1.70, n04 and tm_smol all whole.
+  mv4 exactly: a finite Markov chain, but 999 cycles gave 999 distinct whole states (per body's four pistons
+  10-76 states, so up to 28^2 76^2 10^2 = 4.5e8 combinations), and chunk borders shift the odds.  Not worth it.
