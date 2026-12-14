@@ -47,6 +47,13 @@ For a fixed heaviest load every segment has a maximum length, and all conditions
 numbers, so the answer is a binary search over the possible loads with Bellman-Ford inside: no integer program. Same PL
 as `tools/graph_pl.py` in 208 of 208 cases (104 bank graphs up to PL60, both weights); 124 segments take 50 ms.
 
+## Where the best case misses (2026-12-14 22:17, `where_it_misses.py`)
+67 flyers up to PL40 with two resting slots, heaviest segment split into parts. Pistons: exact in 62. Power blocks: 1-3 in 65.
+So nearly all of the miss is glue cells: segments need more cells to reach all their contacts than 2m (+ m) allows.
+Two-neighbour rings and two-body flyers miss by 0-12 for the same graph, so much of that is the design, not the graph.
+The clear failure of the model is ab_push_pull_7body (6 neighbours on its heaviest segment: 18 too many glue cells, 3 pistons).
+Planned (user asked for ideas 1-4): timing (a slot for every move), glue shape per segment, power sources, shared moves.
+
 ## Limits
 - Words without two resting slots in a row (mmw, mw, mv4, wmwmmm: 28 flyers) use hopping pistons and cost more; not modelled.
 - Crowding is not modelled: ab_push_pull_7body (3.7 neighbours per segment) is PL34 against a best case of 13.  The balanced
