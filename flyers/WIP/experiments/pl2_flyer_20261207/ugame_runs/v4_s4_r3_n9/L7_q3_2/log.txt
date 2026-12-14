@@ -1,0 +1,25 @@
+L=7 nmax=9 dim=3 grid=3 seed=Q visits=True glazed=True sym=4 radius=3 seed_row=(3, 2)
+root children 19 (symmetry-reduced)
+nodes 200000 finished 0 concrete 0 abstract_ok 0 hits 0 20s
+nodes 400000 finished 0 concrete 0 abstract_ok 0 hits 0 40s
+nodes 600000 finished 0 concrete 0 abstract_ok 0 hits 0 57s
+nodes 800000 finished 0 concrete 0 abstract_ok 0 hits 0 77s
+nodes 1000000 finished 0 concrete 0 abstract_ok 0 hits 0 96s
+nodes 1200000 finished 0 concrete 0 abstract_ok 0 hits 0 116s
+nodes 1400000 finished 0 concrete 0 abstract_ok 0 hits 0 134s
+nodes 1600000 finished 0 concrete 0 abstract_ok 0 hits 0 153s
+nodes 1800000 finished 0 concrete 0 abstract_ok 0 hits 0 172s
+nodes 2000000 finished 0 concrete 0 abstract_ok 0 hits 0 189s
+nodes 2200000 finished 0 concrete 0 abstract_ok 0 hits 0 209s
+nodes 2400000 finished 0 concrete 0 abstract_ok 0 hits 0 228s
+nodes 2600000 finished 0 concrete 0 abstract_ok 0 hits 0 247s
+nodes 2800000 finished 0 concrete 0 abstract_ok 0 hits 0 264s
+nodes 3000000 finished 0 concrete 0 abstract_ok 0 hits 0 284s
+nodes 3200000 finished 0 concrete 0 abstract_ok 0 hits 0 304s
+nodes 3400000 finished 0 concrete 0 abstract_ok 0 hits 0 321s
+nodes 3600000 finished 0 concrete 0 abstract_ok 0 hits 0 339s
+nodes 3800000 finished 0 concrete 0 abstract_ok 0 hits 0 357s
+nodes 4000000 finished 0 concrete 0 abstract_ok 0 hits 0 375s
+nodes 4200000 finished 0 concrete 0 abstract_ok 0 hits 0 394s
+nodes 4400000 finished 0 concrete 0 abstract_ok 0 hits 0 412s
+DONE nodes 4453726 finished 0 concrete 0 abstract_ok 0 hits 0 real_ok 0 417s

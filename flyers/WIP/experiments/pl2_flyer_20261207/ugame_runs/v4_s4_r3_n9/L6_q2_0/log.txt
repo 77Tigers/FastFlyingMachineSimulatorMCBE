@@ -1,0 +1,37 @@
+L=6 nmax=9 dim=3 grid=3 seed=Q visits=True glazed=True sym=4 radius=3 seed_row=(2, 0)
+root children 28 (symmetry-reduced)
+nodes 200000 finished 0 concrete 0 abstract_ok 0 hits 0 12s
+nodes 400000 finished 0 concrete 0 abstract_ok 0 hits 0 23s
+nodes 600000 finished 0 concrete 0 abstract_ok 0 hits 0 33s
+nodes 800000 finished 0 concrete 0 abstract_ok 0 hits 0 45s
+nodes 1000000 finished 0 concrete 0 abstract_ok 0 hits 0 55s
+nodes 1200000 finished 0 concrete 0 abstract_ok 0 hits 0 68s
+nodes 1400000 finished 0 concrete 0 abstract_ok 0 hits 0 80s
+nodes 1600000 finished 0 concrete 0 abstract_ok 0 hits 0 92s
+nodes 1800000 finished 0 concrete 0 abstract_ok 0 hits 0 102s
+nodes 2000000 finished 0 concrete 0 abstract_ok 0 hits 0 115s
+nodes 2200000 finished 0 concrete 0 abstract_ok 0 hits 0 127s
+nodes 2400000 finished 0 concrete 0 abstract_ok 0 hits 0 139s
+nodes 2600000 finished 0 concrete 0 abstract_ok 0 hits 0 149s
+nodes 2800000 finished 0 concrete 0 abstract_ok 0 hits 0 162s
+nodes 3000000 finished 0 concrete 0 abstract_ok 0 hits 0 174s
+nodes 3200000 finished 0 concrete 0 abstract_ok 0 hits 0 185s
+nodes 3400000 finished 0 concrete 0 abstract_ok 0 hits 0 198s
+nodes 3600000 finished 0 concrete 0 abstract_ok 0 hits 0 209s
+nodes 3800000 finished 0 concrete 0 abstract_ok 0 hits 0 222s
+nodes 4000000 finished 0 concrete 0 abstract_ok 0 hits 0 234s
+nodes 4200000 finished 0 concrete 0 abstract_ok 0 hits 0 246s
+nodes 4400000 finished 0 concrete 0 abstract_ok 0 hits 0 256s
+nodes 4600000 finished 0 concrete 0 abstract_ok 0 hits 0 267s
+nodes 4800000 finished 0 concrete 0 abstract_ok 0 hits 0 279s
+nodes 5000000 finished 0 concrete 0 abstract_ok 0 hits 0 292s
+nodes 5200000 finished 0 concrete 0 abstract_ok 0 hits 0 303s
+nodes 5400000 finished 0 concrete 0 abstract_ok 0 hits 0 313s
+nodes 5600000 finished 0 concrete 0 abstract_ok 0 hits 0 324s
+nodes 5800000 finished 0 concrete 0 abstract_ok 0 hits 0 341s
+nodes 6000000 finished 0 concrete 0 abstract_ok 0 hits 0 358s
+nodes 6200000 finished 0 concrete 0 abstract_ok 0 hits 0 375s
+nodes 6400000 finished 0 concrete 0 abstract_ok 0 hits 0 392s
+nodes 6600000 finished 0 concrete 0 abstract_ok 0 hits 0 409s
+nodes 6800000 finished 0 concrete 0 abstract_ok 0 hits 0 427s
+DONE nodes 6974665 finished 0 concrete 0 abstract_ok 0 hits 0 real_ok 0 442s

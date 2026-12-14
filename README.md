@@ -243,6 +243,19 @@ piece in the sim (the drive moves the port's cell and what sticks to it): split 
 [`tools/spacetime_trace.py`](tools/spacetime_trace.py) `DESIGN.pkl OUT_DIR [before|after]` runs the prescribed sim
 of such an export and, at every slot start, compares each model cell and piston with the sim block there; it prints
 the first slot where they differ, with model names (to find why a design that passes `check()` fails in the sim).
+`pl1-movegame KINDS W H [D] [--strict] [--mindrops]` decides exactly whether a set of
+blocks can advance forever under the push limit 1 move law with power and timing relaxed (the PL1 move game,
+[`flyers/WIP/experiments/pl1_constructor_20261202/movegame/`](flyers/WIP/experiments/pl1_constructor_20261202/movegame/README.md)), and prints a witness.
+[`tools/pl2_ugame.py`](tools/pl2_ugame.py) `L NMAX [--seed Q|P|compact|R|S|G] [--pl K] [--sym 1|2|4 --radius R --seed-row Y,Z]`
+searches flyers whose blocks each advance +X once per period L (observers may also make one shuttle visit), built
+need by need (every block a mover, every piston a source) over difference constraints on u = L*x - arrival; finished
+designs are checked snapshot by snapshot and then in the real simulator (20 seeds x phases). `--sym` searches only
+designs invariant under a 2- or 4-fold rotation about row (0,0) (centre-row hubs feed every copy); `--restarts K
+--budget N` samples bigger designs by randomised restarts (weak: it misses compact_slime at PL3); `--torus P` searches y-periodic infinite crystals (abstract check only); `--free-pulses K` / `--free-moves K` allow K injected
+pulses / moves (diagnostic, abstract check only). Power options follow `power_stage` in `src/sim.rs`: rods,
+observers (side row or same row), slime / glazed / smooth-stone relays fed by observers or faced by rods, and
+shuttle visits of observers and rods. Sanity check:
+`--pl 3` at L = 6 rediscovers `flyers/bank/pl3/compact_slime.flyer` (and its 2- and 4-copy symmetric versions).
 
 The Python editor and native solver need no third-party Python packages. For the
 optional offline synthesis scripts that use OR-Tools, NumPy or SciPy, install the

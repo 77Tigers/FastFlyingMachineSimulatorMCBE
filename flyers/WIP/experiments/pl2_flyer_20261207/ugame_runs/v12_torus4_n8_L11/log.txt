@@ -1,0 +1,31 @@
+L=11 nmax=8 dim=3 grid=3 seed=Q visits=True glazed=True sym=1 radius=2 seed_row=(0, 1)
+root children 2217 (symmetry-reduced)
+nodes 200000 finished 0 concrete 0 abstract_ok 0 hits 0 88s
+nodes 400000 finished 0 concrete 0 abstract_ok 0 hits 0 108s
+nodes 600000 finished 0 concrete 0 abstract_ok 0 hits 0 173s
+nodes 800000 finished 0 concrete 0 abstract_ok 0 hits 0 215s
+nodes 1000000 finished 0 concrete 0 abstract_ok 0 hits 0 244s
+nodes 1200000 finished 0 concrete 0 abstract_ok 0 hits 0 288s
+nodes 1400000 finished 0 concrete 0 abstract_ok 0 hits 0 311s
+nodes 1600000 finished 0 concrete 0 abstract_ok 0 hits 0 348s
+nodes 1800000 finished 0 concrete 0 abstract_ok 0 hits 0 391s
+nodes 2000000 finished 0 concrete 0 abstract_ok 0 hits 0 427s
+nodes 2200000 finished 0 concrete 0 abstract_ok 0 hits 0 498s
+nodes 2400000 finished 0 concrete 0 abstract_ok 0 hits 0 571s
+nodes 2600000 finished 0 concrete 0 abstract_ok 0 hits 0 596s
+nodes 2800000 finished 0 concrete 0 abstract_ok 0 hits 0 616s
+nodes 3000000 finished 0 concrete 0 abstract_ok 0 hits 0 636s
+nodes 3200000 finished 0 concrete 0 abstract_ok 0 hits 0 658s
+nodes 3400000 finished 0 concrete 0 abstract_ok 0 hits 0 688s
+nodes 3600000 finished 0 concrete 0 abstract_ok 0 hits 0 710s
+nodes 3800000 finished 0 concrete 0 abstract_ok 0 hits 0 750s
+nodes 4000000 finished 0 concrete 0 abstract_ok 0 hits 0 782s
+nodes 4200000 finished 0 concrete 0 abstract_ok 0 hits 0 800s
+nodes 4400000 finished 0 concrete 0 abstract_ok 0 hits 0 819s
+nodes 4600000 finished 0 concrete 0 abstract_ok 0 hits 0 840s
+nodes 4800000 finished 0 concrete 0 abstract_ok 0 hits 0 869s
+nodes 5000000 finished 0 concrete 0 abstract_ok 0 hits 0 889s
+nodes 5200000 finished 0 concrete 0 abstract_ok 0 hits 0 904s
+nodes 5400000 finished 0 concrete 0 abstract_ok 0 hits 0 919s
+nodes 5600000 finished 0 concrete 0 abstract_ok 0 hits 0 933s
+DONE nodes 5715980 finished 0 concrete 0 abstract_ok 0 hits 0 real_ok 0 941s
