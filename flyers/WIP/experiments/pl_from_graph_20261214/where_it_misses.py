@@ -1,8 +1,8 @@
 """Where the best-case estimate misses on banked flyers (up to PL40, two resting slots): splits the heaviest segment into pistons, glue and power.
 python flyers/WIP/experiments/pl_from_graph_20261214/where_it_misses.py   (repo root, needs target/pl_facts.json from gather.mjs)"""
 import json,sys,re,numpy as np
-sys.path.insert(0,'tools')
-from graph_pl import lengths
+sys.path.insert(0,"flyers/WIP/experiments/pl_from_graph_20261214")
+from old_model import lengths
 R=[];W=[]
 for f in json.load(open('target/pl_facts.json')):
     n=f['nodes'];mv=[q['moves'] for q in n]

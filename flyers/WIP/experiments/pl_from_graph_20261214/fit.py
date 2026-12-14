@@ -3,7 +3,7 @@ The law: offsets of all arrows. The test: predict the PL of every flyer family f
 import json, os, re, sys, time
 import numpy as np
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(H, '../../../../tools'))
-from graph_pl import lengths, FLAT, LONG, BLOCK
+from old_model import lengths, FLAT, LONG, BLOCK
 FAM = [('nk_', 'N_k rings'), ('n3_five|n4_twelve|n6_|four_push|four_seg|five_seg', 'push rings'), ('crossf|crossl|lightning|material|shared_red|upright\\.', 'two bodies 2.5'),
        ('mixed_screw|twin_screw', 'mixed screws'), ('exclusive|human_tm|human_3bps|human_orig|mmwmw|human_hopping_chain', '3 bps chains'),
        ('compact|upright_pair', 'pairs 1.67'), ('ring26', '40/13 ring'), ('tm_7|mirrored|opus|rigid_chain', '2.5 chains')]

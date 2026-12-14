@@ -2,7 +2,7 @@
 //   {"segments":{"A":[0,0],"B":[120,0]},"arrows":["A>B 3","B<A 1"],"cycle":12}
 // "A>B 3": pistons carried by A push B 3 times per cycle; "B<A 1": pistons carried by B
 // pull A once. Positions (and segments that have arrows) may be left out, and so may the
-// cycle, in rt, when it is the usual one. tools/graph_pl.py reads the same arrows.
+// cycle, in rt, when it is the usual one. tools/graph_pl.mjs reads the same arrows.
 
 /** `graph`: {nodes:[{name,x,y}],arrows:[{src,dst,kind,moves}],cycle}, arrows by name, cycle null when usual. */
 export function write({nodes,arrows,cycle}){

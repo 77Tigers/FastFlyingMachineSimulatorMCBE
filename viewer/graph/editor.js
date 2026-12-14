@@ -116,19 +116,19 @@ function measure(){
   const moves=Math.max(0,...got),cycle=graph.cycle??usualCycle(moves);
   if(!moves)return {moves:0,got,cycle:graph.cycle,open:new Set()};
   const arrows=graph.arrows.map(arrow=>({...arrow,src:index.get(arrow.src),dst:index.get(arrow.dst)}));
-  const {best,typical,open}=estimate(graph.nodes.length,arrows,moves,cycle);
-  return {moves,got,cycle,best,typical,open};
+  return {moves,got,cycle,...estimate(graph.nodes.length,arrows,moves,cycle,120)};
 }
-const range=(a,b)=>{a=Math.round(a);b=Math.round(b);return a===b?`${a}`:`${Math.min(a,b)}–${Math.max(a,b)}`;};
 function showFacts(){
-  const {moves,cycle,got,best,typical,open}=results,possible=moves&&cycle>2*moves&&best&&typical;
+  const {moves,cycle,got,loads,timing,open}=results,possible=moves&&cycle>2*moves&&loads;
   // Resting one slot at a time takes pistons that hop between segments, which cost more.
   const tight=possible&&cycle<2*moves+4,warnings=[];
-  $('pl').textContent=!possible?'—':tight?`${Math.round(Math.max(...best.loads))}+`:range(Math.max(...best.loads),Math.max(...typical.loads));
+  const untimed=possible&&(timing.reason==='timing'||timing.reason==='power'),never=untimed&&timing.complete;
+  $('pl').textContent=!possible||never?'—':`${Math.round(results.pl)}${tight?'+':''}`;
   $('speed').textContent=moves?`${Number((10*moves/cycle).toFixed(2))} bps`:'—';
   $('moves').textContent=moves?rounded(moves):'—';
   $('cycle').placeholder=moves?String(usualCycle(moves)):'auto';
-  if(moves&&!possible)warnings.push('cycle too short');else if(tight)warnings.push('short rests');
+  if(moves&&!possible)warnings.push('cycle too short');else if(never)warnings.push('no timing works');
+  else if(untimed)warnings.push('no timing found yet');else if(tight)warnings.push('short rests');
   const wrong=got.filter(value=>moves-value>.05).length;
   if(moves&&wrong)warnings.push(`${wrong} segment${wrong>1?'s':''} short of moves`);
   if(open.size)warnings.push('dashed loops do not close');
@@ -219,18 +219,23 @@ function paint(){
       el('path',{d,class:`arrow draft ${press.kind}`,'marker-end':`url(#arrow-${press.kind})`},layer);
     }
   }
-  const {moves,got,typical}=results,heaviest=typical?Math.max(...typical.loads):0;
+  const {moves,got,loads,extra,parts,timing}=results,heaviest=loads?Math.max(...loads):0;
   graph.nodes.forEach((node,i)=>{
     const marks=[selection.has(node.name)&&'selected',(hover?.node===node.name||target===node.name)&&'hover',
-      typical&&typical.loads[i]>heaviest-1e-6&&'heaviest'].filter(Boolean).join(' ');
+      loads&&loads[i]>heaviest-1e-6&&'heaviest'].filter(Boolean).join(' ');
     const group=el('g',{class:`body ${marks}`},layer);
     el('circle',{cx:node.x,cy:node.y,r:R},group);
-    el('text',{x:node.x,y:node.y+(typical?-1:5),class:'name'},group).textContent=node.name;
-    if(!typical)return;
-    el('text',{x:node.x,y:node.y+12,class:'load'},group).textContent=Math.round(typical.loads[i]);
-    const short=moves-got[i]>.05,long=typical.extra[i];
-    if(short||long)el('text',{x:node.x,y:node.y+R+15,class:`below${short?' warning':''}`},labels).textContent=
-      short?`${rounded(got[i])} of ${rounded(moves)} moves`:`length ${long+1}`;
+    el('text',{x:node.x,y:node.y+(loads?-1:5),class:'name'},group).textContent=node.name;
+    if(!loads)return;
+    el('text',{x:node.x,y:node.y+12,class:'load'},group).textContent=Math.round(loads[i]);
+    const word=timing.words?.[i],short=moves-got[i]>.05,{glue,redstone,power,pistons}=parts[i],bridge=loads[i]-glue-redstone-power-pistons;
+    word?.forEach((go,t)=>{ // when it moves: the cycle from left to right
+      const wide=2*R/word.length;el('rect',{x:node.x-R+t*wide,y:node.y+R+5,width:go?2*wide:wide,height:3,class:go||word.at(t-1)?'move':'rest'},group);
+    });
+    const text=short?`${rounded(got[i])} of ${rounded(moves)} moves`
+      :hover?.node===node.name?[`${glue+bridge} glue`,`${redstone+power} power`,`${pistons} pistons`,...extra[i]?[`length ${extra[i]+1}`]:[]].join(' · ')
+      :extra[i]?`length ${extra[i]+1}`:'';
+    if(text)el('text',{x:node.x,y:node.y+R+(word?21:15),class:`below${short?' warning':''}`},labels).textContent=text;
   });
   layer.append(labels);
   if(press?.mode==='box'){

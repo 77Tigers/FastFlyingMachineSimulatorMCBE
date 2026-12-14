@@ -4,6 +4,7 @@ import {identify,movesOf,applyMoves} from './blocks.js';
 import {recorder} from './cycle.js';
 import {mainRing,bodiesOf} from './view.js';
 import {estimate,usualCycle} from './estimate.js';
+import {schedule,riders} from './timing.js';
 import {read,write} from './text.js';
 import {serializeFlyer} from '../flyer-io.js';
 
@@ -81,19 +82,27 @@ test('the main ring is the longest loop of arrows, and an arrow marks both its e
 });
 
 const ring=(count,kind,moves)=>Array.from({length:count},(_,i)=>({src:i,dst:(i+1)%count,kind,moves}));
-const limits=(count,arrows,moves,cycle=usualCycle(moves))=>{
-  const {best,typical,open}=estimate(count,arrows,moves,cycle);return [Math.max(...best.loads),Math.round(Math.max(...typical.loads)),open.size];
+const pl=(count,arrows,moves,cycle=usualCycle(moves))=>{
+  const {pl,timing}=estimate(count,arrows,moves,cycle,5000);return timing.reason?`${timing.reason}${timing.complete?'':'?'}`:pl;
 };
-test('estimated push limits match tools/graph_pl.py',()=>{
+test('a ring of pushes works only with the right number of segments',()=>{
   assert.deepEqual([1,2,3,4].map(usualCycle),[6,8,10,12]);
-  assert.deepEqual(limits(6,ring(6,'push',4),4),[16,18,0]);           // 3.33 bps, pushes only
-  assert.deepEqual(limits(5,ring(5,'push',3),3),[12,14,0]);           // 3 bps: five net pushes close
-  assert.deepEqual(limits(4,ring(4,'push',3),3)[2],4);                // four do not
-  // Each A pushes its own B 4 times, each B pulls every A once: nothing has to reach back.
-  const balanced=[0,1,2,3].flatMap(i=>[{src:i,dst:4+i,kind:'push',moves:4},
-    ...[0,1,2,3].map(j=>({src:4+i,dst:j,kind:'pull',moves:1}))]);
-  assert.deepEqual(limits(8,balanced,4),[12,12,0]);
-  const {best}=estimate(8,balanced,4,12);assert.deepEqual(best.extra,Array(8).fill(0));
+  assert.deepEqual([2,3,4].map(n=>pl(n,ring(n,'push',2),2)),[9,'timing',9]);
+  assert.deepEqual([3,4,5,6].map(n=>pl(n,ring(n,'push',3),3)),['timing','timing',14,'timing']);
+  assert.deepEqual([3,4,6].map(n=>pl(n,ring(n,'push',4),4)),[17,'timing',17]);
+});
+test('a pair that pushes and pulls each other: possible at 1 move per cycle, not at 3',()=>{
+  const pair=moves=>[{src:0,dst:1,kind:'push',moves},{src:1,dst:0,kind:'pull',moves}];
+  assert.deepEqual([pl(2,pair(1),1),pl(2,pair(3),3)],[3,'timing']); // 3: bank/pl3
+});
+test('every move of a schedule has its piston, and a piston rides for all its moves',()=>{
+  const arrows=ring(5,'push',3),{words,picks,rounds}=schedule(5,arrows,3,10);
+  assert.equal(rounds,1);assert.equal(picks.length,15);
+  for(const {arrow,way,sources} of picks){
+    assert.equal(words[arrows[arrow].dst][way.t],1);
+    assert.equal(way.moves.length,3);assert.ok(sources.length);
+  }
+  assert.deepEqual(riders({words,picks,rounds},arrows).map(list=>Math.max(...list)),[3,3,3,3,3]);
 });
 
 test('graphs survive being written and read, and bad text is refused',()=>{

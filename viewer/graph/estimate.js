@@ -1,10 +1,18 @@
-// Estimates the push limit a carry graph needs, from the graph alone. The same model
-// as tools/graph_pl.py, where it is explained, with a solver quick enough to run on
-// every change. Arrows are {src,dst,kind,moves} with node numbers.
+// Estimates the push limit a carry graph needs, from the graph alone: no block positions.
+// Arrows are {src,dst,kind,moves} with node numbers. How the rules were found and how well
+// they fit the bank: flyers/WIP/experiments/pl_from_graph_20261214/NOTES.md.
+import {schedule,riders,counts} from './timing.js?v=__GRAPH_HASH__';
 
-// Load of a segment, per move it makes: FLAT, and LONG if it is longer than 1. Then
-// BLOCK for every extra block of length, and the pistons it carries.
-const BEST=[2,1,0],TYPICAL=[2,.97,.66],MAX_EXTRA=20;
+const MAX_EXTRA=20;
+
+/** Glue and redstone of a flat segment that is pushed `p` and pulled `q` times per cycle. The
+ * pushers stand in a row with redstone of the segment between them, so one block serves two.
+ * A sticky piston takes the other side of the same glue. (Above 6 pushes a grid is lighter.)
+ * A single pusher and sticky pistons can get their power from any segment: see estimate(). */
+export const blocksOf=(p,q)=>({redstone:p>1?Math.ceil(p/2):0,glue:Math.max(2*p-1,q)});
+/** What a longer segment weighs more, when the far end holds `n` pistons: a bridge with
+ * places to hold them, or just the length if that is more. */
+const bridge=(n,extra)=>extra?Math.max(Math.ceil(n/2)+2,extra):0;
 
 /** A pushed segment sits `step` ahead of the one that brought the piston, a pulled one
  * as far behind. `frac` is where each segment is within a block; `open` are the arrows
@@ -36,7 +44,21 @@ function places(count,arrows,step){
       open.add(up[a][1]);a=up[a][0];
     }
   });
-  return {frac,loose,open};
+  return {open,links:arrows.map(({src,dst,kind},i)=>({src,dst,ahead:(kind==='push'?step:-step)-frac[dst]+frac[src],slack:loose[i]?.5:1e-6}))};
+}
+
+/** The same from a timing, exactly: how far the glue of Y that a piston acts on is past the
+ * glue of X that held it, both taken back to tick 0. */
+function reaches({words,rounds,picks},arrows){
+  const C=words[0].length,N=rounds*C,sums=words.map(counts),links=new Map();
+  const made=(i,t)=>Math.floor(t/C)*sums[i][C]+sums[i][t%C]; // moves before tick t
+  for(const {arrow,way} of picks){
+    const {src,dst,kind}=arrows[arrow],e=way.e+N,before=t=>t+N*(t<way.e); // the ride before e
+    const held=Math.max(...way.byX.map(before)),rode=way.moves.filter(t=>before(t)>=held).length;
+    const ahead=(kind==='push'?1-made(dst,e):-2-made(dst,e+2))+rode+made(src,held);
+    links.set(`${arrow},${ahead}`,{src,dst,ahead,slack:0});
+  }
+  return [...links.values()];
 }
 
 /** Positions that keep every limit [a,b,w], "b is at most w past a", or null. From
@@ -52,28 +74,22 @@ function settle(size,limits,source){
   return null;
 }
 
-function solve(count,arrows,moves,step,{frac,loose},[flat,long,block]){
-  const carried=Array(count).fill(0);
-  for(const arrow of arrows)carried[arrow.src]+=arrow.moves;
-  const base=carried.map(pistons=>flat*moves+Math.max(pistons,moves-1));
+/** The lightest segments whose ends are far enough apart. Segment i weighs base[i] and its
+ * bridge, with held[i] pistons at the far end. */
+function solve(count,links,base,held){
   // Segment i has its back end at node i and its front end at node count+i.
   const limits=[];
-  arrows.forEach(({src,dst,kind},i)=>{
-    const ahead=(kind==='push'?step:-step)-frac[dst]+frac[src],slack=loose[i]?.5:1e-6;
-    limits.push([count+src,dst,Math.floor(ahead+slack)],[count+dst,src,Math.floor(slack-ahead)]);
-  });
+  for(const {src,dst,ahead,slack} of links)limits.push([count+src,dst,Math.floor(ahead+slack)],[count+dst,src,Math.floor(slack-ahead)]);
   const ends=base.map((_,i)=>[i,count+i,0]);
   for(let i=0;i<count;i++)limits.push(ends[i],[count+i,i,0]);
-  const longest=room=>room<long*moves+block-1e-9?0:block?Math.min(MAX_EXTRA,Math.floor((room-long*moves)/block+1e-9)):MAX_EXTRA;
   const fits=load=>{
     for(let i=0;i<count;i++){
       if(load<base[i]-1e-9)return false;
-      ends[i][2]=longest(load-base[i]);
+      const room=Math.floor(load-base[i]+1e-9);ends[i][2]=room>=bridge(held[i],1)?Math.min(MAX_EXTRA,room):0;
     }
     return !!settle(2*count,limits);
   };
-  const lengths=Array.from({length:MAX_EXTRA},(_,extra)=>long*moves+block*(extra+1));
-  const loads=[...new Set([...base,...base.flatMap(value=>lengths.map(more=>value+more))])].sort((a,b)=>a-b);
+  const loads=[...new Set(base.flatMap((value,i)=>[value,...Array.from({length:MAX_EXTRA},(_,n)=>value+bridge(held[i],n+1))]))].sort((a,b)=>a-b);
   let low=0,high=loads.length-1;
   while(low<high){const middle=low+high>>1;if(fits(loads[middle]))high=middle;else low=middle+1;}
   if(!fits(loads[low]))return null;
@@ -82,15 +98,41 @@ function solve(count,arrows,moves,step,{frac,loose},[flat,long,block]){
   for(const i of base.map((_,i)=>i).sort((a,b)=>base[b]-base[a])){
     extra[i]=ends[i][2]&&Math.max(0,-settle(2*count,limits,count+i)[i]);ends[i][2]=extra[i];
   }
-  return {extra,loads:base.map((value,i)=>value+(extra[i]?lengths[extra[i]-1]:0))};
+  return {extra,loads:base.map((value,i)=>value+bridge(held[i],extra[i]))};
 }
 
-/** `moves` of every segment in a cycle of `cycle` rt. Returns {best, typical}, each with
- * the `loads` and `extra` lengths of the segments (null: impossible), and the arrows on `open` loops. */
-export function estimate(count,arrows,moves,cycle){
-  const step=1+4*moves/cycle,at=places(count,arrows,step);
-  const [best,typical]=[BEST,TYPICAL].map(weights=>solve(count,arrows,moves,step,at,weights));
-  return {best,typical,open:at.open};
+/** `moves` of every segment in a cycle of `cycle` rt. Returns {pl, loads, extra: lengths past 1,
+ * parts: [{glue, redstone, pistons, power}] per segment, where `power` is for pistons
+ * that act elsewhere, open: arrows on loops that do not add up to whole blocks, timing}. `timing` is
+ * the schedule found, or {reason, complete}: if complete, no timing works at all.
+ * loads is null if the segments cannot reach each other. */
+export function estimate(count,arrows,moves,cycle,budget=300){
+  let timing=schedule(count,arrows,moves,cycle,{budget});
+  if(timing.reason==='timing'||timing.reason==='power'){
+    const other=schedule(count,arrows,moves,cycle,{budget,more:true});
+    timing=other.reason?{...other,complete:timing.complete&&other.complete}:other;
+  }
+  const {links,open}=timing.words?{links:reaches(timing,arrows),open:new Set()}:places(count,arrows,1+4*moves/cycle);
+  const brought=Array(count).fill(0),pushed=Array(count).fill(0),pulled=Array(count).fill(0),held=Array(count).fill(Infinity);
+  for(const {src,dst,kind,moves:n} of arrows){
+    brought[src]+=n;(kind==='push'?pushed:pulled)[dst]+=n;held[src]=Math.min(held[src],n);
+  }
+  const carried=timing.words?riders(timing,arrows).map(list=>Math.max(...list)):brought.map(n=>Math.max(n,moves-1));
+  // In a short cycle a piston fires only once every few cycles, so it takes that many pistons.
+  const rounds=timing.rounds??1;
+  const parts=carried.map((pistons,i)=>({...blocksOf(pushed[i]*rounds,pulled[i]*rounds),pistons,power:0}));
+  const base=parts.map(part=>part.glue+part.redstone+part.pistons);
+  const got=solve(count,links,base,held.map(n=>n===Infinity?0:n*rounds));
+  if(!got)return {pl:null,loads:null,extra:null,parts,open,timing};
+  // The other pistons each need a power block on some segment that has the right timing: the lightest.
+  const alone=i=>arrows[i].kind==='pull'||pushed[arrows[i].dst]*rounds===1;
+  const needs=timing.words?timing.picks.filter(({arrow})=>alone(arrow)).map(({sources})=>[...new Set(sources.map(s=>s.z))])
+    :arrows.flatMap(({moves:n},i)=>alone(i)?Array.from({length:Math.ceil(n)},()=>[...got.loads.keys()]):[]);
+  for(const list of needs.sort((a,b)=>a.length-b.length)){
+    const i=list.reduce((a,b)=>got.loads[b]<got.loads[a]?b:a);
+    got.loads[i]++;parts[i].power++;
+  }
+  return {pl:Math.max(...got.loads),...got,parts,open,timing};
 }
 
 /** The fastest cycle that lets every segment rest for two slots (4 rt) in a row. */
