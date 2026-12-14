@@ -128,8 +128,8 @@ when the random update order makes a number fractional. The code lives in
 **Graph editor** ([live](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/graph/), locally
 `/graph/index.html`, source `viewer/graph/editor.js`). Draw a carry graph and see the push limit it would
 need, updated on every change. Click adds a segment, Shift+click a segment with an arrow from the selected
-ones, dragging from a segment an arrow (left push, right pull); 1-9 set how often it acts per cycle. Ctrl+C
-and Ctrl+V copy the selected part as JSON (`text.js` has the format). `estimate.js` is the model of
+ones, dragging from a segment an arrow (left push, right pull; again for one more per cycle). Click an
+arrow for one more, right-click for one less; right-click deletes a segment. Ctrl+C and Ctrl+V copy the selected part as JSON (`text.js` has the format). `estimate.js` is the model of
 `tools/graph_pl.py` with a faster solver: change both together.
 
 **Multiplayer.** *Host session* creates an invite link; guests connect

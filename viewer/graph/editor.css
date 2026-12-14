@@ -22,9 +22,7 @@
 #board .below.warning{fill:#f2c063}
 #board .box{fill:#6fe6d414;stroke:#6fe6d4;stroke-width:1}
 #board .dot{fill:#2b3c44;stroke:none}
-#counts{bottom:14px}
-#counts .edit-slot{flex-basis:36px;height:36px;padding:0;font-weight:600}
 .graph-editor .hint,.graph-editor .note{position:absolute;left:0;right:0;margin:0;text-align:center;pointer-events:none}
-.graph-editor .hint{bottom:74px;color:#7f969b;font-size:12px}
+.graph-editor .hint{bottom:16px;color:#7f969b;font-size:12px}
 .graph-editor .note{top:14px;color:#ffb3a8}
 @media(max-width:680px){.graph-editor .hint{display:none}}

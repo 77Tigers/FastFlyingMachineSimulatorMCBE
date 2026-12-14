@@ -7,7 +7,7 @@ import {bodyName} from './blocks.js?v=__GRAPH_HASH__';
 const $=id=>document.getElementById(id),board=$('board');
 const SPACING=125,GRID=20,SAVED='fastflyer-graph-editor';
 let graph={nodes:[],arrows:[],cycle:null}; // arrows name their segments
-let selection=new Set(),hover=null,count=1,results=null;
+let selection=new Set(),hover=null,results=null;
 let undone=[],done=[]; // graphs, oldest first
 const view={x:0,y:0,scale:1};
 let mouse=null,press=null; // mouse: where it is on the board, null when away
@@ -33,10 +33,11 @@ function addNode([x,y]){
   const node={name:freeName(),x:Math.round(x/GRID)*GRID,y:Math.round(y/GRID)*GRID};
   graph.nodes.push(node);return node.name;
 }
+/** One more push or pull of `dst` by each source. */
 function connect(sources,dst,kind){
   for(const src of sources)if(src!==dst){
-    const arrow={src,dst,kind,moves:count},old=graph.arrows.find(sameArrow(arrow));
-    if(old)old.moves=count;else graph.arrows.push(arrow);
+    const arrow={src,dst,kind,moves:1},old=graph.arrows.find(sameArrow(arrow));
+    if(old)old.moves++;else graph.arrows.push(arrow);
   }
 }
 /** Shift+click: arrows from everything selected to `name`, or to a new segment. */
@@ -57,7 +58,7 @@ function remove(names,arrow){
   changed();
 }
 function setMoves(arrow,moves){
-  if(!(moves>0)||moves===arrow.moves)return;
+  if(moves<=0)return remove(new Set(),arrow);
   remember();arrow.moves=moves;changed();
 }
 function flip(arrow){
@@ -170,7 +171,7 @@ function arrange(target){
 }
 function fit(){
   if(!graph.nodes.length)return;
-  const [left,top,right,bottom]=bounds(graph.nodes),w=board.clientWidth,h=board.clientHeight-100; // above the count bar
+  const [left,top,right,bottom]=bounds(graph.nodes),w=board.clientWidth,h=board.clientHeight-50; // above the hint
   const scale=Math.min(1.25,(w-60)/(right-left+3*R),(h-30)/(bottom-top+4*R));
   Object.assign(view,{scale,x:w/2-scale*(left+right)/2,y:h/2+5-scale*(top+bottom)/2});draw();
 }
@@ -197,8 +198,8 @@ function draw(){frame||=requestAnimationFrame(()=>{frame=0;paint();});}
 const hints={
   away:'',
   board:'Click: segment · Shift+click: segment with an arrow to it · Drag: select · Right-drag: pan · Scroll: zoom',
-  node:'Drag: push arrow · Right-drag: pull arrow · Shift+click: arrow from the selected one · Shift+drag: move · Q: delete',
-  arrow:'1–9 or click: pushes or pulls per cycle · F: push ↔ pull · Q: delete',
+  node:'Drag: push arrow · Right-drag: pull arrow · Shift+click: arrow from the selected one · Shift+drag: move · Right-click: delete',
+  arrow:'Click: one more · Right-click: one less · F: push ↔ pull · Q: delete',
   selected:'Drag one: move all · Shift+click another: arrows from all · Ctrl+C, Ctrl+V · Q: delete',
 };
 function paint(){
@@ -289,10 +290,10 @@ function click({button,item,shift,add}){
   const kind=button===2?'pull':'push';
   if(button===1)return;
   if(item.arrow&&!add&&!shift){
-    const moves=item.arrow.moves+(button===2?-1:1);return setMoves(item.arrow,Math.max(1,moves));
+    return setMoves(item.arrow,item.arrow.moves+(button===2?-1:1));
   }
   if(shift)return extend(item.node,kind);
-  if(button===2)return;
+  if(button===2)return item.node&&remove(new Set([item.node]));
   if(item.node){
     if(!add)selection=new Set([item.node]);
     else if(!selection.delete(item.node))selection.add(item.node);
@@ -327,13 +328,6 @@ board.addEventListener('wheel',event=>{
 },{passive:false});
 
 // ---- Keys act on what the mouse points at, as in an inventory.
-function setCount(value){
-  count=value;[...$('counts').children].forEach((slot,i)=>{slot.classList.toggle('active',i+1===count);slot.setAttribute('aria-pressed',i+1===count);});
-}
-for(let i=1;i<=9;i++){
-  const slot=document.createElement('button');slot.type='button';slot.className='edit-slot';slot.textContent=i;
-  slot.onclick=()=>{setCount(i);slot.blur();};$('counts').append(slot);
-}
 function dropHovered(){
   if(hover?.arrow)remove(new Set(),hover.arrow);
   else if(hover?.node&&!selection.has(hover.node))remove(new Set([hover.node]));
@@ -343,13 +337,12 @@ const keys={q:dropHovered,delete:dropHovered,backspace:dropHovered,f:()=>{if(hov
   z:undo,y:redo,t:tidy,escape:()=>{if(!cancel()){selection=new Set();draw();}}};
 document.addEventListener('keydown',event=>{
   if(typing()){if(event.key==='Enter'||event.key==='Escape')document.activeElement.blur();return;}
-  const key=event.key.toLowerCase(),digit=/^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1];
+  const key=event.key.toLowerCase();
   if(press&&key!=='escape')return;
   if(event.ctrlKey||event.metaKey){
     if(key==='a'){event.preventDefault();selection=new Set(graph.nodes.map(node=>node.name));draw();}
     else if(key==='z'||key==='y'){event.preventDefault();if(key==='y'||event.shiftKey)redo();else undo();}
   }else if(event.altKey)return;
-  else if(digit){setCount(Number(digit));if(hover?.arrow)setMoves(hover.arrow,count);}
   else if(keys[key]){event.preventDefault();keys[key]();}
 });
 $('undo').onclick=()=>{undo();$('undo').blur();};
@@ -368,7 +361,6 @@ $('cycle').onkeydown=event=>{ // step from the usual cycle, not from 0
 new ResizeObserver(draw).observe(board);
 
 // ---- Start with the graph in the link, else the one from last time.
-setCount(1);
 let saved=null;
 try{saved=localStorage.getItem(SAVED);}catch{/* Storage is optional. */}
 try{if(saved)graph=read(saved);}catch{/* Start empty. */}
