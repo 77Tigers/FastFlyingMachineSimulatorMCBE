@@ -5,10 +5,9 @@ import {identify,movesOf,applyMoves} from './blocks.js?v=__GRAPH_HASH__';
 
 const WARM=200,SHORT=600,LONG=6200;
 
-/** Smallest whole number of redstone ticks (2 game ticks) after which every body
- * repeats its moves, in game ticks, or null. */
+/** Smallest number of ticks (1 rt each) after which every body repeats its moves, or null. */
 function cycleOf(history,from,to){
-  for(let p=2;2*p<=to-from;p+=2){
+  for(let p=1;2*p<=to-from;p++){
     if(history.every(moved=>{for(let t=from;t+p<to;t++)if(moved[t]!==moved[t+p])return false;return true;}))return p;
   }
   return null;
@@ -66,7 +65,7 @@ export function recorder(bytes){
         x:body.x,y:body.y,z:body.z,
         moves:moved[b].slice(from).reduce((sum,value)=>sum+value,0)/cycles,
         load:loads[b].reduce((max,[t,load])=>t>=from?Math.max(max,load):max,0)}));
-      return {cycle,cycles,nodes,edges:[...edges.values()]
+      return {cycle,cycles,pistons:acts.size,nodes,edges:[...edges.values()]
         .map(edge=>({...edge,moves:Math.round(edge.moves*1e6)/1e6,pistons:[...edge.pistons]}))};
     },
   };

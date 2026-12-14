@@ -220,6 +220,7 @@ export function setupMultiplayer(port){
         place:(positions,cell)=>guest.requestEdit({op:'place',positions,cell}),
         remove:pos=>guest.requestEdit({op:'remove',pos}),
         cycle:pos=>guest.requestEdit({op:'cycle',pos}),
+        undo:()=>guest.requestEdit({op:'undo'}),
       });
       cleanups.push(
         guest.on('welcome',({name:assigned})=>{

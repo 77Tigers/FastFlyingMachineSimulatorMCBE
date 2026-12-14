@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {identify,movesOf,applyMoves} from './blocks.js';
 import {recorder} from './cycle.js';
+import {mainRing,bodiesOf} from './view.js';
 import {serializeFlyer} from '../flyer-io.js';
 
 const SLIME=1,HONEY=2,PISTON=9,ARM=10,MOVING=16;
@@ -28,8 +29,8 @@ test('pushes and pulls are read from pistons in states 1 and 3, and can be undon
   applyMoves(at,pushed,true);assert.deepEqual(new Map([...at].sort()),new Map([['11,0,0',0],['12,0,0',1]]));
 });
 
-test('a push counts for the body that brought the piston',()=>{
-  // Every 4 ticks: body A (and the piston on it) moves at tick 0, the piston pushes B at tick 2.
+for(const cycle of [4,5])test(`a push counts for the body that brought the piston, cycle ${cycle}`,()=>{
+  // Every cycle: body A (and the piston on it) moves at tick 0, the piston pushes B at tick 2.
   const A=SLIME,B=HONEY,width=1000;
   const frame=(a,b,cells={},lists={})=>serializeFlyer(flyer({'0,0,0':SLIME,[`${a},1,0`]:A,[`${b},0,0`]:B,
     [`${width},3,0`]:piston(),...cells},lists)).bytes;
@@ -38,13 +39,22 @@ test('a push counts for the body that brought the piston',()=>{
   let a=5,b=9;
   for(let tick=0;tick<600;tick++){
     let cells={[p(a)]:piston(),'0,5,5':piston()},lists={};
-    if(tick%4===0){a++;cells={[p(a)]:piston()|MOVING,'0,5,5':piston({state:1})};lists={'0,5,5':[`${a},1,0`,p(a)]};}
-    if(tick%4===2){b++;cells={[p(a)]:piston({state:1}),'0,5,5':piston()};lists={[p(a)]:[`${b},0,0`]};}
+    if(tick%cycle===0){a++;cells={[p(a)]:piston()|MOVING,'0,5,5':piston({state:1})};lists={'0,5,5':[`${a},1,0`,p(a)]};}
+    if(tick%cycle===2){b++;cells={[p(a)]:piston({state:1}),'0,5,5':piston()};lists={[p(a)]:[`${b},0,0`]};}
     record.record(frame(a,b,cells,lists),[0,0,0]);
   }
   const graph=record.graph();
-  assert.equal(graph.cycle,4);
+  assert.equal(graph.cycle,cycle);
   const names=graph.edges.map(({src,dst,kind,moves})=>[graph.nodes[src].material,graph.nodes[dst].material,kind,moves]);
   assert.deepEqual(names,[['slime','honey','push',1]]);
   assert.deepEqual(graph.nodes.map(node=>node.load),[0,2,1]);
+});
+
+test('the main ring is the longest loop of arrows, and an arrow marks both its ends',()=>{
+  const arrow=(src,dst,moves=1)=>({src,dst,moves});
+  // 1 -> 2 -> 3 -> 4 -> 1 with a short cut 3 -> 1, a two-way pair 4 <-> 5 and a loose end 0.
+  const ring=mainRing(6,[arrow(1,2),arrow(2,3),arrow(3,4),arrow(4,1),arrow(3,1,9),arrow(4,5),arrow(5,4),arrow(2,0)]);
+  assert.deepEqual(ring,[1,2,3,4]);
+  assert.deepEqual(mainRing(3,[arrow(0,1),arrow(1,2)]),[]);
+  assert.deepEqual([bodiesOf(null),bodiesOf({body:3}),bodiesOf({arrow:arrow(3,1)})],[[],[3],[3,1]]);
 });

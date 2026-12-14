@@ -61,6 +61,7 @@ function validEdit(op){
   if(op.op==='place')return Array.isArray(op.positions)&&op.positions.length>0&&op.positions.length<=MAX_PLACE_CELLS
     &&op.positions.every(isPos)&&isInt(op.cell)&&op.cell>=0&&op.cell<=0xffff;
   if(op.op==='remove'||op.op==='cycle')return isPos(op.pos);
+  if(op.op==='undo')return true;
   return false;
 }
 
