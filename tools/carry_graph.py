@@ -9,10 +9,10 @@ Runs hoptrace (HOP_CENTRE=1) and reads, per piston, its owner (the body it pushe
 bodies it rides (carriers). Edges carrier -> owner, separately for pushes and pulls, have:
   moves    pushes / pulls of the owner per cycle credited to this carrier: the last body other than the
            owner that the piston rode before firing. A body's incoming `moves` add up to its moves per
-           cycle (except moves it makes as a passenger of a push on another body).
+           cycle. One push or pull that moves several bodies counts on an edge to each of them.
   pistons  how many of the owner's pistons ever ride the carrier. Do NOT add these up: a piston that rides
            two bodies counts on both edges.
-  w        piston-slots per cycle (one piston riding one move = 1).
+  w        piston-slots per cycle (one piston riding one move = 1), on the edge to its owner only.
 carrier == owner is a self loop: pistons dragged along by the body they act on. Per body: moves, pushes
 and pulls received per cycle, piston riders per move (mean and max), max load (blocks moved by its
 heaviest move: its cells plus every block riding it; the flyer's PL is the largest) and its mean x y z
@@ -92,11 +92,18 @@ def carry(path, warm=40, window=240, _again=False):
             if t[0] == 'r' and len(t) == 2: solo[t[1]] += 1
         brought = [max((ch for ch in t[1:] if ch != o), key=lambda ch: (solo[ch], ch))
                    if t[0] == 'r' and good(t[1:]) and o not in t[1:] else None for t in toks]
-        last = next((c for c in reversed(brought) if c), o)
+        last, also = next((c for c in reversed(brought) if c), o), set()
         for t, c in zip(toks, brought):
             last = c or last
             if t[0] in 'FR' and good(t[1:]):
-                edges[(last, o, 'push' if t[0] == 'F' else 'pull')]['moves'] += 1 / cyc
+                kind = 'push' if t[0] == 'F' else 'pull'
+                for ch in {o, *t[1:]} - ({last} - {o}):  # one edge for each body it moves
+                    edges[(last, ch, kind)]['moves'] += 1 / cyc
+                    if ch != o:
+                        nodes[ch][kind] += float(1 / cyc)
+                        also.add((last, ch, kind))
+        for e in also:
+            edges[e]['pistons'] += 1
         for c, k in rides.items():
             e = edges[(c, o, 'pull' if pull else 'push')]
             e['w'] += Fraction(k) / cyc

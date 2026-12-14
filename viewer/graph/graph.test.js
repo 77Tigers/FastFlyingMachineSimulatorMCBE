@@ -52,6 +52,25 @@ for(const cycle of [4,5])test(`a push counts for the body that brought the pisto
   assert.deepEqual(graph.nodes.map(node=>node.load),[0,2,1]);
 });
 
+test('one pull that moves two bodies gives an arrow to each',()=>{
+  // Every 4 ticks: C moves with the sticky piston on it, which then pulls A and B together.
+  const sticky=state=>piston({sticky:true,direction:1,state}),far='1000,3,0';
+  const frame=(ab,c,cells={},lists={})=>serializeFlyer(flyer({'0,0,0':SLIME,[far]:piston(),'0,5,5':piston(),
+    [`${ab},0,0`]:SLIME,[`${ab},1,0`]:HONEY,[`${c},0,3`]:SLIME,[`${c},0,4`]:sticky(0),...cells},lists)).bytes;
+  let ab=5,c=9;
+  const record=recorder(frame(ab,c));
+  for(let tick=0;tick<600;tick++){
+    let cells={},lists={};
+    if(tick%4===0){c++;cells={'0,5,5':piston({state:1})};lists={'0,5,5':[`${c},0,3`,`${c},0,4`]};}
+    if(tick%4===2){ab++;cells={[`${c},0,4`]:sticky(3)};lists={[`${c},0,4`]:[`${ab},0,0`,`${ab},1,0`]};}
+    record.record(frame(ab,c,cells,lists),[0,0,0]);
+  }
+  const {nodes,edges}=record.graph();
+  assert.deepEqual(edges.map(({src,dst,kind,moves})=>[nodes[src].x,nodes[dst].material,kind,moves]).sort(),
+    [[9,'honey','pull',1],[9,'slime','pull',1]]);
+  assert.deepEqual(edges[0].pistons,edges[1].pistons);
+});
+
 test('the main ring is the longest loop of arrows, and an arrow marks both its ends',()=>{
   const arrow=(src,dst,moves=1)=>({src,dst,moves});
   // 1 -> 2 -> 3 -> 4 -> 1 with a short cut 3 -> 1, a two-way pair 4 <-> 5 and a loose end 0.

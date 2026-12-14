@@ -52,13 +52,15 @@ export function recorder(bytes){
         const ridden=rides.get(piston)||[],alone=new Map();
         for(const [,hit] of ridden)if(hit.length===1)alone.set(hit[0],(alone.get(hit[0])||0)+1);
         let next=0,bringer=owner;
-        for(const [t,,pull] of list){
+        for(const [t,hit,pull] of list){
           for(;next<ridden.length&&ridden[next][0]<t;next++)if(!ridden[next][1].includes(owner))
             bringer=ridden[next][1].reduce((a,b)=>(alone.get(b)||0)>(alone.get(a)||0)?b:a);
           if(t<from||bringer===owner)continue;
-          const id=`${bringer}>${owner}:${pull}`;
-          if(!edges.has(id))edges.set(id,{src:bringer,dst:owner,kind:pull?'pull':'push',moves:0,pistons:new Set()});
-          const edge=edges.get(id);edge.moves+=1/cycles;edge.pistons.add(piston);
+          for(const dst of hit)if(dst!==bringer){ // one arrow for each body it moves
+            const id=`${bringer}>${dst}:${pull}`;
+            if(!edges.has(id))edges.set(id,{src:bringer,dst,kind:pull?'pull':'push',moves:0,pistons:new Set()});
+            const edge=edges.get(id);edge.moves+=1/cycles;edge.pistons.add(piston);
+          }
         }
       }
       const nodes=bodies.map((body,b)=>({name:body.name,material:body.material,cells:body.members.length,
