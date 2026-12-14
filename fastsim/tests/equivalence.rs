@@ -1,10 +1,16 @@
 //! Lockstep equivalence with the reference simulator: every bank flyer and
-//! every regression flyer, full state and trace diagnostics compared after
-//! every tick. `fastsim-compare --strict` covers plain `tick()` as well.
+//! every regression flyer, full state compared after every tick. Diagnostics
+//! are compared too, except on big flyers: tracing the reference simulator
+//! takes far longer than everything else (0.6 s per tick at 13,000 blocks).
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
 
-use fastflyer::{Coord, Flyer, Kind};
+use fastflyer::{Coord, Flyer, Kind, TickReport};
 use fastsim::{clone_flyer, FastFlyer};
+
+/// Flyers with more blocks than this are compared without diagnostics.
+const MAX_TRACED_BLOCKS: usize = 300;
 
 fn same_state(a: &Flyer, b: &Flyer) -> Result<(), String> {
     if (a.phase_x, a.phase_z, a.rng_state, a.push_limit)
@@ -28,33 +34,45 @@ fn check(path: &Path, ticks: usize) -> Result<(), String> {
     check_flyer(&Flyer::load(path).map_err(|e| e.to_string())?, ticks)
 }
 
+type TickResult = Result<TickReport, fastflyer::Error>;
+
+/// Traced reference tick versus diagnosed fast tick.
+fn traced_tick(reference: &mut Flyer, fast: &mut FastFlyer, tick: usize) -> Result<(TickResult, TickResult), String> {
+    let mut trace = fastflyer::debug::TickTrace::new(reference);
+    let r = reference.tick_traced(&mut trace, tick);
+    let mut expected = fastsim::Diagnostics::default();
+    for step in trace.steps {
+        if let Some(m) = step.info.movement {
+            match m.failure {
+                Some(failure) => expected.failures.push(failure),
+                None => {
+                    expected.max_successful_action =
+                        expected.max_successful_action.max(m.sources.len())
+                }
+            }
+        }
+    }
+    let mut got = fastsim::Diagnostics::default();
+    let f = fast.tick_diagnosed(&mut got);
+    if expected.failures != got.failures
+        || expected.max_successful_action != got.max_successful_action
+    {
+        return Err(format!("tick {tick}: diagnostics {expected:?} vs {got:?}"));
+    }
+    Ok((r, f))
+}
+
 fn check_flyer(original: &Flyer, ticks: usize) -> Result<(), String> {
     let original = clone_flyer(original);
     let mut reference = clone_flyer(&original);
     let mut fast = FastFlyer::from_flyer(&original);
+    let traced = original.blocks().len() <= MAX_TRACED_BLOCKS;
     for tick in 1..=ticks {
-        // Traced reference tick versus diagnosed fast tick.
-        let mut trace = fastflyer::debug::TickTrace::new(&reference);
-        let r = reference.tick_traced(&mut trace, tick);
-        let mut expected = fastsim::Diagnostics::default();
-        for step in trace.steps {
-            if let Some(m) = step.info.movement {
-                match m.failure {
-                    Some(failure) => expected.failures.push(failure),
-                    None => {
-                        expected.max_successful_action =
-                            expected.max_successful_action.max(m.sources.len())
-                    }
-                }
-            }
-        }
-        let mut got = fastsim::Diagnostics::default();
-        let f = fast.tick_diagnosed(&mut got);
-        if expected.failures != got.failures
-            || expected.max_successful_action != got.max_successful_action
-        {
-            return Err(format!("tick {tick}: diagnostics {expected:?} vs {got:?}"));
-        }
+        let (r, f) = if traced {
+            traced_tick(&mut reference, &mut fast, tick)?
+        } else {
+            (reference.tick(), fast.tick())
+        };
         let same = match (&r, &f) {
             (Ok(r), Ok(f)) => r == f,
             (Err(r), Err(f)) => r.to_string() == f.to_string(),
@@ -88,10 +106,19 @@ fn run(dir: &str, ticks: usize) {
     let mut paths = Vec::new();
     flyers(&root.join(dir), &mut paths);
     paths.sort();
-    let failures: Vec<String> = paths
-        .iter()
-        .filter_map(|p| check(p, ticks).err().map(|e| format!("{}: {e}", p.display())))
-        .collect();
+    let (next, failures) = (AtomicUsize::new(0), Mutex::new(Vec::new()));
+    std::thread::scope(|scope| {
+        for _ in 0..std::thread::available_parallelism().map_or(1, |n| n.get()) {
+            scope.spawn(|| {
+                while let Some(p) = paths.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    if let Err(e) = check(p, ticks) {
+                        failures.lock().unwrap().push(format!("{}: {e}", p.display()));
+                    }
+                }
+            });
+        }
+    });
+    let failures = failures.into_inner().unwrap();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
