@@ -42,6 +42,11 @@ every loop must be balanced; the rear is then pulled for all its moves.  Almost 
 once along one arrow (the exception is ab_push_pull_9body), so a rear needs m different pullers: e.g. 4 + 4 segments, A_i pushes B_i 4 times, each B pulls all four A
 once (model: PL12).  Nothing here says its timing or geometry exists.
 
+## Fast solver (graph editor, `viewer/graph/estimate.js`)
+For a fixed heaviest load every segment has a maximum length, and all conditions become "x_b - x_a <= w" over whole
+numbers, so the answer is a binary search over the possible loads with Bellman-Ford inside: no integer program. Same PL
+as `tools/graph_pl.py` in 208 of 208 cases (104 bank graphs up to PL60, both weights); 124 segments take 50 ms.
+
 ## Limits
 - Words without two resting slots in a row (mmw, mw, mv4, wmwmmm: 28 flyers) use hopping pistons and cost more; not modelled.
 - Crowding is not modelled: ab_push_pull_7body (3.7 neighbours per segment) is PL34 against a best case of 13.  The balanced

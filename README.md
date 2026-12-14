@@ -125,6 +125,13 @@ or arrow to see it in the 3D view, click to keep it; scroll zooms, drag pans, do
 when the random update order makes a number fractional. The code lives in
 `viewer/graph/`; `blocks.js` also keeps clicked segments highlighted as they move.
 
+**Graph editor** ([live](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/graph/), locally
+`/graph/index.html`, source `viewer/graph/editor.js`). Draw a carry graph and see the push limit it would
+need, updated on every change. Click adds a segment, Shift+click a segment with an arrow from the selected
+ones, dragging from a segment an arrow (left push, right pull); 1-9 set how often it acts per cycle. Ctrl+C
+and Ctrl+V copy the selected part as JSON (`text.js` has the format). `estimate.js` is the model of
+`tools/graph_pl.py` with a faster solver: change both together.
+
 **Multiplayer.** *Host session* creates an invite link; guests connect
 browser-to-browser over WebRTC (signalled through public Nostr relays via
 Trystero, so no server is needed). The host owns the flyer: guests explore and

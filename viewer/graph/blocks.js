@@ -9,7 +9,7 @@ const isGlue=kind=>kind===1||kind===2;
 const PISTON=9,ARM=10;
 
 // A, B, … Z, a, b, … z, then AA, AB, …
-function bodyName(i){
+export function bodyName(i){
   const letters='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
   return i<52?letters[i]:letters[Math.floor((i-52)/26)%26]+letters[(i-52)%26];
 }
