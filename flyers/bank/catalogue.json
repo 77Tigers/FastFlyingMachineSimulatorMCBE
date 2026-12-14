@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "engine_sha256": "2848217bbce455c272422fb431c58445c436f4f5ece5ff9701c1d88ac811b8d6",
+  "engine_sha256": "83872f253281c4d3d2555b50855f95366048a6e97e13ed29ff878458c0384c37",
   "ticks_per_second": 10,
   "entries": {
     "flyers/bank/pl10/human_observer_hop.flyer": {
@@ -768,12 +768,30 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl39/ring26_40_13_obs39.flyer": {
+      "sha256": "e743b3b69d17be4d5ae1372debd21eb5476f7653b7b840ac6aa24249596f74e0",
+      "ticks": 10000,
+      "distance": 3077,
+      "speed_bps": 3.077,
+      "extensions": 80000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl42/nk_latbig_n10.flyer": {
       "sha256": "fae082cfd1efaaca0f6ad8fcff1c6b4db8fcf6e9a5a012aab363d84f440117d3",
       "ticks": 10000,
       "distance": 4166,
       "speed_bps": 4.166,
       "extensions": 100000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl42/ring26_40_13_obs.flyer": {
+      "sha256": "e4e03f6910897845e72421d8053558c40f064b072d5b7fceb158218d9a94e1f6",
+      "ticks": 10000,
+      "distance": 3077,
+      "speed_bps": 3.077,
+      "extensions": 80000,
       "extension_failures": 0,
       "endpoint_conserved": true
     },

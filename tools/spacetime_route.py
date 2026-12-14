@@ -1,5 +1,6 @@
 """Glue router for hand-made tools/spacetime.py designs: pistons, contacts and power sources are fixed by hand,
 the router adds the fewest glue cells so that every body is connected and every piston has a carrier.
+Also routes tools/ticktime.py designs (period d.T ticks instead of 6 slots).
 
     from spacetime_route import route
     sol = route(d, boxes={'TA': ((x0, x1), (y0, y1), (z0, z1)), ...}, budget=4.0)
@@ -37,16 +38,18 @@ def _key(e):
 
 
 def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_carrier',), tie=None, first=False, conn=True, carry=True,
-          cand=None, minload=False, hint=None, maxadd=None, maxload=None):
-    """tie: optional function (body, cell) -> (body, cell) (a symmetry of the design); a candidate and its image are
-    chosen together.  first: stop at the first feasible answer instead of minimising.
+          cand=None, minload=False, hint=None, maxadd=None, maxload=None, force=None):
+    """tie: optional function (body, cell) -> (body, cell) or a list of them (symmetries of the design); a candidate
+    and its images are chosen together.  first: stop at the first feasible answer instead of minimising.
     cand: optional precomputed candidates {(body, cell): set of (piston, slot) it carries} (see candidates());
     lets a big box be generated body by body in separate short runs.
     minload: minimise the max body load (cells + moving pistons next to its glue, per move slot) first and the
     number of added cells second, instead of the cell count alone.
-    maxload: optional hard cap on that load for every body that has candidates (each of its move slots).
+    maxload: optional hard cap on that load for every body that has candidates (each of its move slots), or a dict
+    body -> cap for some bodies only.
     hint: optional {body: cells} from an earlier answer, given to CP-SAT as a solution hint (warm start across
-    short runs); maxadd: optional upper bound on the total number of added cells."""
+    short runs); maxadd: optional upper bound on the total number of added cells; force: candidate keys that must be
+    chosen (e.g. bodies routed in an earlier short run)."""
     T0 = time.time()
     base = d.check()
     hard = [e for e in base if e[0] not in ignore]
@@ -74,7 +77,7 @@ def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_
     def pos(b, p, t): return sx(p, d.bodies[b].D[t])
     items = list(cand)
     conf = set()
-    for t in range(6):
+    for t in range(getattr(d, 'T', 6)):
         where = {}
         for (b, p) in items:
             where.setdefault(pos(b, p, t), []).append((b, p))
@@ -108,14 +111,17 @@ def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_
         for a, c in conf: m.AddBoolOr([x[a].Not(), x[c].Not()])
         if tie:
             for k in items:
-                k2 = tie(*k)
-                if k2 == k: continue
-                if k2 in x: m.Add(x[k] == x[k2])
-                else: m.Add(x[k] == 0)
+                k2s = tie(*k)
+                for k2 in (k2s if isinstance(k2s, list) else [k2s]):
+                    if k2 == k: continue
+                    if k2 in x: m.Add(x[k] == x[k2])
+                    else: m.Add(x[k] == 0)
         if hint:
             hs = {(b, tuple(c)) for b, cs in hint.items() for c in cs}
             for k in items: m.AddHint(x[k], k in hs)
         if maxadd is not None: m.Add(sum(x.values()) <= maxadd)
+        for k in (force or ()):
+            if k in x: m.Add(x[k] == 1)
         for ng in nogoods: m.AddBoolOr([x[k].Not() for k in ng])
         for cut in cuts:
             if isinstance(cut, tuple):   # ('imp', key, separator): key chosen -> some separator cell chosen
@@ -164,7 +170,7 @@ def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_
                 mine = [k for k in items if k[0] == b]
                 if not mine: continue
                 glue = [p for p, k in body.cells.items() if k[0] == 'G']
-                for t in range(6):
+                for t in range(getattr(d, 'T', 6)):
                     if not body.word[t]: continue
                     fixedpos = {pos(b, p, t) for p in glue}; r0, zs = 0, []
                     for pi in d.pistons:
@@ -176,8 +182,10 @@ def route(d, boxes, budget=4.0, caps=None, rounds=10, verbose=True, ignore=('no_
                             z = m.NewBoolVar('')
                             for v in ks: m.AddImplication(v, z)
                             zs.append(z)
-                    m.Add(Lv >= len(body.cells) + sum(x[k] for k in mine) + r0 + sum(zs))
-            if maxload: m.Add(Lv <= maxload)
+                    expr = len(body.cells) + sum(x[k] for k in mine) + r0 + sum(zs)
+                    m.Add(Lv >= expr)
+                    if isinstance(maxload, dict) and b in maxload: m.Add(expr <= maxload[b])
+            if maxload and not isinstance(maxload, dict): m.Add(Lv <= maxload)
             if minload and not first: m.Minimize(100 * Lv + sum(x.values()))
             elif not first: m.Minimize(sum(x.values()))
         elif not first: m.Minimize(sum(x.values()))

@@ -76,7 +76,12 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
                 b"headers too large",
             );
         }
-        let size = stream.read(&mut buffer)?;
+        let size = match stream.read(&mut buffer) {
+            Ok(size) => size,
+            // Browsers open spare connections and may never use them.
+            Err(_) if request.is_empty() => return Ok(()),
+            Err(error) => return Err(error),
+        };
         if size == 0 {
             return Ok(());
         }
@@ -252,10 +257,13 @@ fn main() -> std::io::Result<()> {
     println!("FastFlyer viewer: http://127.0.0.1:{port}/");
     for stream in listener.incoming() {
         match stream {
+            // One thread each, so an idle connection cannot hold up the others.
             Ok(stream) => {
-                if let Err(error) = handle(stream) {
-                    eprintln!("request error: {error}");
-                }
+                std::thread::spawn(move || {
+                    if let Err(error) = handle(stream) {
+                        eprintln!("request error: {error}");
+                    }
+                });
             }
             Err(error) => eprintln!("connection error: {error}"),
         }

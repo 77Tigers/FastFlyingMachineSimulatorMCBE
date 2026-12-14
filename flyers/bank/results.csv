@@ -125,3 +125,5 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 15,mixed_screw_pl15,15,3348,3333,282,66664
 16,mixed_screw_pl16,14,3348,3334,264,60000
 17,mixed_screw_pl17,14,3348,3334,258,60000
+42,ring26_40_13_obs,14,3091,3077,858,80000
+39,ring26_40_13_obs39,14,3091,3077,844,80000
