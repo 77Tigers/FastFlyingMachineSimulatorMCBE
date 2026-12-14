@@ -1,7 +1,51 @@
-# PL from the carry graph alone (2026-12-14, branch pl-from-graph)
+# PL from the carry graph alone (2026-12-14, branches pl-from-graph, graph-timing)
 
+Question (user): given only the graph of pushes and pulls, predict the PL.  The model now lives in `viewer/graph/timing.js` and
+`viewer/graph/estimate.js` (graph editor); on the command line `tools/graph_pl.mjs`.  The first model (averages, fitted
+weights) is below under "Old model" and in `old_model.py`.
+
+## New model (2026-12-14 evening, all at 1 rt)
+    node D/gather.mjs; node D/gather_ticks.mjs      # facts of the 132 bank flyers -> target/ (8 min; D = this folder)
+    node D/check_ticks.mjs                          # does the piston model know every real firing?
+    node D/check_schedule.mjs; node D/check_estimate.mjs
+    node D/cases.mjs target/pl_cases.json; python D/segment_puzzle.py target/pl_cases.json [--bulk 2] [-v]
+
+1. **How a piston lives.** It rides its carrier X, then possibly the victim Y for its last few moves (while other pistons push
+   Y), then fires: frozen 4 rt, a sticky pulls 2 rt after it extends, one power source.  With that, the model explains 9169 of 9475
+   real firings (99.7 % without the five mv4 flyers, which it does not cover), and allows the real power source in all but 20
+   (a hopping observer).  In cycles with less than 4 spare rt a piston fires once every few cycles.
+2. **Schedule** (graph -> when every segment moves): backtracking over words; finds a timing for every bank graph with whole
+   arrows, mostly in a few ms.  Rejects push rings of the wrong length, e.g. 3 segments at 2.5 bps, which the old model allowed.
+3. **Pistons** = riders per move, read from the schedule (2567 of 2756 segments exact; old rule max(brought, m - 1): 2511).
+4. **Glue and redstone, from the shape puzzle** (`segment_puzzle.py`, fewest blocks for one segment when its neighbours pay for
+   theirs): pushed p times, pulled q times: glue max(2p - 1, q), redstone p/2 rounded up (p > 1).  A row of pushers with redstone
+   between them; four pushers round one block are possible but cost the neighbour more.  A far end costs
+   max(n/2 rounded up + 2, extra length) for the n pistons it holds.  Every sticky piston and single pusher needs one power block
+   on a segment with the right timing, within one block of it.  The rule for far ends was read off the best bank segments.
+5. **Result** up to PL26 (best flyer per graph, 40 graphs): real - estimate is 0 for 8, 1 for 10, 2 for 9.  One is 1 too high
+   (tm_7pl: shared pull).  Too low by 5-10: mmwmmw flyers (hopping, two glue cells in a row), four_push_ring, exclusive_roles_3p333.
+   The rules were adjusted while looking at these flyers, so this is not a test on unseen ones.
+6. **Crowding**: with `--bulk` the neighbours must fit, may not cross, and only two materials exist.  A segment pulled by three
+   different segments still needs only 3 glue, so heavy crowded flyers (ab_*, pulling3_*) look unoptimised.  Not proven for whole
+   graphs: the puzzle looks at one segment at a time.
+Not modelled: one pull that moves two segments (counted as two pistons), pistons carried by a third segment, the floor plan of a
+whole graph.
+
+## Search over graphs (`tools/graph_search.py`)
+Words and places first, arrows second: then every possible arrow is known and the rest is one integer program.  Flat segments only.
+- 2.5 bps: **PL6 with 5 segments** (one rear, two middle, two front), PL5 impossible.  All five pass the puzzle with `--bulk 2`:
+  `{"arrows": ["D<B 1", "A>B 1", "E<C 1", "A>C 1", "C>D 1", "C>E 1", "B>D 1", "B>E 1", "C<A 1", "B<A 1"], "cycle": 8}`
+- 3 bps: PL9 impossible; PL10 impossible up to 12 segments and 5 levels, open beyond; **PL11 with 13 segments** (PL12 by
+  graph_pl.mjs, which deals out the power blocks one by one):
+  `{"arrows": ["F<B 1", "D<B 1", "H<B 1", "F<C 1", "K<C 1", "H<C 1", "M<D 1", "B>D 1", "L<D 1", "G>I 2", "G>J 2", "H>I 1", "H>J 1", "K<E 1", "L<E 1", "A>E 1", "B>F 3", "M<G 1", "A>G 1", "I<G 1", "C>K 3", "E>L 2", "D>L 1", "E<A 1", "G<A 1", "D<A 1", "B>H 2", "J<H 1", "G>M 1", "D>M 2"], "cycle": 10}`
+- 3.333 bps: PL12 impossible up to 16 segments and 7 levels (even ticks, at most 2 rests).  It hinges on 9 blocks for a segment
+  pushed 4 times: with 8 (seen once, on a segment that brings nothing) it is open.  PL13 impossible up to 16 segments and 5 levels.
+"impossible" always means: by these rules, flat, with these words.  None of these graphs has been built as a flyer yet.
+A balanced 4+4 graph has a valid timing at 3.333 and at 3.077 bps, but needs pistons held by two glue cells in a row.
+
+# Old model
 Question (user): given only the graph of pushes and pulls, predict the PL, all segments at once, minimising the
-heaviest one, including "should this segment reach back?" and loops.  Tool: `tools/graph_pl.py`.
+heaviest one, including "should this segment reach back?" and loops.  Tool: `old_model.py`.
 
     node flyers/WIP/experiments/pl_from_graph_20261214/gather.mjs    # 132 flyers -> target/pl_facts.json, 5 min
     python flyers/WIP/experiments/pl_from_graph_20261214/fit.py      # every number below, 3 min
@@ -45,7 +89,7 @@ once (model: PL12).  Nothing here says its timing or geometry exists.
 ## Fast solver (graph editor, `viewer/graph/estimate.js`)
 For a fixed heaviest load every segment has a maximum length, and all conditions become "x_b - x_a <= w" over whole
 numbers, so the answer is a binary search over the possible loads with Bellman-Ford inside: no integer program. Same PL
-as `tools/graph_pl.py` in 208 of 208 cases (104 bank graphs up to PL60, both weights); 124 segments take 50 ms.
+as `old_model.py` in 208 of 208 cases (104 bank graphs up to PL60, both weights); 124 segments take 50 ms.
 
 ## Where the best case misses (2026-12-14 22:17, `where_it_misses.py`)
 67 flyers up to PL40 with two resting slots, heaviest segment split into parts. Pistons: exact in 62. Power blocks: 1-3 in 65.

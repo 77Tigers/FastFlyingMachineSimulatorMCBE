@@ -1,7 +1,7 @@
-"""Predict the PL of a flyer from its carry graph alone (no block positions).
+"""Replaced by viewer/graph/estimate.js and tools/graph_pl.mjs. Predict the PL of a flyer from its carry graph alone (no block positions).
 
-    python tools/graph_pl.py FLYER.flyer                  graph read from a flyer (tools/carry_graph.py), with its real loads
-    python tools/graph_pl.py --cycle 12 --moves 4 "A>B 3" "B<A 1" ...
+    python old_model.py FLYER.flyer                  graph read from a flyer (tools/carry_graph.py), with its real loads
+    python old_model.py --cycle 12 --moves 4 "A>B 3" "B<A 1" ...
 
 In a typed graph "A>B 3" means A brings pistons that push B 3 times per cycle, and "A<B 1" means A brings
 pistons that pull B once. Cycle is in rt. Moves per cycle are read off the arrows when --moves is missing.

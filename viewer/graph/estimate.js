@@ -47,11 +47,15 @@ function places(count,arrows,step){
   return {open,links:arrows.map(({src,dst,kind},i)=>({src,dst,ahead:(kind==='push'?step:-step)-frac[dst]+frac[src],slack:loose[i]?.5:1e-6}))};
 }
 
+/** Moves that segment i made before tick t. */
+const mover=words=>{
+  const C=words[0].length,sums=words.map(counts);
+  return (i,t)=>Math.floor(t/C)*sums[i][C]+sums[i][t%C];
+};
 /** The same from a timing, exactly: how far the glue of Y that a piston acts on is past the
  * glue of X that held it, both taken back to tick 0. */
 function reaches({words,rounds,picks},arrows){
-  const C=words[0].length,N=rounds*C,sums=words.map(counts),links=new Map();
-  const made=(i,t)=>Math.floor(t/C)*sums[i][C]+sums[i][t%C]; // moves before tick t
+  const C=words[0].length,N=rounds*C,made=mover(words),links=new Map();
   for(const {arrow,way} of picks){
     const {src,dst,kind}=arrows[arrow],e=way.e+N,before=t=>t+N*(t<way.e); // the ride before e
     const held=Math.max(...way.byX.map(before)),rode=way.moves.filter(t=>before(t)>=held).length;
@@ -98,7 +102,8 @@ function solve(count,links,base,held){
   for(const i of base.map((_,i)=>i).sort((a,b)=>base[b]-base[a])){
     extra[i]=ends[i][2]&&Math.max(0,-settle(2*count,limits,count+i)[i]);ends[i][2]=extra[i];
   }
-  return {extra,loads:base.map((value,i)=>value+bridge(held[i],extra[i]))};
+  const at=settle(2*count,limits);
+  return {extra,back:at.slice(0,count),front:at.slice(count),loads:base.map((value,i)=>value+bridge(held[i],extra[i]))};
 }
 
 /** `moves` of every segment in a cycle of `cycle` rt. Returns {pl, loads, extra: lengths past 1,
@@ -126,7 +131,14 @@ export function estimate(count,arrows,moves,cycle,budget=300){
   if(!got)return {pl:null,loads:null,extra:null,parts,open,timing};
   // The other pistons each need a power block on some segment that has the right timing: the lightest.
   const alone=i=>arrows[i].kind==='pull'||pushed[arrows[i].dst]*rounds===1;
-  const needs=timing.words?timing.picks.filter(({arrow})=>alone(arrow)).map(({sources})=>[...new Set(sources.map(s=>s.z))])
+  // It sits beside the piston when that fires, so its segment must be within a block of there.
+  const beside=({arrow,way,sources})=>{
+    const {dst,kind}=arrows[arrow],made=mover(timing.words),e=way.e+timing.rounds*cycle,all=[...new Set(sources.map(s=>s.z))];
+    const piston=kind==='push'?made(dst,e)-1:made(dst,e+2)+2; // past the glue it acts on, that at tick 0
+    const gap=z=>{const at=piston-made(z,e);return Math.max(got.back[z]-got.front[dst]-at,at+got.back[dst]-got.front[z]);};
+    const near=all.filter(z=>gap(z)<=1);return near.length?near:all;
+  };
+  const needs=timing.words?timing.picks.filter(({arrow})=>alone(arrow)).map(beside)
     :arrows.flatMap(({moves:n},i)=>alone(i)?Array.from({length:Math.ceil(n)},()=>[...got.loads.keys()]):[]);
   for(const list of needs.sort((a,b)=>a.length-b.length)){
     const i=list.reduce((a,b)=>got.loads[b]<got.loads[a]?b:a);
