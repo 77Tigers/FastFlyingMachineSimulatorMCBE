@@ -98,7 +98,7 @@ const typing=()=>document.activeElement?.tagName==='INPUT';
 function copySelected(event){
   if(typing())return false;
   event.preventDefault();
-  if(!selection.size){note('Select something first: drag around it, or Ctrl+A');return false;}
+  if(!selection.size){note('Select something first: Shift+drag around it, or Ctrl+A');return false;}
   event.clipboardData.setData('text/plain',write(part(selection)));return true;
 }
 document.addEventListener('copy',copySelected);
@@ -197,7 +197,7 @@ let frame=0;
 function draw(){frame||=requestAnimationFrame(()=>{frame=0;paint();});}
 const hints={
   away:'',
-  board:'Click: segment · Shift+click: segment with an arrow to it · Drag: select · Right-drag: pan · Scroll: zoom',
+  board:'Click: segment · Shift+click: segment with an arrow to it · Drag: pan · Shift+drag: select · Scroll: zoom',
   node:'Drag: push arrow · Right-drag: pull arrow · Shift+click: arrow from the selected one · Shift+drag: move · Right-click: delete',
   arrow:'Click: one more · Right-click: one less · F: push ↔ pull · Q: delete',
   selected:'Drag one: move all · Shift+click another: arrows from all · Ctrl+C, Ctrl+V · Q: delete',
@@ -256,9 +256,9 @@ board.addEventListener('pointerdown',event=>{
 board.addEventListener('mousedown',event=>{if(event.button===1)event.preventDefault();}); // no autoscroll
 board.addEventListener('contextmenu',event=>event.preventDefault());
 function startDrag(){
-  const {button,item,shift}=press;
-  if(button===1||(button===2&&!item.node)){press.mode='pan';press.view={...view};}
-  else if(!item.node){press.mode='box';press.before=press.add||shift?new Set(selection):new Set();}
+  const {button,item,shift,add}=press;
+  if(button===1||(!item.node&&(button===2||!(shift||add)))){press.mode='pan';press.view={...view};}
+  else if(!item.node){press.mode='box';press.before=add?new Set(selection):new Set();}
   else if(button===0&&(shift||(selection.size>1&&selection.has(item.node)))){
     press.mode='move';remember();
     const names=selection.has(item.node)?selection:new Set([item.node]);
