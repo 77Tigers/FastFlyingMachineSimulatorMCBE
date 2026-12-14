@@ -118,6 +118,13 @@ files or change the `.flyer` format. The optional server binds only to
 The last opened flyer and its time-zero edits are autosaved in the browser's
 IndexedDB and restored on reload. Local preview and GitHub Pages have separate caches.
 
+**Graph tab.** Shows the flyer's carry graph: slime and honey segments are nodes,
+and an arrow X → Y counts how often per cycle a piston brought by X pushes (blue)
+or pulls (red) Y. A node's number is the size of its heaviest move. Click a node
+or arrow to see it in the 3D view. A worker simulates 600 ticks, or up to 6,200
+when the random update order makes a number fractional. The code lives in
+`viewer/graph/`; `blocks.js` also keeps clicked segments highlighted as they move.
+
 **Multiplayer.** *Host session* creates an invite link; guests connect
 browser-to-browser over WebRTC (signalled through public Nostr relays via
 Trystero, so no server is needed). The host owns the flyer: guests explore and
@@ -125,7 +132,7 @@ simulate on their own, follow the host's Edit/View mode, and may edit only while
 the host is in Edit mode. The code lives in `viewer/multiplayer/`; the
 networking backend is chosen in `config.js`. Add `?transport=local` to the URL
 to play between two tabs of one browser without any network, and run the
-session tests with `npm test --prefix viewer`.
+session and graph tests with `npm test --prefix viewer`.
 
 ## Bank speeds, filters, and updating the catalogue
 
