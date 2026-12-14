@@ -83,7 +83,7 @@ test('the main ring is the longest loop of arrows, and an arrow marks both its e
 
 const ring=(count,kind,moves)=>Array.from({length:count},(_,i)=>({src:i,dst:(i+1)%count,kind,moves}));
 const pl=(count,arrows,moves,cycle=usualCycle(moves))=>{
-  const {pl,timing}=estimate(count,arrows,moves,cycle,5000);return timing.reason?`${timing.reason}${timing.complete?'':'?'}`:pl;
+  const {pl,timing}=estimate(count,arrows,moves,cycle);return timing.reason?`${timing.reason}${timing.complete?'':'?'}`:pl;
 };
 test('a ring of pushes works only with the right number of segments',()=>{
   assert.deepEqual([1,2,3,4].map(usualCycle),[6,8,10,12]);
@@ -102,6 +102,17 @@ test('separate flyers and loose segments on one board do not share anything',()=
   assert.deepEqual(flyers.map(({nodes,from,got,moves})=>[nodes,from,got,moves]),
     [[[0,3],[1,3],[1,1],1],[[1,2,5,6],[0,2,4,5],[2,2,2,2],2],[[4],[],[0],0]]);
   assert.deepEqual(flyers[1].arrows,ring(4,'push',2));
+});
+test('the estimate depends on the shape of the graph only, and unfinished graphs have a timing',()=>{
+  // The PL6 graph at 2.5 bps from tools/graph_search.py, numbered two ways.
+  const arrows=[[3,1,'pull'],[0,1,'push'],[4,2,'pull'],[0,2,'push'],[2,3,'push'],[2,4,'push'],[1,3,'push'],[1,4,'push'],[2,0,'pull'],[1,0,'pull']]
+    .map(([src,dst,kind])=>({src,dst,kind,moves:1}));
+  const perm=[4,2,0,3,1],other=arrows.map(a=>({...a,src:perm[a.src],dst:perm[a.dst]})).reverse();
+  const a=estimate(5,arrows,2,8),b=estimate(5,other,2,8);
+  assert.equal(a.pl,6);assert.ok(a.timing.complete);
+  assert.deepEqual(perm.map(i=>b.loads[i]),a.loads);
+  const half=estimate(5,arrows.slice(0,7),2,8);
+  assert.ok(half.timing.words);assert.ok(half.pl<=6);
 });
 test('every move of a schedule has its piston, and a piston rides for all its moves',()=>{
   const arrows=ring(5,'push',3),{words,picks,rounds}=schedule(5,arrows,3,10);

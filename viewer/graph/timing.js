@@ -5,6 +5,8 @@
 // at which X's glue holds it: while a segment that touches the piston starts a move, the
 // piston goes along, unless it is busy firing (4 ticks).
 
+const STEPS=150000;
+
 /** Moves started before tick t, for t in 0..2C. */
 export function counts(word){
   const C=word.length,sum=new Int16Array(2*C+1);
@@ -101,110 +103,193 @@ export function wordsOf(C,moves,limit=400){
   return found.sort((a,b)=>rests(a)-rests(b)).slice(0,limit);
 }
 
+const WORDS=400,FEW=120,tables=new Map();
+/** All words of a cycle and what the pistons between two segments with given words can do. Kept
+ * between calls: it depends on the cycle only, not on the graph. */
+function tablesOf(C,moves,more){
+  const id=`${C}|${moves}|${more}`;
+  if(tables.has(id))return tables.get(id);
+  const rounds=Math.max(1,Math.ceil(4/(C-2*moves))),words=wordsOf(C,moves,WORDS),all=words.map(word=>({word,sum:counts(word)}));
+  const ticks=all.map(({word})=>[...word.keys()].filter(t=>word[t])),ids=new Map(words.map((word,i)=>[word.join(''),i]));
+  // A pair of words is the same when both are turned: turn X's word to its first form.
+  const turn=words.map(word=>{
+    let best=null;for(let r=0;r<C;r++){const text=word.map((_,t)=>word[(t+r)%C]).join('');if(best===null||text>best.text)best={text,r};}return best;});
+  const turned=(a,b)=>{
+    const {text,r}=turn[a],y=words[b].map((_,t)=>words[b][(t+r)%C]);
+    return {text,r,y,key:`${text}|${y.join('')}`};
+  };
+  const waysOf=(text,y,kind,t)=>{const x=Uint8Array.from(text,Number);return ways({word:x,sum:counts(x)},{word:y,sum:counts(y)},t,kind,rounds,more);};
+  const full=new Map(),least=new Map();
+  /** Ways for Y's move at tick t, when X has word a and Y has word b. */
+  const at=(a,b,kind,t)=>{
+    const {text,r,y,key}=turned(a,b),from=(t-r+C)%C,id=`${key}|${kind}|${from}`,N=rounds*C,f=u=>(u+r)%N;
+    if(!full.has(id))full.set(id,waysOf(text,y,kind,from));
+    return full.get(id).map(way=>({...way,t,e:f(way.e),moves:way.moves.map(f),byX:way.byX.map(f),byY:way.byY.map(f),race:way.race.map(f)}));
+  };
+  /** The fewest pistons that ride along with X (first C numbers) and Y (next C) at each tick, if
+   * k of Y's moves are made this way. `can`: which of Y's moves. Null if fewer than k can. */
+  const rides=(a,b,kind,k)=>{
+    const {text,r,y,key}=turned(a,b),id=`${key}|${kind}`;
+    let got=least.get(id);
+    if(!got){
+      got={ticks:[],sums:[]};
+      for(let t=0;t<C;t++)if(y[t]){
+        const found=waysOf(text,y,kind,t);if(!found.length)continue;
+        const low=new Uint8Array(2*C).fill(255);
+        for(const way of found){
+          const one=new Uint8Array(2*C);for(const u of way.byX)one[u%C]++;for(const u of way.byY)one[C+u%C]++;
+          for(let i=0;i<2*C;i++)if(one[i]<low[i])low[i]=one[i];
+        }
+        got.ticks.push({t,low});
+      }
+      least.set(id,got);
+    }
+    const back=`${r}|${k}`;
+    return got.sums[back]??=got.ticks.length<k?{sum:null}:{can:new Set(got.ticks.map(({t})=>(t+r)%C)),sum:Uint8Array.from({length:2*C},(_,i)=>{
+      const from=(i%C-r+C)%C+(i<C?0:C);
+      return got.ticks.map(({low})=>low[from]).sort((p,q)=>p-q).slice(0,k).reduce((p,q)=>p+q,0);
+    })};
+  };
+  /** The same whatever word the other end has: per word of the segment at `end` (0: X, 1: Y).
+   * With many words that takes too long: then none. */
+  const always=new Map(),none=new Uint8Array(C),anyway=(kind,k,end)=>{
+    const id=`${kind}|${k}|${end}`;
+    if(!always.has(id))always.set(id,words.length>FEW?words.map(()=>none):words.map((_,w)=>{
+      const low=new Uint8Array(C).fill(255);let some=false;
+      for(let o=0;o<words.length;o++){
+        const {sum}=end?rides(o,w,kind,k):rides(w,o,kind,k);if(!sum)continue;
+        some=true;for(let t=0;t<C;t++)if(sum[end*C+t]<low[t])low[t]=sum[end*C+t];
+      }
+      return some?low:null;
+    }));
+    return always.get(id);
+  };
+  const made={rounds,words,all,ticks,ids,first:turn.map(({r})=>!r),at,rides,anyway,short:words.length<WORDS};
+  if(tables.size>7)tables.delete(tables.keys().next().value);
+  tables.set(id,made);return made;
+}
+
 /** Find a word for every segment such that each arrow X->Y can make its number of moves
- * of Y, no move is made twice, and every piston has a possible power source.
- * Returns {words, rounds, picks:[{arrow, y, way, sources}]}, or {reason}. `complete` tells
- * whether everything was tried within `budget` ms. */
-export function schedule(count,arrows,moves,C,{budget=300,more=false,words=null}={}){
-  const began=performance.now(),spare=C-2*moves;
+ * of Y, no move is made twice, and every piston has a possible power source. A segment that
+ * gets fewer moves is unfinished: something that is not in the graph makes the others.
+ * Returns {words, rounds, picks:[{arrow, y, way, sources}]}, or {reason}.
+ * With `weigh`, the lightest of all timings: {blocks: what each segment weighs without pistons,
+ * power: power blocks to share out, limit: timing -> its push limit}.
+ * `complete` tells whether that is certain, or if it stopped after `steps`: a number of steps
+ * and not a time, so that everyone gets the same answer. */
+export function schedule(count,arrows,moves,C,{steps=STEPS,more=false,weigh=null}={}){
+  const spare=C-2*moves;
   if(spare<1||!Number.isInteger(C)||!Number.isInteger(moves)||arrows.some(a=>!Number.isInteger(a.moves)))return {reason:'input',complete:false};
   const into=Array.from({length:count},()=>[]),near=Array.from({length:count},()=>[]);
   arrows.forEach((arrow,i)=>{into[arrow.dst].push(i);near[arrow.src].push(i);near[arrow.dst].push(i);});
-  if(into.some(list=>list.reduce((sum,i)=>sum+arrows[i].moves,0)!==moves))return {reason:'moves',complete:true};
-  const rounds=Math.max(1,Math.ceil(4/spare)),all=(words??wordsOf(C,moves)).map(word=>({word,sum:counts(word)}));
-  const ticks=all.map(({word})=>[...word.keys()].filter(t=>word[t]));
-  // Ways of every pair of words, the same when both are turned: turn X's word to its first form.
-  const ids=new Map(all.map((w,i)=>[w.word.join(''),i])),turn=all.map(({word})=>{
-    let best=null;for(let r=0;r<C;r++){const text=word.map((_,t)=>word[(t+r)%C]).join('');if(best===null||text>best.text)best={text,r};}return best;});
-  const memo=new Map();
-  const table=(a,b,kind)=>{ // ways per tick of a move of Y, in X's turned frame
-    const {text,r}=turn[a],y=all[b].word.map((_,t)=>all[b].word[(t+r)%C]),id=`${text}|${y.join('')}|${kind}`;
-    let got=memo.get(id);
-    if(!got){
-      const X={word:Uint8Array.from(text,Number)};X.sum=counts(X.word);const Y={word:y,sum:counts(y)};
-      got=Array.from({length:C},(_,t)=>y[t]?ways(X,Y,t,kind,rounds,more):[]);memo.set(id,got);
-    }
-    return {got,r};
-  };
-  const at=(a,b,kind,t)=>{const {got,r}=table(a,b,kind);return got[(t-r+C)%C];};
-  const turnWay=(way,r)=>{const N=rounds*C,f=t=>(t+r)%N;return {...way,t:(way.t+r)%C,e:f(way.e),moves:way.moves.map(f),byX:way.byX.map(f),byY:way.byY.map(f),race:way.race.map(f)};};
-  const pick=Array(count).fill(-1);let steps=0,late=false;
-  const tired=()=>late||=!(++steps&63)&&performance.now()-began>budget;
+  const free=into.map(list=>list.reduce((left,i)=>left-arrows[i].moves,moves)),unfinished=free.some(n=>n>0);
+  if(free.some(n=>n<0))return {reason:'moves',complete:true};
+  const {rounds,words,all,ticks,first,at,rides,anyway,short}=tablesOf(C,moves,more);
+  const pick=Array(count).fill(-1);let work=0;
+  const tired=()=>work>steps;
   // Can the arrows into y share out its moves? Arrows from segments without a word can do anything.
   const shared=y=>{
-    const left=into[y].map(i=>arrows[i].moves),dead=new Set();
+    const left=into[y].map(i=>arrows[i].moves),dead=new Set();let other=free[y];
+    const can=into[y].map(i=>pick[arrows[i].src]<0?null:rides(pick[arrows[i].src],pick[y],arrows[i].kind,arrows[i].moves).can);
     const go=k=>{
       if(k===moves)return true;
       const key=k+':'+left.join();if(dead.has(key))return false;
       for(let j=0;j<left.length;j++){
-        if(!left[j])continue;
-        const {src,kind}=arrows[into[y][j]];
-        if(pick[src]>=0&&!at(pick[src],pick[y],kind,ticks[pick[y]][k]).length)continue;
+        if(!left[j]||(can[j]&&!can[j].has(ticks[pick[y]][k])))continue;
         left[j]--;const ok=go(k+1);left[j]++;if(ok)return true;
       }
+      if(other){other--;const ok=go(k+1);other++;if(ok)return true;}
       dead.add(key);return false;
     };
     return go(0);
   };
-  // With every word known: choose arrow, way and power for each move of y.
-  const settle=(y,segments)=>{
-    const left=into[y].map(i=>arrows[i].moves),mine=ticks[pick[y]],chosen=[];let tries=0;
+  // With every word known: choose arrow, way and power for each move of y. In an unfinished
+  // graph (`dark`) the power may come from a segment that is not there yet.
+  const settle=(y,segments,dark=false)=>{
+    const left=into[y].map(i=>arrows[i].moves),mine=ticks[pick[y]],chosen=[];let tries=0,other=free[y];
     const ok=()=>{
       const push=new Map(chosen.map(({way,kind})=>[way.t,kind==='push']));
-      return chosen.every(c=>(c.good=c.sources.filter(s=>s.races.every(t=>push.get(t%C)))).length);
+      return chosen.every(c=>(c.good=c.sources.filter(s=>s.races.every(t=>push.get(t%C)))).length||dark);
     };
     const go=k=>{
       if(++tries>4000)return false;
       if(k===moves)return ok();
       for(let j=0;j<left.length;j++){
         if(!left[j])continue;
-        const i=into[y][j],{src,kind}=arrows[i],{got,r}=table(pick[src],pick[y],kind);
-        for(const raw of got[(mine[k]-r+C)%C]){
-          const way=turnWay(raw,r),from=sources(way,segments,y);
-          if(!from.length)continue;
+        const i=into[y][j],{src,kind}=arrows[i];
+        for(const way of at(pick[src],pick[y],kind,mine[k])){
+          const from=sources(way,segments,y);
+          if(!from.length&&!dark)continue;
           left[j]--;chosen.push({arrow:i,y,kind,way,sources:from});
           if(go(k+1)){left[j]++;return true;}
           left[j]++;chosen.pop();
         }
       }
+      if(other){other--;if(go(k+1)){other++;return true;}other++;}
       return false;
     };
-    return go(0)?chosen.map(({good,kind,...c})=>({...c,sources:good})):null;
+    const found=go(0)?chosen.map(({good,kind,...c})=>({...c,sources:good})):null;
+    work+=tries/8;
+    return found||!unfinished||dark?found:settle(y,segments,true);
   };
   // Segments in the order they hang together, the busiest first.
-  const order=[],done=new Set();
+  const order=[],done=new Set(),roots=new Set();
   while(order.length<count){
     let best=-1,score=-1;
     for(let i=0;i<count;i++)if(!done.has(i)){
       const s=near[i].filter(a=>done.has(arrows[a].src)||done.has(arrows[a].dst)).length*1000+near[i].length;if(s>score){score=s;best=i;}
     }
+    if(score<1000)roots.add(best);
     order.push(best);done.add(best);
   }
-  let answer=null,timed=false;
+  // The least that segment i can weigh with word w, given the words chosen so far.
+  const lightest=(i,w)=>{
+    const total=new Uint16Array(C);
+    for(const a of near[i]){
+      const {src,dst,kind,moves:k}=arrows[a],end=dst===i?1:0,other=pick[end?src:dst];
+      const sum=other<0?anyway(kind,k,end)[w]:(end?rides(other,w,kind,k):rides(w,other,kind,k)).sum;
+      if(!sum)return Infinity;
+      const from=other<0?0:end*C;for(let t=0;t<C;t++)total[t]+=sum[from+t];
+    }
+    return (weigh?.blocks[i]??0)+Math.max(...total);
+  };
+  const fits=limit=>low.every(load=>load<=limit)&&low.reduce((room,load)=>room+limit-load,0)>=(weigh?.power??0);
+  // The words that could make it lightest first.
+  const options=order.map(i=>words.map((_,w)=>[lightest(i,w),w]).filter(([load])=>load<Infinity).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(([,w])=>w));
+  const low=Array(count).fill(0);order.forEach((i,d)=>{low[i]=Math.min(...options[d].map(w=>lightest(i,w)));});
+  if(low.includes(Infinity))return {reason:'timing',complete:short,rounds};
+  let floor=Math.max(...low);while(!fits(floor))floor++;
+  let answer=null,best=Infinity,timed=false;
+  /** Try every word for the segments from `depth` on. True: stop. */
   const go=depth=>{
-    if(tired())return true;
+    if(++work>steps)return true;
     if(depth===count){
-      timed=true;
+      timed=true;work+=30*count; // weighing a timing takes long
       const segments=pick.map(w=>all[w]),picks=[];
       for(let y=0;y<count;y++){const got=settle(y,segments);if(!got)return false;picks.push(...got);}
-      answer={words:segments.map(s=>s.word),rounds,picks};return true;
+      const timing={words:segments.map(s=>s.word),rounds,picks},limit=weigh?weigh.limit(timing):0;
+      if(!answer||limit<best){answer=timing;best=limit;}
+      return best<=floor;
     }
-    const i=order[depth],alone=!near[i].some(a=>{const {src,dst}=arrows[a];return pick[src===i?dst:src]>=0;});
-    for(let w=0;w<all.length;w++){
-      if(alone&&turn[w].r)continue; // the first one may be turned any way
-      pick[i]=w;
-      const fits=near[i].every(a=>{
-        const {src,dst,kind,moves:k}=arrows[a];
-        if(pick[src]<0||pick[dst]<0)return true;
-        let n=0;for(const t of ticks[pick[dst]])if(at(pick[src],pick[dst],kind,t).length)n++;
-        return n>=k;
-      })&&[...new Set([i,...near[i].map(a=>arrows[a].dst)])].every(y=>pick[y]<0||shared(y));
-      if(fits&&go(depth+1))return true;
+    const i=order[depth],touched=[...new Set([i,...near[i].flatMap(a=>[arrows[a].src,arrows[a].dst])])].filter(j=>j===i||pick[j]>=0);
+    const before=touched.map(j=>low[j]),depthOf=j=>order.indexOf(j);
+    // Neighbours without a word yet that must still have one that fits.
+    const next=[...new Set(near[i].flatMap(a=>[arrows[a].src,arrows[a].dst]))].filter(j=>pick[j]<0&&j!==i);
+    const open=j=>{const d=depthOf(j);for(const w of options[d]){work++;if(lightest(j,w)<best)return true;}return false;};
+    let stop=false;
+    for(const w of options[depth]){
+      if(roots.has(i)&&!first[w])continue; // the first one may be turned any way
+      work+=touched.length;pick[i]=w;
+      touched.forEach(j=>{low[j]=lightest(j,pick[j]);});
+      if(touched.every(j=>low[j]<Infinity)&&(best===Infinity||fits(best-1))
+        &&touched.every(shared)&&next.every(open)&&go(depth+1)){stop=true;break;}
     }
-    pick[i]=-1;return false;
+    pick[i]=-1;touched.forEach((j,n)=>{low[j]=before[n];});
+    return stop;
   };
   go(0);
-  return answer?{...answer,complete:true}:{reason:timed?'power':'timing',complete:!late,rounds};
+  const complete=best<=floor||(!tired()&&short);
+  return answer?{...answer,complete}:{reason:timed?'power':'timing',complete,rounds};
 }
 
 /** Pistons that each segment moves along at each of its moves: riders[segment][tick]. */

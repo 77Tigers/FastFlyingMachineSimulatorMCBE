@@ -1,6 +1,6 @@
 // The graph editor page: draw a carry graph and see the push limit it would need.
 import {el,R,curve,strokeWidth,arrowHeads,layout,rounded,distance} from './view.js?v=__GRAPH_HASH__';
-import {estimate,flyersOf,usualCycle} from './estimate.js?v=__GRAPH_HASH__';
+import {flyersOf,usualCycle} from './estimate.js?v=__GRAPH_HASH__';
 import {read,write} from './text.js?v=__GRAPH_HASH__';
 import {bodyName} from './blocks.js?v=__GRAPH_HASH__';
 
@@ -21,7 +21,7 @@ const sameArrow=a=>b=>a.src===b.src&&a.dst===b.dst&&a.kind===b.kind;
 function changed(){
   const names=new Set(graph.nodes.map(node=>node.name));
   selection=new Set([...selection].filter(name=>names.has(name)));
-  results=measure();
+  update();
   try{localStorage.setItem(SAVED,write(graph));}catch{/* Storage is optional. */}
   aim();showFacts();draw();
 }
@@ -109,37 +109,67 @@ document.addEventListener('paste',event=>{
   paste(event.clipboardData.getData('text/plain'),toGraph(mouse||[board.clientWidth/2,board.clientHeight/2]));
 });
 
-// ---- Estimate
-const known=new Map(); // estimates of flyers on the board, so that one only changes when it is edited
-/** {flyers: left to right, ofNode, ofArrow: the flyer and the place in it of everything in the graph}. */
+// ---- Estimate, in a worker
+const known=new Map(); // estimates by flyer, the most recently used last
+let estimator=null,working=null,waiting=0;
+const arrowKey=({src,dst,kind})=>`${src} ${kind} ${dst}`;
+function startEstimator(){
+  estimator=new Worker(new URL('./estimator.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
+  estimator.onmessage=({data:{key,result}})=>{
+    if(!result){working=key;return;}
+    working=null;known.set(key,result);
+    while(known.size>100)known.delete(known.keys().next().value);
+    update();showFacts();draw();
+  };
+}
+/** Estimate these flyers, dropping any other that the worker is busy with. */
+function ask(jobs){
+  if(working&&!jobs.some(job=>job.key===working)){estimator.terminate();estimator=null;working=null;}
+  if(!estimator)startEstimator();
+  estimator.postMessage(jobs.filter(job=>job.key!==working));
+}
+/** New results when every flyer is known; else the old ones stay a moment, then wait greyed. */
+function update(){
+  const next=measure(),jobs=next.flyers.filter(flyer=>flyer.pending).map(flyer=>flyer.job);
+  clearTimeout(waiting);
+  if(!jobs.length||!results){results=next;}
+  if(jobs.length){
+    ask(jobs);
+    waiting=setTimeout(()=>{results=measure();showFacts();draw();},150);
+  }
+}
+/** {flyers: left to right, byName, byArrow: the flyer of every segment and arrow, and its
+ * place in that flyer, or the last known one while it waits}. */
 function measure(){
-  const index=new Map(graph.nodes.map((node,i)=>[node.name,i])),ofNode=[],ofArrow=[],used=new Set();
+  const index=new Map(graph.nodes.map((node,i)=>[node.name,i])),byName=new Map(),byArrow=new Map();
   const arrows=graph.arrows.map(arrow=>({...arrow,src:index.get(arrow.src),dst:index.get(arrow.dst)}));
   const flyers=flyersOf(graph.nodes.length,arrows).filter(flyer=>flyer.moves).map(flyer=>{
-    const cycle=graph.cycle??usualCycle(flyer.moves),key=JSON.stringify([flyer.nodes.length,flyer.arrows,cycle]);
-    if(!known.has(key))known.set(key,estimate(flyer.nodes.length,flyer.arrows,flyer.moves,cycle,120));
-    used.add(key);
-    const result={...flyer,cycle,...known.get(key)};
+    const cycle=graph.cycle??usualCycle(flyer.moves),key=JSON.stringify([flyer.nodes.length,flyer.arrows,cycle]),got=known.get(key);
+    if(got){known.delete(key);known.set(key,got);}
+    const job={key,count:flyer.nodes.length,arrows:flyer.arrows,moves:flyer.moves,cycle};
+    const result={...flyer,cycle,...got??{pending:true,job}};
     result.x=Math.min(...flyer.nodes.map(i=>graph.nodes[i].x));
-    flyer.nodes.forEach((i,at)=>{ofNode[i]={flyer:result,at};});flyer.from.forEach((i,at)=>{ofArrow[i]={flyer:result,at};});
+    const name=i=>graph.nodes[i].name,last=(map,key)=>({...results?.[map].get(key),waiting:true});
+    flyer.nodes.forEach((i,at)=>byName.set(name(i),got?{flyer:result,at}:last('byName',name(i))));
+    flyer.from.forEach((i,at)=>{const key=arrowKey(graph.arrows[i]);byArrow.set(key,got?{flyer:result,at}:last('byArrow',key));});
     return result;
   }).sort((a,b)=>a.x-b.x);
-  for(const key of known.keys())if(!used.has(key))known.delete(key);
-  return {flyers,ofNode,ofArrow};
+  return {flyers,byName,byArrow};
 }
 function showFacts(){
   const {flyers}=results,warnings=new Set(),list=values=>values.join(' · ')||'—';
   let wrong=0;
-  const limits=flyers.map(({moves,cycle,got,loads,timing,open,pl})=>{
+  const limits=flyers.map(({moves,cycle,got,loads,timing,open,pl,pending})=>{
+    wrong+=got.filter(value=>moves-value>.05).length;
+    if(pending)return '…';
     const possible=cycle>2*moves&&loads;
     // Resting one slot at a time takes pistons that hop between segments, which cost more.
     const tight=possible&&cycle<2*moves+4;
     const untimed=possible&&(timing.reason==='timing'||timing.reason==='power'),never=untimed&&timing.complete;
     if(!possible)warnings.add('cycle too short');else if(never)warnings.add('no timing works');
     else if(untimed)warnings.add('no timing found yet');else if(tight)warnings.add('short rests');
-    wrong+=got.filter(value=>moves-value>.05).length;
     if(open.size)warnings.add('dashed loops do not close');
-    return !possible||never?'—':`${Math.round(pl)}${tight?'+':''}`;
+    return !possible||never?'—':`${timing.words&&!timing.complete?'≤':''}${Math.round(pl)}${tight?'+':''}`;
   });
   if(wrong)warnings.add(`${wrong} segment${wrong>1?'s':''} short of moves`);
   $('pl').textContent=list(limits);
@@ -221,9 +251,9 @@ function paint(){
   const {x,y,scale}=view;
   const layer=el('g',{transform:`translate(${x} ${y}) scale(${scale})`},board),labels=el('g');
   const target=press?.mode==='arrow'?press.over:null;
-  lines().forEach(({arrow,line},i)=>{
-    const {flyer,at}=results.ofArrow[i];
-    const state=`${flyer.open.has(at)?' open':''}${hover?.arrow===arrow?' hover':''}`,[a,b]=line.at(.5);
+  lines().forEach(({arrow,line})=>{
+    const {flyer,at,waiting}=results.byArrow.get(arrowKey(arrow))??{};
+    const state=`${flyer?.open?.has(at)?' open':''}${waiting?' waiting':''}${hover?.arrow===arrow?' hover':''}`,[a,b]=line.at(.5);
     el('path',{d:line.d,class:`arrow ${arrow.kind}${state}`,'stroke-width':strokeWidth(arrow.moves),'marker-end':`url(#arrow-${arrow.kind})`},layer);
     el('text',{x:a,y:b+4,class:'count'},labels).textContent=rounded(arrow.moves);
   });
@@ -234,10 +264,10 @@ function paint(){
       el('path',{d,class:`arrow draft ${press.kind}`,'marker-end':`url(#arrow-${press.kind})`},layer);
     }
   }
-  graph.nodes.forEach((node,number)=>{
-    const {flyer={},at:i}=results.ofNode[number]??{},{moves,got,loads,extra,parts,timing}=flyer;
+  graph.nodes.forEach(node=>{
+    const {flyer={},at:i,waiting}=results.byName.get(node.name)??{},{moves,got,loads,extra,parts,timing}=flyer;
     const marks=[selection.has(node.name)&&'selected',(hover?.node===node.name||target===node.name)&&'hover',
-      loads&&loads[i]>Math.max(...loads)-1e-6&&'heaviest'].filter(Boolean).join(' ');
+      loads&&loads[i]>Math.max(...loads)-1e-6&&'heaviest',waiting&&'waiting'].filter(Boolean).join(' ');
     const group=el('g',{class:`body ${marks}`},layer);
     el('circle',{cx:node.x,cy:node.y,r:R},group);
     el('text',{x:node.x,y:node.y+(loads?-1:5),class:'name'},group).textContent=node.name;

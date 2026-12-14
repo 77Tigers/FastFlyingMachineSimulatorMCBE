@@ -31,6 +31,15 @@ weights) is below under "Old model" and in `old_model.py`.
 Not modelled: one pull that moves two segments (counted as two pistons), pistons carried by a third segment, the floor plan of a
 whole graph.
 
+## Stable estimates (2026-12-14, user: the same graph must give the same result however it was drawn)
+The estimate used to take the first timing found within 120 ms, so drawing order and the PC could change it, and a half-drawn
+graph fell back to averages.  Now: segments are numbered by the shape of the graph (colour refinement), the search keeps going
+for the lowest PL (branch and bound on the fewest pistons each word allows; a fixed number of steps, "≤" when it stops early),
+and missing moves are made by segments not drawn yet.  On 51 bank graphs up to PL26: the same result under 3 random renumberings
+for all of them; at the bank cycle all but two are proven best, mostly in ms; half-drawn graphs mostly in ms; 1-2 rt longer
+cycles mostly stop early (0.1-1.5 s), with the full search there taking more than 10 s.  39 of the 51 have only one timing at
+their cycle.
+
 ## Search over graphs (`tools/graph_search.py`)
 Words and places first, arrows second: then every possible arrow is known and the rest is one integer program.  Flat segments only.
 - 2.5 bps: **PL6 with 5 segments** (one rear, two middle, two front), PL5 impossible.  All five pass the puzzle with `--bulk 2`:

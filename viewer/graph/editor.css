@@ -20,6 +20,7 @@
 #board .arrow.open{stroke-dasharray:7 6}
 #board .below{font-size:11px;fill:#8aa2a7;paint-order:stroke;stroke:#0e161a;stroke-width:4px}
 #board .below.warning{fill:#f2c063}
+#board .waiting .load,#board .waiting rect,#board .arrow.waiting{opacity:.45;transition:opacity .2s}
 #board .rest{fill:#2a3a40}#board .move{fill:#6fe6d4}
 #board .box{fill:#6fe6d414;stroke:#6fe6d4;stroke-width:1}
 .graph-editor .hint,.graph-editor .note{position:absolute;left:0;right:0;margin:0;text-align:center;pointer-events:none}

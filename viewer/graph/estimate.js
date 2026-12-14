@@ -106,45 +106,88 @@ function solve(count,links,base,held){
   return {extra,back:at.slice(0,count),front:at.slice(count),loads:base.map((value,i)=>value+bridge(held[i],extra[i]))};
 }
 
+/** An order of the segments that depends on the shape of the graph only, not on how it was
+ * numbered: the same graph gets the same estimate however it was drawn. Segments that
+ * still look the same when their neighbours, and theirs, are compared are told apart one by one. */
+function shapeOrder(count,arrows){
+  const near=Array.from({length:count},()=>[]);
+  for(const {src,dst,kind,moves} of arrows){near[src].push([`>${kind}${moves}:`,dst]);near[dst].push([`<${kind}${moves}:`,src]);}
+  const refine=color=>{
+    for(let kinds=new Set(color).size;;){
+      const looks=color.map((c,i)=>`${String(c).padStart(5,'0')} ${near[i].map(([arrow,j])=>arrow+color[j]).sort().join()}`);
+      const ranks=new Map([...new Set(looks)].sort().map((look,rank)=>[look,rank]));
+      color=looks.map(look=>ranks.get(look));
+      if(ranks.size===kinds||ranks.size===count)return {color,size:ranks.size,text:looks.sort().join(';')};
+      kinds=ranks.size;
+    }
+  };
+  let now=refine(Array(count).fill(0));
+  while(now.size<count){
+    const members=new Map();now.color.forEach((c,i)=>members.set(c,[...members.get(c)??[],i]));
+    const [color,same]=[...members].filter(([,list])=>list.length>1).sort((a,b)=>a[0]-b[0])[0];
+    now=same.map(i=>refine(now.color.map((c,j)=>2*c+(c===color&&j!==i?1:0)))).reduce((a,b)=>b.text<a.text?b:a);
+  }
+  return now.color; // the new number of every segment
+}
+
 /** `moves` of every segment in a cycle of `cycle` rt. Returns {pl, loads, extra: lengths past 1,
  * parts: [{glue, redstone, pistons, power}] per segment, where `power` is for pistons
  * that act elsewhere, open: arrows on loops that do not add up to whole blocks, timing}. `timing` is
- * the schedule found, or {reason, complete}: if complete, no timing works at all.
- * loads is null if the segments cannot reach each other. */
-export function estimate(count,arrows,moves,cycle,budget=300){
-  let timing=schedule(count,arrows,moves,cycle,{budget});
-  if(timing.reason==='timing'||timing.reason==='power'){
-    const other=schedule(count,arrows,moves,cycle,{budget,more:true});
-    timing=other.reason?{...other,complete:timing.complete&&other.complete}:other;
-  }
-  const {links,open}=timing.words?{links:reaches(timing,arrows),open:new Set()}:places(count,arrows,1+4*moves/cycle);
+ * the one with the lowest push limit, or {reason, complete}: if complete, no timing works at all;
+ * with a timing, if complete, no other is better. loads is null if the segments cannot reach
+ * each other. Segments with fewer than `moves` moves are unfinished: see schedule(). */
+export function estimate(count,arrows,moves,cycle,steps){
+  const place=shapeOrder(count,arrows),from=arrows.map((_,i)=>i);
+  const key=({src,dst,kind})=>(place[src]*count+place[dst])*2+(kind==='pull'?1:0);
+  from.sort((a,b)=>key(arrows[a])-key(arrows[b]));
+  const got=measure(count,from.map(i=>({...arrows[i],src:place[arrows[i].src],dst:place[arrows[i].dst]})),moves,cycle,steps);
+  const back=list=>list&&place.map(i=>list[i]),node=[];place.forEach((i,j)=>{node[i]=j;});
+  const {timing}=got;
+  return {...got,loads:back(got.loads),extra:back(got.extra),parts:back(got.parts),open:new Set([...got.open].map(i=>from[i])),
+    timing:timing.words?{...timing,words:back(timing.words),picks:timing.picks.map(({arrow,y,way,sources})=>
+      ({arrow:from[arrow],y:node[y],way,sources:sources.map(s=>({...s,z:node[s.z]}))}))}:timing};
+}
+function measure(count,arrows,moves,cycle,steps){
   const brought=Array(count).fill(0),pushed=Array(count).fill(0),pulled=Array(count).fill(0),held=Array(count).fill(Infinity);
   for(const {src,dst,kind,moves:n} of arrows){
     brought[src]+=n;(kind==='push'?pushed:pulled)[dst]+=n;held[src]=Math.min(held[src],n);
   }
-  const carried=timing.words?riders(timing,arrows).map(list=>Math.max(...list)):brought.map(n=>Math.max(n,moves-1));
   // In a short cycle a piston fires only once every few cycles, so it takes that many pistons.
-  const rounds=timing.rounds??1;
-  const parts=carried.map((pistons,i)=>({...blocksOf(pushed[i]*rounds,pulled[i]*rounds),pistons,power:0}));
-  const base=parts.map(part=>part.glue+part.redstone+part.pistons);
-  const got=solve(count,links,base,held.map(n=>n===Infinity?0:n*rounds));
-  if(!got)return {pl:null,loads:null,extra:null,parts,open,timing};
-  // The other pistons each need a power block on some segment that has the right timing: the lightest.
+  const rounds=cycle-2*moves>=1?Math.ceil(Math.max(1,4/(cycle-2*moves))):1;
+  const blocks=brought.map((_,i)=>blocksOf(pushed[i]*rounds,pulled[i]*rounds));
+  // The pistons that each need a power block somewhere else.
   const alone=i=>arrows[i].kind==='pull'||pushed[arrows[i].dst]*rounds===1;
-  // It sits beside the piston when that fires, so its segment must be within a block of there.
-  const beside=({arrow,way,sources})=>{
-    const {dst,kind}=arrows[arrow],made=mover(timing.words),e=way.e+timing.rounds*cycle,all=[...new Set(sources.map(s=>s.z))];
-    const piston=kind==='push'?made(dst,e)-1:made(dst,e+2)+2; // past the glue it acts on, that at tick 0
-    const gap=z=>{const at=piston-made(z,e);return Math.max(got.back[z]-got.front[dst]-at,at+got.back[dst]-got.front[z]);};
-    const near=all.filter(z=>gap(z)<=1);return near.length?near:all;
+  const result=timing=>{
+    const {links,open}=timing.words?{links:reaches(timing,arrows),open:new Set()}:places(count,arrows,1+4*moves/cycle);
+    const carried=timing.words?riders(timing,arrows).map(list=>Math.max(...list)):brought.map(n=>Math.max(n,moves-1));
+    const parts=carried.map((pistons,i)=>({...blocks[i],pistons,power:0}));
+    const base=parts.map(part=>part.glue+part.redstone+part.pistons);
+    const got=solve(count,links,base,held.map(n=>n===Infinity?0:n*rounds));
+    if(!got)return {pl:null,loads:null,extra:null,parts,open,timing};
+    // A power block sits beside the piston when that fires, so its segment must be within a block of there.
+    const beside=({arrow,way,sources})=>{
+      const {dst,kind}=arrows[arrow],made=mover(timing.words),e=way.e+timing.rounds*cycle,all=[...new Set(sources.map(s=>s.z))];
+      const piston=kind==='push'?made(dst,e)-1:made(dst,e+2)+2; // past the glue it acts on, that at tick 0
+      const gap=z=>{const at=piston-made(z,e);return Math.max(got.back[z]-got.front[dst]-at,at+got.back[dst]-got.front[z]);};
+      const near=all.filter(z=>gap(z)<=1);return near.length?near:all;
+    };
+    const needs=timing.words?timing.picks.filter(({arrow,sources})=>alone(arrow)&&sources.length).map(beside)
+      :arrows.flatMap(({moves:n},i)=>alone(i)?Array.from({length:Math.ceil(n)},()=>[...got.loads.keys()]):[]);
+    for(const list of needs.sort((a,b)=>a.length-b.length)){ // the lightest of them
+      const i=list.reduce((a,b)=>got.loads[b]<got.loads[a]?b:a);
+      got.loads[i]++;parts[i].power++;
+    }
+    return {pl:Math.max(...got.loads),...got,parts,open,timing};
   };
-  const needs=timing.words?timing.picks.filter(({arrow})=>alone(arrow)).map(beside)
-    :arrows.flatMap(({moves:n},i)=>alone(i)?Array.from({length:Math.ceil(n)},()=>[...got.loads.keys()]):[]);
-  for(const list of needs.sort((a,b)=>a.length-b.length)){
-    const i=list.reduce((a,b)=>got.loads[b]<got.loads[a]?b:a);
-    got.loads[i]++;parts[i].power++;
+  const finished=pushed.every((n,i)=>n+pulled[i]===moves);
+  const weigh={blocks:blocks.map(({glue,redstone})=>glue+redstone),limit:timing=>result(timing).pl??Infinity,
+    power:finished?arrows.reduce((sum,{moves:n},i)=>sum+(alone(i)?n:0),0):0};
+  let timing=schedule(count,arrows,moves,cycle,{steps,weigh});
+  if(timing.reason==='timing'||timing.reason==='power'){
+    const other=schedule(count,arrows,moves,cycle,{steps,weigh,more:true});
+    timing=other.reason&&!other.complete?timing.complete?other:timing:{...other,complete:timing.complete&&other.complete};
   }
-  return {pl:Math.max(...got.loads),...got,parts,open,timing};
+  return result(timing);
 }
 
 /** The separate flyers in a graph: parts with no arrow between them. Each is

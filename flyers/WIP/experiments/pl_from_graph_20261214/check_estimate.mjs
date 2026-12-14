@@ -5,7 +5,7 @@ const verbose=process.argv.includes('-v'),rows=[];
 for(const f of JSON.parse(readFileSync('target/pl_facts.json'))){
   const m=f.nodes[0].moves;if(f.nodes.some(q=>Math.abs(q.moves-m)>1e-6))continue;
   const E=f.edges.filter(e=>e.src!==e.dst).map(e=>({...e,moves:Math.abs(e.moves-Math.round(e.moves))<.02?Math.round(e.moves):e.moves}));
-  const t=performance.now(),r=estimate(f.nodes.length,E,m,f.cycle,1000);
+  const t=performance.now(),r=estimate(f.nodes.length,E,m,f.cycle);
   rows.push({f,m,r,ms:performance.now()-t,real:Math.max(...f.nodes.map(q=>q.load))});
 }
 // The best flyer of every graph is what an estimate can be judged by.

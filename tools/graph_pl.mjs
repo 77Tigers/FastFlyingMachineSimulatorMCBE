@@ -5,8 +5,8 @@ import {readFileSync} from 'node:fs';
 import {estimate,flyersOf,usualCycle} from '../viewer/graph/estimate.js';
 
 function show(title,names,arrows,moves,cycle,real){
-  const {pl,loads,parts,extra,timing,open}=estimate(names.length,arrows,moves,cycle,3000);
-  const state=!timing.reason?'':timing.complete?`   NO TIMING WORKS (${timing.reason})`:`   no timing found (${timing.reason})`;
+  const {pl,loads,parts,extra,timing,open}=estimate(names.length,arrows,moves,cycle);
+  const state=!timing.reason?timing.complete?'':'   (search stopped: maybe lower)':timing.complete?`   NO TIMING WORKS (${timing.reason})`:`   no timing found (${timing.reason})`;
   console.log(`${title}: PL ${pl===null?'-':Math.round(pl)}${real?` (real ${Math.max(...real)})`:''}, ${(10*moves/cycle).toFixed(2)} bps, cycle ${cycle} rt${state}`);
   for(const i of open)console.log(`  ${names[arrows[i].src]}${arrows[i].kind==='push'?'>':'<'}${names[arrows[i].dst]} is on a loop that does not close`);
   names.forEach((name,i)=>{

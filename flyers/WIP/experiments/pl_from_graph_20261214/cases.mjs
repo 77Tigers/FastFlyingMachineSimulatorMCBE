@@ -4,7 +4,7 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import {schedule} from '../../../../viewer/graph/timing.js';
 const [out,cycle,...text]=process.argv.slice(2),found=new Map();
-const plan=(n,E,m,C)=>{let r=schedule(n,E,m,C,{budget:2000});if(r.reason)r=schedule(n,E,m,C,{budget:2000,more:true});return r;};
+const plan=(n,E,m,C)=>{let r=schedule(n,E,m,C);if(r.reason)r=schedule(n,E,m,C,{more:true});return r;};
 const side=(i,E,key)=>E.filter(e=>e[key]===i).map(e=>(e.kind==='push'?'+':'-')+e.moves).sort().join(' ');
 function add(name,n,E,m,C,info){
   const r=plan(n,E,m,C);if(r.reason||r.rounds>1)return console.log(name,r.reason??'hops over rounds');
