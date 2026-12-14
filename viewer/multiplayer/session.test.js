@@ -87,9 +87,10 @@ test('guest edits apply only while the host is editing',async()=>{
   await until(()=>host.log.chat.some(line=>line.text==='barrier 1'),'first barrier');
   host.port.mode='edit';
   guest.session.requestEdit({op:'place',positions:[[0,0,0],[1,0,0]],cell:1});
+  guest.session.requestEdit({op:'undo'});
   guest.session.sendChat('barrier 2');
   await until(()=>host.log.chat.some(line=>line.text==='barrier 2'),'second barrier');
-  assert.deepEqual(host.port.edits,[{op:'place',positions:[[0,0,0],[1,0,0]],cell:1}]);
+  assert.deepEqual(host.port.edits,[{op:'place',positions:[[0,0,0],[1,0,0]],cell:1},{op:'undo'}]);
   await Promise.all([host.session.stop(),guest.session.stop()]);
 });
 

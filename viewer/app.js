@@ -294,6 +294,7 @@ const movingFlashMaterials=new Set();
 let selected = null, playing = false, playingBeforeEdit = false, direction = 1, sourceBytes = null, sourceTitle = '';
 let loadedBaseline=null;
 let sourceOrigin=[0,0,0],editorMode='view',editFlyer=null,selectedSlot=1;
+let undoStack=[]; // the design before each edit since the flyer was loaded
 let recentDbPromise=null,recentWrite=Promise.resolve(),restoringRecent=false;
 // Multiplayer: 'solo', 'host' or 'guest'. Joining as a guest turns autosave off
 // for the rest of the page's life so it never overwrites the guest's own flyer.
@@ -1170,7 +1171,7 @@ function rotateSpeed(){return sliderStop('rotate-speed',rotateSpeedStops,3);}
 function multiplier(value){return `${Number(value.toFixed(2))}×`;}
 function showError(error){$('status').textContent=error.message;$('status').classList.add('error');console.error(error);}
 function displayName(name){return name.trim().replace(/\.flyer$/i,'').trim()||'Untitled';}
-function captureBaseline(){loadedBaseline={bytes:sourceBytes.slice(),origin:[...sourceOrigin]};}
+function captureBaseline(){undoStack=[];loadedBaseline={bytes:sourceBytes.slice(),origin:[...sourceOrigin]};}
 function installFlyer(bytes,title,origin=[0,0,0],preserveCamera=false) {
   const result=runEngine(bytes);
   clearPistonStats();
@@ -1290,9 +1291,15 @@ function setEditorMode(mode,{remote=false}={}){
   emitApp('mode');
 }
 function saveEditedFlyer(){
-  const {bytes,shift}=serializeFlyer(editFlyer);
+  const {bytes,shift}=serializeFlyer(editFlyer),before={bytes:sourceBytes,origin:sourceOrigin};
   installFlyer(bytes,sourceTitle,shift.map(value=>-value),true);
+  undoStack.push(before);
   setFlyerLink(null);
+  rememberFlyer();
+}
+function undoEdit(){
+  const before=undoStack.pop();if(!before)return;
+  installFlyer(before.bytes,sourceTitle,before.origin,true);
   rememberFlyer();
 }
 function removeCell(pos){
@@ -1317,6 +1324,7 @@ function commitPushLimit(){
   if(!Number.isSafeInteger(value)||value<0){
     $('push-limit').value=String(old);showError(Error('Push limit must be a nonnegative whole number.'));return;
   }
+  if(value===old)return;
   try{
     editFlyer.pushLimit=value;saveEditedFlyer();
   }catch(error){editFlyer.pushLimit=old;$('push-limit').value=String(old);showError(error);}
@@ -1368,10 +1376,22 @@ function setPanelWidth(pixels){
 applyPanelWidth();
 // Graph tab: a worker simulates the time-zero design whenever the tab shows a new one.
 // It loads with the page, so the tab keeps working if the server goes away later.
-let graphWorker=null,graphJob=0,graphBytes=null,graph=null,showInGraph=null;
+let graphWorker=null,graphJob=0,graphBytes=null,graph=null,showInGraph=null,graphView={},pointedAt=null;
+// Facts as [label, value, class]; the top row is about the flyer, the bottom row
+// about the body or arrow that is pointed at or selected.
+function showFacts(list,facts){
+  $(list).replaceChildren(...facts.map(([label,value,className=''])=>{
+    const box=document.createElement('div'),name=document.createElement('dt'),fact=document.createElement('dd');
+    name.textContent=label;fact.textContent=value;fact.className=className;box.append(name,fact);return box;
+  }));
+}
+function clearGraph(message){
+  graph=null;showInGraph=null;pointedAt=null;$('graph').replaceChildren();$('graph-note').textContent=message;
+  showFacts('graph-stats',[]);showFacts('graph-selected',[]);
+}
 function graphFailed(message){
   graphBytes=null; // so that opening the tab again retries
-  $('graph-note').textContent=`Could not make the graph: ${message}`;
+  clearGraph(`Could not make the graph: ${message}`);
 }
 function startGraphWorker(){
   const worker=graphWorker=new Worker(new URL('./graph/worker.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
@@ -1383,8 +1403,7 @@ function startGraphWorker(){
 }
 function refreshGraph(){
   if($('panel-graph').hidden||!sourceBytes||(graphBytes?.length===sourceBytes.length&&graphBytes.every((byte,i)=>byte===sourceBytes[i])))return;
-  graphBytes=sourceBytes;graph=null;showInGraph=null;
-  $('graph').replaceChildren();$('graph-info').textContent='';$('graph-note').textContent='Simulating…';
+  graphBytes=sourceBytes;graphView={};clearGraph('Simulating…');
   if(!graphWorker)startGraphWorker();
   graphWorker.postMessage({job:++graphJob,module:wasmModule,bytes:sourceBytes});
 }
@@ -1395,35 +1414,40 @@ function showGraphResult(data){
     return;
   }
   const changed=!graph||data.done;graph=data.graph;
-  if(changed)paintGraph();
-  const {cycle,cycles}=graph;
-  $('graph-note').textContent=!graph.edges.length?'No body carries pistons to another one.':
-    !cycle?'No repeating cycle, so the numbers are per second.':
-    `One cycle = ${cycle/2} rt${graph.edges.some(edge=>edge.moves%1)?` · decimals are averages${data.done?` over ${cycles} cycles`:', still measuring…'}`:''}`;
+  if(!changed)return;
+  const {nodes,cycle,pistons}=graph,perCycle=new Set(nodes.map(node=>node.moves));
+  $('graph-note').textContent=nodes.length?'':'No slime or honey.';
+  showFacts('graph-stats',[
+    ...(cycle&&perCycle.size===1?[['Speed',`${Number((10*nodes[0].moves/cycle).toFixed(2))} bps`]]:[]),
+    ['Cycle',cycle?`${cycle} rt`:'none'],['Max load',Math.max(0,...nodes.map(node=>node.load))],
+    ['Segments',nodes.length],['Pistons',pistons],...(data.done?[]:[['Averages','measuring…']]),
+  ]);
+  paintGraph();
 }
 function paintGraph(){
-  $('graph').replaceChildren();showInGraph=null;
-  if(!graph.edges.length)return;
+  $('graph').replaceChildren();showInGraph=null;pointedAt=null;
+  if(!graph.nodes.length)return;
   if(highlight?.arrow)highlight.arrow=graph.edges.find(({src,dst,kind})=>
     src===highlight.arrow.src&&dst===highlight.arrow.dst&&kind===highlight.arrow.kind)||highlight.arrow;
-  showInGraph=drawGraph($('graph'),graph,choice=>{
+  showInGraph=drawGraph($('graph'),graph,graphView,choice=>{
     if(editorMode==='edit')return;
     selected=null;selectedId=null;highlight=choice;showSelection();render();
-  });
+  },item=>{pointedAt=item;showSelected();});
   showSelection();
 }
-// Mark the highlighted body or arrow in the graph and describe it.
-function showSelection(){
-  showInGraph?.(highlight);
-  const per=graph?.cycle?'per cycle':'per second';let text='';
-  if(graph&&highlight?.arrow){
-    const {src,dst,kind,moves,pistons}=highlight.arrow,[a,b]=[src,dst].map(i=>graph.nodes[i].name);
-    text=`${a} brings ${pistons.length} piston${pistons.length===1?'':'s'} that ${kind} ${b} ${rounded(moves)}× ${per} (marked in the flyer)`;
-  }else if(graph&&highlight){
-    const node=graph.nodes[highlight.body];
-    text=`${node.name}: ${node.cells} ${node.material} blocks · moves ${rounded(node.moves)}× ${per} · heaviest move ${node.load} blocks`;
+// Mark the highlighted body or arrow in the graph and show its facts.
+function showSelection(){showInGraph?.(highlight);showSelected();}
+function showSelected(){
+  const item=graph&&(pointedAt||highlight),per=graph?.cycle?'':' / s';
+  if(!item)return showFacts('graph-selected',[]);
+  if(item.arrow){
+    const {src,dst,kind,moves,pistons}=item.arrow;
+    return showFacts('graph-selected',[['Arrow',`${graph.nodes[src].name} → ${graph.nodes[dst].name}`,kind],
+      [(kind==='push'?'Pushes':'Pulls')+per,rounded(moves)],['Pistons',pistons.length]]);
   }
-  $('graph-info').textContent=text;
+  const node=graph.nodes[item.body];
+  showFacts('graph-selected',[['Segment',node.name],['Max load',node.load],['Moves'+per,rounded(node.moves)],
+    [node.material==='slime'?'Slime':'Honey',node.cells]]);
 }
 $('export').onclick=()=>{
   if(!sourceBytes)return;
@@ -1932,6 +1956,7 @@ const localEdits={
     const notice=cycleState(pos);
     if(notice){$('status').textContent=notice;$('status').classList.remove('error');}
   },
+  undo:undoEdit,
 };
 let edits=localEdits;
 // Only what the hotbar can produce: kinds 1–9, a facing for directional blocks,
@@ -1947,6 +1972,7 @@ function applyRemoteEdit(op){
   if(op.op==='place'&&validPlacementCell(op.cell))placeCells(op.positions,op.cell);
   else if(op.op==='remove')removeCell(op.pos);
   else if(op.op==='cycle')cycleState(op.pos);
+  else if(op.op==='undo')undoEdit();
 }
 let displayFocused=false;
 const heldKeys=new Set();
@@ -2129,7 +2155,8 @@ window.addEventListener('keydown',event=>{
     }else setEditorMode('edit');
   }return;}
   if(editorMode==='edit'&&/^[0-9]$/.test(event.key)){event.preventDefault();selectSlot(Number(event.key));return;}
-  if(editorMode==='edit'&&event.key.toLowerCase()==='z'){event.preventDefault();pickBlockAtAim();return;}
+  if(editorMode==='edit'&&event.key.toLowerCase()==='z'){event.preventDefault();edits.undo();return;}
+  if(editorMode==='edit'&&event.key.toLowerCase()==='c'&&!event.ctrlKey&&!event.metaKey){event.preventDefault();pickBlockAtAim();return;}
   if(editorMode==='edit'&&event.key.toLowerCase()==='t'){event.preventDefault();if(!event.repeat)cycleStateAtAim();return;}
   if(event.key==='ArrowRight'||event.key==='ArrowLeft'){
     event.preventDefault();if(editorMode==='edit')return;

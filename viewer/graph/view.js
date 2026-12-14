@@ -47,23 +47,54 @@ function layout(nodes,edges){
   return points.map(([x,y])=>[x/unit,y/unit]);
 }
 
-/** Draw into `parent`. `pick({body}|{arrow}|null)` is called on clicks; returns
- * `show(selection)`, which marks a body or arrow (by index) as selected. */
-export function drawGraph(parent,graph,pick){
+/** Let the wheel zoom and a drag pan `layer`, a group of `width` x `height` inside
+ * `svg`. `view` {scale,x,y,moved} outlives a redraw; until the user moves it, the
+ * drawing is kept fitted to the panel. Double-click fits it again. */
+function zoomable(svg,layer,width,height,view){
+  const apply=()=>layer.setAttribute('transform',`translate(${view.x} ${view.y}) scale(${view.scale})`);
+  const fitted=()=>Math.min(1.5,svg.clientWidth/width,svg.clientHeight/height);
+  const fit=()=>{
+    const scale=fitted();if(!scale)return; // the tab is hidden
+    Object.assign(view,{scale,x:(svg.clientWidth-width*scale)/2,y:(svg.clientHeight-height*scale)/2,moved:false});apply();
+  };
+  if(view.moved)apply();
+  new ResizeObserver(()=>{if(!view.moved)fit();}).observe(svg);
+  svg.addEventListener('wheel',event=>{
+    event.preventDefault();
+    const box=svg.getBoundingClientRect(),x=event.clientX-box.left,y=event.clientY-box.top;
+    const pixels=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?box.height:1);
+    const scale=Math.max(fitted()/2,Math.min(5,view.scale*Math.exp(-pixels*(event.ctrlKey?.01:.0015)))),ratio=scale/view.scale;
+    Object.assign(view,{scale,x:x-(x-view.x)*ratio,y:y-(y-view.y)*ratio,moved:true});apply();
+  },{passive:false});
+  let grab=null;
+  svg.addEventListener('pointerdown',event=>{if(event.button===0)grab={x:event.clientX,y:event.clientY,from:{...view},dragged:false};});
+  svg.addEventListener('pointermove',event=>{
+    if(!grab||!(event.buttons&1))return;
+    const dx=event.clientX-grab.x,dy=event.clientY-grab.y;
+    if(!grab.dragged&&Math.hypot(dx,dy)<4)return;
+    if(!grab.dragged){grab.dragged=true;svg.setPointerCapture(event.pointerId);svg.classList.add('panning');}
+    Object.assign(view,{x:grab.from.x+dx,y:grab.from.y+dy,moved:true});apply();
+  });
+  svg.addEventListener('lostpointercapture',()=>svg.classList.remove('panning'));
+  // The click that ends a drag must not change the selection.
+  svg.addEventListener('click',event=>{if(grab?.dragged)event.stopPropagation();grab=null;},true);
+  svg.addEventListener('dblclick',fit);
+}
+
+/** Draw into `parent`. `pick({body}|{arrow}|null)` is called on clicks, and `point`
+ * likewise while the mouse is over something (null: nothing). `view` keeps the zoom
+ * between redraws. Returns `show(selection)`, which marks a body or arrow as selected. */
+export function drawGraph(parent,graph,view,pick,point){
   const {nodes}=graph,edges=graph.edges.filter(edge=>edge.moves>=.05);
   const R=19,margin=R+16,points=layout(nodes,edges);
   const low=[0,1].map(axis=>Math.min(...points.map(point=>point[axis]))),high=[0,1].map(axis=>Math.max(...points.map(point=>point[axis])));
-  // Small graphs fill the panel; large ones grow and get scaled down by the SVG.
   const span=Math.max(high[0]-low[0],high[1]-low[1],1e-6),scale=Math.max(92,Math.min(240,(480-2*margin)/span));
   const at=points.map(point=>point.map((value,axis)=>(value-low[axis])*scale+margin));
-  const width=Math.max(300,(high[0]-low[0])*scale+2*margin),height=(high[1]-low[1])*scale+2*margin;
-  const offset=(width-((high[0]-low[0])*scale+2*margin))/2;for(const point of at)point[0]+=offset;
-  const svg=el('svg',{viewBox:`0 0 ${width} ${height}`,role:'img','aria-label':'Carry graph'},parent);
-  svg.style.maxWidth=`${width*1.5}px`;
+  const svg=el('svg',{role:'img','aria-label':'Carry graph'},parent),layer=el('g',{},svg);
   const defs=el('defs',{},svg);
   for(const kind of ['push','pull'])el('path',{d:'M0,1 L9,5 L0,9 z',class:`head ${kind}`},
     el('marker',{id:`arrow-${kind}`,viewBox:'0 0 10 10',refX:8.5,refY:5,markerWidth:11,markerHeight:11,orient:'auto',markerUnits:'userSpaceOnUse'},defs));
-  const lines=el('g',{},svg),circles=el('g',{},svg),labels=el('g',{},svg);
+  const lines=el('g',{},layer),circles=el('g',{},layer),labels=el('g',{},layer);
   const parts=[],used=new Map(),heaviest=Math.max(...nodes.map(node=>node.load));
   let selection=null;
   const mark=current=>{
@@ -77,8 +108,8 @@ export function drawGraph(parent,graph,pick){
   };
   const add=(element,item)=>parts.push({element,...item});
   const interactive=(element,item)=>{
-    element.addEventListener('pointerenter',()=>mark(item));
-    element.addEventListener('pointerleave',()=>mark(selection));
+    element.addEventListener('pointerenter',()=>{mark(item);point(item);});
+    element.addEventListener('pointerleave',()=>{mark(selection);point(null);});
     element.addEventListener('click',event=>{event.stopPropagation();pick(item);});
   };
   for(const arrow of edges){
@@ -89,7 +120,6 @@ export function drawGraph(parent,graph,pick){
     const start=toward(a,c,R+1),end=toward(b,c,R+3),d=`M${start} Q${c} ${end}`;
     const line=el('path',{d,class:`arrow ${arrow.kind}`,'stroke-width':.8+1.2*Math.sqrt(arrow.moves),'marker-end':`url(#arrow-${arrow.kind})`},lines);
     const hit=el('path',{d,class:'hit'},lines);
-    el('title',{},hit).textContent=`${nodes[arrow.src].name} → ${nodes[arrow.dst].name}: ${arrow.kind==='push'?'pushes':'pulls'} ${rounded(arrow.moves)}`;
     const label=el('text',{x:.25*start[0]+.5*c[0]+.25*end[0],y:.25*start[1]+.5*c[1]+.25*end[1]+4,class:'count'},labels);
     label.textContent=rounded(arrow.moves);
     add(line,{arrow});add(label,{arrow});interactive(hit,{arrow});
@@ -99,9 +129,9 @@ export function drawGraph(parent,graph,pick){
     el('circle',{cx:x,cy:y,r:R},group);
     el('text',{x,y:y-1,class:'name'},group).textContent=node.name;
     el('text',{x,y:y+12,class:'load'},group).textContent=node.load;
-    el('title',{},group).textContent=`${node.name}: ${node.cells} ${node.material}, heaviest move ${node.load} blocks`;
     add(group,{body});interactive(group,{body});
   });
   svg.addEventListener('click',()=>pick(null));
+  zoomable(svg,layer,(high[0]-low[0])*scale+2*margin,(high[1]-low[1])*scale+2*margin,view);
   return current=>{selection=current;mark(current);};
 }
