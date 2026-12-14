@@ -129,7 +129,7 @@ when the random update order makes a number fractional. The code lives in
 `/graph/index.html`, source `viewer/graph/editor.js`). Draw a carry graph and see the push limit it would
 need, updated on every change. Click adds a segment, Shift+click a segment with an arrow from the selected
 ones, dragging from a segment an arrow (left push, right pull; again for one more per cycle). Click an
-arrow for one more, right-click for one less; right-click deletes a segment. Drag pans, Shift+drag selects. Ctrl+C and Ctrl+V copy the selected part as JSON (`text.js` has the format). The bar under a
+arrow for one more, right-click for one less; right-click deletes a segment. Drag pans, Shift+drag selects. Ctrl+C and Ctrl+V copy the selected part as JSON (`text.js` has the format). Parts with no arrow between them count as separate flyers, shown from left to right. The bar under a
 segment shows when it moves during a cycle; point at a segment to see what it weighs. `timing.js` finds that timing,
 `estimate.js` the loads.
 

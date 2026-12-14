@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {identify,movesOf,applyMoves} from './blocks.js';
 import {recorder} from './cycle.js';
 import {mainRing,bodiesOf} from './view.js';
-import {estimate,usualCycle} from './estimate.js';
+import {estimate,flyersOf,usualCycle} from './estimate.js';
 import {schedule,riders} from './timing.js';
 import {read,write} from './text.js';
 import {serializeFlyer} from '../flyer-io.js';
@@ -94,6 +94,14 @@ test('a ring of pushes works only with the right number of segments',()=>{
 test('a pair that pushes and pulls each other: possible at 1 move per cycle, not at 3',()=>{
   const pair=moves=>[{src:0,dst:1,kind:'push',moves},{src:1,dst:0,kind:'pull',moves}];
   assert.deepEqual([pl(2,pair(1),1),pl(2,pair(3),3)],[3,'timing']); // 3: bank/pl3
+});
+test('separate flyers and loose segments on one board do not share anything',()=>{
+  // 0 <-> 3 beside a ring 1 -> 2 -> 5 -> 6 -> 1, and a loose segment 4.
+  const push=(src,dst,moves)=>({src,dst,kind:'push',moves});
+  const flyers=flyersOf(7,[push(1,2,2),push(0,3,1),push(2,5,2),{...push(3,0,1),kind:'pull'},push(5,6,2),push(6,1,2)]);
+  assert.deepEqual(flyers.map(({nodes,from,got,moves})=>[nodes,from,got,moves]),
+    [[[0,3],[1,3],[1,1],1],[[1,2,5,6],[0,2,4,5],[2,2,2,2],2],[[4],[],[0],0]]);
+  assert.deepEqual(flyers[1].arrows,ring(4,'push',2));
 });
 test('every move of a schedule has its piston, and a piston rides for all its moves',()=>{
   const arrows=ring(5,'push',3),{words,picks,rounds}=schedule(5,arrows,3,10);

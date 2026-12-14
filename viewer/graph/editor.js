@@ -1,6 +1,6 @@
 // The graph editor page: draw a carry graph and see the push limit it would need.
 import {el,R,curve,strokeWidth,arrowHeads,layout,rounded,distance} from './view.js?v=__GRAPH_HASH__';
-import {estimate,usualCycle} from './estimate.js?v=__GRAPH_HASH__';
+import {estimate,flyersOf,usualCycle} from './estimate.js?v=__GRAPH_HASH__';
 import {read,write} from './text.js?v=__GRAPH_HASH__';
 import {bodyName} from './blocks.js?v=__GRAPH_HASH__';
 
@@ -110,29 +110,43 @@ document.addEventListener('paste',event=>{
 });
 
 // ---- Estimate
+const known=new Map(); // estimates of flyers on the board, so that one only changes when it is edited
+/** {flyers: left to right, ofNode, ofArrow: the flyer and the place in it of everything in the graph}. */
 function measure(){
-  const index=new Map(graph.nodes.map((node,i)=>[node.name,i])),got=graph.nodes.map(()=>0);
-  for(const {dst,moves} of graph.arrows)got[index.get(dst)]+=moves;
-  const moves=Math.max(0,...got),cycle=graph.cycle??usualCycle(moves);
-  if(!moves)return {moves:0,got,cycle:graph.cycle,open:new Set()};
+  const index=new Map(graph.nodes.map((node,i)=>[node.name,i])),ofNode=[],ofArrow=[],used=new Set();
   const arrows=graph.arrows.map(arrow=>({...arrow,src:index.get(arrow.src),dst:index.get(arrow.dst)}));
-  return {moves,got,cycle,...estimate(graph.nodes.length,arrows,moves,cycle,120)};
+  const flyers=flyersOf(graph.nodes.length,arrows).filter(flyer=>flyer.moves).map(flyer=>{
+    const cycle=graph.cycle??usualCycle(flyer.moves),key=JSON.stringify([flyer.nodes.length,flyer.arrows,cycle]);
+    if(!known.has(key))known.set(key,estimate(flyer.nodes.length,flyer.arrows,flyer.moves,cycle,120));
+    used.add(key);
+    const result={...flyer,cycle,...known.get(key)};
+    result.x=Math.min(...flyer.nodes.map(i=>graph.nodes[i].x));
+    flyer.nodes.forEach((i,at)=>{ofNode[i]={flyer:result,at};});flyer.from.forEach((i,at)=>{ofArrow[i]={flyer:result,at};});
+    return result;
+  }).sort((a,b)=>a.x-b.x);
+  for(const key of known.keys())if(!used.has(key))known.delete(key);
+  return {flyers,ofNode,ofArrow};
 }
 function showFacts(){
-  const {moves,cycle,got,loads,timing,open}=results,possible=moves&&cycle>2*moves&&loads;
-  // Resting one slot at a time takes pistons that hop between segments, which cost more.
-  const tight=possible&&cycle<2*moves+4,warnings=[];
-  const untimed=possible&&(timing.reason==='timing'||timing.reason==='power'),never=untimed&&timing.complete;
-  $('pl').textContent=!possible||never?'—':`${Math.round(results.pl)}${tight?'+':''}`;
-  $('speed').textContent=moves?`${Number((10*moves/cycle).toFixed(2))} bps`:'—';
-  $('moves').textContent=moves?rounded(moves):'—';
-  $('cycle').placeholder=moves?String(usualCycle(moves)):'auto';
-  if(moves&&!possible)warnings.push('cycle too short');else if(never)warnings.push('no timing works');
-  else if(untimed)warnings.push('no timing found yet');else if(tight)warnings.push('short rests');
-  const wrong=got.filter(value=>moves-value>.05).length;
-  if(moves&&wrong)warnings.push(`${wrong} segment${wrong>1?'s':''} short of moves`);
-  if(open.size)warnings.push('dashed loops do not close');
-  $('warning-box').hidden=!warnings.length;$('warning').textContent=warnings.join(' · ');
+  const {flyers}=results,warnings=new Set(),list=values=>values.join(' · ')||'—';
+  let wrong=0;
+  const limits=flyers.map(({moves,cycle,got,loads,timing,open,pl})=>{
+    const possible=cycle>2*moves&&loads;
+    // Resting one slot at a time takes pistons that hop between segments, which cost more.
+    const tight=possible&&cycle<2*moves+4;
+    const untimed=possible&&(timing.reason==='timing'||timing.reason==='power'),never=untimed&&timing.complete;
+    if(!possible)warnings.add('cycle too short');else if(never)warnings.add('no timing works');
+    else if(untimed)warnings.add('no timing found yet');else if(tight)warnings.add('short rests');
+    wrong+=got.filter(value=>moves-value>.05).length;
+    if(open.size)warnings.add('dashed loops do not close');
+    return !possible||never?'—':`${Math.round(pl)}${tight?'+':''}`;
+  });
+  if(wrong)warnings.add(`${wrong} segment${wrong>1?'s':''} short of moves`);
+  $('pl').textContent=list(limits);
+  $('speed').textContent=flyers.length?`${list(flyers.map(({moves,cycle})=>Number((10*moves/cycle).toFixed(2))))} bps`:'—';
+  $('moves').textContent=list(flyers.map(({moves})=>rounded(moves)));
+  $('cycle').placeholder=flyers.map(({moves})=>usualCycle(moves)).join(' · ')||'auto';
+  $('warning-box').hidden=!warnings.size;$('warning').textContent=[...warnings].join(' · ');
   $('undo').disabled=!done.length;$('empty').hidden=!!graph.nodes.length;
 }
 let noteTimer=0;
@@ -208,7 +222,8 @@ function paint(){
   const layer=el('g',{transform:`translate(${x} ${y}) scale(${scale})`},board),labels=el('g');
   const target=press?.mode==='arrow'?press.over:null;
   lines().forEach(({arrow,line},i)=>{
-    const state=`${results.open.has(i)?' open':''}${hover?.arrow===arrow?' hover':''}`,[a,b]=line.at(.5);
+    const {flyer,at}=results.ofArrow[i];
+    const state=`${flyer.open.has(at)?' open':''}${hover?.arrow===arrow?' hover':''}`,[a,b]=line.at(.5);
     el('path',{d:line.d,class:`arrow ${arrow.kind}${state}`,'stroke-width':strokeWidth(arrow.moves),'marker-end':`url(#arrow-${arrow.kind})`},layer);
     el('text',{x:a,y:b+4,class:'count'},labels).textContent=rounded(arrow.moves);
   });
@@ -219,10 +234,10 @@ function paint(){
       el('path',{d,class:`arrow draft ${press.kind}`,'marker-end':`url(#arrow-${press.kind})`},layer);
     }
   }
-  const {moves,got,loads,extra,parts,timing}=results,heaviest=loads?Math.max(...loads):0;
-  graph.nodes.forEach((node,i)=>{
+  graph.nodes.forEach((node,number)=>{
+    const {flyer={},at:i}=results.ofNode[number]??{},{moves,got,loads,extra,parts,timing}=flyer;
     const marks=[selection.has(node.name)&&'selected',(hover?.node===node.name||target===node.name)&&'hover',
-      loads&&loads[i]>heaviest-1e-6&&'heaviest'].filter(Boolean).join(' ');
+      loads&&loads[i]>Math.max(...loads)-1e-6&&'heaviest'].filter(Boolean).join(' ');
     const group=el('g',{class:`body ${marks}`},layer);
     el('circle',{cx:node.x,cy:node.y,r:R},group);
     el('text',{x:node.x,y:node.y+(loads?-1:5),class:'name'},group).textContent=node.name;
@@ -354,7 +369,7 @@ $('cycle').oninput=()=>{
   cycleChanged=true;graph.cycle=cycle;changed();
 };
 $('cycle').onkeydown=event=>{ // step from the usual cycle, not from 0
-  if(!$('cycle').value&&/^Arrow(Up|Down)$/.test(event.key))$('cycle').value=results.cycle??'';
+  if(!$('cycle').value&&/^Arrow(Up|Down)$/.test(event.key))$('cycle').value=results.flyers[0]?.cycle??'';
 };
 new ResizeObserver(draw).observe(board);
 
