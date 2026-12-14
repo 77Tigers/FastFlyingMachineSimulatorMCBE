@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {parseFlyer,serializeFlyer} from './flyer-io.js?v=__IO_HASH__';
 import {setupMultiplayer} from './multiplayer/ui.js?v=__MP_HASH__';
 import {identify,movesOf,applyMoves} from './graph/blocks.js?v=__GRAPH_HASH__';
-import {drawGraph,rounded} from './graph/view.js?v=__GRAPH_HASH__';
+import {drawGraph,rounded,bodiesOf} from './graph/view.js?v=__GRAPH_HASH__';
 
 let wasm,wasmModule;
 const utf8 = new TextDecoder();
@@ -288,7 +288,8 @@ function faceMaterials(block,powered=false) {
 
 let trace = null, stepIndex = 0, tickIndex = 0, playbackMode = 'ticks';
 let movingDisplayMode='smooth',motionFrameKey='',motionStartedAt=0,motionDuration=500,motionTargetProgress=1,motionDirection=1,manualStepRendering=false;
-const movingVisuals=[];
+const movingVisuals=[],movingMarks=[];
+let viewMotion=new Map(); // position -> how far that block still has to move in this frame
 const pistonHeadVisuals=[];
 const movingFlashMaterials=new Set();
 let selected = null, playing = false, playingBeforeEdit = false, direction = 1, sourceBytes = null, sourceTitle = '';
@@ -351,7 +352,10 @@ let history = [], frontier = 0, detailTrace = null, detailBase = 0, playbackAccu
 // Block tracking. `identity` numbers the blocks at tick 0 and `tracked.at` maps
 // positions to those numbers at `tracked.tick`; it steps along with the history.
 // A selected block or body is remembered by number, so it never gets lost.
-let identity=null,tracked=null,selectedId=null,highlight=null;
+let identity=null,tracked=null,selectedId=null,highlight=null,pointedAt=null;
+// What is marked in the graph and in the flyer alike: what the mouse points at in
+// the graph, else what was clicked.
+const lit=()=>pointedAt||highlight;
 function tickMoves(tick){
   const item=entry(tick);
   return item.moves||=movesOf(parseFlyer(item.bytes),item.origin);
@@ -370,16 +374,9 @@ function blocksAtView(){
       applyMoves(at,[{from:step.movement.sources.map(key),to:step.movement.destinations.map(key)}]);
   return at;
 }
-// Positions of the highlighted body (purple) and pistons (outlined). Also moves
-// the selected block along with the flyer.
-function highlightAtView(){
-  const body=new Set(),pistons=[];
-  if(editorMode==='view'&&(selectedId!==null||highlight))for(const [pos,id] of blocksAtView()){
-    if(id===selectedId)selected=pos.split(',').map(Number);
-    if(highlight?.body!==undefined&&identity.bodyOf[id]===highlight.body)body.add(pos);
-    if(highlight?.arrow?.pistons.includes(id))pistons.push(pos.split(',').map(Number));
-  }
-  return {body,pistons};
+// The selected block moves along with the flyer.
+function followSelected(){
+  if(selectedId!==null)for(const [pos,id] of blocksAtView())if(id===selectedId)selected=pos.split(',').map(Number);
 }
 function selectViewBlock(pos){
   selected=pos;selectedId=pos?blocksAtView().get(key(pos))??null:null;
@@ -635,6 +632,9 @@ renderer.domElement.tabIndex=0;
 const ambient = new THREE.AmbientLight(0xffffff,2.2); scene.add(ambient);
 const light = new THREE.DirectionalLight(0xffffff,2.2); light.position.set(-5,12,8); scene.add(light);
 const content = new THREE.Group(); scene.add(content);
+// Purple segments and outlined pistons, drawn over the blocks so that they can change
+// without rebuilding the scene.
+const marks=new THREE.Group();scene.add(marks);
 let ground = null;
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -642,8 +642,10 @@ let pickables = [];
 const frontFacingOutlines=[];
 const geometryCache=new Map(),materialCache=new Map();
 const sharedGeometries=new Set(),sharedMaterials=new Set();
-const segmentPurple=new THREE.MeshStandardMaterial({color:0xa77af2,emissive:0x381766,emissiveIntensity:.22,roughness:.72});
-sharedMaterials.add(segmentPurple);
+const segmentPurple=new THREE.MeshStandardMaterial({color:0xa77af2,emissive:0x381766,emissiveIntensity:.22,roughness:.72,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4});
+// The parts of a purple segment that other blocks hide show through them.
+const hiddenPurple=new THREE.MeshBasicMaterial({color:0xa77af2,transparent:true,opacity:.6,depthFunc:THREE.GreaterDepth,depthWrite:false});
+sharedMaterials.add(segmentPurple);sharedMaterials.add(hiddenPurple);
 function geometry(id,create){
   if(!geometryCache.has(id)){const value=create();geometryCache.set(id,value);sharedGeometries.add(value);}
   return geometryCache.get(id);
@@ -690,11 +692,14 @@ function glassGeometry(mask){
   });
 }
 
-function clearContent() {
-  while (content.children.length) {
-    const object=content.children[0]; content.remove(object);
+function empty(group) {
+  while (group.children.length) {
+    const object=group.children[0]; group.remove(object);object.dispose?.();
     object.traverse(o=>{if(o.geometry&&!sharedGeometries.has(o.geometry))o.geometry.dispose(); if(o.material){const materials=Array.isArray(o.material)?o.material:[o.material];materials.forEach(m=>{if(!sharedMaterials.has(m))m.dispose();});}});
   }
+}
+function clearContent() {
+  empty(content);
   pickables=[];
   frontFacingOutlines.length=0;
 }
@@ -794,11 +799,11 @@ function makeRod(pos,block) {
   const tip=pickable(new THREE.Mesh(box(.3,.12,.3),white),pos);tip.position.y=.39;group.add(tip);
   content.add(group);
 }
-function makeBlock(pos,cell,arms,armStickiness,powered=false,glassMask=63,purple=false) {
+function makeBlock(pos,cell,arms,armStickiness,powered=false,glassMask=63) {
   const block=decode(cell);
   if(block.kind===10) {makeArm(pos,block,arms.get(key(pos)),armStickiness.get(key(pos))||false);return;}
   if(block.kind===8) {makeRod(pos,block);return;}
-  const material=purple?segmentPurple:[7,9].includes(block.kind)?faceMaterials(block,powered&&!block.moving):standardMaterial(displayedTexture(plainTexture(block.kind),block.moving),.73,{metalness:.03,transparent:block.kind===4,opacity:block.kind===4?.42:1,depthWrite:block.kind!==4});
+  const material=[7,9].includes(block.kind)?faceMaterials(block,powered&&!block.moving):standardMaterial(displayedTexture(plainTexture(block.kind),block.moving),.73,{metalness:.03,transparent:block.kind===4,opacity:block.kind===4?.42:1,depthWrite:block.kind!==4});
   const shortened=block.kind===9&&block.state!==0;
   const depth=shortened ? .75 : 1;
   const mesh=new THREE.Mesh(block.kind===4?glassGeometry(glassMask):box(1,1,depth),material);
@@ -822,21 +827,20 @@ function glassFaceMask(pos,cells,motionByDestination){
   }
   return mask;
 }
-function makeBulkBlocks(entries,cells,motionByDestination,highlighted) {
+function makeBulkBlocks(entries,cells,motionByDestination) {
   if(!entries.length)return;
   const groups=new Map();
   for(const [pos,cell] of entries) {
     const block=decode(cell);
     const mask=block.kind===4?glassFaceMask(pos,cells,motionByDestination):63;
-    const purple=highlighted.has(key(pos));
-    const id=`${block.kind}-${block.moving}-${mask}-${purple}`;
+    const id=`${block.kind}-${block.moving}-${mask}`;
     if(!groups.has(id))groups.set(id,[]);
-    groups.get(id).push([pos,block,mask,purple]);
+    groups.get(id).push([pos,block,mask]);
   }
   const cube=box(),dummy=new THREE.Object3D();
   for(const group of groups.values()) {
-    const block=group[0][1],mask=group[0][2],purple=group[0][3];
-    const material=purple?segmentPurple:standardMaterial(displayedTexture(plainTexture(block.kind),block.moving),.73,{metalness:.03,transparent:block.kind===4,opacity:block.kind===4?.42:1,depthWrite:block.kind!==4});
+    const block=group[0][1],mask=group[0][2];
+    const material=standardMaterial(displayedTexture(plainTexture(block.kind),block.moving),.73,{metalness:.03,transparent:block.kind===4,opacity:block.kind===4?.42:1,depthWrite:block.kind!==4});
     const mesh=new THREE.InstancedMesh(block.kind===4?glassGeometry(mask):cube,material,group.length);
     mesh.userData.positions=group.map(([pos])=>pos);
     group.forEach(([pos],i)=>{dummy.position.copy(point(pos));dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
@@ -862,22 +866,22 @@ function addGround() {
 function allowed(pos) {
   return ['x','y','z'].every((axis,i)=>!$('slice-'+axis+'-on').checked||pos[i]===Number($('slice-'+axis).value));
 }
-function trackMoving(objects,delta){
-  for(const object of objects)movingVisuals.push({object,base:object.position.clone(),delta});
+function trackMoving(objects,delta,list=movingVisuals){
+  for(const object of objects)list.push({object,base:object.position.clone(),delta});
 }
 function trackMovingFlash(objects){
   for(const object of objects)object.traverse(child=>{
     const materials=Array.isArray(child.material)?child.material:child.material?[child.material]:[];
-    for(const material of materials)if(material.isMeshStandardMaterial&&material!==segmentPurple){
+    for(const material of materials)if(material.isMeshStandardMaterial){
       material.emissive.set(0xffffff);movingFlashMaterials.add(material);
     }
   });
 }
 function updateMovingVisuals(now){
-  if(!movingVisuals.length)return;
+  if(!movingVisuals.length&&!movingMarks.length)return;
   const progress=movingDisplayMode==='halfway'?.5:motionTargetProgress*Math.min(1,(now-motionStartedAt)/motionDuration);
   const offsetFactor=motionDirection<0?progress:1-progress;
-  for(const {object,base,delta} of movingVisuals)object.position.copy(base).addScaledVector(delta,offsetFactor);
+  for(const {object,base,delta} of movingVisuals.concat(movingMarks))object.position.copy(base).addScaledVector(delta,offsetFactor);
 }
 function updatePistonHeads(now){
   if(!pistonHeadVisuals.length)return;
@@ -901,7 +905,7 @@ function render() {
   if(!trace)return;
   clearContent();
   const {cells,owners,arms,info,middle,minimumX}=stateAt(stepIndex);
-  const {body:segmentHighlight,pistons:pistonHighlight}=highlightAtView();
+  followSelected();
   flyerMiddle.copy(middle);
   if(!detailTrace&&stepIndex===0){const item=entry(tickIndex);if(item)item.middle=middle.toArray();}
   const armDirections=new Map(arms.map(([pos,direction])=>[key(pos),direction]));
@@ -939,6 +943,7 @@ function render() {
     const piston=decode(ownerCell),sign=piston.state===3?-1:1;
     motionByDestination.set(key(destination),point(directions[piston.direction]).multiplyScalar(-sign));
   }
+  viewMotion=motionByDestination;
   const poweredPistons=new Set();
   addGround();
   const visible=[];
@@ -955,10 +960,10 @@ function render() {
     }
   }
   for(const [id,cell] of cells) {const pos=id.split(',').map(Number);if(allowed(pos)&&!hiddenArms.has(id))visible.push([pos,cell]);}
-  makeBulkBlocks(visible.filter(([pos,cell])=>![7,8,9,10].includes(cell&15)&&!motionByDestination.has(key(pos))),cells,motionByDestination,segmentHighlight);
+  makeBulkBlocks(visible.filter(([pos,cell])=>![7,8,9,10].includes(cell&15)&&!motionByDestination.has(key(pos))),cells,motionByDestination);
   for(const [pos,cell] of visible)if([7,8,9,10].includes(cell&15)||motionByDestination.has(key(pos))){
     const before=content.children.length;
-    makeBlock(pos,cell,armDirections,armStickiness,poweredPistons.has(key(pos)),(cell&15)===4?glassFaceMask(pos,cells,motionByDestination):63,segmentHighlight.has(key(pos)));
+    makeBlock(pos,cell,armDirections,armStickiness,poweredPistons.has(key(pos)),(cell&15)===4?glassFaceMask(pos,cells,motionByDestination):63);
     const delta=motionByDestination.get(key(pos));
     if(delta)trackMoving(content.children.slice(before),delta);
     if(decode(cell).moving)trackMovingFlash(content.children.slice(before));
@@ -970,7 +975,7 @@ function render() {
     if(upcoming.active_piston&&allowed(upcoming.active_piston))boxOutline(upcoming.active_piston,0xf6d76e,1.08,.95);
     for(const pos of upcoming.movement?.sources||[])if(allowed(pos))boxOutline(pos,0xfc9674,1.08,.85);
   }
-  if(!detailed&&selected&&cells.has(key(selected))&&allowed(selected)&&!segmentHighlight.has(key(selected))){
+  if(!detailed&&selected&&cells.has(key(selected))&&allowed(selected)&&!highlight){
     const block=decode(cells.get(key(selected)));
     if(block.kind===9&&block.state!==0){
       const pad=detailed?.16:.04;
@@ -984,19 +989,42 @@ function render() {
       const delta=motionByDestination.get(key(selected));if(delta)trackMoving([outline],delta);
     }
   }
-  for(const pos of pistonHighlight)if(allowed(pos)){
-    // Drawn over everything, because most pistons sit inside the flyer.
-    const color=highlight.arrow.kind==='pull'?0xff5a50:0x3d9dff,look={color,depthTest:false,transparent:true};
-    const parts=[new THREE.Mesh(box(1.02,1.02,1.02),new THREE.MeshBasicMaterial({...look,opacity:.4})),
-      new THREE.LineSegments(geometry('piston-highlight',()=>new THREE.EdgesGeometry(box(1.02,1.02,1.02))),new THREE.LineBasicMaterial(look))];
-    for(const part of parts){part.position.copy(point(pos));part.renderOrder=5;content.add(part);}
-    const delta=motionByDestination.get(key(pos));if(delta)trackMoving(parts,delta);
-  }
+  drawMarks();
   updateMovingVisuals(performance.now());
   updatePistonHeads(performance.now());
   updateMovingFlash(performance.now());
   updatePanels(cells,owners,armDirections,info,minimumX);
   refreshPistonInfo(cells);
+}
+// Draws what is marked in the graph onto the flyer: segments purple, pistons outlined.
+function drawMarks(){
+  empty(marks);movingMarks.length=0;
+  const item=lit();if(!item)return;
+  const purple=bodiesOf(item),color=item.arrow?.kind==='pull'?0xff5a50:0x3d9dff,groups=new Map();
+  for(const [id,number] of blocksAtView()){
+    const segment=purple.includes(identity.bodyOf[number]),piston=item.arrow?.pistons.includes(number);
+    if(!segment&&!piston)continue;
+    const pos=id.split(',').map(Number),delta=viewMotion.get(id);if(!allowed(pos))continue;
+    if(segment){
+      const way=delta?delta.toArray().join():'';
+      if(!groups.has(way))groups.set(way,{delta,cells:[]});
+      groups.get(way).cells.push(pos);continue;
+    }
+    // Drawn over everything, because most pistons sit inside the flyer.
+    const look={color,depthTest:false,transparent:true};
+    const parts=[new THREE.Mesh(box(1.02,1.02,1.02),new THREE.MeshBasicMaterial({...look,opacity:.4})),
+      new THREE.LineSegments(geometry('piston-highlight',()=>new THREE.EdgesGeometry(box(1.02,1.02,1.02))),new THREE.LineBasicMaterial(look))];
+    for(const part of parts){part.position.copy(point(pos));part.renderOrder=5;marks.add(part);}
+    if(delta)trackMoving(parts,delta,movingMarks);
+  }
+  const place=new THREE.Matrix4();
+  for(const {delta,cells} of groups.values()){
+    const parts=[segmentPurple,hiddenPurple].map(material=>new THREE.InstancedMesh(box(),material,cells.length));
+    for(const part of parts){cells.forEach((pos,i)=>part.setMatrixAt(i,place.setPosition(point(pos))));marks.add(part);}
+    parts[1].renderOrder=4;
+    if(delta)trackMoving(parts,delta,movingMarks);
+  }
+  updateMovingVisuals(performance.now());
 }
 function property(name,value) {return `<div class="property"><span>${name}</span><span>${value}</span></div>`;}
 function updatePanels(cells,owners,arms,info,minimumX) {
@@ -1181,7 +1209,7 @@ function installFlyer(bytes,title,origin=[0,0,0],preserveCamera=false) {
   detailTrace=null;detailBase=0;stepIndex=0;trace=shiftTrace(result.trace,sourceOrigin);selected=null;
   travelOriginX=trace.initial.length?trace.initial.reduce((min,row)=>Math.min(min,row[0]),Infinity):0;
   editFlyer=parseFlyer(sourceBytes);
-  identity=identify(editFlyer,sourceOrigin);tracked={tick:0,at:new Map(identity.at)};selectedId=null;highlight=null;
+  identity=identify(editFlyer,sourceOrigin);tracked={tick:0,at:new Map(identity.at)};selectedId=null;highlight=null;pointedAt=null;
   if(sourceOrigin.some(Boolean)){
     const world=id=>id.split(',').map((value,i)=>Number(value)+sourceOrigin[i]).join(',');
     editFlyer.cells=new Map([...editFlyer.cells].map(([id,cell])=>[world(id),cell]));
@@ -1376,7 +1404,7 @@ function setPanelWidth(pixels){
 applyPanelWidth();
 // Graph tab: a worker simulates the time-zero design whenever the tab shows a new one.
 // It loads with the page, so the tab keeps working if the server goes away later.
-let graphWorker=null,graphJob=0,graphBytes=null,graph=null,showInGraph=null,graphView={},pointedAt=null;
+let graphWorker=null,graphJob=0,graphBytes=null,graph=null,showInGraph=null,graphView={},pointFrame=0;
 // Facts as [label, value, class]; the top row is about the flyer, the bottom row
 // about the body or arrow that is pointed at or selected.
 function showFacts(list,facts){
@@ -1386,7 +1414,7 @@ function showFacts(list,facts){
   }));
 }
 function clearGraph(message){
-  graph=null;showInGraph=null;pointedAt=null;$('graph').replaceChildren();$('graph-note').textContent=message;
+  graph=null;showInGraph=null;pointInGraph(null);$('graph').replaceChildren();$('graph-note').textContent=message;
   showFacts('graph-stats',[]);showFacts('graph-selected',[]);
 }
 function graphFailed(message){
@@ -1425,20 +1453,31 @@ function showGraphResult(data){
   paintGraph();
 }
 function paintGraph(){
-  $('graph').replaceChildren();showInGraph=null;pointedAt=null;
+  $('graph').replaceChildren();showInGraph=null;pointInGraph(null);
   if(!graph.nodes.length)return;
   if(highlight?.arrow)highlight.arrow=graph.edges.find(({src,dst,kind})=>
     src===highlight.arrow.src&&dst===highlight.arrow.dst&&kind===highlight.arrow.kind)||highlight.arrow;
   showInGraph=drawGraph($('graph'),graph,graphView,choice=>{
     if(editorMode==='edit')return;
     selected=null;selectedId=null;highlight=choice;showSelection();render();
-  },item=>{pointedAt=item;showSelected();});
+  },pointInGraph,$('graph-circle').checked);
   showSelection();
 }
+// The flyer follows on the next frame, once, however many nodes the mouse crosses.
+function pointInGraph(item){
+  if(item===pointedAt)return;
+  pointedAt=item;showSelection();
+  pointFrame||=requestAnimationFrame(()=>{pointFrame=0;drawMarks();});
+}
+try{$('graph-circle').checked=localStorage.getItem('fastflyer-graph-circle')!=='no';}catch{/* Storage is optional. */}
+$('graph-circle').onchange=()=>{
+  try{localStorage.setItem('fastflyer-graph-circle',$('graph-circle').checked?'yes':'no');}catch{/* Storage is optional. */}
+  graphView={};if(graph)paintGraph();
+};
 // Mark the highlighted body or arrow in the graph and show its facts.
-function showSelection(){showInGraph?.(highlight);showSelected();}
+function showSelection(){showInGraph?.(lit());showSelected();}
 function showSelected(){
-  const item=graph&&(pointedAt||highlight),per=graph?.cycle?'':' / s';
+  const item=graph&&lit(),per=graph?.cycle?'':' / s';
   if(!item)return showFacts('graph-selected',[]);
   if(item.arrow){
     const {src,dst,kind,moves,pistons}=item.arrow;

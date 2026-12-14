@@ -120,8 +120,8 @@ IndexedDB and restored on reload. Local preview and GitHub Pages have separate c
 
 **Graph tab.** Shows the flyer's carry graph: slime and honey segments are nodes,
 and an arrow X → Y counts how often per cycle a piston brought by X pushes (blue)
-or pulls (red) Y. A node's number is the size of its heaviest move. Click a node
-or arrow to see it in the 3D view; scroll zooms, drag pans, double-click fits. A worker simulates 600 ticks, or up to 6,200
+or pulls (red) Y. A node's number is the size of its heaviest move. Point at a node
+or arrow to see it in the 3D view, click to keep it; scroll zooms, drag pans, double-click fits. A worker simulates 600 ticks, or up to 6,200
 when the random update order makes a number fractional. The code lives in
 `viewer/graph/`; `blocks.js` also keeps clicked segments highlighted as they move.
 

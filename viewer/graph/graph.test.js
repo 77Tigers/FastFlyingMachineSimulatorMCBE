@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {identify,movesOf,applyMoves} from './blocks.js';
 import {recorder} from './cycle.js';
+import {mainRing,bodiesOf} from './view.js';
 import {serializeFlyer} from '../flyer-io.js';
 
 const SLIME=1,HONEY=2,PISTON=9,ARM=10,MOVING=16;
@@ -47,4 +48,13 @@ for(const cycle of [4,5])test(`a push counts for the body that brought the pisto
   const names=graph.edges.map(({src,dst,kind,moves})=>[graph.nodes[src].material,graph.nodes[dst].material,kind,moves]);
   assert.deepEqual(names,[['slime','honey','push',1]]);
   assert.deepEqual(graph.nodes.map(node=>node.load),[0,2,1]);
+});
+
+test('the main ring is the longest loop of arrows, and an arrow marks both its ends',()=>{
+  const arrow=(src,dst,moves=1)=>({src,dst,moves});
+  // 1 -> 2 -> 3 -> 4 -> 1 with a short cut 3 -> 1, a two-way pair 4 <-> 5 and a loose end 0.
+  const ring=mainRing(6,[arrow(1,2),arrow(2,3),arrow(3,4),arrow(4,1),arrow(3,1,9),arrow(4,5),arrow(5,4),arrow(2,0)]);
+  assert.deepEqual(ring,[1,2,3,4]);
+  assert.deepEqual(mainRing(3,[arrow(0,1),arrow(1,2)]),[]);
+  assert.deepEqual([bodiesOf(null),bodiesOf({body:3}),bodiesOf({arrow:arrow(3,1)})],[[],[3],[3,1]]);
 });

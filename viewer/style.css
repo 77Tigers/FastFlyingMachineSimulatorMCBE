@@ -210,7 +210,9 @@ html,body{height:100%;overflow:hidden}
 /* Graph tab */
 .graph-panel{overflow:hidden}
 .graph-stats{display:flex;flex:none;align-items:center;gap:22px;height:48px;margin:0;padding:0 14px;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
-#graph-stats{border-bottom:1px solid #2a363c}#graph-selected{border-top:1px solid #2a363c}
+.graph-head{display:flex;flex:none;align-items:center;border-bottom:1px solid #2a363c}
+#graph-stats{flex:1;min-width:0}.graph-head .toggle{flex:none;margin:0;padding:0 14px}
+#graph-selected{border-top:1px solid #2a363c}
 .graph-stats dt{font-size:10px;color:#8aa2a7}
 .graph-stats dd{margin:1px 0 0;font-size:14px;font-weight:600;color:#eaf2f3}
 .graph-stats .push{color:#6db8ff}.graph-stats .pull{color:#ff7d75}
@@ -231,7 +233,7 @@ html,body{height:100%;overflow:hidden}
 .graph .load{font-size:11px}
 .graph .count{paint-order:stroke;stroke:#10191d;stroke-width:4px}
 .graph .focused .arrow:not(.on),.graph .focused .count:not(.on),.graph .focused .body:not(.on){opacity:.22}
-.graph .picked circle{fill:#5f3fa0}
+.graph .picked circle{fill:#7d55c9}
 /* One bar for playback and the side panel's tabs: the tabs never move. */
 .control-bar{grid-column:1/-1;position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 290px;align-items:center;gap:14px;padding:7px 10px 7px 18px;border-bottom:1px solid #314148;background:#182328}
 .control-bar .player{justify-self:end}
