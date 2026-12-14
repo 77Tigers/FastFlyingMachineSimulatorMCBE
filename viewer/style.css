@@ -212,6 +212,9 @@ html,body{height:100%;overflow:hidden}
 .graph-stats{display:flex;flex:none;align-items:center;gap:22px;height:48px;margin:0;padding:0 14px;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
 .graph-head{display:flex;flex:none;align-items:center;border-bottom:1px solid #2a363c}
 #graph-stats{flex:1;min-width:0}.graph-head .toggle{flex:none;margin:0;padding:0 14px}
+#graph-edit{flex:none;margin-right:12px;padding:5px 10px}#graph-edit[hidden]{display:none}
+.help-body a{color:#8fe8da}
+#highest-load-label{margin-bottom:0}#highest-load-label[hidden]{display:none}
 #graph-selected{border-top:1px solid #2a363c}
 .graph-stats dt{font-size:10px;color:#8aa2a7}
 .graph-stats dd{margin:1px 0 0;font-size:14px;font-weight:600;color:#eaf2f3}

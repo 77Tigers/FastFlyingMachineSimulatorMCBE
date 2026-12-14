@@ -1,0 +1,27 @@
+/* The graph editor page. The graph itself looks like the Graph tab: see ../style.css. */
+.graph-editor{display:flex;flex-direction:column;height:100dvh;user-select:none}
+.graph-editor header{display:flex;flex:none;align-items:center;gap:9px;height:54px;padding:0 12px;border-bottom:1px solid #2a363c;background:#141c20}
+.graph-editor header .graph-stats{flex:1;min-width:0}
+.graph-editor .graph-stats dd{font-variant-numeric:tabular-nums}
+.graph-editor .graph-stats>div{min-width:58px}.graph-editor .graph-stats>.pl{min-width:76px}.graph-stats .pl dd{color:#8ff0e0}
+.graph-stats .warning{color:#f2c063}
+#cycle{width:58px;height:21px;margin:0 0 -3px -6px;padding:0 5px;border:1px solid #3a4c53;border-radius:5px;background:#10191d;color:#eaf2f3;font-weight:600}
+#cycle{appearance:textfield}#cycle::-webkit-inner-spin-button{appearance:none;margin:0}
+#cycle::placeholder{color:#eaf2f3;opacity:1}
+#cycle:focus{border-color:#6bdecc;outline:none}
+.graph-editor [hidden]{display:none}
+.graph-editor main{position:relative;flex:1;min-height:0;overflow:hidden;background:#0e161a}
+#board{cursor:default}
+#board.aim-node,#board.aim-arrow{cursor:pointer}#board.panning{cursor:grabbing}#board.moving{cursor:move}
+#board .selected circle{fill:#24464a;stroke:#6fe6d4;stroke-width:2.4}
+#board .hover circle{fill:#7d55c9}
+#board .arrow.hover{filter:brightness(1.35);stroke-width:5}
+#board .draft{stroke-width:2.6;stroke-dasharray:none;opacity:.8}
+#board .arrow.open{stroke-dasharray:7 6}
+#board .below{font-size:11px;fill:#8aa2a7;paint-order:stroke;stroke:#0e161a;stroke-width:4px}
+#board .below.warning{fill:#f2c063}
+#board .box{fill:#6fe6d414;stroke:#6fe6d4;stroke-width:1}
+.graph-editor .hint,.graph-editor .note{position:absolute;left:0;right:0;margin:0;text-align:center;pointer-events:none}
+.graph-editor .hint{bottom:16px;color:#7f969b;font-size:12px}
+.graph-editor .note{top:14px;color:#ffb3a8}
+@media(max-width:680px){.graph-editor .hint{display:none}}

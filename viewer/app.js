@@ -4,6 +4,8 @@ import {parseFlyer,serializeFlyer} from './flyer-io.js?v=__IO_HASH__';
 import {setupMultiplayer} from './multiplayer/ui.js?v=__MP_HASH__';
 import {identify,movesOf,applyMoves} from './graph/blocks.js?v=__GRAPH_HASH__';
 import {drawGraph,rounded,bodiesOf} from './graph/view.js?v=__GRAPH_HASH__';
+import {usualCycle} from './graph/estimate.js?v=__GRAPH_HASH__';
+import {write as writeGraph} from './graph/text.js?v=__GRAPH_HASH__';
 
 let wasm,wasmModule;
 const utf8 = new TextDecoder();
@@ -446,12 +448,13 @@ function upcomingPistonOrder(cells){
   return actionOrderLabels(orderCache.trace,0,cells);
 }
 function refreshPistonInfo(cells){
-  const choice=$('piston-info').value;
+  const choice=$('piston-info').value,highest=$('highest-load').checked;
+  $('highest-load-label').hidden=choice!=='max-load';
   if(choice==='none'||(editorMode==='edit'&&choice==='update-order')){
     if(pistonInfoKey!=='none'){pistonInfoKey='none';pistonLabels=[];$('piston-label-layer').replaceChildren();}
     return;
   }
-  const cacheKey=`${choice}:${tickIndex}:${detailTrace?stepIndex:'boundary'}:${maxLoadScanned}`;
+  const cacheKey=`${choice}:${highest}:${tickIndex}:${detailTrace?stepIndex:'boundary'}:${maxLoadScanned}`;
   if(cacheKey===pistonInfoKey)return;
   pistonInfoKey=cacheKey;
   if(choice==='update-order'){
@@ -462,6 +465,8 @@ function refreshPistonInfo(cells){
     const loads=snapshot&&partial?partialMaxLoads(snapshot):snapshot;
     pistonLabels=loads?[...cells].filter(([,cell])=>(cell&15)===9)
       .map(([id])=>({pos:id.split(',').map(Number),value:loads.get(id)||0})):[];
+    const top=Math.max(...pistonLabels.map(label=>label.value));
+    if(highest)pistonLabels=pistonLabels.filter(({value})=>value&&value===top);
     if(!snapshot)scanMaxLoadsTo(partial?detailBase:tickIndex).catch(showError);
   }
   const layer=$('piston-label-layer');layer.replaceChildren();
@@ -1415,7 +1420,7 @@ function showFacts(list,facts){
 }
 function clearGraph(message){
   graph=null;showInGraph=null;pointInGraph(null);$('graph').replaceChildren();$('graph-note').textContent=message;
-  showFacts('graph-stats',[]);showFacts('graph-selected',[]);
+  showFacts('graph-stats',[]);showFacts('graph-selected',[]);$('graph-edit').hidden=true;
 }
 function graphFailed(message){
   graphBytes=null; // so that opening the tab again retries
@@ -1457,11 +1462,21 @@ function paintGraph(){
   if(!graph.nodes.length)return;
   if(highlight?.arrow)highlight.arrow=graph.edges.find(({src,dst,kind})=>
     src===highlight.arrow.src&&dst===highlight.arrow.dst&&kind===highlight.arrow.kind)||highlight.arrow;
-  showInGraph=drawGraph($('graph'),graph,graphView,choice=>{
+  const {mark,points}=drawGraph($('graph'),graph,graphView,choice=>{
     if(editorMode==='edit')return;
     selected=null;selectedId=null;highlight=choice;showSelection();render();
   },pointInGraph,$('graph-circle').checked);
+  showInGraph=mark;linkToEditor(points);
   showSelection();
+}
+// The editor opens the same graph, laid out the same way. Without a cycle the moves are per second.
+function linkToEditor(points){
+  const {nodes,edges}=graph,cycle=graph.cycle||10,moves=Math.max(0,...nodes.map(node=>node.moves));
+  $('graph-edit').href=`./graph/index.html#${encodeURIComponent(writeGraph({
+    nodes:nodes.map(({name},i)=>({name,x:points[i][0],y:points[i][1]})),
+    arrows:edges.filter(edge=>edge.moves>=.05).map(edge=>({...edge,src:nodes[edge.src].name,dst:nodes[edge.dst].name})),
+    cycle:cycle===usualCycle(moves)?null:cycle}))}`;
+  $('graph-edit').hidden=false;
 }
 // The flyer follows on the next frame, once, however many nodes the mouse crosses.
 function pointInGraph(item){
@@ -1777,7 +1792,7 @@ for(const mode of ['real','halfway','smooth'])$('moving-'+mode).onclick=()=>{
 $('follow-flyer').onchange=()=>{followAnchor.copy(flyerMiddle);followVelocity.set(0,0,0);};
 $('mode-ticks').onclick=()=>setMode('ticks');
 $('mode-detailed').onclick=()=>setMode('detailed');
-$('piston-info').onchange=()=>{pistonInfoKey='';if(trace)render();};
+$('piston-info').onchange=$('highest-load').onchange=()=>{pistonInfoKey='';if(trace)render();};
 for(const choice of ['view','edit'])$('mode-'+choice).onclick=()=>setEditorMode(choice);
 function togglePlayback(){
   if(!trace||editorMode==='edit')return;

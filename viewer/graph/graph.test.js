@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {identify,movesOf,applyMoves} from './blocks.js';
 import {recorder} from './cycle.js';
 import {mainRing,bodiesOf} from './view.js';
+import {estimate,usualCycle} from './estimate.js';
+import {read,write} from './text.js';
 import {serializeFlyer} from '../flyer-io.js';
 
 const SLIME=1,HONEY=2,PISTON=9,ARM=10,MOVING=16;
@@ -57,4 +59,32 @@ test('the main ring is the longest loop of arrows, and an arrow marks both its e
   assert.deepEqual(ring,[1,2,3,4]);
   assert.deepEqual(mainRing(3,[arrow(0,1),arrow(1,2)]),[]);
   assert.deepEqual([bodiesOf(null),bodiesOf({body:3}),bodiesOf({arrow:arrow(3,1)})],[[],[3],[3,1]]);
+});
+
+const ring=(count,kind,moves)=>Array.from({length:count},(_,i)=>({src:i,dst:(i+1)%count,kind,moves}));
+const limits=(count,arrows,moves,cycle=usualCycle(moves))=>{
+  const {best,typical,open}=estimate(count,arrows,moves,cycle);return [Math.max(...best.loads),Math.round(Math.max(...typical.loads)),open.size];
+};
+test('estimated push limits match tools/graph_pl.py',()=>{
+  assert.deepEqual([1,2,3,4].map(usualCycle),[6,8,10,12]);
+  assert.deepEqual(limits(6,ring(6,'push',4),4),[16,18,0]);           // 3.33 bps, pushes only
+  assert.deepEqual(limits(5,ring(5,'push',3),3),[12,14,0]);           // 3 bps: five net pushes close
+  assert.deepEqual(limits(4,ring(4,'push',3),3)[2],4);                // four do not
+  // Each A pushes its own B 4 times, each B pulls every A once: nothing has to reach back.
+  const balanced=[0,1,2,3].flatMap(i=>[{src:i,dst:4+i,kind:'push',moves:4},
+    ...[0,1,2,3].map(j=>({src:4+i,dst:j,kind:'pull',moves:1}))]);
+  assert.deepEqual(limits(8,balanced,4),[12,12,0]);
+  const {best}=estimate(8,balanced,4,12);assert.deepEqual(best.extra,Array(8).fill(0));
+});
+
+test('graphs survive being written and read, and bad text is refused',()=>{
+  const graph={nodes:[{name:'A',x:0,y:0},{name:'B',x:120,y:-40.5}],cycle:13,
+    arrows:[{src:'A',dst:'B',kind:'push',moves:3},{src:'B',dst:'A',kind:'pull',moves:.25}]};
+  const text=write(graph);
+  assert.equal(text,'{"segments":{"A":[0,0],"B":[120,-40.5]},"arrows":["A>B 3","B<A 0.25"],"cycle":13}');
+  assert.deepEqual(read(text),{...graph,placed:true});
+  const bare=read('{"arrows":["A>B 3","B>C 3"]}');
+  assert.deepEqual([bare.nodes.map(node=>node.name),bare.cycle,bare.placed],[['A','B','C'],null,false]);
+  for(const bad of ['hello','[]','3','{"arrows":["A>A 1"]}','{"arrows":["A>B"]}','{"arrows":["A>B 0"]}','{"segments":{"A b":[0,0]}}','{"arrows":[],"cycle":-1}'])
+    assert.throws(()=>read(bad),undefined,bad);
 });

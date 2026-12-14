@@ -1,0 +1,372 @@
+// The graph editor page: draw a carry graph and see the push limit it would need.
+import {el,R,curve,strokeWidth,arrowHeads,layout,rounded,distance} from './view.js?v=__GRAPH_HASH__';
+import {estimate,usualCycle} from './estimate.js?v=__GRAPH_HASH__';
+import {read,write} from './text.js?v=__GRAPH_HASH__';
+import {bodyName} from './blocks.js?v=__GRAPH_HASH__';
+
+const $=id=>document.getElementById(id),board=$('board');
+const SPACING=125,SAVED='fastflyer-graph-editor';
+let graph={nodes:[],arrows:[],cycle:null}; // arrows name their segments
+let selection=new Set(),hover=null,results=null;
+let undone=[],done=[]; // graphs, oldest first
+const view={x:0,y:0,scale:1};
+let mouse=null,press=null; // mouse: where it is on the board, null when away
+
+const nodeNamed=name=>graph.nodes.find(node=>node.name===name);
+const copyOf=({nodes,arrows,cycle})=>({nodes:nodes.map(node=>({...node})),arrows:arrows.map(arrow=>({...arrow})),cycle});
+const remember=()=>{done.push(copyOf(graph));if(done.length>1000)done.shift();undone=[];};
+const sameArrow=a=>b=>a.src===b.src&&a.dst===b.dst&&a.kind===b.kind;
+
+// ---- Changing the graph. Every function here calls changed() once, and remember() before it.
+function changed(){
+  const names=new Set(graph.nodes.map(node=>node.name));
+  selection=new Set([...selection].filter(name=>names.has(name)));
+  results=measure();
+  try{localStorage.setItem(SAVED,write(graph));}catch{/* Storage is optional. */}
+  aim();showFacts();draw();
+}
+function freeName(){
+  const used=new Set(graph.nodes.map(node=>node.name));
+  for(let i=0;;i++)if(!used.has(bodyName(i)))return bodyName(i);
+}
+function addNode([x,y]){
+  const node={name:freeName(),x,y};
+  graph.nodes.push(node);return node.name;
+}
+/** One more push or pull of `dst` by each source. */
+function connect(sources,dst,kind){
+  for(const src of sources)if(src!==dst){
+    const arrow={src,dst,kind,moves:1},old=graph.arrows.find(sameArrow(arrow));
+    if(old)old.moves++;else graph.arrows.push(arrow);
+  }
+}
+/** Shift+click: arrows from everything selected to `name`, or to a new segment. */
+function extend(name,kind){
+  const from=[...selection];
+  if(name&&!from.some(src=>src!==name)){selection=new Set([name]);draw();return;}
+  remember();
+  name??=addNode(toGraph(mouse));
+  connect(from,name,kind);
+  if(from.length<2)selection=new Set([name]); // so that further clicks make a chain
+  changed();
+}
+function remove(names,arrow){
+  if(!names.size&&!arrow)return;
+  remember();
+  graph.nodes=graph.nodes.filter(node=>!names.has(node.name));
+  graph.arrows=graph.arrows.filter(other=>other!==arrow&&!names.has(other.src)&&!names.has(other.dst));
+  changed();
+}
+function setMoves(arrow,moves){
+  if(moves<=0)return remove(new Set(),arrow);
+  remember();arrow.moves=moves;changed();
+}
+function flip(arrow){
+  remember();
+  arrow.kind=arrow.kind==='push'?'pull':'push';
+  const twin=graph.arrows.find(other=>other!==arrow&&sameArrow(arrow)(other));
+  if(twin){arrow.moves+=twin.moves;graph.arrows=graph.arrows.filter(other=>other!==twin);}
+  changed();
+}
+function step(from,to){
+  if(!from.length)return;
+  to.push(copyOf(graph));graph=from.pop();$('cycle').value=graph.cycle??'';changed();
+}
+const undo=()=>step(done,undone),redo=()=>step(undone,done);
+
+// ---- Copy and paste
+const part=names=>({nodes:graph.nodes.filter(node=>names.has(node.name)),
+  arrows:graph.arrows.filter(({src,dst})=>names.has(src)&&names.has(dst)),cycle:graph.cycle});
+function paste(text,at){
+  let added;
+  try{added=read(text);}catch(error){note(error.message);return;}
+  if(!added.nodes.length)return;
+  if(!added.placed)arrange(added);
+  remember();
+  const first=!graph.nodes.length,[left,top,right,bottom]=bounds(added.nodes);
+  const dx=at[0]-(left+right)/2,dy=at[1]-(top+bottom)/2,names=new Map();
+  for(const node of added.nodes){
+    const taken=nodeNamed(node.name),name=taken?freeName():node.name;names.set(node.name,name);
+    graph.nodes.push({name,x:node.x+dx,y:node.y+dy});
+  }
+  for(const arrow of added.arrows)graph.arrows.push({...arrow,src:names.get(arrow.src),dst:names.get(arrow.dst)});
+  if(first){graph.cycle=added.cycle;$('cycle').value=graph.cycle??'';}
+  selection=new Set(names.values());changed();
+  if(first)fit();
+}
+const typing=()=>document.activeElement?.tagName==='INPUT';
+function copySelected(event){
+  if(typing())return false;
+  event.preventDefault();
+  if(!selection.size){note('Select something first: Shift+drag around it, or Ctrl+A');return false;}
+  event.clipboardData.setData('text/plain',write(part(selection)));return true;
+}
+document.addEventListener('copy',copySelected);
+document.addEventListener('cut',event=>{if(copySelected(event))remove(new Set(selection));});
+document.addEventListener('paste',event=>{
+  if(typing())return;
+  event.preventDefault();
+  paste(event.clipboardData.getData('text/plain'),toGraph(mouse||[board.clientWidth/2,board.clientHeight/2]));
+});
+
+// ---- Estimate
+function measure(){
+  const index=new Map(graph.nodes.map((node,i)=>[node.name,i])),got=graph.nodes.map(()=>0);
+  for(const {dst,moves} of graph.arrows)got[index.get(dst)]+=moves;
+  const moves=Math.max(0,...got),cycle=graph.cycle??usualCycle(moves);
+  if(!moves)return {moves:0,got,cycle:graph.cycle,open:new Set()};
+  const arrows=graph.arrows.map(arrow=>({...arrow,src:index.get(arrow.src),dst:index.get(arrow.dst)}));
+  const {best,typical,open}=estimate(graph.nodes.length,arrows,moves,cycle);
+  return {moves,got,cycle,best,typical,open};
+}
+const range=(a,b)=>{a=Math.round(a);b=Math.round(b);return a===b?`${a}`:`${Math.min(a,b)}–${Math.max(a,b)}`;};
+function showFacts(){
+  const {moves,cycle,got,best,typical,open}=results,possible=moves&&cycle>2*moves&&best&&typical;
+  // Resting one slot at a time takes pistons that hop between segments, which cost more.
+  const tight=possible&&cycle<2*moves+4,warnings=[];
+  $('pl').textContent=!possible?'—':tight?`${Math.round(Math.max(...best.loads))}+`:range(Math.max(...best.loads),Math.max(...typical.loads));
+  $('speed').textContent=moves?`${Number((10*moves/cycle).toFixed(2))} bps`:'—';
+  $('moves').textContent=moves?rounded(moves):'—';
+  $('cycle').placeholder=moves?String(usualCycle(moves)):'auto';
+  if(moves&&!possible)warnings.push('cycle too short');else if(tight)warnings.push('short rests');
+  const wrong=got.filter(value=>moves-value>.05).length;
+  if(moves&&wrong)warnings.push(`${wrong} segment${wrong>1?'s':''} short of moves`);
+  if(open.size)warnings.push('dashed loops do not close');
+  $('warning-box').hidden=!warnings.length;$('warning').textContent=warnings.join(' · ');
+  $('undo').disabled=!done.length;$('empty').hidden=!!graph.nodes.length;
+}
+let noteTimer=0;
+function note(message){
+  $('note').textContent=message;$('note').hidden=false;
+  clearTimeout(noteTimer);noteTimer=setTimeout(()=>{$('note').hidden=true;},3500);
+}
+
+// ---- Where things are
+const toGraph=([x,y])=>[(x-view.x)/view.scale,(y-view.y)/view.scale];
+const bounds=nodes=>[Math.min(...nodes.map(node=>node.x)),Math.min(...nodes.map(node=>node.y)),
+  Math.max(...nodes.map(node=>node.x)),Math.max(...nodes.map(node=>node.y))];
+/** Each arrow with its line. */
+function lines(){
+  const at=new Map(graph.nodes.map(node=>[node.name,[node.x,node.y]])),used=new Map();
+  return graph.arrows.map(arrow=>{
+    const pair=`${arrow.src}>${arrow.dst}`,nth=used.get(pair)||0;used.set(pair,nth+1);
+    return {arrow,line:curve(at.get(arrow.src),at.get(arrow.dst),nth)};
+  });
+}
+function under(point){
+  const at=toGraph(point),node=[...graph.nodes].reverse().find(({x,y})=>distance(at,[x,y])<=R+4);
+  if(node)return {node:node.name};
+  let best=null,nearest=Math.max(9,9/view.scale);
+  for(const {arrow,line} of lines())for(let t=0;t<=1;t+=.04){
+    const d=distance(at,line.at(t))-(Math.abs(t-.5)<.03?5:0);if(d<nearest){nearest=d;best=arrow;}
+  }
+  return best&&{arrow:best};
+}
+function aim(){hover=mouse&&!press?.mode?under(mouse):null;}
+function arrange(target){
+  if(target.nodes.length<2)return;
+  const index=new Map(target.nodes.map((node,i)=>[node.name,i]));
+  const points=layout(target.nodes.map(({x,y})=>({z:x,y:-y})),target.arrows.map(arrow=>({...arrow,src:index.get(arrow.src),dst:index.get(arrow.dst)})),true);
+  target.nodes.forEach((node,i)=>{[node.x,node.y]=points[i].map(value=>value*SPACING);});
+}
+function fit(){
+  if(!graph.nodes.length)return;
+  const [left,top,right,bottom]=bounds(graph.nodes),w=board.clientWidth,h=board.clientHeight-50; // above the hint
+  const scale=Math.min(1.25,(w-60)/(right-left+3*R),(h-30)/(bottom-top+4*R));
+  Object.assign(view,{scale,x:w/2-scale*(left+right)/2,y:h/2+5-scale*(top+bottom)/2});draw();
+}
+function tidy(){
+  if(graph.nodes.length<2)return;
+  const from=copyOf(graph).nodes;
+  remember();arrange(graph);const to=copyOf(graph).nodes,nodes=graph.nodes;
+  changed();fit();
+  const start=performance.now();
+  (function glide(){ // unless something else happens first
+    if(graph.nodes!==nodes||press)return place(1);
+    const t=Math.min(1,(performance.now()-start)/220);place(t*(2-t));
+    if(t<1)requestAnimationFrame(glide);
+  })();
+  function place(t){
+    if(graph.nodes!==nodes)return;
+    nodes.forEach((node,i)=>{if(to[i]){node.x=from[i].x+(to[i].x-from[i].x)*t;node.y=from[i].y+(to[i].y-from[i].y)*t;}});draw();
+  }
+}
+
+// ---- Drawing, at most once per frame
+let frame=0;
+function draw(){frame||=requestAnimationFrame(()=>{frame=0;paint();});}
+const hints={
+  away:'',
+  board:'Click: segment · Shift+click: segment with an arrow to it · Drag: pan · Shift+drag: select · Scroll: zoom',
+  node:'Drag: push arrow · Right-drag: pull arrow · Shift+click: arrow from the selected one · Shift+drag: move · Right-click: delete',
+  arrow:'Click: one more · Right-click: one less · F: push ↔ pull · Q: delete',
+  selected:'Drag one: move all · Shift+click another: arrows from all · Ctrl+C, Ctrl+V · Q: delete',
+};
+function paint(){
+  board.replaceChildren();arrowHeads(board);
+  const {x,y,scale}=view;
+  const layer=el('g',{transform:`translate(${x} ${y}) scale(${scale})`},board),labels=el('g');
+  const target=press?.mode==='arrow'?press.over:null;
+  lines().forEach(({arrow,line},i)=>{
+    const state=`${results.open.has(i)?' open':''}${hover?.arrow===arrow?' hover':''}`,[a,b]=line.at(.5);
+    el('path',{d:line.d,class:`arrow ${arrow.kind}${state}`,'stroke-width':strokeWidth(arrow.moves),'marker-end':`url(#arrow-${arrow.kind})`},layer);
+    el('text',{x:a,y:b+4,class:'count'},labels).textContent=rounded(arrow.moves);
+  });
+  if(press?.mode==='arrow'){
+    const from=nodeNamed(press.item.node),to=target&&nodeNamed(target),end=to?[to.x,to.y]:toGraph(mouse);
+    if(distance([from.x,from.y],end)>R+6){
+      const d=to?curve([from.x,from.y],end).d:`M${from.x},${from.y} L${end}`;
+      el('path',{d,class:`arrow draft ${press.kind}`,'marker-end':`url(#arrow-${press.kind})`},layer);
+    }
+  }
+  const {moves,got,typical}=results,heaviest=typical?Math.max(...typical.loads):0;
+  graph.nodes.forEach((node,i)=>{
+    const marks=[selection.has(node.name)&&'selected',(hover?.node===node.name||target===node.name)&&'hover',
+      typical&&typical.loads[i]>heaviest-1e-6&&'heaviest'].filter(Boolean).join(' ');
+    const group=el('g',{class:`body ${marks}`},layer);
+    el('circle',{cx:node.x,cy:node.y,r:R},group);
+    el('text',{x:node.x,y:node.y+(typical?-1:5),class:'name'},group).textContent=node.name;
+    if(!typical)return;
+    el('text',{x:node.x,y:node.y+12,class:'load'},group).textContent=Math.round(typical.loads[i]);
+    const short=moves-got[i]>.05,long=typical.extra[i];
+    if(short||long)el('text',{x:node.x,y:node.y+R+15,class:`below${short?' warning':''}`},labels).textContent=
+      short?`${rounded(got[i])} of ${rounded(moves)} moves`:`length ${long+1}`;
+  });
+  layer.append(labels);
+  if(press?.mode==='box'){
+    const [a,b]=press.from,[c,d]=mouse;
+    el('rect',{x:Math.min(a,c),y:Math.min(b,d),width:Math.abs(c-a),height:Math.abs(d-b),class:'box'},board);
+  }
+  board.setAttribute('class',[hover?.node&&'aim-node',hover?.arrow&&'aim-arrow',press?.mode==='pan'&&'panning',press?.mode==='move'&&'moving'].filter(Boolean).join(' '));
+  $('hint').textContent=hints[!mouse||!graph.nodes.length?'away':selection.size>1&&!hover?.arrow?'selected':hover?.node?'node':hover?.arrow?'arrow':'board'];
+}
+
+// ---- Mouse
+const place=event=>{const box=board.getBoundingClientRect();return [event.clientX-box.left,event.clientY-box.top];};
+board.addEventListener('pointerdown',event=>{
+  if(press)return;
+  mouse=place(event);
+  press={button:event.button,id:event.pointerId,from:mouse,item:under(mouse)||{},shift:event.shiftKey,add:event.ctrlKey||event.metaKey,mode:null};
+  board.setPointerCapture(event.pointerId);
+});
+board.addEventListener('mousedown',event=>{if(event.button===1)event.preventDefault();}); // no autoscroll
+board.addEventListener('contextmenu',event=>event.preventDefault());
+function startDrag(){
+  const {button,item,shift,add}=press;
+  if(button===1||(!item.node&&(button===2||!(shift||add)))){press.mode='pan';press.view={...view};}
+  else if(!item.node){press.mode='box';press.before=add?new Set(selection):new Set();}
+  else if(button===0&&(shift||(selection.size>1&&selection.has(item.node)))){
+    press.mode='move';remember();
+    const names=selection.has(item.node)?selection:new Set([item.node]);
+    press.moving=graph.nodes.filter(node=>names.has(node.name)).map(node=>({node,x:node.x,y:node.y}));
+  }else{press.mode='arrow';press.kind=button===2?'pull':'push';}
+}
+board.addEventListener('pointermove',event=>{
+  mouse=place(event);
+  if(!press){
+    const old=hover;aim();
+    if(old?.node!==hover?.node||old?.arrow!==hover?.arrow||!$('hint').textContent)draw();
+    return;
+  }
+  const dx=mouse[0]-press.from[0],dy=mouse[1]-press.from[1];
+  if(!press.mode){if(Math.hypot(dx,dy)<5)return;startDrag();hover=null;}
+  if(press.mode==='pan')Object.assign(view,{x:press.view.x+dx,y:press.view.y+dy});
+  else if(press.mode==='box'){
+    const [a,b]=toGraph(press.from),[c,d]=toGraph(mouse),inside=(value,from,to)=>value>=Math.min(from,to)&&value<=Math.max(from,to);
+    selection=new Set([...press.before,...graph.nodes.filter(({x,y})=>inside(x,a,c)&&inside(y,b,d)).map(node=>node.name)]);
+  }else if(press.mode==='move'){
+    for(const {node,x,y} of press.moving){node.x=x+dx/view.scale;node.y=y+dy/view.scale;}
+  }else{const over=under(mouse)?.node;press.over=over===press.item.node?null:over;}
+  draw();
+});
+function click({button,item,shift,add}){
+  const kind=button===2?'pull':'push';
+  if(button===1)return;
+  if(item.arrow&&!add&&!shift){
+    return setMoves(item.arrow,item.arrow.moves+(button===2?-1:1));
+  }
+  if(shift)return extend(item.node,kind);
+  if(button===2)return item.node&&remove(new Set([item.node]));
+  if(item.node){
+    if(!add)selection=new Set([item.node]);
+    else if(!selection.delete(item.node))selection.add(item.node);
+  }else if(selection.size>1||add)selection=new Set(); // first let go of the group
+  else{remember();selection=new Set([addNode(toGraph(mouse))]);return changed();}
+  draw();
+}
+board.addEventListener('pointerup',event=>{
+  if(!press)return;
+  mouse=place(event);
+  const ended=press;press=null;
+  if(!ended.mode)click(ended);
+  else if(ended.mode==='arrow'&&ended.over){remember();connect([ended.item.node],ended.over,ended.kind);changed();}
+  else if(ended.mode==='move')changed();
+  aim();draw();
+});
+function cancel(){
+  if(!press)return false;
+  const {mode,moving,before}=press;press=null;
+  if(mode==='move'){for(const {node,x,y} of moving){node.x=x;node.y=y;}done.pop();}
+  if(mode==='box')selection=before;
+  aim();draw();return true;
+}
+board.addEventListener('pointercancel',cancel);
+board.addEventListener('pointerleave',()=>{if(!press){mouse=null;aim();draw();}});
+board.addEventListener('wheel',event=>{
+  event.preventDefault();
+  mouse=place(event);
+  const pixels=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?board.clientHeight:1);
+  const scale=Math.max(.15,Math.min(4,view.scale*Math.exp(-pixels*(event.ctrlKey?.01:.0015)))),ratio=scale/view.scale;
+  Object.assign(view,{scale,x:mouse[0]-(mouse[0]-view.x)*ratio,y:mouse[1]-(mouse[1]-view.y)*ratio});aim();draw();
+},{passive:false});
+
+// ---- Keys act on what the mouse points at, as in an inventory.
+function dropHovered(){
+  if(hover?.arrow)remove(new Set(),hover.arrow);
+  else if(hover?.node&&!selection.has(hover.node))remove(new Set([hover.node]));
+  else remove(new Set(selection));
+}
+const keys={q:dropHovered,delete:dropHovered,backspace:dropHovered,f:()=>{if(hover?.arrow)flip(hover.arrow);},
+  z:undo,y:redo,t:tidy,escape:()=>{if(!cancel()){selection=new Set();draw();}}};
+document.addEventListener('keydown',event=>{
+  if(typing()){if(event.key==='Enter'||event.key==='Escape')document.activeElement.blur();return;}
+  const key=event.key.toLowerCase();
+  if(press&&key!=='escape')return;
+  if(event.ctrlKey||event.metaKey){
+    if(key==='a'){event.preventDefault();selection=new Set(graph.nodes.map(node=>node.name));draw();}
+    else if(key==='z'||key==='y'){event.preventDefault();if(key==='y'||event.shiftKey)redo();else undo();}
+  }else if(event.altKey)return;
+  else if(keys[key]){event.preventDefault();keys[key]();}
+});
+$('undo').onclick=()=>{undo();$('undo').blur();};
+$('tidy').onclick=()=>{tidy();$('tidy').blur();};
+let cycleChanged=false; // one undo step per visit to the field
+$('cycle').onfocus=()=>{cycleChanged=false;};
+$('cycle').oninput=()=>{
+  const value=$('cycle').valueAsNumber,cycle=value>0?value:null;
+  if(cycle===graph.cycle)return;
+  if(!cycleChanged)remember();
+  cycleChanged=true;graph.cycle=cycle;changed();
+};
+$('cycle').onkeydown=event=>{ // step from the usual cycle, not from 0
+  if(!$('cycle').value&&/^Arrow(Up|Down)$/.test(event.key))$('cycle').value=results.cycle??'';
+};
+new ResizeObserver(draw).observe(board);
+
+// ---- Start with the graph in the link, else the one from last time.
+let saved=null;
+try{saved=localStorage.getItem(SAVED);}catch{/* Storage is optional. */}
+try{if(saved)graph=read(saved);}catch{/* Start empty. */}
+function openLink(){
+  if(location.hash.length<2)return;
+  try{
+    const linked=read(decodeURIComponent(location.hash.slice(1)));
+    if(!linked.placed)arrange(linked);
+    if(graph.nodes.length)remember(); // Z brings the old one back
+    graph=linked;
+  }catch{note('The link holds no graph');}
+  history.replaceState(null,'',location.pathname+location.search);
+}
+function open(){openLink();$('cycle').value=graph.cycle??'';selection=new Set();changed();fit();}
+addEventListener('hashchange',()=>{if(location.hash.length>1)open();});
+open();

@@ -1,11 +1,11 @@
 // Draws a carry graph as SVG, bodies near their (z, y) position in the flyer.
-const el=(tag,attributes={},parent)=>{
+export const el=(tag,attributes={},parent)=>{
   const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
   for(const name in attributes)node.setAttribute(name,attributes[name]);
   parent?.append(node);return node;
 };
 export const rounded=value=>String(Math.round(value*10)/10);
-const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])||1e-6;
+export const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])||1e-6;
 
 /** The longest loop of arrows (the one with most moves among equals), as node numbers
  * in order. Gives up looking for a longer one after a fixed number of steps. */
@@ -65,7 +65,7 @@ function onCircle(home,edges){
 
 /** Even out arrow lengths and keep nodes off each other and off other arrows, while
  * staying close to the true positions, or to the circle. Returns points with arrow length ~1. */
-function layout(nodes,edges,circle){
+export function layout(nodes,edges,circle){
   const count=nodes.length,mean=axis=>nodes.reduce((sum,node)=>sum+node[axis],0)/count;
   const cz=mean('z'),cy=mean('y');
   const extent=Math.max(1e-6,...nodes.map(node=>Math.max(Math.abs(node.z-cz),Math.abs(node.y-cy))));
@@ -103,6 +103,25 @@ function layout(nodes,edges,circle){
       points[i][axis]+=limit(force[i][axis]+.08*(home[i][axis]-points[i][axis]));
   }
   return points.map(([x,y])=>[x/unit,y/unit]);
+}
+
+export const R=19; // of a node
+/** The curved line of an arrow between nodes at a and b. Opposite arrows bend away from
+ * each other; `nth` arrows before it already run the same way. Returns the path and
+ * its point at 0..1. */
+export function curve(a,b,nth=0){
+  const length=distance(a,b),bend=Math.min(.17*length,40)*(nth?2.3:1);
+  const c=[(a[0]+b[0])/2-(b[1]-a[1])/length*bend,(a[1]+b[1])/2+(b[0]-a[0])/length*bend];
+  const toward=(p,gap)=>{const d=distance(p,c);return [p[0]+(c[0]-p[0])/d*gap,p[1]+(c[1]-p[1])/d*gap];};
+  const start=toward(a,R+1),end=toward(b,R+3);
+  return {d:`M${start} Q${c} ${end}`,at:t=>[0,1].map(i=>(1-t)**2*start[i]+2*t*(1-t)*c[i]+t*t*end[i])};
+}
+export const strokeWidth=moves=>.8+1.2*Math.sqrt(moves);
+/** Arrow heads, for marker-end="url(#arrow-push)" and "url(#arrow-pull)". */
+export function arrowHeads(svg){
+  const defs=el('defs',{},svg);
+  for(const kind of ['push','pull'])el('path',{d:'M0,1 L9,5 L0,9 z',class:`head ${kind}`},
+    el('marker',{id:`arrow-${kind}`,viewBox:'0 0 10 10',refX:8.5,refY:5,markerWidth:11,markerHeight:11,orient:'auto',markerUnits:'userSpaceOnUse'},defs));
 }
 
 /** Let the wheel zoom and a drag pan `layer`, a group of `width` x `height` inside
@@ -144,18 +163,16 @@ export const bodiesOf=item=>!item?[]:item.arrow?[item.arrow.src,item.arrow.dst]:
 
 /** Draw into `parent`. `pick({body}|{arrow}|null)` is called on clicks, and `point`
  * likewise while the mouse is over something (null: nothing). `view` keeps the zoom
- * between redraws; `circle` puts the main ring on a circle. Returns `show(item)`, which
- * marks a body or arrow: only the caller decides what is marked. */
+ * between redraws; `circle` puts the main ring on a circle. Returns the nodes' `points`
+ * and `mark(item)`, which marks a body or arrow: only the caller decides what is marked. */
 export function drawGraph(parent,graph,view,pick,point,circle){
   const {nodes}=graph,edges=graph.edges.filter(edge=>edge.moves>=.05);
-  const R=19,margin=R+16,points=layout(nodes,edges,circle);
+  const margin=R+16,points=layout(nodes,edges,circle);
   const low=[0,1].map(axis=>Math.min(...points.map(point=>point[axis]))),high=[0,1].map(axis=>Math.max(...points.map(point=>point[axis])));
   const span=Math.max(high[0]-low[0],high[1]-low[1],1e-6),scale=Math.max(92,Math.min(240,(480-2*margin)/span));
   const at=points.map(point=>point.map((value,axis)=>(value-low[axis])*scale+margin));
   const svg=el('svg',{role:'img','aria-label':'Carry graph'},parent),layer=el('g',{},svg);
-  const defs=el('defs',{},svg);
-  for(const kind of ['push','pull'])el('path',{d:'M0,1 L9,5 L0,9 z',class:`head ${kind}`},
-    el('marker',{id:`arrow-${kind}`,viewBox:'0 0 10 10',refX:8.5,refY:5,markerWidth:11,markerHeight:11,orient:'auto',markerUnits:'userSpaceOnUse'},defs));
+  arrowHeads(svg);
   const lines=el('g',{},layer),circles=el('g',{},layer),labels=el('g',{},layer);
   const parts=[],used=new Map(),heaviest=Math.max(...nodes.map(node=>node.load));
   const mark=current=>{
@@ -176,13 +193,10 @@ export function drawGraph(parent,graph,view,pick,point,circle){
   };
   for(const arrow of edges){
     const a=at[arrow.src],b=at[arrow.dst],pair=`${arrow.src}>${arrow.dst}`,nth=used.get(pair)||0;used.set(pair,nth+1);
-    const length=distance(a,b),bend=Math.min(.17*length,40)*(nth?2.3:1);
-    const c=[(a[0]+b[0])/2-(b[1]-a[1])/length*bend,(a[1]+b[1])/2+(b[0]-a[0])/length*bend];
-    const toward=(p,q,gap)=>{const d=distance(p,q);return [p[0]+(q[0]-p[0])/d*gap,p[1]+(q[1]-p[1])/d*gap];};
-    const start=toward(a,c,R+1),end=toward(b,c,R+3),d=`M${start} Q${c} ${end}`;
-    const line=el('path',{d,class:`arrow ${arrow.kind}`,'stroke-width':.8+1.2*Math.sqrt(arrow.moves),'marker-end':`url(#arrow-${arrow.kind})`},lines);
+    const {d,at:along}=curve(a,b,nth),middle=along(.5);
+    const line=el('path',{d,class:`arrow ${arrow.kind}`,'stroke-width':strokeWidth(arrow.moves),'marker-end':`url(#arrow-${arrow.kind})`},lines);
     const hit=el('path',{d,class:'hit'},lines);
-    const label=el('text',{x:.25*start[0]+.5*c[0]+.25*end[0],y:.25*start[1]+.5*c[1]+.25*end[1]+4,class:'count'},labels);
+    const label=el('text',{x:middle[0],y:middle[1]+4,class:'count'},labels);
     label.textContent=rounded(arrow.moves);
     add(line,{arrow});add(label,{arrow});interactive(hit,{arrow});
   }
@@ -195,5 +209,5 @@ export function drawGraph(parent,graph,view,pick,point,circle){
   });
   svg.addEventListener('click',()=>pick(null));
   zoomable(svg,layer,(high[0]-low[0])*scale+2*margin,(high[1]-low[1])*scale+2*margin,view);
-  return mark;
+  return {mark,points:at};
 }

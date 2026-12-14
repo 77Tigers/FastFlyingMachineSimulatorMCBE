@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FastFlyer · Graph editor</title>
+  <link rel="stylesheet" href="../style.css?v=__STYLE_HASH__">
+  <link rel="stylesheet" href="./editor.css?v=__GRAPH_HASH__">
+</head>
+<body class="graph-editor">
+  <header>
+    <a class="top-btn secondary" href="../" title="Back to the flyer viewer">← Viewer</a>
+    <dl class="graph-stats">
+      <div class="pl" title="Estimated push limit: best case – typical"><dt>Estimated PL</dt><dd id="pl">—</dd></div>
+      <div><dt>Speed</dt><dd id="speed">—</dd></div>
+      <div title="The most pushes and pulls that any segment gets per cycle"><dt>Moves</dt><dd id="moves">—</dd></div>
+      <div title="Empty: the usual cycle for this many moves"><dt><label for="cycle">Cycle (rt)</label></dt><dd><input id="cycle" type="number" min="1" step="1" autocomplete="off"></dd></div>
+      <div id="warning-box" hidden><dt>Check</dt><dd id="warning" class="warning"></dd></div>
+    </dl>
+    <button id="undo" class="top-btn secondary" type="button" title="Undo (Z) · redo (Y)">Undo</button>
+    <button id="tidy" class="top-btn secondary" type="button" title="Arrange the graph, main ring on a circle (T)">Tidy</button>
+  </header>
+  <main class="graph">
+    <svg id="board" role="application" aria-label="Graph editor"></svg>
+    <p id="empty" class="graph-note">Click anywhere to add a segment</p>
+    <p id="note" class="note" role="status" hidden></p>
+    <p id="hint" class="hint"></p>
+  </main>
+  <script type="module" src="./editor.js?v=__GRAPH_HASH__"></script>
+</body>
+</html>

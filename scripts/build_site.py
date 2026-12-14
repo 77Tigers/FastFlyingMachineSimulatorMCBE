@@ -15,7 +15,7 @@ from fastflyer import Block, Flyer, Kind
 from scripts.update_bank import engine_fingerprint
 
 VIEWER = ROOT / "viewer"
-# Folders of browser modules, with the placeholder that stands for their hash.
+# Folders of browser modules (and pages), with the placeholder that stands for their hash.
 MODULES = {"multiplayer": "__MP_HASH__", "graph": "__GRAPH_HASH__"}
 # Browser copies of npm packages, as {node_modules source: dist/vendor destination}.
 VENDOR = {
@@ -85,11 +85,12 @@ def main() -> None:
                 copy_module(match, DIST / "vendor" / destination / match.name)
         else:
             copy_module(modules / source, DIST / "vendor" / destination)
-    # Modules of a folder import each other with ?v=<placeholder>, so one hash of
-    # the whole folder busts every cached module together.
-    hashes = {"__IO_HASH__": digest(DIST / "flyer-io.js")}
+    # Files of a folder name each other with ?v=<placeholder>, so one hash of
+    # the whole folder busts every cached file together.
+    hashes = {"__IO_HASH__": digest(DIST / "flyer-io.js"), "__STYLE_HASH__": digest(DIST / "style.css")}
     for folder, placeholder in MODULES.items():
-        sources = sorted(path for path in (VIEWER / folder).glob("*.js") if not path.name.endswith(".test.js"))
+        sources = sorted(path for path in (VIEWER / folder).iterdir()
+                         if path.suffix in (".js", ".css", ".html") and not path.name.endswith(".test.js"))
         hashes[placeholder] = sha256(b"".join(path.read_bytes() for path in sources)
                                      + hashes["__IO_HASH__"].encode()).hexdigest()[:12]
         shutil.rmtree(DIST / folder, ignore_errors=True)
@@ -141,9 +142,8 @@ def main() -> None:
     hashes |= {"__WASM_HASH__": digest(wasm), "__BANK_HASH__": digest(DIST / "bank.json")}
     app.write_text(fill(app.read_text(encoding="utf-8"), hashes), encoding="utf-8")
     html = DIST / "index.html"
-    html.write_text(html.read_text(encoding="utf-8")
-        .replace("__STYLE_HASH__", digest(DIST / "style.css"))
-        .replace("__APP_HASH__", digest(app)), encoding="utf-8")
+    hashes["__APP_HASH__"] = digest(app)
+    html.write_text(fill(html.read_text(encoding="utf-8"), hashes), encoding="utf-8")
     print(f"Built {DIST} with {len(manifest)} bank flyers")
 
 
