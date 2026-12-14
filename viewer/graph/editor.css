@@ -21,7 +21,6 @@
 #board .below{font-size:11px;fill:#8aa2a7;paint-order:stroke;stroke:#0e161a;stroke-width:4px}
 #board .below.warning{fill:#f2c063}
 #board .box{fill:#6fe6d414;stroke:#6fe6d4;stroke-width:1}
-#board .dot{fill:#2b3c44;stroke:none}
 .graph-editor .hint,.graph-editor .note{position:absolute;left:0;right:0;margin:0;text-align:center;pointer-events:none}
 .graph-editor .hint{bottom:16px;color:#7f969b;font-size:12px}
 .graph-editor .note{top:14px;color:#ffb3a8}

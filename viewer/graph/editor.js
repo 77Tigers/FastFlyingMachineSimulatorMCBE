@@ -5,7 +5,7 @@ import {read,write} from './text.js?v=__GRAPH_HASH__';
 import {bodyName} from './blocks.js?v=__GRAPH_HASH__';
 
 const $=id=>document.getElementById(id),board=$('board');
-const SPACING=125,GRID=20,SAVED='fastflyer-graph-editor';
+const SPACING=125,SAVED='fastflyer-graph-editor';
 let graph={nodes:[],arrows:[],cycle:null}; // arrows name their segments
 let selection=new Set(),hover=null,results=null;
 let undone=[],done=[]; // graphs, oldest first
@@ -30,7 +30,7 @@ function freeName(){
   for(let i=0;;i++)if(!used.has(bodyName(i)))return bodyName(i);
 }
 function addNode([x,y]){
-  const node={name:freeName(),x:Math.round(x/GRID)*GRID,y:Math.round(y/GRID)*GRID};
+  const node={name:freeName(),x,y};
   graph.nodes.push(node);return node.name;
 }
 /** One more push or pull of `dst` by each source. */
@@ -84,7 +84,7 @@ function paste(text,at){
   if(!added.placed)arrange(added);
   remember();
   const first=!graph.nodes.length,[left,top,right,bottom]=bounds(added.nodes);
-  const snap=value=>Math.round(value/GRID)*GRID,dx=snap(at[0]-(left+right)/2),dy=snap(at[1]-(top+bottom)/2),names=new Map();
+  const dx=at[0]-(left+right)/2,dy=at[1]-(top+bottom)/2,names=new Map();
   for(const node of added.nodes){
     const taken=nodeNamed(node.name),name=taken?freeName():node.name;names.set(node.name,name);
     graph.nodes.push({name,x:node.x+dx,y:node.y+dy});
@@ -204,11 +204,7 @@ const hints={
 };
 function paint(){
   board.replaceChildren();arrowHeads(board);
-  const {x,y,scale}=view,grid=GRID*2*scale;
-  if(grid>14){
-    const pattern=el('pattern',{id:'grid',width:grid,height:grid,x:x-grid/2,y:y-grid/2,patternUnits:'userSpaceOnUse'},el('defs',{},board));
-    el('circle',{cx:grid/2,cy:grid/2,r:1,class:'dot'},pattern);el('rect',{width:'100%',height:'100%',fill:'url(#grid)'},board);
-  }
+  const {x,y,scale}=view;
   const layer=el('g',{transform:`translate(${x} ${y}) scale(${scale})`},board),labels=el('g');
   const target=press?.mode==='arrow'?press.over:null;
   lines().forEach(({arrow,line},i)=>{
@@ -279,10 +275,7 @@ board.addEventListener('pointermove',event=>{
     const [a,b]=toGraph(press.from),[c,d]=toGraph(mouse),inside=(value,from,to)=>value>=Math.min(from,to)&&value<=Math.max(from,to);
     selection=new Set([...press.before,...graph.nodes.filter(({x,y})=>inside(x,a,c)&&inside(y,b,d)).map(node=>node.name)]);
   }else if(press.mode==='move'){
-    // The segment under the mouse stays on the grid, and the others keep their places around it.
-    const lead=press.moving.find(({node})=>node.name===press.item.node),snap=value=>Math.round(value/GRID)*GRID;
-    const x=snap(lead.x+dx/view.scale)-lead.x,y=snap(lead.y+dy/view.scale)-lead.y;
-    for(const start of press.moving){start.node.x=start.x+x;start.node.y=start.y+y;}
+    for(const {node,x,y} of press.moving){node.x=x+dx/view.scale;node.y=y+dy/view.scale;}
   }else{const over=under(mouse)?.node;press.over=over===press.item.node?null:over;}
   draw();
 });
