@@ -25,6 +25,13 @@ weights) is below under "Old model" and in `old_model.py`.
    Plus the glue that holds a piston beyond one cell of the segment that brought it: a second cell in a row, or a cell of
    its victim beside it (2026-12-15; read from the timing).  On the bank this makes 11 graphs exact instead of 8 and
    brings the mmwmmw rings from 13 to 15 (real 19); it puts opus_cool 1 too high.
+   Plus crowding (2026-12-15): a segment meets 3 partners (segments it shares an arrow with) for free; each further one
+   needs a tentacle of 2, 3, 4, ... glue, grown by the lightest of it and its partners.  Bank evidence: optimised
+   segments with 3 partners have 0-1 extra glue, 4 partners 2-3, 5 partners 4 (mmwmw_two_bodies_pulled_twice); beyond
+   that only solver-made flyers (ab_*, pulling3_tenbody, wmwmmm_screw6: 20-100 extra), so the growth past 5 is a guess.
+   On the bank no estimate within 0-2 changes, opus_cool is exact again, the big misses shrink by 3-7, and the dense
+   5-body 3.33 graph goes from 15 to 19.  Not built: counting partners per slice (contacts at different x sharing a
+   side); the bank has no crowded long segments to test it on.
 5. **Result** up to PL26 (best flyer per graph, 40 graphs): real - estimate is 0 for 8, 1 for 10, 2 for 9.  One is 1 too high
    (tm_7pl: shared pull).  Too low by 5-10: mmwmmw flyers (hopping, two glue cells in a row), four_push_ring, exclusive_roles_3p333.
    The rules were adjusted while looking at these flyers, so this is not a test on unseen ones.

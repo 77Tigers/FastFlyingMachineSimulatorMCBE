@@ -3,7 +3,7 @@
 // they fit the bank: flyers/WIP/experiments/pl_from_graph_20261214/NOTES.md.
 import {schedule,riders,counts} from './timing.js?v=__GRAPH_HASH__';
 
-const MAX_EXTRA=20;
+const MAX_EXTRA=20,FREE=3;
 
 /** Glue and redstone of a flat segment that is pushed `p` and pulled `q` times per cycle. The
  * pushers stand in a row with redstone of the segment between them, so one block serves two.
@@ -180,8 +180,19 @@ function measure(count,arrows,moves,cycle,steps){
       const i=list.reduce((a,b)=>got.loads[b]<got.loads[a]?b:a);
       got.loads[i]++;parts[i].power++;
     }
+    // Crowding: a segment meets 3 partners for free; each further one needs a tentacle of glue, each 1 longer
+    // than the last (2, 3, 4, ...). The segment or one of its partners grows it, whichever is lightest.
+    const tentacles=[];
+    partners.forEach((list,i)=>{for(let k=1;k<=list.length-FREE;k++)tentacles.push({len:k+1,list:[i,...list]});});
+    for(const {len,list} of tentacles.sort((a,b)=>b.len-a.len)){
+      const i=list.reduce((a,b)=>got.loads[b]<got.loads[a]?b:a);
+      got.loads[i]+=len;parts[i].glue+=len;
+    }
     return {pl:Math.max(...got.loads),...got,parts,open,timing};
   };
+  const partners=Array.from({length:count},()=>new Set());
+  for(const {src,dst} of arrows)if(src!==dst){partners[src].add(dst);partners[dst].add(src);}
+  partners.forEach((set,i)=>{partners[i]=[...set].sort((a,b)=>a-b);});
   const finished=pushed.every((n,i)=>n+pulled[i]===moves);
   const weigh={blocks:blocks.map(({glue,redstone})=>glue+redstone),limit:timing=>result(timing).pl??Infinity,
     power:finished?arrows.reduce((sum,{moves:n},i)=>sum+(alone(i)?n:0),0):0};
