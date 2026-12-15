@@ -52,6 +52,19 @@ Words and places first, arrows second: then every possible arrow is known and th
 "impossible" always means: by these rules, flat, with these words.  None of these graphs has been built as a flyer yet.
 A balanced 4+4 graph has a valid timing at 3.333 and at 3.077 bps, but needs pistons held by two glue cells in a row.
 
+## Layouts to explore (2026-12-15)
+Small symmetric graphs, PL by the graph editor's estimate (`tools/graph_pl.mjs`); none built except the diamond.  The rings
+beat `graph_search.py` because they use longer segments (length 3-5), which that search leaves out.
+- 2.5 bps PL8, two segments: `{"arrows":["A>B 2","B<A 2"]}`
+- 2.5 bps PL6, diamond (built at PL9, [pl6_25_20261215](../pl6_25_20261215/NOTES.md)): `{"arrows":["D<B 1","A>B 1","E<C 1","A>C 1","C>D 1","C>E 1","B>D 1","B>E 1","C<A 1","B<A 1"]}`
+- 2.5 bps PL7, hexagon, all six at 7, each pushed by one neighbour and pulled by the other: `{"arrows":["A>B 1","B<A 1","B>C 1","C<B 1","C>D 1","D<C 1","D>E 1","E<D 1","E>F 1","F<E 1","F>A 1","A<F 1"]}`
+- 3 bps PL11, two segments, each pushed once and pulled twice: `{"arrows":["A>B 1","A<B 2","B>A 1","B<A 2"]}`
+- 3 bps PL11, square: `{"arrows":["A>B 1","B<A 2","B>C 1","C<B 2","C>D 1","D<C 2","D>A 1","A<D 2"]}`
+- 3 bps PL11, square with pulls across the diagonal, all four at 11: `{"arrows":["A>B 1","C<A 2","B>C 1","D<B 2","C>D 1","A<C 2","D>A 1","B<D 2"]}`
+- 3 bps PL11, pentagon, pushed twice and pulled once: `{"arrows":["A>B 2","B<A 1","B>C 2","C<B 1","C>D 2","D<C 1","D>E 2","E<D 1","E>A 2","A<E 1"]}`
+- 3.333 bps PL13, triangle: `{"arrows":["A>B 2","B<A 2","B>C 2","C<B 2","C>A 2","A<C 2"]}`
+- 3.333 bps PL13, hexagon with pushes that skip one, all six at 13: `{"arrows":["A>C 2","B<A 2","B>D 2","C<B 2","C>E 2","D<C 2","D>F 2","E<D 2","E>A 2","F<E 2","F>B 2","A<F 2"]}`
+
 # Old model
 Question (user): given only the graph of pushes and pulls, predict the PL, all segments at once, minimising the
 heaviest one, including "should this segment reach back?" and loops.  Tool: `old_model.py`.
