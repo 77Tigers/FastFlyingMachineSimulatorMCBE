@@ -65,6 +65,25 @@ beat `graph_search.py` because they use longer segments (length 3-5), which that
 - 3.333 bps PL13, triangle: `{"arrows":["A>B 2","B<A 2","B>C 2","C<B 2","C>A 2","A<C 2"]}`
 - 3.333 bps PL13, hexagon with pushes that skip one, all six at 13: `{"arrows":["A>C 2","B<A 2","B>D 2","C<B 2","C>E 2","D<C 2","D>F 2","E<D 2","E>A 2","F<E 2","F>B 2","A<F 2"]}`
 
+## 3.33 bps graphs checked for realism (2026-12-15)
+Ranked by `tools/word_load.py` (carrier cells + riders + contacts + power, with a power source for every piston) and
+by the editor.  Every graph below also passes `tools/slot_closure.py`.
+- **Record's words + 2 helpers** (5 bodies: mmmmww, mmwwmm, wwmmmm, mmmwmw, mwwmmm): load 16, editor 15.  The record uses
+  the first three words with 20 bodies; the helpers give the power that three bodies alone cannot.
+  `{"arrows":["A<B 1","A<C 1","A>D 1","B<A 1","B<C 1","B<E 1","B>C 1","C<A 1","C<B 1","C<D 1","C>A 1","C>D 1","D<B 2","D<C 1","D<E 2","D>E 1","E<A 1","E<D 1"]}`
+- **Towers and zigzags** (4 bodies: mmmmww, mmmwmw, mwwmmm, wmwmmm): load 17, editor 15.
+  `{"arrows":["A<C 1","A<D 1","A>B 1","B<A 1","B<C 1","B>C 2","B>D 1","C<A 1","C<B 1","C<D 1","C>D 1","D<A 1","D>A 1","D>B 2"]}`
+- **Pull triangle** (mmwmmw family, like the PL19 rings): each body pulls the next 4 times.  Load 18, editor 15.
+  `{"arrows":["A<B 4","B<C 4","C<A 4"]}`
+
+Findings:
+- The editor's glue rule misses the carrier cells of hopping pistons.  In mmwmmw rings every piston needs 2
+  carrier cells, about 8 per body: the editor says 13 where the real ring is 19.
+- No set of 2-4 bodies gets below load 17 by `word_load.py`.
+- The two-body 3.33 set (mmwmmw + mwmmwm) passes `slot_closure` but has no plan with single-cell carriers.
+- The two-body 3 bps twins are built: [bank/pl33/two_body_3bps](../../../bank/pl33/two_body_3bps.flyer)
+  ([notes](../twin3_20261215/NOTES.md)).
+
 # Old model
 Question (user): given only the graph of pushes and pulls, predict the PL, all segments at once, minimising the
 heaviest one, including "should this segment reach back?" and loops.  Tool: `old_model.py`.

@@ -18,8 +18,9 @@ pull (sticky) fired at t-1.  A piston fired at f is
   - a hopper, if in each of its moving slots some body moving then can carry it (a glue cell beside it) without that
     cell sitting beside it again at the fire slot while the body moves (checker: touches_unfired_piston; with
     --strict the old rule: at neither frozen slot).  A pusher's own victim may touch it at the fire slot.
-Race rule (on unless --norace): a push at t on a victim that also moved at t-1 races the pusher's carrier, so a move
-right after a move must be a pull.  Power: a redstone block on body X with a unique relative offset at the fire slot
+Race rule (on unless --norace): a push at t on a victim that also moved at t-1 races the pusher's carrier, unless
+that carrier is the victim itself: such a push is a hopper carried by its victim in t-1 (bank/pl33/two_body_3bps).
+Power: a redstone block on body X with a unique relative offset at the fire slot
 (rb:X; not for a push whose victim moved at f-1 while X rested then: the contact would drag X's block), or an
 observer on X, which pulses at t iff X moved at t-1, with the fire-slot offset unique among X's pulses (ob:X).
 
@@ -55,8 +56,8 @@ class Closure:
         S = self.S
         return tuple(0 if t % S in (f % S, (f + 1) % S) else 1 for t in range(S))
 
-    def carriers(self, f, victim, sticky):
-        """{moving slot of the hopper: [bodies that can carry it there]}"""
+    def carriers(self, f, victim, sticky, race=False):
+        """{moving slot of the hopper: [bodies that can carry it there]}; race: only the victim may carry it in f-1"""
         wp = self.traj(f); S = self.S; out = {}
         for t in range(S):
             if not wp[t]: continue
@@ -67,6 +68,7 @@ class Closure:
                 if self.strict: bad = [s for s in range(S) if wx[s] and not wp[s]]
                 else: bad = [f] if wx[f] and (sticky or n != victim) else []
                 if any(off[s] == off[t] for s in bad): continue
+                if race and t == (f - 1) % S and n != victim: continue
                 out[t].append(n)
         return out
 
@@ -80,10 +82,10 @@ class Closure:
             if f in pulses and [off[t] for t in pulses].count(off[f]) == 1: out.append('ob:' + n)
         return out
 
-    def hosts(self, f, victim, sticky):
+    def hosts(self, f, victim, sticky, race=False):
         wp = self.traj(f)
-        r = [n for n, wx in self.B.items() if wx == wp and n != victim]
-        if all(self.carriers(f, victim, sticky).values()): r.append('hop')
+        r = [] if race else [n for n, wx in self.B.items() if wx == wp and n != victim]
+        if all(self.carriers(f, victim, sticky, race).values()): r.append('hop')
         return r
 
     def options(self):
@@ -93,8 +95,8 @@ class Closure:
                 if not wv[t]: continue
                 o = []
                 for kind, f in (('push', t), ('pull', (t - 1) % S)):
-                    if kind == 'push' and wv[(t - 1) % S] and self.race: continue
-                    h = self.hosts(f, v, kind == 'pull'); s = self.sources(f, v, kind == 'push')
+                    race = kind == 'push' and wv[(t - 1) % S] and self.race
+                    h = self.hosts(f, v, kind == 'pull', race); s = self.sources(f, v, kind == 'push')
                     if h and s: o.append((kind, f, h, s))
                 opts[(v, t)] = o
         return opts
@@ -119,7 +121,8 @@ class Closure:
                         for s in range(S):
                             if self.B[h][s]: rid[(h, s)].append(y)
                     else:
-                        for s, cs in self.carriers(f, v, kind == 'pull').items():
+                        race = kind == 'push' and self.B[v][(t - 1) % S] and self.race
+                        for s, cs in self.carriers(f, v, kind == 'pull', race).items():
                             zs = [m.NewBoolVar('') for _ in cs]
                             m.Add(sum(zs) == y)
                             for c, z in zip(cs, zs):

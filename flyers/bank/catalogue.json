@@ -705,6 +705,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl33/two_body_3bps.flyer": {
+      "sha256": "23487467a0808f13e27b1799090062c48e07654cde6d9560f9aeb993f3af731a",
+      "ticks": 10000,
+      "distance": 3000,
+      "speed_bps": 3.0,
+      "extensions": 6000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl34/ab_push_pull_7body.flyer": {
       "sha256": "9316c2553eda59f15ab3869cff02bf62178f22ce9becbfd34e279a68b7649d1a",
       "ticks": 10000,

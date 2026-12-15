@@ -31,15 +31,20 @@ from spacetime_route import _key
 
 
 def pieces(B):
-    """glue-connected pieces of a body (a redstone block or observer joins only through a glue neighbour)"""
-    cells = B.cells; left = set(cells); out = []
+    """glue-connected pieces of a body; a redstone block or observer belongs to a piece it touches but never joins two"""
+    cells = B.cells; left = {c for c in cells if cells[c][0] == 'G'}; out = []
     while left:
         st = [left.pop()]; c = set(st)
         while st:
             x = st.pop()
             for y in nb(x):
-                if y in left and (cells[x][0] == 'G' or cells[y][0] == 'G'): left.remove(y); c.add(y); st.append(y)
+                if y in left: left.remove(y); c.add(y); st.append(y)
         out.append(c)
+    for x in cells:
+        if cells[x][0] == 'G': continue
+        home = next((c for c in out if any(y in c and cells[y][0] == 'G' for y in nb(x))), None)
+        if home is None: out.append({x})
+        else: home.add(x)
     return sorted(out, key=len, reverse=True)
 
 
