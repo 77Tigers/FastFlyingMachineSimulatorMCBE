@@ -1,4 +1,5 @@
-"""Space-time design checker for flyers whose pistons all face +X / -X (6-slot cycles, +4 per cycle by default).
+"""Space-time design checker for flyers whose pistons all face +X / -X (6-slot cycles, +4 per cycle by default; any
+number of slots with Design(slots=S, cycle_dx=moves)).
 
 A design lists bodies (glue / redstone / observer cells, a move word per slot) and pistons.  Every piston fires once per
 cycle: it is frozen in its fire slot f and in f+1 and moves +1 in every other slot (so its whole trajectory follows
@@ -34,30 +35,31 @@ class Body:
     def __init__(self, name, word, mat):
         self.name, self.word, self.mat = name, tuple(word), mat
         self.cells = {}            # pos at slot 0 -> ('G',) | ('R',) | ('O', dir)
-        self.D = [sum(self.word[:t]) for t in range(7)]
+        self.D = [sum(self.word[:t]) for t in range(len(self.word) + 1)]
 
     def pos(self, p, t): return sx(p, self.D[t])
 
 
 class Piston:
-    def __init__(self, name, sticky, f, pos_f, victim, note=''):
-        self.name, self.sticky, self.f, self.pf, self.victim, self.note = name, sticky, f % 6, pos_f, victim, note
+    def __init__(self, name, sticky, f, pos_f, victim, note='', S=6):
+        self.S = S
+        self.name, self.sticky, self.f, self.pf, self.victim, self.note = name, sticky, f % S, pos_f, victim, note
         self.face = -1 if sticky else 1
         g = {self.f: 0}
-        for t in range(self.f + 1, 7):
+        for t in range(self.f + 1, S + 1):
             g[t] = g[t - 1] + self.mv(t - 1)
         for t in range(self.f - 1, -1, -1):
             g[t] = g[t + 1] - self.mv(t)
-        self.P = [sx(pos_f, g[t]) for t in range(7)]
+        self.P = [sx(pos_f, g[t]) for t in range(S + 1)]
 
-    def frozen(self, t): return t % 6 in (self.f, (self.f + 1) % 6)
+    def frozen(self, t): return t % self.S in (self.f, (self.f + 1) % self.S)
     def mv(self, t): return 0 if self.frozen(t) else 1
 
 
 class Design:
-    def __init__(self, cycle_dx=4):
+    def __init__(self, cycle_dx=4, slots=6):
         self.bodies, self.pistons, self.columns = {}, [], []
-        self.dx = cycle_dx
+        self.dx, self.S = cycle_dx, slots
 
     # ------------------------------------------------------------ building
     def body(self, name, word, mat):
@@ -71,15 +73,16 @@ class Design:
 
     def piston(self, name, sticky, f, pos_f, victim, note=''):
         """pos_f: absolute position at the start of slot f (slot-0 frame of the same cycle)."""
-        p = Piston(name, sticky, f, tuple(pos_f), victim, note); self.pistons.append(p); return p
+        p = Piston(name, sticky, f, tuple(pos_f), victim, note, self.S); self.pistons.append(p); return p
 
     def column(self, name, host, homes):
         """normal pistons on `host`, homes = positions at the start of the host's first move slot (all at home)."""
         h = self.bodies[host]
-        run = [t for t in range(6) if h.word[t] and not h.word[(t - 1) % 6]]
+        S = self.S
+        run = [t for t in range(S) if h.word[t] and not h.word[(t - 1) % S]]
         assert len(run) == 1, 'column host needs one moving run'
         s0 = run[0]
-        slots = [(s0 + k) % 6 for k in range(len(homes))]
+        slots = [(s0 + k) % S for k in range(len(homes))]
         assert all(h.word[s] for s in slots)
         self.columns.append(dict(name=name, host=host, homes=[tuple(x) for x in homes], s0=s0, slots=slots))
 
@@ -92,12 +95,12 @@ class Design:
             for k, home in enumerate(c['homes']):
                 s = c['slots'][perm[k]]
                 # home given at slot s0 start; at slot s the host has moved (s - s0) mod 6 times since then
-                ds = (s - c['s0']) % 6
+                ds = (s - c['s0']) % self.S
                 pf = sx(home, ds)
                 # express in the slot-0 frame of the cycle containing s: if s < s0 the frame is one cycle later
                 if s < c['s0']:
                     pf = sx(pf, -self.dx)
-                out.append(Piston(f"{c['name']}{k}", False, s, pf, c['host'], note='col'))
+                out.append(Piston(f"{c['name']}{k}", False, s, pf, c['host'], note='col', S=self.S))
         return out
 
     # ------------------------------------------------------------ state
@@ -108,7 +111,7 @@ class Design:
                 items.append((b.pos(p0, t), ('B', b.name, kind)))
         for p in pistons:
             items.append((p.P[t], ('P', p.name, p)))
-            if (t - 1) % 6 == p.f:
+            if (t - 1) % self.S == p.f:
                 items.append((sx(p.P[t], p.face), ('A', p.name, p)))
         errs = []
         for pos, it in items:
@@ -126,7 +129,7 @@ class Design:
         P = pistons if pistons is not None else self.instantiate()
         errs = []
         byname = {p.name: p for p in P}
-        for t in range(6):
+        for t in range(self.S):
             occ, e = self.state(P, t); errs += e
             mov = {pos: it for pos, it in occ.items() if self.moves(it, t)}
             ext_heads = {}
@@ -144,14 +147,14 @@ class Design:
                             errs.append(('push_victim', t, p.name, front, it[1] if it else None))
                         elif not self.bodies[p.victim].word[t]:
                             errs.append(('victim_rests', t, p.name))
-                if p.sticky and (t - 1) % 6 == p.f:
+                if p.sticky and (t - 1) % self.S == p.f:
                     cell = sx(p.P[t], -2)
                     it = occ.get(cell)
                     if not it or it[0] != 'B' or it[1] != p.victim or it[2][0] != 'G':
                         errs.append(('pull_victim', t, p.name, cell, it[1] if it else None))
                     elif not self.bodies[p.victim].word[t]:
                         errs.append(('victim_rests', t, p.name))
-            pull_ok = {sx(p.P[t], -1): sx(p.P[t], -2) for p in P if p.sticky and (t - 1) % 6 == p.f}
+            pull_ok = {sx(p.P[t], -1): sx(p.P[t], -2) for p in P if p.sticky and (t - 1) % self.S == p.f}
             for pos, it in mov.items():
                 d = sx(pos, 1)
                 o = occ.get(d)
@@ -242,7 +245,7 @@ class Design:
         hard = {}
         out = {}
         for b in self.bodies.values():
-            if not b.word[(t - 1) % 6]: continue
+            if not b.word[(t - 1) % self.S]: continue
             for p0, kind in b.cells.items():
                 if kind[0] == 'O':
                     o = b.pos(p0, t)
@@ -278,7 +281,7 @@ class Design:
     def loads(self, pistons=None):
         P = pistons if pistons is not None else self.instantiate()
         out = {}
-        for t in range(6):
+        for t in range(self.S):
             occ, _ = self.state(P, t)
             for b in self.bodies.values():
                 if not b.word[t]: continue
@@ -308,7 +311,7 @@ class Design:
         mx = 0
         for b in self.bodies.values():
             row = []
-            for t in range(6):
+            for t in range(self.S):
                 if (b.name, t) in L:
                     own, r, f, names = L[(b.name, t)]
                     tot = own + r + f; mx = max(mx, tot)
@@ -326,9 +329,9 @@ class Design:
                 pos = b.pos(p0, t0)
                 if kind[0] == 'G': f.set(pos, Block(Kind.SLIME if b.mat == 'S' else Kind.HONEY))
                 elif kind[0] == 'R': f.set(pos, Block(Kind.REDSTONE_BLOCK))
-                else: f.set(pos, Block.observer(kind[1], powered=bool(b.word[(t0 - 1) % 6])))
+                else: f.set(pos, Block.observer(kind[1], powered=bool(b.word[(t0 - 1) % self.S])))
         for p in P:
-            ext = (t0 - 1) % 6 == p.f
+            ext = (t0 - 1) % self.S == p.f
             d = 1 if p.face == -1 else 0
             f.set(p.P[t0], Block.piston(d, sticky=p.sticky, state=2 if ext else 0))
             if ext: f.set(sx(p.P[t0], p.face), Block(Kind.PISTON_ARM))
