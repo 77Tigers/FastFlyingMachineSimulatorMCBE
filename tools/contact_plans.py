@@ -1,11 +1,13 @@
 """Slot plans with exact single-cell carriers, and the contact graph each plan needs.
 
 Usage: python tools/contact_plans.py BODY [BODY ...] [--nseg N] [--forbid A-B,C-D] [--only A,B] [--budget SEC] [--all-graphs]
-                                    [--cap NAME=K@s1.s2,...]
+                                    [--cap NAME=K@s1.s2,...] [--power] [--load] [--ring] [--arrows]
+       python tools/contact_plans.py --rank [--ring]      rank sets of 2-4 words by --power --load (rings: in every order), stops after 5 s
   BODY = NAME=WORD (m / w per slot) or a preset of tools/slot_closure.py (M0-M2, T0-T5).
 
 Model (tools/spacetime.py reduced to x and slots, as in tools/carry_table.py):
-  - a body moving in slot t needs a pull fired at t-1, or a push fired at t when it rested at t-1 (race rule);
+  - a body moving in slot t needs a pull fired at t-1, or a push fired at t; when it moved at t-1 too, only the
+    victim may carry the pusher in t-1 (race rule; bank/pl33/two_body_3bps does it);
   - the piston is frozen in f and f+1 and moves +1 in the other slots; at f it is at the victim's contact - 1
     (pusher) or + 3 (sticky);
   - a carrier is one glue cell of a body C, at a fixed x in C's frame, beside the piston's lane.  It touches the
@@ -16,6 +18,11 @@ Model (tools/spacetime.py reduced to x and slots, as in tools/carry_table.py):
     four move slots, each cell needed.
 CP-SAT picks one push / pull and one cover per move so that the largest number of pistons carried by one body in
 one slot is smallest (riders, as in slot_closure --assign; power is not modelled).
+--power: every piston needs a power source (the tools/slot_closure.py rule).  --load: minimise carrier cells + riders
+on the worst body instead, and print it + 6 (4 victim contacts, 2 power blocks) as an estimate of the real load; cells
+are not shared between lanes, so it is pessimistic.  It fits the bank: mmwmmw x3 gives 18 (real rings 19), the
+record's words mmmmww mmwwmm wwmmmm 15 without --power (real 15, 20 bodies).  --ring: bodies carry only their
+neighbours in the order given (a sparse layout).  --arrows: the plan as a carry graph for the graph editor.
 Output: that floor, the plan, the riders per body and slot, and the contact graph: pairs {carrier, victim} with
 carrier != victim.  --only plans the moves of those bodies only (the others are carriers, e.g. a helper's
 spatial neighbours: a local closure test).  --forbid removes pairs from the graph (a cover touching a forbidden pair is not allowed), to ask
@@ -68,26 +75,32 @@ def covers(opts, need, nseg):
     return out
 
 
-def build(words, nseg, only=None):
+def build(words, nseg, only=None, power=False):
+    if power:
+        from slot_closure import Closure
+        cl = Closure(words)
     moves = []
     for b, w in words.items():
         if only and b not in only: continue
         for t in range(6):
             if w[t] != 'm': continue
-            ks = [('pull', (t - 1) % 6)] + ([('push', t)] if w[(t - 1) % 6] == 'w' else [])
             alts = []
-            for kind, f in ks:
+            for kind, f in (('pull', (t - 1) % 6), ('push', t)):
+                if power and not cl.sources(f, b, kind == 'push'): continue
                 o, need = options(words, b, kind, f)
-                for cv in covers(o, need, nseg): alts.append((kind, f, cv))
+                for cv in covers(o, need, nseg):
+                    if kind == 'push' and w[(t - 1) % 6] == 'm' and any(c != b and (t - 1) % 6 in sl for c, d, sl in cv): continue
+                    alts.append((kind, f, cv))
             moves.append((b, t, alts))
     return moves
 
 
-def solve(words, moves, forbid=frozenset(), budget=5.0, cap=None):
+def solve(words, moves, forbid=frozenset(), budget=5.0, cap=None, load=False):
+    """load: minimise carrier cells + riders of the worst body (deterministic) instead of riders"""
     cap = cap or {}
     from ortools.sat.python import cp_model
     m = cp_model.CpModel()
-    X, R = [], {}
+    X, R, U = [], {}, {b: [] for b in words}
     for i, (b, t, alts) in enumerate(moves):
         xs = []
         for j, (kind, f, cv) in enumerate(alts):
@@ -95,15 +108,18 @@ def solve(words, moves, forbid=frozenset(), budget=5.0, cap=None):
             if any(o[0] in cap and not set(o[2]) <= cap[o[0]][1] for o in cv): continue
             v = m.NewBoolVar(f'x{i}_{j}'); xs.append((j, v))
             for c, d, sl in cv:
+                U[c].append(v)
                 for s in sl: R.setdefault((c, s), []).append(v)
         if not xs: return None
         m.AddExactlyOne(v for _, v in xs); X.append(xs)
     M = m.NewIntVar(0, 64, 'M')
     for (c, sl), vs in R.items():
         if c in cap: m.Add(sum(vs) <= cap[c][0])
-        else: m.Add(sum(vs) <= M)
+        else: m.Add(sum(vs) + (sum(U[c]) if load else 0) <= M)
     m.Minimize(M)
-    s = cp_model.CpSolver(); s.parameters.max_time_in_seconds = budget; s.parameters.num_workers = 8
+    s = cp_model.CpSolver()
+    if load: s.parameters.max_deterministic_time = budget; s.parameters.num_workers = 1   # same answer every run
+    else: s.parameters.max_time_in_seconds = budget; s.parameters.num_workers = 8
     st = s.Solve(m)
     if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE): return None
     plan = []
@@ -120,9 +136,50 @@ def solve(words, moves, forbid=frozenset(), budget=5.0, cap=None):
 def gname(g): return ' '.join(sorted('-'.join(sorted(p)) for p in g))
 
 
+def arrows(plan):
+    """the plan as graph editor arrows: a piston is brought by what carries it just before it fires"""
+    from collections import Counter
+    a = Counter()
+    for b, t, (kind, f, cv) in plan:
+        car = [c for c, d, sl in cv if (f - 1) % 6 in sl]
+        by = car[0] if car else cv[0][0]
+        if by == b:
+            o = [c for c, d, sl in cv if c != b]; by = o[0] if o else b
+        if by != b: a[f"{by}{'>' if kind == 'push' else '<'}{b}"] += 1
+    return [f'{k} {n}' for k, n in sorted(a.items())]
+
+
+def ring_forbid(names):
+    return {frozenset(p) for p in itertools.combinations(names, 2)} - {frozenset((names[i], names[i - 1])) for i in range(len(names))}
+
+
+def rank(ring, budget=5.0):
+    W = sorted({''.join(p) for p in itertools.product('mw', repeat=6) if ''.join(p).count('m') == 4})
+    rot = lambda w, k: w[k:] + w[:k]
+    def key(order):   # the same set (or ring) up to a time shift, and for a ring up to turning and mirroring it
+        if not ring: return min(tuple(sorted(rot(w, k) for w in order)) for k in range(6))
+        seqs = [order[i:] + order[:i] for i in range(len(order))]
+        return min(tuple(rot(w, k) for w in q) for s in seqs for q in (s, s[::-1]) for k in range(6))
+    t0, seen, res, done = time.time(), set(), [], True
+    for ws in (c for n in (2, 3, 4) for c in itertools.combinations_with_replacement(W, n)):
+        if time.time() - t0 > budget: done = False; break
+        for order in (itertools.permutations(ws) if ring else [ws]):
+            c = key(order)
+            if c in seen: continue
+            seen.add(c)
+            words = dict(zip('ABCD', c))
+            r = solve(words, build(words, 3, power=True), ring_forbid(list(words)) if ring else frozenset(), 0.05, load=True)
+            if r: res.append((r[0] + 6, c, arrows(r[1])))
+    print(f'{time.time() - t0:.1f}s {len(seen)} sets, {len(res)} with plans' + (' (rings)' if ring else '') + ('' if done else ', stopped at the time limit'))
+    import json
+    for L, c, a in sorted(res)[:10]: print(L, ' '.join(c), json.dumps({'arrows': a}))
+
+
 def main(argv):
     args, nseg, forbid, budget, allg, only, cap = [], 3, set(), 5.0, False, None, {}
-    it = iter(argv)
+    flags = {a for a in argv if a in ('--power', '--load', '--ring', '--arrows', '--rank')}
+    if '--rank' in flags: return rank('--ring' in flags)
+    it = iter(a for a in argv if a not in flags)
     for a in it:
         if a == '--nseg': nseg = int(next(it))
         elif a == '--forbid': forbid = {frozenset(p.split('-')) for p in next(it).split(',') if p}
@@ -139,12 +196,16 @@ def main(argv):
         n, _, w = a.partition('=')
         words[n] = w if w else PRESETS[n]
     t0 = time.time()
-    moves = build(words, nseg, only)
+    if '--ring' in flags: forbid |= ring_forbid(list(words))
+    moves = build(words, nseg, only, '--power' in flags)
     print('moves', len(moves), 'alternatives', sum(len(a) for _, _, a in moves), '%.1fs' % (time.time() - t0))
-    r = solve(words, moves, frozenset(forbid), budget, cap)
+    r = solve(words, moves, frozenset(forbid), budget, cap, '--load' in flags)
     if not r: print('no plan' + (' without ' + gname(forbid) if forbid else '')); return
     M, plan, riders, graph, st = r
-    print('rider floor', M, st, 'contact graph', gname(graph))
+    print(('load estimate %d (cells + riders %d)' % (M + 6, M) if '--load' in flags else 'rider floor %d' % M), st, 'contact graph', gname(graph))
+    if '--arrows' in flags:
+        import json
+        print(json.dumps({'arrows': arrows(plan)}))
     for b, t, (kind, f, cv) in plan:
         print(f'  {b}@{t}: {kind} fired {f}  ' + ' + '.join(f'{c}[x{d:+d}]{set(sl)}' for c, d, sl in cv))
     for b, w in words.items():

@@ -19,7 +19,8 @@ export function counts(word){
  * fires only once every `rounds` cycles. Ticks of a way run over rounds*C.
  * Each way: {kind, t, rounds, e: extension tick, moves: ticks where the piston starts a move,
  * byX, byY: which of them X / Y carry, own: how many of Y's last moves it rides before
- * firing (`race`: when), while other pistons push Y}.
+ * firing (`race`: when), while other pistons push Y, cells: glue cells of X in a row that hold
+ * it (1 or 2), beside: where a glue cell of Y beside it is, or null}.
  * `more`: also try glue of Y beside it, and two glue cells of X in a row. */
 export function ways(x,y,t,kind,rounds=1,more=false){
   const C=x.word.length,N=rounds*C,m=x.sum[C]*rounds,pull=kind==='pull',e=((pull?t-2:t)+N)%N,found=[],seen=new Set();
@@ -51,7 +52,7 @@ export function ways(x,y,t,kind,rounds=1,more=false){
     if(!ok||p!==m||lastX<0)continue;
     const race=byY.filter(at=>(at-e+N)%N>lastX),id=moves.join()+'|'+byX.join();
     if(seen.has(id))continue;seen.add(id);
-    found.push({kind,t,rounds,e,own:race.length,race,moves,byX,byY});
+    found.push({kind,t,rounds,e,own:race.length,race,moves,byX,byY,cells,beside});
   }
   return found;
 }

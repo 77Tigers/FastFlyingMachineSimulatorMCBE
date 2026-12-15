@@ -241,11 +241,9 @@ carry it: `O` owner, `S` successor, `R` predecessor, `+k` others; then the rider
 push-then-pull mmwmmw ring the contact offsets allow only the segments O{3,4}, S{2}, S{4,5}, R{2,3}, R{5}.  R{5} is
 invalid, because its contact lasts into the fire slot while the predecessor moves (see `carry_table.py`).
 [`tools/contact_plans.py`](tools/contact_plans.py) `BODY ... [--nseg N] [--forbid A-B,..] [--only A,..] [--cap NAME=K@s1.s2,..] [--all-graphs]` is the plan version of that table: every carrier is one glue cell at a fixed x in its body's frame, which touches the piston whenever their x agree (also when the offset comes back later in the cycle); CP-SAT picks push / pull and a cover of at most N cells per move to minimise the riders, and prints the contact graph (carrier-victim pairs) the plan needs.  `--forbid` drops pairs, to see what a layout without them costs; `--only` plans only those bodies' moves (the rest are carriers); `--cap` limits a carrier to K pistons in the given slots only (e.g. a ring's spare under a front).  With one body per (y, z) column the graph is drawn in the plane, and a 2-fold symmetric layout must fix its outer face: the six-phase wmwmmm screw (octahedron, floor 4) and the 4-word front (K4, floor 5) have no such layout when the front is mapped to itself with a time shift (two separate 4-body clusters, one per half ring, avoid that); without the A-B pair the front floor is 7, the screw without offset-1 pairs (prism) 5.
-[`tools/word_load.py`](tools/word_load.py) `[WORD,WORD,..]` estimates the real load of a 3.33 bps word set (6 slots):
-the `contact_plans` plan with a power source for every piston that minimises carrier cells + riders on the worst
-body, plus 4 contacts and 2 power blocks, and prints its carry graph for the graph editor.  It fits the bank
-(mmwmmw ring 18, real 19; the record's words 15 without power, real 15), where the editor's own glue rule is up to 6 too low for hopping pistons.
-With no argument it ranks all sets of 2-4 words in < 5 s (deterministic).
+`contact_plans.py ... --power --load [--ring] [--arrows]` estimates the real load of a word set instead: carrier cells + riders
+on the worst body + 4 contacts + 2 power blocks, every piston powered (mmwmmw x3: 18, real rings 19), and prints the
+plan as graph editor arrows; `--rank [--ring]` ranks sets of 2-4 words that way (stops after 5 s).
 [`tools/carry_table.py`](tools/carry_table.py) `NAME=WORD ... [--fire F,..] [--victim NAME] [--sticky] [--pos OWNER]` (presets `M0`-`M2`,
 `T0`-`T5`) prints, for a piston fired at F, the carry segments that every carrier word offers.  A segment is a run of
 move slots with one constant contact offset; it is marked `!` when the contact is still there at the start of F and

@@ -22,6 +22,9 @@ weights) is below under "Old model" and in `old_model.py`.
    between them; four pushers round one block are possible but cost the neighbour more.  A far end costs
    max(n/2 rounded up + 2, extra length) for the n pistons it holds.  Every sticky piston and single pusher needs one power block
    on a segment with the right timing, within one block of it.  The rule for far ends was read off the best bank segments.
+   Plus the glue that holds a piston beyond one cell of the segment that brought it: a second cell in a row, or a cell of
+   its victim beside it (2026-12-15; read from the timing).  On the bank this makes 11 graphs exact instead of 8 and
+   brings the mmwmmw rings from 13 to 15 (real 19); it puts opus_cool 1 too high.
 5. **Result** up to PL26 (best flyer per graph, 40 graphs): real - estimate is 0 for 8, 1 for 10, 2 for 9.  One is 1 too high
    (tm_7pl: shared pull).  Too low by 5-10: mmwmmw flyers (hopping, two glue cells in a row), four_push_ring, exclusive_roles_3p333.
    The rules were adjusted while looking at these flyers, so this is not a test on unseen ones.
@@ -66,8 +69,8 @@ beat `graph_search.py` because they use longer segments (length 3-5), which that
 - 3.333 bps PL13, hexagon with pushes that skip one, all six at 13: `{"arrows":["A>C 2","B<A 2","B>D 2","C<B 2","C>E 2","D<C 2","D>F 2","E<D 2","E>A 2","F<E 2","F>B 2","A<F 2"]}`
 
 ## 3.33 bps graphs checked for realism (2026-12-15)
-Ranked by `tools/word_load.py` (carrier cells + riders + contacts + power, with a power source for every piston) and
-by the editor.  Every graph below also passes `tools/slot_closure.py`.
+Ranked by `tools/contact_plans.py --power --load` (carrier cells + riders + contacts + power, every piston powered)
+and by the editor (before it counted holding glue).  Every graph below also passes `tools/slot_closure.py`.
 - **Record's words + 2 helpers** (5 bodies: mmmmww, mmwwmm, wwmmmm, mmmwmw, mwwmmm): load 16, editor 15.  The record uses
   the first three words with 20 bodies; the helpers give the power that three bodies alone cannot.
   `{"arrows":["A<B 1","A<C 1","A>D 1","B<A 1","B<C 1","B<E 1","B>C 1","C<A 1","C<B 1","C<D 1","C>A 1","C>D 1","D<B 2","D<C 1","D<E 2","D>E 1","E<A 1","E<D 1"]}`
@@ -79,7 +82,10 @@ by the editor.  Every graph below also passes `tools/slot_closure.py`.
 Findings:
 - The editor's glue rule misses the carrier cells of hopping pistons.  In mmwmmw rings every piston needs 2
   carrier cells, about 8 per body: the editor says 13 where the real ring is 19.
-- No set of 2-4 bodies gets below load 17 by `word_load.py`.
+- No set of 2-4 bodies gets below load 17 that way.
+- These graphs are dense: the 5-body one has contacts between 9 of the 10 pairs, which glue can hardly route (the
+  two-body flyer needed 14 cells for its pistons and 33 once connected).  With carriers only between ring neighbours
+  (`--rank --ring`) the best is the pull triangle (18), then 4-body rings at 19.
 - The two-body 3.33 set (mmwmmw + mwmmwm) passes `slot_closure` but has no plan with single-cell carriers.
 - The two-body 3 bps twins are built: [bank/pl33/two_body_3bps](../../../bank/pl33/two_body_3bps.flyer)
   ([notes](../twin3_20261215/NOTES.md)).

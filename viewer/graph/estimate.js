@@ -160,7 +160,10 @@ function measure(count,arrows,moves,cycle,steps){
   const result=timing=>{
     const {links,open}=timing.words?{links:reaches(timing,arrows),open:new Set()}:places(count,arrows,1+4*moves/cycle);
     const carried=timing.words?riders(timing,arrows).map(list=>Math.max(...list)):brought.map(n=>Math.max(n,moves-1));
-    const parts=carried.map((pistons,i)=>({...blocks[i],pistons,power:0}));
+    // Glue that holds a piston beyond one cell of X: a second cell of X in a row, or a cell of Y beside it.
+    const hold=Array(count).fill(0);
+    if(timing.words)for(const {arrow,y,way} of timing.picks){hold[arrows[arrow].src]+=way.cells-1;if(way.beside!==null)hold[y]++;}
+    const parts=carried.map((pistons,i)=>({...blocks[i],glue:blocks[i].glue+hold[i],pistons,power:0}));
     const base=parts.map(part=>part.glue+part.redstone+part.pistons);
     const got=solve(count,links,base,held.map(n=>n===Infinity?0:n*rounds));
     if(!got)return {pl:null,loads:null,extra:null,parts,open,timing};
