@@ -1,0 +1,34 @@
+// What the constructor (tools/src/construct, in Rust) gets: the timing of a graph as text.
+import {ways,counts} from './timing.js?v=__GRAPH_HASH__';
+
+/** The timing as text: every arrow with its number of moves, the word of every segment, then every move that an arrow
+ * could make and all ways that its piston can spend the cycle (tick by tick: the segment that carries it, 0 1 2 ... as
+ * letters from '0' on). */
+const letter=segment=>String.fromCharCode(48+segment);
+function wayLines(segments,src,y,t,kind){
+  const seen=new Set();
+  for(const way of ways(segments[src],segments[y],t,kind,1,true)){
+    const text=Array(segments[y].word.length).fill('.');
+    for(const u of way.byX)text[u]=letter(src);for(const u of way.byY)text[u]=letter(y);
+    seen.add(`way ${text.join('')}`);
+  }
+  return [...seen];
+}
+function movesText(words,arrows){
+  const C=words[0].length,lines=[],segments=words.map(word=>({word,sum:counts(word)}));
+  for(const {src,dst,kind} of arrows)for(let t=0;t<C;t++)if(words[dst][t]){
+    const found=wayLines(segments,src,dst,t,kind);
+    if(found.length)lines.push(`move ${dst} ${t} ${kind} ${src}`,...found);
+  }
+  return [...words.map(word=>`word ${[...word].join('')}`),...lines].join('\n')+'\n';
+}
+export function timingText({words,rounds},arrows){
+  if(rounds>1)throw Error('pistons that fire once in several cycles are not supported yet');
+  return arrows.map(({src,dst,kind,moves})=>`arrow ${dst} ${kind} ${src} ${moves}\n`).join('')+movesText(words,arrows);
+}
+
+/** The same when only the words are given: every push and pull that the pistons of any segment could make. */
+export function freeText(words){
+  const all=words.map((_,i)=>i);
+  return movesText(words,all.flatMap(dst=>all.filter(src=>src!==dst).flatMap(src=>['push','pull'].map(kind=>({src,dst,kind})))));
+}

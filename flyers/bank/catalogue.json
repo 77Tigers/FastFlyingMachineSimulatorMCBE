@@ -84,6 +84,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl11/free_arrows_3bps.flyer": {
+      "sha256": "7b1a1e929c176799f297bfeb5e4b15433f87bc9442794a6ffa46514bd190af71",
+      "ticks": 10000,
+      "distance": 3000,
+      "speed_bps": 3.0,
+      "extensions": 39000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl11/human_hopping_pistons.flyer": {
       "sha256": "231b1899119acb64b5e999493bc007256a33a2707f38b88cc2d7c21d115c0c75",
       "ticks": 10000,
@@ -633,6 +642,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl25/symmetric_ring_3p75.flyer": {
+      "sha256": "5eca96265f05c388667f2c88b3b59d5b645eb54680f58050040f5c06d9ddfd35",
+      "ticks": 10000,
+      "distance": 3750,
+      "speed_bps": 3.75,
+      "extensions": 15000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl26/exclusive_roles_3p333.flyer": {
       "sha256": "9ab47638469a41b920cb393867066a10817263dabb81f8720aff62f3151d61be",
       "ticks": 10000,
@@ -963,6 +981,15 @@
       "distance": 4473,
       "speed_bps": 4.473,
       "extensions": 340000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl7/diamond_2p5.flyer": {
+      "sha256": "aa775a45f19fd7c5d456f94840b1d1c507e19795da2d38a5100701106dd394ca",
+      "ticks": 10000,
+      "distance": 2500,
+      "speed_bps": 2.5,
+      "extensions": 12500,
       "extension_failures": 0,
       "endpoint_conserved": true
     },

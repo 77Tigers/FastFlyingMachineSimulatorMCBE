@@ -1,0 +1,14 @@
+[
+{"name":"hop_pair_rod_observer","arrows":["A<B 2","B>A 2"],"cycle":8,"known":8,"flyer":"flyers/bank/pl8/hop_pair_rod_observer.flyer"},
+{"name":"pulling_alternating","arrows":["A<B 2","B<A 2"],"cycle":8,"known":10,"flyer":"flyers/bank/pl10/pulling_alternating.flyer"},
+{"name":"diagonal_alternating","arrows":["A>B 2","B>A 2"],"cycle":8,"known":11,"flyer":"flyers/bank/pl11/diagonal_alternating.flyer"},
+{"name":"compact_honey","arrows":["A<B 1","B>A 1"],"cycle":6,"known":3,"flyer":"flyers/bank/pl3/compact_honey.flyer"},
+{"name":"four_push_ring","arrows":["A>B 4","B>C 4","C>A 4"],"cycle":12,"known":22,"flyer":"flyers/bank/pl22/four_push_ring.flyer"},
+{"name":"two_body_5slot_2bps","arrows":["A<B 1","A>B 1","B<A 1","B>A 1"],"cycle":10,"known":10,"flyer":"flyers/bank/pl10/two_body_5slot_2bps.flyer"},
+{"name":"four_segment_ring","arrows":["A>B 2","B>C 2","C>D 2","D>A 2"],"cycle":8,"known":15,"flyer":"flyers/bank/pl15/four_segment_ring.flyer"},
+{"name":"n6_screw_ring_3p75","arrows":["A>B 6","B>C 6","C>D 6","D>A 6"],"cycle":16,"known":26,"flyer":"flyers/bank/pl26/n6_screw_ring_3p75.flyer"},
+{"name":"two_body_3bps","arrows":["A<B 1","A>B 2","B<A 2","B>A 1"],"cycle":10,"known":33,"flyer":"flyers/bank/pl33/two_body_3bps.flyer"},
+{"name":"pulling_loop4","arrows":["A<B 2","B<C 2","C<D 2","D<A 2"],"cycle":8,"known":9,"flyer":"flyers/bank/pl9/pulling_loop4.flyer"},
+{"name":"n3_five_body","arrows":["A>B 3","B>C 3","C>D 3","D>E 3","E>A 3"],"cycle":10,"known":18,"flyer":"flyers/bank/pl18/n3_five_body.flyer"},
+{"name":"pull_twice_mmwmmw","arrows":["A<B 2","A>C 2","B<C 2","B>A 2","C<A 2","C>B 2"],"cycle":12,"known":22,"flyer":"flyers/bank/pl22/pull_twice_mmwmmw.flyer"}
+]

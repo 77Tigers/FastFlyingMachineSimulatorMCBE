@@ -1,0 +1,68 @@
+//! Writes a layout as a `.flyer`, and runs it.
+use super::layout::{Kind, Layout};
+use fastflyer::{Block, Coord, Flyer, Kind as Type};
+use std::collections::BTreeMap;
+
+impl Layout {
+    /// The flyer at the start of the tick at which the fewest blocks are on their way.
+    pub fn flyer(&self, limit: usize) -> Flyer {
+        let world = &self.world;
+        let moving = |t: &i32| self.cells.iter().filter(|c| world.segments[c.segment].goes(t - 1)).count();
+        let t = (0..world.c).min_by_key(moving).unwrap_or(0);
+        let mut f = Flyer::new(0, 0, 0, limit as u64).unwrap();
+        let place = |lane: (i32, i32), x: i32| Coord::new(x.into(), lane.0.into(), lane.1.into());
+        // Blocks that each segment took along a tick ago.
+        let mut taken = vec![vec![]; world.segments.len()];
+        for cell in &self.cells {
+            let word = &world.segments[cell.segment];
+            let (at, going) = (place(cell.lane, cell.x + word.made(t)), word.goes(t - 1));
+            let block = match cell.kind {
+                Kind::Glue => Block::plain(if world.slime[cell.segment] { Type::Slime } else { Type::Honey }, going),
+                Kind::Redstone => Block::plain(Type::RedstoneBlock, going),
+                Kind::Observer(d) => Block::observer(d, word.goes(t - 2), going),
+                Kind::Rod(d) => Block::rod(d, going),
+            };
+            f.set(at, block.unwrap());
+            if going {
+                taken[cell.segment].push(at);
+            }
+        }
+        let (mut ranks, mut owners) = (BTreeMap::new(), vec![]);
+        for (q, &(lane, x)) in world.pistons.iter().zip(&self.pistons) {
+            let rank = ranks.entry(q.column).or_insert(0);
+            let role = &q.roles[*rank % q.roles.len()];
+            *rank += 1;
+            let (since, going) = ((t - role.fire).rem_euclid(world.c), role.track.goes(t - 1));
+            let x = x + role.x + role.track.made(t);
+            let state = if since < 4 { since as u8 } else { 0 };
+            f.set(place(lane, x), Block::piston(if q.face == 1 { 0 } else { 1 }, q.sticky, false, state, going).unwrap());
+            if state == 1 || state == 2 {
+                f.set(place(lane, x + q.face), Block::plain(Type::PistonArm, false).unwrap());
+            }
+            if going {
+                let carry = role.carry[(t - 1).rem_euclid(world.c) as usize];
+                taken[carry.trailing_zeros() as usize].push(place(lane, x));
+            }
+            if state == if q.sticky { 3 } else { 1 } {
+                owners.push((place(lane, x), q.victim));
+            }
+        }
+        for (owner, victim) in owners {
+            f.set_piston_blocks(owner, std::mem::take(&mut taken[victim])).unwrap();
+        }
+        f
+    }
+}
+
+/// Does it fly `cycles` cycles of `c` ticks, `step` blocks each, without a single failure?
+pub fn flies(flyer: &Flyer, c: i32, step: i32, cycles: i64, sample: (u64, u8, u8)) -> bool {
+    let mut f = fastsim::clone_flyer(flyer);
+    (f.rng_state, f.phase_x, f.phase_z) = sample;
+    let mut f = fastsim::FastFlyer::from_flyer(&f);
+    let (start, blocks) = (f.minimum_x(), f.occupied_count());
+    let mut seen = fastsim::Diagnostics::default();
+    (1..=cycles).all(|k| {
+        (0..c).all(|_| f.tick_diagnosed(&mut seen).is_ok_and(|r| r.extension_failures == 0) && seen.failures.is_empty())
+            && (f.minimum_x() - start - k * step as i64).abs() <= step as i64 && f.occupied_count() == blocks
+    })
+}

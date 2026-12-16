@@ -17,6 +17,7 @@
       <div title="Empty: the usual cycle for this many moves"><dt><label for="cycle">Cycle (rt)</label></dt><dd><input id="cycle" type="number" min="1" step="1" autocomplete="off"></dd></div>
       <div id="warning-box" hidden><dt>Check</dt><dd id="warning" class="warning"></dd></div>
     </dl>
+    <button id="build" class="top-btn primary" type="button" title="Build a flyer with this graph">Build</button>
     <button id="undo" class="top-btn secondary" type="button" title="Undo (Z) · redo (Y)">Undo</button>
     <button id="tidy" class="top-btn secondary" type="button" title="Arrange the graph, main ring on a circle (T)">Tidy</button>
   </header>
@@ -24,6 +25,7 @@
     <svg id="board" role="application" aria-label="Graph editor"></svg>
     <p id="empty" class="graph-note">Click anywhere to add a segment</p>
     <p id="note" class="note" role="status" hidden></p>
+    <p id="built" class="built" role="status" hidden></p>
     <p id="hint" class="hint"></p>
   </main>
   <script type="module" src="./editor.js?v=__GRAPH_HASH__"></script>
