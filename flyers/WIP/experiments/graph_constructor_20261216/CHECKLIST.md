@@ -1,0 +1,17 @@
+# Graph constructor: checklist
+
+Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Started 2026-12-16 01:49, deadline 24 h later. Branch `graph-constructor`.
+
+- [ ] Timing out of `timing.js` as JSON (words, pistons, carriers, power) for a graph; the real flyer's own timing in the same form
+- [ ] Tables: forbidden x offsets per pair; accept every bank flyer, reject broken copies
+- [ ] Spots: one piston with glue and power, for every way the timing offers
+- [ ] Starter: flies on all bank graphs with 2-5 segments (both timings); fix the two-body timing in `timing.js`
+- [ ] Starter on the whole bank
+- [ ] Squeezer: take a piston out, put it back in the best spot, reconnect
+- [ ] Bench tool: built / estimate / best known per graph, part by part, both scores, time against rule 1
+- [ ] Work loop rounds (log each below), proposals mostly N3-5
+- [ ] Docs: README, NOTES, INDEX, RESEARCH_LOG
+
+## Log
+
+- 2026-12-16 01:49 GO.
