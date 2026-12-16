@@ -9,7 +9,7 @@ function wayLines(segments,src,y,t,kind){
   const seen=new Set();
   for(const way of ways(segments[src],segments[y],t,kind,1,true)){
     const text=Array(segments[y].word.length).fill('.');
-    for(const u of way.byX)text[u]=letter(src);for(const u of way.byY)text[u]=letter(y);
+    for(const u of way.byY)text[u]=letter(y);for(const u of way.byX)text[u]=letter(src);
     seen.add(`way ${text.join('')}`);
   }
   return [...seen];

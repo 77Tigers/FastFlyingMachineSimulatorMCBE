@@ -18,7 +18,7 @@ export function counts(word){
  * {word,sum}. A piston needs 4 ticks to fire and 2 for each move, so in a short cycle it
  * fires only once every `rounds` cycles. Ticks of a way run over rounds*C.
  * Each way: {kind, t, rounds, e: extension tick, moves: ticks where the piston starts a move,
- * byX, byY: which of them X / Y carry, own: how many of Y's last moves it rides before
+ * byX, byY: which of them X / Y carry (both if both touch it: either may go first), own: how many of Y's last moves it rides before
  * firing (`race`: when), while other pistons push Y, cells: glue cells of X in a row that hold
  * it (1 or 2), beside: where a glue cell of Y beside it is, or null}.
  * `more`: also try glue of Y beside it, and two glue cells of X in a row. */
@@ -34,23 +34,25 @@ export function ways(x,y,t,kind,rounds=1,more=false){
     let dx=0,dy=first,p=0,ok=true,last=-2,lastX=-1;const moves=[],byX=[],byY=[];
     for(let tau=0;tau<N&&ok;tau++){
       const goX=X(tau),goY=Y(tau),gap=hold-(dx-p),touchX=gap>=0&&gap<cells,touchY=dy-p===front,besideY=beside!==null&&dy-p===beside;
+      const onX=goX&&touchX,onY=goY&&(besideY||(touchY&&(pull||glued)));
       if(tau<4){
         // While it fires it cannot be moved. At both ends the order decides, so nothing may try.
         if((tau===0||tau===3)&&((goX&&touchX)||(goY&&besideY&&!(tau===0&&!pull))))ok=false;
         if(tau===3&&goY&&touchY&&(pull||glued))ok=false;
-      }else if((goX&&touchX)||(goY&&(besideY||(touchY&&(pull||glued))))){
-        if(!pull&&touchY&&(!goY||(goX&&touchX)))ok=false; // it would shove Y, or X would if it goes first
+      }else if(onX||onY){
+        if(!pull&&touchY&&(!goY||onX))ok=false; // it would shove Y, or X would if it goes first
         if(tau-last<2||tau>N-2)ok=false;
         const at=(e+tau)%N;
         moves.push(at);last=tau;
-        if(goX&&touchX){byX.push(at);lastX=tau;}else byY.push(at);
+        if(onX){byX.push(at);lastX=tau;}
+        if(onY)byY.push(at);
         p++;
       }
       dx+=goX;dy+=goY;
       if(pull?dy-p>1:dy-p<0)ok=false;
     }
     if(!ok||p!==m||lastX<0)continue;
-    const race=byY.filter(at=>(at-e+N)%N>lastX),id=moves.join()+'|'+byX.join();
+    const race=byY.filter(at=>(at-e+N)%N>lastX),id=[moves,byX,byY].join('|');
     if(seen.has(id))continue;seen.add(id);
     found.push({kind,t,rounds,e,own:race.length,race,moves,byX,byY,cells,beside});
   }

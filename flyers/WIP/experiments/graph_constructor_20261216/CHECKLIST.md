@@ -73,3 +73,5 @@ Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Starte
   3.33 bps: 21 segments, PL16 but 12.3 on average and only three segments above 14. Tried to get the last heavy ones down by letting the others be heavier for a while,
   by a steeper price, by changing words: not yet.
 - 21:20 For later: a steeper price (`GROWTH` 1.4 to 2.0 instead of 1.6) gives PL11.7 instead of 12.2 on 20 segments at 3 bps, 362.25 instead of 363.5 on the 25 test graphs, and nothing on the record sets. Not in yet.
+- 23:30 Closing the gaps ([GAPS.md](GAPS.md)): a quick test for squeezers (5 s instead of 95 s) and two rounds. Both causes were in the estimate, not in the builder: glue for a pull
+  that is behind every push, and pistons that ride with two segments at once. Squared gaps of the 22 test graphs 168 to 75, of 713 random graphs 4186 to 2037.

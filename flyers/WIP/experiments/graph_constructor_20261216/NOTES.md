@@ -152,3 +152,5 @@ Random connected graphs of 2 to 7 segments with 2 to 4 moves per cycle, every se
 - The glue hardly depends on the graph: 5.5 blocks per segment at 2 moves, 9.3 at 3, 13.3 at 4, whatever the mix of pushes, pulls and partners (spread 0.6, 0.9, 1.5).
   The estimate thinks it does. It also lets a push and a pull share one block of glue; record flyers do that for a third of their pulls, random ones for a sixth.
 - Simple formulas in the number of moves, riders and segments come out just as well as the estimate, not better. So this gap is acknowledged: a build of a second says far more.
+- Later that day two causes were found after all, see [GAPS.md](GAPS.md): a pull that is behind every push needs glue of its own, and a piston that touches two
+  segments that move at the same tick rides with both. Squared gaps of 713 random graphs: 4186 before, 2037 after.

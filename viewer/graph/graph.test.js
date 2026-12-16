@@ -123,6 +123,10 @@ test('every move of a schedule has its piston, and a piston rides for all its mo
   }
   assert.deepEqual(riders({words,picks,rounds},arrows).map(list=>Math.max(...list)),[3,3,3,3,3]);
 });
+test('a piston that touches two segments that move at once rides with both',()=>{
+  const arrows=ring(3,'pull',4);
+  assert.deepEqual(riders(schedule(3,arrows,4,12,{more:true}),arrows).map(list=>Math.max(...list)),[6,6,6]);
+});
 
 test('graphs survive being written and read, and bad text is refused',()=>{
   const graph={nodes:[{name:'A',x:0,y:0},{name:'B',x:120,y:-40.5}],cycle:13,
