@@ -1,0 +1,44 @@
+# Closing the gaps: plan and table
+
+**Goal:** a good graph constructor. Close the gaps between the built PL and the estimate, biggest first. No record hunting.
+Until Thursday 2026-12-17 12:00. Background: [plan](../../../../GRAPH_CONSTRUCTOR_PLAN.md), [notes](NOTES.md), [log](CHECKLIST.md).
+
+## Rules
+
+1. One gap at a time: the row marked `open` in the table. No new row until that one is filled in.
+2. At most 45 minutes per row. Then write down what is known and take the next.
+3. Anything else that comes up: one line under Later, not acted on.
+4. Quick tests take under 5 s. Only the full comparison may run longer than a minute. No long searches, no subagents.
+5. A squeezer stays only if the full comparison gets better; otherwise its code is deleted.
+6. The rules of the plan hold: construct time < estimate time + 1 s, never fails, always valid, same graph gives the same flyer, no special cases.
+7. Commit after every step that works. Push nothing without asking. Bank only after the 80 cases.
+
+## Plan
+
+1. **Fast testing.** Split `change` in `build.rs` into separate squeezers: flyer in, changed flyer out. Save the flyers of every test graph early, halfway and
+   finished. Keep 5 bank graphs aside, only looked at in the end. Test one squeezer on all saved flyers at once, 16 in parallel: weight saved per second of CPU.
+2. **Find the cause of each gap.** Built against estimate per segment: glue, power, pistons, glue that only connects. The most common cause first.
+3. **Squeezers for the causes found.** First ideas: take out one power block with all its pistons and put them back so that they share (local); relieve the heaviest
+   segment (local); rebuild a whole segment (global, followed by some local steps and compared with local steps of the same CPU time); rods that power a block only
+   when it is there, only where a power block on a heavy segment feeds a single piston (local).
+4. **Keep what earns its place.** Winners get one full comparison, over all cores, stopped early when losing.
+5. **Redundant squeezers.** After a new one is kept: switch off each older one in turn, same CPU time, on the saved flyers. If nothing gets worse, confirm with
+   the full comparison and delete it.
+6. No squeezer closes the gap: look at the estimate (up only for a clear geometric reason), otherwise write down why the gap stays.
+7. Every few rows some new graphs: 2-5 segments, PL under 25.
+
+Gaps at the start (built minus estimate): zigzag 8, square_cross 6, records_helpers 5, pull_triangle 5, hexagon_25 3. About 4 of the gaps of zigzag and
+records_helpers comes from the number of moves per arrow, which the graph fixes: with free numbers they reach PL21 instead of 25.
+
+## Table
+
+| # | gap | cause | fix | score before | score after | result |
+|---|-----|-------|-----|--------------|-------------|--------|
+| 0 | none yet: make testing fast | one long comparison per idea (95 s) | separate squeezers, saved flyers, 5 graphs aside | 95 s per test | | open |
+
+## Later
+
+- 3 bps at PL10: two flyers are close (`target/relief/16204_147.flyer`, `target/farm10_3/9576_27.flyer`).
+- 3.33 bps at PL14.
+- Steeper price `GROWTH` (1.4, 2.0) for large graphs: `target/growth_2.patch`.
+- Graph editor: better tidy layouts, more inferred info, one graph tab that is used again.

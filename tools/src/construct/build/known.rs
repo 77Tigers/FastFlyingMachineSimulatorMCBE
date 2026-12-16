@@ -1,9 +1,15 @@
 //! Reads a flyer that exists as a state, so that the builder can go on from there.
 use super::*;
 
+/// The layout with the segments of the plan, if it has any in common.
+pub(super) fn fit(plan: &Plan, layout: &Layout) -> Option<Layout> {
+    let names = if layout.world.c == plan.world.c { names(plan, layout) } else { vec![] };
+    names.iter().any(Option::is_some).then(|| layout.onto(&plan.world.segments, &names))
+}
+
 /// Which segment of the plan each segment of a layout becomes: one that moves the same, chosen so that as many pistons as possible
 /// still go between segments that have such an arrow.
-pub(super) fn names(plan: &Plan, layout: &Layout) -> Vec<Option<usize>> {
+fn names(plan: &Plan, layout: &Layout) -> Vec<Option<usize>> {
     let (old, new) = (&layout.world, &plan.world);
     let arrows: HashSet<(usize, usize, bool)> = plan.spots.iter().zip(&new.pistons).map(|(spot, q)| (spot.source, q.victim, q.sticky)).collect();
     let good = |names: &[Option<usize>]| old.pistons.iter().filter(|q| {

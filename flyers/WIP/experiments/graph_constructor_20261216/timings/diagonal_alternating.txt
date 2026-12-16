@@ -1,0 +1,12 @@
+arrow 1 push 0 2
+arrow 0 push 1 2
+word 10100000
+word 00001010
+move 1 4 push 0
+way 0.0.....
+move 1 6 push 0
+way ..0.1...
+move 0 0 push 1
+way ....1.1.
+move 0 2 push 1
+way 0.....1.
