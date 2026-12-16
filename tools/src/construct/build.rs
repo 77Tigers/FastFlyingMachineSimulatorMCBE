@@ -81,9 +81,9 @@ struct Placed {
     at: At,
     /// Glue that it needs, with its segment.
     needs: Vec<(usize, At)>,
-    /// The sources that it needs: its power, and the redstone block that it pushes, if any.
+    /// The sources that it needs: its power, and the redstone blocks that it pushes, if any.
     source: usize,
-    plate: Option<usize>,
+    plate: Vec<usize>,
 }
 
 #[derive(Clone)]
@@ -421,6 +421,9 @@ impl<'a> Builder<'a> {
             std::mem::swap(&mut front, &mut next);
             cost += 1;
         }
+        for o in state.sources.iter().flatten().filter(|o| o.segment == s && o.kind == Kind::Redstone) {
+            out.reach[BLOCK].set(o.at.0, bit(o.at.1), 0);
+        }
     }
 
     /// Joins all pieces of segment s, its power blocks included, each time by the shortest path.
@@ -532,7 +535,7 @@ impl<'a> Builder<'a> {
     fn remove(&mut self, state: &mut State, gone: impl Fn(&Placed) -> bool) {
         state.pistons.retain(|p| !gone(p));
         for i in 0..state.sources.len() {
-            if !state.pistons.iter().any(|p| p.source == i || p.plate == Some(i)) {
+            if !state.pistons.iter().any(|p| p.source == i || p.plate.contains(&i)) {
                 state.sources[i] = None;
             }
         }
@@ -552,7 +555,7 @@ impl<'a> Builder<'a> {
         let mut wants = vec![[false; 4]; self.n];
         for &spot in options {
             let want = &plan.spots[spot];
-            wants[plan.world.pistons[spot].victim] = [true, want.plate, false, false];
+            wants[plan.world.pistons[spot].victim] = [true, want.plate > 0, false, false];
             want.covers.iter().flatten().for_each(|n| wants[n.segment][GLUE] = true);
         }
         for f in options.iter().flat_map(|&spot| &plan.spots[spot].feeds) {
@@ -573,7 +576,7 @@ impl<'a> Builder<'a> {
         let mut best: Vec<(f64, usize, At)> = vec![];
         for &spot in options {
             let (want, victim) = (&plan.spots[spot], plan.world.pistons[spot].victim);
-            let contact = Near { segment: victim, side: false, dx: want.contact + want.plate as i32 };
+            let contact = Near { segment: victim, side: false, dx: want.contact + want.plate };
             let face = plan.world.pistons[spot].face;
             let free = self.free(state, &atoms, Atom::Piston(spot), &area);
             let powered = self.powered(&atoms, spot);
@@ -588,9 +591,10 @@ impl<'a> Builder<'a> {
                     places &= places - 1;
                     let limit = if best.len() == tries { best[tries - 1].0 } else { f64::MAX };
                     let mut cost = near(at, contact, GLUE);
-                    if want.plate {
-                        let block = costs[victim].at(BLOCK, (i, at.1 + want.contact));
-                        cost += if block == FAR { f64::INFINITY } else { price[victim] };
+                    for k in 0..want.plate {
+                        let block = costs[victim].at(BLOCK, (i, at.1 + want.contact + k));
+                        // In a longer row the first ones hang on the last.
+                        cost += if block == 0 { 0.0 } else if block == FAR && want.plate == 1 { f64::INFINITY } else { price[victim] };
                     }
                     if cost >= limit {
                         continue;
@@ -654,9 +658,9 @@ impl<'a> Builder<'a> {
         let (want, victim) = (&plan.spots[spot], plan.world.pistons[spot].victim);
         let mut next = state.clone();
         let places = |n: &Near| places(at, n);
-        next.pistons.push(Placed { job, spot, at, needs: vec![], source: usize::MAX, plate: None });
-        if want.plate {
-            let block = Source { segment: victim, kind: Kind::Redstone, at: (at.0, at.1 + want.contact), through: None };
+        next.pistons.push(Placed { job, spot, at, needs: vec![], source: usize::MAX, plate: vec![] });
+        for k in 0..want.plate {
+            let block = Source { segment: victim, kind: Kind::Redstone, at: (at.0, at.1 + want.contact + k), through: None };
             let there = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| o.at == block.at));
             let i = match there {
                 Some(i) => i,
@@ -665,7 +669,7 @@ impl<'a> Builder<'a> {
                     Self::add(&mut next, block)
                 }
             };
-            next.pistons.last_mut().unwrap().plate = Some(i);
+            next.pistons.last_mut().unwrap().plate.push(i);
         }
         // Glue around it: the cheapest sets first.
         let mut covers: Vec<(f64, &Vec<Near>)> = want.covers.iter().map(|set| {
@@ -676,7 +680,7 @@ impl<'a> Builder<'a> {
             (cost * (1.0 + self.mixer.below(16) as f64 / 1024.0), set)
         }).filter(|c| c.0 < f64::INFINITY).collect();
         covers.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let front = Near { segment: victim, side: false, dx: want.contact + want.plate as i32 };
+        let front = Near { segment: victim, side: false, dx: want.contact + want.plate };
         let power = self.options(spot, at, costs, price);
         self.why = "glue";
         let (mut next, mut touched) = (0..ATTEMPTS).find_map(|k| {
@@ -884,48 +888,98 @@ fn ranked(loads: &[usize]) -> Vec<usize> {
     list
 }
 
-/// How many times the builder starts over, each with its own random numbers and on its own thread.
-const STARTS: usize = 8;
-
 /// Steps that take a bit less than a second.
 pub fn usual_steps(plan: &Plan) -> usize {
     let pistons: usize = plan.groups.iter().map(|g| g.options[0].len()).sum();
     800_000 / (25 + pistons)
 }
 
-/// The lightest layout found in about `steps` placements.
+/// How many builders work side by side, each with its own random numbers and on its own thread.
+const BUILDERS: usize = 8;
+const ROUNDS: usize = 4;
+
+/// The lightest layout found in about `steps` placements. After every round the worst builders go on with what the
+/// best ones have.
 pub fn build(plan: &Plan, steps: usize, seed: u64) -> Option<Layout> {
     let tables = Tables::new(plan);
-    let one = |i: usize| search(&mut Builder::new(plan, &tables, seed * STARTS as u64 + i as u64), steps / STARTS);
-    let found: Vec<_> = std::thread::scope(|scope| {
-        let runs: Vec<_> = (0..STARTS).map(|i| scope.spawn(move || one(i))).collect();
-        runs.into_iter().map(|r| r.join().unwrap()).collect()
-    });
-    let best = found.into_iter().flatten().min_by(|a, b| a.0.cmp(&b.0))?;
-    Some(Builder::new(plan, &tables, 0).layout(&best.1))
-}
-
-fn search(b: &mut Builder, steps: usize) -> Option<(Vec<usize>, State)> {
-    let mut state = (0..50).find_map(|_| b.start(3))?;
-    let loads = b.loads(&state);
-    let mut energy = b.energy(&loads);
-    let mut best = (ranked(&loads), state.clone());
-    let from = b.steps;
-    while b.steps < steps {
-        let heat = 0.5 * (steps - b.steps) as f64 / (steps - from) as f64;
-        let Some(next) = b.change(&state, 6) else { continue };
-        let loads = b.loads(&next);
-        let new = b.energy(&loads);
-        if new <= energy * (1.0 + heat * b.mixer.below(1024) as f64 / 1024.0) {
-            (state, energy) = (next, new);
-            let rank = ranked(&loads);
-            if rank < best.0 {
-                best = (rank, state.clone());
+    let mut builders: Vec<(Builder, Option<Found>)> = (0..BUILDERS)
+        .map(|i| (Builder::new(plan, &tables, seed * BUILDERS as u64 + i as u64), None)).collect();
+    for round in 0..ROUNDS {
+        let heat = |r: usize| 0.5 * (ROUNDS - r) as f64 / ROUNDS as f64;
+        let heat = (heat(round), heat(round + 1));
+        std::thread::scope(|scope| for (b, found) in &mut builders {
+            scope.spawn(move || {
+                let end = b.steps + steps / BUILDERS / ROUNDS;
+                if found.is_none() {
+                    *found = b.first(end);
+                }
+                if let Some(found) = found {
+                    b.improve(found, end, heat);
+                }
+            });
+        });
+        let mut order: Vec<usize> = (0..BUILDERS).collect();
+        order.sort_by(|&a, &b| {
+            let energy = |i: usize| builders[i].1.as_ref().map_or(f64::INFINITY, |f| f.energy);
+            energy(a).total_cmp(&energy(b))
+        });
+        if std::env::var("SHOW").is_ok() {
+            let show: Vec<_> = builders.iter().map(|b| b.1.as_ref().map(|f| (ranked(&b.0.loads(&f.state)), &f.rank))).collect();
+            eprintln!("{show:?}");
+        }
+        if round + 1 < ROUNDS {
+            for k in BUILDERS / 2..BUILDERS {
+                let from = builders[order[k - BUILDERS / 2]].1.as_ref().map(|f| Found { state: f.state.clone(), best: f.best.clone(), rank: f.rank.clone(), ..*f });
+                builders[order[k]].1 = from;
             }
         }
     }
-    if std::env::var("SHOW").is_ok() {
-        eprintln!("{:?}, best {:?}, {} steps", ranked(&b.loads(&state)), best.0, b.steps);
-    }
-    Some(best)
+    let best = builders.iter().filter_map(|b| b.1.as_ref()).min_by(|a, b| a.rank.cmp(&b.rank))?;
+    Some(Builder::new(plan, &tables, 0).layout(&best.best))
 }
+
+/// Where a builder is, and the best that it had.
+struct Found {
+    state: State,
+    energy: f64,
+    best: State,
+    rank: Vec<usize>,
+}
+
+impl Builder<'_> {
+    /// The best of a few starts.
+    fn first(&mut self, end: usize) -> Option<Found> {
+        let mut found: Option<Found> = None;
+        for k in 0.. {
+            if (found.is_some() && k >= 5) || (found.is_none() && k >= 50 && self.steps >= end) {
+                break;
+            }
+            let Some(state) = self.start(3) else { continue };
+            let loads = self.loads(&state);
+            let energy = self.energy(&loads);
+            if found.as_ref().is_none_or(|f| energy < f.energy) {
+                found = Some(Found { best: state.clone(), state, energy, rank: ranked(&loads) });
+            }
+        }
+        found
+    }
+
+    /// Changes the state until `end` steps; the heat says how much heavier it may get on the way.
+    fn improve(&mut self, found: &mut Found, end: usize, heat: (f64, f64)) {
+        let from = self.steps;
+        while self.steps < end {
+            let heat = heat.0 + (heat.1 - heat.0) * (self.steps - from) as f64 / (end - from) as f64;
+            let Some(next) = self.change(&found.state, 6) else { continue };
+            let loads = self.loads(&next);
+            let new = self.energy(&loads);
+            if new <= found.energy * (1.0 + heat * self.mixer.below(1024) as f64 / 1024.0) {
+                (found.state, found.energy) = (next, new);
+                let rank = ranked(&loads);
+                if rank < found.rank {
+                    (found.rank, found.best) = (rank, found.state.clone());
+                }
+            }
+        }
+    }
+}
+

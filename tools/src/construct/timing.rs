@@ -121,8 +121,8 @@ impl Feed {
 pub struct Spot {
     /// The block of the victim that it pushes or pulls, in its own lane.
     pub contact: i32,
-    /// That block is a redstone block with glue in front of it: then the piston does not stick to its victim.
-    pub plate: bool,
+    /// Redstone blocks from there on, before the glue that they push: the piston does not stick to its victim then.
+    pub plate: i32,
     /// Sets of glue that carry it; one set is enough.
     pub covers: Vec<Vec<Near>>,
     pub feeds: Vec<Feed>,
@@ -147,8 +147,8 @@ pub struct Plan {
 /// A block near a piston: its lane and x, from the piston at tick 0.
 type Block = (Atom, Lane, i32);
 
-/// The most spots to keep for one piston.
-const SPOTS: usize = 8;
+/// The most ways to keep for one piston or column.
+const WAYS: usize = 6;
 
 impl Plan {
     pub fn new(timing: &Timing) -> Result<Self, String> {
@@ -160,22 +160,22 @@ impl Plan {
         for key in keys {
             let moves: Vec<&Move> = timing.moves.iter().filter(|m| (m.victim, m.source, m.pull) == key).collect();
             let mut options = vec![];
-            let mut known: BTreeMap<Vec<usize>, Vec<usize>> = BTreeMap::new();
+            let mut known: BTreeMap<Vec<usize>, Vec<Vec<usize>>> = BTreeMap::new();
             for blocks in partitions(moves.len()) {
                 if key.2 && blocks.iter().any(|b| b.len() > 1) {
                     continue; // sticky pistons cannot wait for each other
                 }
                 // Per block: the spots of each of its pistons.
-                let found: Vec<Vec<usize>> = blocks.iter().map(|b| known.entry(b.clone())
+                let found: Vec<Vec<Vec<usize>>> = blocks.iter().map(|b| known.entry(b.clone())
                     .or_insert_with(|| plan.column(&b.iter().map(|&i| moves[i]).collect::<Vec<_>>())).clone()).collect();
                 if found.iter().any(Vec::is_empty) {
                     continue;
                 }
-                // A column takes one spot for all its pistons, so every spot of it is an option.
+                // All pistons of a column share their roles, so every way to make it is an option.
                 let mut lists = vec![vec![]];
                 for (block, spots) in blocks.iter().zip(&found) {
-                    let choices: Vec<Vec<Vec<usize>>> = if block.len() == 1 { vec![vec![spots.clone()]] }
-                        else { spots.iter().map(|&s| vec![vec![s]; block.len()]).collect() };
+                    let choices: Vec<Vec<Vec<usize>>> = if block.len() == 1 { vec![vec![spots.concat()]] }
+                        else { spots.iter().map(|s| vec![s.clone(); block.len()]).collect() };
                     lists = lists.iter().flat_map(|l: &Vec<Vec<usize>>| choices.iter().map(move |c| [l.clone(), c.clone()].concat())).collect();
                 }
                 options.extend(lists);
@@ -190,8 +190,8 @@ impl Plan {
         Ok(plan)
     }
 
-    /// Spots for pistons that share these moves at random (one move: a piston of its own).
-    fn column(&mut self, moves: &[&Move]) -> Vec<usize> {
+    /// Spots for pistons that share these moves at random (one move: a piston of its own), per way to do that.
+    fn column(&mut self, moves: &[&Move]) -> Vec<Vec<usize>> {
         let mut choices: Vec<Vec<&Vec<Option<usize>>>> = vec![vec![]];
         for m in moves {
             choices = choices.iter().flat_map(|c| m.ways.iter().map(move |w| [c.clone(), vec![w]].concat())).collect();
@@ -199,6 +199,9 @@ impl Plan {
         }
         let mut out = vec![];
         for ways in choices {
+            if out.len() == WAYS {
+                break;
+            }
             let (first, column) = (moves[0], self.world.pistons.len());
             let face = if first.pull { -1 } else { 1 };
             let mut roles: Vec<Role> = moves.iter().zip(&ways).map(|(m, way)| {
@@ -224,16 +227,21 @@ impl Plan {
                 }
             }
             piston.roles = roles;
-            for plate in [false, true] {
-                if out.len() < SPOTS && !(plate && first.pull) {
-                    out.extend(self.spot(piston.clone(), contacts[0], plate, first.source));
+            // Longer rows of redstone only if nothing else works.
+            let mut spots: Vec<usize> = vec![];
+            for plate in 0..=if first.pull { 0 } else { 3 } {
+                if plate < 2 || spots.is_empty() {
+                    spots.extend(self.spot(piston.clone(), contacts[0], plate, first.source));
                 }
+            }
+            if !spots.is_empty() {
+                out.push(spots);
             }
         }
         out
     }
 
-    fn spot(&mut self, piston: Piston, contact: i32, plate: bool, source: usize) -> Option<usize> {
+    fn spot(&mut self, piston: Piston, contact: i32, plate: i32, source: usize) -> Option<usize> {
         let id = self.world.pistons.len();
         self.world.pistons.push(piston);
         let spot = self.surroundings(id, contact, plate, source);
@@ -244,18 +252,18 @@ impl Plan {
         Some(id)
     }
 
-    fn surroundings(&mut self, id: usize, contact: i32, plate: bool, source: usize) -> Option<Spot> {
+    fn surroundings(&mut self, id: usize, contact: i32, plate: i32, source: usize) -> Option<Spot> {
         let (world, q) = (&self.world, &self.world.pistons[id]);
         let fits = |atom: Atom, side: bool| {
             let bad = world.clash(Atom::Piston(id), atom, side);
             move |dx: i32| dx.abs() <= REACH && bad >> (dx + REACH) & 1 == 0
         };
         let blocks = [Atom::Glue(q.victim), Atom::Solid(q.victim), Atom::Power(q.victim, On::Still)];
-        if !(if plate { &blocks[1..] } else { &blocks[..1] }).iter().all(|&a| fits(a, false)(contact)) {
+        if !fits(blocks[0], false)(contact + plate) || !(0..plate).all(|k| blocks[1..].iter().all(|&a| fits(a, false)(contact + k))) {
             return None;
         }
         // The ticks of each role at which nobody carries the piston yet.
-        let open: Vec<u64> = q.roles.iter().map(|r| r.track.moves & !world.carried(blocks[plate as usize], r, false, contact)).collect();
+        let open: Vec<u64> = q.roles.iter().map(|r| r.track.moves & !world.carried(blocks[(plate > 0) as usize], r, false, contact)).collect();
         let mut cells = vec![];
         let mut segments = vec![source, q.victim];
         segments.dedup();
@@ -308,11 +316,8 @@ impl Plan {
         let (v, face) = (q.victim, q.face);
         let lanes = |n: &Near| if n.side { vec![(1, 0), (-1, 0), (0, 1), (0, -1)] } else { vec![(0, 0)] };
         // For every block that it needs: its options.
-        let mut needs: Vec<Vec<Vec<Block>>> = vec![vec![if spot.plate {
-            vec![(Atom::Solid(v), (0, 0), spot.contact), (Atom::Glue(v), (0, 0), spot.contact + 1)]
-        } else {
-            vec![(Atom::Glue(v), (0, 0), spot.contact)]
-        }]];
+        let mut needs: Vec<Vec<Vec<Block>>> = vec![vec![(0..spot.plate).flat_map(|k| [Atom::Solid(v), Atom::Power(v, On::Still)].map(|a| (a, (0, 0), spot.contact + k)))
+            .chain([(Atom::Glue(v), (0, 0), spot.contact + spot.plate)]).collect()]];
         needs.extend(cover.iter().map(|n| lanes(n).into_iter().map(|l| vec![(Atom::Glue(n.segment), l, n.dx)]).collect()));
         let (s, dx) = (feed.near.segment, feed.near.dx);
         needs.push(if feed.direct {
