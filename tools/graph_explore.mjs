@@ -9,7 +9,8 @@ import {readFileSync,writeFileSync,appendFileSync,mkdirSync,existsSync} from 'no
 import {availableParallelism} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {estimate} from '../viewer/graph/estimate.js';
-import {timingText,names} from './graph_build.mjs';
+import {names} from './graph_build.mjs';
+import {timingText} from '../viewer/graph/plan.js';
 
 /** `share[2*(d-1)+k]`: how many of its moves a segment gets from the one d further, as pushes (k=0) or pulls (1). */
 const ring=(n,share)=>share.flatMap((moves,j)=>moves?Array.from({length:n},(_,dst)=>

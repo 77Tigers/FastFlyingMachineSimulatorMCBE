@@ -30,3 +30,9 @@ Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Starte
   Also: the builder goes on from an existing flyer (`--from FLYER`); graphs of up to 6 segments give PL13 at 3 bps and PL17 at 3.33.
 - 05:44 All 33 builds of both graph lists pass the bank's 80 cases. `n3_five_body` is now PL14 (bank 18). Gaps left: zigzag 8, three graphs with 4,
   the rest at most 3. `two_3` and `square_3` have no timing.
+- 06:46 The builder shares out the moves of a segment over its arrows itself (only the numbers per arrow are fixed), steps are 1.4x faster (stops trying
+  places that cannot win, counts riders beforehand, bit sets for glue), it sometimes lays new glue between the same pistons, and half of the builders
+  look for symmetric flyers: segments that are each other's image after a turn or mirror and a shift in time. New record: **3.75 bps at PL25**
+  (`bank/pl25/symmetric_ring_3p75`, bank had PL26). `hexagon_skip_333` PL24-25 (was 27). All 34 builds pass the 80 cases.
+  Loose arrows (numbers per arrow free as well) would give zigzag PL21 instead of 25, records_helpers 21 instead of 25.
+- 06:46 Asked by the user: constructor on the website (Build button in the graph editor, WASM), pushed and merged into master.

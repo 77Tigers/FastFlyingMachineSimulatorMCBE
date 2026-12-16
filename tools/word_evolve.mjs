@@ -7,7 +7,7 @@ import {spawn} from 'node:child_process';
 import {readFileSync,appendFileSync,existsSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {wordsOf} from '../viewer/graph/timing.js';
-import {freeText} from './graph_build.mjs';
+import {freeText} from '../viewer/graph/plan.js';
 
 const tool=fileURLToPath(new URL('../target/release/graph-construct'+(process.platform==='win32'?'.exe':''),import.meta.url));
 const args=process.argv.slice(2),option=(name,other)=>{const at=args.indexOf(name);return at<0?other:args.splice(at,2)[1];},flag=name=>{const at=args.indexOf(name);if(at>=0)args.splice(at,1);return at>=0;};

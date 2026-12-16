@@ -60,6 +60,7 @@ class SiteBuildTests(unittest.TestCase):
             wasm = root / "target/wasm32-unknown-unknown/release/fastflyer.wasm"
             wasm.parent.mkdir(parents=True)
             wasm.write_bytes(b"test wasm")
+            wasm.with_name("fastflyer_tools.wasm").write_bytes(b"test constructor")
             flyer = Flyer(push_limit=22)
             flyer.set((0, 0, 0), Block(Kind.SLIME))
             path = bank / "sample.flyer"

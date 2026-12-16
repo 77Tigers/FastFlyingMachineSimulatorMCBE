@@ -1545,6 +1545,7 @@ function setFlyerLink(value){
   const url=new URL(window.location.href);
   if(value===null)url.searchParams.delete('flyer');
   else url.searchParams.set('flyer',value);
+  url.hash='';
   window.history.replaceState(null,'',url);
 }
 const bankBytes=new Map();
@@ -2411,7 +2412,14 @@ async function initialize(){
   }
   catch(error){showError(error);}
 }
+/** A whole flyer in the link: #flyer=NAME|BASE64. The graph editor makes these. */
+function linkedFlyer(){
+  const [,name,data]=location.hash.match(/^#flyer=(.*?)\|(.+)$/)??[];
+  return data&&{name:decodeURIComponent(name),bytes:Uint8Array.from(atob(decodeURIComponent(data)),c=>c.charCodeAt(0))};
+}
 async function loadInitialFlyer(){
+  const linked=linkedFlyer();
+  if(linked){installFlyer(linked.bytes,linked.name);captureBaseline();rememberFlyer();return;}
   const bank=bankRequest;
   const requested=new URLSearchParams(window.location.search).get('flyer');
   if(requested!==null){

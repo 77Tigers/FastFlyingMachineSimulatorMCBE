@@ -3,6 +3,7 @@
 //! A move of the timing (Y moves at tick t, by a piston that X brought) becomes one or more `Spot`s: a piston with
 //! exact blocks around it. `physics` decides which spots work, so a timing that cannot be built gives no spots.
 use super::layout::{step, Lane, Layout};
+use super::side_by_side;
 use super::physics::{Atom, Offsets, On, Piston, Role, Track, World, REACH};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -153,6 +154,8 @@ pub struct Group {
     pub moves: u64,
     /// How many moves each arrow makes. If the arrows are free, one for all.
     pub counts: Vec<u32>,
+    /// The source of each arrow, and whether it pulls. Empty if they are free.
+    pub arrows: Vec<(usize, bool)>,
     /// The spots for the pistons of every possible share. All pistons of a column must be of the same `Piston::column`.
     pub sets: BTreeMap<Share, Vec<usize>>,
 }
@@ -192,10 +195,7 @@ impl Plan {
                 Some((i, part))
             }).collect::<Vec<_>>()
         };
-        let mut parts: Vec<(usize, Plan)> = std::thread::scope(|scope| {
-            let threads: Vec<_> = (0..8.min(arrows.len())).map(|_| scope.spawn(work)).collect();
-            threads.into_iter().flat_map(|t| t.join().unwrap()).collect()
-        });
+        let mut parts: Vec<(usize, Plan)> = side_by_side(vec![&work; 8.min(arrows.len())]).into_iter().flatten().collect();
         parts.sort_by_key(|p| p.0);
         let mut plan = Plan::empty(timing);
         for (i, part) in parts {
@@ -214,7 +214,10 @@ impl Plan {
             let to = &mut plan.groups[g];
             to.moves |= group.moves;
             match timing.arrows.get(&arrow) {
-                Some(&count) => to.counts.push(count),
+                Some(&count) => {
+                    to.counts.push(count);
+                    to.arrows.push((arrow.1, arrow.2));
+                }
                 None => to.counts = vec![to.moves.count_ones()],
             }
             for ((_, set), spots) in group.sets {
@@ -247,7 +250,7 @@ impl Plan {
                 sets.insert((0, some.iter().fold(0, |set, m| set | 1 << m.tick)), spots);
             }
         }
-        self.groups.push(Group { victim: moves[0].victim, moves: all, counts: vec![], sets });
+        self.groups.push(Group { victim: moves[0].victim, moves: all, counts: vec![], arrows: vec![], sets });
     }
 
     /// Does this spot work with these materials (as bits)?
@@ -292,28 +295,7 @@ impl Plan {
             let differ = move |s: &usize| !self.covers(g, g.moves, &g.counts, Some(!(1 << *s | 1 << g.victim)));
             self.bringers(g).into_iter().filter(differ).map(|s| (s, g.victim))
         }).collect();
-        let mut knots: Vec<Option<(usize, bool)>> = vec![None; n];
-        for first in 0..n {
-            if knots[first].is_some() {
-                continue;
-            }
-            knots[first] = Some((first, false));
-            let mut todo = vec![first];
-            while let Some(a) = todo.pop() {
-                let mine = knots[a].unwrap().1;
-                for b in apart.iter().filter_map(|&(s, v)| if s == a { Some(v) } else if v == a { Some(s) } else { None }) {
-                    match knots[b] {
-                        None => {
-                            knots[b] = Some((first, !mine));
-                            todo.push(b);
-                        }
-                        Some((_, other)) if other == mine => return Err("it needs a third material".into()),
-                        _ => {}
-                    }
-                }
-            }
-        }
-        Ok(knots.into_iter().flatten().collect())
+        parity(n, &apart.into_iter().map(|(s, v)| (s, v, true)).collect::<Vec<_>>()).ok_or("it needs a third material".into())
     }
 
     /// Spots for pistons that share these moves at random (one move: a piston of its own).
@@ -490,6 +472,24 @@ impl Plan {
         let bad = self.known[of_piston as usize].entry((one, two, apart == 1)).or_insert_with(|| world.clash(one, two, apart == 1));
         *bad >> (b.2 - a.2 + REACH) & 1 == 1
     }
+}
+
+/// Splits things into knots: per thing the first of its knot, and whether it differs from that. `ties`: two things, and
+/// whether they differ. None if they contradict each other.
+pub fn parity(n: usize, ties: &[(usize, usize, bool)]) -> Option<Vec<(usize, bool)>> {
+    let mut knots: Vec<(usize, bool)> = (0..n).map(|i| (i, false)).collect();
+    for &(a, b, differ) in ties {
+        let ((first, one), (second, two)) = (knots[a], knots[b]);
+        if first == second {
+            if one ^ two != differ {
+                return None;
+            }
+            continue;
+        }
+        let (to, from) = (first.min(second), first.max(second));
+        knots.iter_mut().filter(|k| k.0 == from).for_each(|k| *k = (to, k.1 ^ one ^ two ^ differ));
+    }
+    Some(knots)
 }
 
 /// Sets of `left` more cells that carry all `open` ticks.

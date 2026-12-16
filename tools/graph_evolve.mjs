@@ -9,7 +9,8 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync,appendFileSync,existsSync,mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {estimate} from '../viewer/graph/estimate.js';
-import {timingText,shape,names} from './graph_build.mjs';
+import {shape,names} from './graph_build.mjs';
+import {timingText} from '../viewer/graph/plan.js';
 
 const tool=fileURLToPath(new URL('../target/release/graph-construct'+(process.platform==='win32'?'.exe':''),import.meta.url));
 const build=(text,steps,out)=>{

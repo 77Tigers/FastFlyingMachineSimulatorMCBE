@@ -3,6 +3,8 @@ import {el,R,curve,strokeWidth,arrowHeads,layout,rounded,distance} from './view.
 import {flyersOf,usualCycle} from './estimate.js?v=__GRAPH_HASH__';
 import {read,write} from './text.js?v=__GRAPH_HASH__';
 import {bodyName} from './blocks.js?v=__GRAPH_HASH__';
+import {timingText} from './plan.js?v=__GRAPH_HASH__';
+import {parseFlyer} from '../flyer-io.js?v=__IO_HASH__';
 
 const $=id=>document.getElementById(id),board=$('board');
 const SPACING=125,SAVED='fastflyer-graph-editor';
@@ -21,7 +23,7 @@ const sameArrow=a=>b=>a.src===b.src&&a.dst===b.dst&&a.kind===b.kind;
 function changed(){
   const names=new Set(graph.nodes.map(node=>node.name));
   selection=new Set([...selection].filter(name=>names.has(name)));
-  update();
+  update();stopBuilding();
   try{localStorage.setItem(SAVED,write(graph));}catch{/* Storage is optional. */}
   aim();showFacts();draw();
 }
@@ -183,6 +185,37 @@ let noteTimer=0;
 function note(message){
   $('note').textContent=message;$('note').hidden=false;
   clearTimeout(noteTimer);noteTimer=setTimeout(()=>{$('note').hidden=true;},3500);
+}
+
+// ---- Build a flyer, in a worker of its own. Any change to the graph stops it.
+let builder=null;
+function stopBuilding(){
+  builder?.terminate();builder=null;
+  $('built').hidden=true;$('build').textContent='Build';
+}
+const say=(...parts)=>{$('built').replaceChildren(...parts);$('built').hidden=false;};
+/** The flyer with a selected segment, or the first one. */
+const chosen=()=>results.flyers.find(flyer=>flyer.nodes.some(i=>selection.has(graph.nodes[i].name)))??results.flyers[0];
+function build(){
+  if(builder)return stopBuilding();
+  stopBuilding();
+  const flyer=chosen();let text;
+  if(!flyer)return say('Draw a graph first');
+  if(flyer.pending)return say('Still looking for a timing, try again in a moment');
+  if(flyer.got.some(value=>value!==flyer.moves))return say('Every segment needs the same number of moves');
+  if(!flyer.timing.words)return say('This graph has no timing that works');
+  try{text=timingText(flyer.timing,flyer.arrows);}catch(error){return say(`Cannot build this yet: ${error.message}`);}
+  $('build').textContent='Stop';say('Building, this can take half a minute…');
+  builder=new Worker(new URL('./builder.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
+  builder.onerror=()=>{stopBuilding();say('The constructor failed');};
+  builder.onmessage=({data:{bytes,error}})=>{
+    stopBuilding();
+    if(error)return say(`Cannot build this: ${error}`);
+    const link=(text,href,more)=>Object.assign(document.createElement('a'),{textContent:text,href,...more});
+    const name=`Graph flyer PL ${parseFlyer(bytes).pushLimit}`,file=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));
+    say(name,link('Open in viewer',`../#flyer=${encodeURIComponent(name)}|${btoa(String.fromCharCode(...bytes))}`,{target:'_blank'}),link('Download',file,{download:`${name}.flyer`}));
+  };
+  builder.postMessage(text);
 }
 
 // ---- Where things are
@@ -398,6 +431,7 @@ document.addEventListener('keydown',event=>{
   }else if(event.altKey)return;
   else if(keys[key]){event.preventDefault();keys[key]();}
 });
+$('build').onclick=()=>{build();$('build').blur();};
 $('undo').onclick=()=>{undo();$('undo').blur();};
 $('tidy').onclick=()=>{tidy();$('tidy').blur();};
 let cycleChanged=false; // one undo step per visit to the field

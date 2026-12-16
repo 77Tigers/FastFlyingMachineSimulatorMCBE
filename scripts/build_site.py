@@ -70,10 +70,15 @@ def main() -> None:
     wasm = ROOT / "target" / "wasm32-unknown-unknown" / "release" / "fastflyer.wasm"
     if not wasm.is_file():
         raise SystemExit("Build Rust first: cargo build --release --target wasm32-unknown-unknown --lib")
+    constructor = wasm.with_name("fastflyer_tools.wasm")
+    if not constructor.is_file():
+        raise SystemExit("Build the constructor first: cargo rustc --release --manifest-path tools/Cargo.toml "
+                         "--target-dir target --target wasm32-unknown-unknown --lib --crate-type cdylib")
     DIST.mkdir(exist_ok=True)
     for filename in ("index.html", "style.css", "app.js", "flyer-io.js"):
         copy(VIEWER / filename, DIST / filename)
     copy(wasm, DIST / "fastflyer.wasm")
+    copy(constructor, DIST / "constructor.wasm")
     digest = lambda path: sha256(path.read_bytes()).hexdigest()[:12]
     modules = VIEWER / "node_modules"
     for source, destination in VENDOR.items():
@@ -87,12 +92,13 @@ def main() -> None:
             copy_module(modules / source, DIST / "vendor" / destination)
     # Files of a folder name each other with ?v=<placeholder>, so one hash of
     # the whole folder busts every cached file together.
-    hashes = {"__IO_HASH__": digest(DIST / "flyer-io.js"), "__STYLE_HASH__": digest(DIST / "style.css")}
+    hashes = {"__IO_HASH__": digest(DIST / "flyer-io.js"), "__STYLE_HASH__": digest(DIST / "style.css"),
+              "__CONSTRUCTOR_HASH__": digest(constructor)}
     for folder, placeholder in MODULES.items():
         sources = sorted(path for path in (VIEWER / folder).iterdir()
                          if path.suffix in (".js", ".css", ".html") and not path.name.endswith(".test.js"))
         hashes[placeholder] = sha256(b"".join(path.read_bytes() for path in sources)
-                                     + hashes["__IO_HASH__"].encode()).hexdigest()[:12]
+                                     + (hashes["__IO_HASH__"] + hashes["__CONSTRUCTOR_HASH__"]).encode()).hexdigest()[:12]
         shutil.rmtree(DIST / folder, ignore_errors=True)
         for path in sources:
             target = DIST / folder / path.name

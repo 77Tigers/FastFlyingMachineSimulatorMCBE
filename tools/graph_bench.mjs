@@ -10,7 +10,8 @@ import {availableParallelism} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {estimate,flyersOf,usualCycle} from '../viewer/graph/estimate.js';
 import {read} from '../viewer/graph/text.js';
-import {timingText,shape} from './graph_build.mjs';
+import {shape} from './graph_build.mjs';
+import {timingText} from '../viewer/graph/plan.js';
 
 const tool=fileURLToPath(new URL('../target/release/graph-construct'+(process.platform==='win32'?'.exe':''),import.meta.url));
 const args=process.argv.slice(2),option=(name,other)=>{const at=args.indexOf(name);return at<0?other:args.splice(at,2)[1];};

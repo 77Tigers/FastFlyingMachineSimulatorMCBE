@@ -26,4 +26,6 @@
 .graph-editor .hint,.graph-editor .note{position:absolute;left:0;right:0;margin:0;text-align:center;pointer-events:none}
 .graph-editor .hint{bottom:16px;color:#7f969b;font-size:12px}
 .graph-editor .note{top:14px;color:#ffb3a8}
+.graph-editor .built{position:absolute;right:14px;top:14px;max-width:min(360px,80%);margin:0;padding:10px 13px;border:1px solid #2a3a40;border-radius:8px;background:#141c20;font-size:13px}
+.graph-editor .built a{margin-left:10px;color:#8ff0e0}
 @media(max-width:680px){.graph-editor .hint{display:none}}
