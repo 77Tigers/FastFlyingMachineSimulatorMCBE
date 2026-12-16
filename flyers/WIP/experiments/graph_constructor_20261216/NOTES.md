@@ -102,3 +102,34 @@ of segments at every phase: 6 segments at 3.33 bps give PL16 (`target/ws_4_12_2`
 
 Graphs that keep to this rule are not light by themselves, though: over 5000 graphs built earlier neither the estimate nor the number of arrows,
 partners, moves off the wave, or same-material neighbours says much about the built PL (correlations below 0.3). Building is the only good test.
+
+## Engine behind, chain in front
+For words with all moves in a row (cycle C = 2m + 4, start tick s), the races leave only these pistons (2026-12-16, `viewer/graph/timing.js`):
+- a push on Y: brought by a segment that starts at s + 4. After its last move the carrier must rest while Y starts, or it would shove the piston into Y.
+- a pull that makes move k of Y (k = 0 .. m-1): brought by a segment that starts at s + 2k + 2. It must rest at the tick at which the piston fires.
+
+That also says where the carrier is, on average over a cycle (v = m / C moves per tick): **a pusher's carrier is 1 + 4v blocks behind Y, a puller's
+carrier 1 + (k+1)(1 - 2v) blocks ahead of it** (2.33 both ways at 3.33 bps, for the last move). What does not add up around a loop of arrows has to be
+bridged with glue: for a loop of a pushes and b pulls that goes w times around the cycle, 3a - b - 2w blocks.
+- X pushes Y and Y pulls X (its last move): 0 blocks. So a chain in which every segment is pushed by the one behind it and pulled once by the one ahead of
+  it needs no bridge, and carries exactly m pistons per segment all the time.
+- Everybody who is pushed has a pusher behind him, so following the pushers always ends in a loop of pushes, unless one segment is only pulled. Such a loop has
+  2 to 2.5 blocks of bridge per segment: 4 blocks for the 2 segments at 2.5 bps, 11 for 5 at 3 bps, 7 for 3 at 3.33, 17 for 7 at 3.57, 10 for 4 at 3.75.
+- A flyer without any loop of pushes only exists for one move per cycle: that is the PL3 flyer. For more moves the segment at the back would
+  have to be pulled m times by m segments that all start at other ticks.
+
+The best flyer at 3.57 bps shows it: PL20 with weights 20, 19, 18, 17 for the loop at the back, and 13 to 15 for the seven segments of the chain in front of it. So
+only the loop at the back matters for the PL ("the back is sacred"), and the chain only helps by taking over one pull from each.
+
+## What does not help (2026-12-16)
+- Sliding a whole part of a flyer by one block: of 6700 tries 3 made it lighter. The flyers are packed tightly.
+- More than two materials: pretending that different segments never stick gives 361.5 instead of 363.5 over the 25 test graphs.
+- Slower than 2.5 bps: the lightest flyers at 2 bps are PL7 and at 1.82 bps PL9 (2 pistons per segment are needed above 1.67 bps). All sets of 2 to 4 words were built for 2.5, 2.22 and 2 bps.
+
+## Does it always build, and how good is the estimate (2026-12-16, 16:30)
+Random connected graphs of 2 to 7 segments with 2 to 4 moves per cycle, every segment moved by 1 to 3 partners:
+- **All 1400 that have a timing were built**, with short builds (10,000-25,000 steps) and no error.
+- Built minus estimated PL: 0.2 on average at 2 moves per cycle (at most 3 lighter, 3 heavier), 2.1 at 3 moves, 2.8 at 4 moves (up to 9).
+- The glue hardly depends on the graph: 5.5 blocks per segment at 2 moves, 9.3 at 3, 13.3 at 4, whatever the mix of pushes, pulls and partners (spread 0.6, 0.9, 1.5).
+  The estimate thinks it does. It also lets a push and a pull share one block of glue; record flyers do that for a third of their pulls, random ones for a sixth.
+- Simple formulas in the number of moves, riders and segments come out just as well as the estimate, not better. So this gap is acknowledged: a build of a second says far more.
