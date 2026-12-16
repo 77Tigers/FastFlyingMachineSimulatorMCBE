@@ -1,0 +1,135 @@
+//! graph-construct check FLYER...     does the constructor's physics accept these flyers?
+//! graph-construct fuzz N FLYER...    change each flyer N times at random: does the physics agree with the simulator?
+use fastflyer::Flyer;
+use fastflyer_tools::construct::{export::flies, import, layout::*};
+use std::collections::BTreeMap;
+
+/// splitmix64
+struct Random(u64);
+impl Random {
+    fn below(&mut self, n: usize) -> usize {
+        self.0 = self.0.wrapping_add(0x9e3779b97f4a7c15);
+        let z = (self.0 ^ self.0 >> 30).wrapping_mul(0xbf58476d1ce4e5b9);
+        let z = (z ^ z >> 27).wrapping_mul(0x94d049bb133111eb);
+        ((z ^ z >> 31) % n as u64) as usize
+    }
+}
+
+fn change(l: &mut Layout, random: &mut Random) -> &'static str {
+    let i = random.below(l.cells.len());
+    let near = |random: &mut Random, lane, x| step(lane, x, random.below(6) as u8);
+    let name = match random.below(6) {
+        0 => {
+            let q = random.below(l.pistons.len());
+            l.pistons[q] = near(random, l.pistons[q].0, l.pistons[q].1);
+            "move piston"
+        }
+        1 | 2 => {
+            let cell = l.cells[i];
+            let (lane, x) = near(random, cell.lane, cell.x);
+            l.cells.push(Cell { kind: Kind::Glue, lane, x, ..cell });
+            "add glue"
+        }
+        3 => {
+            l.cells.swap_remove(i);
+            "remove block"
+        }
+        4 => {
+            let cell = &mut l.cells[i];
+            (cell.lane, cell.x) = near(random, cell.lane, cell.x);
+            "move block"
+        }
+        _ => {
+            let cell = l.cells[i];
+            let (lane, x) = near(random, cell.lane, cell.x);
+            let kind = [Kind::Redstone, Kind::Observer(random.below(6) as u8), Kind::Rod(random.below(6) as u8)][random.below(3)];
+            l.cells.push(Cell { kind, lane, x, ..cell });
+            "add power"
+        }
+    };
+    l.settle();
+    name
+}
+
+fn fuzz(n: usize, files: &[String]) {
+    let mut table: BTreeMap<(&str, bool, bool), usize> = BTreeMap::new();
+    let mut reasons: BTreeMap<String, usize> = BTreeMap::new();
+    for file in files {
+        let Ok(start) = import::layout(&Flyer::load(file).expect(file)) else { continue };
+        if !start.problems().is_empty() || start.cells.len() > 200 {
+            continue;
+        }
+        let per = start.world.segments[0].made(start.world.c);
+        let good = |l: &Layout| {
+            let f = l.flyer(l.loads().into_iter().max().unwrap());
+            (0..12).all(|s| flies(&f, l.world.c, per, 15, (s, (s * 5 % 16) as u8, (s * 3 % 16) as u8)))
+        };
+        if !good(&start) {
+            println!("{file}: the export does not fly");
+            continue;
+        }
+        let mut random = Random(1);
+        for _ in 0..n {
+            let mut l = start.clone();
+            let name = change(&mut l, &mut random);
+            let (problems, real) = (l.problems(), good(&l));
+            *table.entry((name, problems.is_empty(), real)).or_default() += 1;
+            if problems.is_empty() && !real {
+                println!("{file}: {name}: accepted but does not fly, loads {:?}, {:?}", l.loads(), l.cells.last());
+                if std::env::var("SHOW").is_ok() {
+                    let &Cell { lane, x, .. } = l.cells.last().unwrap();
+                    let close = |at: Lane, y: i32| (at.0 - lane.0).abs() + (at.1 - lane.1).abs() <= 1 && (y - x).abs() < 6;
+                    l.world.segments.iter().enumerate().for_each(|(s, w)| println!("   {s}: {:b} {}", w.moves, l.world.slime[s]));
+                    l.cells.iter().filter(|c| close(c.lane, c.x)).for_each(|c| println!("   {c:?}"));
+                    for (q, &(at, y)) in l.pistons.iter().enumerate().filter(|(_, p)| close(p.0, p.1)) {
+                        println!("   piston {at:?} {y} {:?}", l.world.pistons[q]);
+                    }
+                }
+                l.flyer(1000).save("target/fuzz.flyer").unwrap();
+            }
+            if problems.len() == 1 && real && name == "add glue" && std::env::var("SHOW").is_ok() {
+                println!("{file} {}", problems[0]);
+            }
+            if problems.len() == 1 && real {
+                let text: String = problems[0].chars().filter(|c| !c.is_ascii_digit() && *c != '-').collect();
+                *reasons.entry(format!("{name}: {text}")).or_default() += 1;
+            }
+        }
+    }
+    for ((name, accepted, real), n) in table {
+        println!("{n:6} {name:12} {} {}", if accepted { "accepted" } else { "rejected" }, if real { "flies" } else { "fails" });
+    }
+    println!("rejected for one reason, but flies:");
+    let mut reasons: Vec<_> = reasons.into_iter().collect();
+    reasons.sort_by_key(|r| std::cmp::Reverse(r.1));
+    reasons.iter().take(15).for_each(|(reason, n)| println!("{n:6} {reason}"));
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        Some("check") => {
+            let (mut good, mut bad, mut skipped) = (0, 0, 0);
+            for file in &args[1..] {
+                let flyer = Flyer::load(file).expect(file);
+                match import::layout(&flyer) {
+                    Err(reason) => {
+                        skipped += 1;
+                        println!("skip {file}: {reason}");
+                    }
+                    Ok(layout) => {
+                        let problems = layout.problems();
+                        let load = layout.loads().into_iter().max().unwrap_or(0);
+                        if problems.is_empty() { good += 1 } else { bad += 1 }
+                        println!("{} {file}: {} segments, {} pistons, cycle {}, load {load} of {}", if problems.is_empty() { "ok  " } else { "BAD " },
+                            layout.world.segments.len(), layout.pistons.len(), layout.world.c, flyer.push_limit);
+                        problems.iter().take(6).for_each(|p| println!("      {p}"));
+                    }
+                }
+            }
+            println!("{good} accepted, {bad} rejected, {skipped} skipped");
+        }
+        Some("fuzz") => fuzz(args[1].parse().expect("N"), &args[2..]),
+        _ => eprintln!("usage: graph-construct check FLYER... | fuzz N FLYER..."),
+    }
+}
