@@ -23,7 +23,8 @@ const sameArrow=a=>b=>a.src===b.src&&a.dst===b.dst&&a.kind===b.kind;
 function changed(){
   const names=new Set(graph.nodes.map(node=>node.name));
   selection=new Set([...selection].filter(name=>names.has(name)));
-  update();stopBuilding();
+  update();
+  if(shape()!==builtShape){stopBuilding();showBuilt(null);if($('auto').checked)soon=setTimeout(start,500,false,true);}
   try{localStorage.setItem(SAVED,write(graph));}catch{/* Storage is optional. */}
   aim();showFacts();draw();
 }
@@ -188,42 +189,61 @@ function note(message){
 }
 
 // ---- Build a flyer: several workers with other random numbers, the lightest flyer wins. Any change to the graph stops them.
-const SEEDS=8;
-let builders=[];
+const SEEDS=8,EFFORTS=[['Low',.25],['Medium',1],['High',4],['Extra high',16]],BUILD='fastflyer-graph-build';
+let builders=[],soon=0,builtShape=''; // the graph that the shown or coming flyer is for
+let last=null,presses=0; // the last flyer: {bytes, weight, text, shape}, and how often it was improved
+const shape=()=>JSON.stringify([graph.arrows,graph.cycle]);
 function stopBuilding(){
-  builders.forEach(one=>one.terminate());builders=[];
-  $('built').hidden=true;$('build').textContent='Build';
+  clearTimeout(soon);builders.forEach(one=>one.terminate());builders=[];
+  $('build').textContent='Build';$('improve').disabled=!last;
 }
 const say=(...parts)=>{$('built').replaceChildren(...parts);$('built').hidden=false;};
 /** The flyer with a selected segment, or the first one. */
 const chosen=()=>results.flyers.find(flyer=>flyer.nodes.some(i=>selection.has(graph.nodes[i].name)))??results.flyers[0];
-function build(){
-  if(builders.length)return stopBuilding();
+/** Shows this flyer, or nothing. */
+function showBuilt(flyer,remark=''){
+  builtShape=flyer?shape():'';$('built').hidden=!flyer;$('built-pl').textContent='—';
+  if(!flyer)return;
+  const {bytes}=flyer,pl=parseFlyer(bytes).pushLimit,name=`Graph flyer PL ${pl}`,file=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));
+  const link=(text,href,more)=>Object.assign(document.createElement('a'),{textContent:text,href,...more});
+  $('built-pl').textContent=pl;
+  say(name+remark,link('Open in viewer',`../#flyer=${encodeURIComponent(name)}|${btoa(String.fromCharCode(...bytes))}`,{target:'_blank'}),link('Download',file,{download:`${name}.flyer`}));
+}
+/** Builds the graph as it is now. `improve`: goes on from the last flyer; `quiet`: says nothing if the graph is not finished yet. */
+function start(improve=false,quiet=false){
   stopBuilding();
   const flyer=chosen();let text;
-  if(!flyer)return say('Draw a graph first');
-  if(flyer.pending)return say('Still looking for a timing, try again in a moment');
-  if(flyer.got.some(value=>value!==flyer.moves))return say('Every segment needs the same number of moves');
-  if(!flyer.timing.words)return say('This graph has no timing that works');
-  try{text=timingText(flyer.timing,flyer.arrows);}catch(error){return say(`Cannot build this yet: ${error.message}`);}
-  $('build').textContent='Stop';say('Building…');
+  const stop=why=>{showBuilt(null);if(!quiet)say(why);};
+  if(!flyer)return stop('Draw a graph first');
+  if(flyer.pending){
+    stop('Looking for a timing…');builtShape=shape();$('build').textContent='Stop';
+    soon=setTimeout(start,200,improve,quiet);return;
+  }
+  if(flyer.got.some(value=>value!==flyer.moves))return stop('Every segment needs the same number of moves');
+  if(!flyer.timing.words)return stop('This graph has no timing that works');
+  try{text=timingText(flyer.timing,flyer.arrows);}catch(error){return stop(`Cannot build this yet: ${error.message}`);}
+  const old=improve&&last?.text===text?last:null,known=improve&&last?last.bytes:new Uint8Array();
+  presses=improve?presses+1:0;
+  builtShape=shape();$('build').textContent='Stop';$('improve').disabled=true;$('built-pl').textContent='…';say(improve?'Improving…':'Building…');
   const found=[];
   const finish=()=>{
+    const best=found.filter(one=>one.bytes).sort((a,b)=>a.weight-b.weight)[0],better=best&&(!old||best.weight<old.weight);
+    if(better)last={...best,text,shape:shape()};
     stopBuilding();
-    const good=found.filter(one=>one.bytes).sort((a,b)=>a.weight-b.weight);
-    if(!good.length)return say(`Cannot build this: ${found[0].error}`);
-    const {bytes}=good[0];
-    const link=(text,href,more)=>Object.assign(document.createElement('a'),{textContent:text,href,...more});
-    const name=`Graph flyer PL ${parseFlyer(bytes).pushLimit}`,file=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));
-    say(name,link('Open in viewer',`../#flyer=${encodeURIComponent(name)}|${btoa(String.fromCharCode(...bytes))}`,{target:'_blank'}),link('Download',file,{download:`${name}.flyer`}));
+    if(better)showBuilt(last,old?' · lighter':'');else if(old)showBuilt(old,' · nothing lighter found');else{showBuilt(null);say(`Cannot build this: ${found[0].error}`);}
   };
   builders=Array.from({length:SEEDS},(_,seed)=>{
     const one=new Worker(new URL('./builder.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
-    one.onerror=()=>{stopBuilding();say('The constructor failed');};
+    one.onerror=()=>{stopBuilding();showBuilt(null);say('The constructor failed');};
     one.onmessage=({data})=>{found[seed]=data;if(found.filter(Boolean).length===SEEDS)finish();};
-    one.postMessage({text,seed});
+    one.postMessage({text,known,seed:presses*SEEDS+seed,effort:EFFORTS[$('effort').value][1]});
     return one;
   });
+}
+const building=()=>$('build').textContent==='Stop';
+function settings(){
+  $('effort-name').textContent=EFFORTS[$('effort').value][0];
+  try{localStorage.setItem(BUILD,JSON.stringify({effort:$('effort').value,auto:$('auto').checked}));}catch{/* Storage is optional. */}
 }
 
 // ---- Where things are
@@ -439,7 +459,11 @@ document.addEventListener('keydown',event=>{
   }else if(event.altKey)return;
   else if(keys[key]){event.preventDefault();keys[key]();}
 });
-$('build').onclick=()=>{build();$('build').blur();};
+$('build').onclick=()=>{if(building()){stopBuilding();showBuilt(last?.shape===shape()?last:null);}else start();$('build').blur();};
+$('improve').onclick=()=>{start(true);$('improve').blur();};
+$('effort').oninput=settings;
+$('effort').onchange=()=>{$('effort').blur();if($('auto').checked)start();};
+$('auto').onchange=()=>{settings();$('auto').blur();if($('auto').checked)start();};
 $('undo').onclick=()=>{undo();$('undo').blur();};
 $('tidy').onclick=()=>{tidy();$('tidy').blur();};
 let cycleChanged=false; // one undo step per visit to the field
@@ -456,6 +480,8 @@ $('cycle').onkeydown=event=>{ // step from the usual cycle, not from 0
 new ResizeObserver(draw).observe(board);
 
 // ---- Start with the graph in the link, else the one from last time.
+try{const {effort,auto}=JSON.parse(localStorage.getItem(BUILD));$('effort').value=effort;$('auto').checked=auto;}catch{/* Medium, by hand. */}
+settings();
 let saved=null;
 try{saved=localStorage.getItem(SAVED);}catch{/* Storage is optional. */}
 try{if(saved)graph=read(saved);}catch{/* Start empty. */}

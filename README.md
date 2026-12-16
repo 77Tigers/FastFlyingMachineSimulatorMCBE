@@ -133,7 +133,9 @@ ones, dragging from a segment an arrow (left push, right pull; again for one mor
 arrow for one more, right-click for one less; right-click deletes a segment. Drag pans, Shift+drag selects. Ctrl+C and Ctrl+V copy the selected part as JSON (`text.js` has the format). Parts with no arrow between them count as separate flyers, shown from left to right. The PL is that of the best timing (a fixed number of search steps in a worker; "≤" if it stopped early), and depends on the shape of the graph only, not on how it was drawn. A segment short of moves counts as unfinished: what is not drawn yet makes the rest. The bar under a
 segment shows when it moves during a cycle; point at a segment to see what it weighs. `timing.js` finds that timing,
 `estimate.js` the loads. **Build** makes a flyer with the graph (the one with a selected segment, if there are several): the
-constructor below as WebAssembly in eight workers and keeps the lightest, in 1-6 s. Its link to the viewer holds the whole flyer (`#flyer=NAME|BASE64`).
+constructor below as WebAssembly in eight workers and keeps the lightest, in 1-3 s. **Improve** goes on from the last flyer and only takes a lighter one;
+after a change to the graph, the segments that still move the same keep their blocks. The **effort** slider sets how long both keep trying (a quarter, 1, 4 or 16 times the usual steps;
+over 25 graphs 4 times is 0.3 PL lighter and 16 times 0.5), and **Auto build** builds after every change. The link to the viewer holds the whole flyer (`#flyer=NAME|BASE64`).
 
 **Graph constructor.** `node tools/graph_build.mjs [--cycle RT] [-o OUT.flyer] "A>B 3" "B<A 1" ..` builds a flyer from a carry graph,
 in about a second for small graphs. It needs `target/release/graph-construct` (build command under "Research tools"), which can also

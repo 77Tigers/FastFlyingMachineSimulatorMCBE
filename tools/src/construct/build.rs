@@ -1350,10 +1350,11 @@ const GROWTH: (f64, f64) = (1.4, 1.6);
 const TURN: usize = 5;
 
 /// The lightest layout found in about `steps` placements. After every round the worst flyers are replaced by the
-/// best ones. With a `known` layout it starts from what that has of this plan.
+/// best ones. With a `known` layout it starts from what that has of this plan: the segments that move the same.
 pub fn build(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>) -> Option<Layout> {
     let tables = Tables::new(plan);
-    let known = known.map(|layout| layout.onto(&plan.world.segments, &known::names(plan, layout)));
+    let known = known.filter(|layout| layout.world.c == plan.world.c).map(|layout| (layout, known::names(plan, layout)))
+        .filter(|(_, names)| names.iter().any(Option::is_some)).map(|(layout, names)| layout.onto(&plan.world.segments, &names));
     let known = known.as_ref();
     let segments = plan.world.segments.len();
     // In a large flyer several builders can work at different places.

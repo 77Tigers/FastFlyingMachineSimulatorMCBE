@@ -1,17 +1,20 @@
-//! The constructor for the graph editor: a timing in (see `Timing::read`), a flyer or an error out. The page runs `SEEDS` of these side by
-//! side, each with its own seed and an equal part of the steps, and takes the lightest flyer.
+//! The constructor for the graph editor: a timing in (see `Timing::read`) and maybe a flyer to go on from, a flyer or an error out. The page
+//! runs `SEEDS` of these side by side, each with its own seed and an equal part of the steps, and takes the lightest flyer.
 //! Memory for the text comes from `ff_alloc` and goes back with `ff_free`, see `src/wasm.rs` of the engine.
-use super::{build, export::flies, timing::{Plan, Timing}};
+use super::{build, export::flies, import, timing::{Plan, Timing}};
+use fastflyer::Flyer;
 use std::cell::RefCell;
 
 const SEEDS: usize = 8;
 
 thread_local! { static OUTPUT: RefCell<(Vec<u8>, f64)> = const { RefCell::new((vec![], 0.0)) }; }
 
-/// The flyer, and a number that is lower for lighter ones.
-fn construct(text: &[u8], seed: u32) -> Result<(Vec<u8>, f64), String> {
+/// The flyer, and a number that is lower for lighter ones. `known`: the flyer to go on from, if not empty. `effort`: 1 for the usual steps.
+fn construct(text: &[u8], known: &[u8], seed: u32, effort: f64) -> Result<(Vec<u8>, f64), String> {
     let plan = Plan::new(&Timing::read(std::str::from_utf8(text).map_err(|e| e.to_string())?)?)?;
-    let layout = build::build(&plan, build::usual_steps(&plan) / SEEDS, seed as u64, None).ok_or("nothing found")?;
+    let known = if known.is_empty() { None } else { Some(import::layout(&Flyer::from_bytes(known).map_err(|e| e.to_string())?)?) };
+    let steps = (build::usual_steps(&plan) as f64 * effort) as usize / SEEDS;
+    let layout = build::build(&plan, steps, seed as u64, known.as_ref()).ok_or("nothing found")?;
     let loads = layout.loads();
     let most = loads.iter().copied().max().unwrap_or(0);
     let flyer = layout.flyer(most);
@@ -27,10 +30,11 @@ fn construct(text: &[u8], seed: u32) -> Result<(Vec<u8>, f64), String> {
 /// Returns 1 if the output is a flyer and 0 if it is an error.
 ///
 /// # Safety
-/// `pointer` must point to `length` bytes.
+/// `text` must point to `length` bytes, and `known` to `size` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn gc_build(pointer: *const u8, length: usize, seed: u32) -> u32 {
-    let result = construct(std::slice::from_raw_parts(pointer, length), seed);
+pub unsafe extern "C" fn gc_build(text: *const u8, length: usize, known: *const u8, size: usize, seed: u32, effort: f64) -> u32 {
+    let bytes = |from, count| if count == 0 { &[][..] } else { std::slice::from_raw_parts(from, count) };
+    let result = construct(bytes(text, length), bytes(known, size), seed, effort);
     let good = result.is_ok();
     OUTPUT.with(|o| *o.borrow_mut() = result.unwrap_or_else(|error| (error.into_bytes(), 0.0)));
     good as u32
