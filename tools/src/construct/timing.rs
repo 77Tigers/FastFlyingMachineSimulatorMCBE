@@ -228,6 +228,15 @@ impl Plan {
             return Err(format!("these pistons cannot make all moves of segment {}", g.victim));
         }
         plan.knots = plan.tie()?;
+        // Numbers the spots so that those which are looked at together are stored together.
+        let order: Vec<usize> = plan.groups.iter().flat_map(|g| g.sets.values().flatten().copied()).collect();
+        plan.spots = order.iter().map(|&s| plan.spots[s].clone()).collect();
+        plan.world.pistons = order.iter().map(|&s| plan.world.pistons[s].clone()).collect();
+        let mut next = 0;
+        for spot in plan.groups.iter_mut().flat_map(|g| g.sets.values_mut().flatten()) {
+            *spot = next;
+            next += 1;
+        }
         Ok(plan)
     }
 
