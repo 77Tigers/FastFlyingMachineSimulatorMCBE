@@ -10,11 +10,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 /// In a way, the letter of segment 0; a dot is nobody.
 const FIRST: u8 = b'0';
 
-/// What `tools/graph_build.mjs` prints: a word per segment, the moves, and per move the ways that its piston can
-/// spend the cycle (tick by tick: the segment that carries it).
+/// What `tools/graph_build.mjs` prints: a word per segment, the arrows, and the moves that each arrow could make with
+/// per move the ways that its piston can spend the cycle (tick by tick: the segment that carries it).
 pub struct Timing {
-    /// Any segment may make the moves of any other: a move can be there several times, one is enough.
-    pub free: bool,
+    /// How many moves the arrow (victim, source, pull) makes. None: any segment may make the moves of any other.
+    pub arrows: BTreeMap<(usize, usize, bool), u32>,
     pub c: i32,
     pub words: Vec<Track>,
     pub moves: Vec<Move>,
@@ -31,13 +31,15 @@ pub struct Move {
 
 impl Timing {
     pub fn read(text: &str) -> Result<Self, String> {
-        let (mut words, mut moves, mut c, mut free) = (vec![], Vec::<Move>::new(), 0, false);
+        let (mut words, mut moves, mut c, mut arrows) = (vec![], Vec::<Move>::new(), 0, BTreeMap::new());
         for line in text.lines() {
             let part: Vec<&str> = line.split_whitespace().collect();
             let number = |i: usize| part.get(i).and_then(|p| p.parse::<usize>().ok()).ok_or(format!("bad line: {line}"));
             match part.first() {
                 None => {}
-                Some(&"free") => free = true,
+                Some(&"arrow") => {
+                    arrows.insert((number(1)?, number(3)?, part[2] == "pull"), number(4)? as u32);
+                }
                 Some(&"word") => {
                     c = part[1].len() as i32;
                     words.push(Track::new(c, part[1].bytes().enumerate().fold(0, |w, (t, b)| w | ((b == b'1') as u64) << t)));
@@ -50,13 +52,16 @@ impl Timing {
                 _ => return Err(format!("bad line: {line}")),
             }
         }
-        Ok(Timing { free, c, words, moves })
+        Ok(Timing { arrows, c, words, moves })
     }
 
     pub fn write(&self) -> String {
         let mut out = String::new();
         for word in &self.words {
             out += &format!("word {}\n", (0..self.c).map(|t| if word.goes(t) { '1' } else { '0' }).collect::<String>());
+        }
+        for ((victim, source, pull), count) in &self.arrows {
+            out += &format!("arrow {victim} {} {source} {count}\n", if *pull { "pull" } else { "push" });
         }
         for m in &self.moves {
             out += &format!("move {} {} {} {}\n", m.victim, m.tick, if m.pull { "pull" } else { "push" }, m.source);
@@ -94,7 +99,9 @@ impl Timing {
                 }
             }
         }
-        Ok(Timing { free: false, c: world.c, words: world.segments.clone(), moves })
+        let mut arrows = BTreeMap::new();
+        moves.iter().for_each(|m| *arrows.entry((m.victim, m.source, m.pull)).or_default() += 1);
+        Ok(Timing { arrows, c: world.c, words: world.segments.clone(), moves })
     }
 }
 
@@ -136,15 +143,18 @@ pub struct Spot {
     pub same: bool,
 }
 
-/// Moves of one segment that the pistons of an arrow have to make: ticks as bits. They can be shared out in several
-/// ways: each piston its own move, or columns that fire in random order. If the arrows are free, all moves of the
-/// segment, whoever brings the pistons.
+/// Moves (ticks as bits) that one piston makes, or a column of pistons that fire in random order, and the arrow they
+/// belong to: its number in the group.
+pub type Share = (usize, u64);
+
+/// The moves of one segment, to be shared out over the arrows.
 pub struct Group {
     pub victim: usize,
     pub moves: u64,
-    /// Per set of moves that one piston or column can make: the spots for its pistons. All pistons of a column must
-    /// be of the same `Piston::column`.
-    pub sets: BTreeMap<u64, Vec<usize>>,
+    /// How many moves each arrow makes. If the arrows are free, one for all.
+    pub counts: Vec<u32>,
+    /// The spots for the pistons of every possible share. All pistons of a column must be of the same `Piston::column`.
+    pub sets: BTreeMap<Share, Vec<usize>>,
 }
 
 pub struct Plan {
@@ -176,7 +186,8 @@ impl Plan {
                 let i = next.fetch_add(1, Ordering::Relaxed);
                 let mut part = Plan::empty(timing);
                 part.known = std::mem::take(&mut known);
-                part.arrow(&arrows.get(i)?.1);
+                let (arrow, moves) = arrows.get(i)?;
+                part.arrow(moves, timing.arrows.get(arrow).copied().unwrap_or(u32::MAX));
                 known = std::mem::take(&mut part.known);
                 Some((i, part))
             }).collect::<Vec<_>>()
@@ -188,30 +199,30 @@ impl Plan {
         parts.sort_by_key(|p| p.0);
         let mut plan = Plan::empty(timing);
         for (i, part) in parts {
-            let ((victim, source, pull), moves) = &arrows[i];
+            let arrow = arrows[i].0;
             let group = part.groups.into_iter().next().unwrap();
-            if !timing.free && !plan.covers(&group, group.moves, None) {
-                let at: Vec<_> = moves.iter().map(|m| m.tick).collect();
-                return Err(format!("no piston of segment {source} can {} segment {victim} at ticks {at:?}", if *pull { "pull" } else { "push" }));
-            }
             let from = plan.spots.len();
             plan.spots.extend(part.spots);
             plan.world.pistons.extend(part.world.pistons.into_iter().map(|p| Piston { column: p.column + from, ..p }));
-            let g = match plan.groups.iter().position(|g| timing.free && g.victim == *victim) {
+            let g = match plan.groups.iter().position(|g| g.victim == arrow.0) {
                 Some(g) => g,
                 None => {
-                    plan.groups.push(Group { victim: *victim, moves: 0, sets: BTreeMap::new() });
+                    plan.groups.push(Group { counts: vec![], sets: BTreeMap::new(), ..group });
                     plan.groups.len() - 1
                 }
             };
-            plan.groups[g].moves |= group.moves;
-            for (set, spots) in group.sets {
-                plan.groups[g].sets.entry(set).or_default().extend(spots.into_iter().map(|s| s + from));
+            let to = &mut plan.groups[g];
+            to.moves |= group.moves;
+            match timing.arrows.get(&arrow) {
+                Some(&count) => to.counts.push(count),
+                None => to.counts = vec![to.moves.count_ones()],
+            }
+            for ((_, set), spots) in group.sets {
+                to.sets.entry((to.counts.len() - 1, set)).or_default().extend(spots.into_iter().map(|s| s + from));
             }
         }
-        plan.groups.sort_by_key(|g| g.victim);
-        if let Some(g) = plan.groups.iter().find(|g| !plan.covers(g, g.moves, None)) {
-            return Err(format!("nothing can move segment {} at all its ticks", g.victim));
+        if let Some(g) = plan.groups.iter().find(|g| !plan.covers(g, g.moves, &g.counts, None)) {
+            return Err(format!("these pistons cannot make all moves of segment {}", g.victim));
         }
         plan.knots = plan.tie()?;
         Ok(plan)
@@ -222,21 +233,21 @@ impl Plan {
         Plan { world, spots: vec![], groups: vec![], knots: vec![], known: [HashMap::new(), HashMap::new()] }
     }
 
-    /// Adds the group of one arrow: all these moves, by pistons of one segment.
-    fn arrow(&mut self, moves: &[&Move]) {
+    /// Adds a group for one arrow: pistons of one segment, that make at most `count` of these moves.
+    fn arrow(&mut self, moves: &[&Move], count: u32) {
         let all = moves.iter().fold(0, |set, m| set | 1u64 << m.tick);
         let mut sets = BTreeMap::new();
         for part in 1u64..1 << moves.len() {
-            if moves[0].pull && part.count_ones() > 1 {
+            if part.count_ones() > if moves[0].pull { 1 } else { count } {
                 continue; // sticky pistons cannot wait for each other
             }
             let some: Vec<&Move> = (0..moves.len()).filter(|i| part >> i & 1 == 1).map(|i| moves[i]).collect();
             let spots = self.column(&some);
             if !spots.is_empty() {
-                sets.insert(some.iter().fold(0, |set, m| set | 1 << m.tick), spots);
+                sets.insert((0, some.iter().fold(0, |set, m| set | 1 << m.tick)), spots);
             }
         }
-        self.groups.push(Group { victim: moves[0].victim, moves: all, sets });
+        self.groups.push(Group { victim: moves[0].victim, moves: all, counts: vec![], sets });
     }
 
     /// Does this spot work with these materials (as bits)?
@@ -245,10 +256,20 @@ impl Plan {
         self.spots[spot].same || slime >> a & 1 != slime >> b & 1
     }
 
-    /// Can the sets of a group make all of these moves? `slime`: with these materials.
-    pub fn covers(&self, group: &Group, moves: u64, slime: Option<u64>) -> bool {
-        moves == 0 || group.sets.iter().any(|(&set, spots)| set & !moves == 0 && set >> moves.trailing_zeros() & 1 == 1
-            && slime.is_none_or(|slime| spots.iter().any(|&s| self.suits(s, slime))) && self.covers(group, moves & !set, slime))
+    /// Can a group make these moves, so many per arrow? `slime`: with these materials.
+    pub fn covers(&self, group: &Group, moves: u64, counts: &[u32], slime: Option<u64>) -> bool {
+        moves == 0 || self.next(group, moves, counts, slime).any(|(_, moves, counts)| self.covers(group, moves, &counts, slime))
+    }
+
+    /// The shares that make the first of these moves, with what is left to do after each.
+    pub fn next<'a>(&'a self, group: &'a Group, moves: u64, counts: &'a [u32], slime: Option<u64>) -> impl Iterator<Item = (Share, u64, Vec<u32>)> + 'a {
+        group.sets.iter().filter(move |(&(arrow, set), spots)| set & !moves == 0 && set >> moves.trailing_zeros() & 1 == 1
+            && set.count_ones() <= counts[arrow] && slime.is_none_or(|slime| spots.iter().any(|&s| self.suits(s, slime)))
+        ).map(move |(&(arrow, set), _)| {
+            let mut counts = counts.to_vec();
+            counts[arrow] -= set.count_ones();
+            ((arrow, set), moves & !set, counts)
+        })
     }
 
     /// The segments that bring pistons to a group.
@@ -266,8 +287,11 @@ impl Plan {
 
     fn tie(&self) -> Result<Vec<(usize, bool)>, String> {
         let n = self.world.segments.len();
-        let apart: Vec<(usize, usize)> = self.groups.iter().filter(|g| !self.covers(g, g.moves, Some(0)))
-            .filter_map(|g| if let [source] = self.bringers(g)[..] { Some((source, g.victim)) } else { None }).collect();
+        // Pairs that cannot be of the same material, even if all others differ from them.
+        let apart: Vec<(usize, usize)> = self.groups.iter().flat_map(|g| {
+            let differ = move |s: &usize| !self.covers(g, g.moves, &g.counts, Some(!(1 << *s | 1 << g.victim)));
+            self.bringers(g).into_iter().filter(differ).map(|s| (s, g.victim))
+        }).collect();
         let mut knots: Vec<Option<(usize, bool)>> = vec![None; n];
         for first in 0..n {
             if knots[first].is_some() {

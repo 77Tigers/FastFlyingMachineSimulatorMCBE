@@ -28,3 +28,5 @@ Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Starte
   flyer's 13 segments and letting it choose the arrows (`graph_build.mjs --free`, `graph-construct build --timing FILE`): 1 of 5 runs of
   95 s; the others stop at PL12. With the human's own arrows it stays at PL12, so the arrows were the limit.
   Also: the builder goes on from an existing flyer (`--from FLYER`); graphs of up to 6 segments give PL13 at 3 bps and PL17 at 3.33.
+- 05:44 All 33 builds of both graph lists pass the bank's 80 cases. `n3_five_body` is now PL14 (bank 18). Gaps left: zigzag 8, three graphs with 4,
+  the rest at most 3. `two_3` and `square_3` have no timing.

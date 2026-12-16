@@ -7,8 +7,9 @@ import {fileURLToPath} from 'node:url';
 import {estimate,flyersOf,usualCycle} from '../viewer/graph/estimate.js';
 import {ways,counts} from '../viewer/graph/timing.js';
 
-/** The timing as text: the word of every segment, then every move with the piston that makes it, and all ways that
- * piston can spend the cycle (tick by tick: the segment that carries it, 0 1 2 ... as letters from '0' on). */
+/** The timing as text: every arrow with its number of moves, the word of every segment, then every move that an arrow
+ * could make and all ways that its piston can spend the cycle (tick by tick: the segment that carries it, 0 1 2 ... as
+ * letters from '0' on). */
 const letter=segment=>String.fromCharCode(48+segment);
 function wayLines(segments,src,y,t,kind){
   const seen=new Set();
@@ -19,14 +20,17 @@ function wayLines(segments,src,y,t,kind){
   }
   return [...seen];
 }
-export function timingText({words,rounds,picks},arrows){
-  const C=words[0].length,lines=words.map(word=>`word ${[...word].join('')}`),segments=words.map(word=>({word,sum:counts(word)}));
-  if(rounds>1)throw Error('pistons that fire once in several cycles are not supported yet');
-  for(const {arrow,y,way:{t}} of picks){
-    const {src,kind}=arrows[arrow];
-    lines.push(`move ${y} ${t} ${kind} ${src}`,...wayLines(segments,src,y,t,kind));
+function movesText(words,arrows){
+  const C=words[0].length,lines=[],segments=words.map(word=>({word,sum:counts(word)}));
+  for(const {src,dst,kind} of arrows)for(let t=0;t<C;t++)if(words[dst][t]){
+    const found=wayLines(segments,src,dst,t,kind);
+    if(found.length)lines.push(`move ${dst} ${t} ${kind} ${src}`,...found);
   }
-  return lines.join('\n')+'\n';
+  return [...words.map(word=>`word ${[...word].join('')}`),...lines].join('\n')+'\n';
+}
+export function timingText({words,rounds},arrows){
+  if(rounds>1)throw Error('pistons that fire once in several cycles are not supported yet');
+  return arrows.map(({src,dst,kind,moves})=>`arrow ${dst} ${kind} ${src} ${moves}\n`).join('')+movesText(words,arrows);
 }
 
 export const names=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
@@ -43,12 +47,8 @@ export function shape(n,arrows){
 
 /** The same when only the words are given: every push and pull that the pistons of any segment could make. */
 export function freeText(words){
-  const C=words[0].length,lines=['free',...words.map(word=>`word ${word.join('')}`)],segments=words.map(word=>({word,sum:counts(word)}));
-  for(let y=0;y<words.length;y++)for(let t=0;t<C;t++)if(words[y][t])for(let src=0;src<words.length;src++)if(src!==y)for(const kind of ['push','pull']){
-    const found=wayLines(segments,src,y,t,kind);
-    if(found.length)lines.push(`move ${y} ${t} ${kind} ${src}`,...found);
-  }
-  return lines.join('\n')+'\n';
+  const all=words.map((_,i)=>i);
+  return movesText(words,all.flatMap(dst=>all.filter(src=>src!==dst).flatMap(src=>['push','pull'].map(kind=>({src,dst,kind})))));
 }
 
 if(process.argv[1]&&process.argv[1]===fileURLToPath(import.meta.url)&&process.argv[2]==='--free'){

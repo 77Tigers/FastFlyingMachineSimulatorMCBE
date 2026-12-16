@@ -2,8 +2,9 @@
 use super::*;
 
 impl Builder<'_> {
-    /// The layout as a state of this plan, and the pistons that do not fit it: those still have to be placed.
-    pub(super) fn read(&mut self, layout: &Layout) -> (State, Vec<Job>) {
+    /// The layout as a state of this plan, and the pistons that do not fit it: those still have to be placed. None if
+    /// the plan needs other materials.
+    pub(super) fn read(&mut self, layout: &Layout) -> Option<(State, Vec<Job>)> {
         let plan = self.plan;
         let low = |of: &dyn Fn(&Cell) -> i32| layout.cells.iter().map(of).min().unwrap_or(0);
         let (y, z, x) = (low(&|c| c.lane.0) - 3, low(&|c| c.lane.1) - 3, low(&|c| c.x) - REACH - 3);
@@ -24,35 +25,49 @@ impl Builder<'_> {
         }
         let mut taken = vec![false; layout.pistons.len()];
         for (g, group) in plan.groups.iter().enumerate() {
-            for (&set, spots) in &group.sets {
+            for (&share, spots) in &group.sets {
                 let found: Vec<(usize, Placed)> = (0..taken.len()).filter(|&q| !taken[q])
                     .filter_map(|q| Some((q, self.same(&state, layout, q, spots, &place)?))).collect();
                 // Whole columns only.
                 let column = |p: &Placed| plan.world.pistons[p.spot].column;
                 let Some(first) = found.first().map(|f| column(&f.1)) else { continue };
-                let count = set.count_ones() as usize;
+                let count = share.1.count_ones() as usize;
                 let found: Vec<_> = found.into_iter().filter(|f| column(&f.1) == first).take(count).collect();
-                if found.len() < count || state.choice[g].iter().any(|s| s & set != 0) {
+                if found.len() < count || !self.room(group, &state.choice[g], share) {
                     continue;
                 }
-                state.choice[g].push(set);
+                state.choice[g].push(share);
                 for (i, (q, placed)) in found.into_iter().enumerate() {
                     taken[q] = true;
-                    state.pistons.push(Placed { job: (g, set, i), ..placed });
+                    state.pistons.push(Placed { job: (g, share, i), ..placed });
                 }
             }
         }
         let mut todo = vec![];
-        for (g, group) in plan.groups.iter().enumerate() {
-            let left = group.moves & !state.choice[g].iter().fold(0, |set, s| set | s);
-            for set in self.share(g, left, slime).unwrap_or_default() {
-                state.choice[g].push(set);
-                todo.extend((0..set.count_ones() as usize).map(|i| (g, set, i)));
-            }
+        for g in 0..plan.groups.len() {
+            let new = self.share(g, &mut state.choice[g], slime).or_else(|| {
+                state.choice[g].clear();
+                state.pistons.retain(|p| p.job.0 != g);
+                self.share(g, &mut state.choice[g], slime)
+            })?;
+            todo.extend(Self::jobs(&new, g));
         }
         self.centre(&mut state);
         self.remove(&mut state, |_| false);
-        (state, todo)
+        Some((state, todo))
+    }
+
+    /// Can the group also have this share, next to what it has?
+    fn room(&self, group: &Group, choice: &[Share], share: Share) -> bool {
+        let (mut left, mut counts) = (group.moves, group.counts.clone());
+        for (arrow, set) in choice.iter().chain([&share]) {
+            if set & !left != 0 || set.count_ones() > counts[*arrow] {
+                return false;
+            }
+            left &= !set;
+            counts[*arrow] -= set.count_ones();
+        }
+        true
     }
 
     /// Piston q of the layout, if it is one of these spots.
@@ -70,7 +85,7 @@ impl Builder<'_> {
                 return None;
             }
             let at = (hit.0, hit.1 - want.contact);
-            let mut placed = Placed { job: (0, 0, 0), spot, at, needs: Few([(0, (0, 0)); 4], 0), source: 0, plate: Few([0; 3], 0) };
+            let mut placed = Placed { job: (0, (0, 0), 0), spot, at, needs: Few([(0, (0, 0)); 4], 0), source: 0, plate: Few([0; 3], 0) };
             for k in 0..want.plate {
                 placed.plate.push(state.sources.iter().flatten().position(|o| o.kind == Kind::Redstone && o.at == (hit.0, hit.1 + k))?);
             }
