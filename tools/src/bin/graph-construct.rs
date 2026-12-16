@@ -139,6 +139,14 @@ fn main() {
             };
             let planned = began.elapsed();
             let steps = option("--steps").map_or(3000, |s| s.parse().unwrap());
+            if let Some(seeds) = option("--seeds") {
+                // To compare versions of the builder: what other random numbers give.
+                let pl = |seed| build::build(&plan, steps, seed).map_or(99, |l| l.loads().into_iter().max().unwrap());
+                let mut all: Vec<usize> = (1..=seeds.parse().unwrap()).map(pl).collect();
+                all.sort();
+                let mean = all.iter().sum::<usize>() as f64 / all.len() as f64;
+                return println!("mean {mean:.2} {all:?} {} ms each", began.elapsed().as_millis() as usize / all.len());
+            }
             let Some(layout) = build::build(&plan, steps, 1) else { return println!("nothing found") };
             let took = began.elapsed();
             let (loads, problems) = (layout.loads(), layout.problems());
