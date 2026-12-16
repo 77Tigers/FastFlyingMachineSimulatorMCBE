@@ -137,10 +137,12 @@ constructor below as WebAssembly, on one thread, so it takes 5-30 s. Its link to
 
 **Graph constructor.** `node tools/graph_build.mjs [--cycle RT] [-o OUT.flyer] "A>B 3" "B<A 1" ..` builds a flyer from a carry graph,
 in about a second for small graphs. It needs `target/release/graph-construct` (build command under "Research tools"), which can also
-`check FLYER..` the rules on real flyers and `build --from FLYER` to go on from a flyer. With `--free` `graph_build.mjs` keeps only when
+`check FLYER..` the rules on real flyers and `build --from FLYER [--timing FILE]` to go on from a flyer, also with other words: segments that
+still move the same keep their blocks. With `--free` `graph_build.mjs` keeps only when
 every segment moves, and `graph-construct build --timing FILE` then picks the arrows. `tools/graph_bench.mjs GRAPHS.json` compares
-built, estimated and best known PL; `tools/graph_explore.mjs SEGMENTS MOVES CYCLE` goes through all graphs where every segment plays the
-same part; `tools/graph_evolve.mjs` and `tools/word_evolve.mjs MOVES CYCLE LOG` keep changing graphs or words and build the results.
+built, estimated and best known PL, and `--rebuild FLYER..` builds real flyers again from scratch; `tools/graph_explore.mjs SEGMENTS MOVES CYCLE` goes through all graphs where every segment plays the
+same part; `tools/graph_evolve.mjs` and `tools/word_evolve.mjs MOVES CYCLE LOG` keep changing graphs or words and build the results (the
+last one changes the best flyers so far, `--start FLYER` to begin with one).
 The builder may use any arrow of the graph for a move as long as the numbers add up, and half of its attempts look for symmetric flyers
 (`tools/src/construct/build/symmetry.rs`). Built flyers get a quick check only: run the 80 cases before banking.
 
