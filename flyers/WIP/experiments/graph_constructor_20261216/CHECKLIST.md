@@ -24,3 +24,7 @@ Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Starte
   ("needs a third material": graphs where an odd loop of segments must all differ), and taking out 1-6 neighbouring pistons at
   once instead of 1-3 anywhere: about 1 PL lighter everywhere. 3 bps pentagon PL13, human 13-segment graph PL13 in 12 s (human PL12).
   New tools: `graph_explore.mjs` (all symmetric graphs), `graph_evolve.mjs` (changes graphs, judged by their builds).
+- 05:18 **3 bps at PL11** (banked `free_arrows_3bps`; bank was PL12, human-made). Found by giving the builder only the words of the human
+  flyer's 13 segments and letting it choose the arrows (`graph_build.mjs --free`, `graph-construct build --timing FILE`): 1 of 5 runs of
+  95 s; the others stop at PL12. With the human's own arrows it stays at PL12, so the arrows were the limit.
+  Also: the builder goes on from an existing flyer (`--from FLYER`); graphs of up to 6 segments give PL13 at 3 bps and PL17 at 3.33.
