@@ -48,3 +48,14 @@ Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Starte
 - 10:08 Same graph, 8 other node orders (user), 4 graphs: the orders differ by at most 1 PL. Power and riders are the same everywhere, only the glue
   differs (41-46, 75-86, 52-59, 32-34). Laying the glue again with the pistons in place gains nothing, so the pistons stand in better or worse places.
   In the 13-segment flyer the load is also uneven: 147 blocks over 13 segments is 11.3, but PL13.
+- 11:35 Estimate: two pistons per power block at best (the lightest builds of 21 of 22 graphs). Every kind of arrow is planned once: 20 segments 2.4 s -> 0.05 s.
+  A flyer that is already there (`--from`) gets less heat, so it is not shaken apart. Found why cycles between 3 and 3.33 bps do not help: 4 pistons per segment
+  from just above 3 bps on (NOTES).
+- 12:30 Steps 2-3 times faster (smaller boards, only what a piston asks for, no look at places that cost more than is left): test sum 369.0 -> 365.8 in the same time.
+- 13:10 **2.5 bps at PL6** (banked `ring8_2p5`, 80/80; bank was PL7): eight segments in a ring, every neighbour moves every neighbour.
+- 13:30 Up to four builders work on the same large flyer, at different places; their changes are put together every few steps. 20 segments at 3.33 bps:
+  PL19.9 -> 18.3 in the same time. `--from` finds out by itself which segment is which. Test sum 363.5.
+- 13:20-14:40 Words with all moves back to back are the lightest at every speed from 3 bps on, and in the best flyers a segment is pushed by the one that starts 4 ticks
+  later and pulled by the one that starts 4 ticks earlier ("the wave", NOTES). New lightest: 3.57 bps PL21 with 7 segments (bank PL23), 3.75 bps PL24 (bank PL25),
+  3.33 bps PL16 with only 6 segments, 3 bps PL11 with 3 of 13 segments at 11. Average weight of a segment = 3.9 m - 1.9.
+- The estimate says little about which graph is lighter: over 5000 built graphs the correlation with the built PL is about 0.2.
