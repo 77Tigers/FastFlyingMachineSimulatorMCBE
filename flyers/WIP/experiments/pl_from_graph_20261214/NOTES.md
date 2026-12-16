@@ -22,6 +22,8 @@ weights) is below under "Old model" and in `old_model.py`.
    between them; four pushers round one block are possible but cost the neighbour more.  A far end costs
    max(n/2 rounded up + 2, extra length) for the n pistons it holds.  Every sticky piston and single pusher needs one power block
    on a segment with the right timing, within one block of it.  The rule for far ends was read off the best bank segments.
+   Since 2026-12-16 up to four pistons share such a block (they fit around it, and built flyers do it): pure pulls came out
+   1-2 above what the constructor builds.
    Plus the glue that holds a piston beyond one cell of the segment that brought it: a second cell in a row, or a cell of
    its victim beside it (2026-12-15; read from the timing).  On the bank this makes 11 graphs exact instead of 8 and
    brings the mmwmmw rings from 13 to 15 (real 19); it puts opus_cool 1 too high.

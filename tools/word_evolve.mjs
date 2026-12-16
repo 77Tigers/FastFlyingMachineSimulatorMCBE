@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {wordsOf} from '../viewer/graph/timing.js';
 import {freeText} from '../viewer/graph/plan.js';
 
-const tool=fileURLToPath(new URL('../target/release/graph-construct'+(process.platform==='win32'?'.exe':''),import.meta.url));
+const tool=process.env.GC??fileURLToPath(new URL('../target/release/graph-construct'+(process.platform==='win32'?'.exe':''),import.meta.url));
 const args=process.argv.slice(2),option=(name,other)=>{const at=args.indexOf(name);return at<0?other:args.splice(at,2)[1];},flag=name=>{const at=args.indexOf(name);if(at>=0)args.splice(at,1);return at>=0;};
 const [least,most]=option('--segments','6-14').split('-').map(Number),end=Date.now()+60000*Number(option('--minutes',5)),full=Number(option('--steps',60000)),any=flag('--any'),save=option('--save','target/words'),start=option('--start');
 const [m,c,log]=args,moves=Number(m),cycle=Number(c);mkdirSync(save,{recursive:true});

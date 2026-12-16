@@ -3,7 +3,7 @@
 // they fit the bank: flyers/WIP/experiments/pl_from_graph_20261214/NOTES.md.
 import {schedule,riders,counts} from './timing.js?v=__GRAPH_HASH__';
 
-const MAX_EXTRA=20,FREE=3;
+const MAX_EXTRA=20,FREE=3,SHARE=4; // SHARE: pistons that can stand around one power block
 
 /** Glue and redstone of a flat segment that is pushed `p` and pulled `q` times per cycle. The
  * pushers stand in a row with redstone of the segment between them, so one block serves two.
@@ -168,17 +168,20 @@ function measure(count,arrows,moves,cycle,steps){
     const got=solve(count,links,base,held.map(n=>n===Infinity?0:n*rounds));
     if(!got)return {pl:null,loads:null,extra:null,parts,open,timing};
     // A power block sits beside the piston when that fires, so its segment must be within a block of there.
-    const beside=({arrow,way,sources})=>{
-      const {dst,kind}=arrows[arrow],made=mover(timing.words),e=way.e+timing.rounds*cycle,all=[...new Set(sources.map(s=>s.z))];
+    const beside=({arrow,way,sources:all})=>{
+      const {dst,kind}=arrows[arrow],made=mover(timing.words),e=way.e+timing.rounds*cycle;
       const piston=kind==='push'?made(dst,e)-1:made(dst,e+2)+2; // past the glue it acts on, that at tick 0
       const gap=z=>{const at=piston-made(z,e);return Math.max(got.back[z]-got.front[dst]-at,at+got.back[dst]-got.front[z]);};
-      const near=all.filter(z=>gap(z)<=1);return near.length?near:all;
+      const near=all.filter(({z})=>gap(z)<=1);return near.length?near:all;
     };
     const needs=timing.words?timing.picks.filter(({arrow,sources})=>alone(arrow)&&sources.length).map(beside)
-      :arrows.flatMap(({moves:n},i)=>alone(i)?Array.from({length:Math.ceil(n)},()=>[...got.loads.keys()]):[]);
-    for(const list of needs.sort((a,b)=>a.length-b.length)){ // the lightest of them
-      const i=list.reduce((a,b)=>got.loads[b]<got.loads[a]?b:a);
-      got.loads[i]++;parts[i].power++;
+      :arrows.flatMap(({moves:n},i)=>alone(i)?Array.from({length:Math.ceil(n)},()=>got.loads.map((_,z)=>({z,type:'block'}))):[]);
+    const room=new Map(),key=({z,type})=>z+type; // places left beside the power blocks that are there
+    for(const list of needs.sort((a,b)=>a.length-b.length)){ // else a new one on the lightest of them
+      const has=list.find(source=>room.get(key(source)));
+      if(has){room.set(key(has),room.get(key(has))-1);continue;}
+      const best=list.reduce((a,b)=>got.loads[b.z]<got.loads[a.z]?b:a);
+      got.loads[best.z]++;parts[best.z].power++;room.set(key(best),SHARE-1);
     }
     // Crowding: a segment meets 3 partners for free; each further one needs a tentacle of glue, each 1 longer
     // than the last (2, 3, 4, ...). The segment or one of its partners grows it, whichever is lightest.
@@ -195,7 +198,7 @@ function measure(count,arrows,moves,cycle,steps){
   partners.forEach((set,i)=>{partners[i]=[...set].sort((a,b)=>a-b);});
   const finished=pushed.every((n,i)=>n+pulled[i]===moves);
   const weigh={blocks:blocks.map(({glue,redstone})=>glue+redstone),limit:timing=>result(timing).pl??Infinity,
-    power:finished?arrows.reduce((sum,{moves:n},i)=>sum+(alone(i)?n:0),0):0};
+    power:finished?Math.ceil(arrows.reduce((sum,{moves:n},i)=>sum+(alone(i)?n:0),0)/SHARE):0};
   let timing=schedule(count,arrows,moves,cycle,{steps,weigh});
   if(timing.reason==='timing'||timing.reason==='power'){
     const other=schedule(count,arrows,moves,cycle,{steps,weigh,more:true});

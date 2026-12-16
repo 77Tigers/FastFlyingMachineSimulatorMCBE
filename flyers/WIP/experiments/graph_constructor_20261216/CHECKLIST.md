@@ -35,4 +35,4 @@ Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Starte
   look for symmetric flyers: segments that are each other's image after a turn or mirror and a shift in time. New record: **3.75 bps at PL25**
   (`bank/pl25/symmetric_ring_3p75`, bank had PL26). `hexagon_skip_333` PL24-25 (was 27). All 34 builds pass the 80 cases.
   Loose arrows (numbers per arrow free as well) would give zigzag PL21 instead of 25, records_helpers 21 instead of 25.
-- 06:46 Asked by the user: constructor on the website (Build button in the graph editor, WASM), pushed and merged into master.
+- 06:46 Asked by the user: constructor on the website (Build button in the graph editor, WASM), pushed and merged into master (49a4b64).
