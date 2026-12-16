@@ -19,3 +19,8 @@ Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Starte
 - 02:24 First builder works: five-segment ring graph PL16, 80/80, 1.2 s (bank PL19).
 - 02:31 Builds 11 of the 12 bank graphs with both timings; all 22 builds pass 80/80. Two-body 3 bps: PL18 (bank 33), four-push ring PL20 (22), four-segment ring PL11 (15). Constructor score 5477 (all of it n6_screw, nothing found), predictor 520.
 - 03:01 Round 1 (bank graphs): all 12 build, constructor score 0, predictor 520, about 1 s each. 2.5 bps four-segment ring PL9 (bank 15), 3 bps five-segment ring PL15 (18), 3.33 bps PL18-19 (22), two-body 3 bps PL17 (33), 3.75 bps ring PL26 (26). What helped most: 10x cheaper steps, starts on threads, 6 candidate places instead of 3, only 2 free cells around the flyer.
+- 03:02-04:43 Round 2, proposals. New best flyers: 2.5 bps at PL7 (diamond, banked; bank was PL8), many other PL7 graphs, one with 3 segments.
+  Constructor: rows of pushed redstone, pistons push others out when stuck (13 and 20 segments build now), material rule
+  ("needs a third material": graphs where an odd loop of segments must all differ), and taking out 1-6 neighbouring pistons at
+  once instead of 1-3 anywhere: about 1 PL lighter everywhere. 3 bps pentagon PL13, human 13-segment graph PL13 in 12 s (human PL12).
+  New tools: `graph_explore.mjs` (all symmetric graphs), `graph_evolve.mjs` (changes graphs, judged by their builds).

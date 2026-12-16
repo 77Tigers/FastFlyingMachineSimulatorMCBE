@@ -257,7 +257,7 @@ impl Tables {
         let rides = plan.world.pistons.iter().map(|q| q.roles.iter().map(ride).collect()).collect();
         let mut price = vec![1.0];
         for i in 0..250 {
-            price.push(price[i] * 2.0);
+            price.push(price[i] * 1.6);
         }
         Tables { clash: vec![OnceLock::new(); 2 * all * all], rides, price }
     }
@@ -901,11 +901,16 @@ impl<'a> Builder<'a> {
             self.remove(&mut next, |p| p.job.0 == g);
             out = self.jobs(&next.choice, g);
         } else {
-            for _ in 0..1 + self.mixer.below(3) {
-                out.push(state.pistons[self.mixer.below(state.pistons.len())].job);
-            }
-            out.sort();
-            out.dedup();
+            // The pistons around some place.
+            let mut any = || state.pistons[self.mixer.below(state.pistons.len())].at;
+            let ((y, z), x) = (lane(any().0), any().1);
+            let mut near: Vec<(i32, Job)> = state.pistons.iter().map(|p| {
+                let to = lane(p.at.0);
+                ((to.0 - y).abs() + (to.1 - z).abs() + (p.at.1 - x).abs() + self.mixer.below(3) as i32, p.job)
+            }).collect();
+            near.sort();
+            near.truncate(1 + self.mixer.below(6));
+            out.extend(near.into_iter().map(|n| n.1));
             self.remove(&mut next, |p| out.contains(&p.job));
         }
         self.mixer.shuffle(&mut out);
@@ -1016,7 +1021,7 @@ impl Builder<'_> {
         let from = self.steps;
         while self.steps < end {
             let heat = heat.0 + (heat.1 - heat.0) * (self.steps - from) as f64 / (end - from) as f64;
-            let Some(next) = self.change(&found.state, 6) else { continue };
+            let Some(next) = self.change(&found.state, 4) else { continue };
             let loads = self.loads(&next);
             let new = self.energy(&loads);
             if new <= found.energy * (1.0 + heat * self.mixer.below(1024) as f64 / 1024.0) {
@@ -1029,4 +1034,3 @@ impl Builder<'_> {
         }
     }
 }
-

@@ -1,7 +1,8 @@
 // Looks for light flyers by changing graphs: takes a good graph, gives one or two moves to another segment or turns a
 // push into a pull, builds the result and keeps the best. Every graph is judged by the flyer, not by the estimate.
-//   node tools/graph_evolve.mjs MOVES CYCLE LOG [--segments 3-6] [--minutes 5] [--slack 2] [--save DIR] ["A>B 3 B<A 1 ..."]
+//   node tools/graph_evolve.mjs MOVES CYCLE LOG [--segments 3-6] [--minutes 5] [--slack 2] [--from LOG] [--save DIR] ["A>B 3 B<A 1 ..."]
 // LOG: lines of JSON {name, arrows, cycle, estimate, built, loads}; graphs in it are not built again, and the best are parents.
+// --from: first builds the 40 best graphs of another log again (of an older constructor, or other numbers of segments).
 // --slack: skips graphs whose estimate is more than this above the best build.
 import {Worker,isMainThread,parentPort} from 'node:worker_threads';
 import {execFileSync} from 'node:child_process';
@@ -38,19 +39,19 @@ const fromText=list=>{
 
 if(isMainThread){
   const args=process.argv.slice(2),option=(name,other)=>{const at=args.indexOf(name);return at<0?other:args.splice(at,2)[1];};
-  const [least,most]=option('--segments','3-6').split('-').map(Number),end=Date.now()+60000*Number(option('--minutes',5)),slack=Number(option('--slack',2)),save=option('--save','target/evolve');
+  const [least,most]=option('--segments','3-6').split('-').map(Number),end=Date.now()+60000*Number(option('--minutes',5)),slack=Number(option('--slack',2)),save=option('--save','target/evolve'),from=option('--from');
   const [m,c,log,...start]=args,moves=Number(m),cycle=Number(c);mkdirSync(save,{recursive:true});
   const key=into=>shape(into.length,toArrows(into).map(a=>[a.src,a.kind==='push'?'>':'<',a.dst,a.moves]));
   const energy=loads=>loads.reduce((sum,load)=>sum+2**load,0)/loads.length+2**loads[0];
   const seen=new Map(),pool=[],random=n=>Math.floor(Math.random()*n);
   const add=(into,loads)=>{if(loads)pool.push({into,loads,energy:energy(loads)});pool.sort((a,b)=>a.energy-b.energy);};
-  if(existsSync(log))for(const line of readFileSync(log,'utf8').trim().split('\n').filter(Boolean)){
-    const one=JSON.parse(line);if(one.cycle!==cycle)continue;
-    const into=fromText(one.arrows);if(into.some(list=>list.length!==moves))continue;
-    const loads=one.loads??one.built?.match(/loads \[(.*)\]/)?.[1].split(', ').map(Number).sort((a,b)=>b-a);
-    seen.set(key(into),true);if(into.length<=most)add(into,loads);
-  }
-  const todo=start.map(text=>fromText(text.match(/\w[<>]\w \d+/g)));
+  /** Graphs of a log with their loads. */
+  const logged=file=>existsSync(file)?readFileSync(file,'utf8').trim().split('\n').filter(Boolean).map(line=>JSON.parse(line)).filter(one=>one.cycle===cycle)
+    .map(one=>({into:fromText(one.arrows),loads:one.loads??one.built?.match(/loads \[(.*)\]/)?.[1].split(', ').map(Number).sort((a,b)=>b-a)}))
+    .filter(({into})=>into.length<=most&&into.every(list=>list.length===moves)):[];
+  for(const {into,loads} of logged(log)){seen.set(key(into),true);add(into,loads);}
+  const old=from?logged(from).filter(one=>one.loads).sort((a,b)=>energy(a.loads)-energy(b.loads)).slice(0,40).map(one=>one.into):[];
+  const todo=[...start.map(text=>fromText(text.match(/\w[<>]\w \d+/g))),...old];
   const change=()=>{
     if(!pool.length)return null;
     const parent=pool[Math.min(pool.length-1,Math.floor(-Math.log(1-Math.random())*6))],into=parent.into.map(list=>list.map(move=>[...move]));
