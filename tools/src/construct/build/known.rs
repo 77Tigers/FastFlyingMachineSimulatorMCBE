@@ -25,8 +25,8 @@ impl Builder<'_> {
         }
         for c in &layout.cells {
             let at = place(c.lane, c.x);
-            let through = if let Kind::Observer(d) = c.kind { Some(beyond(at, d)).filter(|g| state.glue[c.segment].contains(g)) } else { None };
-            if matches!(c.kind, Kind::Redstone | Kind::Observer(_)) {
+            let through = if let Kind::Observer(d) | Kind::Rod(d) = c.kind { Some(beyond(at, d)).filter(|g| state.glue[c.segment].contains(g)) } else { None };
+            if c.kind != Kind::Glue {
                 state.sources.push(Some(Source { segment: c.segment, kind: c.kind, at, through }));
             }
         }
@@ -89,7 +89,7 @@ impl Builder<'_> {
             placed.needs.push(there(&Near { segment: real.victim, side: false, dx: want.contact + want.plate })?);
             let cover: Vec<_> = want.covers.iter().find_map(|set| set.iter().map(there).collect())?;
             cover.into_iter().for_each(|n| placed.needs.push(n));
-            placed.source = state.sources.iter().flatten().position(|o| Self::source_atoms(o).into_iter().any(|a| want.fed(at, a)))?;
+            placed.source = state.sources.iter().flatten().position(|o| Self::source_atoms(o).any(|a| want.fed(at, a)))?;
             Some(placed)
         })
     }

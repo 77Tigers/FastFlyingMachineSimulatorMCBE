@@ -114,11 +114,13 @@ pub struct Near {
     pub dx: i32,
 }
 
-/// Power for a piston from beside it: from a redstone block or through glue, or from an observer that faces it.
+/// Power for a piston from beside it: from a redstone block, through glue that a lightning rod or an observer faces, or
+/// from an observer that faces the piston.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Feed {
     pub on: On,
     pub direct: bool,
+    pub glue: bool,
     pub near: Near,
 }
 
@@ -405,18 +407,15 @@ impl Plan {
         }
         let mut feeds = vec![];
         for segment in 0..world.segments.len() {
-            for on in [On::Still, On::Pulse] {
-                for (atom, side) in [(Atom::Power(segment, on), true), (Atom::Power(segment, on), false), (Atom::Point(segment, on), false)] {
-                    let direct = matches!(atom, Atom::Point(..));
-                    if direct && on == On::Still {
-                        continue;
-                    }
+            for (on, glue, direct) in [(On::Still, false, false), (On::Still, true, false), (On::Pulse, true, false), (On::Pulse, false, true)] {
+                for side in if direct { &[false][..] } else { &[true, false] }.iter().copied() {
+                    let atom = if direct { Atom::Point(segment, on) } else { Atom::Power(segment, on) };
                     let fits = fits(atom, side);
                     // Power through glue: that glue must not disturb the piston.
-                    let glue = world.clash(Atom::Piston(id), Atom::Glue(segment), side);
-                    let fits = |dx: i32| fits(dx) && (direct || on == On::Still || glue >> (dx + REACH) & 1 == 0);
+                    let bad = if glue { world.clash(Atom::Piston(id), Atom::Glue(segment), side) } else { 0 };
+                    let fits = |dx: i32| fits(dx) && bad >> (dx + REACH) & 1 == 0;
                     feeds.extend((-REACH..=REACH).filter(|&dx| fits(dx) && q.roles.iter().all(|r| world.fires(atom, q, r, side, dx)))
-                        .map(|dx| Feed { on, direct, near: Near { segment, side, dx } }));
+                        .map(|dx| Feed { on, direct, glue, near: Near { segment, side, dx } }));
                 }
             }
         }
@@ -445,7 +444,7 @@ impl Plan {
                 vec![(feed.atom(), (0, 0), dx), (Atom::Solid(s), l, x)]
             }).collect()
         } else {
-            let block = if feed.on == On::Still { Atom::Solid(s) } else { Atom::Glue(s) };
+            let block = if feed.glue { Atom::Glue(s) } else { Atom::Solid(s) };
             lanes(&feed.near).into_iter().map(|l| vec![(feed.atom(), l, dx), (block, l, dx)]).collect()
         });
         self.fit_rest(&needs, &mut vec![(Atom::Piston(id), (0, 0), 0)], same)

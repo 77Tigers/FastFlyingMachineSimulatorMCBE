@@ -105,7 +105,7 @@ struct Source {
     segment: usize,
     kind: Kind,
     at: At,
-    /// The glue that an observer powers through.
+    /// The glue that an observer or a lightning rod powers through.
     through: Option<At>,
 }
 
@@ -247,17 +247,21 @@ const BLOCK: usize = 1;
 const OBSERVER: usize = 2;
 /// Glue that an observer may power.
 const PULSE: usize = 3;
+/// Glue that a lightning rod may power.
+const ROD: usize = 4;
+/// How many there are of these.
+const KINDS: usize = 5;
 
 /// For one segment: the reach of each of these.
 struct Costs {
-    reach: [Reach; 4],
+    reach: [Reach; KINDS],
     /// Lanes that are not all FAR.
     used: Vec<usize>,
 }
 
 impl Costs {
     fn new() -> Self {
-        Costs { reach: [(); 4].map(|_| Reach(vec![FAR; LANES * 128])), used: vec![] }
+        Costs { reach: [(); KINDS].map(|_| Reach(vec![FAR; LANES * 128])), used: vec![] }
     }
     fn at(&self, what: usize, at: At) -> u8 {
         self.reach[what].at(at)
@@ -340,10 +344,11 @@ impl Spot {
 
 impl Feed {
     fn kind(&self) -> usize {
-        match (self.direct, self.on) {
-            (true, _) => OBSERVER,
-            (false, On::Still) => BLOCK,
-            (false, On::Pulse) => PULSE,
+        match (self.direct, self.on, self.glue) {
+            (true, ..) => OBSERVER,
+            (_, On::Still, false) => BLOCK,
+            (_, On::Still, true) => ROD,
+            (_, On::Pulse, _) => PULSE,
         }
     }
 }
@@ -390,13 +395,14 @@ impl<'a> Builder<'a> {
         out
     }
 
-    fn source_atoms(source: &Source) -> [(Atom, At); 2] {
+    fn source_atoms(source: &Source) -> impl Iterator<Item = (Atom, At)> + Clone {
         let s = source.segment;
-        [(Atom::Solid(s), source.at), match (source.kind, source.through) {
-            (Kind::Observer(_), Some(glue)) => (Atom::Power(s, On::Pulse), glue),
-            (Kind::Observer(d), None) => (Atom::Point(s, On::Pulse), beyond(source.at, d)),
-            _ => (Atom::Power(s, On::Still), source.at),
-        }]
+        let through = |on| source.through.map(|glue| (Atom::Power(s, on), glue));
+        let (own, other) = match source.kind {
+            Kind::Observer(d) => (None, through(On::Pulse).or(Some((Atom::Point(s, On::Pulse), beyond(source.at, d))))),
+            _ => (Some((Atom::Power(s, On::Still), source.at)), through(On::Still)),
+        };
+        [Some((Atom::Solid(s), source.at)), own, other].into_iter().flatten()
     }
 
     fn sticks(state: &State, a: Atom, b: Atom) -> bool {
@@ -513,7 +519,7 @@ impl<'a> Builder<'a> {
     }
 
     /// Fills `out` for segment s. `free`: where its glue, any block, still and pulsing power may be; `want`: which kinds matter.
-    fn costs(&self, state: &State, s: usize, area: &Area, free: &[Board], want: [bool; 4], deep: u8, out: &mut Costs) {
+    fn costs(&self, state: &State, s: usize, area: &Area, free: &[Board], want: [bool; KINDS], deep: u8, out: &mut Costs) {
         for i in out.used.drain(..) {
             out.reach.iter_mut().for_each(|r| r.0[i * 128..(i + 1) * 128].fill(FAR));
         }
@@ -532,6 +538,7 @@ impl<'a> Builder<'a> {
             area.lanes(|i| {
                 out.reach[GLUE].set(i, front[i], cost);
                 out.reach[PULSE].set(i, front[i] & pulse[i], cost + 1);
+                out.reach[ROD].set(i, front[i] & still[i], cost + 1);
             });
             spread(&front, area, |i, cells| {
                 next[i] = cells & free[i] & !seen[i];
@@ -715,10 +722,10 @@ impl<'a> Builder<'a> {
             area.close(&state.glue[source], deep as usize);
         }
         // What the spots ask of every segment.
-        let mut wants = vec![[false; 4]; self.n];
+        let mut wants = vec![[false; KINDS]; self.n];
         for &spot in &options {
             let want = &plan.spots[spot];
-            wants[plan.world.pistons[spot].victim] = [true, want.plate > 0, false, false];
+            wants[plan.world.pistons[spot].victim] = [true, want.plate > 0, false, false, false];
             want.covers.iter().flatten().for_each(|n| wants[n.segment][GLUE] = true);
         }
         for f in options.iter().flat_map(|&spot| &plan.spots[spot].feeds) {
@@ -889,7 +896,7 @@ impl<'a> Builder<'a> {
                 next.pistons.last_mut().unwrap().needs.push((s, p));
             }
             // Power: from what is there, else from the cheapest new source.
-            let have = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).into_iter().any(|a| want.fed(at, a))));
+            let have = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).any(|a| want.fed(at, a))));
             let source = match have {
                 Some(i) => i,
                 None => {
@@ -932,9 +939,10 @@ impl<'a> Builder<'a> {
                 continue;
             }
             for p in places(at, &f.near) {
-                match f.on {
-                    On::Still => option(costs[s].at(BLOCK, p), Kind::Redstone, p, None),
-                    On::Pulse => option(costs[s].at(PULSE, p), Kind::Observer(0), p, Some(p)),
+                match (f.on, f.glue) {
+                    (On::Still, false) => option(costs[s].at(BLOCK, p), Kind::Redstone, p, None),
+                    (On::Still, true) => option(costs[s].at(ROD, p), Kind::Rod(0), p, Some(p)),
+                    (On::Pulse, _) => option(costs[s].at(PULSE, p), Kind::Observer(0), p, Some(p)),
                 }
             }
         }
@@ -955,16 +963,20 @@ impl<'a> Builder<'a> {
     fn source(&mut self, state: &mut State, mut source: Source) -> Option<Source> {
         let (s, atoms) = (source.segment, self.atoms(state));
         let Some(glue) = source.through else {
-            return Self::source_atoms(&source).into_iter().all(|(a, at)| self.allowed(state, &atoms, a, at)).then_some(source);
+            return Self::source_atoms(&source).all(|(a, at)| self.allowed(state, &atoms, a, at)).then_some(source);
         };
         let new = !state.glue[s].contains(&glue);
-        if (new && !self.allowed(state, &atoms, Atom::Glue(s), glue)) || !self.allowed(state, &atoms, Atom::Power(s, On::Pulse), glue) {
+        let still = matches!(source.kind, Kind::Rod(_));
+        if (new && !self.allowed(state, &atoms, Atom::Glue(s), glue)) || !self.allowed(state, &atoms, Atom::Power(s, if still { On::Still } else { On::Pulse }), glue) {
             return None;
         }
         let mut faces: Vec<u8> = (0..6).collect();
         self.mixer.shuffle(&mut faces);
-        let face = faces.into_iter().find(|&d| self.allowed(state, &atoms, Atom::Solid(s), beyond(glue, d)))?;
-        (source.at, source.kind) = (beyond(glue, face), Kind::Observer(face ^ 1));
+        let face = faces.into_iter().find(|&d| {
+            let at = beyond(glue, d);
+            self.allowed(state, &atoms, Atom::Solid(s), at) && (!still || self.allowed(state, &atoms, Atom::Power(s, On::Still), at))
+        })?;
+        (source.at, source.kind) = (beyond(glue, face), if still { Kind::Rod(face ^ 1) } else { Kind::Observer(face ^ 1) });
         if new {
             state.glue[s].push(glue);
         }

@@ -227,7 +227,7 @@ impl Builder<'_> {
                     return Some(i);
                 }
                 let parts = Self::source_atoms(&image);
-                if !parts.iter().all(|&(atom, at)| self.allowed(next, &atoms, atom, at)) {
+                if !parts.clone().all(|(atom, at)| self.allowed(next, &atoms, atom, at)) {
                     return None;
                 }
                 atoms.extend(parts);
@@ -254,11 +254,13 @@ impl Symmetry {
     }
 
     fn source(&self, state: &State, old: &Source) -> Source {
+        let turn = |d: u8| {
+            let (to, x) = step((0, 0), 0, d);
+            (0..6).find(|&d| step((0, 0), 0, d) == (turned(self.turn, to), x)).unwrap()
+        };
         let kind = match old.kind {
-            Kind::Observer(d) => {
-                let (to, x) = step((0, 0), 0, d);
-                Kind::Observer((0..6).find(|&d| step((0, 0), 0, d) == (turned(self.turn, to), x)).unwrap())
-            }
+            Kind::Observer(d) => Kind::Observer(turn(d)),
+            Kind::Rod(d) => Kind::Rod(turn(d)),
             kind => kind,
         };
         let place = |at: At| state.place(self, old.segment, at);
