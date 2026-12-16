@@ -67,4 +67,9 @@ Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Starte
 - 16:30 All 1400 random graphs that have a timing were built; the gap to the estimate is acknowledged (NOTES).
 - 16:30 Engine behind, chain in front (NOTES): why only the loop of segments at the back is heavy.
 - 17:10 Tried and dropped: pistons that take turns but are brought by different segments (NOTES). Fixed: the load of such a real flyer was counted too high.
-- 17:20 Banked **3.57 bps PL20** (11 segments) and **3.75 bps PL23** (7 segments), both 80/80.
+- 17:10 Banked **3.57 bps PL20** (11 segments) and **3.75 bps PL23** (7 segments), both 80/80.
+- 17:35 Corrected: at 2.5 and 3 bps the lightest flyers have no loop of pushes but a tail, a segment that is only pulled (NOTES).
+- 18:00-20:10 **Larger flyers with longer builds are lighter** (NOTES). 3 bps: 19 segments, all but the tail at 10 or less (PL11, 9.3 on average; the PL11 record has 10.6).
+  3.33 bps: 21 segments, PL16 but 12.3 on average and only three segments above 14. Tried to get the last heavy ones down by letting the others be heavier for a while,
+  by a steeper price, by changing words: not yet.
+- 21:20 For later: a steeper price (`GROWTH` 1.4 to 2.0 instead of 1.6) gives PL11.7 instead of 12.2 on 20 segments at 3 bps, 362.25 instead of 363.5 on the 25 test graphs, and nothing on the record sets. Not in yet.

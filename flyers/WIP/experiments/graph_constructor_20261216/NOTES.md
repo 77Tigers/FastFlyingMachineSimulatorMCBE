@@ -113,13 +113,23 @@ carrier 1 + (k+1)(1 - 2v) blocks ahead of it** (2.33 both ways at 3.33 bps, for 
 bridged with glue: for a loop of a pushes and b pulls that goes w times around the cycle, 3a - b - 2w blocks.
 - X pushes Y and Y pulls X (its last move): 0 blocks. So a chain in which every segment is pushed by the one behind it and pulled once by the one ahead of
   it needs no bridge, and carries exactly m pistons per segment all the time.
-- Everybody who is pushed has a pusher behind him, so following the pushers always ends in a loop of pushes, unless one segment is only pulled. Such a loop has
-  2 to 2.5 blocks of bridge per segment: 4 blocks for the 2 segments at 2.5 bps, 11 for 5 at 3 bps, 7 for 3 at 3.33, 17 for 7 at 3.57, 10 for 4 at 3.75.
-- A flyer without any loop of pushes only exists for one move per cycle: that is the PL3 flyer. For more moves the segment at the back would
-  have to be pulled m times by m segments that all start at other ticks.
+- Everybody who is pushed has a pusher behind him, so following the pushers ends in one of two things:
+  - **a loop of pushes** (an engine). It has 2 to 2.5 blocks of bridge per segment: 4 blocks for the 2 segments at 2.5 bps, 11 for 5 at 3 bps, 7 for 3 at 3.33,
+    17 for 7 at 3.57, 10 for 4 at 3.75.
+  - **a tail**: a segment that is only pulled, by m segments that start 2, 4, .. 2m ticks after it. At 3 bps the tail pushes a chain of four (starts 0, 6, 2, 8, 4) and three
+    of those four pull it; that has 10 blocks of bridge, for 5 segments.
+- Which one is lighter depends on the speed. Of the 40 lightest flyers at 2.5 bps and at 3 bps all have a tail and no loop of pushes (also PL6 at 2.5 and PL11 at 3).
+  At 3.33, 3.57 and 3.75 bps all 40 have a loop and no tail: there the tail needs 4 to 6 pulls, and at 3.33 even two chains (`target/loops.py`).
+- More tails do not help: two tails save a few blocks of bridge, but every pull needs a power block of its own (6 segments at 3 bps: PL13-14 with two tails, PL16 with three,
+  PL13 with one).
 
 The best flyer at 3.57 bps shows it: PL20 with weights 20, 19, 18, 17 for the loop at the back, and 13 to 15 for the seven segments of the chain in front of it. So
 only the loop at the back matters for the PL ("the back is sacred"), and the chain only helps by taking over one pull from each.
+
+## Larger flyers are lighter (2026-12-16, 20:30)
+If only the back counts and the others may be up to 6 heavier, the tail of the 3 bps flyer with 13 segments goes from 11 to 9 (the others to 13-16). So the back is not
+the floor of the PL: more segments in front can take over its work, and those in turn need others in front of them. Balanced sets (every start tick the same number of times) at 3 bps give PL13 with 5 segments, 12 with 10, 11 with 15, and with 20 segments all but one segment at 10 or less
+(19 segments, 11 for the tail, 9.3 on average). They need longer builds: 1,000,000 steps instead of 30,000.
 
 ## What does not help (2026-12-16)
 - Sliding a whole part of a flyer by one block: of 6700 tries 3 made it lighter. The flyers are packed tightly.
