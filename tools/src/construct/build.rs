@@ -16,6 +16,8 @@ const FAR: u8 = 255;
 const ROOM: usize = 2;
 /// The longest path of new glue.
 const DEEP: u8 = 24;
+/// Ways to choose the blocks around a piston, before its place is given up.
+const ATTEMPTS: usize = 8;
 /// Glue this far along x (half of it each way) can touch a piston at some tick.
 const NEAR: usize = 41;
 
@@ -43,6 +45,11 @@ fn number(lane: Lane) -> usize {
 fn beyond(at: At, direction: u8) -> At {
     let (to, x) = step(lane(at.0), at.1, direction);
     (number(to), x)
+}
+
+/// The cells where a block would be `n` for a piston at `at`.
+fn places(at: At, n: &Near) -> Vec<At> {
+    if n.side { SIDE.iter().map(|&d| (at.0.wrapping_add(d), at.1 + n.dx)).collect() } else { vec![(at.0, at.1 + n.dx)] }
 }
 
 /// Places for an observer that faces the cell `dx` before or behind a piston, with its direction. (In front of the
@@ -580,9 +587,7 @@ impl<'a> Builder<'a> {
         let plan = self.plan;
         let (want, victim) = (&plan.spots[spot], plan.world.pistons[spot].victim);
         let mut next = state.clone();
-        let places = |n: &Near| -> Vec<At> {
-            if n.side { SIDE.iter().map(|&d| (at.0.wrapping_add(d), at.1 + n.dx)).collect() } else { vec![(at.0, at.1 + n.dx)] }
-        };
+        let places = |n: &Near| places(at, n);
         next.pistons.push(Placed { job, spot, at, needs: vec![], source: usize::MAX, plate: None });
         if want.plate {
             let block = Source { segment: victim, kind: Kind::Redstone, at: (at.0, at.1 + want.contact), through: None };
@@ -596,8 +601,7 @@ impl<'a> Builder<'a> {
             };
             next.pistons.last_mut().unwrap().plate = Some(i);
         }
-        let mut atoms = self.atoms(&next);
-        // Glue around it: the cheapest set, every block on the cheapest side that still has room.
+        // Glue around it: the cheapest sets first.
         let mut covers: Vec<(f64, &Vec<Near>)> = want.covers.iter().map(|set| {
             let cost: f64 = set.iter().map(|n| {
                 let c = places(n).into_iter().map(|p| costs[n.segment].glue.at(p)).min().unwrap();
@@ -607,58 +611,42 @@ impl<'a> Builder<'a> {
         }).filter(|c| c.0 < f64::INFINITY).collect();
         covers.sort_by(|a, b| a.0.total_cmp(&b.0));
         let front = Near { segment: victim, side: false, dx: want.contact + want.plate as i32 };
-        let start = atoms.len();
-        let needs = covers.into_iter().find_map(|(_, set)| {
-            atoms.truncate(start);
-            [&front].into_iter().chain(set).map(|n| {
+        let power = self.options(spot, at, costs, price);
+        self.why = "glue";
+        let (mut next, mut touched) = (0..ATTEMPTS).find_map(|k| {
+            let (_, set) = covers.get(k / 2 % covers.len().max(1))?;
+            let mut next = next.clone();
+            let mut atoms = self.atoms(&next);
+            let mut touched = vec![];
+            for n in [&front].into_iter().chain(*set) {
+                // Every block on the cheapest side that still has room.
                 let s = n.segment;
                 let mut sides: Vec<_> = places(n).into_iter().map(|p| (costs[s].glue.at(p), self.mixer.below(16), p)).collect();
                 sides.sort();
                 let &(_, _, p) = sides.iter().find(|&&(c, _, p)| next.glue[s].contains(&p) || (c != FAR && self.allowed(&next, &atoms, Atom::Glue(s), p)))?;
                 atoms.push((Atom::Glue(s), p));
-                Some((s, p))
-            }).collect::<Option<Vec<_>>>()
-        })?;
-        let mut touched = vec![];
-        for &(s, p) in &needs {
-            touched.push(s);
-            if !next.glue[s].contains(&p) {
-                next.glue[s].push(p);
-            }
-        }
-        next.pistons.last_mut().unwrap().needs = needs;
-        // Power: from what is there, else from the cheapest new source.
-        let feeds = |(atom, (i, x)): (Atom, At)| want.feeds.iter().any(|f| atom == f.atom() && x == at.1 + f.near.dx
-            && if f.near.side { SIDE.iter().any(|&d| at.0.wrapping_add(d) == i) } else { i == at.0 });
-        let have = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).into_iter().any(feeds)));
-        let source = match have {
-            Some(i) => i,
-            None => {
-                let mut options: Vec<(f64, usize, Source)> = vec![];
-                for f in &want.feeds {
-                    let s = f.near.segment;
-                    let mut option = |c: u8, kind, at, through| if c != FAR {
-                        options.push((c as f64 * price[s], self.mixer.below(1 << 20), Source { segment: s, kind, at, through }));
-                    };
-                    if f.direct {
-                        behind(at, f.near.dx, plan.world.pistons[spot].face).for_each(|(d, p)| option(costs[s].observer.at(p), Kind::Observer(d), p, None));
-                        continue;
-                    }
-                    for p in places(&f.near) {
-                        match f.on {
-                            On::Still => option(costs[s].block.at(p), Kind::Redstone, p, None),
-                            On::Pulse => option(costs[s].pulse.at(p), Kind::Observer(0), p, Some(p)),
-                        }
-                    }
+                touched.push(s);
+                if !next.glue[s].contains(&p) {
+                    next.glue[s].push(p);
                 }
-                options.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-                self.why = "source";
-                let source = options.into_iter().take(4).find_map(|o| self.source(&mut next, o.2))?;
-                touched.push(source.segment);
-                Self::add(&mut next, source)
+                next.pistons.last_mut().unwrap().needs.push((s, p));
             }
-        };
-        next.pistons.last_mut().unwrap().source = source;
+            // Power: from what is there, else from the cheapest new source.
+            let feeds = |(atom, (i, x)): (Atom, At)| want.feeds.iter().any(|f| atom == f.atom() && x == at.1 + f.near.dx
+                && if f.near.side { SIDE.iter().any(|&d| at.0.wrapping_add(d) == i) } else { i == at.0 });
+            let have = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).into_iter().any(feeds)));
+            let source = match have {
+                Some(i) => i,
+                None => {
+                    self.why = "source";
+                    let source = power.iter().take(6).find_map(|o| self.source(&mut next, o.2.clone()))?;
+                    touched.push(source.segment);
+                    Self::add(&mut next, source)
+                }
+            };
+            next.pistons.last_mut().unwrap().source = source;
+            Some((next, touched))
+        })?;
         touched.sort();
         touched.dedup();
         self.mixer.shuffle(&mut touched);
@@ -668,6 +656,30 @@ impl<'a> Builder<'a> {
         }
         touched.iter().for_each(|&s| self.prune(&mut next, s));
         Some(next)
+    }
+
+    /// New sources that would fire a piston in this place, the cheapest first.
+    fn options(&mut self, spot: usize, at: At, costs: &[Costs], price: &[f64]) -> Vec<(f64, usize, Source)> {
+        let plan = self.plan;
+        let mut options: Vec<(f64, usize, Source)> = vec![];
+        for f in &plan.spots[spot].feeds {
+            let s = f.near.segment;
+            let mut option = |c: u8, kind, at, through| if c != FAR {
+                options.push((c as f64 * price[s], self.mixer.below(1 << 20), Source { segment: s, kind, at, through }));
+            };
+            if f.direct {
+                behind(at, f.near.dx, plan.world.pistons[spot].face).for_each(|(d, p)| option(costs[s].observer.at(p), Kind::Observer(d), p, None));
+                continue;
+            }
+            for p in places(at, &f.near) {
+                match f.on {
+                    On::Still => option(costs[s].block.at(p), Kind::Redstone, p, None),
+                    On::Pulse => option(costs[s].pulse.at(p), Kind::Observer(0), p, Some(p)),
+                }
+            }
+        }
+        options.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        options
     }
 
     fn add(state: &mut State, source: Source) -> usize {
@@ -703,10 +715,32 @@ impl<'a> Builder<'a> {
         (0..self.plan.groups[group].options[choice[group]].len()).map(|i| (group, i)).collect()
     }
 
+    /// Slime or honey for every segment, mostly different for segments that share pistons.
+    fn materials(&mut self) -> u64 {
+        let mut order: Vec<usize> = (0..self.n).collect();
+        self.mixer.shuffle(&mut order);
+        let (mut slime, mut done) = (0u64, 0u64);
+        for s in order {
+            let mut votes = [0, 0];
+            for group in &self.plan.groups {
+                let (a, b) = (group.source, group.victim);
+                for (me, other) in [(a, b), (b, a)] {
+                    if me == s && done >> other & 1 == 1 {
+                        votes[(slime >> other & 1) as usize] += 1;
+                    }
+                }
+            }
+            let pick = if votes[0] == votes[1] { self.mixer.below(2) as u64 } else { u64::from(votes[0] > votes[1]) };
+            slime |= pick << s;
+            done |= 1 << s;
+        }
+        slime
+    }
+
     fn start(&mut self, tries: usize) -> Option<State> {
         let groups = self.plan.groups.len();
         let choice: Vec<usize> = (0..groups).map(|g| self.mixer.below(self.plan.groups[g].options.len())).collect();
-        let slime = self.mixer.below(1 << self.n) as u64;
+        let slime = self.materials();
         let mut state = State { choice, slime, glue: vec![vec![]; self.n], sources: vec![], pistons: vec![] };
         let mut order: Vec<_> = (0..groups).flat_map(|g| self.jobs(&state.choice, g)).collect();
         self.mixer.shuffle(&mut order);
@@ -768,7 +802,11 @@ pub fn build(plan: &Plan, steps: usize, seed: u64) -> Option<Layout> {
     for round in 1..=starts {
         let end = steps * round / starts;
         let Some(mut state) = (0..50).find_map(|_| b.start(3)) else { continue };
-        let mut energy = b.energy(&b.loads(&state));
+        let loads = b.loads(&state);
+        let mut energy = b.energy(&loads);
+        if best.as_ref().is_none_or(|(r, _)| ranked(&loads) < *r) {
+            best = Some((ranked(&loads), state.clone()));
+        }
         let from = b.steps;
         while b.steps < end {
             let heat = 0.5 * (end - b.steps) as f64 / (end - from) as f64;

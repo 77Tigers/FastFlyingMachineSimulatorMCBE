@@ -2,9 +2,9 @@
 //!
 //! A move of the timing (Y moves at tick t, by a piston that X brought) becomes one or more `Spot`s: a piston with
 //! exact blocks around it. `physics` decides which spots work, so a timing that cannot be built gives no spots.
-use super::layout::Layout;
-use super::physics::{Atom, On, Piston, Role, Track, World, REACH};
-use std::collections::BTreeMap;
+use super::layout::{step, Lane, Layout};
+use super::physics::{Atom, Offsets, On, Piston, Role, Track, World, REACH};
+use std::collections::{BTreeMap, HashMap};
 
 /// In a way, the letter of segment 0; a dot is nobody.
 const FIRST: u8 = b'0';
@@ -131,6 +131,8 @@ pub struct Spot {
 /// The moves of Y that pistons of X make in the same way can be shared out in several ways: each piston its own
 /// move, or a column that fires in random order. Per option: per piston: the spots it can have.
 pub struct Group {
+    pub source: usize,
+    pub victim: usize,
     pub options: Vec<Vec<Vec<usize>>>,
 }
 
@@ -138,7 +140,12 @@ pub struct Plan {
     pub world: World,
     pub spots: Vec<Spot>,
     pub groups: Vec<Group>,
+    /// Offsets that clash, for pairs that were asked for.
+    known: HashMap<(Atom, Atom, bool), Offsets>,
 }
+
+/// A block near a piston: its lane and x, from the piston at tick 0.
+type Block = (Atom, Lane, i32);
 
 /// The most spots to keep for one piston.
 const SPOTS: usize = 8;
@@ -146,7 +153,7 @@ const SPOTS: usize = 8;
 impl Plan {
     pub fn new(timing: &Timing) -> Result<Self, String> {
         let world = World { c: timing.c, segments: timing.words.clone(), slime: vec![true; timing.words.len()], pistons: vec![] };
-        let mut plan = Plan { world, spots: vec![], groups: vec![] };
+        let mut plan = Plan { world, spots: vec![], groups: vec![], known: HashMap::new() };
         let mut keys: Vec<_> = timing.moves.iter().map(|m| (m.victim, m.source, m.pull)).collect();
         keys.sort();
         keys.dedup();
@@ -178,7 +185,7 @@ impl Plan {
                 let at: Vec<_> = moves.iter().map(|m| m.tick).collect();
                 return Err(format!("no piston of segment {} can {what} segment {} at ticks {at:?}", key.1, key.0));
             }
-            plan.groups.push(Group { options });
+            plan.groups.push(Group { source: key.1, victim: key.0, options });
         }
         Ok(plan)
     }
@@ -237,7 +244,7 @@ impl Plan {
         Some(id)
     }
 
-    fn surroundings(&self, id: usize, contact: i32, plate: bool, source: usize) -> Option<Spot> {
+    fn surroundings(&mut self, id: usize, contact: i32, plate: bool, source: usize) -> Option<Spot> {
         let (world, q) = (&self.world, &self.world.pistons[id]);
         let fits = |atom: Atom, side: bool| {
             let bad = world.clash(Atom::Piston(id), atom, side);
@@ -288,7 +295,66 @@ impl Plan {
                 }
             }
         }
-        (!covers.is_empty() && !feeds.is_empty()).then_some(Spot { contact, plate, covers, feeds })
+        let spot = Spot { contact, plate, covers, feeds };
+        let pairs: Vec<Vec<bool>> = spot.covers.iter().map(|c| spot.feeds.iter().map(|f| self.fit(id, &spot, c, f)).collect()).collect();
+        let covers: Vec<_> = spot.covers.iter().zip(&pairs).filter(|p| p.1.contains(&true)).map(|p| p.0.clone()).collect();
+        let feeds: Vec<_> = spot.feeds.iter().enumerate().filter(|f| pairs.iter().any(|p| p[f.0])).map(|f| *f.1).collect();
+        (!covers.is_empty()).then_some(Spot { covers, feeds, ..spot })
+    }
+
+    /// Do this glue and this power fit around the piston at the same time, on some side of it?
+    fn fit(&mut self, id: usize, spot: &Spot, cover: &[Near], feed: &Feed) -> bool {
+        let q = &self.world.pistons[id];
+        let (v, face) = (q.victim, q.face);
+        let lanes = |n: &Near| if n.side { vec![(1, 0), (-1, 0), (0, 1), (0, -1)] } else { vec![(0, 0)] };
+        // For every block that it needs: its options.
+        let mut needs: Vec<Vec<Vec<Block>>> = vec![vec![if spot.plate {
+            vec![(Atom::Solid(v), (0, 0), spot.contact), (Atom::Glue(v), (0, 0), spot.contact + 1)]
+        } else {
+            vec![(Atom::Glue(v), (0, 0), spot.contact)]
+        }]];
+        needs.extend(cover.iter().map(|n| lanes(n).into_iter().map(|l| vec![(Atom::Glue(n.segment), l, n.dx)]).collect()));
+        let (s, dx) = (feed.near.segment, feed.near.dx);
+        needs.push(if feed.direct {
+            (0..6).filter(|&d| d != if face == 1 { 0 } else { 1 }).map(|d| {
+                let (l, x) = step((0, 0), dx, d);
+                vec![(feed.atom(), (0, 0), dx), (Atom::Solid(s), l, x)]
+            }).collect()
+        } else {
+            let block = if feed.on == On::Still { Atom::Solid(s) } else { Atom::Glue(s) };
+            lanes(&feed.near).into_iter().map(|l| vec![(feed.atom(), l, dx), (block, l, dx)]).collect()
+        });
+        self.fit_rest(&needs, &mut vec![(Atom::Piston(id), (0, 0), 0)])
+    }
+
+    fn fit_rest(&mut self, needs: &[Vec<Vec<Block>>], have: &mut Vec<Block>) -> bool {
+        let Some((first, rest)) = needs.split_first() else { return true };
+        let count = have.len();
+        for option in first {
+            if option.iter().all(|&new| (0..count).all(|i| !self.clash(have[i], new))) {
+                have.extend(option);
+                if self.fit_rest(rest, have) {
+                    return true;
+                }
+                have.truncate(count);
+            }
+        }
+        false
+    }
+
+    /// Do these two get in each other's way? Glue of different segments may be of different materials.
+    fn clash(&mut self, a: Block, b: Block) -> bool {
+        let apart = (a.1.0 - b.1.0).abs() + (a.1.1 - b.1.1).abs();
+        if a == b || apart > 1 || (a.2 - b.2).abs() > REACH {
+            return false;
+        }
+        let (one, two) = match (a.0, b.0) {
+            (Atom::Glue(s), Atom::Glue(f)) if s != f => (Atom::Solid(s), Atom::Solid(f)),
+            pair => pair,
+        };
+        let world = &self.world;
+        let bad = self.known.entry((one, two, apart == 1)).or_insert_with(|| world.clash(one, two, apart == 1));
+        *bad >> (b.2 - a.2 + REACH) & 1 == 1
     }
 }
 
