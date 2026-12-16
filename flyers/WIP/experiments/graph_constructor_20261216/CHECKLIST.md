@@ -36,3 +36,15 @@ Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Starte
   (`bank/pl25/symmetric_ring_3p75`, bank had PL26). `hexagon_skip_333` PL24-25 (was 27). All 34 builds pass the 80 cases.
   Loose arrows (numbers per arrow free as well) would give zigzag PL21 instead of 25, records_helpers 21 instead of 25.
 - 06:46 Asked by the user: constructor on the website (Build button in the graph editor, WASM), pushed and merged into master (49a4b64).
+- 07:00-08:40 Estimate: up to four pistons share a power block. `graph_bench.mjs --rebuild` builds real flyers again from their timing and from their
+  words only: 2-segment 2.5 bps flyers PL9-20 -> 8-9, small 3.33 bps rings PL19-57 -> 17-20, 5-segment 3 bps PL18-19 -> 13; 18+ segments come out 3-10 too heavy.
+  Builder: places near heavy segments are picked more often, a change stops as soon as it gets too heavy, 8 rounds instead of 4: sum of the
+  25 test texts 375.6 -> 371.7. Words at 3.57 bps: PL23 with 6-7 segments (bank PL23).
+- 09:00 `--from FLYER --timing WORDS` with other words: segments that still move the same keep their blocks. `word_evolve.mjs` now changes the words of
+  the best flyers step by step. 2.5 bps: best [7,6,6,6,6,6,4,4], so one segment away from PL6.
+- 09:25 Lightning rods (user's friend): glue with a rod on it can carry and power. About 0.1 PL lighter per graph, 3.75 bps ring PL25 -> 24 (80/80).
+- 10:05 Rods that power glue of another segment when they line up (user): works (80/80) and is used in half of the large flyers, but they get no
+  lighter and building takes 25 % longer. Parked on branch `timed-rods`.
+- 10:08 Same graph, 8 other node orders (user), 4 graphs: the orders differ by at most 1 PL. Power and riders are the same everywhere, only the glue
+  differs (41-46, 75-86, 52-59, 32-34). Laying the glue again with the pistons in place gains nothing, so the pistons stand in better or worse places.
+  In the 13-segment flyer the load is also uneven: 147 blocks over 13 segments is 11.3, but PL13.
