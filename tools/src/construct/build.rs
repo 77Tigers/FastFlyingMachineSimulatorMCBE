@@ -7,9 +7,9 @@ use super::layout::{step, Cell, Kind, Lane, Layout};
 use super::physics::{Atom, Offsets, On, Role, REACH};
 use super::side_by_side;
 use super::timing::{Feed, Group, Near, Plan, Share, Spot};
-use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Barrier, Mutex, OnceLock, RwLock};
 
 mod known;
 mod symmetry;
@@ -484,7 +484,7 @@ impl<'a> Builder<'a> {
         self.heavy(&self.weights(state))
     }
     fn heavy(&self, (own, ride): &(Vec<usize>, Vec<u8>)) -> Vec<usize> {
-        (0..self.n).map(|s| own[s] + self.most(ride, s)).collect()
+        (0..self.n).map(|s| own[s] + self.riders(ride, s)).collect()
     }
 
     /// The blocks of each segment, and the pistons that it carries at each tick.
@@ -539,7 +539,7 @@ impl<'a> Builder<'a> {
     }
 
     /// The most pistons that segment s carries at any tick.
-    fn most(&self, ride: &[u8], s: usize) -> usize {
+    fn riders(&self, ride: &[u8], s: usize) -> usize {
         let c = self.plan.world.c as usize;
         *ride[s * c..(s + 1) * c].iter().max().unwrap() as usize
     }
@@ -560,7 +560,7 @@ impl<'a> Builder<'a> {
                     (0..c).for_each(|t| with[s * c + t] += (ticks >> t & 1) as u8);
                 }
             }
-            (0..self.n).map(|s| self.tables.price[own[s] + self.most(&with, s)] - self.tables.price[own[s] + self.most(ride, s)]).sum()
+            (0..self.n).map(|s| self.tables.price[own[s] + self.riders(&with, s)] - self.tables.price[own[s] + self.riders(ride, s)]).sum()
         }).collect()
     }
 
@@ -1226,15 +1226,37 @@ impl<'a> Builder<'a> {
         }
     }
 
-    /// Takes some pistons out and puts them back.
-    fn change(&mut self, state: &State, tries: usize, most: f64) -> Option<State> {
+    /// A place in the flyer, mostly near one of the heavy segments.
+    fn somewhere(&mut self, state: &State) -> At {
+        let loads = self.loads(state);
+        let mut left = self.energy(&loads) * self.mixer.below(1 << 20) as f64 / f64::from(1 << 20);
+        let heavy = (0..self.n).find(|&s| { left -= self.tables.price[loads[s]]; left < 0.0 }).unwrap_or(0);
+        let own: Vec<&Placed> = state.pistons.iter().filter(|p| self.plan.world.pistons[p.spot].victim == heavy || p.needs.iter().any(|n| n.0 == heavy)).collect();
+        let mut any = || if own.is_empty() { state.pistons[self.mixer.below(state.pistons.len())].at } else { own[self.mixer.below(own.len())].at };
+        (any().0, any().1)
+    }
+
+    /// The pistons, those closest to a place first.
+    fn near<'b>(&mut self, state: &'b State, (i, x): At) -> Vec<&'b Placed> {
+        let (y, z) = lane(i);
+        let mut near: Vec<(i32, &Placed)> = state.pistons.iter().map(|p| {
+            let to = lane(p.at.0);
+            ((to.0 - y).abs() + (to.1 - z).abs() + (p.at.1 - x).abs() + self.mixer.below(3) as i32, p)
+        }).collect();
+        near.sort_by_key(|n| (n.0, n.1.job));
+        near.into_iter().map(|n| n.1).collect()
+    }
+
+    /// Takes some pistons near a place out and puts them back.
+    fn change(&mut self, state: &State, at: At, tries: usize, most: f64) -> Option<State> {
         let mut next = state.clone();
-        self.centre(&mut next);
         let mut out: Vec<Job> = vec![];
+        let mut near = self.near(state, at);
+        let close = near[self.mixer.below(near.len().min(6))];
         if self.mixer.below(8) == 0 {
             // The same pistons, other glue between them.
             self.steps += 1;
-            let s = self.mixer.below(self.n);
+            let s = if self.mixer.below(2) == 0 { close.needs.last().unwrap().0 } else { self.plan.world.pistons[close.spot].victim };
             let keep: Vec<At> = self.needed(&next, s);
             next.glue[s].retain(|at| keep.contains(at));
             for &s in &next.segments(s)[1..] {
@@ -1252,7 +1274,7 @@ impl<'a> Builder<'a> {
         }
         if self.mixer.below(8) == 0 {
             // Another way to share out some of the moves of a segment.
-            let g = self.mixer.below(self.plan.groups.len());
+            let g = close.job.0;
             let mut gone = state.choice[g].clone();
             self.mixer.shuffle(&mut gone);
             gone.truncate(1 + self.mixer.below(gone.len()));
@@ -1261,19 +1283,10 @@ impl<'a> Builder<'a> {
             self.remove(&mut next, |p| gone.contains(&(p.job.0, p.job.1)));
             out = self.share(&mut next, g)?;
         } else {
-            // The pistons around some place, mostly near one of the heavy segments.
-            let loads = self.loads(state);
-            let mut left = self.energy(&loads) * self.mixer.below(1 << 20) as f64 / f64::from(1 << 20);
-            let heavy = (0..self.n).find(|&s| { left -= self.tables.price[loads[s]]; left < 0.0 }).unwrap_or(0);
-            let own: Vec<&Placed> = state.pistons.iter().filter(|p| self.plan.world.pistons[p.spot].victim == heavy || p.needs.iter().any(|n| n.0 == heavy)).collect();
-            let mut any = || if own.is_empty() { state.pistons[self.mixer.below(state.pistons.len())].at } else { own[self.mixer.below(own.len())].at };
-            let ((y, z), x) = (lane(any().0), any().1);
-            let mut near: Vec<(i32, &Placed)> = state.pistons.iter().map(|p| {
-                let to = lane(p.at.0);
-                ((to.0 - y).abs() + (to.1 - z).abs() + (p.at.1 - x).abs() + self.mixer.below(3) as i32, p)
-            }).collect();
-            near.sort_by_key(|n| (n.0, n.1.job));
-            let gone = Self::some(near.into_iter().map(|n| n.1), 1 + self.mixer.below(6));
+            if self.mixer.below(2) == 0 {
+                near = self.near(state, close.at);
+            }
+            let gone = Self::some(near.into_iter(), 1 + self.mixer.below(6));
             self.remove(&mut next, |p| gone.iter().any(|g| g.0 == p.orbit));
             out.extend(gone.into_iter().map(|g| g.1));
         }
@@ -1313,49 +1326,93 @@ pub fn usual_steps(plan: &Plan) -> usize {
 /// How many builders work side by side, each with its own random numbers and on its own thread.
 const BUILDERS: usize = 8;
 const ROUNDS: usize = 8;
+/// Placements that a builder of a team does before the others get to see them.
+const TURN: usize = 5;
 
-/// The lightest layout found in about `steps` placements. After every round the worst builders go on with what the
-/// best ones have. With a `known` layout it starts from what that has of this plan.
+/// The lightest layout found in about `steps` placements. After every round the worst flyers are replaced by the
+/// best ones. With a `known` layout it starts from what that has of this plan.
 pub fn build(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>) -> Option<Layout> {
     let tables = Tables::new(plan);
-    let known = known.map(|layout| layout.onto(&plan.world.segments));
+    let known = known.map(|layout| layout.onto(&plan.world.segments, &known::names(plan, layout)));
     let known = known.as_ref();
-    let mut builders: Vec<(Builder, Option<Found>)> = (0..BUILDERS)
-        .map(|i| (Builder::new(plan, &tables, seed * BUILDERS as u64 + i as u64), None)).collect();
+    let segments = plan.world.segments.len();
+    // In a large flyer several builders can work at different places. A browser has no threads, so there everyone works alone.
+    let team = if cfg!(target_family = "wasm") { 1 } else { (segments / 4).max(1).next_power_of_two().min(4) };
+    let mut builders: Vec<Builder> = (0..BUILDERS).map(|i| Builder::new(plan, &tables, seed * BUILDERS as u64 + i as u64)).collect();
+    let mut flyers: Vec<Option<Found>> = side_by_side(builders.iter_mut().map(|b| move || b.first(steps / BUILDERS / ROUNDS, known)).collect());
+    let energy = |f: &Option<Found>| f.as_ref().map_or(f64::INFINITY, |f| f.energy);
+    flyers.sort_by(|a, b| energy(a).total_cmp(&energy(b)));
+    flyers.truncate(BUILDERS / team);
     for round in 0..ROUNDS {
         // What is there already should not fall apart, so there it counts how heavy one segment is.
-        let heat = |r: usize| if known.is_some() { (2.0 / plan.world.segments.len() as f64).min(0.5) } else { 0.5 } * (ROUNDS - r) as f64 / ROUNDS as f64;
-        let heat = (heat(round), heat(round + 1));
-        side_by_side(builders.iter_mut().map(|(b, found)| move || {
-            let end = b.steps + steps / BUILDERS / ROUNDS;
-            if found.is_none() {
-                *found = b.first(end, known);
-            }
+        let heat = |done: f64| if known.is_some() { (2.0 / segments as f64).min(0.5) } else { 0.5 } * (1.0 - done);
+        let heat = (heat(round as f64 / ROUNDS as f64), heat((round + 1) as f64 / ROUNDS as f64));
+        side_by_side(builders.chunks_mut(team).zip(&mut flyers).map(|(team, found)| move || {
             if let Some(found) = found {
-                b.improve(found, end, heat);
+                improve(team, found, steps / ROUNDS / (BUILDERS / team.len()), heat);
             }
         }).collect());
-        let mut order: Vec<usize> = (0..BUILDERS).collect();
-        order.sort_by(|&a, &b| {
-            let energy = |i: usize| builders[i].1.as_ref().map_or(f64::INFINITY, |f| f.energy);
-            energy(a).total_cmp(&energy(b))
-        });
+        flyers.sort_by(|a, b| energy(a).total_cmp(&energy(b)));
         if std::env::var("SHOW").is_ok() {
-            let show: Vec<_> = builders.iter().map(|b| b.1.as_ref().map(|f| (ranked(&b.0.loads(&f.state)), &f.rank))).collect();
+            let show: Vec<_> = flyers.iter().flatten().map(|f| (ranked(&builders[0].loads(&f.state)), &f.rank)).collect();
             eprintln!("{show:?}");
         }
         if round + 1 < ROUNDS {
-            for k in BUILDERS / 2..BUILDERS {
-                let from = builders[order[k - BUILDERS / 2]].1.as_ref().map(|f| Found { state: f.state.clone(), best: f.best.clone(), rank: f.rank.clone(), ..*f });
-                builders[order[k]].1 = from;
-            }
+            let half = flyers.len() / 2;
+            (0..half).for_each(|k| flyers[half + k] = flyers[k].clone());
         }
     }
-    let best = builders.iter().filter_map(|b| b.1.as_ref()).min_by(|a, b| a.rank.cmp(&b.rank))?;
-    Some(Builder::new(plan, &tables, 0).layout(&best.best))
+    let best = flyers.iter().flatten().min_by(|a, b| a.rank.cmp(&b.rank))?;
+    Some(builders[0].layout(&best.best))
+}
+
+/// Changes a flyer until its team has done `steps` placements; the heat says how much heavier it may get on the way.
+/// All of them start from the same state, and then their changes are put together, always in the same order.
+fn improve(team: &mut [Builder], found: &mut Found, steps: usize, heat: (f64, f64)) {
+    let heat = |done: usize| heat.0 + (heat.1 - heat.0) * done as f64 / steps as f64;
+    let count = team.len();
+    if count == 1 {
+        let b = &mut team[0];
+        let from = b.steps;
+        while b.steps < from + steps {
+            b.centre(&mut found.state);
+            let heat = heat(b.steps - from);
+            if let Some(new) = b.turn(found, heat) {
+                b.accept(found, new, f64::INFINITY);
+            }
+        }
+        return;
+    }
+    let (all, done) = (Barrier::new(count), AtomicUsize::new(0));
+    let news: Vec<Mutex<Option<State>>> = (0..count).map(|_| Mutex::new(None)).collect();
+    team[0].centre(&mut found.state);
+    let found = RwLock::new(found);
+    side_by_side(team.iter_mut().enumerate().map(|(i, b)| {
+        let (all, done, news, found) = (&all, &done, &news, &found);
+        move || while done.load(Relaxed) < steps {
+            let (heat, from) = (heat(done.load(Relaxed)), b.steps);
+            all.wait();
+            *news[i].lock().unwrap() = b.turn(&found.read().unwrap(), heat);
+            done.fetch_add(b.steps - from, Relaxed);
+            all.wait();
+            if i == 0 {
+                let found = &mut **found.write().unwrap();
+                let base = found.state.clone();
+                let mut first = true;
+                for new in news.iter().filter_map(|new| new.lock().unwrap().take()) {
+                    let most = b.most(found.energy, heat);
+                    let next = if first { Some(new) } else { b.graft(&found.state, &base, &new) };
+                    first &= !next.is_some_and(|next| b.accept(found, next, most));
+                }
+                b.centre(&mut found.state);
+            }
+            all.wait();
+        }
+    }).collect());
 }
 
 /// Where a builder is, and the best that it had.
+#[derive(Clone)]
 struct Found {
     state: State,
     energy: f64,
@@ -1393,22 +1450,109 @@ impl Builder<'_> {
         found
     }
 
-    /// Changes the state until `end` steps; the heat says how much heavier it may get on the way.
-    fn improve(&mut self, found: &mut Found, end: usize, heat: (f64, f64)) {
-        let from = self.steps;
+    /// A few changes near one place; the heat says how much heavier it may get on the way. Nothing if none worked.
+    fn turn(&mut self, found: &Found, heat: f64) -> Option<State> {
+        let (end, at) = (self.steps + TURN, self.somewhere(&found.state));
+        let (mut energy, mut now) = (found.energy, None);
         while self.steps < end {
-            let heat = heat.0 + (heat.1 - heat.0) * (self.steps - from) as f64 / (end - from) as f64;
-            let most = found.energy * (1.0 + heat * self.mixer.below(1024) as f64 / 1024.0);
-            let Some(next) = self.change(&found.state, 4, most) else { continue };
-            let loads = self.loads(&next);
-            let new = self.energy(&loads);
+            let most = self.most(energy, heat);
+            let Some(next) = self.change(now.as_ref().unwrap_or(&found.state), at, 4, most) else { continue };
+            let new = self.energy(&self.loads(&next));
             if new <= most {
-                (found.state, found.energy) = (next, new);
-                let rank = ranked(&loads);
-                if rank < found.rank {
-                    (found.rank, found.best) = (rank, found.state.clone());
+                (energy, now) = (new, Some(next));
+            }
+        }
+        now
+    }
+
+    /// The energy that a flyer may get.
+    fn most(&mut self, energy: f64, heat: f64) -> f64 {
+        energy * (1.0 + heat * self.mixer.below(1024) as f64 / 1024.0)
+    }
+
+    /// Goes on from here if it is not too heavy.
+    fn accept(&self, found: &mut Found, next: State, most: f64) -> bool {
+        let loads = self.loads(&next);
+        let energy = self.energy(&loads);
+        if energy > most {
+            return false;
+        }
+        (found.state, found.energy) = (next, energy);
+        let rank = ranked(&loads);
+        if rank < found.rank {
+            (found.rank, found.best) = (rank, found.state.clone());
+        }
+        true
+    }
+
+    /// Does to `state` what was done to `base` to get `new`. Both come from `base`.
+    fn graft(&mut self, state: &State, base: &State, new: &State) -> Option<State> {
+        let other = |a: &State, b: &State| -> Vec<Placed> {
+            a.pistons.iter().filter(|p| !b.pistons.iter().any(|q| (q.job, q.spot, q.at) == (p.job, p.spot, p.at))).cloned().collect()
+        };
+        let (gone, come) = (other(base, new), other(new, base));
+        let mut next = state.clone();
+        for (g, shares) in new.choice.iter().enumerate().filter(|(g, shares)| **shares != base.choice[*g]) {
+            if state.choice[g] != base.choice[g] {
+                return None;
+            }
+            next.choice[g] = shares.clone();
+        }
+        self.remove(&mut next, |p| gone.iter().any(|g| g.job == p.job));
+        let mut atoms = self.atoms(&next);
+        let first = next.orbits + 1;
+        for p in come {
+            let column = |p: &Placed| self.plan.world.pistons[p.spot].column;
+            if !self.allowed(&next, &atoms, Atom::Piston(p.spot), p.at)
+                || next.pistons.iter().any(|q| (q.job.0, q.job.1) == (p.job.0, p.job.1) && column(q) != column(&p)) {
+                return None;
+            }
+            atoms.push((Atom::Piston(p.spot), p.at));
+            let mut there = |next: &mut State, atoms: &mut Vec<(Atom, At)>, i: usize| -> Option<usize> {
+                let source = new.sources[i].as_ref().unwrap();
+                let same = |o: &Source| (o.segment, o.kind, o.at, o.through) == (source.segment, source.kind, source.at, source.through);
+                if let Some(i) = next.sources.iter().position(|o| o.as_ref().is_some_and(same)) {
+                    return Some(i);
+                }
+                if let Some(glue) = source.through.filter(|glue| !next.glue[source.segment].contains(glue)) {
+                    self.allowed(next, atoms, Atom::Glue(source.segment), glue).then_some(())?;
+                    atoms.push((Atom::Glue(source.segment), glue));
+                    next.glue[source.segment].push(glue);
+                }
+                Self::source_atoms(source).all(|(a, at)| self.allowed(next, atoms, a, at)).then_some(())?;
+                atoms.extend(Self::source_atoms(source));
+                Some(Self::add(next, source.clone()))
+            };
+            let source = there(&mut next, &mut atoms, p.source)?;
+            let mut plate = Few([0; 3], 0);
+            for &i in p.plate.iter() {
+                plate.push(there(&mut next, &mut atoms, i)?);
+            }
+            for &(s, at) in p.needs.iter() {
+                if !next.glue[s].contains(&at) {
+                    self.allowed(&next, &atoms, Atom::Glue(s), at).then_some(())?;
+                    atoms.push((Atom::Glue(s), at));
+                    next.glue[s].push(at);
+                }
+            }
+            next.pistons.push(Placed { orbit: first + p.orbit, source, plate, ..p });
+        }
+        next.orbits = first + new.orbits;
+        for s in (0..self.n).filter(|&s| new.glue[s] != base.glue[s]) {
+            for &at in &new.glue[s] {
+                if !next.glue[s].contains(&at) && self.allowed(&next, &atoms, Atom::Glue(s), at) {
+                    atoms.push((Atom::Glue(s), at));
+                    next.glue[s].push(at);
                 }
             }
         }
+        let bare = next.clone();
+        let leads: Vec<usize> = (0..self.n).filter(|&s| next.leads(s)).collect();
+        if !leads.iter().all(|&s| self.connect(&mut next, s)) {
+            return None;
+        }
+        self.repeat(&bare, &mut next)?;
+        leads.iter().for_each(|&s| self.prune(&mut next, s));
+        Some(next)
     }
 }

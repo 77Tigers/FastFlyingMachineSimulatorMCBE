@@ -1,6 +1,46 @@
 //! Reads a flyer that exists as a state, so that the builder can go on from there.
 use super::*;
 
+/// Which segment of the plan each segment of a layout becomes: one that moves the same, chosen so that as many pistons as possible
+/// still go between segments that have such an arrow.
+pub(super) fn names(plan: &Plan, layout: &Layout) -> Vec<Option<usize>> {
+    let (old, new) = (&layout.world, &plan.world);
+    let arrows: HashSet<(usize, usize, bool)> = plan.spots.iter().zip(&new.pistons).map(|(spot, q)| (spot.source, q.victim, q.sticky)).collect();
+    let good = |names: &[Option<usize>]| old.pistons.iter().filter(|q| {
+        let carry = q.roles.iter().flat_map(|r| &r.carry).fold(0, |all, set| all | set);
+        (0..names.len()).any(|s| carry >> s & 1 == 1 && names[s].zip(names[q.victim]).is_some_and(|(from, to)| arrows.contains(&(from, to, q.sticky))))
+    }).count();
+    let mut mixer = Mixer(0);
+    let mut best: Option<(usize, Vec<Option<usize>>)> = None;
+    for _ in 0..30 {
+        let mut order: Vec<usize> = (0..old.segments.len()).collect();
+        mixer.shuffle(&mut order);
+        let mut names = vec![None; order.len()];
+        for (to, word) in new.segments.iter().enumerate() {
+            if let Some(&from) = order.iter().find(|&&s| names[s].is_none() && old.segments[s].moves == word.moves) {
+                names[from] = Some(to);
+            }
+        }
+        // Swap two that move the same for as long as that helps.
+        let mut count = good(&names);
+        loop {
+            let before = count;
+            for (a, b) in (0..names.len()).flat_map(|a| (0..a).map(move |b| (a, b))).filter(|&(a, b)| old.segments[a].moves == old.segments[b].moves) {
+                names.swap(a, b);
+                let new = good(&names);
+                if new > count { count = new } else { names.swap(a, b) }
+            }
+            if count == before {
+                break;
+            }
+        }
+        if best.as_ref().is_none_or(|b| count > b.0) {
+            best = Some((count, names));
+        }
+    }
+    best.map(|b| b.1).unwrap_or_default()
+}
+
 impl Builder<'_> {
     /// The layout as a state of this plan, whose segments are the same, and the pistons that do not fit it: those still have to be placed. None if
     /// the plan needs other materials.

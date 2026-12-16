@@ -119,15 +119,9 @@ impl Layout {
         out
     }
 
-    /// The same flyer for other words: a segment stays if there still is one that moves like it, and its blocks and pistons go
-    /// along. The others go, and new ones have no blocks yet.
-    pub fn onto(&self, words: &[Track]) -> Layout {
-        let mut new = vec![None; self.world.segments.len()];
-        for (to, word) in words.iter().enumerate() {
-            if let Some(from) = (0..new.len()).find(|&s| new[s].is_none() && self.world.segments[s].moves == word.moves) {
-                new[from] = Some(to);
-            }
-        }
+    /// The same flyer for other words: segment s becomes segment `new[s]`, and its blocks and pistons go along. The others go, and
+    /// segments that nothing became have no blocks yet.
+    pub fn onto(&self, words: &[Track], new: &[Option<usize>]) -> Layout {
         let mut world = World { c: self.world.c, segments: words.to_vec(), slime: vec![true; words.len()], pistons: vec![] };
         (0..new.len()).for_each(|s| if let Some(to) = new[s] { world.slime[to] = self.world.slime[s] });
         let cells = self.cells.iter().filter_map(|c| Some(Cell { segment: new[c.segment]?, ..*c })).collect();

@@ -1,7 +1,8 @@
 // Looks for light flyers by changing words: how many segments there are and when each of them moves. The constructor
 // picks the arrows (graph_build.mjs --free). Good sets of words are built again with more steps and other numbers.
 //   node tools/word_evolve.mjs MOVES CYCLE LOG [--segments 6-14] [--minutes 5] [--steps 60000] [--any] [--save DIR] [--start FLYER] [--turn T]
-// Only words that start all moves at even ticks, unless --any. LOG: lines of JSON {words, cycle, loads, steps, flyer}.
+// Only words that start all moves at even ticks, unless --any. --rows: only words that make all their moves right after each other, then rest: those
+// give the lightest flyers from 3 bps on. LOG: lines of JSON {words, cycle, loads, steps, flyer}.
 // --turn T: every word comes with itself T ticks later, 2T ticks later and so on, for flyers that turn or mirror into themselves.
 // Most builds go on from the flyer of one of the best sets, with one to three of its words changed. --start: a flyer to begin with. --steps: the longest build.
 import {spawn,execFileSync} from 'node:child_process';
@@ -12,9 +13,9 @@ import {freeText} from '../viewer/graph/plan.js';
 
 const tool=process.env.GC??fileURLToPath(new URL('../target/release/graph-construct'+(process.platform==='win32'?'.exe':''),import.meta.url));
 const args=process.argv.slice(2),option=(name,other)=>{const at=args.indexOf(name);return at<0?other:args.splice(at,2)[1];},flag=name=>{const at=args.indexOf(name);if(at>=0)args.splice(at,1);return at>=0;};
-const [least,most]=option('--segments','6-14').split('-').map(Number),end=Date.now()+60000*Number(option('--minutes',5)),full=Number(option('--steps',60000)),any=flag('--any'),save=option('--save','target/words'),start=option('--start'),by=Number(option('--turn',0));
+const [least,most]=option('--segments','6-14').split('-').map(Number),end=Date.now()+60000*Number(option('--minutes',5)),full=Number(option('--steps',60000)),any=flag('--any'),rows=flag('--rows'),save=option('--save','target/words'),start=option('--start'),by=Number(option('--turn',0));
 const KEEP=150,[m,c,log]=args,moves=Number(m),cycle=Number(c);mkdirSync(save,{recursive:true});
-const all=wordsOf(cycle,moves).map(word=>word.join('')).filter(word=>any||[...word].every((on,t)=>on==='0'||t%2===0));
+const all=wordsOf(cycle,moves).map(word=>word.join('')).filter(word=>any||[...word].every((on,t)=>on==='0'||t%2===0)).filter(word=>!rows||[...word].filter((on,t)=>on==='1'&&word[(t+2)%cycle]==='0').length===1);
 const turn=(word,r)=>word.slice(r)+word.slice(0,r);
 /** The words that come with this one: itself T, 2T.. ticks later. */
 const orbit=word=>by?[...new Set(Array.from({length:cycle},(_,k)=>turn(word,k*by%cycle)))]:[word];
