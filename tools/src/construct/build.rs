@@ -556,6 +556,8 @@ impl<'a> Builder<'a> {
         let atoms = self.atoms(state);
         let area = Area::new(&atoms);
         let options = &plan.groups[job.0].options[state.choice[job.0]][job.1];
+        let group = &plan.groups[job.0];
+        let same = state.slime >> group.source & 1 == state.slime >> group.victim & 1;
         // What the spots ask of every segment.
         let mut wants = vec![[false; 4]; self.n];
         for &spot in options {
@@ -581,6 +583,9 @@ impl<'a> Builder<'a> {
         let mut best: Vec<(f64, usize, At)> = vec![];
         for &spot in options {
             let (want, victim) = (&plan.spots[spot], plan.world.pistons[spot].victim);
+            if same && !want.same {
+                continue;
+            }
             let contact = Near { segment: victim, side: false, dx: want.contact + want.plate };
             let face = plan.world.pistons[spot].face;
             let free = self.free(state, &atoms, Atom::Piston(spot), &area);
@@ -792,31 +797,42 @@ impl<'a> Builder<'a> {
 
     /// Slime or honey for every segment, mostly different for segments that share pistons.
     fn materials(&mut self) -> u64 {
-        let mut order: Vec<usize> = (0..self.n).collect();
+        let knots = &self.plan.knots;
+        let mut order: Vec<usize> = (0..self.n).filter(|&s| knots[s].0 == s).collect();
         self.mixer.shuffle(&mut order);
         let (mut slime, mut done) = (0u64, 0u64);
-        for s in order {
+        for knot in order {
+            let members = (0..self.n).filter(|&s| knots[s].0 == knot).fold(0, |set, s| set | 1u64 << s);
+            let first = (0..self.n).filter(|&s| knots[s] == (knot, true)).fold(0, |set, s| set | 1u64 << s);
+            // How many neighbours that have a material already would have the same one.
             let mut votes = [0, 0];
             for group in &self.plan.groups {
-                let (a, b) = (group.source, group.victim);
-                for (me, other) in [(a, b), (b, a)] {
-                    if me == s && done >> other & 1 == 1 {
-                        votes[(slime >> other & 1) as usize] += 1;
+                for (me, other) in [(group.source, group.victim), (group.victim, group.source)] {
+                    if members >> me & 1 == 1 && done >> other & 1 == 1 {
+                        votes[((first >> me ^ slime >> other) & 1) as usize] += 1;
                     }
                 }
             }
-            let pick = if votes[0] == votes[1] { self.mixer.below(2) as u64 } else { u64::from(votes[0] > votes[1]) };
-            slime |= pick << s;
-            done |= 1 << s;
+            let flip = if votes[0] == votes[1] { self.mixer.below(2) == 1 } else { votes[0] > votes[1] };
+            slime |= if flip { members & !first } else { first };
+            done |= members;
         }
         slime
+    }
+
+    /// One of the ways to share out the moves of a group that these materials allow.
+    fn choose(&mut self, group: usize, slime: u64) -> Option<usize> {
+        let (plan, g) = (self.plan, &self.plan.groups[group]);
+        let same = slime >> g.source & 1 == slime >> g.victim & 1;
+        let good: Vec<usize> = (0..g.options.len()).filter(|&o| plan.usable(&g.options[o], same)).collect();
+        (!good.is_empty()).then(|| good[self.mixer.below(good.len())])
     }
 
     fn start(&mut self, tries: usize) -> Option<State> {
         let plan = self.plan;
         let groups = plan.groups.len();
-        let choice: Vec<usize> = (0..groups).map(|g| self.mixer.below(self.plan.groups[g].options.len())).collect();
         let slime = self.materials();
+        let choice = (0..groups).map(|g| self.choose(g, slime)).collect::<Option<Vec<usize>>>()?;
         let mut state = State { choice, slime, glue: vec![vec![]; self.n], sources: vec![], pistons: vec![] };
         let mut todo: Vec<_> = (0..groups).flat_map(|g| self.jobs(&state.choice, g)).collect();
         self.mixer.shuffle(&mut todo);
@@ -881,7 +897,7 @@ impl<'a> Builder<'a> {
         if self.mixer.below(8) == 0 {
             // Another way to share out the moves of a group.
             let g = self.mixer.below(self.plan.groups.len());
-            next.choice[g] = self.mixer.below(self.plan.groups[g].options.len());
+            next.choice[g] = self.choose(g, state.slime)?;
             self.remove(&mut next, |p| p.job.0 == g);
             out = self.jobs(&next.choice, g);
         } else {

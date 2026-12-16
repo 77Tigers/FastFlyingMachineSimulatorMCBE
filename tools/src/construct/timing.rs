@@ -126,6 +126,8 @@ pub struct Spot {
     /// Sets of glue that carry it; one set is enough.
     pub covers: Vec<Vec<Near>>,
     pub feeds: Vec<Feed>,
+    /// Also works if both segments are of the same material.
+    pub same: bool,
 }
 
 /// The moves of Y that pistons of X make in the same way can be shared out in several ways: each piston its own
@@ -140,6 +142,8 @@ pub struct Plan {
     pub world: World,
     pub spots: Vec<Spot>,
     pub groups: Vec<Group>,
+    /// Per segment: its knot, the segments whose materials follow from each other, and which of both it has in there.
+    pub knots: Vec<(usize, bool)>,
     /// Offsets that clash, for pairs that were asked for.
     known: HashMap<(Atom, Atom, bool), Offsets>,
 }
@@ -153,7 +157,7 @@ const WAYS: usize = 6;
 impl Plan {
     pub fn new(timing: &Timing) -> Result<Self, String> {
         let world = World { c: timing.c, segments: timing.words.clone(), slime: vec![true; timing.words.len()], pistons: vec![] };
-        let mut plan = Plan { world, spots: vec![], groups: vec![], known: HashMap::new() };
+        let mut plan = Plan { world, spots: vec![], groups: vec![], knots: vec![], known: HashMap::new() };
         let mut keys: Vec<_> = timing.moves.iter().map(|m| (m.victim, m.source, m.pull)).collect();
         keys.sort();
         keys.dedup();
@@ -187,7 +191,41 @@ impl Plan {
             }
             plan.groups.push(Group { source: key.1, victim: key.0, options });
         }
+        plan.knots = plan.tie()?;
         Ok(plan)
+    }
+
+    /// Can an option be built if both segments are of the same material?
+    pub fn usable(&self, option: &[Vec<usize>], same: bool) -> bool {
+        !same || option.iter().all(|spots| spots.iter().any(|&s| self.spots[s].same))
+    }
+
+    fn tie(&self) -> Result<Vec<(usize, bool)>, String> {
+        let n = self.world.segments.len();
+        let apart: Vec<(usize, usize)> = self.groups.iter().filter(|g| !g.options.iter().any(|o| self.usable(o, true)))
+            .map(|g| (g.source, g.victim)).collect();
+        let mut knots: Vec<Option<(usize, bool)>> = vec![None; n];
+        for first in 0..n {
+            if knots[first].is_some() {
+                continue;
+            }
+            knots[first] = Some((first, false));
+            let mut todo = vec![first];
+            while let Some(a) = todo.pop() {
+                let mine = knots[a].unwrap().1;
+                for b in apart.iter().filter_map(|&(s, v)| if s == a { Some(v) } else if v == a { Some(s) } else { None }) {
+                    match knots[b] {
+                        None => {
+                            knots[b] = Some((first, !mine));
+                            todo.push(b);
+                        }
+                        Some((_, other)) if other == mine => return Err("it needs a third material".into()),
+                        _ => {}
+                    }
+                }
+            }
+        }
+        Ok(knots.into_iter().flatten().collect())
     }
 
     /// Spots for pistons that share these moves at random (one move: a piston of its own), per way to do that.
@@ -303,15 +341,17 @@ impl Plan {
                 }
             }
         }
-        let spot = Spot { contact, plate, covers, feeds };
-        let pairs: Vec<Vec<bool>> = spot.covers.iter().map(|c| spot.feeds.iter().map(|f| self.fit(id, &spot, c, f)).collect()).collect();
+        let mut spot = Spot { contact, plate, covers, feeds, same: false };
+        let pairs: Vec<Vec<bool>> = spot.covers.iter().map(|c| spot.feeds.iter().map(|f| self.fit(id, &spot, c, f, false)).collect()).collect();
         let covers: Vec<_> = spot.covers.iter().zip(&pairs).filter(|p| p.1.contains(&true)).map(|p| p.0.clone()).collect();
         let feeds: Vec<_> = spot.feeds.iter().enumerate().filter(|f| pairs.iter().any(|p| p[f.0])).map(|f| *f.1).collect();
-        (!covers.is_empty()).then_some(Spot { covers, feeds, ..spot })
+        (spot.covers, spot.feeds) = (covers, feeds);
+        spot.same = spot.covers.iter().any(|c| spot.feeds.iter().any(|f| self.fit(id, &spot, c, f, true)));
+        (!spot.covers.is_empty()).then_some(spot)
     }
 
     /// Do this glue and this power fit around the piston at the same time, on some side of it?
-    fn fit(&mut self, id: usize, spot: &Spot, cover: &[Near], feed: &Feed) -> bool {
+    fn fit(&mut self, id: usize, spot: &Spot, cover: &[Near], feed: &Feed, same: bool) -> bool {
         let q = &self.world.pistons[id];
         let (v, face) = (q.victim, q.face);
         let lanes = |n: &Near| if n.side { vec![(1, 0), (-1, 0), (0, 1), (0, -1)] } else { vec![(0, 0)] };
@@ -329,16 +369,16 @@ impl Plan {
             let block = if feed.on == On::Still { Atom::Solid(s) } else { Atom::Glue(s) };
             lanes(&feed.near).into_iter().map(|l| vec![(feed.atom(), l, dx), (block, l, dx)]).collect()
         });
-        self.fit_rest(&needs, &mut vec![(Atom::Piston(id), (0, 0), 0)])
+        self.fit_rest(&needs, &mut vec![(Atom::Piston(id), (0, 0), 0)], same)
     }
 
-    fn fit_rest(&mut self, needs: &[Vec<Vec<Block>>], have: &mut Vec<Block>) -> bool {
+    fn fit_rest(&mut self, needs: &[Vec<Vec<Block>>], have: &mut Vec<Block>, same: bool) -> bool {
         let Some((first, rest)) = needs.split_first() else { return true };
         let count = have.len();
         for option in first {
-            if option.iter().all(|&new| (0..count).all(|i| !self.clash(have[i], new))) {
+            if option.iter().all(|&new| (0..count).all(|i| !self.clash(have[i], new, same))) {
                 have.extend(option);
-                if self.fit_rest(rest, have) {
+                if self.fit_rest(rest, have, same) {
                     return true;
                 }
                 have.truncate(count);
@@ -347,14 +387,14 @@ impl Plan {
         false
     }
 
-    /// Do these two get in each other's way? Glue of different segments may be of different materials.
-    fn clash(&mut self, a: Block, b: Block) -> bool {
+    /// Do these two get in each other's way? `same`: all segments are of the same material.
+    fn clash(&mut self, a: Block, b: Block, same: bool) -> bool {
         let apart = (a.1.0 - b.1.0).abs() + (a.1.1 - b.1.1).abs();
         if a == b || apart > 1 || (a.2 - b.2).abs() > REACH {
             return false;
         }
         let (one, two) = match (a.0, b.0) {
-            (Atom::Glue(s), Atom::Glue(f)) if s != f => (Atom::Solid(s), Atom::Solid(f)),
+            (Atom::Glue(s), Atom::Glue(f)) if s != f && !same => (Atom::Solid(s), Atom::Solid(f)),
             pair => pair,
         };
         let world = &self.world;
