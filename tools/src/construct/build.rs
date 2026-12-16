@@ -1207,7 +1207,7 @@ pub fn usual_steps(plan: &Plan) -> usize {
 
 /// How many builders work side by side, each with its own random numbers and on its own thread.
 const BUILDERS: usize = 8;
-const ROUNDS: usize = 4;
+const ROUNDS: usize = 8;
 
 /// The lightest layout found in about `steps` placements. After every round the worst builders go on with what the
 /// best ones have. With a `known` layout it starts from there.
