@@ -5,8 +5,10 @@
 //! is the start.
 use super::layout::{step, Cell, Kind, Lane, Layout};
 use super::physics::{Atom, Offsets, On, Role, REACH};
-use super::timing::{Feed, Near, Plan};
+use super::timing::{Feed, Near, Plan, Spot};
 use std::sync::OnceLock;
+
+mod known;
 
 /// Lanes per side of the board, and positions along x (the bits of a u128). Nothing stands on the outer lanes.
 const SIZE: usize = 26;
@@ -292,6 +294,14 @@ impl Tables {
             price.push(price[i] * 1.6);
         }
         Tables { clash: vec![OnceLock::new(); 2 * all * all], rides, price }
+    }
+}
+
+impl Spot {
+    /// Does this block fire the piston if that is at `at`?
+    fn fed(&self, at: At, (atom, (i, x)): (Atom, At)) -> bool {
+        self.feeds.iter().any(|f| atom == f.atom() && x == at.1 + f.near.dx
+            && if f.near.side { SIDE.iter().any(|&d| at.0.wrapping_add(d) == i) } else { i == at.0 })
     }
 }
 
@@ -757,9 +767,7 @@ impl<'a> Builder<'a> {
                 next.pistons.last_mut().unwrap().needs.push((s, p));
             }
             // Power: from what is there, else from the cheapest new source.
-            let feeds = |(atom, (i, x)): (Atom, At)| want.feeds.iter().any(|f| atom == f.atom() && x == at.1 + f.near.dx
-                && if f.near.side { SIDE.iter().any(|&d| at.0.wrapping_add(d) == i) } else { i == at.0 });
-            let have = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).into_iter().any(feeds)));
+            let have = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).into_iter().any(|a| want.fed(at, a))));
             let source = match have {
                 Some(i) => i,
                 None => {
@@ -878,9 +886,15 @@ impl<'a> Builder<'a> {
         let groups = plan.groups.len();
         let slime = self.materials();
         let choice = (0..groups).map(|g| self.choose(g, slime)).collect::<Option<Vec<usize>>>()?;
-        let mut state = State { choice, slime, glue: vec![vec![]; self.n], sources: vec![], pistons: vec![] };
+        let state = State { choice, slime, glue: vec![vec![]; self.n], sources: vec![], pistons: vec![] };
         let mut todo: Vec<_> = (0..groups).flat_map(|g| self.jobs(&state.choice, g)).collect();
         self.mixer.shuffle(&mut todo);
+        self.finish(state, todo, tries)
+    }
+
+    /// Places the pistons that are still to do.
+    fn finish(&mut self, mut state: State, mut todo: Vec<Job>, tries: usize) -> Option<State> {
+        let plan = self.plan;
         let mut failed = 0;
         while !todo.is_empty() {
             // First what hangs on segments that are there.
@@ -996,8 +1010,8 @@ const BUILDERS: usize = 8;
 const ROUNDS: usize = 4;
 
 /// The lightest layout found in about `steps` placements. After every round the worst builders go on with what the
-/// best ones have.
-pub fn build(plan: &Plan, steps: usize, seed: u64) -> Option<Layout> {
+/// best ones have. With a `known` layout it starts from there.
+pub fn build(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>) -> Option<Layout> {
     let tables = Tables::new(plan);
     let mut builders: Vec<(Builder, Option<Found>)> = (0..BUILDERS)
         .map(|i| (Builder::new(plan, &tables, seed * BUILDERS as u64 + i as u64), None)).collect();
@@ -1008,7 +1022,7 @@ pub fn build(plan: &Plan, steps: usize, seed: u64) -> Option<Layout> {
             scope.spawn(move || {
                 let end = b.steps + steps / BUILDERS / ROUNDS;
                 if found.is_none() {
-                    *found = b.first(end);
+                    *found = b.first(end, known);
                 }
                 if let Some(found) = found {
                     b.improve(found, end, heat);
@@ -1045,13 +1059,23 @@ struct Found {
 
 impl Builder<'_> {
     /// The best of a few starts.
-    fn first(&mut self, end: usize) -> Option<Found> {
+    fn first(&mut self, end: usize, known: Option<&Layout>) -> Option<Found> {
         let mut found: Option<Found> = None;
         for k in 0.. {
             if (found.is_some() && k >= 5) || (found.is_none() && k >= 50 && self.steps >= end) {
                 break;
             }
-            let Some(state) = self.start(3) else { continue };
+            let state = match known {
+                None => self.start(3),
+                Some(layout) => {
+                    let (state, todo) = self.read(layout);
+                    if std::env::var("SHOW").is_ok() {
+                        eprintln!("read: loads {:?}, {} pistons missing", self.loads(&state), todo.len());
+                    }
+                    self.finish(state, todo, 3)
+                }
+            };
+            let Some(state) = state else { continue };
             let loads = self.loads(&state);
             let energy = self.energy(&loads);
             if found.as_ref().is_none_or(|f| energy < f.energy) {

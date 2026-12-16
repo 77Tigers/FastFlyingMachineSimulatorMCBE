@@ -131,9 +131,14 @@ fn main() {
         }
         Some("build") => {
             let option = |name: &str| args.iter().position(|a| a == name).map(|i| args[i + 1].clone());
-            let text = std::io::read_to_string(std::io::stdin()).unwrap();
+            // A known flyer: go on from its layout, with its timing.
+            let known = option("--from").map(|file| import::layout(&Flyer::load(&file).expect("FLYER")).unwrap_or_else(|e| panic!("{file}: {e}")));
+            let timing = match &known {
+                Some(layout) => Timing::of(layout),
+                None => Timing::read(&std::io::read_to_string(std::io::stdin()).unwrap()),
+            };
             let began = std::time::Instant::now();
-            let plan = match Timing::read(&text).and_then(|t| Plan::new(&t)) {
+            let plan = match timing.and_then(|t| Plan::new(&t)) {
                 Ok(plan) => plan,
                 Err(reason) => return println!("this timing cannot be built: {reason}"),
             };
@@ -141,13 +146,13 @@ fn main() {
             let steps = option("--steps").map_or_else(|| build::usual_steps(&plan), |s| s.parse().unwrap());
             if let Some(seeds) = option("--seeds") {
                 // To compare versions of the builder: what other random numbers give.
-                let pl = |seed| build::build(&plan, steps, seed).map_or(99, |l| l.loads().into_iter().max().unwrap());
+                let pl = |seed| build::build(&plan, steps, seed, None).map_or(99, |l| l.loads().into_iter().max().unwrap());
                 let mut all: Vec<usize> = (1..=seeds.parse().unwrap()).map(pl).collect();
                 all.sort();
                 let mean = all.iter().sum::<usize>() as f64 / all.len() as f64;
                 return println!("mean {mean:.2} {all:?} {} ms each", began.elapsed().as_millis() as usize / all.len());
             }
-            let Some(layout) = build::build(&plan, steps, option("--seed").map_or(1, |s| s.parse().unwrap())) else { return println!("nothing found") };
+            let Some(layout) = build::build(&plan, steps, option("--seed").map_or(1, |s| s.parse().unwrap()), known.as_ref()) else { return println!("nothing found") };
             let took = began.elapsed();
             let (loads, problems) = (layout.loads(), layout.problems());
             let limit = loads.iter().copied().max().unwrap();
