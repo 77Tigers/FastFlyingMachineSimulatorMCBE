@@ -3,7 +3,7 @@
 // they fit the bank: flyers/WIP/experiments/pl_from_graph_20261214/NOTES.md.
 import {schedule,riders,counts} from './timing.js?v=__GRAPH_HASH__';
 
-const MAX_EXTRA=20,FREE=3,SHARE=4; // SHARE: pistons that can stand around one power block
+const MAX_EXTRA=20,FREE=3,SHARE=2; // SHARE: pistons per power block, at best (the lightest builds of 21 of 22 graphs)
 
 /** Glue and redstone of a flat segment that is pushed `p` and pulled `q` times per cycle. The
  * pushers stand in a row with redstone of the segment between them, so one block serves two.
