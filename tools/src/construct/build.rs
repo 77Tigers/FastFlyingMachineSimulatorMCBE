@@ -147,7 +147,7 @@ struct Tables {
     /// Atoms that do the same to others, whatever the number of their segments: the kind of each atom, its two segments, and
     /// the column of a piston. The offsets only have to be found once per two kinds and the segments that they share.
     kinds: Vec<(usize, [usize; 2], usize)>,
-    found: Mutex<HashMap<(usize, usize, [bool; 5]), [Offsets; 2]>>,
+    found: Mutex<HashMap<(usize, usize, [bool; 7]), [Offsets; 2]>>,
     /// The ticks at which glue takes a piston along: per spot and role, see `ride`.
     rides: Vec<Vec<Arc<Vec<u64>>>>,
     /// What a segment of this weight costs.
@@ -323,13 +323,8 @@ impl Tables {
             *names.entry(text).or_insert(next)
         };
         let mut kinds: Vec<_> = (0..5 * n).map(|i| (name(format!("{} {}", i / n, words[i % n])), [i % n; 2], usize::MAX)).collect();
-        kinds.extend(plan.world.pistons.iter().zip(&plan.spots).map(|(q, spot)| {
-            let ends = [spot.source, q.victim];
-            let roles: Vec<_> = q.roles.iter().map(|r| {
-                (r.fire, r.x, r.track.moves, r.wait, r.carry.iter().map(|c| ends.map(|s| c >> s & 1)).collect::<Vec<_>>())
-            }).collect();
-            (name(format!("{} {} {:?} {roles:?}", q.sticky, q.face, ends.map(|s| words[s]))), ends, q.column)
-        }));
+        let blocks = names.len();
+        kinds.extend(plan.world.pistons.iter().zip(&plan.spots).map(|(q, spot)| (blocks + spot.kind, [spot.source, q.victim], q.column)));
         Tables { clash: (0..all).map(|_| OnceLock::new()).collect(), kinds, found: Mutex::default(), rides, price }
     }
 }
@@ -371,7 +366,9 @@ impl<'a> Builder<'a> {
         let mut sets = [place[0].load(Relaxed), place[1].load(Relaxed)];
         if sets[0] & sets[1] & KNOWN == 0 {
             let [(one, s, p), (two, f, q)] = [a, b].map(|atom| self.tables.kinds[code(self.n, atom)]);
-            let key = (one, two, [s[0] == f[0], s[0] == f[1], s[1] == f[0], s[1] == f[1], p == q]);
+            // Two pistons of one kind may be carried by others, besides their source and victim.
+            let carried = |piston: Atom, by: usize| matches!(piston, Atom::Piston(i) if self.plan.world.pistons[i].roles.iter().any(|r| r.carry.iter().any(|c| c >> by & 1 == 1)));
+            let key = (one, two, [s[0] == f[0], s[0] == f[1], s[1] == f[0], s[1] == f[1], p == q, carried(a, f[0]), carried(b, s[0])]);
             let found = self.tables.found.lock().unwrap().get(&key).copied();
             sets = found.unwrap_or_else(|| {
                 let sets = [false, true].map(|side| self.plan.world.clash(a, b, side) | KNOWN);

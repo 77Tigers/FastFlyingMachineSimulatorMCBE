@@ -12,7 +12,7 @@ pub const REACH: i32 = 31;
 pub type Offsets = u64;
 
 /// When something moves: one step at each tick of `moves`, repeated every `c` ticks.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Track {
     pub c: i32,
     pub moves: u64,
