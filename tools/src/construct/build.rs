@@ -428,11 +428,16 @@ impl<'a> Builder<'a> {
 
     /// Joins all pieces of segment s, its power blocks included, each time by the shortest path.
     fn connect(&mut self, state: &mut State, s: usize) -> bool {
+        if state.glue[s].is_empty() {
+            // So far it is only a power block: start with glue beside that.
+            let Some(source) = state.sources.iter().flatten().find(|o| o.segment == s) else { return true };
+            let (atoms, mut beside) = (self.atoms(state), around(source.at));
+            self.mixer.shuffle(&mut beside);
+            let Some(&first) = beside.iter().find(|&&at| self.allowed(state, &atoms, Atom::Glue(s), at)) else { return false };
+            state.glue[s].push(first);
+        }
         loop {
             let glue = &state.glue[s];
-            if glue.is_empty() {
-                return false;
-            }
             let mut piece = vec![false; glue.len()];
             let mut todo = vec![0];
             piece[0] = true;
@@ -808,14 +813,40 @@ impl<'a> Builder<'a> {
     }
 
     fn start(&mut self, tries: usize) -> Option<State> {
-        let groups = self.plan.groups.len();
+        let plan = self.plan;
+        let groups = plan.groups.len();
         let choice: Vec<usize> = (0..groups).map(|g| self.mixer.below(self.plan.groups[g].options.len())).collect();
         let slime = self.materials();
         let mut state = State { choice, slime, glue: vec![vec![]; self.n], sources: vec![], pistons: vec![] };
-        let mut order: Vec<_> = (0..groups).flat_map(|g| self.jobs(&state.choice, g)).collect();
-        self.mixer.shuffle(&mut order);
-        for job in order {
-            state = self.insert(&state, job, tries)?;
+        let mut todo: Vec<_> = (0..groups).flat_map(|g| self.jobs(&state.choice, g)).collect();
+        self.mixer.shuffle(&mut todo);
+        let mut failed = 0;
+        while !todo.is_empty() {
+            // First what hangs on segments that are there.
+            let there = |s: usize| !state.glue[s].is_empty() as usize;
+            let near = |job: &Job| there(plan.groups[job.0].source) + there(plan.groups[job.0].victim);
+            let i = (0..todo.len()).max_by_key(|&i| near(&todo[i]))?;
+            let job = todo.swap_remove(i);
+            self.centre(&mut state);
+            if let Some(next) = self.insert(&state, job, tries) {
+                state = next;
+                continue;
+            }
+            // No room: take out some pistons that are in the way, and do those later.
+            failed += 1;
+            if failed > 20 + 4 * state.pistons.len() || state.pistons.is_empty() {
+                return None;
+            }
+            let group = &plan.groups[job.0];
+            let mut close: Vec<Job> = state.pistons.iter().map(|p| p.job).filter(|j| {
+                let other = &plan.groups[j.0];
+                [other.source, other.victim].iter().any(|s| [group.source, group.victim].contains(s))
+            }).collect();
+            self.mixer.shuffle(&mut close);
+            close.truncate(1 + self.mixer.below(3));
+            self.remove(&mut state, |p| close.contains(&p.job));
+            todo.push(job);
+            todo.append(&mut close);
         }
         Some(state)
     }
