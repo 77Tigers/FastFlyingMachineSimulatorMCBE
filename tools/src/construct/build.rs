@@ -15,9 +15,11 @@ mod known;
 mod symmetry;
 use symmetry::Symmetry;
 
-/// Lanes per side of the board, and positions along x (the bits of a u128). Nothing stands on the outer lanes.
+/// Lanes per side of the board. Nothing stands on the outer lanes.
 const SIZE: usize = 26;
 const LANES: usize = SIZE * SIZE;
+/// Positions along x: the bits of a u64.
+const LONG: usize = 64;
 const FAR: u8 = 255;
 /// Free room around the flyer where new blocks may go.
 const ROOM: usize = 2;
@@ -33,7 +35,7 @@ const NEAR: usize = 41;
 /// Offsets never use this bit.
 const KNOWN: Offsets = 1 << 63;
 
-type Board = Vec<u128>;
+type Board = Vec<u64>;
 /// Lane number and x.
 type At = (usize, i32);
 /// A piston to place: its group, the moves that it makes with the others of its column, and its number there.
@@ -41,7 +43,7 @@ type Job = (usize, Share, usize);
 
 const SIDE: [usize; 4] = [SIZE, SIZE.wrapping_neg(), 1, 1usize.wrapping_neg()];
 
-fn bit(x: i32) -> u128 {
+fn bit(x: i32) -> u64 {
     1 << x
 }
 fn around(at: At) -> [At; 6] {
@@ -182,16 +184,17 @@ fn code(n: usize, atom: Atom) -> usize {
 }
 
 /// The box in which blocks are placed.
+#[derive(Clone)]
 struct Area {
     y: (usize, usize),
     z: (usize, usize),
-    x: u128,
+    x: u64,
 }
 
 impl Area {
     fn new(atoms: &[(Atom, At)]) -> Self {
-        let middle = [(Atom::Glue(0), (SIZE / 2 * SIZE + SIZE / 2, 64))];
-        let (mut y, mut z, mut x) = ((SIZE, 0), (SIZE, 0), (127, 0));
+        let middle = [(Atom::Glue(0), (SIZE / 2 * SIZE + SIZE / 2, LONG as i32 / 2))];
+        let (mut y, mut z, mut x) = ((SIZE, 0), (SIZE, 0), (LONG as i32, 0));
         for &(_, at) in if atoms.is_empty() { &middle } else { atoms } {
             let (a, b) = (at.0 / SIZE, at.0 % SIZE);
             y = (y.0.min(a), y.1.max(a));
@@ -199,22 +202,24 @@ impl Area {
             x = (x.0.min(at.1), x.1.max(at.1));
         }
         let wide = |r: (usize, usize)| (r.0.saturating_sub(ROOM).max(1), (r.1 + ROOM).min(SIZE - 2));
-        let (from, to) = ((x.0 - ROOM as i32).max(REACH + 1), (x.1 + ROOM as i32).min(126 - REACH));
+        let (from, to) = ((x.0 - ROOM as i32).max(1), (x.1 + ROOM as i32).min(LONG as i32 - 2));
         Area { y: wide(y), z: wide(z), x: (bit(to + 1) - 1) & !(bit(from) - 1) }
     }
-    /// Leaves out what is further than `by` from all of this glue, if there is any.
-    fn close(&mut self, glue: &[At], by: usize) {
+    /// Leaves out what is more than so many lanes, or this far along x, from all of this glue, if there is any.
+    /// Is anything left?
+    fn close(&mut self, glue: &[At], lanes: usize, along: usize) -> bool {
         if glue.is_empty() {
-            return;
+            return true;
         }
-        let side = |of: &dyn Fn(At) -> usize| {
+        let side = |by: usize, of: &dyn Fn(At) -> usize| {
             let (low, high) = glue.iter().fold((usize::MAX, 0), |r, &at| (r.0.min(of(at)), r.1.max(of(at))));
             (low.saturating_sub(by), high + by)
         };
-        let (y, z, x) = (side(&|a| a.0 / SIZE), side(&|a| a.0 % SIZE), side(&|a| a.1 as usize));
+        let (y, z, x) = (side(lanes, &|a| a.0 / SIZE), side(lanes, &|a| a.0 % SIZE), side(along, &|a| a.1 as usize));
         self.y = (self.y.0.max(y.0), self.y.1.min(y.1));
         self.z = (self.z.0.max(z.0), self.z.1.min(z.1));
-        self.x &= (bit(x.1.min(126) as i32 + 1) - 1) & !(bit(x.0 as i32) - 1);
+        self.x &= (bit(x.1.min(LONG - 2) as i32 + 1) - 1) & !(bit(x.0 as i32) - 1);
+        self.y.0 <= self.y.1 && self.z.0 <= self.z.1 && self.x != 0
     }
     fn lanes(&self, mut each: impl FnMut(usize)) {
         for a in self.y.0..=self.y.1 {
@@ -229,11 +234,11 @@ impl Area {
 struct Reach(Vec<u8>);
 impl Reach {
     fn at(&self, at: At) -> u8 {
-        self.0[at.0 * 128 + at.1 as usize]
+        self.0[at.0 * LONG + at.1 as usize]
     }
-    fn set(&mut self, i: usize, mut cells: u128, value: u8) {
+    fn set(&mut self, i: usize, mut cells: u64, value: u8) {
         while cells != 0 {
-            self.0[i * 128 + cells.trailing_zeros() as usize] = value;
+            self.0[i * LONG + cells.trailing_zeros() as usize] = value;
             cells &= cells - 1;
         }
     }
@@ -255,21 +260,30 @@ const KINDS: usize = 5;
 /// For one segment: the reach of each of these.
 struct Costs {
     reach: [Reach; KINDS],
+    want: [bool; KINDS],
+    /// Where its glue can be.
+    glue: Board,
     /// Lanes that are not all FAR.
     used: Vec<usize>,
 }
 
 impl Costs {
     fn new() -> Self {
-        Costs { reach: [(); KINDS].map(|_| Reach(vec![FAR; LANES * 128])), used: vec![] }
+        Costs { reach: [(); KINDS].map(|_| Reach(vec![FAR; LANES * LONG])), want: [false; KINDS], glue: vec![0; LANES], used: vec![] }
     }
     fn at(&self, what: usize, at: At) -> u8 {
         self.reach[what].at(at)
     }
+    fn clear(&mut self) {
+        for i in self.used.drain(..) {
+            self.reach.iter_mut().zip(self.want).filter(|r| r.1).for_each(|r| r.0.0[i * LONG..(i + 1) * LONG].fill(FAR));
+            self.glue[i] = 0;
+        }
+    }
 }
 
 /// All places next to `from`.
-fn spread(from: &Board, area: &Area, mut each: impl FnMut(usize, u128)) {
+fn spread(from: &Board, area: &Area, mut each: impl FnMut(usize, u64)) {
     area.lanes(|i| {
         let f = from[i];
         each(i, f << 1 | f >> 1 | SIDE.iter().fold(0, |s, &d| s | from[i.wrapping_add(d)]));
@@ -283,8 +297,8 @@ fn neighbours(glue: &[At]) -> Vec<u128> {
         for j in 0..i {
             let (lanes, x) = (glue[i].0.abs_diff(glue[j].0), glue[i].1.abs_diff(glue[j].1));
             if (lanes == 0 && x == 1) || (x == 0 && (lanes == 1 || lanes == SIZE)) {
-                out[i] |= bit(j as i32);
-                out[j] |= bit(i as i32);
+                out[i] |= 1 << j;
+                out[j] |= 1 << i;
             }
         }
     }
@@ -327,9 +341,18 @@ impl Tables {
         kinds.extend(plan.world.pistons.iter().zip(&plan.spots).map(|(q, spot)| (blocks + spot.kind, [spot.source, q.victim], q.column)));
         Tables { clash: (0..all).map(|_| OnceLock::new()).collect(), kinds, found: Mutex::default(), rides, price }
     }
+    /// What `c` more blocks on segment s cost.
+    fn extra(&self, loads: &[usize], s: usize, c: u8) -> f64 {
+        if c == FAR { f64::INFINITY } else { self.price[loads[s] + c as usize] - self.price[loads[s]] }
+    }
 }
 
 impl Spot {
+    /// How far along x the blocks that it needs can be.
+    fn far(&self) -> usize {
+        let blocks = self.covers.iter().flatten().chain(self.feeds.iter().map(|f| &f.near));
+        blocks.map(|n| n.dx).chain([self.contact, self.contact + self.plate]).map(|dx| dx.unsigned_abs() as usize).max().unwrap_or(0) + 1
+    }
     /// Does this block fire the piston if that is at `at`?
     fn fed(&self, at: At, (atom, (i, x)): (Atom, At)) -> bool {
         self.feeds.iter().any(|f| atom == f.atom() && x == at.1 + f.near.dx
@@ -411,24 +434,36 @@ impl<'a> Builder<'a> {
 
     /// Where each of `news` may go within the area.
     fn free(&self, state: &State, atoms: &[(Atom, At)], news: &[Atom], area: &Area) -> Vec<Board> {
-        let (y, z) = (area.y.0 - 1..=area.y.1 + 1, area.z.0 - 1..=area.z.1 + 1);
-        let mut near: Vec<(usize, Atom, At)> = atoms.iter().filter(|(_, (i, _))| y.contains(&(i / SIZE)) && z.contains(&(i % SIZE)))
-            .map(|&(atom, at)| (code(self.n, atom), atom, at)).collect();
-        near.sort_unstable_by_key(|a| a.0);
-        let kinds: Vec<_> = near.chunk_by(|a, b| a.0 == b.0).collect();
-        let sets: Vec<[Offsets; 2]> = kinds.iter().flat_map(|k| news.iter().map(|&new| self.table(k[0].1, new, Self::sticks(state, k[0].1, new)))).collect();
-        (0..news.len()).map(|n| {
-            // What is wrong in the lane itself, and in those beside it.
-            let (mut line, mut side) = (vec![0u128; LANES], vec![0u128; LANES]);
-            for (k, kind) in kinds.iter().enumerate() {
-                let [a, b] = sets[k * news.len() + n];
-                for &(_, _, (i, x)) in *kind {
-                    line[i] |= (a as u128) << (x - REACH);
-                    side[i] |= (b as u128) << (x - REACH);
-                }
+        // Per lane one number for each of `news`: what is wrong in the lane itself, and in those beside it.
+        let count = news.len();
+        let (high, wide) = (area.y.1 - area.y.0 + 3, area.z.1 - area.z.0 + 3);
+        let spot = |i: usize| ((i / SIZE + 1 - area.y.0) * wide + i % SIZE + 1 - area.z.0) * count;
+        let (mut line, mut side) = (vec![0u64; high * wide * count], vec![0u64; high * wide * count]);
+        // The offsets that clash, per kind of atom, when first needed.
+        let mut sets: Vec<[Offsets; 2]> = Vec::with_capacity(1024);
+        let mut rows = vec![0u16; 5 * self.n + self.plan.spots.len()];
+        for &(atom, (i, x)) in atoms {
+            if (i / SIZE + 1).wrapping_sub(area.y.0) >= high || (i % SIZE + 1).wrapping_sub(area.z.0) >= wide {
+                continue;
             }
+            let row = &mut rows[code(self.n, atom)];
+            if *row == 0 {
+                sets.extend(news.iter().map(|&new| self.table(atom, new, Self::sticks(state, atom, new))));
+                *row = (sets.len() / count) as u16;
+            }
+            let sets = &sets[(*row as usize - 1) * count..*row as usize * count];
+            let (i, up, down) = (spot(i), (x - REACH).max(0), (REACH - x).max(0));
+            for ((line, side), set) in line[i..i + count].iter_mut().zip(&mut side[i..i + count]).zip(sets) {
+                *line |= set[0] << up >> down;
+                *side |= set[1] << up >> down;
+            }
+        }
+        (0..count).map(|n| {
             let mut free = vec![0; LANES];
-            area.lanes(|i| free[i] = !(line[i] | side[i - 1] | side[i + 1] | side[i - SIZE] | side[i + SIZE]) & area.x);
+            area.lanes(|i| {
+                let at = spot(i) + n;
+                free[i] = !(line[at] | side[at - count] | side[at + count] | side[at - wide * count] | side[at + wide * count]) & area.x;
+            });
             free
         }).collect()
     }
@@ -456,29 +491,47 @@ impl<'a> Builder<'a> {
     fn weights(&self, state: &State) -> (Vec<usize>, Vec<u8>) {
         let c = self.plan.world.c as usize;
         let mut ride = vec![0u8; self.n * c];
-        let mut lanes: Vec<(usize, usize, i32)> = state.glue.iter().enumerate()
-            .flat_map(|(s, glue)| glue.iter().map(move |&(i, x)| (i, s, x))).collect();
-        lanes.sort_unstable();
+        // The glue, lane by lane: that of lane i is from `starts[i]` up to the next one.
+        let mut starts = vec![0u16; LANES + 1];
+        state.glue.iter().flatten().for_each(|at| starts[at.0] += 1);
+        let mut sum = 0;
+        for start in &mut starts {
+            sum += *start;
+            *start = sum;
+        }
+        let mut glue = vec![(0u8, 0i32); sum as usize];
+        for (s, list) in state.glue.iter().enumerate() {
+            for &(i, x) in list {
+                starts[i] -= 1;
+                glue[starts[i] as usize] = (s as u8, x);
+            }
+        }
         // Every role of a column is taken once, so a role counts once, with the glue of all pistons of the column.
-        let mut taken: Vec<(usize, usize, u64)> = vec![];
-        for p in &state.pistons {
-            let q = &self.plan.world.pistons[p.spot];
-            let rides = &self.tables.rides[p.spot];
-            for i in SIDE.iter().map(|&d| p.at.0.wrapping_add(d)).chain([p.at.0]) {
-                let from = lanes.partition_point(|l| l.0 < i);
-                for &(_, s, x) in lanes[from..].iter().take_while(|l| l.0 == i) {
-                    let dx = x - p.at.1 + NEAR as i32 / 2;
-                    if dx >= 0 && dx < NEAR as i32 {
-                        let k = (s * 2 + usize::from(i != p.at.0)) * NEAR + dx as usize;
-                        taken.extend(rides.iter().enumerate().filter(|r| r.1[k] != 0).map(|(j, r)| (q.column * 64 + j, s, r[k])));
+        let mut pistons: Vec<(usize, &Placed)> = state.pistons.iter().map(|p| (self.plan.world.pistons[p.spot].column, p)).collect();
+        pistons.sort_unstable_by_key(|p| p.0);
+        let mut taken = vec![];
+        for column in pistons.chunk_by(|a, b| a.0 == b.0) {
+            let roles = self.tables.rides[column[0].1.spot].len();
+            taken.clear();
+            taken.resize(roles * self.n, 0u64);
+            for &(_, p) in column {
+                for i in SIDE.iter().map(|&d| p.at.0.wrapping_add(d)).chain([p.at.0]) {
+                    for &(s, x) in &glue[starts[i] as usize..starts[i + 1] as usize] {
+                        let dx = x - p.at.1 + NEAR as i32 / 2;
+                        if dx >= 0 && dx < NEAR as i32 {
+                            let k = (s as usize * 2 + usize::from(i != p.at.0)) * NEAR + dx as usize;
+                            self.tables.rides[p.spot].iter().enumerate().for_each(|(j, r)| taken[j * self.n + s as usize] |= r[k]);
+                        }
                     }
                 }
             }
-        }
-        taken.sort_unstable();
-        for (k, &(role, s, ticks)) in taken.iter().enumerate() {
-            let before = taken[..k].iter().rev().take_while(|t| (t.0, t.1) == (role, s)).fold(0, |set, t| set | t.2);
-            (0..c).for_each(|t| ride[s * c + t] += ((ticks & !before) >> t & 1) as u8);
+            for (k, &ticks) in taken.iter().enumerate() {
+                let mut ticks = ticks;
+                while ticks != 0 {
+                    ride[k % self.n * c + ticks.trailing_zeros() as usize] += 1;
+                    ticks &= ticks - 1;
+                }
+            }
         }
         let mut own: Vec<usize> = state.glue.iter().map(Vec::len).collect();
         state.sources.iter().flatten().for_each(|s| own[s.segment] += 1);
@@ -515,27 +568,41 @@ impl<'a> Builder<'a> {
         loads.iter().map(|&l| self.tables.price[l]).sum()
     }
 
-    /// Fills `out` for segment s. `free`: where its glue, any block, still and pulsing power may be; `want`: which kinds matter.
-    fn costs(&self, state: &State, s: usize, area: &Area, free: &[Board], want: [bool; KINDS], deep: u8, out: &mut Costs) {
-        for i in out.used.drain(..) {
-            out.reach.iter_mut().for_each(|r| r.0[i * 128..(i + 1) * 128].fill(FAR));
-        }
+    /// Fills `out` for segment s, for the kinds that it wants. `free`: where its glue, any block, still and pulsing power may be.
+    fn costs(&self, state: &State, s: usize, area: &Area, free: [&Board; 4], want: [bool; KINDS], deep: u8, out: &mut Costs) {
+        out.want = want;
+        out.want[GLUE] = true;
         area.lanes(|i| out.used.push(i));
-        let [free, solid, still, pulse] = free else { unreachable!() };
-        let mut front = vec![0u128; LANES];
+        let [free, solid, still, pulse] = free;
+        let mut front = vec![0; LANES];
         state.glue[s].iter().for_each(|&(i, x)| front[i] |= bit(x));
         let mut cost = 0;
         if state.glue[s].is_empty() {
             (front, cost) = (free.clone(), 1);
         }
+        for &(i, x) in &state.glue[s] {
+            out.reach[GLUE].set(i, bit(x), 0);
+            out.glue[i] |= bit(x);
+            out.used.push(i);
+        }
         let mut seen = front.clone();
-        let mut hung = vec![0u128; LANES];
-        let mut next = vec![0u128; LANES];
-        while cost < deep && front.iter().any(|&f| f != 0) {
+        let mut hung = vec![0; LANES];
+        let mut next = vec![0; LANES];
+        while cost <= deep && front.iter().any(|&f| f != 0) {
             area.lanes(|i| {
                 out.reach[GLUE].set(i, front[i], cost);
-                out.reach[PULSE].set(i, front[i] & pulse[i], cost + 1);
-                out.reach[ROD].set(i, front[i] & still[i], cost + 1);
+                out.glue[i] |= front[i];
+            });
+            if cost == deep {
+                break;
+            }
+            area.lanes(|i| {
+                if want[PULSE] {
+                    out.reach[PULSE].set(i, front[i] & pulse[i], cost + 1);
+                }
+                if want[ROD] {
+                    out.reach[ROD].set(i, front[i] & still[i], cost + 1);
+                }
             });
             spread(&front, area, |i, cells| {
                 next[i] = cells & free[i] & !seen[i];
@@ -543,15 +610,18 @@ impl<'a> Builder<'a> {
                 if want[OBSERVER] {
                     out.reach[OBSERVER].set(i, solid, cost + 1);
                 }
-                out.reach[BLOCK].set(i, solid & still[i], cost + 1);
+                if want[BLOCK] {
+                    out.reach[BLOCK].set(i, solid & still[i], cost + 1);
+                }
                 hung[i] |= solid;
             });
             area.lanes(|i| seen[i] |= next[i]);
             std::mem::swap(&mut front, &mut next);
             cost += 1;
         }
-        for o in state.sources.iter().flatten().filter(|o| o.segment == s && o.kind == Kind::Redstone) {
+        for o in state.sources.iter().flatten().filter(|o| want[BLOCK] && o.segment == s && o.kind == Kind::Redstone) {
             out.reach[BLOCK].set(o.at.0, bit(o.at.1), 0);
+            out.used.push(o.at.0);
         }
     }
 
@@ -571,7 +641,7 @@ impl<'a> Builder<'a> {
                 return false;
             }
             let piece = piece(&neighbours(glue), u128::MAX >> (128 - glue.len()));
-            let (mut goal, mut missing) = (vec![0u128; LANES], false);
+            let (mut goal, mut missing) = (vec![0; LANES], false);
             for &(i, x) in glue.iter().enumerate().filter(|g| piece >> g.0 & 1 == 0).map(|g| g.1) {
                 goal[i] |= bit(x);
                 missing = true;
@@ -588,10 +658,10 @@ impl<'a> Builder<'a> {
             let atoms = self.atoms(state);
             let area = Area::new(&atoms);
             let mut free = self.free(state, &atoms, &[Atom::Glue(s)], &area).swap_remove(0);
-            let mut front = vec![0u128; LANES];
+            let mut front = vec![0; LANES];
             for (k, &(i, x)) in state.glue[s].iter().enumerate() {
                 free[i] |= bit(x);
-                front[i] |= (piece >> k & 1) << x;
+                front[i] |= ((piece >> k & 1) as u64) << x;
             }
             let mut seen = front.clone();
             let mut layers = vec![front];
@@ -599,7 +669,7 @@ impl<'a> Builder<'a> {
                 if layers.len() > DEEP as usize {
                     return false;
                 }
-                let mut next = vec![0u128; LANES];
+                let mut next = vec![0; LANES];
                 let (mut any, mut hits) = (false, vec![]);
                 spread(layers.last().unwrap(), &area, |i, cells| {
                     next[i] = cells & free[i] & !seen[i];
@@ -651,14 +721,14 @@ impl<'a> Builder<'a> {
         let together: Vec<u128> = glue.iter().map(|&at| {
             let images = state.blocks(s, at);
             if images.len() == 1 { 0 } else { which(&|&at| images.contains(&(s, at))) }
-        }).enumerate().map(|(i, set)| set | bit(i as i32)).collect();
+        }).enumerate().map(|(i, set)| set | 1 << i).collect();
         let mut there = which(&|_| true);
         loop {
             let before = there;
             for i in (0..glue.len()).filter(|&i| together[i] & fixed == 0) {
                 let rest = there & !together[i];
                 if rest != there && holds.iter().all(|h| h & there == 0 || h & rest != 0)
-                    && ((next_to[i] & rest).count_ones() < 2 && together[i] == bit(i as i32) || piece(&next_to, rest) == rest) {
+                    && ((next_to[i] & rest).count_ones() < 2 && together[i] == 1 << i || piece(&next_to, rest) == rest) {
                     there = rest;
                 }
             }
@@ -704,7 +774,7 @@ impl<'a> Builder<'a> {
 
     /// The same, with no new glue further than `deep` from what is there.
     fn insert_near(&mut self, state: &State, job: Job, tries: usize, deep: u8, most: f64) -> Option<State> {
-        let plan = self.plan;
+        let (plan, tables) = (self.plan, self.tables);
         let atoms = self.atoms(state);
         let mut area = Area::new(&atoms);
         let group = &plan.groups[job.0];
@@ -712,11 +782,25 @@ impl<'a> Builder<'a> {
         let column = state.pistons.iter().find(|p| (p.job.0, p.job.1) == (job.0, job.1)).map(|p| plan.world.pistons[p.spot].column);
         let options: Vec<usize> = group.sets[&job.1].iter().copied()
             .filter(|&s| plan.suits(s, state.slime) && state.symmetry.as_ref().is_none_or(|y| y.has(s)) && column.is_none_or(|c| plan.world.pistons[s].column == c)).collect();
+        let weights = self.weights(state);
+        let loads = self.heavy(&weights);
+        let before = self.energy(&loads);
+        let room = (most - before) / state.order() as f64;
+        // So many blocks of a segment still fit in the energy that is left.
+        let limit = deep;
+        let deep: Vec<u8> = (0..self.n).map(|s| (1..=limit).take_while(|&c| tables.extra(&loads, s, c) <= room).count() as u8).collect();
+        self.full |= deep.iter().any(|&d| d < limit);
         // It touches both segments, so it is close to the glue that they have.
-        area.close(&state.glue[group.victim], deep as usize);
+        let far = options.iter().map(|&s| plan.spots[s].far()).max()?;
+        let close = |area: &mut Area, s: usize| area.close(&state.glue[s], deep[s] as usize + 2, deep[s] as usize + far);
+        if !close(&mut area, group.victim) {
+            return None;
+        }
         let source = plan.spots[*options.first()?].source;
         if options.iter().all(|&s| plan.spots[s].source == source) {
-            area.close(&state.glue[source], deep as usize);
+            if !close(&mut area, source) {
+                return None;
+            }
         }
         // What the spots ask of every segment.
         let mut wants = vec![[false; KINDS]; self.n];
@@ -730,20 +814,23 @@ impl<'a> Builder<'a> {
         }
         // All places where its pistons and the blocks around them may be.
         let mut news: Vec<Atom> = options.iter().map(|&s| Atom::Piston(s)).collect();
-        let wanted: Vec<usize> = (0..self.n).filter(|&s| wants[s].contains(&true)).collect();
+        let wanted: Vec<usize> = (0..self.n).filter(|&s| wants[s].contains(&true) && close(&mut area.clone(), s)).collect();
         for &s in &wanted {
-            news.extend([Atom::Glue(s), Atom::Solid(s), Atom::Power(s, On::Still), Atom::Power(s, On::Pulse)]);
+            let want = |of: &[usize]| of.iter().any(|&k| wants[s][k]);
+            news.push(Atom::Glue(s));
+            news.extend(want(&[BLOCK, OBSERVER]).then_some(Atom::Solid(s)));
+            news.extend(want(&[BLOCK, ROD]).then_some(Atom::Power(s, On::Still)));
+            news.extend(want(&[PULSE]).then_some(Atom::Power(s, On::Pulse)));
         }
         let free = self.free(state, &atoms, &news, &area);
         let mut costs = std::mem::take(&mut self.costs);
-        for (&s, free) in wanted.iter().zip(free[options.len()..].chunks(4)) {
-            self.costs(state, s, &area, free, wants[s], deep, &mut costs[s]);
+        let none = vec![0; LANES];
+        costs.iter_mut().for_each(Costs::clear);
+        for &s in &wanted {
+            let free = [Atom::Glue(s), Atom::Solid(s), Atom::Power(s, On::Still), Atom::Power(s, On::Pulse)]
+                .map(|atom| news.iter().position(|&new| new == atom).map_or(&none, |i| &free[i]));
+            self.costs(state, s, &area, free, wants[s], deep[s], &mut costs[s]);
         }
-        let weights = self.weights(state);
-        let loads = self.heavy(&weights);
-        let before = self.energy(&loads);
-        let room = (most - before) / state.order() as f64;
-        let price: Vec<f64> = loads.iter().map(|&l| self.tables.price[l + 1] - self.tables.price[l]).collect();
         // Of a column the first piston pays for all.
         let riding: Vec<Vec<f64>> = options.iter().map(|&s| if column.is_some() { vec![0.0; plan.spots[s].covers.len()] } else { self.riding(s, &weights) }).collect();
         let near = |at: At, n: Near, what: usize| -> f64 {
@@ -753,7 +840,7 @@ impl<'a> Builder<'a> {
             } else {
                 reach.at((at.0, at.1 + n.dx))
             };
-            if c == FAR { f64::INFINITY } else { c as f64 * price[n.segment] }
+            tables.extra(&loads, n.segment, c)
         };
         let mut best: Vec<(f64, usize, At)> = vec![];
         for (o, &spot) in options.iter().enumerate() {
@@ -763,10 +850,19 @@ impl<'a> Builder<'a> {
             let free = &free[o];
             let powered = self.powered(&atoms, spot);
             let mut noise = Mixer(self.mixer.below(1 << 30) as u64);
+            // Where the glue that a piston at any x of lane i needs can be.
+            let there = |i: usize, n: &Near| {
+                let glue = &costs[n.segment].glue;
+                let cells = if n.side { SIDE.iter().fold(0, |set, &d| set | glue[i.wrapping_add(d)]) } else { glue[i] };
+                if n.dx < 0 { cells << -n.dx } else { cells >> n.dx }
+            };
             area.lanes(|i| {
-                let mut places = free[i];
+                let mut places = free[i] & there(i, &contact);
+                if places != 0 {
+                    places &= want.covers.iter().fold(0, |any, set| any | set.iter().fold(u64::MAX, |all, n| all & there(i, n)));
+                }
                 if atoms.is_empty() {
-                    places &= if i == SIZE / 2 * SIZE + SIZE / 2 { bit(64) } else { 0 };
+                    places &= if i == SIZE / 2 * SIZE + SIZE / 2 { bit(LONG as i32 / 2) } else { 0 };
                 }
                 while places != 0 {
                     let at = (i, places.trailing_zeros() as i32);
@@ -776,7 +872,7 @@ impl<'a> Builder<'a> {
                     for k in 0..want.plate {
                         let block = costs[victim].at(BLOCK, (i, at.1 + want.contact + k));
                         // In a longer row the first ones hang on the last.
-                        cost += if block == 0 { 0.0 } else if block == FAR && want.plate == 1 { f64::INFINITY } else { price[victim] };
+                        cost += if block == 0 { 0.0 } else if block == FAR && want.plate == 1 { f64::INFINITY } else { tables.extra(&loads, victim, 1) };
                     }
                     if cost >= limit {
                         continue;
@@ -793,7 +889,7 @@ impl<'a> Builder<'a> {
                                 return near(at, f.near, f.kind());
                             }
                             let c = behind(at, f.near.dx, face).map(|(_, p)| c.at(OBSERVER, p)).min().unwrap();
-                            if c == FAR { f64::INFINITY } else { c as f64 * price[f.near.segment] }
+                            tables.extra(&loads, f.near.segment, c)
                         }).fold(f64::INFINITY, f64::min);
                     }
                     if cost > room {
@@ -815,7 +911,7 @@ impl<'a> Builder<'a> {
             if found.as_ref().is_some_and(|f| f.0 - before <= cost * state.order() as f64) {
                 break; // it cannot get better
             }
-            if let Some(next) = self.place(state, job, options[o], at, &costs, &price, &riding[o]) {
+            if let Some(next) = self.place(state, job, options[o], at, &costs, &loads, &riding[o]) {
                 let energy = self.energy(&self.loads(&next));
                 self.full |= energy > most;
                 if energy <= most && found.as_ref().is_none_or(|f| energy < f.0) {
@@ -832,7 +928,7 @@ impl<'a> Builder<'a> {
 
     /// Where the sources that are there would fire a piston.
     fn powered(&self, atoms: &[(Atom, At)], spot: usize) -> Board {
-        let mut out = vec![0u128; LANES];
+        let mut out = vec![0; LANES];
         for feed in &self.plan.spots[spot].feeds {
             for &(_, (i, x)) in atoms.iter().filter(|a| a.0 == feed.atom()) {
                 let b = bit(x - feed.near.dx);
@@ -843,8 +939,8 @@ impl<'a> Builder<'a> {
     }
 
     /// Puts a piston in this very place, with the cheapest glue and power around it.
-    fn place(&mut self, state: &State, job: Job, spot: usize, at: At, costs: &[Costs], price: &[f64], riding: &[f64]) -> Option<State> {
-        let plan = self.plan;
+    fn place(&mut self, state: &State, job: Job, spot: usize, at: At, costs: &[Costs], loads: &[usize], riding: &[f64]) -> Option<State> {
+        let (plan, tables) = (self.plan, self.tables);
         let (want, victim) = (&plan.spots[spot], plan.world.pistons[spot].victim);
         let mut next = state.clone();
         let places = |n: &Near| places(at, n);
@@ -866,13 +962,13 @@ impl<'a> Builder<'a> {
         let mut covers: Vec<(f64, &Vec<Near>)> = want.covers.iter().zip(riding).map(|(set, ride)| {
             let cost: f64 = set.iter().map(|n| {
                 let c = places(n).into_iter().map(|p| costs[n.segment].at(GLUE, p)).min().unwrap();
-                if c == FAR { f64::INFINITY } else { c as f64 * price[n.segment] }
+                tables.extra(loads, n.segment, c)
             }).sum::<f64>() + ride;
             (cost * (1.0 + self.mixer.below(16) as f64 / 1024.0), set)
         }).filter(|c| c.0 < f64::INFINITY).collect();
         covers.sort_by(|a, b| a.0.total_cmp(&b.0));
         let front = Near { segment: victim, side: false, dx: want.contact + want.plate };
-        let power = self.options(spot, at, costs, price);
+        let power = self.options(spot, at, costs, loads);
         self.why = "glue";
         let (mut next, mut touched) = (0..ATTEMPTS).find_map(|k| {
             let (_, set) = covers.get(k / 2 % covers.len().max(1))?;
@@ -923,13 +1019,13 @@ impl<'a> Builder<'a> {
     }
 
     /// New sources that would fire a piston in this place, the cheapest first.
-    fn options(&mut self, spot: usize, at: At, costs: &[Costs], price: &[f64]) -> Vec<(f64, usize, Source)> {
-        let plan = self.plan;
+    fn options(&mut self, spot: usize, at: At, costs: &[Costs], loads: &[usize]) -> Vec<(f64, usize, Source)> {
+        let (plan, tables) = (self.plan, self.tables);
         let mut options: Vec<(f64, usize, Source)> = vec![];
         for f in &plan.spots[spot].feeds {
             let s = f.near.segment;
             let mut option = |c: u8, kind, at, through| if c != FAR {
-                options.push((c as f64 * price[s], self.mixer.below(1 << 20), Source { segment: s, kind, at, through }));
+                options.push((tables.extra(loads, s, c), self.mixer.below(1 << 20), Source { segment: s, kind, at, through }));
             };
             if f.direct {
                 behind(at, f.near.dx, plan.world.pistons[spot].face).for_each(|(d, p)| option(costs[s].at(OBSERVER, p), Kind::Observer(d), p, None));
@@ -1115,7 +1211,7 @@ impl<'a> Builder<'a> {
             (low + high + 1) / 2 // so that nothing gets to the outer lanes
         };
         let half = SIZE as i32 / 2;
-        let (y, z, x) = (half - middle(&|a| lane(a.0).0), half - middle(&|a| lane(a.0).1), 64 - middle(&|a| a.1));
+        let (y, z, x) = (half - middle(&|a| lane(a.0).0), half - middle(&|a| lane(a.0).1), LONG as i32 / 2 - middle(&|a| a.1));
         let by = (y * SIZE as i32 + z) as usize;
         state.slide((y, z));
         let shift = |at: &mut At| *at = (at.0.wrapping_add(by), at.1 + x);
@@ -1211,7 +1307,7 @@ fn ranked(loads: &[usize]) -> Vec<usize> {
 /// Steps that take a bit less than a second.
 pub fn usual_steps(plan: &Plan) -> usize {
     let pistons: usize = plan.groups.iter().map(|g| g.moves.count_ones() as usize).sum();
-    1_300_000 / (25 + pistons)
+    2_600_000 / (25 + pistons)
 }
 
 /// How many builders work side by side, each with its own random numbers and on its own thread.
