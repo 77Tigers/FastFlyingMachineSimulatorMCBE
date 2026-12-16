@@ -966,6 +966,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl7/diamond_2p5.flyer": {
+      "sha256": "aa775a45f19fd7c5d456f94840b1d1c507e19795da2d38a5100701106dd394ca",
+      "ticks": 10000,
+      "distance": 2500,
+      "speed_bps": 2.5,
+      "extensions": 12500,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl7/tm_7pl_2.5bps.flyer": {
       "sha256": "1db45c6a6174f626be4ffc04ede8fb8752260ed056f845696bcc6e90515b8963",
       "ticks": 10000,

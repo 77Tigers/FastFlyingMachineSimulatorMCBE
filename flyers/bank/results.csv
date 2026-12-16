@@ -128,3 +128,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 42,ring26_40_13_obs,14,3091,3077,858,80000
 39,ring26_40_13_obs39,14,3091,3077,844,80000
 33,two_body_3bps,12,3012,3000,60,6000
+7,diamond_2p5,14,2514,2500,30,12500

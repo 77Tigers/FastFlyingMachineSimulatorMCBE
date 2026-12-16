@@ -1,0 +1,14 @@
+[
+{"name":"p2_25_push_pull","arrows":["A>B 2","B<A 2"],"cycle":8},
+{"name":"diamond_25","arrows":["D<B 1","A>B 1","E<C 1","A>C 1","C>D 1","C>E 1","B>D 1","B>E 1","C<A 1","B<A 1"],"cycle":8,"known":9},
+{"name":"hexagon_25","arrows":["A>B 1","B<A 1","B>C 1","C<B 1","C>D 1","D<C 1","D>E 1","E<D 1","E>F 1","F<E 1","F>A 1","A<F 1"],"cycle":8},
+{"name":"two_3","arrows":["A>B 1","A<B 2","B>A 1","B<A 2"],"cycle":10},
+{"name":"square_3","arrows":["A>B 1","B<A 2","B>C 1","C<B 2","C>D 1","D<C 2","D>A 1","A<D 2"],"cycle":10},
+{"name":"square_cross_3","arrows":["A>B 1","C<A 2","B>C 1","D<B 2","C>D 1","A<C 2","D>A 1","B<D 2"],"cycle":10},
+{"name":"pentagon_3","arrows":["A>B 2","B<A 1","B>C 2","C<B 1","C>D 2","D<C 1","D>E 2","E<D 1","E>A 2","A<E 1"],"cycle":10},
+{"name":"triangle_333","arrows":["A>B 2","B<A 2","B>C 2","C<B 2","C>A 2","A<C 2"],"cycle":12},
+{"name":"hexagon_skip_333","arrows":["A>C 2","B<A 2","B>D 2","C<B 2","C>E 2","D<C 2","D>F 2","E<D 2","E>A 2","F<E 2","F>B 2","A<F 2"],"cycle":12},
+{"name":"records_helpers_333","arrows":["A<B 1","A<C 1","A>D 1","B<A 1","B<C 1","B<E 1","B>C 1","C<A 1","C<B 1","C<D 1","C>A 1","C>D 1","D<B 2","D<C 1","D<E 2","D>E 1","E<A 1","E<D 1"],"cycle":12},
+{"name":"zigzag_333","arrows":["A<C 1","A<D 1","A>B 1","B<A 1","B<C 1","B>C 2","B>D 1","C<A 1","C<B 1","C<D 1","C>D 1","D<A 1","D>A 1","D>B 2"],"cycle":12},
+{"name":"pull_triangle_333","arrows":["A<B 4","B<C 4","C<A 4"],"cycle":12}
+]
