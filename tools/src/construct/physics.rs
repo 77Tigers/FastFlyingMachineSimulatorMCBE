@@ -109,7 +109,9 @@ impl World {
 
     /// Offsets `x of b - x of a` (at tick 0) that go wrong at some tick, when b is in the lane of `a` or beside it.
     pub fn clash(&self, a: Atom, b: Atom, side: bool) -> Offsets {
-        (-REACH..=REACH).filter(|&d| self.bad(a, b, side, d)).fold(0, |set, d| set | 1 << (d + REACH))
+        // Beyond this they never meet.
+        let far = self.segments.first().map_or(0, |s| 2 * s.made(self.c)) + 5;
+        (-far.min(REACH)..=far.min(REACH)).filter(|&d| self.bad(a, b, side, d)).fold(0, |set, d| set | 1 << (d + REACH))
     }
 
     fn bad(&self, a: Atom, b: Atom, side: bool, d: i32) -> bool {
@@ -126,7 +128,7 @@ impl World {
             }
             (Glue(_), Point(..)) => self.bad(b, a, side, -d),
             (Piston(q), Piston(p)) => {
-                if side || q == p {
+                if side {
                     return false;
                 }
                 let (q, p) = (&self.pistons[q], &self.pistons[p]);

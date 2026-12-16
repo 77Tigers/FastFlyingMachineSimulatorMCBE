@@ -1,0 +1,269 @@
+//! The timing of a graph, and the kinds of pistons that can carry it out.
+//!
+//! A move of the timing (Y moves at tick t, by a piston that X brought) becomes one or more `Spot`s: a piston with
+//! exact blocks around it. `physics` decides which spots work, so a timing that cannot be built gives no spots.
+use super::physics::{Atom, On, Piston, Role, Track, World, REACH};
+use std::collections::BTreeMap;
+
+/// What `tools/graph_build.mjs` prints.
+pub struct Timing {
+    pub c: i32,
+    pub words: Vec<Track>,
+    pub moves: Vec<Move>,
+}
+
+pub struct Move {
+    pub victim: usize,
+    pub tick: i32,
+    pub pull: bool,
+    pub source: usize,
+    /// Per way, for each tick: the segment that carries the piston, if any.
+    pub ways: Vec<Vec<Option<usize>>>,
+}
+
+impl Timing {
+    pub fn read(text: &str) -> Result<Self, String> {
+        let (mut words, mut moves, mut c) = (vec![], Vec::<Move>::new(), 0);
+        for line in text.lines() {
+            let part: Vec<&str> = line.split_whitespace().collect();
+            let number = |i: usize| part.get(i).and_then(|p| p.parse::<usize>().ok()).ok_or(format!("bad line: {line}"));
+            match part.first() {
+                None => {}
+                Some(&"word") => {
+                    c = part[1].len() as i32;
+                    words.push(Track::new(c, part[1].bytes().enumerate().fold(0, |w, (t, b)| w | ((b == b'1') as u64) << t)));
+                }
+                Some(&"move") => moves.push(Move { victim: number(1)?, tick: number(2)? as i32, pull: part[3] == "pull", source: number(4)?, ways: vec![] }),
+                Some(&"way") => {
+                    let m = moves.last_mut().ok_or("way before move")?;
+                    let way = part[1].bytes().map(|b| match b { b'x' => Some(m.source), b'y' => Some(m.victim), _ => None }).collect();
+                    m.ways.push(way);
+                }
+                _ => return Err(format!("bad line: {line}")),
+            }
+        }
+        Ok(Timing { c, words, moves })
+    }
+}
+
+/// A block of a segment, seen from the piston: in a lane beside it or in its own, `dx` further (at tick 0).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Near {
+    pub segment: usize,
+    pub side: bool,
+    pub dx: i32,
+}
+
+/// Power for a piston from beside it: from a redstone block or through glue, or from an observer that faces it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Feed {
+    pub on: On,
+    pub direct: bool,
+    pub near: Near,
+}
+
+impl Feed {
+    pub fn atom(&self) -> Atom {
+        if self.direct { Atom::Point(self.near.segment, self.on) } else { Atom::Power(self.near.segment, self.on) }
+    }
+}
+
+/// A piston with everything it needs. `World::pistons` has the piston of every spot, with the same number.
+#[derive(Clone, Debug)]
+pub struct Spot {
+    /// Glue of the victim in the piston's lane.
+    pub contact: i32,
+    /// Sets of glue that carry it; one set is enough.
+    pub covers: Vec<Vec<Near>>,
+    pub feeds: Vec<Feed>,
+}
+
+/// The moves of Y that pistons of X make in the same way can be shared out in several ways: each piston its own
+/// move, or a column that fires in random order. Per option: per piston: the spots it can have.
+pub struct Group {
+    pub options: Vec<Vec<Vec<usize>>>,
+}
+
+pub struct Plan {
+    pub world: World,
+    pub spots: Vec<Spot>,
+    pub groups: Vec<Group>,
+}
+
+const SPOTS: usize = 6;
+
+impl Plan {
+    pub fn new(timing: &Timing) -> Result<Self, String> {
+        let world = World { c: timing.c, segments: timing.words.clone(), slime: vec![true; timing.words.len()], pistons: vec![] };
+        let mut plan = Plan { world, spots: vec![], groups: vec![] };
+        let mut keys: Vec<_> = timing.moves.iter().map(|m| (m.victim, m.source, m.pull)).collect();
+        keys.sort();
+        keys.dedup();
+        for key in keys {
+            let moves: Vec<&Move> = timing.moves.iter().filter(|m| (m.victim, m.source, m.pull) == key).collect();
+            let mut options = vec![];
+            let mut known: BTreeMap<Vec<usize>, Vec<usize>> = BTreeMap::new();
+            for blocks in partitions(moves.len()) {
+                if key.2 && blocks.iter().any(|b| b.len() > 1) {
+                    continue; // sticky pistons cannot wait for each other
+                }
+                // Per block: the spots of each of its pistons.
+                let found: Vec<Vec<usize>> = blocks.iter().map(|b| known.entry(b.clone())
+                    .or_insert_with(|| plan.column(&b.iter().map(|&i| moves[i]).collect::<Vec<_>>())).clone()).collect();
+                if found.iter().any(Vec::is_empty) {
+                    continue;
+                }
+                // A column takes one spot for all its pistons, so every spot of it is an option.
+                let mut lists = vec![vec![]];
+                for (block, spots) in blocks.iter().zip(&found) {
+                    let choices: Vec<Vec<Vec<usize>>> = if block.len() == 1 { vec![vec![spots.clone()]] }
+                        else { spots.iter().map(|&s| vec![vec![s]; block.len()]).collect() };
+                    lists = lists.iter().flat_map(|l: &Vec<Vec<usize>>| choices.iter().map(move |c| [l.clone(), c.clone()].concat())).collect();
+                }
+                options.extend(lists);
+            }
+            if options.is_empty() {
+                let what = if key.2 { "pull" } else { "push" };
+                let at: Vec<_> = moves.iter().map(|m| m.tick).collect();
+                return Err(format!("no piston of segment {} can {what} segment {} at ticks {at:?}", key.1, key.0));
+            }
+            plan.groups.push(Group { options });
+        }
+        Ok(plan)
+    }
+
+    /// Spots for pistons that share these moves at random (one move: a piston of its own).
+    fn column(&mut self, moves: &[&Move]) -> Vec<usize> {
+        let mut choices: Vec<Vec<&Vec<Option<usize>>>> = vec![vec![]];
+        for m in moves {
+            choices = choices.iter().flat_map(|c| m.ways.iter().map(move |w| [c.clone(), vec![w]].concat())).collect();
+            choices.truncate(400);
+        }
+        let mut out = vec![];
+        for ways in choices {
+            let (first, column) = (moves[0], self.world.pistons.len());
+            let face = if first.pull { -1 } else { 1 };
+            let mut roles: Vec<Role> = moves.iter().zip(&ways).map(|(m, way)| {
+                let track = Track::new(self.world.c, way.iter().enumerate().fold(0, |w, (t, by)| w | (by.is_some() as u64) << t));
+                let fire = (m.tick - if m.pull { 2 } else { 0 }).rem_euclid(self.world.c);
+                Role { track, fire, x: 0, carry: way.iter().map(|by| by.map_or(0, |s| 1 << s)).collect(), wait: 0 }
+            }).collect();
+            let mut piston = Piston { sticky: first.pull, face, victim: first.victim, column, roles: vec![] };
+            // Every role must act on the same block: shift the others to the contact of the first.
+            let contacts: Vec<i32> = roles.iter().map(|r| self.world.contact(&piston, r)).collect();
+            for (role, contact) in roles.iter_mut().zip(&contacts) {
+                role.x = contacts[0] - contact;
+            }
+            for i in 0..roles.len() {
+                let wait = moves.iter().filter(|m| m.tick != moves[i].tick && roles[i].carry[m.tick as usize] == 1 << first.victim
+                    && self.world.touches(&piston, &roles[i], m.tick)).fold(0, |w, m| w | 1 << m.tick);
+                roles[i].wait = wait;
+            }
+            piston.roles = roles;
+            if let Some(spot) = self.spot(piston, contacts[0], first.source) {
+                out.push(spot);
+                if out.len() == SPOTS {
+                    break;
+                }
+            }
+        }
+        out
+    }
+
+    fn spot(&mut self, piston: Piston, contact: i32, source: usize) -> Option<usize> {
+        let id = self.world.pistons.len();
+        self.world.pistons.push(piston);
+        let spot = self.surroundings(id, contact, source);
+        if spot.is_none() {
+            self.world.pistons.pop();
+        }
+        self.spots.push(spot?);
+        Some(id)
+    }
+
+    fn surroundings(&self, id: usize, contact: i32, source: usize) -> Option<Spot> {
+        let (world, q) = (&self.world, &self.world.pistons[id]);
+        let fits = |atom: Atom, side: bool| {
+            let bad = world.clash(Atom::Piston(id), atom, side);
+            move |dx: i32| dx.abs() <= REACH && bad >> (dx + REACH) & 1 == 0
+        };
+        if !fits(Atom::Glue(q.victim), false)(contact) {
+            return None;
+        }
+        // The ticks of each role at which nobody carries the piston yet.
+        let open: Vec<u64> = q.roles.iter().map(|r| r.track.moves & !world.carried(Atom::Glue(q.victim), r, false, contact)).collect();
+        let mut cells = vec![];
+        let mut segments = vec![source, q.victim];
+        segments.dedup();
+        for &segment in &segments {
+            for side in [true, false] {
+                let fits = fits(Atom::Glue(segment), side);
+                for dx in -REACH..=REACH {
+                    let carried: Vec<u64> = q.roles.iter().zip(&open).map(|(r, o)| o & world.carried(Atom::Glue(segment), r, side, dx)).collect();
+                    if carried.iter().any(|&c| c != 0) && fits(dx) && (side || dx != contact) {
+                        cells.push((Near { segment, side, dx }, carried));
+                    }
+                }
+            }
+        }
+        // The smallest sets that carry it all the time.
+        let mut covers: Vec<Vec<Near>> = vec![];
+        for size in 0..=3 {
+            choose(&cells, size, 0, &open, &mut vec![], &mut covers);
+            if !covers.is_empty() {
+                break;
+            }
+        }
+        let mut feeds = vec![];
+        for segment in 0..world.segments.len() {
+            for on in [On::Still, On::Pulse] {
+                for (atom, side) in [(Atom::Power(segment, on), true), (Atom::Power(segment, on), false), (Atom::Point(segment, on), false)] {
+                    let direct = matches!(atom, Atom::Point(..));
+                    if direct && on == On::Still {
+                        continue;
+                    }
+                    let fits = fits(atom, side);
+                    feeds.extend((-REACH..=REACH).filter(|&dx| fits(dx) && q.roles.iter().all(|r| world.fires(atom, q, r, side, dx)))
+                        .map(|dx| Feed { on, direct, near: Near { segment, side, dx } }));
+                }
+            }
+        }
+        (!covers.is_empty() && !feeds.is_empty()).then_some(Spot { contact, covers, feeds })
+    }
+}
+
+/// Sets of `left` more cells that carry all `open` ticks.
+fn choose(cells: &[(Near, Vec<u64>)], left: usize, from: usize, open: &[u64], set: &mut Vec<Near>, out: &mut Vec<Vec<Near>>) {
+    if open.iter().all(|&o| o == 0) {
+        if left == 0 {
+            out.push(set.clone());
+        }
+        return;
+    }
+    if left == 0 {
+        return;
+    }
+    for (i, (near, carried)) in cells.iter().enumerate().skip(from) {
+        if open.iter().zip(carried).any(|(o, c)| o & c != 0) {
+            set.push(*near);
+            let rest: Vec<u64> = open.iter().zip(carried).map(|(o, c)| o & !c).collect();
+            choose(cells, left - 1, i + 1, &rest, set, out);
+            set.pop();
+        }
+    }
+}
+
+/// All ways to split 0..n into blocks.
+fn partitions(n: usize) -> Vec<Vec<Vec<usize>>> {
+    let mut out: Vec<Vec<Vec<usize>>> = vec![vec![]];
+    for i in 0..n {
+        out = out.into_iter().flat_map(|p| {
+            (0..=p.len()).map(|at| {
+                let mut p = p.clone();
+                if at == p.len() { p.push(vec![i]) } else { p[at].push(i) }
+                p
+            }).collect::<Vec<_>>()
+        }).collect();
+    }
+    out
+}

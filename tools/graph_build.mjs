@@ -1,0 +1,40 @@
+// Builds a flyer from a carry graph: the graph editor's estimate and timing, then graph-construct (Rust) for the blocks.
+//   node tools/graph_build.mjs [--cycle RT] [-o OUT.flyer] "A>B 3" "B<A 1" ...
+//   node tools/graph_build.mjs --timing "A>B 3" ...    only print what graph-construct gets
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {estimate,flyersOf,usualCycle} from '../viewer/graph/estimate.js';
+import {ways,counts} from '../viewer/graph/timing.js';
+
+/** The timing as text: the word of every segment, then every move with the piston that makes it, and all ways that
+ * piston can spend the cycle (tick by tick: x, y = carried by the segment that brought it / that it acts on). */
+export function timingText({words,rounds,picks},arrows){
+  const C=words[0].length,lines=words.map(word=>`word ${[...word].join('')}`),segments=words.map(word=>({word,sum:counts(word)}));
+  if(rounds>1)throw Error('pistons that fire once in several cycles are not supported yet');
+  for(const {arrow,y,way:{t}} of picks){
+    const {src,kind}=arrows[arrow],seen=new Set();
+    lines.push(`move ${y} ${t} ${kind} ${src}`);
+    for(const way of ways(segments[src],segments[y],t,kind,1,true)){
+      const text=Array(C).fill('.');for(const u of way.byX)text[u]='x';for(const u of way.byY)text[u]='y';
+      if(!seen.has(text.join('')))lines.push(`way ${text.join('')}`);seen.add(text.join(''));
+    }
+  }
+  return lines.join('\n')+'\n';
+}
+
+if(process.argv[1]===fileURLToPath(import.meta.url)){
+  const {read}=await import('../viewer/graph/text.js');
+  const args=process.argv.slice(2),option=(name,length)=>{const at=args.indexOf(name);return at<0?null:args.splice(at,length)[length-1];};
+  const cycle=Number(option('--cycle',2))||null,only=option('--timing',1),out=option('-o',2);
+  const {nodes,arrows}=read(JSON.stringify({arrows:args})),names=nodes.map(node=>node.name);
+  const [flyer]=flyersOf(names.length,arrows.map(a=>({...a,src:names.indexOf(a.src),dst:names.indexOf(a.dst)})));
+  const {pl,timing}=estimate(flyer.nodes.length,flyer.arrows,flyer.moves,cycle??usualCycle(flyer.moves));
+  if(!timing.words)throw Error(`no timing (${timing.reason})`);
+  const text=timingText(timing,flyer.arrows);
+  if(only)process.stdout.write(text);
+  else{
+    console.log(`estimate: PL ${Math.round(pl)}`);
+    const tool=fileURLToPath(new URL('../target/release/graph-construct'+(process.platform==='win32'?'.exe':''),import.meta.url));
+    process.stdout.write(execFileSync(tool,['build',...out?['-o',out]:[]],{input:text}));
+  }
+}

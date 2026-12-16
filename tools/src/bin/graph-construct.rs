@@ -1,7 +1,7 @@
 //! graph-construct check FLYER...     does the constructor's physics accept these flyers?
 //! graph-construct fuzz N FLYER...    change each flyer N times at random: does the physics agree with the simulator?
 use fastflyer::Flyer;
-use fastflyer_tools::construct::{export::flies, import, layout::*};
+use fastflyer_tools::construct::{build, export::flies, import, layout::*, timing::{Plan, Timing}};
 use std::collections::BTreeMap;
 
 /// splitmix64
@@ -128,6 +128,46 @@ fn main() {
                 }
             }
             println!("{good} accepted, {bad} rejected, {skipped} skipped");
+        }
+        Some("build") => {
+            let option = |name: &str| args.iter().position(|a| a == name).map(|i| args[i + 1].clone());
+            let text = std::io::read_to_string(std::io::stdin()).unwrap();
+            let began = std::time::Instant::now();
+            let plan = match Timing::read(&text).and_then(|t| Plan::new(&t)) {
+                Ok(plan) => plan,
+                Err(reason) => return println!("this timing cannot be built: {reason}"),
+            };
+            let planned = began.elapsed();
+            let steps = option("--steps").map_or(3000, |s| s.parse().unwrap());
+            let Some(layout) = build::build(&plan, steps, 1) else { return println!("nothing found") };
+            let took = began.elapsed();
+            let (loads, problems) = (layout.loads(), layout.problems());
+            let limit = loads.iter().copied().max().unwrap();
+            let flyer = layout.flyer(limit);
+            let per = layout.world.segments[0].made(layout.world.c);
+            let good = (0..8).all(|s| flies(&flyer, layout.world.c, per, 30, (s, (s * 5 % 16) as u8, (s * 3 % 16) as u8)));
+            println!("built: PL {limit}, loads {loads:?}, {} ({} problems), {} ms, {} ms for the plan", if good { "flies" } else { "DOES NOT FLY" },
+                problems.len(), took.as_millis(), planned.as_millis());
+            problems.iter().take(5).for_each(|p| println!("   {p}"));
+            if let Some(out) = option("-o") {
+                flyer.save(out).unwrap();
+            }
+        }
+        Some("spots") => {
+            let text = std::io::read_to_string(std::io::stdin()).unwrap();
+            let plan = Plan::new(&Timing::read(&text).unwrap()).unwrap();
+            for group in &plan.groups {
+                println!("group: {} options", group.options.len());
+                for option in &group.options {
+                    println!("  {option:?}");
+                }
+            }
+            for (i, spot) in plan.spots.iter().enumerate() {
+                let q = &plan.world.pistons[i];
+                println!("{i}: {} {} at {:?}, contact {}, covers {:?}", if q.sticky { "pull" } else { "push" }, q.victim,
+                    q.roles.iter().map(|r| r.fire).collect::<Vec<_>>(), spot.contact, spot.covers);
+                println!("     {:?}", spot.feeds);
+            }
         }
         Some("fuzz") => fuzz(args[1].parse().expect("N"), &args[2..]),
         _ => eprintln!("usage: graph-construct check FLYER... | fuzz N FLYER..."),
