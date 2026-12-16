@@ -242,7 +242,7 @@ function draw(){frame||=requestAnimationFrame(()=>{frame=0;paint();});}
 const hints={
   away:'',
   board:'Click: segment · Shift+click: segment with an arrow to it · Drag: pan · Shift+drag: select · Scroll: zoom',
-  node:'Drag: push arrow · Right-drag: pull arrow · Shift+click: arrow from the selected one · Shift+drag: move · Right-click: delete',
+  node:'Drag: push arrow · S+drag or right-drag: pull arrow · Shift+click: arrow from the selected one · Shift+drag: move · Right-click: delete',
   arrow:'Click: one more · Right-click: one less · F: push ↔ pull · Q: delete',
   selected:'Drag one: move all · Shift+click another: arrows from all · Ctrl+C, Ctrl+V · Q: delete',
 };
@@ -291,7 +291,9 @@ function paint(){
   $('hint').textContent=hints[!mouse||!graph.nodes.length?'away':selection.size>1&&!hover?.arrow?'selected':hover?.node?'node':hover?.arrow?'arrow':'board'];
 }
 
-// ---- Mouse
+// ---- Mouse. Arrows pull with the right button, or while S (sticky) is held.
+let sticky=false;
+const kindOf=button=>button===2||sticky?'pull':'push';
 const place=event=>{const box=board.getBoundingClientRect();return [event.clientX-box.left,event.clientY-box.top];};
 board.addEventListener('pointerdown',event=>{
   if(press)return;
@@ -309,7 +311,7 @@ function startDrag(){
     press.mode='move';remember();
     const names=selection.has(item.node)?selection:new Set([item.node]);
     press.moving=graph.nodes.filter(node=>names.has(node.name)).map(node=>({node,x:node.x,y:node.y}));
-  }else{press.mode='arrow';press.kind=button===2?'pull':'push';}
+  }else{press.mode='arrow';press.kind=kindOf(button);}
 }
 board.addEventListener('pointermove',event=>{
   mouse=place(event);
@@ -330,7 +332,7 @@ board.addEventListener('pointermove',event=>{
   draw();
 });
 function click({button,item,shift,add}){
-  const kind=button===2?'pull':'push';
+  const kind=kindOf(button);
   if(button===1)return;
   if(item.arrow&&!add&&!shift){
     return setMoves(item.arrow,item.arrow.moves+(button===2?-1:1));
@@ -376,11 +378,19 @@ function dropHovered(){
   else if(hover?.node&&!selection.has(hover.node))remove(new Set([hover.node]));
   else remove(new Set(selection));
 }
+function holdSticky(held){
+  if(sticky===held)return;
+  sticky=held;
+  if(press?.mode==='arrow'){press.kind=kindOf(press.button);draw();}
+}
+document.addEventListener('keyup',event=>{if(event.key.toLowerCase()==='s')holdSticky(false);});
+window.addEventListener('blur',()=>holdSticky(false));
 const keys={q:dropHovered,delete:dropHovered,backspace:dropHovered,f:()=>{if(hover?.arrow)flip(hover.arrow);},
   z:undo,y:redo,t:tidy,escape:()=>{if(!cancel()){selection=new Set();draw();}}};
 document.addEventListener('keydown',event=>{
   if(typing()){if(event.key==='Enter'||event.key==='Escape')document.activeElement.blur();return;}
   const key=event.key.toLowerCase();
+  if(key==='s'&&!event.ctrlKey&&!event.metaKey&&!event.altKey)return holdSticky(true);
   if(press&&key!=='escape')return;
   if(event.ctrlKey||event.metaKey){
     if(key==='a'){event.preventDefault();selection=new Set(graph.nodes.map(node=>node.name));draw();}
