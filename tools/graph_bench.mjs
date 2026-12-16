@@ -44,7 +44,7 @@ if(args[0]==='--collect'){
   process.exit();
 }
 
-const steps=option('--steps'),only=option('--only'),jobs=Number(option('--jobs',Math.max(1,availableParallelism()>>1))),save=option('--save');
+const steps=option('--steps'),only=option('--only'),jobs=Number(option('--jobs',Math.max(1,Math.round(availableParallelism()/8)))),save=option('--save');
 if(save)mkdirSync(save,{recursive:true});
 const build=(text,out)=>new Promise(done=>{
   const child=spawn(tool,['build',...steps?['--steps',steps]:[],...out?['-o',out]:[]]);let got='';

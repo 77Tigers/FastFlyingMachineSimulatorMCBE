@@ -138,7 +138,7 @@ fn main() {
                 Err(reason) => return println!("this timing cannot be built: {reason}"),
             };
             let planned = began.elapsed();
-            let steps = option("--steps").map_or(3000, |s| s.parse().unwrap());
+            let steps = option("--steps").map_or_else(|| build::usual_steps(&plan), |s| s.parse().unwrap());
             if let Some(seeds) = option("--seeds") {
                 // To compare versions of the builder: what other random numbers give.
                 let pl = |seed| build::build(&plan, steps, seed).map_or(99, |l| l.loads().into_iter().max().unwrap());
@@ -147,7 +147,7 @@ fn main() {
                 let mean = all.iter().sum::<usize>() as f64 / all.len() as f64;
                 return println!("mean {mean:.2} {all:?} {} ms each", began.elapsed().as_millis() as usize / all.len());
             }
-            let Some(layout) = build::build(&plan, steps, 1) else { return println!("nothing found") };
+            let Some(layout) = build::build(&plan, steps, option("--seed").map_or(1, |s| s.parse().unwrap())) else { return println!("nothing found") };
             let took = began.elapsed();
             let (loads, problems) = (layout.loads(), layout.problems());
             let limit = loads.iter().copied().max().unwrap();

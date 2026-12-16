@@ -155,7 +155,7 @@ impl Area {
             x = (x.0.min(at.1), x.1.max(at.1));
         }
         let wide = |r: (usize, usize)| (r.0.saturating_sub(ROOM).max(1), (r.1 + ROOM).min(SIZE - 2));
-        let (from, to) = ((x.0 - 4).max(REACH + 1), (x.1 + 4).min(126 - REACH));
+        let (from, to) = ((x.0 - ROOM as i32).max(REACH + 1), (x.1 + ROOM as i32).min(126 - REACH));
         Area { y: wide(y), z: wide(z), x: (bit(to + 1) - 1) & !(bit(from) - 1) }
     }
     fn lanes(&self, mut each: impl FnMut(usize)) {
@@ -337,7 +337,8 @@ impl<'a> Builder<'a> {
 
     fn allowed(&self, state: &State, atoms: &[(Atom, At)], new: Atom, at: At) -> bool {
         let here = lane(at.0);
-        atoms.iter().all(|&(atom, (i, x))| {
+        let edge = SIZE as i32 - 1;
+        (1..edge).contains(&here.0) && (1..edge).contains(&here.1) && atoms.iter().all(|&(atom, (i, x))| {
             let to = lane(i);
             let apart = (here.0 - to.0).abs() + (here.1 - to.1).abs();
             apart > 1 || (at.1 - x).abs() > REACH
@@ -815,8 +816,32 @@ impl<'a> Builder<'a> {
         Some(state)
     }
 
+    /// Moves everything to the middle of the board.
+    fn centre(&self, state: &mut State) {
+        let atoms = self.atoms(state);
+        let middle = |of: &dyn Fn(At) -> i32| {
+            let (low, high) = atoms.iter().map(|a| of(a.1)).fold((i32::MAX, 0), |r, v| (r.0.min(v), r.1.max(v)));
+            (low + high) / 2
+        };
+        let half = SIZE as i32 / 2;
+        let (y, z, x) = (half - middle(&|a| lane(a.0).0), half - middle(&|a| lane(a.0).1), 64 - middle(&|a| a.1));
+        let by = (y * SIZE as i32 + z) as usize;
+        let shift = |at: &mut At| *at = (at.0.wrapping_add(by), at.1 + x);
+        state.glue.iter_mut().flatten().for_each(shift);
+        for p in &mut state.pistons {
+            shift(&mut p.at);
+            p.needs.iter_mut().for_each(|n| shift(&mut n.1));
+        }
+        for source in state.sources.iter_mut().flatten() {
+            shift(&mut source.at);
+            source.through.iter_mut().for_each(shift);
+        }
+    }
+
+    /// Takes some pistons out and puts them back.
     fn change(&mut self, state: &State, tries: usize) -> Option<State> {
         let mut next = state.clone();
+        self.centre(&mut next);
         let mut out: Vec<Job> = vec![];
         if self.mixer.below(8) == 0 {
             // Another way to share out the moves of a group.
@@ -862,6 +887,12 @@ fn ranked(loads: &[usize]) -> Vec<usize> {
 /// How many times the builder starts over, each with its own random numbers and on its own thread.
 const STARTS: usize = 8;
 
+/// Steps that take a bit less than a second.
+pub fn usual_steps(plan: &Plan) -> usize {
+    let pistons: usize = plan.groups.iter().map(|g| g.options[0].len()).sum();
+    800_000 / (25 + pistons)
+}
+
 /// The lightest layout found in about `steps` placements.
 pub fn build(plan: &Plan, steps: usize, seed: u64) -> Option<Layout> {
     let tables = Tables::new(plan);
@@ -882,7 +913,7 @@ fn search(b: &mut Builder, steps: usize) -> Option<(Vec<usize>, State)> {
     let from = b.steps;
     while b.steps < steps {
         let heat = 0.5 * (steps - b.steps) as f64 / (steps - from) as f64;
-        let Some(next) = b.change(&state, 3) else { continue };
+        let Some(next) = b.change(&state, 6) else { continue };
         let loads = b.loads(&next);
         let new = b.energy(&loads);
         if new <= energy * (1.0 + heat * b.mixer.below(1024) as f64 / 1024.0) {
