@@ -127,8 +127,8 @@ impl<T, const N: usize> std::ops::Deref for Few<T, N> {
 
 /// What all builders share.
 struct Tables {
-    /// Offsets that clash, per pair of atoms and for both materials: filled in when first needed.
-    clash: Vec<OnceLock<[Offsets; 2]>>,
+    /// Offsets that clash, per atom a row, with per other atom and for both materials: filled in when first needed.
+    clash: Vec<OnceLock<Vec<OnceLock<[Offsets; 2]>>>>,
     /// The ticks at which glue takes a piston along: per spot and role, see `ride`.
     rides: Vec<Vec<Vec<u64>>>,
     /// What a segment of this weight costs.
@@ -294,7 +294,7 @@ impl Tables {
         for i in 0..250 {
             price.push(price[i] * 1.6);
         }
-        Tables { clash: vec![OnceLock::new(); 2 * all * all], rides, price }
+        Tables { clash: vec![OnceLock::new(); all], rides, price }
     }
 }
 
@@ -324,9 +324,9 @@ impl<'a> Builder<'a> {
     /// Bad offsets `x of b - x of a`, in the same lane and beside it. `same`: both stick to each other.
     fn table(&self, a: Atom, b: Atom, same: bool) -> [Offsets; 2] {
         let all = 5 * self.n + self.plan.spots.len();
-        let i = (code(self.n, a) * all + code(self.n, b)) * 2 + same as usize;
+        let row = self.tables.clash[code(self.n, a)].get_or_init(|| vec![OnceLock::new(); 2 * all]);
         let world = &self.plan.world;
-        *self.tables.clash[i].get_or_init(|| match (a, b) {
+        *row[code(self.n, b) * 2 + same as usize].get_or_init(|| match (a, b) {
             (Atom::Glue(s), Atom::Glue(f)) if s != f && !same => [world.clash(Atom::Solid(s), Atom::Solid(f), false), 0],
             _ => [world.clash(a, b, false), world.clash(a, b, true)],
         })

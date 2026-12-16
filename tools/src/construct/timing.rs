@@ -5,6 +5,7 @@
 use super::layout::{step, Lane, Layout};
 use super::physics::{Atom, Offsets, On, Piston, Role, Track, World, REACH};
 use std::collections::{BTreeMap, HashMap};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// In a way, the letter of segment 0; a dot is nobody.
 const FIRST: u8 = b'0';
@@ -152,8 +153,8 @@ pub struct Plan {
     pub groups: Vec<Group>,
     /// Per segment: its knot, the segments whose materials follow from each other, and which of both it has in there.
     pub knots: Vec<(usize, bool)>,
-    /// Offsets that clash, for pairs that were asked for.
-    known: HashMap<(Atom, Atom, bool), Offsets>,
+    /// Offsets that clash, for pairs that were asked for: of blocks, and of the piston at hand with blocks.
+    known: [HashMap<(Atom, Atom, bool), Offsets>; 2],
 }
 
 /// A block near a piston: its lane and x, from the piston at tick 0.
@@ -164,34 +165,49 @@ const WAYS: usize = 6;
 
 impl Plan {
     pub fn new(timing: &Timing) -> Result<Self, String> {
-        let world = World { c: timing.c, segments: timing.words.clone(), slime: vec![true; timing.words.len()], pistons: vec![] };
-        let mut plan = Plan { world, spots: vec![], groups: vec![], knots: vec![], known: HashMap::new() };
-        let mut arrows: Vec<_> = timing.moves.iter().map(|m| (m.victim, m.source, m.pull)).collect();
-        arrows.sort();
-        arrows.dedup();
-        for (victim, source, pull) in arrows {
-            let moves: Vec<&Move> = timing.moves.iter().filter(|m| (m.victim, m.source, m.pull) == (victim, source, pull)).collect();
-            let all = moves.iter().fold(0, |set, m| set | 1u64 << m.tick);
-            let mut group = match plan.groups.iter().position(|g| timing.free && g.victim == victim) {
-                Some(i) => plan.groups.swap_remove(i),
-                None => Group { victim, moves: 0, sets: BTreeMap::new() },
-            };
-            group.moves |= all;
-            for part in 1u64..1 << moves.len() {
-                if pull && part.count_ones() > 1 {
-                    continue; // sticky pistons cannot wait for each other
-                }
-                let some: Vec<&Move> = (0..moves.len()).filter(|i| part >> i & 1 == 1).map(|i| moves[i]).collect();
-                let spots = plan.column(&some);
-                if !spots.is_empty() {
-                    group.sets.entry(some.iter().fold(0, |set, m| set | 1 << m.tick)).or_default().extend(spots);
-                }
-            }
+        let mut arrows: BTreeMap<_, Vec<&Move>> = BTreeMap::new();
+        timing.moves.iter().for_each(|m| arrows.entry((m.victim, m.source, m.pull)).or_default().push(m));
+        let arrows: Vec<_> = arrows.into_iter().collect();
+        // Every arrow has its own plan, made by any of some threads. Then they are put together.
+        let next = AtomicUsize::new(0);
+        let work = || {
+            let mut known = [HashMap::new(), HashMap::new()];
+            std::iter::from_fn(|| {
+                let i = next.fetch_add(1, Ordering::Relaxed);
+                let mut part = Plan::empty(timing);
+                part.known = std::mem::take(&mut known);
+                part.arrow(&arrows.get(i)?.1);
+                known = std::mem::take(&mut part.known);
+                Some((i, part))
+            }).collect::<Vec<_>>()
+        };
+        let mut parts: Vec<(usize, Plan)> = std::thread::scope(|scope| {
+            let threads: Vec<_> = (0..8.min(arrows.len())).map(|_| scope.spawn(work)).collect();
+            threads.into_iter().flat_map(|t| t.join().unwrap()).collect()
+        });
+        parts.sort_by_key(|p| p.0);
+        let mut plan = Plan::empty(timing);
+        for (i, part) in parts {
+            let ((victim, source, pull), moves) = &arrows[i];
+            let group = part.groups.into_iter().next().unwrap();
             if !timing.free && !plan.covers(&group, group.moves, None) {
                 let at: Vec<_> = moves.iter().map(|m| m.tick).collect();
-                return Err(format!("no piston of segment {source} can {} segment {victim} at ticks {at:?}", if pull { "pull" } else { "push" }));
+                return Err(format!("no piston of segment {source} can {} segment {victim} at ticks {at:?}", if *pull { "pull" } else { "push" }));
             }
-            plan.groups.push(group);
+            let from = plan.spots.len();
+            plan.spots.extend(part.spots);
+            plan.world.pistons.extend(part.world.pistons.into_iter().map(|p| Piston { column: p.column + from, ..p }));
+            let g = match plan.groups.iter().position(|g| timing.free && g.victim == *victim) {
+                Some(g) => g,
+                None => {
+                    plan.groups.push(Group { victim: *victim, moves: 0, sets: BTreeMap::new() });
+                    plan.groups.len() - 1
+                }
+            };
+            plan.groups[g].moves |= group.moves;
+            for (set, spots) in group.sets {
+                plan.groups[g].sets.entry(set).or_default().extend(spots.into_iter().map(|s| s + from));
+            }
         }
         plan.groups.sort_by_key(|g| g.victim);
         if let Some(g) = plan.groups.iter().find(|g| !plan.covers(g, g.moves, None)) {
@@ -199,6 +215,28 @@ impl Plan {
         }
         plan.knots = plan.tie()?;
         Ok(plan)
+    }
+
+    fn empty(timing: &Timing) -> Self {
+        let world = World { c: timing.c, segments: timing.words.clone(), slime: vec![true; timing.words.len()], pistons: vec![] };
+        Plan { world, spots: vec![], groups: vec![], knots: vec![], known: [HashMap::new(), HashMap::new()] }
+    }
+
+    /// Adds the group of one arrow: all these moves, by pistons of one segment.
+    fn arrow(&mut self, moves: &[&Move]) {
+        let all = moves.iter().fold(0, |set, m| set | 1u64 << m.tick);
+        let mut sets = BTreeMap::new();
+        for part in 1u64..1 << moves.len() {
+            if moves[0].pull && part.count_ones() > 1 {
+                continue; // sticky pistons cannot wait for each other
+            }
+            let some: Vec<&Move> = (0..moves.len()).filter(|i| part >> i & 1 == 1).map(|i| moves[i]).collect();
+            let spots = self.column(&some);
+            if !spots.is_empty() {
+                sets.insert(some.iter().fold(0, |set, m| set | 1 << m.tick), spots);
+            }
+        }
+        self.groups.push(Group { victim: moves[0].victim, moves: all, sets });
     }
 
     /// Does this spot work with these materials (as bits)?
@@ -307,6 +345,7 @@ impl Plan {
     fn spot(&mut self, piston: Piston, contact: i32, plate: i32, source: usize) -> Option<usize> {
         let id = self.world.pistons.len();
         self.world.pistons.push(piston);
+        self.known[1].clear();
         let spot = self.surroundings(id, contact, plate, source);
         if spot.is_none() {
             self.world.pistons.pop();
@@ -423,7 +462,8 @@ impl Plan {
             pair => pair,
         };
         let world = &self.world;
-        let bad = self.known.entry((one, two, apart == 1)).or_insert_with(|| world.clash(one, two, apart == 1));
+        let of_piston = matches!(one, Atom::Piston(_)) || matches!(two, Atom::Piston(_));
+        let bad = self.known[of_piston as usize].entry((one, two, apart == 1)).or_insert_with(|| world.clash(one, two, apart == 1));
         *bad >> (b.2 - a.2 + REACH) & 1 == 1
     }
 }
