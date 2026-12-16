@@ -46,6 +46,17 @@ impl Bench {
         weight(&self.flyers[i].loads())
     }
 
+    /// What the segments of flyer `i` consist of: glue that a piston or a power block needs, other glue, power, and pistons.
+    pub fn parts(&self, i: usize) -> Option<Vec<[usize; 4]>> {
+        let mut b = Builder::new(&self.plan, &self.tables, &[1], 0);
+        let state = b.first(0, Some(&self.flyers[i]))?.state;
+        let (own, ride) = b.weights(&state);
+        Some((0..b.n).map(|s| {
+            let needed = b.needed(&state, s).into_iter().collect::<HashSet<_>>().len();
+            [needed, state.glue[s].len() - needed, own[s] - state.glue[s].len(), b.riders(&ride, s)]
+        }).collect())
+    }
+
     /// The weight of a build from scratch: the usual one, or a small one by one builder.
     pub fn build(&self, mix: &[usize], seed: u64, small: bool) -> Option<f64> {
         let (part, builders) = if small { (64, 1) } else { (1, BUILDERS) };

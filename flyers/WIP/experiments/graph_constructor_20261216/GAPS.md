@@ -34,7 +34,18 @@ records_helpers comes from the number of moves per arrow, which the graph fixes:
 
 | # | gap | cause | fix | score before | score after | result |
 |---|-----|-------|-----|--------------|-------------|--------|
-| 0 | none yet: make testing fast | one long comparison per idea (95 s) | separate squeezers, saved flyers, 5 graphs aside | 95 s per test | | open |
+| 0 | none yet: make testing fast | one long comparison per idea (95 s) | separate squeezers, saved flyers, 5 graphs aside | 95 s per test | 5 s (quick), 90 s (full) per mix | kept |
+| 1 | hexagon_25: 7, built 10 | the estimate: it pushes and pulls a segment at the same block of glue, also where the push is ahead of the pull | estimate: a pull that cannot line up with any push needs a block of its own | squared gaps 194 (9 proposals), 168 (with the best known), 4186 (750 random graphs), 167 (19 bank graphs) | 116, 91, 2451, 118 | kept |
+| 2 | pull_triangle_333: 19, built 24 | power: the estimate lets any two pistons share a block | estimate: they share only a block that both can reach when they fire | 116, 91, 2451, 118 | | open |
+
+### What round 1 showed
+
+- The search is not what is missing on small graphs: 12 of 12 seeds end at exactly the same weight for pentagon_3 and diamond_25, 6 of 12 for hexagon_25, and
+  builds of 16 times as many steps give 24, 17, 23, 24, 10 instead of 25, 17, 25, 24, 10. So no squeezer can close these gaps.
+- Four other ways to choose the pistons to take out (a power block with its pistons, all pistons of a segment, the ones that cost most, the hardest one back
+  first) change nothing: between -0.05 and +0.16 +- 0.2 PL in small builds, -0.02 to +0.01 +- 0.02 on saved flyers. Deleted.
+- Of the squeezers that were there, `share` is worth 0.49 +- 0.15 PL in full builds, `glue` nothing (0.01 +- 0.05).
+- By hand for hexagon_25: every segment has its push ahead of its pull, so it takes a bar and two blocks beside it, at least 5 blocks of glue. Built: 5.7.
 
 ## Later
 

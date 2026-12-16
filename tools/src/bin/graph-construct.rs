@@ -1,4 +1,5 @@
 //! graph-construct check FLYER...     does the constructor's physics accept these flyers?
+//! graph-construct parts TIMING FLYER...    per segment: glue that a piston or power block needs, other glue, power, pistons
 //! graph-construct squeeze DIR [--full] [--seeds N] [--ms N] [--only TEXT] [--mix NAME=N,NAME=N]...
 //!     compares squeezers: the usual mix and each other one (how many turns each squeezer gets) do a small build of every timing DIR/*.txt
 //!     and go on from saved flyers (target/squeeze, built when missing) for a short time, or with --full do the usual builds; then a mix that is clearly worse is dropped early
@@ -269,6 +270,9 @@ fn main() {
                 });
                 let mut all: Vec<(usize, f64)> = (1..=seeds.parse().unwrap()).map(one).collect();
                 all.sort_by(|a, b| a.1.total_cmp(&b.1));
+                if std::env::var("SHOW").is_ok() {
+                    println!("{:?}", all.iter().map(|a| format!("{:.2}", a.1)).collect::<Vec<_>>());
+                }
                 let mean = |of: &dyn Fn(&(usize, f64)) -> f64| all.iter().map(of).sum::<f64>() / all.len() as f64;
                 return println!("mean {:.2} weight {:.3} {:?} {} ms each", mean(&|a| a.0 as f64), mean(&|a| a.1),
                     all.iter().map(|a| a.0).collect::<Vec<_>>(), began.elapsed().as_millis() as usize / all.len());
@@ -328,8 +332,13 @@ fn main() {
                 println!("     {:?}", spot.feeds);
             }
         }
+        Some("parts") => for file in &args[2..] {
+            let plan = Plan::new(&Timing::read(&std::fs::read_to_string(&args[1]).expect("TIMING")).unwrap()).unwrap();
+            let bench = trial::Bench::new(plan, &[import::layout(&Flyer::load(file).expect(file)).unwrap()]).expect("a flyer with this timing");
+            println!("{:?}", bench.parts(0).expect("a flyer that can be read"));
+        },
         Some("squeeze") => squeeze(&args[1..]),
         Some("fuzz") => fuzz(args[1].parse().expect("N"), &args[2..]),
-        _ => eprintln!("usage: graph-construct build | timing FLYER | check FLYER... | squeeze DIR | fuzz N FLYER..."),
+        _ => eprintln!("usage: graph-construct build | timing FLYER | check FLYER... | parts TIMING FLYER... | squeeze DIR | fuzz N FLYER..."),
     }
 }

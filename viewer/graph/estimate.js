@@ -60,7 +60,9 @@ function reaches({words,rounds,picks},arrows){
     const {src,dst,kind}=arrows[arrow],e=way.e+N,before=t=>t+N*(t<way.e); // the ride before e
     const held=Math.max(...way.byX.map(before)),rode=way.moves.filter(t=>before(t)>=held).length;
     const ahead=(kind==='push'?1-made(dst,e):-2-made(dst,e+2))+rode+made(src,held);
-    links.set(`${arrow},${ahead}`,{src,dst,ahead,slack:0});
+    const id=`${arrow},${ahead}`;
+    if(!links.has(id))links.set(id,{src,dst,kind,ahead,slack:0,count:0});
+    links.get(id).count++;
   }
   return [...links.values()];
 }
@@ -167,6 +169,15 @@ function measure(count,arrows,moves,cycle,steps){
     const base=parts.map(part=>part.glue+part.redstone+part.pistons);
     const got=solve(count,links,base,held.map(n=>n===Infinity?0:n*rounds));
     if(!got)return {pl:null,loads:null,extra:null,parts,open,timing};
+    if(timing.words){
+      // A pusher stands right behind the glue it pushes, a puller right in front of the glue it pulls. So a pull that is
+      // behind every push cannot be on the same block, nor in the same row: it needs a block of its own.
+      const push=Array(count).fill(Infinity);
+      for(const {src,dst,kind,ahead} of links)if(kind==='push')push[dst]=Math.min(push[dst],Math.max(got.back[dst],got.back[src]+ahead));
+      for(const {src,dst,kind,ahead,count:n} of links)if(kind==='pull'&&push[dst]<Infinity&&Math.min(got.front[dst],got.front[src]+ahead)<push[dst]){
+        got.loads[dst]+=n;parts[dst].glue+=n;
+      }
+    }
     // A power block sits beside the piston when that fires, so its segment must be within a block of there.
     const beside=({arrow,way,sources:all})=>{
       const {dst,kind}=arrows[arrow],made=mover(timing.words),e=way.e+timing.rounds*cycle;
