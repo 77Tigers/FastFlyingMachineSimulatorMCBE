@@ -149,7 +149,7 @@ struct Tables {
     kinds: Vec<(usize, [usize; 2], usize)>,
     found: Mutex<HashMap<(usize, usize, [bool; 5]), [Offsets; 2]>>,
     /// The ticks at which glue takes a piston along: per spot and role, see `ride`.
-    rides: Vec<Vec<Vec<u64>>>,
+    rides: Vec<Vec<Arc<Vec<u64>>>>,
     /// What a segment of this weight costs.
     price: Vec<f64>,
 }
@@ -164,6 +164,8 @@ struct Builder<'a> {
     steps: usize,
     /// Does it look for flyers that are their own image?
     symmetric: bool,
+    /// Was there a place for the last piston, but a too heavy one?
+    full: bool,
     why: &'static str,
 }
 
@@ -299,11 +301,12 @@ impl Tables {
     fn new(plan: &Plan) -> Self {
         let n = plan.world.segments.len();
         let all = 5 * n + plan.spots.len();
-        let ride = |r: &Role| (0..n * 2 * NEAR).map(|i| {
+        let mut same = HashMap::new();
+        let mut ride = |r: &Role| Arc::clone(same.entry((r.track.moves, r.x)).or_insert_with(|| Arc::new((0..n * 2 * NEAR).map(|i| {
             let (segment, side, dx) = (i / 2 / NEAR, i / NEAR % 2 == 1, (i % NEAR) as i32 - NEAR as i32 / 2);
             plan.world.carried(Atom::Glue(segment), r, side, dx)
-        }).collect();
-        let rides = plan.world.pistons.iter().map(|q| q.roles.iter().map(ride).collect()).collect();
+        }).collect())));
+        let rides = plan.world.pistons.iter().map(|q| q.roles.iter().map(&mut ride).collect()).collect();
         let mut price = vec![1.0];
         for i in 0..250 {
             price.push(price[i] * 1.6);
@@ -347,7 +350,7 @@ impl Feed {
 
 impl<'a> Builder<'a> {
     fn new(plan: &'a Plan, tables: &'a Tables, seed: u64) -> Self {
-        Builder { plan, tables, n: plan.world.segments.len(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, symmetric: seed as usize % BUILDERS < BUILDERS / 2, why: "" }
+        Builder { plan, tables, n: plan.world.segments.len(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, symmetric: seed as usize % BUILDERS < BUILDERS / 2, full: false, why: "" }
     }
 
     /// Bad offsets `x of b - x of a`, in the same lane and beside it. `same`: both stick to each other.
@@ -440,8 +443,10 @@ impl<'a> Builder<'a> {
 
     /// Blocks that each segment moves.
     fn loads(&self, state: &State) -> Vec<usize> {
-        let (own, ride) = self.weights(state);
-        (0..self.n).map(|s| own[s] + self.most(&ride, s)).collect()
+        self.heavy(&self.weights(state))
+    }
+    fn heavy(&self, (own, ride): &(Vec<usize>, Vec<u8>)) -> Vec<usize> {
+        (0..self.n).map(|s| own[s] + self.most(ride, s)).collect()
     }
 
     /// The blocks of each segment, and the pistons that it carries at each tick.
@@ -686,14 +691,15 @@ impl<'a> Builder<'a> {
         }
     }
 
-    /// Puts a piston where it costs least: tries the `tries` places that look cheapest.
-    fn insert(&mut self, state: &State, job: Job, tries: usize) -> Option<State> {
+    /// Puts a piston where it costs least: tries the `tries` places that look cheapest. Nothing if the energy would get above `most`.
+    fn insert(&mut self, state: &State, job: Job, tries: usize, most: f64) -> Option<State> {
         self.steps += 1;
-        self.insert_near(state, job, tries, SHORT).or_else(|| self.insert_near(state, job, tries, DEEP))
+        self.full = false;
+        self.insert_near(state, job, tries, SHORT, most).or_else(|| if self.full { None } else { self.insert_near(state, job, tries, DEEP, most) })
     }
 
     /// The same, with no new glue further than `deep` from what is there.
-    fn insert_near(&mut self, state: &State, job: Job, tries: usize, deep: u8) -> Option<State> {
+    fn insert_near(&mut self, state: &State, job: Job, tries: usize, deep: u8, most: f64) -> Option<State> {
         let plan = self.plan;
         let atoms = self.atoms(state);
         let mut area = Area::new(&atoms);
@@ -730,7 +736,9 @@ impl<'a> Builder<'a> {
             self.costs(state, s, &area, free, wants[s], deep, &mut costs[s]);
         }
         let weights = self.weights(state);
-        let loads = self.loads(state);
+        let loads = self.heavy(&weights);
+        let before = self.energy(&loads);
+        let room = (most - before) / state.order() as f64;
         let price: Vec<f64> = loads.iter().map(|&l| self.tables.price[l + 1] - self.tables.price[l]).collect();
         // Of a column the first piston pays for all.
         let riding: Vec<Vec<f64>> = options.iter().map(|&s| if column.is_some() { vec![0.0; plan.spots[s].covers.len()] } else { self.riding(s, &weights) }).collect();
@@ -784,6 +792,10 @@ impl<'a> Builder<'a> {
                             if c == FAR { f64::INFINITY } else { c as f64 * price[f.near.segment] }
                         }).fold(f64::INFINITY, f64::min);
                     }
+                    if cost > room {
+                        self.full = true;
+                        continue;
+                    }
                     cost *= 1.0 + noise.below(64) as f64 / 256.0;
                     if cost < limit && self.repeats(state, job, spot, at) {
                         let place = best.partition_point(|b| b.0 <= cost);
@@ -795,14 +807,14 @@ impl<'a> Builder<'a> {
         }
         let looked = best.len();
         let mut found: Option<(f64, State)> = None;
-        let before = self.energy(&loads);
         for (cost, o, at) in best {
             if found.as_ref().is_some_and(|f| f.0 - before <= cost * state.order() as f64) {
                 break; // it cannot get better
             }
             if let Some(next) = self.place(state, job, options[o], at, &costs, &price, &riding[o]) {
                 let energy = self.energy(&self.loads(&next));
-                if found.as_ref().is_none_or(|f| energy < f.0) {
+                self.full |= energy > most;
+                if energy <= most && found.as_ref().is_none_or(|f| energy < f.0) {
                     found = Some((energy, next));
                 }
             }
@@ -1050,7 +1062,7 @@ impl<'a> Builder<'a> {
             let i = (0..todo.len()).max_by_key(|&i| near(&todo[i]))?;
             let job = todo.swap_remove(i);
             self.centre(&mut state);
-            if let Some(next) = self.insert(&state, job, tries) {
+            if let Some(next) = self.insert(&state, job, tries, f64::INFINITY) {
                 state = next;
                 continue;
             }
@@ -1110,7 +1122,7 @@ impl<'a> Builder<'a> {
     }
 
     /// Takes some pistons out and puts them back.
-    fn change(&mut self, state: &State, tries: usize) -> Option<State> {
+    fn change(&mut self, state: &State, tries: usize, most: f64) -> Option<State> {
         let mut next = state.clone();
         self.centre(&mut next);
         let mut out: Vec<Job> = vec![];
@@ -1144,8 +1156,12 @@ impl<'a> Builder<'a> {
             self.remove(&mut next, |p| gone.contains(&(p.job.0, p.job.1)));
             out = self.share(&mut next, g)?;
         } else {
-            // The pistons around some place.
-            let mut any = || state.pistons[self.mixer.below(state.pistons.len())].at;
+            // The pistons around some place, mostly near one of the heavy segments.
+            let loads = self.loads(state);
+            let mut left = self.energy(&loads) * self.mixer.below(1 << 20) as f64 / f64::from(1 << 20);
+            let heavy = (0..self.n).find(|&s| { left -= self.tables.price[loads[s]]; left < 0.0 }).unwrap_or(0);
+            let own: Vec<&Placed> = state.pistons.iter().filter(|p| self.plan.world.pistons[p.spot].victim == heavy || p.needs.iter().any(|n| n.0 == heavy)).collect();
+            let mut any = || if own.is_empty() { state.pistons[self.mixer.below(state.pistons.len())].at } else { own[self.mixer.below(own.len())].at };
             let ((y, z), x) = (lane(any().0), any().1);
             let mut near: Vec<(i32, &Placed)> = state.pistons.iter().map(|p| {
                 let to = lane(p.at.0);
@@ -1158,7 +1174,7 @@ impl<'a> Builder<'a> {
         }
         self.mixer.shuffle(&mut out);
         for job in out {
-            next = self.insert(&next, job, tries)?;
+            next = self.insert(&next, job, tries, most)?;
         }
         Some(next)
     }
@@ -1274,10 +1290,11 @@ impl Builder<'_> {
         let from = self.steps;
         while self.steps < end {
             let heat = heat.0 + (heat.1 - heat.0) * (self.steps - from) as f64 / (end - from) as f64;
-            let Some(next) = self.change(&found.state, 4) else { continue };
+            let most = found.energy * (1.0 + heat * self.mixer.below(1024) as f64 / 1024.0);
+            let Some(next) = self.change(&found.state, 4, most) else { continue };
             let loads = self.loads(&next);
             let new = self.energy(&loads);
-            if new <= found.energy * (1.0 + heat * self.mixer.below(1024) as f64 / 1024.0) {
+            if new <= most {
                 (found.state, found.energy) = (next, new);
                 let rank = ranked(&loads);
                 if rank < found.rank {

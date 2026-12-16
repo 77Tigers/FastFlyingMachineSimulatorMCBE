@@ -147,11 +147,16 @@ fn main() {
             let steps = option("--steps").map_or_else(|| build::usual_steps(&plan), |s| s.parse().unwrap());
             if let Some(seeds) = option("--seeds") {
                 // To compare versions of the builder: what other random numbers give.
-                let pl = |seed| build::build(&plan, steps, seed, None).map_or(99, |l| l.loads().into_iter().max().unwrap());
-                let mut all: Vec<usize> = (1..=seeds.parse().unwrap()).map(pl).collect();
-                all.sort();
-                let mean = all.iter().sum::<usize>() as f64 / all.len() as f64;
-                return println!("mean {mean:.2} {all:?} {} ms each", began.elapsed().as_millis() as usize / all.len());
+                // The weight is a PL with fractions: it counts the lighter segments a little.
+                let one = |seed| build::build(&plan, steps, seed, None).map_or((99, 99.0), |layout| {
+                    let loads = layout.loads();
+                    (loads.iter().copied().max().unwrap(), loads.iter().map(|&l| 1.6f64.powi(l as i32)).sum::<f64>().log(1.6))
+                });
+                let mut all: Vec<(usize, f64)> = (1..=seeds.parse().unwrap()).map(one).collect();
+                all.sort_by(|a, b| a.1.total_cmp(&b.1));
+                let mean = |of: &dyn Fn(&(usize, f64)) -> f64| all.iter().map(of).sum::<f64>() / all.len() as f64;
+                return println!("mean {:.2} weight {:.3} {:?} {} ms each", mean(&|a| a.0 as f64), mean(&|a| a.1),
+                    all.iter().map(|a| a.0).collect::<Vec<_>>(), began.elapsed().as_millis() as usize / all.len());
             }
             let Some(layout) = build::build(&plan, steps, option("--seed").map_or(1, |s| s.parse().unwrap()), known.as_ref()) else { return println!("nothing found") };
             let took = began.elapsed();
@@ -169,7 +174,10 @@ fn main() {
         }
         Some("timing") => match import::layout(&Flyer::load(&args[1]).expect("FLYER")).and_then(|l| Ok((Timing::of(&l)?, l.loads()))) {
             Ok((timing, loads)) => print!("loads {loads:?}\n{}", timing.write()),
-            Err(reason) => eprintln!("{reason}"),
+            Err(reason) => {
+                eprintln!("{reason}");
+                std::process::exit(1)
+            }
         },
         Some("pistons") => {
             let l = import::layout(&Flyer::load(&args[1]).unwrap()).unwrap();

@@ -1,6 +1,8 @@
 // Builds every graph of a test set and compares built, estimated and best known PL.
 //   node tools/graph_bench.mjs GRAPHS.json [--steps N] [--only TEXT] [--jobs N] [--save DIR]
 //   node tools/graph_bench.mjs --collect MAX_SEGMENTS MAX_PL FLYER...    makes a test set of real flyers (best one per graph)
+//   node tools/graph_bench.mjs --rebuild FLYER...    builds real flyers again from scratch: with their own timing, and with
+//       only the words of their segments (any arrows). Takes --steps, --jobs and --save too.
 // A test: {name, arrows: ["A>B 2"], cycle, known: best PL or null, flyer: a real one or null, aside: true if not to tune on}.
 // Constructor score: sum of (built - target)^2, target = known PL or else the estimate; below target counts 0.
 // Predictor score: sum of (best PL - estimate)^2 over graphs with a flyer; a build counts only if lighter than the estimate.
@@ -11,9 +13,9 @@ import {fileURLToPath} from 'node:url';
 import {estimate,flyersOf,usualCycle} from '../viewer/graph/estimate.js';
 import {read} from '../viewer/graph/text.js';
 import {shape} from './graph_build.mjs';
-import {timingText} from '../viewer/graph/plan.js';
+import {timingText,freeText} from '../viewer/graph/plan.js';
 
-const tool=fileURLToPath(new URL('../target/release/graph-construct'+(process.platform==='win32'?'.exe':''),import.meta.url));
+const tool=process.env.GC??fileURLToPath(new URL('../target/release/graph-construct'+(process.platform==='win32'?'.exe':''),import.meta.url));
 const args=process.argv.slice(2),option=(name,other)=>{const at=args.indexOf(name);return at<0?other:args.splice(at,2)[1];};
 const own=flyer=>execFileSync(tool,['timing',flyer],{encoding:'utf8',stdio:['ignore','pipe','pipe']});
 if(args[0]==='--collect'){
@@ -38,6 +40,21 @@ const build=(text,out)=>new Promise(done=>{
   const child=spawn(tool,['build',...steps?['--steps',steps]:[],...out?['-o',out]:[]]);let got='';
   child.stdout.on('data',part=>{got+=part;});child.on('close',()=>done(got.trim().split('\n')[0]));child.stdin.end(text);
 });
+const all=async todo=>{await Promise.all(Array.from({length:jobs},async()=>{while(todo.length)await todo.shift()();}));};
+const plOf=got=>{const found=got.match(/PL (\d+).* flies .* (\d+) ms, /);return found?{pl:Number(found[1]),ms:Number(found[2])}:{why:got};};
+if(args[0]==='--rebuild'){
+  console.log(`${'flyer'.padEnd(44)} N   bps   real  own timing  own words`);
+  await all(args.slice(1).map(file=>async()=>{
+    const name=file.split('/').slice(-2).join('/').replace('.flyer','');let text;
+    try{text=own(file);}catch(error){console.log(`${name.padEnd(44)} ${String(error.stderr).trim().split('\n')[0].slice(0,90)}`);return;}
+    const words=[...text.matchAll(/word ([01]+)/g)].map(found=>found[1]),real=Math.max(...JSON.parse(text.split('\n')[0].slice(6)));
+    const out=kind=>save&&`${save}/${name.replace('/','_')}_${kind}.flyer`;
+    const same=plOf(await build(text.split('\n').slice(1).join('\n'),out('timing'))),free=plOf(await build(freeText(words.map(word=>Uint8Array.from(word,Number))),out('words')));
+    const show=got=>got.pl?`${got.pl} ${got.pl<real?'!':' '} ${(got.ms/1000).toFixed(1)}s`:`- ${got.why.slice(0,40)}`;
+    console.log(`${name.padEnd(44)} ${String(words.length).padEnd(3)} ${(10*words[0].replaceAll('0','').length/words[0].length).toFixed(2)} ${String(real).padStart(5)}  ${show(same).padEnd(12)} ${show(free)}`);
+  }));
+  process.exit();
+}
 const rows=[],tests=JSON.parse(readFileSync(args[0])).filter(test=>!only||test.name.includes(only));
 for(const test of tests){
   const {nodes,arrows}=read(JSON.stringify({arrows:test.arrows})),names=nodes.map(node=>node.name);
@@ -48,10 +65,9 @@ for(const test of tests){
   if(test.flyer)row.real=own(test.flyer).split('\n').slice(1).join('\n');
 }
 const todo=rows.flatMap(row=>[['made','text'],['with','real']].filter(([,from])=>row[from]).map(([to,from])=>async()=>{
-  const got=await build(row[from],save&&`${save}/${row.test.name}${to==='with'?'_own_timing':''}.flyer`),pl=got.match(/PL (\d+).* flies .* (\d+) ms, /);
-  row[to]=pl?{pl:Number(pl[1]),ms:Number(pl[2])}:{why:got};
+  row[to]=plOf(await build(row[from],save&&`${save}/${row.test.name}${to==='with'?'_own_timing':''}.flyer`));
 }));
-await Promise.all(Array.from({length:jobs},async()=>{while(todo.length)await todo.shift()();}));
+await all(todo);
 
 const sum={tune:[0,0,0],aside:[0,0,0]},show=got=>got?got.pl??'-':'';
 console.log(`${'graph'.padEnd(34)} N  bps   known  est  built  own timing`);
