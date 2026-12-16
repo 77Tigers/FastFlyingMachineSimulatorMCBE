@@ -250,6 +250,9 @@ impl Plan {
         parts.sort_by_key(|p| p.0);
         let firsts: Vec<usize> = parts.iter().scan(0, |sum, p| { *sum += p.1.spots.len(); Some(*sum - p.1.spots.len()) }).collect();
         let mut plan = Plan::empty(timing);
+        if let Some(s) = (0..timing.words.len()).find(|&s| arrows.iter().all(|a| a.0.0 != s)) {
+            return Err(format!("nothing can move segment {s}"));
+        }
         for (arrow, names, kind) in arrows {
             let (part, from) = (&parts[kind].1, plan.spots.len());
             let group = &part.groups[0];
@@ -263,12 +266,11 @@ impl Plan {
             let g = match plan.groups.iter().position(|g| g.victim == arrow.0) {
                 Some(g) => g,
                 None => {
-                    plan.groups.push(Group { victim: arrow.0, moves: 0, counts: vec![], arrows: vec![], sets: BTreeMap::new() });
+                    plan.groups.push(Group { victim: arrow.0, moves: timing.words[arrow.0].moves, counts: vec![], arrows: vec![], sets: BTreeMap::new() });
                     plan.groups.len() - 1
                 }
             };
             let to = &mut plan.groups[g];
-            to.moves |= group.moves;
             match timing.arrows.get(&arrow) {
                 Some(&count) => {
                     to.counts.push(count);
