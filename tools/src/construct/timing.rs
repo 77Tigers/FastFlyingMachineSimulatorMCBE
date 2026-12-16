@@ -119,8 +119,10 @@ impl Feed {
 /// A piston with everything it needs. `World::pistons` has the piston of every spot, with the same number.
 #[derive(Clone, Debug)]
 pub struct Spot {
-    /// Glue of the victim in the piston's lane.
+    /// The block of the victim that it pushes or pulls, in its own lane.
     pub contact: i32,
+    /// That block is a redstone block with glue in front of it: then the piston does not stick to its victim.
+    pub plate: bool,
     /// Sets of glue that carry it; one set is enough.
     pub covers: Vec<Vec<Near>>,
     pub feeds: Vec<Feed>,
@@ -138,7 +140,8 @@ pub struct Plan {
     pub groups: Vec<Group>,
 }
 
-const SPOTS: usize = 6;
+/// The most spots to keep for one piston.
+const SPOTS: usize = 8;
 
 impl Plan {
     pub fn new(timing: &Timing) -> Result<Self, String> {
@@ -194,7 +197,7 @@ impl Plan {
             let mut roles: Vec<Role> = moves.iter().zip(&ways).map(|(m, way)| {
                 let track = Track::new(self.world.c, way.iter().enumerate().fold(0, |w, (t, by)| w | (by.is_some() as u64) << t));
                 let fire = (m.tick - if m.pull { 2 } else { 0 }).rem_euclid(self.world.c);
-                Role { track, fire, x: 0, carry: way.iter().map(|by| by.map_or(0, |s| 1 << s)).collect(), wait: 0 }
+                Role { track, fire, x: 0, carry: vec![0; self.world.c as usize], wait: 0 }
             }).collect();
             let mut piston = Piston { sticky: first.pull, face, victim: first.victim, column, roles: vec![] };
             // Every role must act on the same block: shift the others to the contact of the first.
@@ -202,26 +205,31 @@ impl Plan {
             for (role, contact) in roles.iter_mut().zip(&contacts) {
                 role.x = contacts[0] - contact;
             }
-            for i in 0..roles.len() {
-                let wait = moves.iter().filter(|m| m.tick != moves[i].tick && roles[i].carry[m.tick as usize] == 1 << first.victim
-                    && self.world.touches(&piston, &roles[i], m.tick)).fold(0, |w, m| w | 1 << m.tick);
-                roles[i].wait = wait;
+            for role in &mut roles {
+                // Both segments of the arrow may carry it, in any order. But a pusher that touches its victim goes with
+                // that only: the other would push it into the victim.
+                for t in (0..self.world.c).filter(|&t| role.track.goes(t)) {
+                    let touches = !first.pull && self.world.touches(&piston, role, t);
+                    role.carry[t as usize] = if touches { 1 << first.victim } else { 1 << first.victim | 1 << first.source };
+                    if touches && role.fire != t && moves.iter().any(|m| m.tick == t) {
+                        role.wait |= 1 << t;
+                    }
+                }
             }
             piston.roles = roles;
-            if let Some(spot) = self.spot(piston, contacts[0], first.source) {
-                out.push(spot);
-                if out.len() == SPOTS {
-                    break;
+            for plate in [false, true] {
+                if out.len() < SPOTS && !(plate && first.pull) {
+                    out.extend(self.spot(piston.clone(), contacts[0], plate, first.source));
                 }
             }
         }
         out
     }
 
-    fn spot(&mut self, piston: Piston, contact: i32, source: usize) -> Option<usize> {
+    fn spot(&mut self, piston: Piston, contact: i32, plate: bool, source: usize) -> Option<usize> {
         let id = self.world.pistons.len();
         self.world.pistons.push(piston);
-        let spot = self.surroundings(id, contact, source);
+        let spot = self.surroundings(id, contact, plate, source);
         if spot.is_none() {
             self.world.pistons.pop();
         }
@@ -229,17 +237,18 @@ impl Plan {
         Some(id)
     }
 
-    fn surroundings(&self, id: usize, contact: i32, source: usize) -> Option<Spot> {
+    fn surroundings(&self, id: usize, contact: i32, plate: bool, source: usize) -> Option<Spot> {
         let (world, q) = (&self.world, &self.world.pistons[id]);
         let fits = |atom: Atom, side: bool| {
             let bad = world.clash(Atom::Piston(id), atom, side);
             move |dx: i32| dx.abs() <= REACH && bad >> (dx + REACH) & 1 == 0
         };
-        if !fits(Atom::Glue(q.victim), false)(contact) {
+        let blocks = [Atom::Glue(q.victim), Atom::Solid(q.victim), Atom::Power(q.victim, On::Still)];
+        if !(if plate { &blocks[1..] } else { &blocks[..1] }).iter().all(|&a| fits(a, false)(contact)) {
             return None;
         }
         // The ticks of each role at which nobody carries the piston yet.
-        let open: Vec<u64> = q.roles.iter().map(|r| r.track.moves & !world.carried(Atom::Glue(q.victim), r, false, contact)).collect();
+        let open: Vec<u64> = q.roles.iter().map(|r| r.track.moves & !world.carried(blocks[plate as usize], r, false, contact)).collect();
         let mut cells = vec![];
         let mut segments = vec![source, q.victim];
         segments.dedup();
@@ -271,12 +280,15 @@ impl Plan {
                         continue;
                     }
                     let fits = fits(atom, side);
+                    // Power through glue: that glue must not disturb the piston.
+                    let glue = world.clash(Atom::Piston(id), Atom::Glue(segment), side);
+                    let fits = |dx: i32| fits(dx) && (direct || on == On::Still || glue >> (dx + REACH) & 1 == 0);
                     feeds.extend((-REACH..=REACH).filter(|&dx| fits(dx) && q.roles.iter().all(|r| world.fires(atom, q, r, side, dx)))
                         .map(|dx| Feed { on, direct, near: Near { segment, side, dx } }));
                 }
             }
         }
-        (!covers.is_empty() && !feeds.is_empty()).then_some(Spot { contact, covers, feeds })
+        (!covers.is_empty() && !feeds.is_empty()).then_some(Spot { contact, plate, covers, feeds })
     }
 }
 

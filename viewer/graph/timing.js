@@ -39,7 +39,7 @@ export function ways(x,y,t,kind,rounds=1,more=false){
         if((tau===0||tau===3)&&((goX&&touchX)||(goY&&besideY&&!(tau===0&&!pull))))ok=false;
         if(tau===3&&goY&&touchY&&(pull||glued))ok=false;
       }else if((goX&&touchX)||(goY&&(besideY||(touchY&&(pull||glued))))){
-        if(!pull&&touchY&&!goY)ok=false; // it would shove Y
+        if(!pull&&touchY&&(!goY||(goX&&touchX)))ok=false; // it would shove Y, or X would if it goes first
         if(tau-last<2||tau>N-2)ok=false;
         const at=(e+tau)%N;
         moves.push(at);last=tau;

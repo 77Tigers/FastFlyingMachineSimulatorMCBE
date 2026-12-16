@@ -96,7 +96,10 @@ impl Layout {
             let near: Vec<_> = atoms.iter().filter(|(_, at, _)| (at.0 - lane.0).abs() + (at.1 - lane.1).abs() <= 1).collect();
             for role in &piston.roles {
                 let contact = x + self.world.contact(piston, role);
-                if !self.cells.iter().any(|c| c.segment == piston.victim && (c.lane, c.x) == (lane, contact)) {
+                // Only glue takes the rest of its segment along. A power block does if glue is right in front of it.
+                let mine = |x: i32| self.cells.iter().find(|c| c.segment == piston.victim && (c.lane, c.x) == (lane, x)).map(|c| c.kind);
+                let ahead = (contact..).map(mine).find(|k| *k == Some(Kind::Glue) || k.is_none());
+                if mine(contact).is_none() || ahead == Some(None) || (piston.sticky && mine(contact) != Some(Kind::Glue)) {
                     out.push(format!("piston {q} at {lane:?} x {x} fires at {} and misses segment {}", role.fire, piston.victim));
                 }
                 let carried = near.iter().fold(0, |set, &&(a, at, ax)| set | self.world.carried(a, role, at != lane, ax - x));

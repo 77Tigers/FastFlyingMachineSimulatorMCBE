@@ -237,7 +237,7 @@ impl World {
         role.at(t) + ahead - self.segments[q.victim].made(t)
     }
 
-    /// Is the block it pushes right in front of it at the start of tick t?
+    /// Is its victim's block right against its head at the start of tick t?
     pub fn touches(&self, q: &Piston, role: &Role, t: i32) -> bool {
         role.at(t) + q.face == self.contact(q, role) + self.segments[q.victim].made(t)
     }

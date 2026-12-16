@@ -1,7 +1,7 @@
 //! graph-construct check FLYER...     does the constructor's physics accept these flyers?
 //! graph-construct fuzz N FLYER...    change each flyer N times at random: does the physics agree with the simulator?
 use fastflyer::Flyer;
-use fastflyer_tools::construct::{build, export::flies, import, layout::*, timing::{Plan, Timing}};
+use fastflyer_tools::construct::{build, export::flies, import, layout::*, physics::Atom, timing::{Plan, Timing}};
 use std::collections::BTreeMap;
 
 /// splitmix64
@@ -157,6 +157,20 @@ fn main() {
             Ok((timing, loads)) => print!("loads {loads:?}\n{}", timing.write()),
             Err(reason) => eprintln!("{reason}"),
         },
+        Some("pistons") => {
+            let l = import::layout(&Flyer::load(&args[1]).unwrap()).unwrap();
+            for (q, &(lane, x)) in l.world.pistons.iter().zip(&l.pistons) {
+                println!("{} {} at {lane:?} x {x}", if q.sticky { "pull" } else { "push" }, q.victim);
+                for r in &q.roles {
+                    println!("   fire {} contact {} carry {:?} wait {:b}", r.fire, l.world.contact(q, r), r.carry, r.wait);
+                }
+                for (a, at, y) in l.atoms() {
+                    if (at.0 - lane.0).abs() + (at.1 - lane.1).abs() <= 1 && (y - x).abs() < 4 && !matches!(a, Atom::Piston(_)) {
+                        println!("      {a:?} {} {} carries {:b} fires {}", at == lane, y - x, l.world.carried(a, &q.roles[0], at != lane, y - x), l.world.fires(a, q, &q.roles[0], at != lane, y - x));
+                    }
+                }
+            }
+        }
         Some("spots") => {
             let text = std::io::read_to_string(std::io::stdin()).unwrap();
             let plan = Plan::new(&Timing::read(&text).unwrap()).unwrap();

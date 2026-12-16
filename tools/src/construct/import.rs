@@ -175,7 +175,7 @@ impl Layout {
     }
 
     /// Who carries each piston when: every segment that touches it and moves when it does.
-    fn carriers(&mut self) {
+    pub fn carriers(&mut self) {
         let (atoms, c) = (self.atoms(), self.world.c);
         for q in 0..self.pistons.len() {
             let (lane, x) = self.pistons[q];
