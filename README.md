@@ -133,6 +133,14 @@ arrow for one more, right-click for one less; right-click deletes a segment. Dra
 segment shows when it moves during a cycle; point at a segment to see what it weighs. `timing.js` finds that timing,
 `estimate.js` the loads.
 
+**Graph constructor.** `node tools/graph_build.mjs [--cycle RT] [-o OUT.flyer] "A>B 3" "B<A 1" ..` builds a flyer from a carry graph,
+in about a second for small graphs. It needs `target/release/graph-construct` (build command under "Research tools"), which can also
+`check FLYER..` the rules on real flyers and `build --from FLYER` to go on from a flyer. With `--free` `graph_build.mjs` keeps only when
+every segment moves, and `graph-construct build --timing FILE` then picks the arrows. `tools/graph_bench.mjs GRAPHS.json` compares
+built, estimated and best known PL; `tools/graph_explore.mjs SEGMENTS MOVES CYCLE` goes through all graphs where every segment plays the
+same part; `tools/graph_evolve.mjs` and `tools/word_evolve.mjs MOVES CYCLE LOG` keep changing graphs or words and build the results.
+Built flyers get a quick check only: run the 80 cases before banking.
+
 **Graph search.** `python tools/graph_search.py MOVES CYCLE PL` finds a carry graph of flat segments under a push limit, or says
 that none exists under the rules of `estimate.js` (needs OR-Tools; options in the file).
 
