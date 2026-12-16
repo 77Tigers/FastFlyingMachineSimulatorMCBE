@@ -1,0 +1,85 @@
+flyer                                        N   bps   real  own timing  own words
+pl3/compact_honey                            2   1.67     3  3   0.6s     3   0.7s
+pl3/compact_slime                            2   1.67     3  3   0.7s     3   0.7s
+pl3/upright_pair                             2   1.67     3  3   1.0s     3   0.8s
+pl7/diamond_2p5                              5   2.50     7  7   1.6s     7   3.0s
+pl7/tm_7pl_2.5bps                            has a SmoothStone
+pl8/hop_pair_rod_observer                    2   2.50     8  8   0.9s     8   2.1s
+pl8/mirrored_chains_shared_mwmw              15  2.50     8  - this timing cannot be built: these pisto - built: PL 9, loads [9, 9, 9, 8, 8, 9, 7,
+pl8/opus_cool                                31  2.50     8  - this timing cannot be built: these pisto 10   34.6s
+pl9/human_observer_hop                       2   2.50     9  8 ! 0.8s     8 ! 1.6s
+pl9/pulling_loop4                            4   2.50     9  9   2.0s     8 ! 2.1s
+pl9/rigid_chain_capped                       8   2.50     9  7 ! 1.6s     8 ! 4.4s
+pl10/human_observer_hop                      2   2.50     9  8 ! 1.2s     8 ! 1.3s
+pl10/pulling_alternating                     2   2.50    10  10   1.2s    8 ! 1.6s
+pl10/two_body_5slot_2bps                     2   2.00    10  10   1.2s    10   2.2s
+pl11/diagonal_alternating                    2   2.50    11  10 ! 1.9s    8 ! 1.8s
+pl11/free_arrows_3bps                        13  3.00    11  14   3.9s    13   5.5s
+pl11/human_hopping_pistons                   2   2.50    11  9 ! 1.8s     9 ! 1.6s
+pl12/ab_push_pull_2body                      2   2.50    12  8 ! 1.2s     8 ! 2.0s
+pl12/human_3bps_original                     has a Glass
+pl12/human_hopping_pistons_uneven            2   2.50    12  9 ! 1.9s     9 ! 1.2s
+pl12/human_tm_smol_3bps                      13  3.00    12  14   3.1s    14   4.2s
+pl13/crosslayer_materialswap                 2   2.50    13  9 ! 1.3s     9 ! 1.3s
+pl13/crosslayer_mirrorz                      2   2.50    13  9 ! 1.5s     9 ! 1.2s
+pl13/crosslayer_rodpower                     2   2.50    13  9 ! 1.0s     9 ! 1.1s
+pl13/crosslayer_upright                      2   2.50    13  9 ! 1.1s     9 ! 1.0s
+pl13/crosslayer_upright_swap                 2   2.50    13  9 ! 1.0s     9 ! 0.9s
+pl13/exclusive_roles_3bps                    has a Glass
+pl13/human_tm_smol_back11                    13  3.00    13  15   4.4s    14   6.3s
+pl14/exclusive_roles_3bps                    14  3.00    14  16   4.3s    14   5.9s
+pl14/human_tm_smol_back11x2                  13  3.00    14  15   3.4s    14   5.4s
+pl14/lightning_rods                          2   2.50    14  9 ! 1.3s     9 ! 1.2s
+pl14/material_swap                           2   2.50    14  9 ! 1.0s     9 ! 1.6s
+pl14/mmwmw_two_pulls                         14  3.00    14  16   4.1s    14   5.6s
+pl14/shared_redstone                         2   2.50    14  9 ! 1.5s     9 ! 1.4s
+pl14/upright                                 2   2.50    14  9 ! 1.3s     9 ! 1.3s
+pl15/exclusive_roles_3bps                    14  3.00    15  15   3.7s    14 ! 6.8s
+pl15/four_segment_ring                       4   2.50    15  9 ! 2.1s     9 ! 2.6s
+pl15/human_original_victim_observer          has a Glass
+pl15/mixed_screw_pl15                        20  3.33    15  25   7.1s    22   12.8s
+pl16/crossfeed_compact                       2   2.50    16  9 ! 1.4s     9 ! 1.0s
+pl16/crossfeed_honey_front                   2   2.50    16  9 ! 1.1s     9 ! 1.0s
+pl16/crossfeed_upright                       2   2.50    16  9 ! 1.3s     9 ! 1.2s
+pl16/mixed_screw_pl16                        18  3.33    16  27   5.6s    22   9.3s
+pl17/crossfeed_sidebridge                    2   2.50    17  9 ! 0.9s     9 ! 1.2s
+pl17/mixed_screw_pl17                        pistons of different segments share a move
+pl17/mmwmw_two_bodies_pulled_twice           15  3.00    17  19   6.0s    14 ! 7.0s
+pl18/crossfeed_longbridge                    2   2.50    18  9 ! 1.5s     9 ! 1.5s
+pl18/n3_five_body                            5   3.00    18  15 ! 3.6s    13 ! 3.4s
+pl18/twin_screw_mmwmmw_tailplate             41  3.33    18  50   131.6s  32   113.8s
+pl19/crossfeed_offset_rear                   2   2.50    19  9 ! 1.2s     9 ! 1.6s
+pl19/exclusive_roles_3bps                    14  3.00    19  16 ! 6.4s    14 ! 10.5s
+pl19/five_segment_ring_high                  5   3.00    19  15 ! 2.6s    13 ! 3.4s
+pl19/five_segment_ring_low                   5   3.00    19  15 ! 1.9s    13 ! 2.4s
+pl19/push_pull_mmwmmw_tight6                 6   3.33    19  23   4.8s    18 ! 5.8s
+pl19/push_pull_mmwmmw_tight12                12  3.33    19  27   6.6s    18 ! 13.2s
+pl20/crossfeed_wide_rear                     2   2.50    20  9 ! 1.2s     9 ! 1.6s
+pl20/push_pull_mmwmmw_tight6                 6   3.33    20  23   4.0s    18 ! 4.0s
+pl20/push_pull_mmwmmw_tight12                12  3.33    20  27   5.8s    18 ! 13.2s
+pl21/n4_twelve_body                          12  3.33    21  23   2.9s    20 ! 5.7s
+pl22/exclusive_roles_3p333                   13  3.33    22  24   4.4s    22   5.8s
+pl22/four_push_ring                          3   3.33    22  19 ! 1.6s    18 ! 1.3s
+pl22/pull_twice_mmwmmw                       3   3.33    22  18 ! 1.4s    17 ! 2.5s
+pl22/pull_twice_mmwmmw_ring6                 6   3.33    22  18 ! 2.7s    19 ! 4.4s
+pl22/pull_twice_mmwmmw_ring12                12  3.33    22  20 ! 4.3s    20 ! 7.9s
+pl22/push_pull_mmwmmw_ring12                 12  3.33    22  27   5.5s    18 ! 7.4s
+pl23/four_push_ring                          3   3.33    23  19 ! 2.1s    18 ! 1.5s
+pl24/pull_twice_mmwmmw                       3   3.33    24  17 ! 2.5s    18 ! 1.9s
+pl25/symmetric_ring_3p75                     4   3.75    25  27   2.8s    26   2.2s
+pl26/exclusive_roles_3p333                   13  3.33    26  25 ! 4.4s    20 ! 7.1s
+pl26/n6_screw_ring_3p75                      4   3.75    26  26   3.5s    26   3.2s
+pl29/shared_source_mmwmmw                    3   3.33    29  22 ! 3.2s    17 ! 3.1s
+pl33/two_body_3bps                           2   3.00    33  17 ! 2.0s    16 ! 2.1s
+pl34/ab_push_pull_7body                      has a GlazedTerracotta
+pl36/planar_mmwmmw                           3   3.33    36  22 ! 4.0s    19 ! 3.1s
+pl37/planar_mmwmmw                           3   3.33    37  22 ! 2.9s    19 ! 1.8s
+pl39/ring26_40_13_obs39                      26  3.08    39  45   14.9s   38 ! 22.6s
+pl42/ring26_40_13_obs                        26  3.08    42  47   21.7s   36 ! 15.6s
+pl43/mv4_symmetric_easy                      a piston does not fire once per cycle
+pl43/mv4_symmetric_easy_compact              a piston does not fire once per cycle
+pl45/mv4_symmetric_easy                      a piston does not fire once per cycle
+pl46/mv4_symmetric                           a piston does not fire once per cycle
+pl49/mv4                                     a piston does not fire once per cycle
+pl56/wmwmmm_screw6                           6   3.33    56  - this timing cannot be built: these pisto 20 ! 3.7s
+pl57/three_segment_mmwmmw                    3   3.33    57  22 ! 3.7s    19 ! 2.5s

@@ -46,3 +46,12 @@ PL11 (`bank/pl11/free_arrows_3bps`); with that flyer's own arrows it stays at PL
 ## How light can it be
 Best flyers per number of moves m in a cycle: 1.67 bps PL3, 2.5 PL7, 3 PL11, 3.33 PL15, 3.75 PL25 (m = 1, 2, 3, 4, 6). The first four
 are 4m - 1, which would give 3.57 bps at PL19 (bank PL23) and 3.75 at PL23.
+
+**Above 3 bps every segment needs at least 4 pistons of its own** (2026-12-16). A piston needs 4 ticks to fire and 2 per move, so between two
+of its firings it makes at most (P - 4) / 2 moves in P ticks. It always has the same block in front of it (blocks never leave their lane and
+cannot pass each other), so it always acts on the same segment, and between two firings that segment moves as far as the piston. With 3
+pistons on a segment, one of them has at most 3 moves from firing to firing on average, so 10 ticks for 3 moves: 3 bps at most. The same way:
+2 pistons 2.5 bps, 4 pistons 3.33, 5 pistons 3.57, 6 pistons 3.75. All pistons have to be carried all the time, so the average segment
+carries that many. So cycles between 3 and 3.33 bps (13 ticks, or 22 with pistons that fire twice) save no pistons compared with 3.33.
+Not covered: one push that moves two segments at once, and pistons that are moved by other pistons.
+
