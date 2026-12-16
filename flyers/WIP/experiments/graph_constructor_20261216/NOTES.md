@@ -126,6 +126,15 @@ only the loop at the back matters for the PL ("the back is sacred"), and the cha
 - More than two materials: pretending that different segments never stick gives 361.5 instead of 363.5 over the 25 test graphs.
 - Slower than 2.5 bps: the lightest flyers at 2 bps are PL7 and at 1.82 bps PL9 (2 pistons per segment are needed above 1.67 bps). All sets of 2 to 4 words were built for 2.5, 2.22 and 2 bps.
 
+- Pistons that take turns, but brought by different segments (two segments that start together bring two each): on paper 12 blocks per segment at 3.33 bps, but
+  built it is no lighter (25 test graphs 364.0 instead of 363.5; six segments in pairs PL16 both ways). Dropped.
+- Segments at the back that are only pulled: possible at 3.33 bps with two of them, starting 2 ticks apart, and four in front (starts 0, 2, 8, 10, 4, 6; no
+  loop of pushes). It flies, at PL17-18 with 6 segments; the wave gives PL16.
+
+## A lighter chain segment
+On paper a segment of the chain at 3.33 bps weighs 10: five blocks of glue in a plus, a power block behind the middle that fires all four pushers, and the four
+pistons it carries. Nothing in the physics forbids it. The builder gets to 11 (front) and 12-13.
+
 ## Does it always build, and how good is the estimate (2026-12-16, 16:30)
 Random connected graphs of 2 to 7 segments with 2 to 4 moves per cycle, every segment moved by 1 to 3 partners:
 - **All 1400 that have a timing were built**, with short builds (10,000-25,000 steps) and no error.

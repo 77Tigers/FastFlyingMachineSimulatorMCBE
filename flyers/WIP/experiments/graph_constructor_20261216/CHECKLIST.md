@@ -59,3 +59,12 @@ Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Starte
   later and pulled by the one that starts 4 ticks earlier ("the wave", NOTES). New lightest: 3.57 bps PL21 with 7 segments (bank PL23), 3.75 bps PL24 (bank PL25),
   3.33 bps PL16 with only 6 segments, 3 bps PL11 with 3 of 13 segments at 11. Average weight of a segment = 3.9 m - 1.9.
 - The estimate says little about which graph is lighter: over 5000 built graphs the correlation with the built PL is about 0.2.
+- 14:40-15:30 Builder: the price of a heavy segment grows faster (1.6 instead of 1.4), and a flyer that is its own image is kept whole. Switched off one by one: without
+  symmetry +1.6 PL over the 25 test graphs, without power through glue +1.5, without shared power +12.8; so all of them stay.
+  Website: eight workers instead of one, a build takes 1-3 s. Checked in a headless browser with three graphs.
+- 15:30 Banked 3.57 bps PL21 (7 segments), 3.75 bps PL24 (4 segments), 3.33 bps PL16 (6 segments), all 80/80.
+- 15:40 Fixed: a move that no piston can make was dropped without a word, and the flyer fell apart in the simulator. Now the builder refuses the timing.
+- 16:30 All 1400 random graphs that have a timing were built; the gap to the estimate is acknowledged (NOTES).
+- 16:30 Engine behind, chain in front (NOTES): why only the loop of segments at the back is heavy.
+- 17:10 Tried and dropped: pistons that take turns but are brought by different segments (NOTES). Fixed: the load of such a real flyer was counted too high.
+- 17:20 Banked **3.57 bps PL20** (11 segments) and **3.75 bps PL23** (7 segments), both 80/80.

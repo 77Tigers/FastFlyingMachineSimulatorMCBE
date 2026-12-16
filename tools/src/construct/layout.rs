@@ -157,15 +157,16 @@ impl Layout {
         }
         let c = self.world.c as usize;
         own.iter().enumerate().map(|(s, cells)| {
-            // Every role of a column is taken once, by any of its pistons.
+            // Every role of a column is taken once, so it carries at most as many of them as it carries roles, and as it has pistons.
             let riders = |t: usize| {
-                let mut taken = BTreeSet::new();
-                for (i, q) in self.world.pistons.iter().enumerate() {
-                    for (j, r) in q.roles.iter().enumerate().filter(|(_, r)| r.track.moves >> t & 1 == 1 && r.carry[t] >> s & 1 == 1) {
-                        taken.insert(if q.roles.len() > 1 { (q.column, j, r.fire) } else { (i, 0, -1) });
-                    }
+                let mut columns: BTreeMap<usize, (BTreeSet<usize>, usize)> = BTreeMap::new();
+                for q in &self.world.pistons {
+                    let roles: Vec<usize> = (0..q.roles.len()).filter(|&j| q.roles[j].track.moves >> t & 1 == 1 && q.roles[j].carry[t] >> s & 1 == 1).collect();
+                    let (taken, pistons) = columns.entry(q.column).or_default();
+                    *pistons += usize::from(!roles.is_empty());
+                    taken.extend(roles);
                 }
-                taken.len()
+                columns.values().map(|(taken, pistons)| taken.len().min(*pistons)).sum::<usize>()
             };
             cells + (0..c).map(riders).max().unwrap_or(0)
         }).collect()

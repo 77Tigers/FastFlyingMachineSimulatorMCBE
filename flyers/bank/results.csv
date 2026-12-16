@@ -135,3 +135,5 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 21,wave7_3p57,8,3580,3572,120,25000
 24,ring4_3p75,13,3763,3750,97,15000
 16,six_segments_3p33,10,3343,3333,83,20000
+20,wave11_3p57,2,3574,3572,177,39286
+23,wave7_3p75,10,3760,3750,149,26250
