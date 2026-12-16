@@ -23,12 +23,24 @@ export function timingText({words,rounds,picks},arrows){
   return lines.join('\n')+'\n';
 }
 
+export const names=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+/** The same text for the same graph, however its segments are named. Arrows: [from, '>' or '<', to, moves]. */
+export function shape(n,arrows){
+  let best=null;
+  (function go(order){
+    if(order.length<n){for(let i=0;i<n;i++)if(!order.includes(i))go([...order,i]);return;}
+    const text=arrows.map(([a,k,b,m])=>`${names[order[a]]}${k}${names[order[b]]} ${m}`).sort().join('|');
+    if(best===null||text<best)best=text;
+  })([]);
+  return best;
+}
+
 if(process.argv[1]&&process.argv[1]===fileURLToPath(import.meta.url)){
   const {read}=await import('../viewer/graph/text.js');
   const args=process.argv.slice(2),option=(name,length)=>{const at=args.indexOf(name);return at<0?null:args.splice(at,length)[length-1];};
   const cycle=Number(option('--cycle',2))||null,only=option('--timing',1),out=option('-o',2);
-  const {nodes,arrows}=read(JSON.stringify({arrows:args})),names=nodes.map(node=>node.name);
-  const [flyer]=flyersOf(names.length,arrows.map(a=>({...a,src:names.indexOf(a.src),dst:names.indexOf(a.dst)})));
+  const {nodes,arrows}=read(JSON.stringify({arrows:args})),named=nodes.map(node=>node.name);
+  const [flyer]=flyersOf(named.length,arrows.map(a=>({...a,src:named.indexOf(a.src),dst:named.indexOf(a.dst)})));
   const {pl,timing}=estimate(flyer.nodes.length,flyer.arrows,flyer.moves,cycle??usualCycle(flyer.moves));
   if(!timing.words)throw Error(`no timing (${timing.reason})`);
   const text=timingText(timing,flyer.arrows);

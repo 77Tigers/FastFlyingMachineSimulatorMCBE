@@ -10,24 +10,11 @@ import {availableParallelism} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {estimate,flyersOf,usualCycle} from '../viewer/graph/estimate.js';
 import {read} from '../viewer/graph/text.js';
-import {timingText} from './graph_build.mjs';
+import {timingText,shape} from './graph_build.mjs';
 
 const tool=fileURLToPath(new URL('../target/release/graph-construct'+(process.platform==='win32'?'.exe':''),import.meta.url));
 const args=process.argv.slice(2),option=(name,other)=>{const at=args.indexOf(name);return at<0?other:args.splice(at,2)[1];};
 const own=flyer=>execFileSync(tool,['timing',flyer],{encoding:'utf8',stdio:['ignore','pipe','pipe']});
-const letters=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
-
-/** The same text for the same graph, however its segments are named. */
-function shape(n,arrows){
-  let best=null;
-  (function go(order){
-    if(order.length<n){for(let i=0;i<n;i++)if(!order.includes(i))go([...order,i]);return;}
-    const text=arrows.map(([a,k,b,m])=>`${letters[order[a]]}${k}${letters[order[b]]} ${m}`).sort().join('|');
-    if(best===null||text<best)best=text;
-  })([]);
-  return best;
-}
-
 if(args[0]==='--collect'){
   const [,most,limit,...files]=args,found=new Map();
   for(const file of files){
