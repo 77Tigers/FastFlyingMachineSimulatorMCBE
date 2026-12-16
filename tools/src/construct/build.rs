@@ -1210,13 +1210,16 @@ const BUILDERS: usize = 8;
 const ROUNDS: usize = 8;
 
 /// The lightest layout found in about `steps` placements. After every round the worst builders go on with what the
-/// best ones have. With a `known` layout it starts from there.
+/// best ones have. With a `known` layout it starts from what that has of this plan.
 pub fn build(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>) -> Option<Layout> {
     let tables = Tables::new(plan);
+    let known = known.map(|layout| layout.onto(&plan.world.segments));
+    let known = known.as_ref();
     let mut builders: Vec<(Builder, Option<Found>)> = (0..BUILDERS)
         .map(|i| (Builder::new(plan, &tables, seed * BUILDERS as u64 + i as u64), None)).collect();
     for round in 0..ROUNDS {
-        let heat = |r: usize| 0.5 * (ROUNDS - r) as f64 / ROUNDS as f64;
+        // What is there already should not fall apart.
+        let heat = |r: usize| if known.is_some() { 0.15 } else { 0.5 } * (ROUNDS - r) as f64 / ROUNDS as f64;
         let heat = (heat(round), heat(round + 1));
         side_by_side(builders.iter_mut().map(|(b, found)| move || {
             let end = b.steps + steps / BUILDERS / ROUNDS;
@@ -1262,13 +1265,13 @@ impl Builder<'_> {
         for k in 0.. {
             // Not every graph has a symmetry that works.
             self.symmetric &= k < 10;
-            if (found.is_some() && k >= 5) || (found.is_none() && k >= 50 && self.steps >= end) {
+            if (found.is_some() && k >= 5) || (found.is_none() && k >= 50 && (known.is_some() || self.steps >= end)) {
                 break;
             }
             let state = match known {
                 None => self.start(3),
                 Some(layout) => {
-                    let (state, todo) = self.read(layout)?;
+                    let Some((state, todo)) = self.read(layout) else { continue };
                     if std::env::var("SHOW").is_ok() {
                         eprintln!("read: loads {:?}, {} pistons missing", self.loads(&state), todo.len());
                     }

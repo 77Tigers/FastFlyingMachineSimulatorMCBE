@@ -2,14 +2,21 @@
 use super::*;
 
 impl Builder<'_> {
-    /// The layout as a state of this plan, and the pistons that do not fit it: those still have to be placed. None if
+    /// The layout as a state of this plan, whose segments are the same, and the pistons that do not fit it: those still have to be placed. None if
     /// the plan needs other materials.
     pub(super) fn read(&mut self, layout: &Layout) -> Option<(State, Vec<Job>)> {
         let plan = self.plan;
         let low = |of: &dyn Fn(&Cell) -> i32| layout.cells.iter().map(of).min().unwrap_or(0);
         let (y, z, x) = (low(&|c| c.lane.0) - 3, low(&|c| c.lane.1) - 3, low(&|c| c.x) - REACH - 3);
         let place = |to: Lane, at: i32| (number((to.0 - y, to.1 - z)), at - x);
-        let slime = layout.world.slime.iter().enumerate().fold(0, |set, (s, &is)| set | (is as u64) << s);
+        // A segment without blocks may have any material that goes with the others.
+        let bare = |s: usize| layout.cells.iter().all(|c| c.segment != s);
+        let mut slime = 0;
+        for knot in 0..self.n {
+            let of = |s: usize| plan.knots[s].0 == knot;
+            let first = (0..self.n).find(|&s| of(s) && !bare(s)).map_or_else(|| self.mixer.below(2) == 1, |s| layout.world.slime[s] ^ plan.knots[s].1);
+            (0..self.n).filter(|&s| of(s)).for_each(|s| slime |= ((if bare(s) { first ^ plan.knots[s].1 } else { layout.world.slime[s] }) as u64) << s);
+        }
         let mut state = State { choice: vec![vec![]; plan.groups.len()], slime, glue: vec![vec![]; self.n], sources: vec![], pistons: vec![], orbits: 0, symmetry: None, middle: (0, 0) };
         for c in &layout.cells {
             if c.kind == Kind::Glue {

@@ -148,7 +148,7 @@ fn main() {
             if let Some(seeds) = option("--seeds") {
                 // To compare versions of the builder: what other random numbers give.
                 // The weight is a PL with fractions: it counts the lighter segments a little.
-                let one = |seed| build::build(&plan, steps, seed, None).map_or((99, 99.0), |layout| {
+                let one = |seed| build::build(&plan, steps, seed, known.as_ref()).map_or((99, 99.0), |layout| {
                     let loads = layout.loads();
                     (loads.iter().copied().max().unwrap(), loads.iter().map(|&l| 1.6f64.powi(l as i32)).sum::<f64>().log(1.6))
                 });
