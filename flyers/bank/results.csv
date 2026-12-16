@@ -132,3 +132,6 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 11,free_arrows_3bps,7,3007,3000,136,39000
 25,symmetric_ring_3p75,13,3763,3750,103,15000
 6,ring8_2p5,12,2512,2500,50,20000
+21,wave7_3p57,8,3580,3572,120,25000
+24,ring4_3p75,13,3763,3750,97,15000
+16,six_segments_3p33,10,3343,3333,83,20000

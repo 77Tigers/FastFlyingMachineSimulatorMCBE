@@ -133,18 +133,20 @@ ones, dragging from a segment an arrow (left push, right pull; again for one mor
 arrow for one more, right-click for one less; right-click deletes a segment. Drag pans, Shift+drag selects. Ctrl+C and Ctrl+V copy the selected part as JSON (`text.js` has the format). Parts with no arrow between them count as separate flyers, shown from left to right. The PL is that of the best timing (a fixed number of search steps in a worker; "≤" if it stopped early), and depends on the shape of the graph only, not on how it was drawn. A segment short of moves counts as unfinished: what is not drawn yet makes the rest. The bar under a
 segment shows when it moves during a cycle; point at a segment to see what it weighs. `timing.js` finds that timing,
 `estimate.js` the loads. **Build** makes a flyer with the graph (the one with a selected segment, if there are several): the
-constructor below as WebAssembly, on one thread, so it takes 5-30 s. Its link to the viewer holds the whole flyer (`#flyer=NAME|BASE64`).
+constructor below as WebAssembly in eight workers and keeps the lightest, in 1-6 s. Its link to the viewer holds the whole flyer (`#flyer=NAME|BASE64`).
 
 **Graph constructor.** `node tools/graph_build.mjs [--cycle RT] [-o OUT.flyer] "A>B 3" "B<A 1" ..` builds a flyer from a carry graph,
 in about a second for small graphs. It needs `target/release/graph-construct` (build command under "Research tools"), which can also
 `check FLYER..` the rules on real flyers and `build --from FLYER [--timing FILE]` to go on from a flyer, also with other words: segments that
-still move the same keep their blocks. With `--free` `graph_build.mjs` keeps only when
+still move the same keep their blocks, whatever their names. With `--free` `graph_build.mjs` keeps only when
 every segment moves, and `graph-construct build --timing FILE` then picks the arrows. `tools/graph_bench.mjs GRAPHS.json` compares
 built, estimated and best known PL, and `--rebuild FLYER..` builds real flyers again from scratch; `tools/graph_explore.mjs SEGMENTS MOVES CYCLE` goes through all graphs where every segment plays the
 same part; `tools/graph_evolve.mjs` and `tools/word_evolve.mjs MOVES CYCLE LOG` keep changing graphs or words and build the results (the
-last one changes the best flyers so far, `--start FLYER` to begin with one).
+last one changes the best flyers so far, `--start FLYER` to begin with one, `--rows` for segments that make all their moves in a row, which is
+the lightest from 3 bps on).
 The builder may use any arrow of the graph for a move as long as the numbers add up, and half of its attempts look for symmetric flyers
-(`tools/src/construct/build/symmetry.rs`). Built flyers get a quick check only: run the 80 cases before banking.
+(`tools/src/construct/build/symmetry.rs`). On large flyers up to four of its eight threads work on the same flyer, at different places.
+The same graph always gives the same flyer. Built flyers get a quick check only: run the 80 cases before banking.
 
 **Graph search.** `python tools/graph_search.py MOVES CYCLE PL` finds a carry graph of flat segments under a push limit, or says
 that none exists under the rules of `estimate.js` (needs OR-Tools; options in the file).
