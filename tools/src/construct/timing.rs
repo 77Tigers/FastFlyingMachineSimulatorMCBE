@@ -2,10 +2,15 @@
 //!
 //! A move of the timing (Y moves at tick t, by a piston that X brought) becomes one or more `Spot`s: a piston with
 //! exact blocks around it. `physics` decides which spots work, so a timing that cannot be built gives no spots.
+use super::layout::Layout;
 use super::physics::{Atom, On, Piston, Role, Track, World, REACH};
 use std::collections::BTreeMap;
 
-/// What `tools/graph_build.mjs` prints.
+/// In a way, the letter of segment 0; a dot is nobody.
+const FIRST: u8 = b'0';
+
+/// What `tools/graph_build.mjs` prints: a word per segment, the moves, and per move the ways that its piston can
+/// spend the cycle (tick by tick: the segment that carries it).
 pub struct Timing {
     pub c: i32,
     pub words: Vec<Track>,
@@ -36,13 +41,56 @@ impl Timing {
                 Some(&"move") => moves.push(Move { victim: number(1)?, tick: number(2)? as i32, pull: part[3] == "pull", source: number(4)?, ways: vec![] }),
                 Some(&"way") => {
                     let m = moves.last_mut().ok_or("way before move")?;
-                    let way = part[1].bytes().map(|b| match b { b'x' => Some(m.source), b'y' => Some(m.victim), _ => None }).collect();
-                    m.ways.push(way);
+                    m.ways.push(part[1].bytes().map(|b| b.checked_sub(FIRST).map(usize::from)).collect());
                 }
                 _ => return Err(format!("bad line: {line}")),
             }
         }
         Ok(Timing { c, words, moves })
+    }
+
+    pub fn write(&self) -> String {
+        let mut out = String::new();
+        for word in &self.words {
+            out += &format!("word {}\n", (0..self.c).map(|t| if word.goes(t) { '1' } else { '0' }).collect::<String>());
+        }
+        for m in &self.moves {
+            out += &format!("move {} {} {} {}\n", m.victim, m.tick, if m.pull { "pull" } else { "push" }, m.source);
+            for way in &m.ways {
+                out += &format!("way {}\n", way.iter().map(|by| by.map_or('.', |s| (FIRST + s as u8) as char)).collect::<String>());
+            }
+        }
+        out
+    }
+
+    /// The timing that a real flyer has.
+    pub fn of(layout: &Layout) -> Result<Self, String> {
+        let world = &layout.world;
+        let mut moves: Vec<Move> = vec![];
+        for q in &world.pistons {
+            for role in &q.roles {
+                let tick = (role.fire + if q.sticky { 2 } else { 0 }) % world.c;
+                // The last to carry it before it fired, other than the victim, brought it.
+                let by = |back: i32| role.carry[(role.fire - back).rem_euclid(world.c) as usize] & !(1 << q.victim);
+                let source = (1..world.c).map(by).find(|&c| c != 0).ok_or("a piston that nobody brings")?.trailing_zeros() as usize;
+                let way = (0..world.c).map(|t| {
+                    let carry = role.carry[t as usize];
+                    let one = if carry >> source & 1 == 1 && !(world.touches(q, role, t) && carry >> q.victim & 1 == 1) { 1 << source } else { carry };
+                    (one != 0).then_some(one.trailing_zeros() as usize)
+                }).collect();
+                let at = moves.iter().position(|m| m.victim == q.victim && m.tick == tick).unwrap_or(moves.len());
+                if at == moves.len() {
+                    moves.push(Move { victim: q.victim, tick, pull: q.sticky, source, ways: vec![] });
+                }
+                if moves[at].source != source || moves[at].pull != q.sticky {
+                    return Err("pistons of different segments share a move".into());
+                }
+                if !moves[at].ways.contains(&way) {
+                    moves[at].ways.push(way);
+                }
+            }
+        }
+        Ok(Timing { c: world.c, words: world.segments.clone(), moves })
     }
 }
 

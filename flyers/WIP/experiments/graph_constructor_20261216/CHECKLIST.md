@@ -16,3 +16,4 @@ Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Starte
 
 - 2026-12-16 01:49 GO.
 - 02:17 Tables done (`tools/src/construct/physics.rs`, `graph-construct check | fuzz`). 53 non-nk bank flyers up to PL19: 47 accepted with the load equal to the real one (one column load is an upper bound, 19 of 17), 2 rejected (loose glue blocks that ride as passengers), 4 skipped (glass or stone). 35000 random changes: nothing that the tables accept fails in the simulator.
+- 02:24 First builder works: five-segment ring graph PL16, 80/80, 1.2 s (bank PL19).

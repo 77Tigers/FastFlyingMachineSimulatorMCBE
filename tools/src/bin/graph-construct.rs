@@ -153,6 +153,10 @@ fn main() {
                 flyer.save(out).unwrap();
             }
         }
+        Some("timing") => match import::layout(&Flyer::load(&args[1]).expect("FLYER")).and_then(|l| Ok((Timing::of(&l)?, l.loads()))) {
+            Ok((timing, loads)) => print!("loads {loads:?}\n{}", timing.write()),
+            Err(reason) => eprintln!("{reason}"),
+        },
         Some("spots") => {
             let text = std::io::read_to_string(std::io::stdin()).unwrap();
             let plan = Plan::new(&Timing::read(&text).unwrap()).unwrap();

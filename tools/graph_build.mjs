@@ -7,7 +7,8 @@ import {estimate,flyersOf,usualCycle} from '../viewer/graph/estimate.js';
 import {ways,counts} from '../viewer/graph/timing.js';
 
 /** The timing as text: the word of every segment, then every move with the piston that makes it, and all ways that
- * piston can spend the cycle (tick by tick: x, y = carried by the segment that brought it / that it acts on). */
+ * piston can spend the cycle (tick by tick: the segment that carries it, 0 1 2 ... as letters from '0' on). */
+const letter=segment=>String.fromCharCode(48+segment);
 export function timingText({words,rounds,picks},arrows){
   const C=words[0].length,lines=words.map(word=>`word ${[...word].join('')}`),segments=words.map(word=>({word,sum:counts(word)}));
   if(rounds>1)throw Error('pistons that fire once in several cycles are not supported yet');
@@ -15,14 +16,14 @@ export function timingText({words,rounds,picks},arrows){
     const {src,kind}=arrows[arrow],seen=new Set();
     lines.push(`move ${y} ${t} ${kind} ${src}`);
     for(const way of ways(segments[src],segments[y],t,kind,1,true)){
-      const text=Array(C).fill('.');for(const u of way.byX)text[u]='x';for(const u of way.byY)text[u]='y';
+      const text=Array(C).fill('.');for(const u of way.byX)text[u]=letter(src);for(const u of way.byY)text[u]=letter(y);
       if(!seen.has(text.join('')))lines.push(`way ${text.join('')}`);seen.add(text.join(''));
     }
   }
   return lines.join('\n')+'\n';
 }
 
-if(process.argv[1]===fileURLToPath(import.meta.url)){
+if(process.argv[1]&&process.argv[1]===fileURLToPath(import.meta.url)){
   const {read}=await import('../viewer/graph/text.js');
   const args=process.argv.slice(2),option=(name,length)=>{const at=args.indexOf(name);return at<0?null:args.splice(at,length)[length-1];};
   const cycle=Number(option('--cycle',2))||null,only=option('--timing',1),out=option('-o',2);
