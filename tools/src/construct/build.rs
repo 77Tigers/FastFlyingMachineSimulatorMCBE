@@ -152,13 +152,28 @@ struct Tables {
     found: Mutex<HashMap<(usize, usize, [bool; 7]), [Offsets; 2]>>,
     /// The ticks at which glue takes a piston along: per spot and role, see `ride`.
     rides: Vec<Vec<Arc<Vec<u64>>>>,
-    /// What a segment of this weight costs.
-    price: Vec<f64>,
+}
+
+/// What a segment costs, by its weight. The more a next block costs compared with the last one, the more it counts how heavy the
+/// heaviest segments are, and the less how heavy all of them are together.
+struct Price(Vec<f64>);
+impl Price {
+    fn new(growth: f64) -> Arc<Self> {
+        Arc::new(Price((0..250).map(|weight| growth.powi(weight)).collect()))
+    }
+    fn all(&self, loads: &[usize]) -> f64 {
+        loads.iter().map(|&l| self.0[l]).sum()
+    }
+    /// What `c` more blocks on segment s cost.
+    fn extra(&self, loads: &[usize], s: usize, c: u8) -> f64 {
+        if c == FAR { f64::INFINITY } else { self.0[loads[s] + c as usize] - self.0[loads[s]] }
+    }
 }
 
 struct Builder<'a> {
     plan: &'a Plan,
     tables: &'a Tables,
+    price: Arc<Price>,
     n: usize,
     mixer: Mixer,
     /// Kept, because making them takes time.
@@ -325,10 +340,6 @@ impl Tables {
             plan.world.carried(Atom::Glue(segment), r, side, dx)
         }).collect())));
         let rides = plan.world.pistons.iter().map(|q| q.roles.iter().map(&mut ride).collect()).collect();
-        let mut price = vec![1.0];
-        for i in 0..250 {
-            price.push(price[i] * 1.6);
-        }
         // Atoms in the order of `code`.
         let words: Vec<u64> = plan.world.segments.iter().map(|s| s.moves).collect();
         let mut names = HashMap::new();
@@ -339,11 +350,7 @@ impl Tables {
         let mut kinds: Vec<_> = (0..5 * n).map(|i| (name(format!("{} {}", i / n, words[i % n])), [i % n; 2], usize::MAX)).collect();
         let blocks = names.len();
         kinds.extend(plan.world.pistons.iter().zip(&plan.spots).map(|(q, spot)| (blocks + spot.kind, [spot.source, q.victim], q.column)));
-        Tables { clash: (0..all).map(|_| OnceLock::new()).collect(), kinds, found: Mutex::default(), rides, price }
-    }
-    /// What `c` more blocks on segment s cost.
-    fn extra(&self, loads: &[usize], s: usize, c: u8) -> f64 {
-        if c == FAR { f64::INFINITY } else { self.price[loads[s] + c as usize] - self.price[loads[s]] }
+        Tables { clash: (0..all).map(|_| OnceLock::new()).collect(), kinds, found: Mutex::default(), rides }
     }
 }
 
@@ -373,7 +380,7 @@ impl Feed {
 
 impl<'a> Builder<'a> {
     fn new(plan: &'a Plan, tables: &'a Tables, seed: u64) -> Self {
-        Builder { plan, tables, n: plan.world.segments.len(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, symmetric: seed as usize % BUILDERS < BUILDERS / 2, full: false, why: "" }
+        Builder { plan, tables, price: Price::new(GROWTH.0), n: plan.world.segments.len(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, symmetric: seed as usize % BUILDERS < BUILDERS / 2, full: false, why: "" }
     }
 
     /// Bad offsets `x of b - x of a`, in the same lane and beside it. `same`: both stick to each other.
@@ -560,12 +567,12 @@ impl<'a> Builder<'a> {
                     (0..c).for_each(|t| with[s * c + t] += (ticks >> t & 1) as u8);
                 }
             }
-            (0..self.n).map(|s| self.tables.price[own[s] + self.riders(&with, s)] - self.tables.price[own[s] + self.riders(ride, s)]).sum()
+            (0..self.n).map(|s| self.price.0[own[s] + self.riders(&with, s)] - self.price.0[own[s] + self.riders(ride, s)]).sum()
         }).collect()
     }
 
     fn energy(&self, loads: &[usize]) -> f64 {
-        loads.iter().map(|&l| self.tables.price[l]).sum()
+        self.price.all(loads)
     }
 
     /// Fills `out` for segment s, for the kinds that it wants. `free`: where its glue, any block, still and pulsing power may be.
@@ -774,7 +781,7 @@ impl<'a> Builder<'a> {
 
     /// The same, with no new glue further than `deep` from what is there.
     fn insert_near(&mut self, state: &State, job: Job, tries: usize, deep: u8, most: f64) -> Option<State> {
-        let (plan, tables) = (self.plan, self.tables);
+        let (plan, prices) = (self.plan, self.price.clone());
         let atoms = self.atoms(state);
         let mut area = Area::new(&atoms);
         let group = &plan.groups[job.0];
@@ -788,7 +795,7 @@ impl<'a> Builder<'a> {
         let room = (most - before) / state.order() as f64;
         // So many blocks of a segment still fit in the energy that is left.
         let limit = deep;
-        let deep: Vec<u8> = (0..self.n).map(|s| (1..=limit).take_while(|&c| tables.extra(&loads, s, c) <= room).count() as u8).collect();
+        let deep: Vec<u8> = (0..self.n).map(|s| (1..=limit).take_while(|&c| prices.extra(&loads, s, c) <= room).count() as u8).collect();
         self.full |= deep.iter().any(|&d| d < limit);
         // It touches both segments, so it is close to the glue that they have.
         let far = options.iter().map(|&s| plan.spots[s].far()).max()?;
@@ -840,7 +847,7 @@ impl<'a> Builder<'a> {
             } else {
                 reach.at((at.0, at.1 + n.dx))
             };
-            tables.extra(&loads, n.segment, c)
+            prices.extra(&loads, n.segment, c)
         };
         let mut best: Vec<(f64, usize, At)> = vec![];
         for (o, &spot) in options.iter().enumerate() {
@@ -872,7 +879,7 @@ impl<'a> Builder<'a> {
                     for k in 0..want.plate {
                         let block = costs[victim].at(BLOCK, (i, at.1 + want.contact + k));
                         // In a longer row the first ones hang on the last.
-                        cost += if block == 0 { 0.0 } else if block == FAR && want.plate == 1 { f64::INFINITY } else { tables.extra(&loads, victim, 1) };
+                        cost += if block == 0 { 0.0 } else if block == FAR && want.plate == 1 { f64::INFINITY } else { prices.extra(&loads, victim, 1) };
                     }
                     if cost >= limit {
                         continue;
@@ -889,7 +896,7 @@ impl<'a> Builder<'a> {
                                 return near(at, f.near, f.kind());
                             }
                             let c = behind(at, f.near.dx, face).map(|(_, p)| c.at(OBSERVER, p)).min().unwrap();
-                            tables.extra(&loads, f.near.segment, c)
+                            prices.extra(&loads, f.near.segment, c)
                         }).fold(f64::INFINITY, f64::min);
                     }
                     if cost > room {
@@ -940,7 +947,7 @@ impl<'a> Builder<'a> {
 
     /// Puts a piston in this very place, with the cheapest glue and power around it.
     fn place(&mut self, state: &State, job: Job, spot: usize, at: At, costs: &[Costs], loads: &[usize], riding: &[f64]) -> Option<State> {
-        let (plan, tables) = (self.plan, self.tables);
+        let (plan, prices) = (self.plan, self.price.clone());
         let (want, victim) = (&plan.spots[spot], plan.world.pistons[spot].victim);
         let mut next = state.clone();
         let places = |n: &Near| places(at, n);
@@ -962,7 +969,7 @@ impl<'a> Builder<'a> {
         let mut covers: Vec<(f64, &Vec<Near>)> = want.covers.iter().zip(riding).map(|(set, ride)| {
             let cost: f64 = set.iter().map(|n| {
                 let c = places(n).into_iter().map(|p| costs[n.segment].at(GLUE, p)).min().unwrap();
-                tables.extra(loads, n.segment, c)
+                prices.extra(loads, n.segment, c)
             }).sum::<f64>() + ride;
             (cost * (1.0 + self.mixer.below(16) as f64 / 1024.0), set)
         }).filter(|c| c.0 < f64::INFINITY).collect();
@@ -1020,12 +1027,12 @@ impl<'a> Builder<'a> {
 
     /// New sources that would fire a piston in this place, the cheapest first.
     fn options(&mut self, spot: usize, at: At, costs: &[Costs], loads: &[usize]) -> Vec<(f64, usize, Source)> {
-        let (plan, tables) = (self.plan, self.tables);
+        let (plan, prices) = (self.plan, self.price.clone());
         let mut options: Vec<(f64, usize, Source)> = vec![];
         for f in &plan.spots[spot].feeds {
             let s = f.near.segment;
             let mut option = |c: u8, kind, at, through| if c != FAR {
-                options.push((tables.extra(loads, s, c), self.mixer.below(1 << 20), Source { segment: s, kind, at, through }));
+                options.push((prices.extra(loads, s, c), self.mixer.below(1 << 20), Source { segment: s, kind, at, through }));
             };
             if f.direct {
                 behind(at, f.near.dx, plan.world.pistons[spot].face).for_each(|(d, p)| option(costs[s].at(OBSERVER, p), Kind::Observer(d), p, None));
@@ -1230,7 +1237,7 @@ impl<'a> Builder<'a> {
     fn somewhere(&mut self, state: &State) -> At {
         let loads = self.loads(state);
         let mut left = self.energy(&loads) * self.mixer.below(1 << 20) as f64 / f64::from(1 << 20);
-        let heavy = (0..self.n).find(|&s| { left -= self.tables.price[loads[s]]; left < 0.0 }).unwrap_or(0);
+        let heavy = (0..self.n).find(|&s| { left -= self.price.0[loads[s]]; left < 0.0 }).unwrap_or(0);
         let own: Vec<&Placed> = state.pistons.iter().filter(|p| self.plan.world.pistons[p.spot].victim == heavy || p.needs.iter().any(|n| n.0 == heavy)).collect();
         let mut any = || if own.is_empty() { state.pistons[self.mixer.below(state.pistons.len())].at } else { own[self.mixer.below(own.len())].at };
         (any().0, any().1)
@@ -1326,6 +1333,8 @@ pub fn usual_steps(plan: &Plan) -> usize {
 /// How many builders work side by side, each with its own random numbers and on its own thread.
 const BUILDERS: usize = 8;
 const ROUNDS: usize = 8;
+/// How fast the price of a segment grows per block, in the first and in the last round.
+const GROWTH: (f64, f64) = (1.2, 1.6);
 /// Placements that a builder of a team does before the others get to see them.
 const TURN: usize = 5;
 
@@ -1347,6 +1356,9 @@ pub fn build(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>) -> Op
         // What is there already should not fall apart, so there it counts how heavy one segment is.
         let heat = |done: f64| if known.is_some() { (2.0 / segments as f64).min(0.5) } else { 0.5 } * (1.0 - done);
         let heat = (heat(round as f64 / ROUNDS as f64), heat((round + 1) as f64 / ROUNDS as f64));
+        let price = Price::new(GROWTH.0 + (GROWTH.1 - GROWTH.0) * round as f64 / (ROUNDS - 1) as f64);
+        builders.iter_mut().for_each(|b| b.price = price.clone());
+        flyers.iter_mut().flatten().for_each(|f| f.energy = price.all(&builders[0].loads(&f.state)));
         side_by_side(builders.chunks_mut(team).zip(&mut flyers).map(|(team, found)| move || {
             if let Some(found) = found {
                 improve(team, found, steps / ROUNDS / (BUILDERS / team.len()), heat);

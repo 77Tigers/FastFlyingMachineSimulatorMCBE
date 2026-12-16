@@ -44,8 +44,8 @@ PL11 (`bank/pl11/free_arrows_3bps`); with that flyer's own arrows it stays at PL
   These are short builds and were checked by the constructor only, not on the 80 cases.
 
 ## How light can it be
-Best flyers per number of moves m in a cycle: 1.67 bps PL3, 2.5 PL7, 3 PL11, 3.33 PL15, 3.75 PL25 (m = 1, 2, 3, 4, 6). The first four
-are 4m - 1, which would give 3.57 bps at PL19 (bank PL23) and 3.75 at PL23.
+Best flyers per number of moves m in a cycle: 1.67 bps PL3, 2.5 PL6, 3 PL11, 3.33 PL15, 3.57 PL22, 3.75 PL24 (m = 1 to 6). 4m - 1 fits 1, 3 and
+4 moves, and would give 3.57 bps at PL19 and 3.75 at PL23.
 
 **Above 3 bps every segment needs at least 4 pistons of its own** (2026-12-16). A piston needs 4 ticks to fire and 2 per move, so between two
 of its firings it makes at most (P - 4) / 2 moves in P ticks. It always has the same block in front of it (blocks never leave their lane and
@@ -55,3 +55,50 @@ pistons on a segment, one of them has at most 3 moves from firing to firing on a
 carries that many. So cycles between 3 and 3.33 bps (13 ticks, or 22 with pistons that fire twice) save no pistons compared with 3.33.
 Not covered: one push that moves two segments at once, and pistons that are moved by other pistons.
 
+## Moves right after each other
+A segment that makes all its moves back to back and then rests ("1010100000" for 3 moves in 10 ticks) is the lightest kind at every speed
+from 3 bps on (2026-12-16). Built with every set of words that stays the same 2 ticks later, so with all phases of one or more patterns:
+
+| speed | only back to back | best with another pattern |
+|---|---|---|
+| 3 | PL12, 10.4 blocks on average | PL13, 12.8 |
+| 3.33 | PL16, 14.2 | PL17, 16.5 |
+| 3.57 | PL22, 20.1 | PL26, 25.1 |
+| 3.75 | PL27, 24.1 | PL30, 29.2 |
+
+The best human flyers at 3 and 3.33 bps (`mixed_screw_pl15`) only have such words too. So the word search only needs to choose how many segments
+start at each tick: `word_evolve.mjs --rows`. At 2.5 bps it is different: the PL6 flyer has four back to back words (one per phase) and four of
+"10001000".
+
+## PL6 at 2.5 bps
+`bank/pl6/ring8_2p5`, 8 segments, 80/80. The word search always ended with a single segment at PL7. In the best of those flyers two groups of four
+segments flew next to each other, the second one a tick later, and the first group only was PL6 because it used a power block of the second one.
+Alone it was PL7. With the second group 2 ticks later instead of 1 they help each other both ways: a ring of eight segments where every neighbour
+moves every neighbour, all PL6 or less.
+
+## What a segment is made of
+Averages over the segments of the lightest flyers (2026-12-16), m = moves per cycle:
+
+| speed | m | pistons it carries | power | glue | total |
+|---|---|---|---|---|---|
+| 2.5 | 2 | 2.0 | 1.4 | 2.4 | 5.8 |
+| 3 | 3 | 3.5 | 1.5 | 4.7 | 9.7 |
+| 3.33 | 4 | 4.5 | 2.0 | 7.0 | 13.5 |
+| 3.57 | 5 | 5.9 | 2.1 | 9.6 | 17.6 |
+| 3.75 | 6 | 6.6 | 3.0 | 12.1 | 21.8 |
+
+So per move one piston, half a power block and, after the first move, 2.4 glue: **total = 3.9 m - 1.9**. With perfectly balanced segments that is PL6, 10, 14,
+18 and 22. PL12 above 3 bps (m = 4 at least) would need 5.5 glue per segment instead of 7, so another way to lay out the glue, not a better search.
+
+## The wave
+In the lightest flyers from 3 bps on almost every piston is one of two kinds:
+- X pushes Y, and X starts its moves 4 ticks after Y (85 %, usually all but one of the pushes on Y come from one X);
+- X pulls Y, and X starts 4 ticks before Y (one pull, on the move before last).
+
+So Y is pushed by the segment that starts 4 ticks later and pulled by the one that starts 4 ticks earlier. The reason: at C = 2m + 4 a piston has to rest
+4 ticks after it fires and then makes all its moves back to back, so it moves exactly like a segment that starts 4 ticks after the move it caused:
+one block of glue carries it the whole way. Segments 4 ticks apart form a wave: 3 phases at 3.33 bps (0, 4, 8), 5 at 3 bps, 7 at 3.57, 4 at 3.75. With the same number
+of segments at every phase: 6 segments at 3.33 bps give PL16 (`target/ws_4_12_2`, 1 s), 4 segments at 3.75 bps PL24.
+
+Graphs that keep to this rule are not light by themselves, though: over 5000 graphs built earlier neither the estimate nor the number of arrows,
+partners, moves off the wave, or same-material neighbours says much about the built PL (correlations below 0.3). Building is the only good test.
