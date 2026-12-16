@@ -948,6 +948,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl6/ring8_2p5.flyer": {
+      "sha256": "acf6b70afbe63c36fa851e800391099e569183e0ac07b6e2d07887d080d4660b",
+      "ticks": 10000,
+      "distance": 2500,
+      "speed_bps": 2.5,
+      "extensions": 20000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl60/nk_square_n15.flyer": {
       "sha256": "c5f90b2adabd6e87b95f06aec8797a723976a2018d356d73468302570d0b7331",
       "ticks": 10000,
