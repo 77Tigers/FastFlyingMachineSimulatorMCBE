@@ -28,8 +28,8 @@ const NEAR: usize = 41;
 type Board = Vec<u128>;
 /// Lane number and x.
 type At = (usize, i32);
-/// Group and place in its option.
-type Job = (usize, usize);
+/// A piston to place: its group, the moves that it makes with the others of its column, and its number there.
+type Job = (usize, u64, usize);
 
 const SIDE: [usize; 4] = [SIZE, SIZE.wrapping_neg(), 1, 1usize.wrapping_neg()];
 
@@ -101,7 +101,8 @@ struct Source {
 
 #[derive(Clone)]
 struct State {
-    choice: Vec<usize>,
+    /// Per group: how its moves are shared out, as sets.
+    choice: Vec<Vec<u64>>,
     slime: u64,
     glue: Vec<Vec<At>>,
     sources: Vec<Option<Source>>,
@@ -606,16 +607,20 @@ impl<'a> Builder<'a> {
         let plan = self.plan;
         let atoms = self.atoms(state);
         let mut area = Area::new(&atoms);
-        // It touches both segments, so it is close to the glue that they have.
-        for s in [plan.groups[job.0].source, plan.groups[job.0].victim] {
-            area.close(&state.glue[s], deep as usize);
-        }
-        let options = &plan.groups[job.0].options[state.choice[job.0]][job.1];
         let group = &plan.groups[job.0];
-        let same = state.slime >> group.source & 1 == state.slime >> group.victim & 1;
+        // Pistons of one column have the same roles.
+        let column = state.pistons.iter().find(|p| (p.job.0, p.job.1) == (job.0, job.1)).map(|p| plan.world.pistons[p.spot].column);
+        let options: Vec<usize> = group.sets[&job.1].iter().copied()
+            .filter(|&s| plan.suits(s, state.slime) && column.is_none_or(|c| plan.world.pistons[s].column == c)).collect();
+        // It touches both segments, so it is close to the glue that they have.
+        area.close(&state.glue[group.victim], deep as usize);
+        let source = plan.spots[*options.first()?].source;
+        if options.iter().all(|&s| plan.spots[s].source == source) {
+            area.close(&state.glue[source], deep as usize);
+        }
         // What the spots ask of every segment.
         let mut wants = vec![[false; 4]; self.n];
-        for &spot in options {
+        for &spot in &options {
             let want = &plan.spots[spot];
             wants[plan.world.pistons[spot].victim] = [true, want.plate > 0, false, false];
             want.covers.iter().flatten().for_each(|n| wants[n.segment][GLUE] = true);
@@ -636,11 +641,8 @@ impl<'a> Builder<'a> {
             if c == FAR { f64::INFINITY } else { c as f64 * price[n.segment] }
         };
         let mut best: Vec<(f64, usize, At)> = vec![];
-        for &spot in options {
+        for &spot in &options {
             let (want, victim) = (&plan.spots[spot], plan.world.pistons[spot].victim);
-            if same && !want.same {
-                continue;
-            }
             let contact = Near { segment: victim, side: false, dx: want.contact + want.plate };
             let face = plan.world.pistons[spot].face;
             let free = self.free(state, &atoms, Atom::Piston(spot), &area);
@@ -844,8 +846,8 @@ impl<'a> Builder<'a> {
         Some(source)
     }
 
-    fn jobs(&self, choice: &[usize], group: usize) -> Vec<Job> {
-        (0..self.plan.groups[group].options[choice[group]].len()).map(|i| (group, i)).collect()
+    fn jobs(&self, choice: &[Vec<u64>], group: usize) -> Vec<Job> {
+        choice[group].iter().flat_map(|&set| (0..set.count_ones() as usize).map(move |i| (group, set, i))).collect()
     }
 
     /// Slime or honey for every segment, mostly different for segments that share pistons.
@@ -853,14 +855,15 @@ impl<'a> Builder<'a> {
         let knots = &self.plan.knots;
         let mut order: Vec<usize> = (0..self.n).filter(|&s| knots[s].0 == s).collect();
         self.mixer.shuffle(&mut order);
+        let pairs = self.plan.pairs();
         let (mut slime, mut done) = (0u64, 0u64);
         for knot in order {
             let members = (0..self.n).filter(|&s| knots[s].0 == knot).fold(0, |set, s| set | 1u64 << s);
             let first = (0..self.n).filter(|&s| knots[s] == (knot, true)).fold(0, |set, s| set | 1u64 << s);
             // How many neighbours that have a material already would have the same one.
             let mut votes = [0, 0];
-            for group in &self.plan.groups {
-                for (me, other) in [(group.source, group.victim), (group.victim, group.source)] {
+            for &(a, b) in &pairs {
+                for (me, other) in [(a, b), (b, a)] {
                     if members >> me & 1 == 1 && done >> other & 1 == 1 {
                         votes[((first >> me ^ slime >> other) & 1) as usize] += 1;
                     }
@@ -874,18 +877,31 @@ impl<'a> Builder<'a> {
     }
 
     /// One of the ways to share out the moves of a group that these materials allow.
-    fn choose(&mut self, group: usize, slime: u64) -> Option<usize> {
+    fn choose(&mut self, group: usize, slime: u64) -> Option<Vec<u64>> {
+        self.share(group, self.plan.groups[group].moves, slime)
+    }
+
+    /// The same for only some of its moves.
+    fn share(&mut self, group: usize, mut left: u64, slime: u64) -> Option<Vec<u64>> {
         let (plan, g) = (self.plan, &self.plan.groups[group]);
-        let same = slime >> g.source & 1 == slime >> g.victim & 1;
-        let good: Vec<usize> = (0..g.options.len()).filter(|&o| plan.usable(&g.options[o], same)).collect();
-        (!good.is_empty()).then(|| good[self.mixer.below(good.len())])
+        let mut out = vec![];
+        while left != 0 {
+            let sets: Vec<u64> = g.sets.iter().filter(|(&set, spots)| set & !left == 0 && set >> left.trailing_zeros() & 1 == 1
+                && spots.iter().any(|&s| plan.suits(s, slime)) && plan.covers(g, left & !set, Some(slime))).map(|s| *s.0).collect();
+            if sets.is_empty() {
+                return None;
+            }
+            out.push(sets[self.mixer.below(sets.len())]);
+            left &= !out[out.len() - 1];
+        }
+        Some(out)
     }
 
     fn start(&mut self, tries: usize) -> Option<State> {
         let plan = self.plan;
         let groups = plan.groups.len();
         let slime = self.materials();
-        let choice = (0..groups).map(|g| self.choose(g, slime)).collect::<Option<Vec<usize>>>()?;
+        let choice = (0..groups).map(|g| self.choose(g, slime)).collect::<Option<Vec<_>>>()?;
         let state = State { choice, slime, glue: vec![vec![]; self.n], sources: vec![], pistons: vec![] };
         let mut todo: Vec<_> = (0..groups).flat_map(|g| self.jobs(&state.choice, g)).collect();
         self.mixer.shuffle(&mut todo);
@@ -898,8 +914,9 @@ impl<'a> Builder<'a> {
         let mut failed = 0;
         while !todo.is_empty() {
             // First what hangs on segments that are there.
-            let there = |s: usize| !state.glue[s].is_empty() as usize;
-            let near = |job: &Job| there(plan.groups[job.0].source) + there(plan.groups[job.0].victim);
+            let there = |s: usize| !state.glue[s].is_empty();
+            let sources = |job: &Job| plan.groups[job.0].sets[&job.1].iter().map(|&s| plan.spots[s].source);
+            let near = |job: &Job| there(plan.groups[job.0].victim) as usize + sources(job).any(there) as usize;
             let i = (0..todo.len()).max_by_key(|&i| near(&todo[i]))?;
             let job = todo.swap_remove(i);
             self.centre(&mut state);
@@ -912,11 +929,10 @@ impl<'a> Builder<'a> {
             if failed > 20 + 4 * state.pistons.len() || state.pistons.is_empty() {
                 return None;
             }
-            let group = &plan.groups[job.0];
-            let mut close: Vec<Job> = state.pistons.iter().map(|p| p.job).filter(|j| {
-                let other = &plan.groups[j.0];
-                [other.source, other.victim].iter().any(|s| [group.source, group.victim].contains(s))
-            }).collect();
+            let ends: Vec<usize> = sources(&job).chain([plan.groups[job.0].victim]).collect();
+            let mut close: Vec<Job> = state.pistons.iter().filter(|p| {
+                [plan.spots[p.spot].source, plan.world.pistons[p.spot].victim].iter().any(|s| ends.contains(s))
+            }).map(|p| p.job).collect();
             self.mixer.shuffle(&mut close);
             close.truncate(1 + self.mixer.below(3));
             self.remove(&mut state, |p| close.contains(&p.job));
@@ -1001,7 +1017,7 @@ fn ranked(loads: &[usize]) -> Vec<usize> {
 
 /// Steps that take a bit less than a second.
 pub fn usual_steps(plan: &Plan) -> usize {
-    let pistons: usize = plan.groups.iter().map(|g| g.options[0].len()).sum();
+    let pistons: usize = plan.groups.iter().map(|g| g.moves.count_ones() as usize).sum();
     1_300_000 / (25 + pistons)
 }
 

@@ -131,11 +131,12 @@ fn main() {
         }
         Some("build") => {
             let option = |name: &str| args.iter().position(|a| a == name).map(|i| args[i + 1].clone());
-            // A known flyer: go on from its layout, with its timing.
+            // A known flyer: go on from its layout, with its timing or another one with the same words.
             let known = option("--from").map(|file| import::layout(&Flyer::load(&file).expect("FLYER")).unwrap_or_else(|e| panic!("{file}: {e}")));
-            let timing = match &known {
-                Some(layout) => Timing::of(layout),
-                None => Timing::read(&std::io::read_to_string(std::io::stdin()).unwrap()),
+            let timing = match (&known, option("--timing")) {
+                (_, Some(file)) => Timing::read(&std::fs::read_to_string(&file).expect("TIMING")),
+                (Some(layout), None) => Timing::of(layout),
+                _ => Timing::read(&std::io::read_to_string(std::io::stdin()).unwrap()),
             };
             let began = std::time::Instant::now();
             let plan = match timing.and_then(|t| Plan::new(&t)) {
@@ -188,9 +189,9 @@ fn main() {
             let text = std::io::read_to_string(std::io::stdin()).unwrap();
             let plan = Plan::new(&Timing::read(&text).unwrap()).unwrap();
             for group in &plan.groups {
-                println!("group: {} options", group.options.len());
-                for option in &group.options {
-                    println!("  {option:?}");
+                println!("segment {}, moves {:b}", group.victim, group.moves);
+                for (set, spots) in &group.sets {
+                    println!("  {set:b}: {spots:?}");
                 }
             }
             for (i, spot) in plan.spots.iter().enumerate() {
