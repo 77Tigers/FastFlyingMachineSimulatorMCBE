@@ -1227,8 +1227,8 @@ pub fn build(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>) -> Op
     let mut builders: Vec<(Builder, Option<Found>)> = (0..BUILDERS)
         .map(|i| (Builder::new(plan, &tables, seed * BUILDERS as u64 + i as u64), None)).collect();
     for round in 0..ROUNDS {
-        // What is there already should not fall apart.
-        let heat = |r: usize| if known.is_some() { 0.15 } else { 0.5 } * (ROUNDS - r) as f64 / ROUNDS as f64;
+        // What is there already should not fall apart, so there it counts how heavy one segment is.
+        let heat = |r: usize| if known.is_some() { (2.0 / plan.world.segments.len() as f64).min(0.5) } else { 0.5 } * (ROUNDS - r) as f64 / ROUNDS as f64;
         let heat = (heat(round), heat(round + 1));
         side_by_side(builders.iter_mut().map(|(b, found)| move || {
             let end = b.steps + steps / BUILDERS / ROUNDS;
