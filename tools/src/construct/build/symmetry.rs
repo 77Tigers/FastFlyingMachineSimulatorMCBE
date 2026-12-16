@@ -213,6 +213,17 @@ impl Builder<'_> {
                 }
             }
         }
+        if (1..y.order).contains(&images.len()) {
+            // The piston is its own image, so the blocks that power it must be too.
+            let last = &next.pistons[first];
+            for &i in [last.source].iter().chain(last.plate.iter()) {
+                let old = next.sources[i].as_ref()?;
+                let image = images.iter().fold(old.clone(), |image, _| y.source(next, &image));
+                if (image.segment, image.kind, image.at) != (old.segment, old.kind, old.at) {
+                    return None;
+                }
+            }
+        }
         for k in 1..images.len() {
             let last = next.pistons.last().unwrap().clone();
             let (spot, at) = images[k];

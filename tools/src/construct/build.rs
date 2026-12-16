@@ -380,7 +380,7 @@ impl Feed {
 
 impl<'a> Builder<'a> {
     fn new(plan: &'a Plan, tables: &'a Tables, seed: u64) -> Self {
-        Builder { plan, tables, price: Price::new(GROWTH.0), n: plan.world.segments.len(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, symmetric: seed as usize % BUILDERS < BUILDERS / 2, full: false, why: "" }
+        Builder { plan, tables, price: Price::new(GROWTH.0), n: plan.world.segments.len(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, symmetric: seed % 8 < 4, full: false, why: "" }
     }
 
     /// Bad offsets `x of b - x of a`, in the same lane and beside it. `same`: both stick to each other.
@@ -478,7 +478,7 @@ impl<'a> Builder<'a> {
     fn allowed(&self, state: &State, atoms: &[(Atom, At)], new: Atom, at: At) -> bool {
         let here = lane(at.0);
         let edge = SIZE as i32 - 1;
-        (1..edge).contains(&here.0) && (1..edge).contains(&here.1) && atoms.iter().all(|&(atom, (i, x))| {
+        (1..edge).contains(&here.0) && (1..edge).contains(&here.1) && (1..LONG as i32 - 1).contains(&at.1) && atoms.iter().all(|&(atom, (i, x))| {
             let to = lane(i);
             let apart = (here.0 - to.0).abs() + (here.1 - to.1).abs();
             apart > 1 || (at.1 - x).abs() > REACH
@@ -706,6 +706,23 @@ impl<'a> Builder<'a> {
                 at = back[self.mixer.below(back.len())];
             }
         }
+    }
+
+    /// Joins the pieces of these segments, and adds the images of everything that is new compared with `before`.
+    fn join(&mut self, before: &State, next: &mut State, touched: &[usize]) -> Option<()> {
+        touched.iter().all(|&s| self.connect(next, s)).then_some(())?;
+        self.repeat(before, next)?;
+        let whole = |next: &State, s: usize| {
+            let glue = &next.glue[s];
+            glue.is_empty() || piece(&neighbours(glue), u128::MAX >> (128 - glue.len())).count_ones() as usize == glue.len()
+        };
+        // The first glue of a segment that is its own image may lie apart from its image.
+        if next.symmetry.is_some() && !touched.iter().all(|&s| whole(next, s)) {
+            let half = next.clone();
+            touched.iter().all(|&s| self.connect(next, s)).then_some(())?;
+            self.repeat(&half, next)?;
+        }
+        Some(())
     }
 
     /// The glue of segment s that its pistons and observers need.
@@ -1013,11 +1030,7 @@ impl<'a> Builder<'a> {
         touched.dedup();
         self.mixer.shuffle(&mut touched);
         self.why = "connect";
-        if !touched.iter().all(|&s| self.connect(&mut next, s)) {
-            return None;
-        }
-        self.why = "images";
-        self.repeat(state, &mut next)?;
+        self.join(state, &mut next, &touched)?;
         let mut touched: Vec<usize> = touched.iter().map(|&s| *next.segments(s).iter().min().unwrap()).collect();
         touched.sort();
         touched.dedup();
@@ -1271,10 +1284,7 @@ impl<'a> Builder<'a> {
                 next.glue[s].retain(|at| keep.contains(at));
             }
             let bare = next.clone();
-            if !self.connect(&mut next, s) {
-                return None;
-            }
-            self.repeat(&bare, &mut next)?;
+            self.join(&bare, &mut next, &[s])?;
             let s = *next.segments(s).iter().min().unwrap();
             self.prune(&mut next, s);
             return Some(next);
@@ -1330,11 +1340,12 @@ pub fn usual_steps(plan: &Plan) -> usize {
     2_600_000 / (25 + pistons)
 }
 
-/// How many builders work side by side, each with its own random numbers and on its own thread.
-const BUILDERS: usize = 8;
+/// How many builders work side by side, each with its own random numbers and on its own thread. A browser has no threads: there the page
+/// starts several copies of this program, with other seeds.
+const BUILDERS: usize = if cfg!(target_family = "wasm") { 1 } else { 8 };
 const ROUNDS: usize = 8;
 /// How fast the price of a segment grows per block, in the first and in the last round.
-const GROWTH: (f64, f64) = (1.2, 1.6);
+const GROWTH: (f64, f64) = (1.4, 1.6);
 /// Placements that a builder of a team does before the others get to see them.
 const TURN: usize = 5;
 
@@ -1345,8 +1356,8 @@ pub fn build(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>) -> Op
     let known = known.map(|layout| layout.onto(&plan.world.segments, &known::names(plan, layout)));
     let known = known.as_ref();
     let segments = plan.world.segments.len();
-    // In a large flyer several builders can work at different places. A browser has no threads, so there everyone works alone.
-    let team = if cfg!(target_family = "wasm") { 1 } else { (segments / 4).max(1).next_power_of_two().min(4) };
+    // In a large flyer several builders can work at different places.
+    let team = (segments / 4).max(1).next_power_of_two().min(4).min(BUILDERS);
     let mut builders: Vec<Builder> = (0..BUILDERS).map(|i| Builder::new(plan, &tables, seed * BUILDERS as u64 + i as u64)).collect();
     let mut flyers: Vec<Option<Found>> = side_by_side(builders.iter_mut().map(|b| move || b.first(steps / BUILDERS / ROUNDS, known)).collect());
     let energy = |f: &Option<Found>| f.as_ref().map_or(f64::INFINITY, |f| f.energy);
@@ -1560,10 +1571,7 @@ impl Builder<'_> {
         }
         let bare = next.clone();
         let leads: Vec<usize> = (0..self.n).filter(|&s| next.leads(s)).collect();
-        if !leads.iter().all(|&s| self.connect(&mut next, s)) {
-            return None;
-        }
-        self.repeat(&bare, &mut next)?;
+        self.join(&bare, &mut next, &leads)?;
         leads.iter().for_each(|&s| self.prune(&mut next, s));
         Some(next)
     }

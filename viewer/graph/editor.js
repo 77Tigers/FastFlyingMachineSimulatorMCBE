@@ -187,17 +187,18 @@ function note(message){
   clearTimeout(noteTimer);noteTimer=setTimeout(()=>{$('note').hidden=true;},3500);
 }
 
-// ---- Build a flyer, in a worker of its own. Any change to the graph stops it.
-let builder=null;
+// ---- Build a flyer: several workers with other random numbers, the lightest flyer wins. Any change to the graph stops them.
+const SEEDS=8;
+let builders=[];
 function stopBuilding(){
-  builder?.terminate();builder=null;
+  builders.forEach(one=>one.terminate());builders=[];
   $('built').hidden=true;$('build').textContent='Build';
 }
 const say=(...parts)=>{$('built').replaceChildren(...parts);$('built').hidden=false;};
 /** The flyer with a selected segment, or the first one. */
 const chosen=()=>results.flyers.find(flyer=>flyer.nodes.some(i=>selection.has(graph.nodes[i].name)))??results.flyers[0];
 function build(){
-  if(builder)return stopBuilding();
+  if(builders.length)return stopBuilding();
   stopBuilding();
   const flyer=chosen();let text;
   if(!flyer)return say('Draw a graph first');
@@ -205,17 +206,24 @@ function build(){
   if(flyer.got.some(value=>value!==flyer.moves))return say('Every segment needs the same number of moves');
   if(!flyer.timing.words)return say('This graph has no timing that works');
   try{text=timingText(flyer.timing,flyer.arrows);}catch(error){return say(`Cannot build this yet: ${error.message}`);}
-  $('build').textContent='Stop';say('Building, this can take half a minute…');
-  builder=new Worker(new URL('./builder.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
-  builder.onerror=()=>{stopBuilding();say('The constructor failed');};
-  builder.onmessage=({data:{bytes,error}})=>{
+  $('build').textContent='Stop';say('Building…');
+  const found=[];
+  const finish=()=>{
     stopBuilding();
-    if(error)return say(`Cannot build this: ${error}`);
+    const good=found.filter(one=>one.bytes).sort((a,b)=>a.weight-b.weight);
+    if(!good.length)return say(`Cannot build this: ${found[0].error}`);
+    const {bytes}=good[0];
     const link=(text,href,more)=>Object.assign(document.createElement('a'),{textContent:text,href,...more});
     const name=`Graph flyer PL ${parseFlyer(bytes).pushLimit}`,file=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));
     say(name,link('Open in viewer',`../#flyer=${encodeURIComponent(name)}|${btoa(String.fromCharCode(...bytes))}`,{target:'_blank'}),link('Download',file,{download:`${name}.flyer`}));
   };
-  builder.postMessage(text);
+  builders=Array.from({length:SEEDS},(_,seed)=>{
+    const one=new Worker(new URL('./builder.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
+    one.onerror=()=>{stopBuilding();say('The constructor failed');};
+    one.onmessage=({data})=>{found[seed]=data;if(found.filter(Boolean).length===SEEDS)finish();};
+    one.postMessage({text,seed});
+    return one;
+  });
 }
 
 // ---- Where things are
