@@ -62,6 +62,7 @@ Background: [plan of the constructor](../../../../GRAPH_CONSTRUCTOR_PLAN.md), [n
 | 20 | 3.33 bps: the loop at the back is 3 blocks too heavy for PL14 | the segments of the usual loop move in step, so no other can carry a piston for a while; uneven segments can | the best uneven tails of round 14 again, now with carriers | 38 tails of 7 to 10 segments, 3 seeds: PL16 at best | the same, with and without carriers | no gain: PL15 stays |
 | 21 | large graphs at 3.33 bps: 19 segments, estimate 16 and a flyer with PL16 exists, built PL20 to 23 | not enough search: with 16 times the steps PL17. One step takes 0.6 ms with 19 segments, 0.1 ms in a small flyer, though it changes one place | do less work that has nothing to do with that place: cost maps only as far as glue can get, clean up only segments that lost something; the time saved goes into more steps | 9 bank flyers with 7 to 20 segments, 4 seeds: sum of PL 173.0 in 14.9 s | 168.8 in 14.0 s; small graphs 337.5 to 336.5 | kept |
 | 22 | bank flyers: the estimate is above the real PL for 18 of the 97 flyers up to PL30 (by 1 to 4), which rule 4 forbids | a segment that is one block longer than flat got a bridge of 3 or more blocks; compact flyers do it with one | estimate: the first block of extra length costs one block | bank: 18 too high, by 33 together; 1312 known graphs: 77 too high (squares 173), too low 5424 | 15, by 25; 61 (146), too low 5936; another timing for 3 of 85 graphs, builds not heavier | kept |
+| 23 | large graphs: the search for the timing stops early and takes uneven words (80 segments: estimate 19, the flyer has PL15) | it tries the words of each segment by weight on paper, where many are equal | first only words with all moves in a row, for a quarter of the steps; or those first where the weight is equal | 19; 1312 known graphs: too low 5936, too high 61 | 19; 5984, 60 (first way), 6055, 61 (second); none of 170 graphs gets another timing | dropped |
 
 ### What round 1 showed
 
@@ -243,7 +244,8 @@ lately, what the loads consist of, double use, crowding, free room, distances, s
   glue (estimate 8 to 10), a puller at the redstone that also fires the pushers.
 - Each of those was tried for all segments: the plus, also for flat segments only; one place that separates the pulls and holds a piston; own redstone that serves 3 or 4 pistons. Each takes 0 to 13 of the 33 away
   and raises the squares of the too low ones by 5 to 110%. Not in. The exact way would be to lay out one segment at a time, see the idea in the plan (3).
-- nk_stack_spacing3 (80 segments, 19 for 15): the search for the timing stops early there and picks uneven words; with its own words the estimate would be lower.
+- nk_stack_spacing3 (80 segments, 19 for 15): the search for the timing stops early there and picks uneven words. With only words in a row, as the flyer has, it finds nothing below 19 in a quarter of the steps
+  (round 23), so it is not the choice of words alone.
 - The bank against the rules of the builder: all flyers up to PL30 that can be read are accepted with their real load, except nk_lat_n7. The 34 large `nk_` flyers that are rejected were rejected this morning too
   (a power block beside a piston of another arrow that happens to do no harm).
 - Time: with one build at a time one of the 12 test graphs takes more than 1 s over the estimate (hexagon_skip_333, 1.5 s; 1.25 s before round 21). The bench runs two at once, and then seven do.
