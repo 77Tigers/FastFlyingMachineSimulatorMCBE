@@ -20,7 +20,7 @@ if(!isMainThread){
   const {n,moves,cycle,end}=workerData;
   parentPort.on('message',share=>{
     if(Date.now()>end)return parentPort.postMessage({share,late:true});
-    const arrows=ring(n,share),{pl,timing}=estimate(n,arrows,moves,cycle,20000);
+    const arrows=ring(n,share),{pl,timing}=estimate(n,arrows,moves,cycle,{steps:20000});
     let text=null;try{if(timing.words)text=timingText(timing,arrows);}catch{/* not supported */}
     parentPort.postMessage({share,pl:text&&pl!==null?Math.round(pl):null,text});
   });

@@ -178,9 +178,10 @@ function tablesOf(C,moves,more){
  * Returns {words, rounds, picks:[{arrow, y, way, sources}]}, or {reason}.
  * With `weigh`, the lightest of all timings: {blocks: what each segment weighs without pistons,
  * power: power blocks to share out, limit: timing -> its push limit}.
+ * `avoid`: timings to leave out, each a list of words.
  * `complete` tells whether that is certain, or if it stopped after `steps`: a number of steps
  * and not a time, so that everyone gets the same answer. */
-export function schedule(count,arrows,moves,C,{steps=STEPS,more=false,weigh=null}={}){
+export function schedule(count,arrows,moves,C,{steps=STEPS,more=false,weigh=null,avoid=[]}={}){
   const spare=C-2*moves;
   if(spare<1||!Number.isInteger(C)||!Number.isInteger(moves)||arrows.some(a=>!Number.isInteger(a.moves)))return {reason:'input',complete:false};
   const into=Array.from({length:count},()=>[]),near=Array.from({length:count},()=>[]);
@@ -211,8 +212,9 @@ export function schedule(count,arrows,moves,C,{steps=STEPS,more=false,weigh=null
   const settle=(y,segments,dark=false,every=null)=>{
     const left=into[y].map(i=>arrows[i].moves),mine=ticks[pick[y]],chosen=[];let tries=0,other=free[y];
     const ok=()=>{
-      const push=new Map(chosen.map(({way,kind})=>[way.t,kind==='push']));
-      return chosen.every(c=>(c.good=c.sources.filter(s=>s.races.every(t=>push.get(t%C)))).length||dark);
+      // Pistons that have power at the same time fire in any order, so they must do the same: pushers of one arrow.
+      const push=new Map(chosen.map(({way,kind,arrow})=>[way.t,kind==='push'?arrow:null]));
+      return chosen.every(c=>(c.good=c.sources.filter(s=>s.races.every(t=>push.get(t%C)===c.arrow))).length||dark);
     };
     const picked=()=>chosen.map(({good,kind,...c})=>({...c,sources:good}));
     const go=k=>{
@@ -273,6 +275,7 @@ export function schedule(count,arrows,moves,C,{steps=STEPS,more=false,weigh=null
     if(depth===count){
       timed=true;work+=30*count; // weighing a timing takes long
       const segments=pick.map(w=>all[w]),picks=[];
+      if(avoid.some(list=>list.every((word,i)=>word.join()===segments[i].word.join())))return false;
       for(let y=0;y<count;y++){const got=settle(y,segments);if(!got)return false;picks.push(...got);}
       const timing={words:segments.map(s=>s.word),rounds,picks},limit=weigh?weigh.limit(timing):0;
       if(!answer||limit<best){answer=timing;best=limit;}

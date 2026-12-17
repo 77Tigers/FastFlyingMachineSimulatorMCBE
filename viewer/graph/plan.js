@@ -23,8 +23,9 @@ function movesText(words,arrows){
   return [...words.map(word=>`word ${[...word].join('')}`),...lines].join('\n')+'\n';
 }
 export function timingText({words,rounds},arrows){
-  if(rounds>1)throw Error('pistons that fire once in several cycles are not supported yet');
-  return arrows.map(({src,dst,kind,moves})=>`arrow ${dst} ${kind} ${src} ${moves}\n`).join('')+movesText(words,arrows);
+  // Pistons that fire once in several cycles: those together are one long cycle.
+  const long=words.map(word=>Uint8Array.from({length:rounds*word.length},(_,t)=>word[t%word.length]));
+  return arrows.map(({src,dst,kind,moves})=>`arrow ${dst} ${kind} ${src} ${rounds*moves}\n`).join('')+movesText(long,arrows);
 }
 
 /** The same when only the words are given: every push and pull that the pistons of any segment could make. */

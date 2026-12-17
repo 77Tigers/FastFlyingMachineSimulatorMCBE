@@ -10,10 +10,10 @@ import {spawn,execFileSync} from 'node:child_process';
 import {readFileSync,mkdirSync} from 'node:fs';
 import {availableParallelism} from 'node:os';
 import {fileURLToPath} from 'node:url';
-import {estimate,flyersOf,usualCycle} from '../viewer/graph/estimate.js';
+import {flyersOf,usualCycle} from '../viewer/graph/estimate.js';
 import {read} from '../viewer/graph/text.js';
-import {shape} from './graph_build.mjs';
-import {timingText,freeText} from '../viewer/graph/plan.js';
+import {shape,construct} from './graph_build.mjs';
+import {freeText} from '../viewer/graph/plan.js';
 
 const tool=process.env.GC??fileURLToPath(new URL('../target/release/graph-construct'+(process.platform==='win32'?'.exe':''),import.meta.url));
 const args=process.argv.slice(2),option=(name,other)=>{const at=args.indexOf(name);return at<0?other:args.splice(at,2)[1];};
@@ -55,28 +55,25 @@ if(args[0]==='--rebuild'){
   }));
   process.exit();
 }
-const rows=[],tests=JSON.parse(readFileSync(args[0])).filter(test=>!only||test.name.includes(only));
-for(const test of tests){
+const rows=JSON.parse(readFileSync(args[0])).filter(test=>!only||test.name.includes(only)).map(test=>{
   const {nodes,arrows}=read(JSON.stringify({arrows:test.arrows})),names=nodes.map(node=>node.name);
   const [{nodes:{length:n},arrows:list,moves}]=flyersOf(names.length,arrows.map(a=>({...a,src:names.indexOf(a.src),dst:names.indexOf(a.dst)})));
-  const began=performance.now(),{pl,timing}=estimate(n,list,moves,test.cycle??usualCycle(moves)),ms=performance.now()-began;
-  const row={test,n,moves,estimate:pl===null?null:Math.round(pl),ms,text:null,real:null};rows.push(row);
-  try{row.text=timing.words?timingText(timing,list):null;}catch{/* not supported */}
-  if(test.flyer)row.real=own(test.flyer).split('\n').slice(1).join('\n');
-}
-const todo=rows.flatMap(row=>[['made','text'],['with','real']].filter(([,from])=>row[from]).map(([to,from])=>async()=>{
-  row[to]=plOf(await build(row[from],save&&`${save}/${row.test.name}${to==='with'?'_own_timing':''}.flyer`));
+  return {test,n,list,moves,cycle:test.cycle??usualCycle(moves)};
+});
+await all(rows.map(row=>async()=>{
+  const {test,n,list,moves,cycle}=row,made=kind=>async text=>plOf(await build(text,save&&`${save}/${test.name}${kind}.flyer`));
+  const {pl,ms,built}=await construct(n,list,moves,cycle,made(''));
+  Object.assign(row,{estimate:pl===null?null:Math.round(pl),ms,made:built,with:test.flyer&&await made('_own_timing')(own(test.flyer).split('\n').slice(1).join('\n'))});
 }));
-await all(todo);
 
 const sum={tune:[0,0,0],aside:[0,0,0]},show=got=>got?got.pl??'-':'';
 console.log(`${'graph'.padEnd(34)} N  bps   known  est  built  own timing`);
-for(const {test,n,moves,estimate,ms,made,with:real} of rows){
+for(const {test,n,moves,cycle,estimate,ms,made,with:real} of rows){
   const best=Math.min(made?.pl??Infinity,real?.pl??Infinity),target=test.known??estimate,total=sum[test.aside?'aside':'tune'];
   const gap=Math.max(0,Math.min(best,100)-target),lightest=Math.min(test.known??Infinity,best<estimate?best:Infinity);
   total[0]+=gap**2;total[2]++;if(lightest<Infinity)total[1]+=(lightest-estimate)**2;
   const slow=made?.ms>ms+1000?`  slow: ${made.ms} ms, estimate ${ms.toFixed(0)} ms`:'';
-  console.log(`${(test.aside?'*':'')+test.name}`.slice(0,34).padEnd(34),String(n).padEnd(2),(10*moves/(test.cycle??usualCycle(moves))).toFixed(2).padEnd(5),
+  console.log(`${(test.aside?'*':'')+test.name}`.slice(0,34).padEnd(34),String(n).padEnd(2),(10*moves/cycle).toFixed(2).padEnd(5),
     String(test.known??'').padStart(5),String(estimate??'-').padStart(5),String(show(made)).padStart(5),String(show(real)).padStart(7),
     `  ${gap?`gap ${gap}`:best<test.known?`BETTER by ${test.known-best}`:''}${slow}${made?.why?`  ${made.why}`:made?'':'  no timing'}${real?.why?`  own: ${real.why}`:''}`);
 }

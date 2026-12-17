@@ -19,6 +19,17 @@ export function shape(n,arrows){
   return best;
 }
 
+/** Estimates a graph and builds it. A timing that turns out impossible to build is left out, and the next best one taken.
+ * `build` gets the timing as text and returns what it made, with `why` if it made nothing. Returns what estimate() does, how long that took (`ms`), and `built`. */
+export async function construct(count,arrows,moves,cycle,build){
+  for(const avoid=[];;){
+    const began=performance.now(),got=estimate(count,arrows,moves,cycle,{avoid}),ms=performance.now()-began;
+    const built=got.timing.words?await build(timingText(got.timing,arrows)):null;
+    if(!built?.why||avoid.length===5)return {...got,ms,built};
+    avoid.push(got.timing.words);
+  }
+}
+
 if(process.argv[1]&&process.argv[1]===fileURLToPath(import.meta.url)&&process.argv[2]==='--free'){
   const {readFileSync}=await import('node:fs');
   process.stdout.write(freeText([...readFileSync(0,'utf8').matchAll(/word ([01]+)/g)].map(([,word])=>Uint8Array.from(word,Number))));
@@ -28,13 +39,9 @@ if(process.argv[1]&&process.argv[1]===fileURLToPath(import.meta.url)&&process.ar
   const cycle=Number(option('--cycle',2))||null,only=option('--timing',1),out=option('-o',2);
   const {nodes,arrows}=read(JSON.stringify({arrows:args})),named=nodes.map(node=>node.name);
   const [flyer]=flyersOf(named.length,arrows.map(a=>({...a,src:named.indexOf(a.src),dst:named.indexOf(a.dst)})));
-  const {pl,timing}=estimate(flyer.nodes.length,flyer.arrows,flyer.moves,cycle??usualCycle(flyer.moves));
-  if(!timing.words)throw Error(`no timing (${timing.reason})`);
-  const text=timingText(timing,flyer.arrows);
-  if(only)process.stdout.write(text);
-  else{
-    console.log(`estimate: PL ${Math.round(pl)}`);
-    const tool=fileURLToPath(new URL('../target/release/graph-construct'+(process.platform==='win32'?'.exe':''),import.meta.url));
-    process.stdout.write(execFileSync(tool,['build',...out?['-o',out]:[]],{input:text}));
-  }
+  const tool=fileURLToPath(new URL('../target/release/graph-construct'+(process.platform==='win32'?'.exe':''),import.meta.url));
+  const build=text=>{const said=execFileSync(tool,['build',...out?['-o',out]:[]],{input:text,encoding:'utf8'});return {said,why:!said.startsWith('built')};};
+  const {pl,timing,built}=await construct(flyer.nodes.length,flyer.arrows,flyer.moves,cycle??usualCycle(flyer.moves),only?text=>({said:text}):build);
+  if(!built)throw Error(`no timing (${timing.reason})`);
+  process.stdout.write(only?built.said:`estimate: PL ${Math.round(pl)}\n${built.said}`);
 }

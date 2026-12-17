@@ -137,19 +137,21 @@ function shapeOrder(count,arrows){
  * that act elsewhere, open: arrows on loops that do not add up to whole blocks, timing}. `timing` is
  * the one with the lowest push limit, or {reason, complete}: if complete, no timing works at all;
  * with a timing, if complete, no other is better. loads is null if the segments cannot reach
- * each other. Segments with fewer than `moves` moves are unfinished: see schedule(). */
-export function estimate(count,arrows,moves,cycle,steps){
+ * each other. Segments with fewer than `moves` moves are unfinished: see schedule().
+ * `avoid`: the words of timings that turned out impossible to build. */
+export function estimate(count,arrows,moves,cycle,{steps,avoid=[]}={}){
   const place=shapeOrder(count,arrows),from=arrows.map((_,i)=>i);
   const key=({src,dst,kind})=>(place[src]*count+place[dst])*2+(kind==='pull'?1:0);
   from.sort((a,b)=>key(arrows[a])-key(arrows[b]));
-  const got=measure(count,from.map(i=>({...arrows[i],src:place[arrows[i].src],dst:place[arrows[i].dst]})),moves,cycle,steps);
   const back=list=>list&&place.map(i=>list[i]),node=[];place.forEach((i,j)=>{node[i]=j;});
+  const got=measure(count,from.map(i=>({...arrows[i],src:place[arrows[i].src],dst:place[arrows[i].dst]})),moves,cycle,
+    {steps,avoid:avoid.map(words=>node.map(j=>words[j]))});
   const {timing}=got;
   return {...got,loads:back(got.loads),extra:back(got.extra),parts:back(got.parts),open:new Set([...got.open].map(i=>from[i])),
     timing:timing.words?{...timing,words:back(timing.words),picks:timing.picks.map(({arrow,y,way,sources})=>
       ({arrow:from[arrow],y:node[y],way,sources:sources.map(s=>({...s,z:node[s.z]}))}))}:timing};
 }
-function measure(count,arrows,moves,cycle,steps){
+function measure(count,arrows,moves,cycle,options){
   const brought=Array(count).fill(0),pushed=Array(count).fill(0),pulled=Array(count).fill(0),held=Array(count).fill(Infinity);
   for(const {src,dst,kind,moves:n} of arrows){
     brought[src]+=n;(kind==='push'?pushed:pulled)[dst]+=n;held[src]=Math.min(held[src],n);
@@ -223,9 +225,9 @@ function measure(count,arrows,moves,cycle,steps){
   const finished=pushed.every((n,i)=>n+pulled[i]===moves);
   const weigh={blocks:blocks.map(({glue,redstone})=>glue+redstone),limit:timing=>result(timing).pl??Infinity,
     power:finished?Math.ceil(arrows.reduce((sum,{moves:n},i)=>sum+(alone(i)?n:0),0)/SHARE):0};
-  let timing=schedule(count,arrows,moves,cycle,{steps,weigh});
+  let timing=schedule(count,arrows,moves,cycle,{...options,weigh});
   if(timing.reason==='timing'||timing.reason==='power'){
-    const other=schedule(count,arrows,moves,cycle,{steps,weigh,more:true});
+    const other=schedule(count,arrows,moves,cycle,{...options,weigh,more:true});
     timing=other.reason&&!other.complete?timing.complete?other:timing:{...other,complete:timing.complete&&other.complete};
   }
   return result(timing);
