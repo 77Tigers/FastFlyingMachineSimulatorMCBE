@@ -152,3 +152,7 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 28,three_segments_3p75,13,3763,3750,81,11250
 15,screw_12_segments_333_pl15,10,3344,3334,170,40000
 16,light_screw_19_segments_333,5,3338,3333,232,63334
+16,five_segments_3p33,13,3346,3333,72,16669
+11,eight_segments_30_11,11,2738,2727,88,21822
+12,seven_segments_30_11,12,2739,2727,79,19093
+18,ring13_40_13,6,3083,3077,182,40000

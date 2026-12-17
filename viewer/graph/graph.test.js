@@ -160,6 +160,13 @@ test('in a longer cycle a piston may stay out until the power beside it has left
   assert.match(timingText(timing,arrows),new RegExp(`^way \\S+ ${way.hold}$`,'m'));
 });
 
+test('where there are too many words to try them all, the search starts again in another order',()=>{
+  // 40/13 bps with 14 segments, read from a flyer with PL19. The first pass alone stops at 23.
+  const {nodes,arrows}=read('{"arrows":["C>A 4","C>B 2","C<B 1","E<B 1","A<C 1","I<C 1","J>C 2","E>D 3","F<D 1","B>E 3","D<E 1","D>F 4","I>G 4","E>H 4","H>I 4","H<J 1","I<J 1","L<J 1","M<J 1","M>K 4","J>L 3","M<L 1","L>M 4","G>N 4"]}');
+  const at=name=>nodes.findIndex(node=>node.name===name),{pl,timing}=estimate(14,arrows.map(a=>({...a,src:at(a.src),dst:at(a.dst)})),4,13);
+  assert.ok(pl<=20,`PL ${pl}`);assert.equal(timing.complete,false);
+});
+
 test('graphs survive being written and read, and bad text is refused',()=>{
   const graph={nodes:[{name:'A',x:0,y:0},{name:'B',x:120,y:-40.5}],cycle:13,
     arrows:[{src:'A',dst:'B',kind:'push',moves:3},{src:'B',dst:'A',kind:'pull',moves:.25}]};

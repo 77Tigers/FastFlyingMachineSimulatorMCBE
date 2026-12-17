@@ -5,7 +5,7 @@
 // at which X's glue holds it: while a segment that touches the piston starts a move, the
 // piston goes along, unless it is busy firing (4 ticks).
 
-const STEPS=150000,MANY=30; // MANY: ways to share out the moves of a segment that are tried at the end
+const STEPS=150000,AGAIN=20,CLIMB=4000,MANY=30; // MANY: ways to share out the moves of a segment that are tried at the end
 
 /** Moves started before tick t, for t in 0..2C. */
 export function counts(word){
@@ -233,7 +233,7 @@ function tablesOf(C,moves,more){
  * gets fewer moves is unfinished: something that is not in the graph makes the others.
  * Returns {words, rounds, picks:[{arrow, y, way, sources}]}, or {reason}.
  * With `weigh`, the lightest of all timings: {blocks: what each segment weighs without pistons,
- * power: power blocks to share out, limit: timing -> its push limit}.
+ * power: power blocks to share out, limit: timing -> its push limit, sum: timing -> the weight of all segments together}.
  * `avoid`: timings to leave out, each a list of words. `more`: the ways that are used, 1: with more glue, 2: also pistons that
  * stay out for longer, or that segments at neither end of the arrow carry for a part of the cycle (in a pick, `by`: who, when).
  * `complete` tells whether that is certain, or if it stopped after `steps`: a number of steps
@@ -246,8 +246,7 @@ export function schedule(count,arrows,moves,C,{steps=STEPS,more=0,weigh=null,avo
   const free=into.map(list=>list.reduce((left,i)=>left-arrows[i].moves,moves)),unfinished=free.some(n=>n>0);
   if(free.some(n=>n<0))return {reason:'moves',complete:true};
   const {rounds,words,all,ticks,ids,first,at,rides,anyway,short}=tablesOf(C,moves,more);
-  const pick=Array(count).fill(-1);let work=0;
-  const tired=()=>work>steps;
+  const pick=Array(count).fill(-1);let work=0,most=steps;
   // Can the arrows into y share out its moves? Arrows from segments without a word can do anything.
   const shared=y=>{
     const left=into[y].map(i=>arrows[i].moves),dead=new Set();let other=free[y];
@@ -323,18 +322,19 @@ export function schedule(count,arrows,moves,C,{steps=STEPS,more=0,weigh=null,avo
   };
   const fits=limit=>low.every(load=>load<=limit)&&low.reduce((room,load)=>room+limit-load,0)>=(weigh?.power??0);
   // The words that could make it lightest first.
-  const options=order.map(i=>words.map((_,w)=>[lightest(i,w),w]).filter(([load])=>load<Infinity).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(([,w])=>w));
+  let options=order.map(i=>words.map((_,w)=>[lightest(i,w),w]).filter(([load])=>load<Infinity).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(([,w])=>w));
   const low=Array(count).fill(0);order.forEach((i,d)=>{low[i]=Math.min(...options[d].map(w=>lightest(i,w)));});
   if(low.includes(Infinity))return {reason:'timing',complete:short,rounds};
   let floor=Math.max(...low);while(!fits(floor))floor++;
   let answer=null,best=Infinity,timed=false;
+  const refused=segments=>avoid.some(list=>list.every((word,i)=>word.join()===segments[i].word.join()));
   /** Try every word for the segments from `depth` on. True: stop. */
   const go=depth=>{
-    if(++work>steps)return true;
+    if(++work>most)return true;
     if(depth===count){
       timed=true;work+=30*count; // weighing a timing takes long
       const segments=pick.map(w=>all[w]),picks=[];
-      if(avoid.some(list=>list.every((word,i)=>word.join()===segments[i].word.join())))return false;
+      if(refused(segments))return false;
       for(let y=0;y<count;y++){const got=settle(y,segments);if(!got)return false;picks.push(...got);}
       const timing={words:segments.map(s=>s.word),rounds,picks},limit=weigh?weigh.limit(timing):0;
       if(!answer||limit<best){answer=timing;best=limit;}
@@ -357,6 +357,34 @@ export function schedule(count,arrows,moves,C,{steps=STEPS,more=0,weigh=null,avo
     return stop;
   };
   go(0);
+  // Too many words to try them all: start again a few times with the words in a slightly other order, as the first segments
+  // kept theirs all the time.
+  const tired=work>steps,list=options;
+  for(let run=1,random=1;tired&&run<=AGAIN&&best>floor;run++){
+    options=list.map(words=>words.map((w,i)=>{random=random*48271%2147483647;return [10*i/words.length+random/2147483647,w];}).sort((a,b)=>a[0]-b[0]).map(([,w])=>w));
+    most=work+steps/2/AGAIN;go(0);
+  }
+  // Then change the word of one segment at a time, while that makes it lighter.
+  if(answer&&weigh&&best>floor&&tired){
+    answer.words.forEach((word,i)=>{pick[i]=ids.get(word.join(''));});
+    let sum=weigh.sum(answer),left=CLIMB;
+    for(let before=Infinity;sum<before;){
+      before=sum;
+      order.forEach((i,d)=>{
+        const around=[...new Set([i,...near[i].flatMap(a=>[arrows[a].src,arrows[a].dst])])],moved=[...new Set([i,...near[i].map(a=>arrows[a].dst)])];
+        for(const w of list[d]){
+          const was=pick[i];if(w===was||--left<0)continue;
+          pick[i]=w;let timing=null;
+          if(around.every(j=>lightest(j,pick[j])<=best)&&moved.every(shared)){
+            const segments=pick.map(v=>all[v]),got=moved.map(y=>settle(y,segments));
+            if(got.every(Boolean)&&!refused(segments))timing={...answer,words:segments.map(one=>one.word),picks:[...answer.picks.filter(p=>!moved.includes(p.y)),...got.flat()]};
+          }
+          const now=timing?weigh.sum(timing):Infinity,limit=now<sum?weigh.limit(timing):Infinity;
+          if(limit<=best){sum=now;answer=timing;best=limit;}else pick[i]=was;
+        }
+      });
+    }
+  }
   // The arrows can share out the moves of a segment in several ways: take lighter ones, segment by segment, while there are any.
   if(answer&&weigh&&best>floor){
     const segments=answer.words.map(word=>({word,sum:counts(word)}));
@@ -370,7 +398,7 @@ export function schedule(count,arrows,moves,C,{steps=STEPS,more=0,weigh=null,avo
       }));
     }
   }
-  const complete=best<=floor||(!tired()&&short);
+  const complete=best<=floor||(!tired&&short);
   return answer?{...answer,complete}:{reason:timed?'power':'timing',complete,rounds};
 }
 

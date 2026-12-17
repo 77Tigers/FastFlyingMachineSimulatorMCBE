@@ -84,6 +84,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl11/eight_segments_30_11.flyer": {
+      "sha256": "f24e6780eb84195d42a36300b8f1e69081ec8c4b37de4b7aada89fa4c91ba196",
+      "ticks": 10000,
+      "distance": 2727,
+      "speed_bps": 2.727,
+      "extensions": 21822,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl11/free_arrows_3bps.flyer": {
       "sha256": "7b1a1e929c176799f297bfeb5e4b15433f87bc9442794a6ffa46514bd190af71",
       "ticks": 10000,
@@ -162,6 +171,15 @@
       "distance": 3000,
       "speed_bps": 3.0,
       "extensions": 39000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl12/seven_segments_30_11.flyer": {
+      "sha256": "6c209c89a4468ff763120cc3eab45fe7d30673b0d23500f1abc98ff231aa1880",
+      "ticks": 10000,
+      "distance": 2727,
+      "speed_bps": 2.727,
+      "extensions": 19093,
       "extension_failures": 0,
       "endpoint_conserved": true
     },
@@ -444,6 +462,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl16/five_segments_3p33.flyer": {
+      "sha256": "d0858d57baa51583d75bdd866f57c4b5e6dedfda182b98a0de8e0e4409e86575",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 16669,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl16/light_screw_19_segments_333.flyer": {
       "sha256": "6472b15d1d3a2f1022c9b66edd3a574690a101050a6d2e3778d43daa61e8f2bd",
       "ticks": 10000,
@@ -530,6 +557,15 @@
       "ticks": 10000,
       "distance": 3334,
       "speed_bps": 3.334,
+      "extensions": 40000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl18/ring13_40_13.flyer": {
+      "sha256": "c43e0e197148dd168ceffebb375a66256377013f011b65538e3b8f78a9d3a5be",
+      "ticks": 10000,
+      "distance": 3077,
+      "speed_bps": 3.077,
       "extensions": 40000,
       "extension_failures": 0,
       "endpoint_conserved": true

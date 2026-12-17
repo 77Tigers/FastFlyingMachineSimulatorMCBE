@@ -260,6 +260,7 @@ function measure(count,arrows,moves,cycle,options){
   partners.forEach((set,i)=>{partners[i]=[...set].sort((a,b)=>a-b);});
   const finished=pushed.every((n,i)=>n+pulled[i]===moves);
   const weigh={blocks:blocks.map(({glue,redstone})=>glue+redstone),limit:timing=>result(timing).pl??Infinity,
+    sum:timing=>result(timing).loads?.reduce((sum,load)=>sum+1.6**load,0)??Infinity, // all segments count a bit
     power:finished?Math.ceil(arrows.reduce((sum,{moves:n},i)=>sum+(alone(i)?n:0),0)/SHARE):0};
   // Unusual ways for the pistons only if it does not work without.
   let timing;
