@@ -399,6 +399,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl15/screw_12_segments_333_pl15.flyer": {
+      "sha256": "482170323c2a7d2c76ed89a44c4cee8a7f46d7eb7ab97b23a72818b7f97654d3",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
+      "extensions": 40000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl15/two_segments_3bps.flyer": {
       "sha256": "1fb52b1108263c9dee306e15a725fa529b1780d59de38c821d299073bd42650e",
       "ticks": 10000,

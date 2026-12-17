@@ -150,3 +150,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 17,three_segments_3p33,13,3346,3333,50,10000
 23,three_segments_3p57,12,3582,3570,64,10714
 28,three_segments_3p75,13,3763,3750,81,11250
+15,screw_12_segments_333_pl15,10,3344,3334,170,40000
