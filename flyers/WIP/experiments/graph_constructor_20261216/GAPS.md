@@ -48,7 +48,10 @@ Background: [plan of the constructor](../../../../GRAPH_CONSTRUCTOR_PLAN.md), [n
 | 6 | zigzag, triangle: glue and power | the rules may forbid layouts that fly | a power block may touch the glue of another segment while both move | 303.5 (sum of PL, 20 test graphs, 4 builds each) | 302.75, weight -0.04 +- 0.05, extra weight not even counted | not in; the small ones with 3-4 segments got 0.25-0.5 lighter |
 | 7 | 3.33 bps: what a segment of 13.4 consists of, and which block could go | no block: a segment in a chain can weigh 10, but a long search from scratch does not find it | going on with a light flyer and adding one segment at a time, at a low heat | 13.4 per segment (15 segments) | 12.1 to 12.5 (12 to 16 segments) | as a search, not in the builder: see below |
 | 8 | unusual cycles (2 moves in 11 ticks, 5 in 16, ...): the estimate is 3 to 4 too low on average, up to 17 | power: the estimate fires pushes with power that cannot do it, and takes power from segments that do not reach | estimate: those pushes need other power, and distance costs glue | squares 8847 (573 random graphs), too high 22; test graphs too high 7 | 8856, 11; 4 | kept: fewer too high, the gap itself is as it was |
-| 9 | 3.33 bps: the loop at the back is 7 blocks longer than flat segments | open: which sets of segments can move each other with less extra length | | 7 blocks (3 segments) | | open |
+| 9 | 3.33 bps: the loop at the back is 7 blocks longer than flat segments | 3 or 4 segments with any of the 105 words cannot do it with less; 5 segments with uneven words: 5, 6: 3, 8: 2 | build those sets | 14.5 per segment (6 segments, usual words), 14.3 (best known) | 15.7 at best (6), 15.1 (8) | not used: shorter, but uneven words need more power and glue per move |
+| 10 | 3.33 bps: 3 or 4 blocks too much in the loop, and all random steps stop there | steps of one or two pistons cannot rearrange whole segments | place 1 to 5 segments anew at once, exactly (CP-SAT, `target/layers/lns.py`) | PL16, 12.28 per segment (18 segments) | the same | dropped: 1 or 2 segments are already the best possible; 3 or more are too much for the solver |
+| 11 | 3.33 bps: the loop of three weighs 45 at least | of the 6 pulls that it can get, only 2 came from the front | fix which segments are the loop; their moves at k = 0, 2 (and 1) only by the loop, at k = 3 only from the front | loop 45, 14.4 per segment after 1 s (9 segments) | loop 42 to 44, 13.9 | open: grows in the background |
+| 12 | unusual cycles: built with the timing of the estimate a graph is heavier than need be | one timing per graph | the builder gets several timings to choose from | | | open |
 
 ### What round 1 showed
 
@@ -137,9 +140,26 @@ lately, what the loads consist of, double use, crowding, free room, distances, s
 - Glue in real builds is 3.1 to 3.8 per move, minus 2, whatever the cycle, the partners or the distances of the estimate. The estimate picks the timing with the shortest segments, and there it is most wrong.
 - In uneven words nearly every piston has its own power block; the estimate lets two share one. One per piston for observers brings the squares to 7690, but then 21 graphs are too high: not in, because an
   observer can power glue and through it several pistons.
-- **The timing matters more than the search:** with the timing of the estimate a graph gets 1.5 PL heavier on average than the best flyer known for it (68 graphs, 2 and 3 moves in 9 to 14 ticks; up to 6), and
-  never much lighter. So the builder should get several timings to choose from. See Later.
+- **The timing matters:** with the timing of the estimate a graph gets 1.2 PL heavier on average than the flyer that the graph was read from (47 graphs with 2 to 4 moves in unusual cycles; from 5 lighter
+  to 5 heavier). So the builder may gain from several timings. See Later.
 - Single segments alone can be lighter than the estimate says, so the gap comes from doing everything together, and no rule per segment finds it.
+
+### What round 9 showed (loops with less extra length, 2026-12-17, 04:35-04:55)
+
+- All pushes come from the segment that starts 4 ticks later, and lies 7/3 block behind; the pulls at k = 0, 1, 2, 3 from those that start 2, 4, 6, 8 ticks later, 4/3, 5/3, 2 and 7/3 block ahead.
+- A complete search over all words of 4 moves in 12 ticks (`target/layers/core.rs`; every move has only about 5 ways): the least extra length of a set of segments that can move each other is 7 for 3 and
+  4 segments, 5 for 5, 3 for 6 and 7, 2 for 8.
+- Built, those sets are 1.5 blocks per segment heavier than the usual words: each move needs its own power and contact, while a chain segment gets four pushes at one block of redstone.
+- Two layers (the back one pulled four times, the front one pushed four times, six phases) are flat on paper, but PL26 built: every segment must reach four others.
+- What the loop of three needs at least: 15 + 7 glue, about 4 to hold the pushers at the back, 3 to 5 power, 12 pistons and 4 for the first segment of the chain, minus one for each pull by a
+  segment in front: 46 - pulls, so PL14 needs at least four pulls from the front.
+
+### What rounds 10 and 11 showed (2026-12-17, 04:55-05:25)
+
+- A pull at k = 3 is free for the loop: the segment in front that can do it already lies at the right distance (7/3), next to a segment of the loop that moves the same. A pull at k = 1 costs 6 blocks:
+  the puller must reach back 3 blocks, and so must the power, which has to move like the segment that is pulled.
+- With the loop fixed and fewer ways to choose from, the same builder finds loops of 42 to 44 in a second, where free choice stopped at 45 after hours.
+- `extra` (a segment counts heavier than it is) works only if the loop is fixed; otherwise other segments become the loop.
 
 ## Later
 
