@@ -52,7 +52,8 @@ Background: [plan of the constructor](../../../../GRAPH_CONSTRUCTOR_PLAN.md), [n
 | 10 | 3.33 bps: 3 or 4 blocks too much in the loop, and all random steps stop there | steps of one or two pistons cannot rearrange whole segments | place 1 to 5 segments anew at once, exactly (CP-SAT, `target/layers/lns.py`) | PL16, 12.28 per segment (18 segments) | the same | dropped: 1 or 2 segments are already the best possible; 3 or more are too much for the solver |
 | 11 | 3.33 bps: the loop of three weighs 45 at least | of the 6 pulls that it can get, only 2 came from the front | fix which segments are the loop; their moves at k = 0, 2 (and 1) only by the loop, at k = 3 only from the front | loop 45, 14.4 per segment after 1 s (9 segments) | loop 42 to 44, 13.9 | open: grows in the background |
 | 12 | unusual cycles: built with the timing of the estimate a graph is heavier than need be | one timing per graph | the builder gets the 6 best timings to choose from | 15 graphs, 6 times as many steps for one timing | the best of 6 timings: lighter in 1, heavier in 3 | dropped: longer builds with one timing do the same |
-| 13 | all cycles: glue is 4 too low per segment, most of all where a segment is pulled | a pull counts as 1 block of glue, or none beside pushes | estimate: 1 block more for a pull beside two or more pushes, 1 for each further arrow that pulls, 1 with more than two pulls | squares 71 (test graphs), 2188 (random), 8856 (unusual); too high 4, 43, 11 | 43, 1350, 7505; 5, 50, 13 | kept: 45 other rules raise more graphs above what was built |
+| 13 | all cycles: glue is 4 too low per segment, most of all where a segment is pulled | a pull counts as 1 block of glue, or none beside pushes | estimate: 1 block more for a pull beside two or more pushes, 1 for each further arrow that pulls, 1 with more than two pulls | squares 71 (test graphs), 2188 (random), 8856 (unusual); too high 4, 43, 11 | 43, 1350, 7505; 5, 50, 13 | kept: of 38 rules tried, the others gain less or raise more graphs above what was built |
+| 14 | 3.33 bps: all light flyers have the same loop, 16 + 15 + 14; everything in front is far below 14 | the builder makes the front lighter still, which the PL does not need | price: below a target weight a block costs little, above it 1.5 to 3 times more per block (`target/aim`) | 3 above PL14 after hours (7 segments, sum 94) | 3 above PL14 in 1.5 s from scratch (7 segments, sum 94, 1 in 50) | open |
 
 ### What round 1 showed
 
@@ -161,6 +162,23 @@ lately, what the loads consist of, double use, crowding, free room, distances, s
   the puller must reach back 3 blocks, and so must the power, which has to move like the segment that is pulled.
 - With the loop fixed and fewer ways to choose from, the same builder finds loops of 42 to 44 in a second, where free choice stopped at 45 after hours.
 - `extra` (a segment counts heavier than it is) works only if the loop is fixed; otherwise other segments become the loop.
+
+### What round 14 shows (2026-12-17, 05:45 - )
+
+- The 7 to 9 segments at the back of the best flyers sum up to less than 14 per segment; only the loop is too heavy. So PL14 is a matter of balance.
+- What the loop needs on paper: 12 to 15 glue, 7 for the way back, 3 to 5 to hold the pushers at both ends of a long segment, 3 power, 12 pistons = 37 to 42. The lightest built: 42.
+- The same word at six start phases (0, 2, ..., 10): 7 segments with 4 blocks of extra length, 8 with 3; but built 16.3 per segment instead of 13.5: every segment must reach four others.
+- **A piece of a flyer can be built alone**: leave out the moves that the rest would do. The loop of three without its pulls (9 pistons) takes a second, and nine of ten seeds end at the same weight, so
+  that is the least there is. Now a question about the loop has an answer in seconds:
+  - least sum 38 (10 + 11 + 17); with room for the first chain segment (3 pushers) and nothing above 14 it is 3 too heavy, with the chain at any of the three. So **a loop of three that does
+    everything itself cannot do better than PL15**;
+  - with a second segment at phase 4 and one at phase 8 that only lend it power and pulls, it fits in 14: those two must do 2 to 4 blocks of work for the loop;
+  - pulling a segment at k = 1 and pushing it at k = 2 is bad: the pusher of k = 2 gets its power too early. Pushes come first, pulls last.
+- So the search becomes: the loop and the first chain segment, with three helpers in front that have no moves themselves and may weigh 6 to 8; then one more helper gets its moves at a time
+  (`target/aim/stages.sh`, `zz-beam`). Nothing above 14 up to 7 complete segments; at the end, without helpers, 3 too heavy (10 segments).
+- Slide (a squeezer that moves a group of pistons and their glue by one block, so that one segment gets shorter and another longer): not lighter on 11 graphs (sum of PL 205.8 without, 208.8, 205.5
+  and 207.2 with more and more of it). Dropped.
+- A price that is flat up to one below the best PL so far, in the last two of the eight rounds: 168.3 instead of 169.3 (sum of PL over 9 graphs, 6 seeds). Too little to say; in the first rounds no gain.
 
 ## Later
 
