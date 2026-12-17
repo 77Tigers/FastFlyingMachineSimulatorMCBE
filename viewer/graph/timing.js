@@ -21,8 +21,10 @@ export function counts(word){
  * byX, byY: which of them X / Y carry (both if both touch it: either may go first), own: how many of Y's last moves it rides before
  * firing (`race`: when), while other pistons push Y, cells: glue cells of X in a row that hold
  * it (1 or 2), beside: where a glue cell of Y beside it is, or null}.
- * `more`: also try glue of Y beside it, and two glue cells of X in a row. */
-export function ways(x,y,t,kind,rounds=1,more=false){
+ * `more`: also try glue of Y beside it, and two glue cells of X in a row.
+ * `track`: the piston moves at exactly these ticks after it starts to fire; where neither X nor Y carries it, other
+ * segments do (`rest`: when). X still has to bring it: of the last moves, those that X does not make are made by Y. */
+export function ways(x,y,t,kind,rounds=1,more=false,track=null){
   const C=x.word.length,N=rounds*C,m=x.sum[C]*rounds,pull=kind==='pull',e=((pull?t-2:t)+N)%N,found=[],seen=new Set();
   if(!y.word[t%C]||N<2*m+4)return found;
   const X=tau=>x.word[(e+tau)%C],Y=tau=>y.word[(e+tau)%C];
@@ -30,8 +32,8 @@ export function ways(x,y,t,kind,rounds=1,more=false){
   // `ahead` is how far Y's contact is past where it was when the piston acted: a pusher
   // touches it at 0 (it must never be nearer), a sticky piston at 1 (never further).
   const front=pull?1:0,first=pull?-Y(0)-Y(1):0;
-  for(const cells of more?[1,2]:[1])for(let hold=0;hold<=m;hold++)for(const beside of offsets)for(const glued of pull?[true]:[true,false]){
-    let dx=0,dy=first,p=0,ok=true,last=-2,lastX=-1;const moves=[],byX=[],byY=[];
+  for(const cells of more?[1,2]:[1])for(let hold=track?-m:0;hold<=m;hold++)for(const beside of offsets)for(const glued of pull?[true]:[true,false]){
+    let dx=0,dy=first,p=0,ok=true,last=-2,lastX=-1,lastRest=-1;const moves=[],byX=[],byY=[],rest=[];
     for(let tau=0;tau<N&&ok;tau++){
       const goX=X(tau),goY=Y(tau),gap=hold-(dx-p),touchX=gap>=0&&gap<cells,touchY=dy-p===front,besideY=beside!==null&&dy-p===beside;
       const onX=goX&&touchX,onY=goY&&(besideY||(touchY&&(pull||glued)));
@@ -39,23 +41,43 @@ export function ways(x,y,t,kind,rounds=1,more=false){
         // While it fires it cannot be moved. At both ends the order decides, so nothing may try.
         if((tau===0||tau===3)&&((goX&&touchX)||(goY&&besideY&&!(tau===0&&!pull))))ok=false;
         if(tau===3&&goY&&touchY&&(pull||glued))ok=false;
-      }else if(onX||onY){
-        if(!pull&&touchY&&(!goY||onX))ok=false; // it would shove Y, or X would if it goes first
+      }else if(track&&!track.includes(tau)){
+        if(onX||onY)ok=false;
+      }else if(onX||onY||track){
+        if(!pull&&touchY&&(onX||!onY))ok=false; // it would shove Y, or X would if it goes first
         if(tau-last<2||tau>N-2)ok=false;
         const at=(e+tau)%N;
         moves.push(at);last=tau;
         if(onX){byX.push(at);lastX=tau;}
         if(onY)byY.push(at);
+        if(!onX&&!onY){rest.push(at);lastRest=tau;}
         p++;
       }
       dx+=goX;dy+=goY;
       if(pull?dy-p>1:dy-p<0)ok=false;
     }
-    if(!ok||p!==m||lastX<0)continue;
-    const race=byY.filter(at=>(at-e+N)%N>lastX),id=[moves,byX,byY].join('|');
+    if(!ok||p!==m||lastX<=lastRest||(track&&!rest.length))continue;
+    const race=byY.filter(at=>(at-e+N)%N>lastX),id=[moves,byX,byY,rest].join('|');
     if(seen.has(id))continue;seen.add(id);
-    found.push({kind,t,rounds,e,own:race.length,race,moves,byX,byY,cells,beside});
+    found.push({kind,t,rounds,e,own:race.length,race,moves,byX,byY,rest,cells,beside});
   }
+  return found;
+}
+
+const TRACKS=12;
+/** The ticks, counted from when a piston starts to fire, at which it can make its m moves in a cycle of C: all choices, or
+ * none if there are too many. */
+function tracks(C,m){
+  const found=[],go=(from,track)=>{
+    if(track.length===m){found.push(track);return;}
+    for(let tau=from;tau<=C-2*(m-track.length)&&found.length<=TRACKS;tau++)go(tau+2,[...track,tau]);
+  };
+  go(4,[]);return found.length>TRACKS?[]:found;
+}
+/** The ways of ways(), and those in which other segments carry the piston for a part of the cycle. */
+export function allWays(segments,x,y,t,kind,more=false){
+  const {word,sum}=segments[x],C=word.length,e=(kind==='pull'?t-2:t)+C,found=ways(segments[x],segments[y],t,kind,1,more);
+  for(const track of tracks(C,sum[C]))if(track.every(tau=>segments.some(({word})=>word[(e+tau)%C])))found.push(...ways(segments[x],segments[y],t,kind,1,more,track));
   return found;
 }
 
@@ -81,6 +103,29 @@ export function sources(way,segments,y){
     }
   });
   return found;
+}
+
+/** Who can carry a piston while neither X nor Y does: lists of {z, ticks}, each the fewest segments that do it. One glue
+ * block of Z holds it as long as both move at the same ticks; whenever Z moves while that touches the piston, it goes along. */
+function carriers(way,segments){
+  if(!way.rest.length)return [[]];
+  const C=segments[0].word.length,after=t=>(t-way.e+C)%C,moves=way.moves.map(after);
+  // Per segment and tick (after it fired) at which that moves: how far it is past the piston.
+  const past=segments.map(({word,sum})=>Array.from({length:C},(_,tau)=>word[(way.e+tau)%C]?sum[way.e+tau]-moves.filter(u=>u<tau).length:null));
+  // The moves that the block of a segment makes with the piston, if it is beside it at tick t.
+  const held=past.map(list=>Object.fromEntries(way.rest.filter(t=>list[after(t)]!==null).map(t=>{
+    const together=[...list.keys()].filter(tau=>list[tau]===list[after(t)]);
+    return [t,together.every(tau=>moves.includes(tau)||tau===1||tau===2)?way.rest.filter(u=>together.includes(after(u))):[]];
+  })));
+  let lists=[{left:way.rest,by:[]}];
+  while(lists[0].left.length){
+    const next=lists.flatMap(({left,by})=>held.flatMap((of,z)=>{
+      const ticks=of[left[0]]??[];return ticks.length?[{left:left.filter(t=>!ticks.includes(t)),by:[...by,{z,ticks}]}]:[];
+    }));
+    if(!next.length)return [];
+    const least=Math.min(...next.map(({left})=>left.length));lists=next.filter(({left})=>left.length===least).slice(0,6);
+  }
+  return lists.map(({by})=>by);
 }
 
 /** All words with `moves` moves in `C` ticks, those with the fewest rests first. */
@@ -109,8 +154,8 @@ export function wordsOf(C,moves,limit=400){
 const WORDS=400,FEW=120,tables=new Map();
 /** All words of a cycle and what the pistons between two segments with given words can do. Kept
  * between calls: it depends on the cycle only, not on the graph. */
-function tablesOf(C,moves,more){
-  const id=`${C}|${moves}|${more}`;
+function tablesOf(C,moves,more,others){
+  const id=`${C}|${moves}|${more}|${others}`;
   if(tables.has(id))return tables.get(id);
   const rounds=Math.max(1,Math.ceil(4/(C-2*moves))),words=wordsOf(C,moves,WORDS),all=words.map(word=>({word,sum:counts(word)}));
   const ticks=all.map(({word})=>[...word.keys()].filter(t=>word[t])),ids=new Map(words.map((word,i)=>[word.join(''),i]));
@@ -121,13 +166,17 @@ function tablesOf(C,moves,more){
     const {text,r}=turn[a],y=words[b].map((_,t)=>words[b][(t+r)%C]);
     return {text,r,y,key:`${text}|${y.join('')}`};
   };
-  const waysOf=(text,y,kind,t)=>{const x=Uint8Array.from(text,Number);return ways({word:x,sum:counts(x)},{word:y,sum:counts(y)},t,kind,rounds,more);};
+  const choices=others?tracks(C,moves):[];
+  const waysOf=(text,word,kind,t)=>{
+    const x=Uint8Array.from(text,Number),pair=[{word:x,sum:counts(x)},{word,sum:counts(word)}];
+    return [null,...choices].flatMap(track=>ways(...pair,t,kind,rounds,more,track));
+  };
   const full=new Map(),least=new Map();
   /** Ways for Y's move at tick t, when X has word a and Y has word b. */
   const at=(a,b,kind,t)=>{
     const {text,r,y,key}=turned(a,b),from=(t-r+C)%C,id=`${key}|${kind}|${from}`,N=rounds*C,f=u=>(u+r)%N;
     if(!full.has(id))full.set(id,waysOf(text,y,kind,from));
-    return full.get(id).map(way=>({...way,t,e:f(way.e),moves:way.moves.map(f),byX:way.byX.map(f),byY:way.byY.map(f),race:way.race.map(f)}));
+    return full.get(id).map(way=>({...way,t,e:f(way.e),moves:way.moves.map(f),byX:way.byX.map(f),byY:way.byY.map(f),race:way.race.map(f),rest:way.rest.map(f)}));
   };
   /** The fewest pistons that ride along with X (first C numbers) and Y (next C) at each tick, if
    * k of Y's moves are made this way. `can`: which of Y's moves. Null if fewer than k can. */
@@ -167,7 +216,7 @@ function tablesOf(C,moves,more){
     }));
     return always.get(id);
   };
-  const made={rounds,words,all,ticks,ids,first:turn.map(({r})=>!r),at,rides,anyway,short:words.length<WORDS};
+  const made={rounds,words,all,ticks,ids,first:turn.map(({r})=>!r),at,rides,anyway,short:words.length<WORDS&&(!others||choices.length>0)};
   if(tables.size>7)tables.delete(tables.keys().next().value);
   tables.set(id,made);return made;
 }
@@ -178,17 +227,18 @@ function tablesOf(C,moves,more){
  * Returns {words, rounds, picks:[{arrow, y, way, sources}]}, or {reason}.
  * With `weigh`, the lightest of all timings: {blocks: what each segment weighs without pistons,
  * power: power blocks to share out, limit: timing -> its push limit}.
- * `avoid`: timings to leave out, each a list of words.
+ * `avoid`: timings to leave out, each a list of words. `others`: also use segments that carry a piston for a part of the
+ * cycle without being at either end of its arrow (in a pick, `by`: who, when).
  * `complete` tells whether that is certain, or if it stopped after `steps`: a number of steps
  * and not a time, so that everyone gets the same answer. */
-export function schedule(count,arrows,moves,C,{steps=STEPS,more=false,weigh=null,avoid=[]}={}){
+export function schedule(count,arrows,moves,C,{steps=STEPS,more=false,weigh=null,avoid=[],others=false}={}){
   const spare=C-2*moves;
   if(spare<1||!Number.isInteger(C)||!Number.isInteger(moves)||arrows.some(a=>!Number.isInteger(a.moves)))return {reason:'input',complete:false};
   const into=Array.from({length:count},()=>[]),near=Array.from({length:count},()=>[]);
   arrows.forEach((arrow,i)=>{into[arrow.dst].push(i);near[arrow.src].push(i);near[arrow.dst].push(i);});
   const free=into.map(list=>list.reduce((left,i)=>left-arrows[i].moves,moves)),unfinished=free.some(n=>n>0);
   if(free.some(n=>n<0))return {reason:'moves',complete:true};
-  const {rounds,words,all,ticks,ids,first,at,rides,anyway,short}=tablesOf(C,moves,more);
+  const {rounds,words,all,ticks,ids,first,at,rides,anyway,short}=tablesOf(C,moves,more,others);
   const pick=Array(count).fill(-1);let work=0;
   const tired=()=>work>steps;
   // Can the arrows into y share out its moves? Arrows from segments without a word can do anything.
@@ -229,9 +279,11 @@ export function schedule(count,arrows,moves,C,{steps=STEPS,more=false,weigh=null
         for(const way of at(pick[src],pick[y],kind,mine[k])){
           const from=sources(way,segments,y);
           if(!from.length&&!dark)continue;
-          left[j]--;chosen.push({arrow:i,y,kind,way,sources:from});
-          if(go(k+1)){left[j]++;return true;}
-          left[j]++;chosen.pop();
+          for(const by of carriers(way,segments)){
+            left[j]--;chosen.push({arrow:i,y,kind,way,by,sources:from});
+            if(go(k+1)){left[j]++;return true;}
+            left[j]++;chosen.pop();
+          }
         }
       }
       if(other){other--;if(go(k+1)){other++;return true;}other++;}
@@ -318,7 +370,8 @@ export function schedule(count,arrows,moves,C,{steps=STEPS,more=false,weigh=null
 /** Pistons that each segment moves along at each of its moves: riders[segment][tick]. */
 export function riders({words,rounds,picks},arrows){
   const C=words[0].length,out=words.map(()=>new Uint16Array(C));
-  for(const {arrow,way} of picks){
+  for(const {arrow,way,by} of picks){
+    for(const {z,ticks} of by)for(const t of ticks)out[z][t%C]++;
     for(const t of way.byX)out[arrows[arrow].src][t%C]++;
     for(const t of way.byY)out[arrows[arrow].dst][t%C]++;
   }

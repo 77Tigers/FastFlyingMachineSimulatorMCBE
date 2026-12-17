@@ -71,6 +71,8 @@ pub struct Role {
     pub carry: Vec<u64>,
     /// Ticks where it may have power although another piston of its column fires.
     pub wait: u64,
+    /// So many ticks before it fires its source brings it: the last move that the source carries it.
+    pub ago: i32,
 }
 
 impl Role {

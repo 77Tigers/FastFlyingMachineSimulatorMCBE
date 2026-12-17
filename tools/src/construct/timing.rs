@@ -183,17 +183,20 @@ pub struct Spot {
 
 /// Segments as bits, with their new numbers.
 fn renamed(set: u64, names: &[Vec<usize>]) -> u64 {
-    (0..names.len()).filter(|s| set >> s & 1 == 1).fold(0, |new, s| new | 1 << names[s][0])
+    (0..names.len()).filter(|s| set >> s & 1 == 1).flat_map(|s| &names[s]).fold(0, |new, s| new | 1 << s)
 }
 
 impl Spot {
-    /// The same with new numbers for the segments. Power that can come from several segments now does.
+    /// The same with new numbers for the segments. Power and glue that can come from several segments now do.
     fn renamed(&self, names: &[Vec<usize>], kind: usize) -> Self {
-        let one = |n: &Near| Near { segment: names[n.segment][0], ..*n };
+        let all = |n: &Near| names[n.segment].iter().map(|&segment| Near { segment, ..*n }).collect::<Vec<_>>();
+        let sets = |cover: &Vec<Near>| cover.iter().fold(vec![vec![]], |sets: Vec<Vec<Near>>, n| {
+            sets.iter().flat_map(|set| all(n).into_iter().map(move |n| [&set[..], &[n]].concat())).collect()
+        });
         Spot {
             source: names[self.source][0],
-            covers: self.covers.iter().map(|set| set.iter().map(one).collect()).collect(),
-            feeds: self.feeds.iter().flat_map(|f| names[f.near.segment].iter().map(|&segment| Feed { near: Near { segment, ..f.near }, ..*f })).collect(),
+            covers: self.covers.iter().flat_map(sets).collect(),
+            feeds: self.feeds.iter().flat_map(|f| all(&f.near).into_iter().map(|near| Feed { near, ..*f })).collect(),
             kind,
             ..*self
         }
@@ -393,7 +396,8 @@ impl Plan {
             let mut roles: Vec<Role> = moves.iter().zip(&ways).map(|(m, way)| {
                 let track = Track::new(self.world.c, way.iter().enumerate().fold(0, |w, (t, by)| w | (by.is_some() as u64) << t));
                 let fire = (m.tick - if m.pull { 2 } else { 0 }).rem_euclid(self.world.c);
-                Role { track, fire, x: 0, carry: vec![0; self.world.c as usize], wait: 0 }
+                let ago = (1..self.world.c).find(|ago| way[(fire - ago).rem_euclid(self.world.c) as usize] == Some(m.source)).unwrap_or(0);
+                Role { track, fire, x: 0, carry: vec![0; self.world.c as usize], wait: 0, ago }
             }).collect();
             let mut piston = Piston { sticky: first.pull, face, victim: first.victim, column, roles: vec![] };
             // Every role must act on the same block: shift the others to the contact of the first.
@@ -402,11 +406,13 @@ impl Plan {
                 role.x = contacts[0] - contact;
             }
             for role in &mut roles {
-                // Both segments of the arrow may carry it, in any order. But a pusher that touches its victim goes with
-                // that only: the other would push it into the victim.
+                // Any segments that move may carry it, in any order, until its source brings it; from then on only both of its
+                // arrow. But a pusher that touches its victim goes with that only: others would push it into the victim.
                 for t in (0..self.world.c).filter(|&t| role.track.goes(t)) {
                     let touches = !first.pull && self.world.touches(&piston, role, t);
-                    role.carry[t as usize] = if touches { 1 << first.victim } else { 1 << first.victim | 1 << first.source };
+                    let brought = (role.fire - t).rem_euclid(self.world.c) <= role.ago;
+                    let all = (0..self.world.segments.len()).filter(|&s| !brought && self.world.segments[s].goes(t)).fold(1 << first.source, |set, s| set | 1 << s);
+                    role.carry[t as usize] = 1 << first.victim | if touches { 0 } else { all };
                     if touches && role.fire != t && moves.iter().any(|m| m.tick == t) {
                         role.wait |= 1 << t;
                     }
@@ -448,12 +454,12 @@ impl Plan {
         if !fits(blocks[0], false)(contact + plate) || !(0..plate).all(|k| blocks[1..].iter().all(|&a| fits(a, false)(contact + k))) {
             return None;
         }
-        // The ticks of each role at which nobody carries the piston yet.
-        let open: Vec<u64> = q.roles.iter().map(|r| r.track.moves & !world.carried(blocks[(plate > 0) as usize], r, false, contact)).collect();
+        // The ticks of each role at which nobody carries the piston yet, and the one at which its source brings it.
+        let brings: Vec<u64> = q.roles.iter().map(|r| 1 << (r.fire - r.ago).rem_euclid(world.c)).collect();
+        let open: Vec<u64> = q.roles.iter().zip(&brings).map(|(r, b)| r.track.moves & !world.carried(blocks[(plate > 0) as usize], r, false, contact) | b).collect();
         let mut cells = vec![];
-        let mut segments = vec![source, q.victim];
-        segments.dedup();
-        for &segment in &segments {
+        // The source first: it has to be in every set.
+        for segment in [source].into_iter().chain((0..world.segments.len()).filter(|&s| s != source)) {
             for side in [true, false] {
                 let fits = fits(Atom::Glue(segment), side);
                 for dx in -REACH..=REACH {
@@ -464,11 +470,15 @@ impl Plan {
                 }
             }
         }
-        // The smallest sets that carry it all the time.
+        // The smallest sets that carry it all the time. Two segments that share the work may be better than one.
         let mut covers: Vec<Vec<Near>> = vec![];
-        for size in 0..=3 {
-            choose(&cells, size, 0, &open, &mut vec![], &mut covers);
-            if !covers.is_empty() {
+        for size in 1..=3 {
+            let mut more = vec![];
+            choose(&cells, size, 0, &open, &mut vec![], &mut more);
+            more.retain(|set| !covers.iter().any(|less: &Vec<Near>| less.iter().all(|n| set.contains(n)))
+                && (0..open.len()).all(|r| set.iter().any(|n| n.segment == source && cells.iter().any(|c| c.0 == *n && c.1[r] & brings[r] != 0))));
+            covers.extend(more);
+            if size > 1 && !covers.is_empty() {
                 break;
             }
         }

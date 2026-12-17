@@ -152,7 +152,7 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
             if victim.replace(segment[hit]).is_some_and(|v| v != segment[hit]) {
                 return Err("a piston has several victims".into());
             }
-            roles.push(Role { track, fire, x, carry: vec![], wait: 0 });
+            roles.push(Role { track, fire, x, carry: vec![], wait: 0, ago: 0 });
         }
         let x = roles[0].x;
         for role in &mut roles {

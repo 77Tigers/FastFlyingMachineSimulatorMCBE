@@ -141,6 +141,15 @@ test('a timing that cannot be built is left out for another one',()=>{
   assert.notDeepEqual(next.timing.words,first.timing.words);
 });
 
+test('where two segments cannot do it alone, others carry a piston for a part of the cycle',()=>{
+  const arrows=[[1,0,2],[0,1,1],[2,1,1],[0,2,2]].map(([src,dst,moves])=>({src,dst,kind:'push',moves})),{timing}=estimate(3,arrows,2,8);
+  assert.equal(schedule(3,arrows,2,8,{more:true}).reason,'timing');
+  const {arrow,way,by}=timing.picks.find(({by})=>by.length);
+  for(const {z,ticks} of by)for(const t of ticks)assert.ok(timing.words[z][t]);
+  assert.equal(way.byX.length+way.byY.length+by.flatMap(({ticks})=>ticks).length,2);
+  assert.match(timingText(timing,arrows),new RegExp(`^move ${arrows[arrow].dst} ${way.t} push ${arrows[arrow].src}$`,'m'));
+});
+
 test('graphs survive being written and read, and bad text is refused',()=>{
   const graph={nodes:[{name:'A',x:0,y:0},{name:'B',x:120,y:-40.5}],cycle:13,
     arrows:[{src:'A',dst:'B',kind:'push',moves:3},{src:'B',dst:'A',kind:'pull',moves:.25}]};

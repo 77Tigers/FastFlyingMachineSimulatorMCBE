@@ -56,13 +56,17 @@ const mover=words=>{
  * glue of X that held it, both taken back to tick 0. */
 function reaches({words,rounds,picks},arrows){
   const C=words[0].length,N=rounds*C,made=mover(words),links=new Map();
-  for(const {arrow,way} of picks){
+  for(const {arrow,way,by} of picks){
     const {src,dst,kind}=arrows[arrow],e=way.e+N,before=t=>t+N*(t<way.e); // the ride before e
-    const held=Math.max(...way.byX.map(before)),rode=way.moves.filter(t=>before(t)>=held).length;
-    const ahead=(kind==='push'?1-made(dst,e):-2-made(dst,e+2))+rode+made(src,held);
-    const id=`${arrow},${ahead}`;
-    if(!links.has(id))links.set(id,{src,dst,kind,ahead,slack:0,count:0});
+    const ahead=(z,ticks)=>{
+      const held=Math.max(...ticks.map(before)),rode=way.moves.filter(t=>before(t)>=held).length;
+      return (kind==='push'?1-made(dst,e):-2-made(dst,e+2))+rode+made(z,held);
+    };
+    const id=`${arrow},${ahead(src,way.byX)}`;
+    if(!links.has(id))links.set(id,{src,dst,kind,ahead:ahead(src,way.byX),slack:0,count:0});
     links.get(id).count++;
+    // Other segments that carry it must reach it too.
+    for(const {z,ticks} of by)links.set(`${arrow},${z},${way.t},${ticks}`,{src:z,dst,kind,ahead:ahead(z,ticks),slack:0,count:0});
   }
   return [...links.values()];
 }
@@ -147,8 +151,8 @@ export function estimate(count,arrows,moves,cycle,{steps,avoid=[]}={}){
     {steps,avoid:avoid.map(words=>node.map(j=>words[j]))});
   const {timing}=got;
   return {...got,loads:back(got.loads),extra:back(got.extra),parts:back(got.parts),open:new Set([...got.open].map(i=>from[i])),
-    timing:timing.words?{...timing,words:back(timing.words),picks:timing.picks.map(({arrow,y,way,sources})=>
-      ({arrow:from[arrow],y:node[y],way,sources:sources.map(s=>({...s,z:node[s.z]}))}))}:timing};
+    timing:timing.words?{...timing,words:back(timing.words),picks:timing.picks.map(({arrow,y,way,by,sources})=>
+      ({arrow:from[arrow],y:node[y],way,by:by.map(b=>({...b,z:node[b.z]})),sources:sources.map(s=>({...s,z:node[s.z]}))}))}:timing};
 }
 function measure(count,arrows,moves,cycle,options){
   const brought=Array(count).fill(0),pushed=Array(count).fill(0),pulled=Array(count).fill(0),held=Array(count).fill(Infinity);
@@ -191,7 +195,10 @@ function measure(count,arrows,moves,cycle,options){
         if(kind==='push'&&!from.includes(pick.y)){hold[src]++;hold[pick.y]+=from.includes(src)?2:1;}
       }
       // Pistons of one arrow that act at different distances cannot stand at the same block of Y.
-      links.forEach(({src,dst,kind},i)=>{if(links.findIndex(l=>l.src===src&&l.dst===dst&&l.kind===kind)<i)hold[dst]++;});
+      const own=links.filter(({count})=>count);
+      own.forEach(({src,dst,kind},i)=>{if(own.findIndex(l=>l.src===src&&l.dst===dst&&l.kind===kind)<i)hold[dst]++;});
+      // Another segment that carries a piston for a while needs glue beside it.
+      for(const {by} of timing.picks)for(const {z} of by)hold[z]++;
       hold.forEach((n,i)=>{hold[i]=Math.ceil(n);});
     }
     const parts=carried.map((pistons,i)=>({...blocks[i],glue:blocks[i].glue+hold[i],pistons,power:0}));
@@ -202,8 +209,8 @@ function measure(count,arrows,moves,cycle,options){
       // A pusher stands right behind the glue it pushes, a puller right in front of the glue it pulls. So a pull that is
       // behind every push cannot be on the same block, nor in the same row: it needs a block of its own.
       const push=Array(count).fill(Infinity);
-      for(const {src,dst,kind,ahead} of links)if(kind==='push')push[dst]=Math.min(push[dst],Math.max(got.back[dst],got.back[src]+ahead));
-      for(const {src,dst,kind,ahead,count:n} of links)if(kind==='pull'&&push[dst]<Infinity&&Math.min(got.front[dst],got.front[src]+ahead)<push[dst]){
+      for(const {src,dst,kind,ahead,count:n} of links)if(kind==='push'&&n)push[dst]=Math.min(push[dst],Math.max(got.back[dst],got.back[src]+ahead));
+      for(const {src,dst,kind,ahead,count:n} of links)if(kind==='pull'&&n&&push[dst]<Infinity&&Math.min(got.front[dst],got.front[src]+ahead)<push[dst]){
         got.loads[dst]+=n;parts[dst].glue+=n;
       }
     }
@@ -246,10 +253,13 @@ function measure(count,arrows,moves,cycle,options){
   const finished=pushed.every((n,i)=>n+pulled[i]===moves);
   const weigh={blocks:blocks.map(({glue,redstone})=>glue+redstone),limit:timing=>result(timing).pl??Infinity,
     power:finished?Math.ceil(arrows.reduce((sum,{moves:n},i)=>sum+(alone(i)?n:0),0)/SHARE):0};
-  let timing=schedule(count,arrows,moves,cycle,{...options,weigh});
-  if(timing.reason==='timing'||timing.reason==='power'){
-    const other=schedule(count,arrows,moves,cycle,{...options,weigh,more:true});
-    timing=other.reason&&!other.complete?timing.complete?other:timing:{...other,complete:timing.complete&&other.complete};
+  // Unusual ways for the pistons only if it does not work without.
+  let timing;
+  for(const how of [{},{more:true},{more:true,others:true}]){
+    const next=schedule(count,arrows,moves,cycle,{...options,weigh,...how});
+    if(timing)next.complete&&=timing.complete;
+    if(!timing||next.words||!next.complete)timing=next;
+    if(timing.reason!=='timing'&&timing.reason!=='power')break;
   }
   return result(timing);
 }
