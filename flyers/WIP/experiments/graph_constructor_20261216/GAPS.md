@@ -269,6 +269,8 @@ lately, what the loads consist of, double use, crowding, free room, distances, s
 
 ## Later
 
+- 40/13 bps at PL17 is close: only one of the 13 segments is at 18, then 17, 16, 15 (average 14). Going on from it for 10 minutes and changing words (12 segments: 19, 18, 17) did not get there. At 30/11 bps mixed
+  words took three PL off; here only 60 sets were tried, as planning is slow.
 - Odd cycles: the estimate is still above the real PL for the two new 30/11 flyers (13 and 14 for 11 and 12).
 - Planning takes 7 to 12 s for 13 segments with free arrows in 13 ticks: every piston has many ways.
 
