@@ -38,6 +38,7 @@ records_helpers comes from the number of moves per arrow, which the graph fixes:
 | 0 | none yet: make testing fast | one long comparison per idea (95 s) | separate squeezers, saved flyers, 5 graphs aside | 95 s per test | 5 s (quick), 90 s (full) per mix | kept |
 | 1 | hexagon_25: 7, built 10 | the estimate: it pushes and pulls a segment at the same block of glue, also where the push is ahead of the pull | estimate: a pull that cannot line up with any push needs a block of its own | squared gaps 194 (9 proposals), 168 (with the best known), 4186 (750 random graphs), 167 (19 bank graphs) | 116, 91, 2451, 118 | kept |
 | 2 | pull_triangle_333: 19, built 24 | the estimate: where two segments move at the same tick and a piston touches both, only one of them carries it (4 pistons per segment, built 6) | estimate: it rides with both, since either may go first | 116, 91, 2451, 118 | 96, 75, 2037, 102 | kept |
+| 3 | larger graphs (6-20 segments): 8 times longer builds are still 0.4-0.8 PL lighter | perhaps the search lacks variety | 279 simple squeezers: 20 ways to take pistons out x 14 ways to put them back | - | full builds +0.14 +- 0.11 (10 graphs), -0.15 +- 0.13 (5 graphs kept aside) | dropped, code on branch `dumb-squeezers` |
 
 ### What round 1 showed
 
@@ -59,7 +60,21 @@ records_helpers comes from the number of moves per arrow, which the graph fixes:
   worse (3118 instead of 1219); at most 6 blocks per segment is nearly as good (1287, 13 too high), but there is no reason for a 6.
 - The order in which the ways of a piston are tried does not matter: nearly every move has exactly one way.
 
+### What round 3 showed (many dumb squeezers at once)
+
+The bricks were proposed by a Sonnet subagent that only got a one-page description; about a fifth of its list was there already or known not to help.
+
+- Everything at the same CPU time, going on from saved flyers of 10 larger graphs. Mean of a brick over all its partners: ways to take out -0.011 to +0.015 PL, ways to
+  put back -0.010 to +0.018, where the search as it is gains 0.26. The best way to put back is the one that was there.
+- The best of 279 looked good (+0.06), but with other random numbers and more time all were within the noise; all 279 together were worse (-0.067 +- 0.030).
+- Only all 19 ways to take out together did well in full builds (+0.14 +- 0.11), and the graphs kept aside say the opposite (-0.15 +- 0.13).
+- So at the larger graphs the kind of step is not what is missing either. More steps do help: a faster step is worth more than another squeezer.
+- `squeeze` counts steps and not time for its small builds. For squeezers that are much slower that is not fair.
+
 ## Later
+
+- Reading a saved flyer back loses pistons for some graphs (`wave7_3p57`: 30 of 35, `wave11_3p57`, `mixed_screw_pl15`, `mixed_screw_pl16`). Probably also for the Improve button.
+- The estimate of hexagon_skip_333 is 24, but a build of 13 s gives PL21 (seed 2, 8 times the usual steps). Perhaps it takes the first way to share out the moves and not the lightest.
 
 - 3 bps at PL10: two flyers are close (`target/relief/16204_147.flyer`, `target/farm10_3/9576_27.flyer`).
 - 3.33 bps at PL14.
