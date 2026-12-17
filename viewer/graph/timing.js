@@ -5,7 +5,7 @@
 // at which X's glue holds it: while a segment that touches the piston starts a move, the
 // piston goes along, unless it is busy firing (4 ticks).
 
-const STEPS=150000;
+const STEPS=150000,MANY=30; // MANY: ways to share out the moves of a segment that are tried at the end
 
 /** Moves started before tick t, for t in 0..2C. */
 export function counts(word){
@@ -187,7 +187,7 @@ export function schedule(count,arrows,moves,C,{steps=STEPS,more=false,weigh=null
   arrows.forEach((arrow,i)=>{into[arrow.dst].push(i);near[arrow.src].push(i);near[arrow.dst].push(i);});
   const free=into.map(list=>list.reduce((left,i)=>left-arrows[i].moves,moves)),unfinished=free.some(n=>n>0);
   if(free.some(n=>n<0))return {reason:'moves',complete:true};
-  const {rounds,words,all,ticks,first,at,rides,anyway,short}=tablesOf(C,moves,more);
+  const {rounds,words,all,ticks,ids,first,at,rides,anyway,short}=tablesOf(C,moves,more);
   const pick=Array(count).fill(-1);let work=0;
   const tired=()=>work>steps;
   // Can the arrows into y share out its moves? Arrows from segments without a word can do anything.
@@ -207,16 +207,20 @@ export function schedule(count,arrows,moves,C,{steps=STEPS,more=false,weigh=null
     return go(0);
   };
   // With every word known: choose arrow, way and power for each move of y. In an unfinished
-  // graph (`dark`) the power may come from a segment that is not there yet.
-  const settle=(y,segments,dark=false)=>{
+  // graph (`dark`) the power may come from a segment that is not there yet. `every`: goes on and puts all choices in there.
+  const settle=(y,segments,dark=false,every=null)=>{
     const left=into[y].map(i=>arrows[i].moves),mine=ticks[pick[y]],chosen=[];let tries=0,other=free[y];
     const ok=()=>{
       const push=new Map(chosen.map(({way,kind})=>[way.t,kind==='push']));
       return chosen.every(c=>(c.good=c.sources.filter(s=>s.races.every(t=>push.get(t%C)))).length||dark);
     };
+    const picked=()=>chosen.map(({good,kind,...c})=>({...c,sources:good}));
     const go=k=>{
       if(++tries>4000)return false;
-      if(k===moves)return ok();
+      if(k===moves){
+        if(!ok())return false;
+        every?.push(picked());return !every||every.length>=MANY;
+      }
       for(let j=0;j<left.length;j++){
         if(!left[j])continue;
         const i=into[y][j],{src,kind}=arrows[i];
@@ -231,7 +235,7 @@ export function schedule(count,arrows,moves,C,{steps=STEPS,more=false,weigh=null
       if(other){other--;if(go(k+1)){other++;return true;}other++;}
       return false;
     };
-    const found=go(0)?chosen.map(({good,kind,...c})=>({...c,sources:good})):null;
+    const found=go(0)?picked():null;
     work+=tries/8;
     return found||!unfinished||dark?found:settle(y,segments,true);
   };
@@ -291,6 +295,19 @@ export function schedule(count,arrows,moves,C,{steps=STEPS,more=false,weigh=null
     return stop;
   };
   go(0);
+  // The arrows can share out the moves of a segment in several ways: take lighter ones, segment by segment, while there are any.
+  if(answer&&weigh&&best>floor){
+    const segments=answer.words.map(word=>({word,sum:counts(word)}));
+    answer.words.forEach((word,i)=>{pick[i]=ids.get(word.join(''));});
+    const choices=segments.map((_,y)=>{const every=[];settle(y,segments,false,every);return every;});
+    for(let before=Infinity;best<before;){
+      before=best;
+      choices.forEach((list,y)=>list.forEach(mine=>{
+        const timing={...answer,picks:[...answer.picks.filter(p=>p.y!==y),...mine]},limit=weigh.limit(timing);
+        if(limit<best){answer=timing;best=limit;}
+      }));
+    }
+  }
   const complete=best<=floor||(!tired()&&short);
   return answer?{...answer,complete}:{reason:timed?'power':'timing',complete,rounds};
 }
