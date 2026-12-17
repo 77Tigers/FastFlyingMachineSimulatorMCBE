@@ -47,7 +47,8 @@ Background: [plan of the constructor](../../../../GRAPH_CONSTRUCTOR_PLAN.md), [n
 | 5 | larger graphs, as in row 3 | after every round the worse half is dropped by the weight at that moment; perhaps other signs tell better which flyer ends light | 58 stats of half-finished flyers; end rounds cold; start with more flyers | - | cold -0.06 +- 0.06; more flyers -0.09 +- 0.03 (10 graphs), but +0.16 +- 0.10 (11 graphs kept aside) | dropped, code on branch `early-stats` |
 | 6 | zigzag, triangle: glue and power | the rules may forbid layouts that fly | a power block may touch the glue of another segment while both move | 303.5 (sum of PL, 20 test graphs, 4 builds each) | 302.75, weight -0.04 +- 0.05, extra weight not even counted | not in; the small ones with 3-4 segments got 0.25-0.5 lighter |
 | 7 | 3.33 bps: what a segment of 13.4 consists of, and which block could go | no block: a segment in a chain can weigh 10, but a long search from scratch does not find it | going on with a light flyer and adding one segment at a time, at a low heat | 13.4 per segment (15 segments) | 12.1 to 12.5 (12 to 16 segments) | as a search, not in the builder: see below |
-| 8 | unusual cycles (2 moves in 11 ticks, 5 in 16, ...): the estimate is 3 to 4 too low on average, up to 17 | | | squares 8847 (573 random graphs), too high 22 | | open |
+| 8 | unusual cycles (2 moves in 11 ticks, 5 in 16, ...): the estimate is 3 to 4 too low on average, up to 17 | power: the estimate fires pushes with power that cannot do it, and takes power from segments that do not reach | estimate: those pushes need other power, and distance costs glue | squares 8847 (573 random graphs), too high 22; test graphs too high 7 | 8856, 11; 4 | kept: fewer too high, the gap itself is as it was |
+| 9 | 3.33 bps: the loop at the back is 7 blocks longer than flat segments | open: which sets of segments can move each other with less extra length | | 7 blocks (3 segments) | | open |
 
 ### What round 1 showed
 
@@ -130,8 +131,19 @@ lately, what the loads consist of, double use, crowding, free room, distances, s
   builds of a second and not with given arrows (the heaviest segment is 1 to 2 heavier). Not in.
 - Symmetry by four or by two, arrows from a rough model (`graph-sketch`), other prices and heats from scratch: no gain.
 
+### What round 8 showed (unusual cycles, 2026-12-17, 04:20-04:35)
+
+- The number of pistons that ride is exact. What is missing is glue (2 to 4 per segment) and power (0.5 to 1.5).
+- Glue in real builds is 3.1 to 3.8 per move, minus 2, whatever the cycle, the partners or the distances of the estimate. The estimate picks the timing with the shortest segments, and there it is most wrong.
+- In uneven words nearly every piston has its own power block; the estimate lets two share one. One per piston for observers brings the squares to 7690, but then 21 graphs are too high: not in, because an
+  observer can power glue and through it several pistons.
+- **The timing matters more than the search:** with the timing of the estimate a graph gets 1.5 PL heavier on average than the best flyer known for it (68 graphs, 2 and 3 moves in 9 to 14 ticks; up to 6), and
+  never much lighter. So the builder should get several timings to choose from. See Later.
+- Single segments alone can be lighter than the estimate says, so the gap comes from doing everything together, and no rule per segment finds it.
+
 ## Later
 
+- Give the builder several timings of a graph (the best few of the estimate, as different as possible) and let the first rounds choose.
 - 3 bps at PL10: two flyers are close (`target/relief/16204_147.flyer`, `target/farm10_3/9576_27.flyer`).
 - 3.33 bps at PL14.
 - Steeper price `GROWTH` (1.4, 2.0) for large graphs: `target/growth_2.patch`.
