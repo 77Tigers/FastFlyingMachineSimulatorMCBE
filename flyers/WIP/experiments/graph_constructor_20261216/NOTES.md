@@ -132,7 +132,7 @@ the floor of the PL: more segments in front can take over its work, and those in
 (19 segments, 11 for the tail, 9.3 on average). They need longer builds: 1,000,000 steps instead of 30,000.
 
 ## 3.33 bps: why PL15 (2026-12-17)
-Details per round in [GAPS.md](GAPS.md), rounds 7 and 9 to 14.
+Details per round in [GAPS.md](GAPS.md), rounds 7, 9 to 14, 20 and 21.
 - **The average load is 4 + glue and power per segment.** At 3.33 bps every piston fires once per cycle and rides along with the 4 moves in between, so with 4 pistons per segment (the
   fewest possible) each block of glue or power counts once, and each piston once. The best flyers are at 12 on average ([19 segments](../../../bank/pl16/light_screw_19_segments_333.flyer), PL16), a chain segment can weigh 10.
 - **Only the loop at the back is too heavy.** With all moves in a row (starts 0, 4, 8) three segments push each other in a circle, and together they must be 7 blocks longer than flat ones.
@@ -151,6 +151,8 @@ Details per round in [GAPS.md](GAPS.md), rounds 7 and 9 to 14.
   A helper that lends power needs only two blocks as long as nobody has to push it, so that help is gone in a complete flyer. Hence PL15 for these words.
 - A loop with uneven words that gets one move each from the front needs 4 blocks of extra length instead of 7 (100000101010, 101010100000, 001010001010), but its pullers start at ticks that
   a usual chain does not have. All tails of 3 to 5 segments behind a usual chain were built: none better.
+- **How the light flyers were found:** a long search from scratch stops at 13.3 blocks per segment, after 100,000 steps or 1,000,000. Starting with the loop and adding one segment at a time in front,
+  with few bad steps allowed, gets to 12.1 with 12 segments in 13 s (`tools/word_grow.mjs`). With a given graph of 12 to 19 segments the builder gets PL20 to 23 in its usual 2 s, PL16 or 17 in half a minute.
 - At PL15: 12 segments ([screw_12](../../../bank/pl15/screw_12_segments_333_pl15.flyer)); before that 20.
 
 ## Fewest segments (2026-12-17)
@@ -209,5 +211,7 @@ Random connected graphs of 2 to 7 segments with 2 to 4 moves per cycle, every se
 - The glue hardly depends on the graph: 5.5 blocks per segment at 2 moves, 9.3 at 3, 13.3 at 4, whatever the mix of pushes, pulls and partners (spread 0.6, 0.9, 1.5).
   The estimate thinks it does. It also lets a push and a pull share one block of glue; record flyers do that for a third of their pulls, random ones for a sixth.
 - Simple formulas in the number of moves, riders and segments come out just as well as the estimate, not better. So this gap is acknowledged: a build of a second says far more.
+- Against the bank (97 flyers up to PL30, 2026-12-17): the estimate is above the real PL for 15 of them, by 1 or 2, and by 3 or 4 once each. These flyers are unusually compact: four pushers around one
+  redstone block (5 + 1 blocks where the estimate counts 7 + 2), or pulls that share glue. Counting every segment that light makes the estimate much too low for everything else.
 - Later that day two causes were found after all, see [GAPS.md](GAPS.md): a pull that is behind every push needs glue of its own, and a piston that touches two
   segments that move at the same tick rides with both. Squared gaps of 713 random graphs: 4186 before, 2037 after.

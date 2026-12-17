@@ -10,9 +10,10 @@ const MAX_EXTRA=20,FREE=3,SHARE=2; // SHARE: pistons per power block, at best (t
  * A sticky piston takes the other side of the same glue. (Above 6 pushes a grid is lighter.)
  * A single pusher and sticky pistons can get their power from any segment: see estimate(). */
 export const blocksOf=(p,q)=>({redstone:p>1?Math.ceil(p/2):0,glue:Math.max(2*p-1,q)});
-/** What a segment weighs more with 0, 1, 2, ... blocks of extra length, when the far end holds `n` pistons: a bridge with
- * places to hold them, or just the length if that is more. Glue that holds a pusher (`hold`) is part of the bridge. */
-const bridges=(n,hold)=>Array.from({length:MAX_EXTRA+1},(_,extra)=>extra&&Math.max(Math.ceil(n/2)+2,extra)-(hold?1:0));
+/** What a segment weighs more with 0, 1, 2, ... blocks of extra length, when the far end holds `n` pistons. One block further
+ * is one block, with room around it. More takes a bridge with places to hold them, or just the length if that is more. Glue
+ * that holds a pusher (`hold`) is part of the bridge. */
+const bridges=(n,hold)=>Array.from({length:MAX_EXTRA+1},(_,extra)=>extra<2?extra:Math.max(Math.ceil(n/2)+2,extra)-(hold?1:0));
 
 /** A pushed segment sits `step` ahead of the one that brought the piston, a pulled one
  * as far behind. `frac` is where each segment is within a block; `open` are the arrows

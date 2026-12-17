@@ -93,3 +93,4 @@ Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Starte
 - 09:35-09:47 Pistons may stay out longer where the cycle has room: at 2 moves in 9 or 11 ticks 67 of 80 random graphs have a timing instead of 39 (GAPS.md, round 18).
 - 09:47-10:07 The estimate where other segments carry pistons or observers give the power: squares of graphs kept aside 1567 to 1167 (GAPS.md, round 19).
 - 10:07-10:42 3.33 bps: uneven tails with carriers are no lighter (round 20). Builder 20 to 30% faster on large flyers and more steps for them: 0.5 PL lighter on nine bank graphs (round 21).
+- 10:45-11:07 The estimate was above the real PL for 18 bank flyers, now 15: one block of extra length costs one block (GAPS.md, round 22). All bank flyers up to PL30 but one pass the rules of the builder.
