@@ -173,20 +173,22 @@ impl Layout {
         for cell in &self.cells {
             own[cell.segment] += 1;
         }
-        let c = self.world.c as usize;
-        own.iter().enumerate().map(|(s, cells)| {
+        own.iter().zip(self.riders()).map(|(cells, riders)| cells + riders.into_iter().max().unwrap_or(0)).collect()
+    }
+
+    /// Per segment and tick: the most pistons that it carries then.
+    pub fn riders(&self) -> Vec<Vec<usize>> {
+        let riders = |s: usize, t: usize| {
             // Every role of a column is taken once, so it carries at most as many of them as it carries roles, and as it has pistons.
-            let riders = |t: usize| {
-                let mut columns: BTreeMap<usize, (BTreeSet<usize>, usize)> = BTreeMap::new();
-                for q in &self.world.pistons {
-                    let roles: Vec<usize> = (0..q.roles.len()).filter(|&j| q.roles[j].track.moves >> t & 1 == 1 && q.roles[j].carry[t] >> s & 1 == 1).collect();
-                    let (taken, pistons) = columns.entry(q.column).or_default();
-                    *pistons += usize::from(!roles.is_empty());
-                    taken.extend(roles);
-                }
-                columns.values().map(|(taken, pistons)| taken.len().min(*pistons)).sum::<usize>()
-            };
-            cells + (0..c).map(riders).max().unwrap_or(0)
-        }).collect()
+            let mut columns: BTreeMap<usize, (BTreeSet<usize>, usize)> = BTreeMap::new();
+            for q in &self.world.pistons {
+                let roles: Vec<usize> = (0..q.roles.len()).filter(|&j| q.roles[j].track.moves >> t & 1 == 1 && q.roles[j].carry[t] >> s & 1 == 1).collect();
+                let (taken, pistons) = columns.entry(q.column).or_default();
+                *pistons += usize::from(!roles.is_empty());
+                taken.extend(roles);
+            }
+            columns.values().map(|(taken, pistons)| taken.len().min(*pistons)).sum::<usize>()
+        };
+        (0..self.world.segments.len()).map(|s| (0..self.world.c as usize).map(|t| riders(s, t)).collect()).collect()
     }
 }

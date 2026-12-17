@@ -305,9 +305,10 @@ fn main() {
         },
         Some("pistons") => {
             let l = import::layout(&Flyer::load(&args[1]).unwrap()).unwrap();
+            let riders = l.riders();
             for (s, load) in l.loads().into_iter().enumerate() {
                 let own = |glue: bool| l.cells.iter().filter(|c| c.segment == s && (c.kind == Kind::Glue) == glue).count();
-                println!("segment {s}: load {load} = {} glue + {} power + {} pistons", own(true), own(false), load - own(true) - own(false));
+                println!("segment {s}: load {load} = {} glue + {} power + {} pistons, per move {:?}", own(true), own(false), load - own(true) - own(false), (0..l.world.c).filter(|&t| l.world.segments[s].goes(t)).map(|t| riders[s][t as usize]).collect::<Vec<_>>());
             }
             for (q, &(lane, x)) in l.world.pistons.iter().zip(&l.pistons) {
                 println!("{} {} at {lane:?} x {x}", if q.sticky { "pull" } else { "push" }, q.victim);

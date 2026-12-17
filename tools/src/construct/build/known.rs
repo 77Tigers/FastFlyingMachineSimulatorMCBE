@@ -22,7 +22,7 @@ pub(super) fn fit(plan: &Plan, layout: &Layout) -> Option<Layout> {
 }
 
 /// Which segment of the plan each segment of a layout becomes: one that moves the same, chosen so that as many pistons as possible
-/// still go between segments that have such an arrow. Also how many those are.
+/// still go between segments that have such an arrow, and then so that the heavy ones count as little as possible. Also how many pistons those are.
 fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
     let (old, new) = (&layout.world, &plan.world);
     let arrows: HashSet<(usize, usize, bool)> = plan.spots.iter().zip(&new.pistons).map(|(spot, q)| (spot.source, q.victim, q.sticky)).collect();
@@ -30,17 +30,19 @@ fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
     let mut into = vec![[0u64; 2]; new.segments.len()];
     arrows.iter().for_each(|&(from, to, sticky)| into[to][sticky as usize] |= 1 << from);
     let carry: Vec<u64> = old.pistons.iter().map(|q| q.roles.iter().flat_map(|r| &r.carry).fold(0, |all, set| all | set)).collect();
-    let good = |names: &[Option<usize>]| old.pistons.iter().zip(&carry).filter(|(q, &carry)| names[q.victim].is_some_and(|to| {
+    let loads = layout.loads();
+    let heavy = |names: &[Option<usize>]| names.iter().zip(&loads).map(|(to, load)| to.map_or(0, |to| plan.extra[to] * load)).sum::<usize>();
+    let good = |names: &[Option<usize>]| (old.pistons.iter().zip(&carry).filter(|(q, &carry)| names[q.victim].is_some_and(|to| {
         let mut left = carry;
         while left != 0 && names[left.trailing_zeros() as usize].is_none_or(|from| into[to][q.sticky as usize] >> from & 1 == 0) {
             left &= left - 1;
         }
         left != 0
-    })).count();
+    })).count(), usize::MAX - heavy(names));
     let mut mixer = Mixer(0);
-    let mut best: Option<(usize, Vec<Option<usize>>)> = None;
+    let mut best: Option<((usize, usize), Vec<Option<usize>>)> = None;
     for _ in 0..TRIES {
-        if best.as_ref().is_some_and(|b| b.0 == old.pistons.len()) {
+        if best.as_ref().is_some_and(|b| b.0.0 == old.pistons.len()) {
             break;
         }
         let mut order: Vec<usize> = (0..old.segments.len()).collect();
@@ -68,7 +70,7 @@ fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
             best = Some((count, names));
         }
     }
-    best.unwrap_or_default()
+    best.map(|((count, _), names)| (count, names)).unwrap_or_default()
 }
 
 impl Builder<'_> {

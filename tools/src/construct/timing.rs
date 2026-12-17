@@ -20,6 +20,8 @@ pub struct Timing {
     pub c: i32,
     pub words: Vec<Track>,
     pub moves: Vec<Move>,
+    /// So much heavier does a segment count than it is. With this for all but some, those may become heavy to relieve the others.
+    pub extra: BTreeMap<usize, usize>,
 }
 
 #[derive(PartialEq, Eq, Hash)]
@@ -34,7 +36,7 @@ pub struct Move {
 
 impl Timing {
     pub fn read(text: &str) -> Result<Self, String> {
-        let (mut words, mut moves, mut c, mut arrows) = (vec![], Vec::<Move>::new(), 0, BTreeMap::new());
+        let (mut words, mut moves, mut c, mut arrows, mut extra) = (vec![], Vec::<Move>::new(), 0, BTreeMap::new(), BTreeMap::new());
         for line in text.lines() {
             let part: Vec<&str> = line.split_whitespace().collect();
             let number = |i: usize| part.get(i).and_then(|p| p.parse::<usize>().ok()).ok_or(format!("bad line: {line}"));
@@ -52,10 +54,13 @@ impl Timing {
                     let m = moves.last_mut().ok_or("way before move")?;
                     m.ways.push(part[1].bytes().map(|b| b.checked_sub(FIRST).map(usize::from)).collect());
                 }
+                Some(&"extra") => {
+                    extra.insert(number(1)?, number(2)?);
+                }
                 _ => return Err(format!("bad line: {line}")),
             }
         }
-        Ok(Timing { arrows, c, words, moves })
+        Ok(Timing { arrows, c, words, moves, extra })
     }
 
     pub fn write(&self) -> String {
@@ -65,6 +70,9 @@ impl Timing {
         }
         for ((victim, source, pull), count) in &self.arrows {
             out += &format!("arrow {victim} {} {source} {count}\n", if *pull { "pull" } else { "push" });
+        }
+        for (segment, blocks) in &self.extra {
+            out += &format!("extra {segment} {blocks}\n");
         }
         for m in &self.moves {
             out += &format!("move {} {} {} {}\n", m.victim, m.tick, if m.pull { "pull" } else { "push" }, m.source);
@@ -95,7 +103,7 @@ impl Timing {
         let moves = moves.iter().map(|m| Move {
             victim: 0, source: 1, ways: m.ways.iter().map(|w| w.iter().map(|by| by.map(new)).collect()).collect(), ..**m
         }).collect();
-        (names.clone(), Timing { arrows: BTreeMap::new(), c: self.c, words: names.iter().map(|n| self.words[n[0]].clone()).collect(), moves })
+        (names.clone(), Timing { arrows: BTreeMap::new(), c: self.c, words: names.iter().map(|n| self.words[n[0]].clone()).collect(), moves, extra: BTreeMap::new() })
     }
 
     /// The timing that a real flyer has.
@@ -127,7 +135,7 @@ impl Timing {
         }
         let mut arrows = BTreeMap::new();
         moves.iter().for_each(|m| *arrows.entry((m.victim, m.source, m.pull)).or_default() += 1);
-        Ok(Timing { arrows, c: world.c, words: world.segments.clone(), moves })
+        Ok(Timing { arrows, c: world.c, words: world.segments.clone(), moves, extra: BTreeMap::new() })
     }
 }
 
@@ -214,6 +222,8 @@ pub struct Plan {
     pub groups: Vec<Group>,
     /// Per segment: its knot, the segments whose materials follow from each other, and which of both it has in there.
     pub knots: Vec<(usize, bool)>,
+    /// Per segment: so much heavier does it count than it is.
+    pub extra: Vec<usize>,
     /// Offsets that clash, for pairs that were asked for: of blocks, and of the piston at hand with blocks.
     known: [HashMap<(Atom, Atom, bool), Offsets>; 2],
 }
@@ -300,7 +310,8 @@ impl Plan {
 
     fn empty(timing: &Timing) -> Self {
         let world = World { c: timing.c, segments: timing.words.clone(), slime: vec![true; timing.words.len()], pistons: vec![] };
-        Plan { world, spots: vec![], groups: vec![], knots: vec![], known: [HashMap::new(), HashMap::new()] }
+        let extra = (0..timing.words.len()).map(|s| timing.extra.get(&s).copied().unwrap_or(0)).collect();
+        Plan { world, spots: vec![], groups: vec![], knots: vec![], extra, known: [HashMap::new(), HashMap::new()] }
     }
 
     /// Adds a group for one arrow: pistons of one segment, that make at most `count` of these moves.

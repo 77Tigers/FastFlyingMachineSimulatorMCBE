@@ -544,7 +544,7 @@ impl<'a> Builder<'a> {
                 }
             }
         }
-        let mut own: Vec<usize> = state.glue.iter().map(Vec::len).collect();
+        let mut own: Vec<usize> = state.glue.iter().zip(&self.plan.extra).map(|(glue, extra)| glue.len() + extra).collect();
         state.sources.iter().flatten().for_each(|s| own[s.segment] += 1);
         (own, ride)
     }

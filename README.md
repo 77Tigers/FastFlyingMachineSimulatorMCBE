@@ -146,6 +146,8 @@ built, estimated and best known PL, and `--rebuild FLYER..` builds real flyers a
 same part; `tools/graph_evolve.mjs` and `tools/word_evolve.mjs MOVES CYCLE LOG` keep changing graphs or words and build the results (the
 last one changes the best flyers so far, `--start FLYER` to begin with one, `--rows` for segments that make all their moves in a row, which is
 the lightest from 3 bps on with many segments, `--every` to build every set of words once first, for up to 5 segments).
+`tools/word_grow.mjs MOVES CYCLE LOG` grows flyers from a small core instead: new segments in front are free to be heavy at first and take work over
+from the others, then they have to become light too. Lines `extra SEGMENT BLOCKS` in a timing file do that: the segment counts that much heavier.
 The builder may use any arrow of the graph for a move as long as the numbers add up, and half of its attempts look for symmetric flyers
 (`tools/src/construct/build/symmetry.rs`). On large flyers up to four of its eight threads work on the same flyer, at different places.
 What changes a flyer are the *squeezers* (the list `SQUEEZERS` in `tools/src/construct/build.rs`: a flyer in, a changed one out).
