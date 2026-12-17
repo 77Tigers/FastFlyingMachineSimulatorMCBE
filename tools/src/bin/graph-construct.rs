@@ -77,6 +77,11 @@ fn fuzz(n: usize, files: &[String]) {
         for _ in 0..n {
             let mut l = start.clone();
             let name = change(&mut l, &mut random);
+            // Two things in one place say nothing about the rules: one of them is lost.
+            if l.cells.iter().any(|c| l.cells.iter().filter(|o| (o.lane, o.x) == (c.lane, c.x)).count() > 1
+                || l.pistons.iter().zip(&l.world.pistons).any(|(&(lane, x), q)| lane == c.lane && l.world.inside(c.segment, q, c.x - x))) {
+                continue;
+            }
             let (problems, real) = (l.problems(), good(&l));
             *table.entry((name, problems.is_empty(), real)).or_default() += 1;
             if problems.is_empty() && !real {

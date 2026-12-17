@@ -212,6 +212,11 @@ impl World {
         }
     }
 
+    /// Is the piston ever where a block of segment s is? `d` as in `piston_clash`.
+    pub fn inside(&self, s: usize, q: &Piston, d: i32) -> bool {
+        q.roles.iter().any(|role| (0..self.c).any(|t| d + self.segments[s].made(t) == role.at(t)))
+    }
+
     /// The ticks at which block `a` carries the piston in this role, `d` as in `piston_clash`.
     pub fn carried(&self, a: Atom, role: &Role, side: bool, d: i32) -> u64 {
         let (Atom::Glue(s) | Atom::Solid(s)) = a else { return 0 };

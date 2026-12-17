@@ -41,6 +41,7 @@ records_helpers comes from the number of moves per arrow, which the graph fixes:
 | 3 | larger graphs (6-20 segments): 8 times longer builds are still 0.4-0.8 PL lighter | perhaps the search lacks variety | 279 simple squeezers: 20 ways to take pistons out x 14 ways to put them back | - | full builds +0.14 +- 0.11 (10 graphs), -0.15 +- 0.13 (5 graphs kept aside) | dropped, code on branch `dumb-squeezers` |
 | 4 | hexagon_skip_333: 24, but a longer build gives 21 | the estimate takes the first way to share out the moves of a segment over its arrows | estimate: the lightest way, segment by segment | gaps 75, 2037; too high 21, 163 (test graphs, random graphs) | gaps 80, 2211; too high 13, 142 | kept: it was not the lightest |
 | 5 | larger graphs, as in row 3 | after every round the worse half is dropped by the weight at that moment; perhaps other signs tell better which flyer ends light | 58 stats of half-finished flyers; end rounds cold; start with more flyers | - | cold -0.06 +- 0.06; more flyers -0.09 +- 0.03 (10 graphs), but +0.16 +- 0.10 (11 graphs kept aside) | dropped, code on branch `early-stats` |
+| 6 | zigzag, triangle: glue and power | the rules may forbid layouts that fly | a power block may touch the glue of another segment while both move | 303.5 (sum of PL, 20 test graphs, 4 builds each) | 302.75, weight -0.04 +- 0.05, extra weight not even counted | not in; the small ones with 3-4 segments got 0.25-0.5 lighter |
 
 ### What round 1 showed
 
@@ -98,6 +99,14 @@ lately, what the loads consist of, double use, crowding, free room, distances, s
 - Symmetric starts sometimes get stuck at twice the weight; they are dropped after the first round.
 - One of the 5 graphs kept aside (`human12`) was the same as one of the 10 (`b_human_tm_smol_3bps`), also in round 3. Taken out; the 7 graphs that could not be read before are in. The
   conclusion of round 3 does not change: the other four said nothing better.
+
+### What round 6 showed (are the rules too strict?, 2026-12-17, 01:30-01:45)
+
+- **The rule for glue beside pistons is right.** The cases that "fly although rejected" were a mistake in `fuzz`: it put blocks where a piston already is, and then one of the two is lost.
+  It skips those now. Of 101 blocks that this rule rejects all fail; of 7438 changes that the rules accept all fly.
+- No banked flyer of the constructor (19 tried) can do without any of its pistons.
+- **One rule is too strict:** `mirrored_chains_shared_mwmw` and `opus_cool` have a power block beside glue of another segment while both move. Whoever goes first takes it along, and it ends up in
+  the same place. Patch: `target/early/share_rule.patch`; done properly, the power block counts as weight for both segments, and nothing may be right in front of it.
 
 ## Later
 
