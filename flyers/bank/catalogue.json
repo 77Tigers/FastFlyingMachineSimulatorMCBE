@@ -444,6 +444,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl16/light_screw_19_segments_333.flyer": {
+      "sha256": "6472b15d1d3a2f1022c9b66edd3a574690a101050a6d2e3778d43daa61e8f2bd",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 63334,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl16/mixed_screw_pl16.flyer": {
       "sha256": "2b7b496eae6b6473889418495a89ca474e4e7aa989cf33e013d3ee8a82cecf45",
       "ticks": 10000,
