@@ -130,8 +130,10 @@ In **Edit** mode (shared with the flyer, X) the graph can be changed: click adds
 selected ones, dragging from a segment an arrow (left push, right pull or S held; again for one more per cycle). Click an arrow for one more,
 right-click for one less; right-click deletes a segment. Drag pans, Shift+drag selects; Ctrl+C and Ctrl+V copy the selected part as JSON
 (`text.js` has the format). Keys go to the side the mouse is on; one undo (Z, redo Y) covers blocks and graph. After a change the flyer is
-not up to date, and the numbers end in `?`: what was measured plus how much the estimate of the graph changed (`estimate.js`, its timing
-from `timing.js`). With **Build** ticked, every change of the graph makes a flyer for it (`panel.js`, `maker.js`): the constructor below as
+not up to date, and the numbers end in `?`: what was measured plus how much the estimate of the graph changed, but at most one more than the
+estimate (`estimate.js`, its timing from `timing.js`, which keeps the words of the flyer in view where it can). The Graph tab of the side panel
+switches what the graph shows: when segments move, length, glue, power and pistons, the estimate from the graph alone, moves, pistons and
+ticks of arrows, the heaviest segments with the arrows that make them long by the estimate, and what moves while the flyer plays. With **Build** ticked, every change of the graph makes a flyer for it (`panel.js`, `maker.js`): the constructor below as
 WebAssembly in eight workers, first a quick one, then rounds that go on from the lightest until a long round finds nothing lighter.
 Half the first round starts from the flyer in view, so segments that still move the same keep their blocks. Opening a flyer never builds.
 The flyer and its graph are saved in the browser together.

@@ -45,7 +45,7 @@ function places(count,arrows,step){
       open.add(up[a][1]);a=up[a][0];
     }
   });
-  return {open,links:arrows.map(({src,dst,kind},i)=>({src,dst,ahead:(kind==='push'?step:-step)-frac[dst]+frac[src],slack:loose[i]?.5:1e-6}))};
+  return {open,links:arrows.map(({src,dst,kind},i)=>({arrow:i,src,dst,ahead:(kind==='push'?step:-step)-frac[dst]+frac[src],slack:loose[i]?.5:1e-6}))};
 }
 
 /** Moves that segment i made before tick t. */
@@ -64,22 +64,22 @@ function reaches({words,rounds,picks},arrows){
       return (kind==='push'?1-made(dst,e):-2-made(dst,e+2+way.hold))+rode+made(z,held);
     };
     const id=`${arrow},${ahead(src,way.byX)}`;
-    if(!links.has(id))links.set(id,{src,dst,kind,ahead:ahead(src,way.byX),slack:0,count:0});
+    if(!links.has(id))links.set(id,{arrow,src,dst,kind,ahead:ahead(src,way.byX),slack:0,count:0});
     links.get(id).count++;
     // Other segments that carry it must reach it too.
-    for(const {z,ticks} of by)links.set(`${arrow},${z},${way.t},${ticks}`,{src:z,dst,kind,ahead:ahead(z,ticks),slack:0,count:0});
+    for(const {z,ticks} of by)links.set(`${arrow},${z},${way.t},${ticks}`,{arrow,src:z,dst,kind,ahead:ahead(z,ticks),slack:0,count:0});
   }
   return [...links.values()];
 }
 
 /** Positions that keep every limit [a,b,w], "b is at most w past a", or null. From
- * node `source` if given: then how far past it each node can be. */
-function settle(size,limits,source){
+ * node `source` if given: then how far past it each node can be, and in `by` the limit that decides that. */
+function settle(size,limits,source,by=[]){
   const at=Array(size).fill(source===undefined?0:Infinity);
   if(source!==undefined)at[source]=0;
   for(let round=0;round<=size;round++){
     let changed=false;
-    for(const [a,b,w] of limits)if(at[a]+w<at[b]){at[b]=at[a]+w;changed=true;}
+    for(const limit of limits){const [a,b,w]=limit;if(at[a]+w<at[b]){at[b]=at[a]+w;by[b]=limit;changed=true;}}
     if(!changed)return at;
   }
   return null;
@@ -89,7 +89,7 @@ function settle(size,limits,source){
 function solve(count,links,base,bridge){
   // Segment i has its back end at node i and its front end at node count+i.
   const limits=[];
-  for(const {src,dst,ahead,slack} of links)limits.push([count+src,dst,Math.floor(ahead+slack)],[count+dst,src,Math.floor(slack-ahead)]);
+  for(const {arrow,src,dst,ahead,slack} of links)limits.push([count+src,dst,Math.floor(ahead+slack),arrow],[count+dst,src,Math.floor(slack-ahead),arrow]);
   const ends=base.map((_,i)=>[i,count+i,0]);
   for(let i=0;i<count;i++)limits.push(ends[i],[count+i,i,0]);
   const fits=load=>{
@@ -109,7 +109,14 @@ function solve(count,links,base,bridge){
     extra[i]=ends[i][2]&&Math.max(0,-settle(2*count,limits,count+i)[i]);ends[i][2]=extra[i];
   }
   const at=settle(2*count,limits);
-  return {extra,back:at.slice(0,count),front:at.slice(count),loads:base.map((value,i)=>value+bridge[i][extra[i]])};
+  // What makes a segment long: the arrows on the chain of limits that holds its back end that far behind its front end.
+  const stretch=extra.map((n,i)=>{
+    if(!n)return [];
+    const by=[],arrows=new Set();settle(2*count,limits,count+i,by);
+    for(let node=i,steps=0;node!==count+i&&by[node]&&steps<=2*count;node=by[node][0],steps++)if(by[node][3]!==undefined)arrows.add(by[node][3]);
+    return [...arrows];
+  });
+  return {extra,stretch,back:at.slice(0,count),front:at.slice(count),loads:base.map((value,i)=>value+bridge[i][extra[i]])};
 }
 
 /** An order of the segments that depends on the shape of the graph only, not on how it was
@@ -136,22 +143,23 @@ function shapeOrder(count,arrows){
   return now.color; // the new number of every segment
 }
 
-/** `moves` of every segment in a cycle of `cycle` rt. Returns {pl, loads, extra: lengths past 1,
+/** `moves` of every segment in a cycle of `cycle` rt. Returns {pl, loads, extra: lengths past 1, stretch: per segment the arrows that make it that long,
  * parts: [{glue, redstone, pistons, power}] per segment, where `power` is for pistons
  * that act elsewhere, open: arrows on loops that do not add up to whole blocks, timing}. `timing` is
  * the one with the lowest push limit, or {reason, complete}: if complete, no timing works at all;
  * with a timing, if complete, no other is better. loads is null if the segments cannot reach
  * each other. Segments with fewer than `moves` moves are unfinished: see schedule().
- * `avoid`: the words of timings that turned out impossible to build. */
-export function estimate(count,arrows,moves,cycle,{steps,avoid=[]}={}){
+ * `avoid`: the words of timings that turned out impossible to build. `prefer`: words to try first, such as those of the flyer in view. */
+export function estimate(count,arrows,moves,cycle,{steps,avoid=[],prefer=[]}={}){
   const place=shapeOrder(count,arrows),from=arrows.map((_,i)=>i);
   const key=({src,dst,kind})=>(place[src]*count+place[dst])*2+(kind==='pull'?1:0);
   from.sort((a,b)=>key(arrows[a])-key(arrows[b]));
   const back=list=>list&&place.map(i=>list[i]),node=[];place.forEach((i,j)=>{node[i]=j;});
   const got=measure(count,from.map(i=>({...arrows[i],src:place[arrows[i].src],dst:place[arrows[i].dst]})),moves,cycle,
-    {steps,avoid:avoid.map(words=>node.map(j=>words[j]))});
+    {steps,avoid:avoid.map(words=>node.map(j=>words[j])),prefer:node.map(j=>prefer[j])});
   const {timing}=got;
   return {...got,loads:back(got.loads),extra:back(got.extra),parts:back(got.parts),open:new Set([...got.open].map(i=>from[i])),
+    stretch:back(got.stretch?.map(list=>list.map(i=>from[i]))),
     timing:timing.words?{...timing,words:back(timing.words),picks:timing.picks.map(({arrow,y,way,by,sources})=>
       ({arrow:from[arrow],y:node[y],way,by:by.map(b=>({...b,z:node[b.z]})),sources:sources.map(s=>({...s,z:node[s.z]}))}))}:timing};
 }
@@ -205,7 +213,7 @@ function measure(count,arrows,moves,cycle,options){
     const parts=carried.map((pistons,i)=>({...blocks[i],glue:blocks[i].glue+hold[i],pistons,power:0}));
     const base=parts.map(part=>part.glue+part.redstone+part.pistons);
     const got=solve(count,links,base,held.map((n,i)=>bridges(n===Infinity?0:n*rounds,hold[i])));
-    if(!got)return {pl:null,loads:null,extra:null,parts,open,timing};
+    if(!got)return {pl:null,loads:null,extra:null,stretch:null,parts,open,timing};
     if(timing.words){
       // A pusher stands right behind the glue it pushes, a puller right in front of the glue it pulls. So a pull that is
       // behind every push cannot be on the same block, nor in the same row: it needs a block of its own.

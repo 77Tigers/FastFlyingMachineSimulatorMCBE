@@ -23,3 +23,32 @@ Order: page, numbers, menu, suggestions. The user's friend has points too; they 
 - All changes of one move (another segment does it, or a push becomes a pull) on 11 bank flyers: the estimate sees almost nothing lighter in good graphs, but many ties. 0.1-0.15 s per change with 8-12 segments.
 - The logs of the night searches hold 7467 graphs with a built flyer. Of 6008 complete ones 47% have a lighter known graph one changed move away, 78% two, 89% three: a test set for suggesters.
 - Often several segments are equally heavy (48% of those graphs; 6 of 12 in the PL15 flyer), so one change alone often cannot lower the PL.
+
+## Step 1: one page (commit 20f8856)
+
+Built flyers measure as the graph they were made for: 60 of 60 once `cycle.js` multiplies the cycle by the rounds in which events repeat exactly.
+
+## Step 2: numbers after a change of the graph
+
+`numbers_test.mjs` turns one push of a bank flyer (up to PL20) into a pull or back, builds the new graph from that flyer with
+`graph-construct build --from` (one seed), and `numbers_score.mjs` compares the guesses with the built loads, segment by segment.
+158 builds that fly (2026-12-17):
+
+| guess | segment error | PL error | PL bias |
+|---|---|---|---|
+| estimate alone | 2.25 | 1.42 | -1.37 |
+| real + change of the estimate | 2.70 | 3.35 | +1.70 |
+| the same, only at the two ends of the arrow (others stay as measured) | 3.05 | 3.51 | +1.28 |
+| real, unchanged | 3.23 | 4.35 | -0.56 |
+| **lower of real + change and estimate + 1** (used) | 2.29 | 1.51 | -0.77 |
+
+- 65 of the changes are on flyers heavier than the estimate of their graph (two-segment flyers at PL12-16 that build at 8, the PL15 four
+  segment ring at 9): there a build from the flyer gets far lighter and only the estimate is right (PL error 0.92). On the other 93,
+  real + change has less bias (-0.59 against -1.69), the same PL error.
+- Segments away from the change really change when built: keeping their measured load guesses worse (3.00 against 2.56). After one flip
+  the estimate of such a segment moves by ±1-2 in half the cases too, and that is not from other words: preferring the old words changes it
+  as little as nothing (noise test, 302 flips). The power blocks, tentacles and lengths are shared out over all segments again.
+- The app's builds run 8 seeds in several rounds, so they are lighter than these one-seed builds: the bias of the estimate alone is smaller there.
+
+The timing search can prefer given words (`prefer` in `schedule`/`estimate`): the panel gives it the words of the flyer in view. After a flip,
+untouched segments keep their word in 79 of 191 cases instead of 13, at the same PL (55 flips), so a build from the flyer can keep their blocks.

@@ -88,8 +88,23 @@
         <details class="panel-section slice-panel"><summary>Slice filter <span>optional</span></summary><div class="slice-footer-controls"><div class="slice-row"><label><input id="slice-x-on" type="checkbox"> X</label><input id="slice-x" type="number" value="0"></div><div class="slice-row"><label><input id="slice-y-on" type="checkbox"> Y</label><input id="slice-y" type="number" value="1"></div><div class="slice-row"><label><input id="slice-z-on" type="checkbox"> Z</label><input id="slice-z" type="number" value="0"></div></div></details>
         <div class="panel-section playback-detail-panel"><div class="section-head"><span>PLAYBACK DETAIL</span></div><div class="segmented mode-select" role="group" aria-label="Playback detail"><button id="mode-ticks" class="active" aria-pressed="true">Ticks</button><button id="mode-detailed" aria-pressed="false">Detailed</button></div></div>
       </div>
-      <div id="panel-graph" class="right-tab-content" role="tabpanel" aria-labelledby="tab-graph" hidden>
-        <div class="panel-section"><div class="section-head"><span>SHOW</span></div>
+      <div id="panel-graph" class="right-tab-content graph-menu" role="tabpanel" aria-labelledby="tab-graph" hidden>
+        <div class="panel-section"><div class="section-head"><span>SEGMENTS</span></div>
+          <label class="toggle" title="A bar under each segment: when in the cycle it moves"><input id="show-moves" type="checkbox" checked>When it moves</label>
+          <label class="toggle" title="Blocks from back to front, written when more than 1"><input id="show-length" type="checkbox" checked>Length</label>
+          <label class="toggle"><input id="show-parts" type="checkbox">Glue, power and pistons</label>
+          <label class="toggle" title="The estimate from the graph alone, without the flyer in view"><input id="show-possible" type="checkbox">What the graph alone needs</label>
+        </div>
+        <div class="panel-section"><div class="section-head"><span>ARROWS</span></div>
+          <label class="toggle"><input id="show-count" type="checkbox" checked>Moves per cycle</label>
+          <label class="toggle" title="How many pistons make these moves"><input id="show-pistons" type="checkbox">Pistons</label>
+          <label class="toggle" title="The ticks of the cycle at which the arrow moves its segment"><input id="show-ticks" type="checkbox">When it moves the segment</label>
+        </div>
+        <div class="panel-section"><div class="section-head"><span>CHECK</span></div>
+          <label class="toggle" title="The heaviest segments with what they are made of, and the arrows that make them long"><input id="show-limit" type="checkbox" checked>What limits the PL</label>
+          <label class="toggle" title="While the flyer plays: segments that move light up, and arrows when their pistons move them"><input id="show-live" type="checkbox" checked>Live while it plays</label>
+        </div>
+        <div class="panel-section"><div class="section-head"><span>LAYOUT</span></div>
           <label class="toggle"><input id="circle" type="checkbox" checked>Main ring on a circle</label>
         </div>
       </div>
@@ -159,7 +174,7 @@
             <dt>Open .flyer</dt><dd>Load a file from your computer. It stays in your browser and is never uploaded. Click its title to rename it.</dd>
             <dt>Slime and honey</dt><dd>In View mode, click a slime or honey block to color its whole connected segment purple. It stays marked while the flyer moves, and in the Graph tab.</dd>
             <dt>Layout</dt><dd>Flyer, Both and Graph choose what is shown; drag the line between flyer and graph, double-click it to share the width equally. Click the open tab of the side panel to close it.</dd>
-            <dt>Graph</dt><dd>Beside the flyer: which slime or honey segments bring pistons to which others. Blue arrows push, red arrows pull, and the number is how often per cycle. The number in a node is the size of the segment's heaviest move, measured on the flyer; the bar under it shows when it moves. Point at a node or arrow to color it in the flyer, click to keep it. Scroll to zoom, drag to pan, double-click to fit.</dd>
+            <dt>Graph</dt><dd>Beside the flyer: which slime or honey segments bring pistons to which others. Blue arrows push, red arrows pull, and the number is how often per cycle. The number in a node is the size of the segment's heaviest move, measured on the flyer; the bar under it shows when it moves. Point at a node or arrow to color it in the flyer, click to keep it. Scroll to zoom, drag to pan, double-click to fit. The Graph tab switches what is written on it: what segments are made of, pistons and when arrows move their segment, the heaviest segments with what makes them long (arrows with a yellow glow), and, while the flyer plays, what moves right now.</dd>
             <dt>Editing the graph</dt><dd>In Edit mode: click adds a segment, drag from a segment adds a push arrow (S held or right button: pull), Shift+click adds an arrow from the selected segments. Click an arrow for one more, right-click for one less, F turns it around between push and pull, Q deletes what the mouse points at. Keys go to the side the mouse is on. Numbers that end in ? are estimates: the flyer is not built for the graph yet. With Build ticked, every change makes a flyer for the graph, and it keeps getting lighter for a while.</dd>
             <dt>New flyer</dt><dd>Start an Untitled six-block engine at push limit 12. You will be warned before replacing substantial edits.</dd>
             <dt>Edit / View</dt><dd>Edit resets to tick 0 and disables playback. Choose a hotbar slot with 1–9 or 0. Right-click a block within 36 blocks to place beside it; pistons default to +X and stickies to −X. While holding right-click, directional blocks use the last player-movement direction; mouse turning does not change facing. With a non-directional block, the first cell looks placed immediately. Your first movement chooses an axis, then aiming into empty space previews further ghost blocks along that axis, stopping before an occupied cell. Release to place. Left-click deletes; in fullscreen, hold it to break blocks within 36 blocks. Z undoes, as far back as you like. C or middle-click picks a block type. T cycles piston states or toggles observer power. Change push limit in the bar above the canvas.</dd>

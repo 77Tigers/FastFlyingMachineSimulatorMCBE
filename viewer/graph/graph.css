@@ -33,6 +33,12 @@
 #board .count,#board .below{paint-order:stroke;stroke:#0e161a;stroke-width:4px}
 #board circle{fill:#16232a;stroke:#c9d8da;stroke-width:1.2}
 #board .heaviest circle{stroke-width:3.2}
+#board .below.limit{fill:#e9d9a8}
+#board .arrow.stretch{filter:drop-shadow(0 0 3px #f2c063) drop-shadow(0 0 1px #f2c063)}
+#board .count.small{font-size:10px;fill:#a9bcc0}
+#board .moving circle{fill:#2b5d57}
+#board .arrow.firing{filter:brightness(1.5) drop-shadow(0 0 4px #fff)}
+#board .now{fill:#fff}
 #board .selected circle{fill:#24464a;stroke:#6fe6d4;stroke-width:2.4}
 #board .picked circle{fill:#7d55c9}
 #board .name{font-size:14px;font-weight:600}

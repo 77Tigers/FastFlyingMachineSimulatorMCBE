@@ -907,6 +907,7 @@ function updateMovingFlash(now){
 }
 function render() {
   if(!trace)return;
+  graphs.at(tickIndex);
   clearContent();
   const {cells,owners,arms,info,middle,minimumX}=stateAt(stepIndex);
   followSelected();

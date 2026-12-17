@@ -10,6 +10,8 @@ import {parseFlyer} from '../flyer-io.js?v=__IO_HASH__';
 
 const $=id=>document.getElementById(id);
 const SPACING=125,SETTINGS='fastflyer-graph';
+const SHOWS=['moves','length','parts','possible','count','pistons','ticks','limit','live']; // the switches of the menu, #show-NAME
+const shown=name=>$(`show-${name}`).checked;
 const nameOf=({src,dst,kind})=>`${src} ${kind} ${dst}`;
 const sameArrow=a=>b=>a.src===b.src&&a.dst===b.dst&&a.kind===b.kind;
 const copyOf=({nodes,arrows,cycle})=>({nodes:nodes.map(node=>({...node})),arrows:arrows.map(arrow=>({...arrow})),cycle});
@@ -37,6 +39,7 @@ let selection=new Set(),hover=null,marked=null;
 let now=null,base=null; // the estimates of the graph on the board, and of the graph that the flyer has
 const view={x:0,y:0,scale:1,moved:false};
 let mouse=null,press=null,over=false; // mouse: where it is on the board, null when away
+let tick=0; // of the flyer in view as it plays
 
 const nodeNamed=name=>graph.nodes.find(node=>node.name===name);
 /** Whether the flyer in view has the graph on the board. */
@@ -278,9 +281,10 @@ function update(){
 function measure(graph,last){
   const byName=new Map(),byArrow=new Map();
   const flyers=flyersIn(graph).map(one=>{
-    const cycle=graph.cycle??usualCycle(one.moves),key=JSON.stringify([one.nodes.length,one.arrows,cycle]),got=known.get(key);
+    const cycle=graph.cycle??usualCycle(one.moves),prefer=wordsIn(graph,one,cycle);
+    const key=JSON.stringify([one.nodes.length,one.arrows,cycle,prefer.map(word=>word?.join('')??'')]),got=known.get(key);
     if(got){known.delete(key);known.set(key,got);}
-    const job={key,count:one.nodes.length,arrows:one.arrows,moves:one.moves,cycle,avoid:avoid.get(key)??[]};
+    const job={key,count:one.nodes.length,arrows:one.arrows,moves:one.moves,cycle,avoid:avoid.get(key)??[],prefer};
     const result={...one,cycle,job,...got??{pending:true}};
     result.x=Math.min(...one.nodes.map(i=>graph.nodes[i].x));
     const name=i=>graph.nodes[i].name,before=(map,key)=>({...last?.[map].get(key),waiting:true});
@@ -289,6 +293,14 @@ function measure(graph,last){
     return result;
   }).sort((a,b)=>a.x-b.x);
   return {flyers,byName,byArrow};
+}
+
+/** The words that the segments of a flyer in the graph have in the flyer in view, so that a timing keeps them if it can: then a build from
+ * that flyer can keep their blocks. */
+function wordsIn(graph,one,cycle){
+  const found=flyer?.found;
+  if(!found?.exact||found.cycle!==cycle)return [];
+  return one.nodes.map(i=>found.nodes[flyer.names.indexOf(graph.nodes[i].name)]?.word??null);
 }
 
 // ---- The numbers to show: measured, or what was measured plus the change of the estimate, marked by a question mark
@@ -305,13 +317,38 @@ function realOf(name){
   const node=flyer?.found?.nodes[flyer.names.indexOf(name)];
   return node&&{load:node.load,parts:node.parts,length:node.length,word:node.word,sure:true};
 }
-/** What to show for a segment. `sure`: measured; `possible`: the load that the graph alone should need. */
+/** What to show for a segment. `sure`: measured; `possible`: the load that the graph alone should need. After a change: what was measured
+ * plus the change of the estimate, but at most 1 more than the estimate, as a build may as well start afresh
+ * (flyers/WIP/experiments/one_page_20261217/NOTES.md has how well that guesses). */
 function factsOf(name){
   const guess=guessOf(now,name),real=realOf(name),possible=guess?.load;
   if(fresh())return {...real??{...guess,waiting:true},possible};
   if(guess?.load===undefined)return guess;
-  const was=real&&guessOf(base,name);
-  return {...guess,possible,load:was?.load===undefined?guess.load:Math.max(1,guess.load+real.load-was.load)};
+  const was=real&&guessOf(base,name),R=Math.round;
+  return {...guess,possible,load:was?.load===undefined?guess.load:Math.max(1,Math.min(R(guess.load)+1,real.load+R(guess.load)-R(was.load)))};
+}
+
+/** What to show for an arrow: {pistons, ticks: when in the cycle it moves its segment, sure}, or null. */
+function arrowFacts(arrow){
+  if(fresh()&&flyer.found){const edge=inFlyer({arrow})?.arrow;return edge?.ticks&&{pistons:edge.pistons.length,ticks:edge.ticks,sure:true};}
+  const {flyer:one,at}=now.byArrow.get(nameOf(arrow))??{};
+  if(!one?.timing?.words)return null;
+  const picks=one.timing.picks.filter(pick=>pick.arrow===at);
+  return {pistons:picks.length*one.timing.rounds,ticks:[...new Set(picks.map(({way})=>way.t))].sort((a,b)=>a-b)};
+}
+/** The arrows that make the heaviest segments long, by the estimate. */
+function stretching(heavy){
+  const found=new Set();
+  for(const name of heavy){
+    const {flyer:one,at}=now.byName.get(name)??{};
+    for(const i of one?.stretch?.[at]??[])found.add(graph.arrows[one.from[i]]);
+  }
+  return found;
+}
+/** The tick of the cycle that the flyer in view has just played, or null if that cannot be shown. */
+function played(){
+  const cycle=fresh()&&shown('live')&&flyer.found?.exact&&flyer.found.cycle;
+  return cycle&&tick>0?(tick-1)%cycle:null;
 }
 
 function showFacts(){
@@ -478,11 +515,17 @@ function paint(){
   const purple=new Set(!mark?[]:mark.arrow?[mark.arrow.src,mark.arrow.dst]:[mark.node]);
   const lit=arrow=>!!mark&&(mark.arrow?sameArrow(mark.arrow)(arrow):arrow.src===mark.node||arrow.dst===mark.node);
   const classes=(...names)=>names.filter(Boolean).join(' ');
+  const facts=new Map(graph.nodes.map(({name})=>[name,factsOf(name)??{}])),heaviest=Math.max(...[...facts.values()].map(one=>Math.round(one.load??0)));
+  const heavy=shown('limit')?graph.nodes.map(({name})=>name).filter(name=>facts.get(name).load!==undefined&&Math.round(facts.get(name).load)===heaviest):[];
+  const long=new Set(heavy.filter(name=>facts.get(name).length>1)),stretched=stretching(long),live=played();
   lines().forEach(({arrow,line})=>{
-    const {flyer:one,at,waiting}=now.byArrow.get(nameOf(arrow))??{},[a,b]=line.at(.5),on=lit(arrow)&&'on';
-    el('path',{d:line.d,class:classes('arrow',arrow.kind,on,!fresh()&&(one?.open?.has(at)&&'open'),!fresh()&&waiting&&'waiting',editing&&hover?.arrow===arrow&&'hover'),
+    const {flyer:one,at,waiting}=now.byArrow.get(nameOf(arrow))??{},[a,b]=line.at(.5),on=lit(arrow)&&'on',more=arrowFacts(arrow);
+    el('path',{d:line.d,class:classes('arrow',arrow.kind,on,!fresh()&&(one?.open?.has(at)&&'open'),!fresh()&&waiting&&'waiting',editing&&hover?.arrow===arrow&&'hover',
+      stretched.has(arrow)&&'stretch',live!==null&&more?.ticks.includes(live)&&'firing'),
       'stroke-width':strokeWidth(arrow.moves),'marker-end':`url(#arrow-${arrow.kind})`},layer);
-    el('text',{x:a,y:b+4,class:classes('count',on)},labels).textContent=rounded(arrow.moves);
+    if(shown('count'))el('text',{x:a,y:b+4,class:classes('count',on)},labels).textContent=rounded(arrow.moves);
+    const text=more&&[shown('pistons')&&`${more.pistons} piston${more.pistons===1?'':'s'}`,shown('ticks')&&more.ticks.length&&`at ${more.ticks.join(' ')}`].filter(Boolean).join(' · ');
+    if(text)el('text',{x:a,y:b+(shown('count')?17:4),class:classes('count','small',on)},labels).textContent=text+(more.sure?'':'?');
   });
   if(press?.mode==='arrow'){
     const from=nodeNamed(press.item.node),to=target&&nodeNamed(target),end=to?[to.x,to.y]:toGraph(mouse);
@@ -491,17 +534,22 @@ function paint(){
       el('path',{d,class:`arrow draft ${press.kind}`,'marker-end':`url(#arrow-${press.kind})`},layer);
     }
   }
-  const facts=new Map(graph.nodes.map(({name})=>[name,factsOf(name)??{}])),heaviest=Math.max(...[...facts.values()].map(one=>Math.round(one.load??0)));
   graph.nodes.forEach(node=>{
-    const {load,sure,parts,length,word,missing,waiting}=facts.get(node.name),here=hover?.node===node.name,on=purple.has(node.name)&&'on';
-    const group=el('g',{class:classes('body',on,editing&&selection.has(node.name)&&'selected',(on||target===node.name)&&'picked',Math.round(load)===heaviest&&'heaviest',waiting&&'waiting')},layer);
+    const {load,sure,parts,length,word,missing,waiting,possible}=facts.get(node.name),here=hover?.node===node.name,on=purple.has(node.name)&&'on';
+    const limits=heavy.includes(node.name),moving=live!==null&&word?.[live];
+    const group=el('g',{class:classes('body',on,editing&&selection.has(node.name)&&'selected',(on||target===node.name)&&'picked',limits&&'heaviest',waiting&&'waiting',moving&&'moving')},layer);
     el('circle',{cx:node.x,cy:node.y,r:R},group);
     el('text',{x:node.x,y:node.y+(load===undefined?5:-1),class:'name'},group).textContent=node.name;
     if(load!==undefined)el('text',{x:node.x,y:node.y+12,class:'load'},group).textContent=`${Math.round(load)}${sure?'':'?'}`;
-    if(word)bar(group,node.x,node.y+R+5,going(word));
-    const text=[missing,...here&&parts?[`${parts.glue} glue`,`${parts.power} power`,`${parts.pistons} pistons`,parts.other&&`${parts.other} other`]:[],
-      (here?length:length>1)&&`length ${length}`].filter(Boolean).join(' · ');
-    if(text)el('text',{x:node.x,y:node.y+R+(word?21:15),class:classes('below',on,missing&&'warning')},labels).textContent=text;
+    const bars=word&&shown('moves');
+    if(bars){
+      bar(group,node.x,node.y+R+5,going(word));
+      if(live!==null)el('rect',{x:node.x-R+live*2*R/word.length-.5,y:node.y+R+3,width:1.5,height:7,class:'now'},group);
+    }
+    const text=[missing,...(here||limits||shown('parts'))&&parts?[`${parts.glue} glue`,`${parts.power} power`,`${parts.pistons} pistons`,parts.other&&`${parts.other} other`]:[],
+      (here?length:(shown('length')||limits)&&length>1)&&`length ${length}`,
+      possible!==undefined&&(shown('possible')||here&&(sure||Math.round(possible)!==Math.round(load)))&&`possible ${Math.round(possible)}?`].filter(Boolean).join(' · ');
+    if(text)el('text',{x:node.x,y:node.y+R+(bars?21:15),class:classes('below',on,missing&&'warning',limits&&'limit')},labels).textContent=text;
   });
   layer.append(labels);
   if(press?.mode==='box'){
@@ -638,13 +686,22 @@ $('cycle').onkeydown=event=>{
   // Step from the usual cycle, not from 0.
   if(!$('cycle').value&&/^Arrow(Up|Down)$/.test(event.key))$('cycle').value=now.flyers[0]?.cycle??'';
 };
-function saveSettings(){try{localStorage.setItem(SETTINGS,JSON.stringify({build:$('build').checked,circle:$('circle').checked}));}catch{/* Storage is optional. */}}
-try{const {build,circle}=JSON.parse(localStorage.getItem(SETTINGS));$('build').checked=build;$('circle').checked=circle;}catch{/* As in the page. */}
+function saveSettings(){
+  try{localStorage.setItem(SETTINGS,JSON.stringify({build:$('build').checked,circle:$('circle').checked,show:Object.fromEntries(SHOWS.map(name=>[name,shown(name)]))}));}
+  catch{/* Storage is optional. */}
+}
+try{
+  const {build,circle,show={}}=JSON.parse(localStorage.getItem(SETTINGS));$('build').checked=build;$('circle').checked=circle;
+  for(const name of SHOWS)if(typeof show[name]==='boolean')$(`show-${name}`).checked=show[name];
+}catch{/* As in the page. */}
+for(const name of SHOWS)$(`show-${name}`).onchange=()=>{saveSettings();$(`show-${name}`).blur();draw();};
 now=base=measure(graph,null);showFacts();
 new ResizeObserver(()=>{examine();if(view.moved)draw();else fit();}).observe(board);
 
 return {
   show,key,examine,
+  /** The flyer in view has played up to this tick. */
+  at(now){const was=played();tick=now;if(played()!==was)draw();},
   /** Marks a body or arrow of the flyer, or nothing. */
   mark(item){marked=inGraph(item);draw();},
   /** The graph and the flyer in view as they are, for show(bytes,{saved}). */
