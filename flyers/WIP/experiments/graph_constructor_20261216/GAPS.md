@@ -56,6 +56,9 @@ Background: [plan of the constructor](../../../../GRAPH_CONSTRUCTOR_PLAN.md), [n
 | 14 | 3.33 bps: all light flyers have the same loop, 16 + 15 + 14; everything in front is far below 14 | the builder makes the front lighter still, which the PL does not need | price: below a target weight a block costs little, above it 1.5 to 3 times more per block (`target/aim`) | 3 above PL14 after hours (7 segments, sum 94) | 3 above PL14 in 1.5 s from scratch (7 segments, sum 94, 1 in 50), and never less, also after 2,000,000 steps | PL15 is the limit for usual words; the price is not in the builder (too little gain) |
 | 15 | unusual cycles: 60 of 628 random graphs get an estimate but no flyer | pistons that fire once in several cycles (30) are not supported; the estimate lets pushers of different segments wait for each other (21); blocks in each other's way, or a third material (9) | several cycles become one long one; pushers that wait for each other must be of one arrow; if a timing cannot be built, the next best one | 60 of 628 fail, 6 of 251 others too | 1 of 879 fails; 16 have no timing, and the estimate says so | kept |
 | 16 | unusual cycles: squares 7516, the estimate is 2.7 too low on average | a pusher that its own victim cannot power costs 4 blocks, the estimate says 0.5 (regression over 442 graphs built with the timing of the estimate) | estimate: such a pusher needs glue on both sides of the redstone, and more if its power comes from its own segment; pushers in random order each need the glue of all; an arrow with two distances needs a block more; glue that holds a pusher is part of the bridge | all 1000 graphs: 7800, too high 63 (by 105 together) | 5034, too high 47 (67) | kept; builds are as heavy as before |
+| 17 | all speeds: a piston rides only with the two segments of its arrow, a rule that nothing asks for | a third segment can carry it for a part of the cycle ("hops"), which takes load from a heavy segment, and makes timings possible that were not | any segment that moves at the right tick may carry a piston, as long as the one at the start of the arrow is the last to do so before it fires | 4 moves: 22.90 and 23.41 (41 + 41 graphs, 2 seeds); 180 random graphs at 6 cycles: about 90 have a timing | 22.38 and 23.07; 134 have a timing, 133 of them built; 2 and 3 moves as before | kept |
+| 18 | unusual cycles: 46 of 140 random graphs have no timing, most of them for lack of power | a piston always fires for exactly 4 ticks: its power has to be gone 2 ticks after it fires. In the simulator it just stays out as long as it has power | let pistons stay out up to 3 ticks longer where the cycle has room for it | 40 graphs each: 1 in 7: 3 have a timing, 2 in 9: 18, 2 in 11: 21, 3 in 11: 18 | 9, 31, 36, 23; of 126 graphs with a timing 125 are built; nothing else changes | kept |
+| 19 | unusual cycles: the estimate is 2 to 4 too low | ? | | | | open |
 
 ### What round 1 showed
 
@@ -196,11 +199,30 @@ lately, what the loads consist of, double use, crowding, free room, distances, s
 - What is left: power, 1.1 to 1.3 more for each pusher without power of its own and for each further distance; pullers about 1 more. Counting it lowers the squares but puts the estimate above more known flyers.
 - The new timings do not make the flyers heavier or lighter (25.0 and 25.1 on average, 70 graphs kept aside).
 
+### What round 17 showed (other segments carry pistons, 2026-12-17, 08:40-09:35)
+
+- The rules of the simulator do not say that a piston rides with the two segments of its arrow only. Letting others carry it for a while needs a block of glue there, but makes 4-move flyers 0.3 to 0.5 PL
+  lighter on average. At 2 and 3 moves nothing changes.
+- **Most graphs without a timing have one now** (2.5 bps: 11 of 13, 3 bps: 16 of 20, 3.33 bps: 10 of 22). The estimate uses such timings only if there is no other: where there is one, they are seldom
+  lighter on paper. The estimate for them is 2 to 4 too low.
+- On paper the loop at the back at 3.33 bps needs less extra length: 2 blocks for 3 segments instead of 7, none at all for 6. But each piston then needs glue of two or three segments, and built they are
+  no lighter: 3 segments PL17, 5 PL17, 6 flat ones 18.5 blocks each.
+- A set of glue for a piston must not contain a smaller set that also works: such sets only made the choice worse.
+
+### What round 18 showed (pistons stay out longer, 2026-12-17, 09:35-09:52)
+
+- A piston that still has power 2 ticks after it fired stays out until that is gone, and a sticky one pulls only then. In a cycle of more than 2 ticks per move plus 4 that gives its power time to leave,
+  and at cycles with an odd number of ticks this is often the only timing there is. Example with three segments, one move in 7 ticks: B>A, A<B, A<C.
+- The physics of the builder agrees with the simulator: 22 such flyers changed at random 80 times each, nothing was accepted that does not fly.
+- It is used only where a timing needs it. Giving the builder these ways always made no difference: -0.14 PL at 2 in 10 and 3 in 12, +0.43 at 2 in 11 (7 to 14 graphs each).
+- It cannot help at 3.33 bps (4 moves in 12 ticks): there the cycle has no tick to spare.
+
 ## Later
 
 - Give the builder several timings of a graph (the best few of the estimate, as different as possible) and let the first rounds choose.
 - 3 bps at PL10: two flyers are close (`target/relief/16204_147.flyer`, `target/farm10_3/9576_27.flyer`).
 - 3.33 bps at PL14.
 - Steeper price `GROWTH` (1.4, 2.0) for large graphs: `target/growth_2.patch`.
+- Power blocks that are carried by several segments in turn, as pistons now are: then power can come and go at other times than any segment moves.
 - Short cycles: a ring of 5 with 1 move in 5 ticks has estimate 10, built 15. With 8 or more moves per arrow the plan takes 2.7 s.
 - Graph editor: better tidy layouts, more inferred info, one graph tab that is used again.

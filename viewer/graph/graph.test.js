@@ -4,7 +4,7 @@ import {identify,movesOf,applyMoves} from './blocks.js';
 import {recorder} from './cycle.js';
 import {mainRing,bodiesOf} from './view.js';
 import {estimate,flyersOf,usualCycle} from './estimate.js';
-import {schedule,riders} from './timing.js';
+import {schedule,riders,counts} from './timing.js';
 import {timingText} from './plan.js';
 import {read,write} from './text.js';
 import {serializeFlyer} from '../flyer-io.js';
@@ -126,7 +126,7 @@ test('every move of a schedule has its piston, and a piston rides for all its mo
 });
 test('a piston that touches two segments that move at once rides with both',()=>{
   const arrows=ring(3,'pull',4);
-  assert.deepEqual(riders(schedule(3,arrows,4,12,{more:true}),arrows).map(list=>Math.max(...list)),[6,6,6]);
+  assert.deepEqual(riders(schedule(3,arrows,4,12,{more:1}),arrows).map(list=>Math.max(...list)),[6,6,6]);
 });
 
 test('pistons that fire once in two cycles make one long cycle for the constructor',()=>{
@@ -143,11 +143,21 @@ test('a timing that cannot be built is left out for another one',()=>{
 
 test('where two segments cannot do it alone, others carry a piston for a part of the cycle',()=>{
   const arrows=[[1,0,2],[0,1,1],[2,1,1],[0,2,2]].map(([src,dst,moves])=>({src,dst,kind:'push',moves})),{timing}=estimate(3,arrows,2,8);
-  assert.equal(schedule(3,arrows,2,8,{more:true}).reason,'timing');
+  assert.equal(schedule(3,arrows,2,8,{more:1}).reason,'timing');
   const {arrow,way,by}=timing.picks.find(({by})=>by.length);
   for(const {z,ticks} of by)for(const t of ticks)assert.ok(timing.words[z][t]);
   assert.equal(way.byX.length+way.byY.length+by.flatMap(({ticks})=>ticks).length,2);
   assert.match(timingText(timing,arrows),new RegExp(`^move ${arrows[arrow].dst} ${way.t} push ${arrows[arrow].src}$`,'m'));
+});
+
+test('in a longer cycle a piston may stay out until the power beside it has left',()=>{
+  const arrows=[[1,0,'push'],[0,1,'pull'],[0,2,'pull']].map(([src,dst,kind])=>({src,dst,kind,moves:1})),{timing}=estimate(3,arrows,1,7);
+  assert.ok(schedule(3,arrows,1,7,{more:1}).reason);
+  const {way,sources}=timing.picks.find(({way})=>way.hold),made=(z,t)=>counts(timing.words[z])[t+7];
+  assert.equal(way.t,(way.e+2+way.hold)%7);
+  // All that time its power stands still.
+  for(const {z} of sources)assert.equal(made(z,way.e+2+way.hold-1),made(z,way.e));
+  assert.match(timingText(timing,arrows),new RegExp(`^way \\S+ ${way.hold}$`,'m'));
 });
 
 test('graphs survive being written and read, and bad text is refused',()=>{

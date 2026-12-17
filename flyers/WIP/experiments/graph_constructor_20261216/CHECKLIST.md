@@ -88,3 +88,6 @@ Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Starte
 - 08:10 Banked 3.33 bps at PL15 with 12 segments (80/80).
 - 08:10-08:40 The estimate for unusual cycles: pushers without power of their own, pushers in random order, several distances of one arrow. Squares of all 1000 graphs 7800 to 5034, too high 63 to 47
   (GAPS.md, round 16). Banked the lightest flyer at 3.33 bps (12.0 blocks per segment, PL16, 19 segments).
+- 08:40-09:35 Pistons may be carried by any segment for a part of the cycle: of 180 random graphs 134 have a timing instead of about 90, and flyers with 4 moves per cycle are 0.3 to 0.5 PL lighter
+  (GAPS.md, round 17).
+- 09:35-09:52 Pistons may stay out longer where the cycle has room: at 2 moves in 9 or 11 ticks 67 of 80 random graphs have a timing instead of 39 (GAPS.md, round 18).

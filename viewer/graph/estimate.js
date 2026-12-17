@@ -60,7 +60,7 @@ function reaches({words,rounds,picks},arrows){
     const {src,dst,kind}=arrows[arrow],e=way.e+N,before=t=>t+N*(t<way.e); // the ride before e
     const ahead=(z,ticks)=>{
       const held=Math.max(...ticks.map(before)),rode=way.moves.filter(t=>before(t)>=held).length;
-      return (kind==='push'?1-made(dst,e):-2-made(dst,e+2))+rode+made(z,held);
+      return (kind==='push'?1-made(dst,e):-2-made(dst,e+2+way.hold))+rode+made(z,held);
     };
     const id=`${arrow},${ahead(src,way.byX)}`;
     if(!links.has(id))links.set(id,{src,dst,kind,ahead:ahead(src,way.byX),slack:0,count:0});
@@ -217,7 +217,7 @@ function measure(count,arrows,moves,cycle,options){
     // A power block sits beside the piston when that fires. If its segment does not reach to within a block of there, it needs that much more glue.
     const beside=({arrow,way,sources:all})=>{
       const {dst,kind}=arrows[arrow],made=mover(timing.words),e=way.e+timing.rounds*cycle;
-      const piston=kind==='push'?made(dst,e)-1:made(dst,e+2)+2; // past the glue it acts on, that at tick 0
+      const piston=kind==='push'?made(dst,e)-1:made(dst,e+2+way.hold)+2; // past the glue it acts on, that at tick 0
       const gap=z=>{const at=piston-made(z,e);return Math.max(got.back[z]-got.front[dst]-at,at+got.back[dst]-got.front[z]);};
       return all.map(source=>({...source,far:Math.max(0,gap(source.z)-1)}));
     };
@@ -255,8 +255,8 @@ function measure(count,arrows,moves,cycle,options){
     power:finished?Math.ceil(arrows.reduce((sum,{moves:n},i)=>sum+(alone(i)?n:0),0)/SHARE):0};
   // Unusual ways for the pistons only if it does not work without.
   let timing;
-  for(const how of [{},{more:true},{more:true,others:true}]){
-    const next=schedule(count,arrows,moves,cycle,{...options,weigh,...how});
+  for(const more of [0,1,2]){
+    const next=schedule(count,arrows,moves,cycle,{...options,weigh,more});
     if(timing)next.complete&&=timing.complete;
     if(!timing||next.words||!next.complete)timing=next;
     if(timing.reason!=='timing'&&timing.reason!=='power')break;

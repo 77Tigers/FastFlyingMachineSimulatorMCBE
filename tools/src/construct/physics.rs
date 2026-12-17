@@ -4,7 +4,8 @@
 //!
 //! Time is in ticks (1 rt). A position holds at the start of a tick; a block that starts a move in tick t is one
 //! further at the start of t+1, but still `moving` then. A piston that fires in tick e has its arm out at the start
-//! of e+1 and e+2, retracts (and pulls) in e+2 and can be moved again from e+4 on.
+//! of e+1 and e+2, retracts (and pulls) in e+2 and can be moved again from e+4 on. If it still has power in e+2 it stays
+//! out until that is gone (`Role::hold` ticks), and all of that is so much later.
 
 /// Offsets further than this never matter.
 pub const REACH: i32 = 31;
@@ -65,6 +66,8 @@ pub enum Atom {
 pub struct Role {
     pub track: Track,
     pub fire: i32,
+    /// Ticks that power keeps it out longer than it has to be.
+    pub hold: i32,
     /// Where it is at tick 0, compared with the piston's own x.
     pub x: i32,
     /// For every tick: the segments that may carry it then, as bits.
@@ -79,9 +82,14 @@ impl Role {
     fn at(&self, t: i32) -> i32 {
         self.x + self.track.made(t)
     }
-    /// Ticks since it fired, 0..c.
-    fn since(&self, t: i32) -> i32 {
-        (t - self.fire).rem_euclid(self.track.c)
+    /// Ticks since it fired, 0..c, where it is still 1 for as long as power keeps it out.
+    pub fn since(&self, t: i32) -> i32 {
+        let since = (t - self.fire).rem_euclid(self.track.c);
+        if since < 2 { since } else { (since - self.hold).max(1) }
+    }
+    /// The tick at which it retracts.
+    pub fn back(&self) -> i32 {
+        self.fire + 2 + self.hold
     }
 }
 
@@ -230,21 +238,23 @@ impl World {
         }).fold(0, |set, t| set | 1 << t)
     }
 
-    /// Does source `a` power the piston when it fires in this role?
+    /// Does source `a` power the piston when it fires in this role, and as long as it has to stay out?
     pub fn fires(&self, a: Atom, q: &Piston, role: &Role, side: bool, d: i32) -> bool {
         let (Atom::Power(z, on) | Atom::Point(z, on)) = a else { return false };
-        let gap = d + self.segments[z].made(role.fire) - role.at(role.fire);
-        let hit = match a {
-            Atom::Point(..) => !side && gap == 0,
-            _ if side => gap == 0,
-            _ => gap.abs() == 1 && gap != q.face,
-        };
-        hit && self.powers(z, on, role.fire)
+        [role.fire].into_iter().chain(role.fire + 2..role.back()).all(|t| {
+            let gap = d + self.segments[z].made(t) - role.at(t);
+            let hit = match a {
+                Atom::Point(..) => !side && gap == 0,
+                _ if side => gap == 0,
+                _ => gap.abs() == 1 && gap != q.face,
+            };
+            hit && self.powers(z, on, t)
+        })
     }
 
     /// Where its victim must have a block, compared with the piston's x: both at tick 0.
     pub fn contact(&self, q: &Piston, role: &Role) -> i32 {
-        let (t, ahead) = if q.sticky { (role.fire + 2, 2 * q.face) } else { (role.fire, q.face) };
+        let (t, ahead) = if q.sticky { (role.back(), 2 * q.face) } else { (role.fire, q.face) };
         role.at(t) + ahead - self.segments[q.victim].made(t)
     }
 

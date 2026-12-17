@@ -32,16 +32,20 @@ impl Layout {
             let rank = ranks.entry(q.column).or_insert(0);
             let role = &q.roles[*rank % q.roles.len()];
             *rank += 1;
-            let (since, going) = ((t - role.fire).rem_euclid(world.c), role.track.goes(t - 1));
+            let (since, going) = (role.since(t), role.track.goes(t - 1));
             let x = x + role.x + role.track.made(t);
-            let state = if since < 4 { since as u8 } else { 0 };
+            let state = match since {
+                1 if t != (role.fire + 1).rem_euclid(world.c) => 2, // still out
+                0..4 => since as u8,
+                _ => 0,
+            };
             f.set(place(lane, x), Block::piston(if q.face == 1 { 0 } else { 1 }, q.sticky, false, state, going).unwrap());
             if state == 1 || state == 2 {
                 f.set(place(lane, x + q.face), Block::plain(Type::PistonArm, false).unwrap());
             }
-            if going {
-                let carry = role.carry[(t - 1).rem_euclid(world.c) as usize];
-                taken[carry.trailing_zeros() as usize].push(place(lane, x));
+            let carry = role.carry[(t - 1).rem_euclid(world.c) as usize];
+            if let Some(list) = taken.get_mut(carry.trailing_zeros() as usize).filter(|_| going) {
+                list.push(place(lane, x));
             }
             if state == if q.sticky { 3 } else { 1 } {
                 owners.push((place(lane, x), q.victim));
