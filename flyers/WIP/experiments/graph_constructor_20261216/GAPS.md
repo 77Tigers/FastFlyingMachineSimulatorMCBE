@@ -64,7 +64,7 @@ Background: [plan of the constructor](../../../../GRAPH_CONSTRUCTOR_PLAN.md), [n
 | 22 | bank flyers: the estimate is above the real PL for 18 of the 97 flyers up to PL30 (by 1 to 4), which rule 4 forbids | a segment that is one block longer than flat got a bridge of 3 or more blocks; compact flyers do it with one | estimate: the first block of extra length costs one block | bank: 18 too high, by 33 together; 1312 known graphs: 77 too high (squares 173), too low 5424 | 15, by 25; 61 (146), too low 5936; another timing for 3 of 85 graphs, builds not heavier | kept |
 | 23 | large graphs: the search for the timing stops early and takes uneven words (80 segments: estimate 19, the flyer has PL15) | it tries the words of each segment by weight on paper, where many are equal | first only words with all moves in a row, for a quarter of the steps; or those first where the weight is equal | 19; 1312 known graphs: too low 5936, too high 61 | 19; 5984, 60 (first way), 6055, 61 (second); none of 170 graphs gets another timing | dropped |
 | 24 | speeds with odd cycles: 40/13 bps is PL39 in the bank, 30/11 bps is not in it | the constructor could not do odd cycles until round 18, and nobody tried since | one word at all start ticks, any arrows; then the search over words from there | 40/13: PL39 (26 segments); 30/11: none | PL18 (13 segments); PL11 (8 segments), PL12 (7) | banked |
-| 25 | odd cycles and more than 10 segments: the estimate says 18 to 23 for flyers with PL13 to 18 | the search for the timing never comes back to the words of its first segments; with the flyer's own words the estimate is right (14, 18, 19 for PL13, 18, 18) | when the steps run out: 20 short searches with the words in another order, then change the word of one segment at a time while that makes it lighter | sum of the estimates of 28 such graphs 494; builds of 7 of them 171; 1312 known graphs: 61 too high (squares 146) | 474; 159; 56 (114) | kept |
+| 25 | odd cycles and more than 10 segments: the estimate says 18 to 23 for flyers with PL13 to 18 | the search for the timing never comes back to the words of its first segments; with the flyer's own words the estimate is right (14, 18, 19 for PL13, 18, 18) | when the steps run out: 20 short searches with the words in another order, then change the word of one segment at a time while that makes it lighter | sum of the estimates of 28 such graphs 494; builds of 12 of them 294; 1312 known graphs: 61 too high (squares 146) | 474; 275 (8 lighter, 1 heavier); 56 (114) | kept |
 
 ### What round 1 showed
 
@@ -265,7 +265,7 @@ lately, what the loads consist of, double use, crowding, free room, distances, s
 
 - The first pass is as before, so no graph loses its answer; only graphs where the steps run out take longer, up to half as long again.
 - Restarts bring most; changing one word at a time alone takes 494 to 481. Both together also find the timing of graphs that the first pass leaves at 23 (now 18). First the same word for all segments: no better.
-- A big part of the gap at large graphs with unusual cycles is therefore the timing and not the blocks: there the builds got 1.7 PL lighter on average.
+- A big part of the gap at large graphs with unusual cycles is therefore the timing and not the blocks: there the builds got 1.6 PL lighter on average.
 
 ## Later
 

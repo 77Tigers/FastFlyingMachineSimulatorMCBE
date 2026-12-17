@@ -97,4 +97,4 @@ Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Starte
 - 11:10-11:19 First words with all moves in a row in the search for the timing: no graph gets better from it, dropped (GAPS.md, round 23).
 - 11:20-11:43 Odd cycles: 40/13 bps at PL18 with 13 segments (was PL39 with 26), 30/11 bps at PL11 with 8 and PL12 with 7 segments (new speed), and 3.33 bps at PL16 with 5 segments (was 6). All 80/80 and banked
   (GAPS.md, round 24).
-- 11:33-11:43 The search for the timing starts again in another order when it runs out of steps: large graphs with odd cycles are built 1.7 PL lighter (GAPS.md, round 25).
+- 11:33-11:43 The search for the timing starts again in another order when it runs out of steps: large graphs with odd cycles are built 1.6 PL lighter (GAPS.md, round 25).
