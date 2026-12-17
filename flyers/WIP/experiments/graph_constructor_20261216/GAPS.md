@@ -46,7 +46,8 @@ Background: [plan of the constructor](../../../../GRAPH_CONSTRUCTOR_PLAN.md), [n
 | 4 | hexagon_skip_333: 24, but a longer build gives 21 | the estimate takes the first way to share out the moves of a segment over its arrows | estimate: the lightest way, segment by segment | gaps 75, 2037; too high 21, 163 (test graphs, random graphs) | gaps 80, 2211; too high 13, 142 | kept: it was not the lightest |
 | 5 | larger graphs, as in row 3 | after every round the worse half is dropped by the weight at that moment; perhaps other signs tell better which flyer ends light | 58 stats of half-finished flyers; end rounds cold; start with more flyers | - | cold -0.06 +- 0.06; more flyers -0.09 +- 0.03 (10 graphs), but +0.16 +- 0.10 (11 graphs kept aside) | dropped, code on branch `early-stats` |
 | 6 | zigzag, triangle: glue and power | the rules may forbid layouts that fly | a power block may touch the glue of another segment while both move | 303.5 (sum of PL, 20 test graphs, 4 builds each) | 302.75, weight -0.04 +- 0.05, extra weight not even counted | not in; the small ones with 3-4 segments got 0.25-0.5 lighter |
-| 7 | 3.33 bps: what a segment of 13.4 consists of, and which block could go | | | 13.4 per segment | | open |
+| 7 | 3.33 bps: what a segment of 13.4 consists of, and which block could go | no block: a segment in a chain can weigh 10, but a long search from scratch does not find it | going on with a light flyer and adding one segment at a time, at a low heat | 13.4 per segment (15 segments) | 12.1 to 12.5 (12 to 16 segments) | as a search, not in the builder: see below |
+| 8 | unusual cycles (2 moves in 11 ticks, 5 in 16, ...): the estimate is 3 to 4 too low on average, up to 17 | | | squares 8847 (573 random graphs), too high 22 | | open |
 
 ### What round 1 showed
 
@@ -112,6 +113,22 @@ lately, what the loads consist of, double use, crowding, free room, distances, s
 - No banked flyer of the constructor (19 tried) can do without any of its pistons.
 - **One rule is too strict:** `mirrored_chains_shared_mwmw` and `opus_cool` have a power block beside glue of another segment while both move. Whoever goes first takes it along, and it ends up in
   the same place. Patch: `target/early/share_rule.patch`; done properly, the power block counts as weight for both segments, and nothing may be right in front of it.
+
+### What round 7 showed (where the weight at 3.33 bps comes from, 2026-12-17, 01:50-04:20)
+
+- **The average load follows from the blocks:** every piston fires once and rides 4 times in 12 ticks, so the average load is 4 + 4 x (glue + power) / pistons. With 4 pistons per segment: 4 + (glue + power).
+- **What a body needs** (2918 segments of 484 flyers): glue is about 0.56 + 1.02 x length + 1.26 x pushes + 1.0 x pulls; power 2.3 on average.
+- **A segment in a chain can weigh 10:** five blocks of glue in a plus, redstone behind the middle that fires all four pushers, four pistons in front. The builder does make it.
+- **Only the loop at the back is heavy.** With words that start at 0, 4 and 8 the moves at k = 0 and 2 can only be pushed, by the segment that starts 4 later and lies 7/3 block behind. So there
+  is a loop of pushes, and its segments together are 7 blocks longer than flat ones. Three segments: 45 to 50 together, the rest 10 to 13 each.
+- That loop can be as light as 9, 10, 8 if six segments in front take the work over (those then weigh 16 to 18). So it is a matter of sharing out.
+- With words that start at all six even ticks flat flyers without a loop exist on paper (26 segments, linear program: PL14), but the distances across are missing in that sum: with those arrows the
+  builder gets PL24, with any arrows PL17.
+- **The search was the problem:** from scratch, 15 segments get to 13.3 on average, in 100,000 or 1,000,000 steps. A loop of three to which segments are added one by one, 40,000 steps each at a
+  heat of 0.01 to 0.1 (instead of 0.5), gets to 12.1 with 12 segments in 13 s.
+- The same inside the builder (a start that grows segment by segment, `target/grow_start.patch`): lighter on average for words without arrows from 12 segments on (12.9 instead of 14.7), but not for
+  builds of a second and not with given arrows (the heaviest segment is 1 to 2 heavier). Not in.
+- Symmetry by four or by two, arrows from a rough model (`graph-sketch`), other prices and heats from scratch: no gain.
 
 ## Later
 

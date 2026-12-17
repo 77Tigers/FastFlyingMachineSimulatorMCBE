@@ -178,21 +178,28 @@ function measure(count,arrows,moves,cycle,steps){
         got.loads[dst]+=n;parts[dst].glue+=n;
       }
     }
-    // A power block sits beside the piston when that fires, so its segment must be within a block of there.
+    // A power block sits beside the piston when that fires. If its segment does not reach to within a block of there, it needs that much more glue.
     const beside=({arrow,way,sources:all})=>{
       const {dst,kind}=arrows[arrow],made=mover(timing.words),e=way.e+timing.rounds*cycle;
       const piston=kind==='push'?made(dst,e)-1:made(dst,e+2)+2; // past the glue it acts on, that at tick 0
       const gap=z=>{const at=piston-made(z,e);return Math.max(got.back[z]-got.front[dst]-at,at+got.back[dst]-got.front[z]);};
-      const near=all.filter(({z})=>gap(z)<=1);return near.length?near:all;
+      return all.map(source=>({...source,far:Math.max(0,gap(source.z)-1)}));
     };
-    const needs=timing.words?timing.picks.filter(({arrow,sources})=>alone(arrow)&&sources.length).map(beside)
-      :arrows.flatMap(({moves:n},i)=>alone(i)?Array.from({length:Math.ceil(n)},()=>got.loads.map((_,z)=>({z,type:'block'}))):[]);
+    // Pushers stand around power of the segment that they push, if that can fire them. The others, and all sticky pistons, need it from elsewhere.
+    const own=({arrow,y,sources:all})=>arrows[arrow].kind==='push'&&!alone(arrow)&&all.some(({z,type})=>z===y&&type==='block');
+    if(timing.words)parts.forEach((part,i)=>{
+      if(!part.redstone)return;
+      const now=Math.ceil(timing.picks.filter(pick=>pick.y===i&&own(pick)).length/2);
+      got.loads[i]+=now-part.redstone;part.redstone=now;
+    });
+    const needs=timing.words?timing.picks.filter(pick=>!own(pick)&&pick.sources.length).map(beside)
+      :arrows.flatMap(({moves:n},i)=>alone(i)?Array.from({length:Math.ceil(n)},()=>got.loads.map((_,z)=>({z,type:'block',far:0}))):[]);
     const room=new Map(),key=({z,type})=>z+type; // places left beside the power blocks that are there
     for(const list of needs.sort((a,b)=>a.length-b.length)){ // else a new one on the lightest of them
       const has=list.find(source=>room.get(key(source)));
       if(has){room.set(key(has),room.get(key(has))-1);continue;}
-      const best=list.reduce((a,b)=>got.loads[b.z]<got.loads[a.z]?b:a);
-      got.loads[best.z]++;parts[best.z].power++;room.set(key(best),SHARE-1);
+      const weight=({z,far})=>got.loads[z]+1+far,best=list.reduce((a,b)=>weight(b)<weight(a)?b:a);
+      got.loads[best.z]+=1+best.far;parts[best.z].power++;parts[best.z].glue+=best.far;room.set(key(best),SHARE-1);
     }
     // Crowding: a segment meets 3 partners for free; each further one needs a tentacle of glue, each 1 longer
     // than the last (2, 3, 4, ...). The segment or one of its partners grows it, whichever is lightest.
