@@ -7,6 +7,7 @@ import {estimate,flyersOf,usualCycle} from './estimate.js';
 import {schedule,riders,counts} from './timing.js';
 import {timingText} from './plan.js';
 import {read,write} from './text.js';
+import {suggest,SUGGESTERS,factsOf,randomChanges,describe} from './suggest.js';
 import {serializeFlyer} from '../flyer-io.js';
 
 const SLIME=1,HONEY=2,PISTON=9,ARM=10,MOVING=16;
@@ -177,4 +178,23 @@ test('graphs survive being written and read, and bad text is refused',()=>{
   assert.deepEqual([bare.nodes.map(node=>node.name),bare.cycle,bare.placed],[['A','B','C'],null,false]);
   for(const bad of ['hello','[]','3','{"arrows":["A>A 1"]}','{"arrows":["A>B"]}','{"arrows":["A>B 0"]}','{"segments":{"A b":[0,0]}}','{"arrows":[],"cycle":-1}'])
     assert.throws(()=>read(bad),undefined,bad);
+});
+
+test('suggestions keep every segment at its moves, lower the estimate, and say what they change',()=>{
+  // Four segments, each pushed twice per cycle: a ring of pushes, a cross of pulls.
+  const arrows=[{src:0,dst:1,kind:'push',moves:2},{src:1,dst:2,kind:'push',moves:1},{src:3,dst:2,kind:'pull',moves:1},
+    {src:2,dst:3,kind:'push',moves:2},{src:3,dst:0,kind:'push',moves:1},{src:1,dst:0,kind:'pull',moves:1}];
+  const graph={count:4,arrows,moves:2,cycle:8},result=estimate(4,arrows,2,8),facts=factsOf(graph,result);
+  const moves=({count,arrows})=>{const got=Array(count).fill(0);for(const {dst,moves} of arrows)got[dst]+=moves;return got;};
+  for(const [name,suggester] of Object.entries(SUGGESTERS))for(const change of suggester(graph,result,facts)){
+    assert.ok(moves(change).every(n=>n===2),name);
+    assert.ok(change.arrows.every(arrow=>arrow.src!==arrow.dst&&arrow.moves>0),name);
+  }
+  assert.ok(randomChanges(graph,result,facts).every(change=>moves(change).every(n=>n===2)));
+  for(const found of suggest(graph,{budget:30})){
+    assert.ok(found.score.pl<Math.round(result.pl));
+    assert.equal(typeof describe(found.did,i=>'ABCDE'[i]),'string');
+  }
+  assert.equal(describe([{move:[0,1,'push'],to:[2,'pull']}],i=>'ABC'[i]),'B: pulled by C, not pushed by A');
+  assert.equal(describe([{move:[0,1,'push'],to:[0,'pull']}],i=>'ABC'[i]),'B: pulled, not pushed, by A');
 });
