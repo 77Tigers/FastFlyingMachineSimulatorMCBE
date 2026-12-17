@@ -1576,7 +1576,8 @@ impl Builder<'_> {
         let first = next.orbits + 1;
         for p in come {
             let column = |p: &Placed| self.plan.world.pistons[p.spot].column;
-            if !self.allowed(&next, &atoms, Atom::Piston(p.spot), p.at)
+            // Another builder may have shared out the moves of this segment in another way.
+            if !next.choice[p.job.0].contains(&p.job.1) || !self.allowed(&next, &atoms, Atom::Piston(p.spot), p.at)
                 || next.pistons.iter().any(|q| (q.job.0, q.job.1) == (p.job.0, p.job.1) && column(q) != column(&p)) {
                 return None;
             }

@@ -288,8 +288,9 @@ fn main() {
             let limit = loads.iter().copied().max().unwrap();
             let flyer = layout.flyer(limit);
             let per = layout.world.segments[0].made(layout.world.c);
-            let good = (0..8).all(|s| flies(&flyer, layout.world.c, per, 30, (s, (s * 5 % 16) as u8, (s * 3 % 16) as u8)));
-            println!("built: PL {limit}, loads {loads:?}, {} ({} problems), {} ms, {} ms for the plan", if good { "flies" } else { "DOES NOT FLY" },
+            let good = |limit| { let flyer = layout.flyer(limit);  (0..8).all(|s| flies(&flyer, layout.world.c, per, 30, (s, (s * 5 % 16) as u8, (s * 3 % 16) as u8))) };
+            let verdict = if good(limit) { "flies".into() } else { format!("DOES NOT FLY, at PL {:?} it does", (limit + 1..limit + 9).find(|&l| good(l))) };
+            println!("built: PL {limit}, loads {loads:?}, {verdict} ({} problems), {} ms, {} ms for the plan",
                 problems.len(), took.as_millis(), planned.as_millis());
             problems.iter().take(5).for_each(|p| println!("   {p}"));
             if let Some(out) = option("-o") {

@@ -112,6 +112,10 @@ impl Layout {
             }
         }
         for s in 0..self.world.segments.len() {
+            let (made, moves) = (self.world.pistons.iter().filter(|q| q.victim == s).count(), self.world.segments[s].moves.count_ones());
+            if made != moves as usize {
+                out.push(format!("segment {s} has {made} pistons for {moves} moves"));
+            }
             if self.pieces(s) != 1 {
                 out.push(format!("segment {s} is in {} pieces", self.pieces(s)));
             }
