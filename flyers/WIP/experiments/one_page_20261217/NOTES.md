@@ -52,3 +52,5 @@ Built flyers measure as the graph they were made for: 60 of 60 once `cycle.js` m
 
 The timing search can prefer given words (`prefer` in `schedule`/`estimate`): the panel gives it the words of the flyer in view. After a flip,
 untouched segments keep their word in 79 of 191 cases instead of 13, at the same PL (55 flips), so a build from the flyer can keep their blocks.
+`prefer_test.mjs` builds each flip from the flyer twice, with the timing of the free search and with the preferring one: 153 pairs that fly,
+62 with other words. Preferring is lighter in 36, heavier in 5, -1.87 PL on average (lighter in all loads in 45). It stays.
