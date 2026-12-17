@@ -1,9 +1,10 @@
 // Which changes of a graph make its flyer lighter? For each graph: a flyer (a bank flyer, or the lightest of three builds of a logged
 // graph), then every change that a suggester proposes plus a fair sample of all others, each built from that flyer as Build does.
-// Writes one line per change: who proposes it, the estimate before and after, the loads of the flyer and of the built one.
+// Writes one line per change: who proposes it, the estimate before and after, the loads of the flyer and of the built one. Graphs that
+// are in OUT already are left out, so that it can go on after a stop.
 // node flyers/WIP/experiments/one_page_20261217/change_study.mjs OUT.jsonl [JOBS] [LOG_GRAPHS] [RANDOM_PER_GRAPH]
 import {pathToFileURL} from 'node:url';import {execFileSync} from 'node:child_process';import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
-import {readdirSync,readFileSync,writeFileSync,mkdirSync,appendFileSync} from 'node:fs';import {join} from 'node:path';
+import {readdirSync,readFileSync,writeFileSync,mkdirSync,appendFileSync,existsSync} from 'node:fs';import {join} from 'node:path';
 const root=new URL('../../../../',import.meta.url).pathname.replace(/^\/(\w:)/,'$1'),imp=p=>import(pathToFileURL(join(root,p)));
 const {estimate}=await imp('viewer/graph/estimate.js'),{timingText}=await imp('viewer/graph/plan.js');
 const {SUGGESTERS,factsOf,randomChanges,keyOf}=await imp('viewer/graph/suggest.js');
@@ -56,7 +57,8 @@ if(!isMainThread){
   }
   say(null);
 }else{
-  writeFileSync(OUT,'');
+  // Graphs already in OUT are not done again (the last one may have been cut short).
+  const done=new Set(existsSync(OUT)?readFileSync(OUT,'utf8').trim().split('\n').filter(Boolean).map(line=>JSON.parse(line).graph):[]);
   // The graphs: bank flyers up to PL20, then logged graphs that get a flyer built for them.
   const graphs=[];
   for(const d of readdirSync(join(root,'flyers/bank')).filter(d=>/^pl\d+$/.test(d)&&+d.slice(2)<=20))
@@ -70,14 +72,15 @@ if(!isMainThread){
   }).filter(g=>g.ok);
   const seen=new Set(),unique=parsed.filter(g=>{const k=keyOf(g);return !seen.has(k)&&seen.add(k);});
   for(let k=0;k<+LOGGED;k++)graphs.push({name:`log ${k}`,graph:unique[Math.floor(k*unique.length/+LOGGED)]});
+  const todo=graphs.filter(entry=>!done.has(entry.name));
   let next=0,lines=0;
   await Promise.all(Array.from({length:+JOBS},async()=>{
-    while(next<graphs.length){
-      const g=next++;
+    while(next<todo.length){
+      const entry=todo[next++],g=graphs.indexOf(entry);
       await new Promise(resolve=>{
-        const w=new Worker(new URL(import.meta.url),{workerData:{entry:graphs[g],g}});
+        const w=new Worker(new URL(import.meta.url),{workerData:{entry,g}});
         w.on('message',line=>{if(line===null)return resolve();appendFileSync(OUT,line+'\n');if(++lines%100===0)console.log(lines,'changes built');});
-        w.on('error',error=>{console.log(graphs[g].name,error.message);resolve();});
+        w.on('error',error=>{console.log(entry.name,error.message);resolve();});
       });
     }
   }));

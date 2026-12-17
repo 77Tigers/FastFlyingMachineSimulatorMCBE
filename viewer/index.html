@@ -92,24 +92,20 @@
         <div class="panel-section"><div class="section-head"><span>SUGGESTIONS</span><span id="suggest-state" class="tiny"></span></div>
           <div id="suggestions" class="suggestions" title="Small changes of the graph that should lower the PL. Point at one to see it on the graph, click to make it (Edit mode)"></div>
         </div>
-        <div class="panel-section"><div class="section-head"><span>SEGMENTS</span></div>
+        <div class="panel-section"><div class="section-head"><span>SHOW</span></div>
           <label class="toggle" title="A bar under each segment: when in the cycle it moves"><input id="show-moves" type="checkbox" checked>When it moves</label>
-          <label class="toggle" title="Blocks from back to front, written when more than 1"><input id="show-length" type="checkbox" checked>Length</label>
-          <label class="toggle"><input id="show-parts" type="checkbox">Glue, power and pistons</label>
-          <label class="toggle" title="The estimate from the graph alone, without the flyer in view"><input id="show-possible" type="checkbox">What the graph alone needs</label>
-        </div>
-        <div class="panel-section"><div class="section-head"><span>ARROWS</span></div>
-          <label class="toggle" title="The ticks of the cycle at which the arrow moves its segment"><input id="show-ticks" type="checkbox">When it moves the segment</label>
-        </div>
-        <div class="panel-section"><div class="section-head"><span>CHECK</span></div>
-          <label class="toggle" title="The heaviest segments with what they are made of, and the arrows that make them long"><input id="show-limit" type="checkbox" checked>What limits the PL</label>
-          <label class="toggle" title="While the flyer plays: segments that move light up, and arrows when their pistons move them"><input id="show-live" type="checkbox" checked>Live while it plays</label>
+          <label class="toggle" title="The moves in the bar in blue for pushes, red for pulls. Point at an arrow to light up its moves"><input id="show-who" type="checkbox">Pushes and pulls in the bar</label>
+          <label class="toggle" title="The ring of a segment from cool to hot: hot ones are at the PL"><input id="show-heat" type="checkbox">Colour by load</label>
+          <label class="toggle" title="Around each segment: glue (green), power (red), pistons (grey) and other blocks, going as far round as its load is of the PL"><input id="show-parts" type="checkbox">What it is made of</label>
+          <label class="toggle" title="Blocks from back to front, when more than 1"><input id="show-length" type="checkbox">Length</label>
+          <label class="toggle" title="A small grey number where the estimate from the graph alone differs from what is shown"><input id="show-possible" type="checkbox">What the graph alone needs</label>
+          <label class="toggle" title="The heaviest segments get a thick ring, the arrows that make them long a yellow glow"><input id="show-limit" type="checkbox">What limits the PL</label>
+          <label class="toggle" title="While the flyer plays: segments light up when they move, arrows when their pistons move them"><input id="show-live" type="checkbox" checked>Live while it plays</label>
         </div>
         <div class="panel-section"><div class="section-head"><span>EDITING</span></div>
           <label class="toggle" title="In Edit mode, every change of the graph makes a flyer for it, which keeps getting lighter for a while"><input id="build" type="checkbox" checked>Build a flyer after every change</label>
-        </div>
-        <div class="panel-section"><label class="piston-info-control" for="layout" title="How Tidy (T) and a new flyer arrange the graph"><span>LAYOUT</span><select id="layout">
-          <option value="circle">Main ring on a circle</option><option value="front">As in the flyer, seen from the front</option><option value="isometric">As in the flyer, isometric</option></select></label>
+          <label class="layout-pick" for="layout" title="How Tidy (T) and a new flyer arrange the graph">Layout<select id="layout">
+          <option value="circle">Main ring on a circle</option><option value="front">As in the flyer, from the front</option><option value="isometric">As in the flyer, isometric</option></select></label>
         </div>
       </div>
     </aside>

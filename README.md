@@ -132,8 +132,10 @@ right-click for one less; right-click deletes a segment. Drag pans, Shift+drag s
 (`text.js` has the format). Keys go to the side the mouse is on; one undo (Z, redo Y) covers blocks and graph. After a change the flyer is
 not up to date, and the numbers end in `?`: what was measured plus how much the estimate of the graph changed, but at most one more than the
 estimate (`estimate.js`, its timing from `timing.js`, which keeps the words of the flyer in view where it can). The Graph tab of the side panel
-switches what the graph shows: when segments move, length, glue, power and pistons, the estimate from the graph alone, the
-ticks at which arrows move their segment, the heaviest segments with the arrows that make them long by the estimate, and what moves while the flyer plays; and the
+switches what the graph shows: a bar for when each segment moves (blue pushed, red pulled; pointing at an arrow lights its moves),
+ring colour from cool to hot by load, a ring of glue, power, pistons and other blocks as far round as the load is of the PL, length,
+a small grey number where the graph alone needs another load, the heaviest segments with the arrows that make them long by the estimate
+(yellow glow), and what moves while the flyer plays. Pointing at a segment gives its numbers. The tab also has the
 layout that Tidy uses: the main ring on a circle, or the bodies as in the flyer, seen from the front or isometric (along (1,1,1) onto the
 plane x+y+z=0), then moved apart where they would overlap (`view.js`). An arrow that is the only one between two segments is straight.
 With **Build** ticked (Graph tab), every change of the graph makes a flyer for it (`panel.js`, `maker.js`): the constructor below as

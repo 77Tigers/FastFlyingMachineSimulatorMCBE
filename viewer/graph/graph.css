@@ -31,9 +31,7 @@
 #board .count,#board .below{paint-order:stroke;stroke:#0e161a;stroke-width:4px}
 #board circle{fill:#16232a;stroke:#c9d8da;stroke-width:1.2}
 #board .heaviest circle{stroke-width:3.2}
-#board .below.limit{fill:#e9d9a8}
 #board .arrow.stretch{filter:drop-shadow(0 0 3px #f2c063) drop-shadow(0 0 1px #f2c063)}
-#board .count.small{font-size:10px;fill:#a9bcc0}
 #board .moving circle{fill:#2b5d57}
 #board .arrow.firing{filter:brightness(1.5) drop-shadow(0 0 4px #fff)}
 #board .now{fill:#fff}
@@ -43,16 +41,27 @@
 #board .load{font-size:11px}
 #board .below{font-size:11px;fill:#8aa2a7}
 #board .below.warning{fill:#f2c063}
-#board .rest{fill:#2a3a40}#board .move{fill:#6fe6d4}
+#board .rest{fill:#2a3a40}#board .move{fill:#6fe6d4}#board .move.push{fill:#4c9be8}#board .move.pull{fill:#e5605a}#board .move.fade{opacity:.3}
+#board .moving .move{filter:brightness(1.5) drop-shadow(0 0 2px #fff)}
+#board .part{fill:none;stroke-width:3.2;stroke-linecap:butt}
+#board .part.glue{stroke:#7ed69a}#board .part.power{stroke:#f6d76e}#board .part.pistons{stroke:#b8c2c6}#board .part.other{stroke:#8a7fd6}
+#board .possible{font-size:10px;fill:#7f969b;text-anchor:start;paint-order:stroke;stroke:#0e161a;stroke-width:3px}
 #board .waiting .load,#board .waiting rect,#board .arrow.waiting{opacity:.45;transition:opacity .2s}
 #board.focused .arrow:not(.on),#board.focused .count:not(.on),#board.focused .below:not(.on),#board.focused .body:not(.on){opacity:.22}
 #board .box{fill:#6fe6d414;stroke:#6fe6d4;stroke-width:1}
 #board.aim{cursor:pointer}#board.panning{cursor:grabbing}#board.moving{cursor:move}
 @media(max-width:680px){.graph .hint{display:none}}
 
+/* The Graph tab of the side panel: compact. */
+.graph-menu .panel-section{padding:11px 14px}
+.graph-menu .section-head{margin-bottom:7px}
+.graph-menu .toggle{margin:4px 0;gap:8px}
+.layout-pick{display:flex;align-items:center;gap:8px;margin-top:7px;color:#b8c6c9;font-size:12px}
+.layout-pick select{flex:1;min-width:0;padding:4px 6px;background:#10191d;border:1px solid #41545a;border-radius:5px;color:#e5f0ee;font:12px Inter,system-ui,sans-serif}
+
 /* Suggestions, in the Graph tab of the side panel, and what they change on the graph. */
-.suggestions{display:flex;flex-direction:column;gap:7px}
-.suggestion{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;width:100%;padding:8px 10px;border:1px solid #36464d;border-radius:7px;background:#1c292e;color:#d8e3e5;text-align:left;font-size:12px}
+.suggestions{display:flex;flex-direction:column;gap:5px}
+.suggestion{display:grid;grid-template-columns:auto 1fr;gap:1px 8px;align-items:baseline;width:100%;padding:6px 8px;border:1px solid #36464d;border-radius:7px;background:#1c292e;color:#d8e3e5;text-align:left;font-size:12px}
 .suggestion:hover{background:#25383d;border-color:#6fe6d4}
 .suggestion strong{color:#8ff0e0;font-variant-numeric:tabular-nums;white-space:nowrap}
 .suggestion span{color:#b8c6c9;line-height:1.4}

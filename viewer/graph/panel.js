@@ -11,7 +11,8 @@ import {parseFlyer} from '../flyer-io.js?v=__IO_HASH__';
 
 const $=id=>document.getElementById(id);
 const SPACING=125,SETTINGS='fastflyer-graph',BUDGET=80,SHOWN=8; // BUDGET: estimates for suggestions, SHOWN: suggestions in the list
-const SHOWS=['moves','length','parts','possible','ticks','limit','live']; // the switches of the menu, #show-NAME
+const SHOWS=['moves','who','heat','parts','length','possible','limit','live']; // the switches of the menu, #show-NAME; 2: since the defaults changed
+const SHOWN_VERSION=2;
 const shown=name=>$(`show-${name}`).checked;
 const nameOf=({src,dst,kind})=>`${src} ${kind} ${dst}`;
 const sameArrow=a=>b=>a.src===b.src&&a.dst===b.dst&&a.kind===b.kind;
@@ -616,13 +617,37 @@ const hints={
   arrow:'Click: one more · Right-click: one less · F: push ↔ pull · Q: delete',
   selected:'Drag one: move all · Shift+click another: arrows from all · Ctrl+C, Ctrl+V · Q: delete',
 };
-/** The cycle from left to right, with the ticks `on` filled. */
-function bar(parent,x,y,on){
-  const wide=2*R/on.length;
-  on.forEach((go,t)=>el('rect',{x:x-R+t*wide,y,width:wide+.2,height:3,class:go?'move':'rest'},parent));
+/** The cycle from left to right: a move fills the tick it starts at and the next. With `by` (tick → arrows), a move is blue if pushed,
+ * red if pulled, both if both; with `mine`, the moves of that arrow stand out and the others fade. */
+function bar(parent,x,y,word,by,mine){
+  const wide=2*R/word.length,n=word.length;
+  for(let t=0;t<n;t++){
+    const start=word[t]?t:word[(t+n-1)%n]?(t+n-1)%n:-1;
+    if(start<0){el('rect',{x:x-R+t*wide,y,width:wide+.2,height:3,class:'rest'},parent);continue;}
+    const arrows=by?.get(start)??[],kinds=[...new Set(arrows.map(({kind})=>kind))].sort();
+    const own=mine&&arrows.some(sameArrow(mine)),fade=mine&&!own;
+    const tall=own?5:3,top=own?y-1:y;
+    if(!kinds.length)el('rect',{x:x-R+t*wide,y:top,width:wide+.2,height:tall,class:classes('move',fade&&'fade')},parent);
+    else kinds.forEach((kind,k)=>el('rect',{x:x-R+t*wide,y:top+k*tall/kinds.length,width:wide+.2,height:tall/kinds.length,class:classes('move',kind,fade&&'fade')},parent));
+  }
 }
-/** The ticks at which a segment is on its way: each move takes two. */
-const going=word=>Array.from(word,(go,t)=>go||word[(t+word.length-1)%word.length]);
+const classes=(...names)=>names.filter(Boolean).join(' ');
+/** Cool to hot, 0 to 1. */
+function heat(t){
+  const stops=[[91,124,133],[242,192,99],[255,107,91]],at=Math.max(0,Math.min(1,t))*2,i=Math.min(1,Math.floor(at)),f=at-i;
+  return `rgb(${stops[i].map((value,k)=>Math.round(value+(stops[i+1][k]-value)*f)).join(',')})`;
+}
+/** Around a segment, from the top clockwise: its glue, power, pistons and other blocks, as far round as `share` of a full turn. */
+function ring(parent,x,y,parts,share){
+  const total=parts.glue+parts.power+parts.pistons+(parts.other??0);if(!total||!share)return;
+  const r=R+4.5,gap=.05;let angle=-Math.PI/2;
+  for(const name of ['glue','power','pistons','other']){
+    const sweep=2*Math.PI*share*(parts[name]??0)/total;if(!sweep)continue;
+    const a=angle+gap/2,b=angle+Math.max(gap/2+.01,sweep-gap/2),large=b-a>Math.PI?1:0;
+    el('path',{d:`M${x+r*Math.cos(a)},${y+r*Math.sin(a)} A${r},${r} 0 ${large} 1 ${x+r*Math.cos(b)},${y+r*Math.sin(b)}`,class:`part ${name}`},parent);
+    angle+=sweep;
+  }
+}
 function paint(){
   board.replaceChildren();arrowHeads(board);
   const {x,y,scale}=view,editing=port.editing(),mark=hover??(editing?null:marked);
@@ -630,10 +655,15 @@ function paint(){
   const target=press?.mode==='arrow'?press.over:null;
   const purple=new Set(!mark?[]:mark.arrow?[mark.arrow.src,mark.arrow.dst]:[mark.node]);
   const lit=arrow=>!!mark&&(mark.arrow?sameArrow(mark.arrow)(arrow):arrow.src===mark.node||arrow.dst===mark.node);
-  const classes=(...names)=>names.filter(Boolean).join(' ');
   const facts=new Map(graph.nodes.map(({name})=>[name,factsOf(name)??{}])),heaviest=Math.max(...[...facts.values()].map(one=>Math.round(one.load??0)));
   const heavy=shown('limit')?graph.nodes.map(({name})=>name).filter(name=>facts.get(name).load!==undefined&&Math.round(facts.get(name).load)===heaviest):[];
   const long=new Set(heavy.filter(name=>facts.get(name).length>1)),stretched=stretching(long),live=played();
+  const loads=[...facts.values()].map(one=>one.load).filter(load=>load!==undefined),coolest=Math.min(...loads);
+  const who=new Map(); // segment → tick → the arrows that start a move of it then
+  if(shown('moves')&&shown('who'))for(const arrow of graph.arrows)for(const t of arrowFacts(arrow)?.ticks??[]){
+    if(!who.has(arrow.dst))who.set(arrow.dst,new Map());
+    const at=who.get(arrow.dst);if(!at.has(t))at.set(t,[]);at.get(t).push(arrow);
+  }
   // A suggestion that the mouse points at: what it adds glows, what it takes away fades.
   const after=preview&&afterAdvice(preview),nodes=after?after.nodes:graph.nodes;
   let drawn=lines().map(item=>({...item,status:''}));
@@ -645,12 +675,11 @@ function paint(){
     });
   }
   drawn.forEach(({arrow,line,status})=>{
-    const {flyer:one,at,waiting}=now.byArrow.get(nameOf(arrow))??{},[a,b]=line.at(.5),on=lit(arrow)&&'on',more=!after&&arrowFacts(arrow);
+    const {flyer:one,at,waiting}=now.byArrow.get(nameOf(arrow))??{},[a,b]=line.at(.5),on=lit(arrow)&&'on',more=!after&&live!==null&&arrowFacts(arrow);
     el('path',{d:line.d,class:classes('arrow',arrow.kind,on,!fresh()&&(one?.open?.has(at)&&'open'),!fresh()&&waiting&&'waiting',editing&&hover?.arrow===arrow&&'hover',
       !after&&stretched.has(arrow)&&'stretch',live!==null&&more?.ticks.includes(live)&&'firing',status),
       'stroke-width':strokeWidth(arrow.moves),'marker-end':`url(#arrow-${arrow.kind})`},layer);
     el('text',{x:a,y:b+4,class:classes('count',on,(status==='added'||status==='changed')&&'changed')},labels).textContent=rounded(arrow.moves);
-    if(more&&shown('ticks')&&more.ticks.length)el('text',{x:a,y:b+17,class:classes('count','small',on)},labels).textContent=`at ${more.ticks.join(' ')}${more.sure?'':'?'}`;
   });
   if(press?.mode==='arrow'){
     const from=nodeNamed(press.item.node),to=target&&nodeNamed(target),end=to?[to.x,to.y]:toGraph(mouse);
@@ -661,21 +690,26 @@ function paint(){
   }
   nodes.forEach(node=>{
     const {load,sure,parts,length,word,missing,waiting,possible}=facts.get(node.name)??{},here=hover?.node===node.name,on=purple.has(node.name)&&'on';
-    const limits=heavy.includes(node.name),moving=live!==null&&word?.[live];
+    const limits=heavy.includes(node.name),moving=live!==null&&word?.[live],known=load!==undefined;
     const group=el('g',{class:classes('body',on,editing&&selection.has(node.name)&&'selected',(on||target===node.name)&&'picked',limits&&'heaviest',waiting&&'waiting',moving&&'moving',
       after?.added.has(node.name)&&'added')},layer);
-    el('circle',{cx:node.x,cy:node.y,r:R},group);
-    el('text',{x:node.x,y:node.y+(load===undefined?5:-1),class:'name'},group).textContent=node.name;
-    if(load!==undefined)el('text',{x:node.x,y:node.y+12,class:'load'},group).textContent=`${Math.round(load)}${sure?'':'?'}`;
-    const bars=word&&shown('moves');
+    const circle=el('circle',{cx:node.x,cy:node.y,r:R},group);
+    if(known&&shown('heat'))circle.style.stroke=heat(heaviest>coolest?(Math.round(load)-coolest)/(heaviest-coolest):1);
+    if(known&&parts&&shown('parts'))ring(group,node.x,node.y,parts,Math.min(1,load/Math.max(1,heaviest)));
+    el('text',{x:node.x,y:node.y+(known?-1:5),class:'name'},group).textContent=node.name;
+    if(known)el('text',{x:node.x,y:node.y+12,class:'load'},group).textContent=`${Math.round(load)}${sure?'':'?'}`;
+    if(known&&possible!==undefined&&shown('possible')&&Math.round(possible)!==Math.round(load))
+      el('text',{x:node.x+R+3,y:node.y-R+6,class:'possible'},labels).textContent=`${Math.round(possible)}?`;
+    const bars=word&&shown('moves'),low=shown('parts')?4:0; // below the ring
     if(bars){
-      bar(group,node.x,node.y+R+5,going(word));
-      if(live!==null)el('rect',{x:node.x-R+live*2*R/word.length-.5,y:node.y+R+3,width:1.5,height:7,class:'now'},group);
+      const by=who.get(node.name),mine=mark?.arrow&&mark.arrow.dst===node.name?mark.arrow:null;
+      bar(group,node.x,node.y+R+5+low,word,by,mine);
+      if(live!==null)el('rect',{x:node.x-R+live*2*R/word.length-.5,y:node.y+R+3+low,width:1.5,height:7,class:'now'},group);
     }
-    const text=[missing,...(here||limits||shown('parts'))&&parts?[`${parts.glue} glue`,`${parts.power} power`,`${parts.pistons} pistons`,parts.other&&`${parts.other} other`]:[],
-      (here?length:(shown('length')||limits)&&length>1)&&`length ${length}`,
-      possible!==undefined&&(shown('possible')||here&&(sure||Math.round(possible)!==Math.round(load)))&&`possible ${Math.round(possible)}?`].filter(Boolean).join(' · ');
-    if(text)el('text',{x:node.x,y:node.y+R+(bars?21:15),class:classes('below',on,missing&&'warning',limits&&'limit')},labels).textContent=text;
+    const text=[missing,...here&&parts?[`${parts.glue} glue`,`${parts.power} power`,`${parts.pistons} pistons`,parts.other&&`${parts.other} other`]:[],
+      (here||shown('length'))&&length>1&&`length ${length}`,
+      here&&possible!==undefined&&(sure||Math.round(possible)!==Math.round(load))&&`graph alone ${Math.round(possible)}?`].filter(Boolean).join(' · ');
+    if(text)el('text',{x:node.x,y:node.y+R+low+(bars?21:15),class:classes('below',on,missing&&'warning')},labels).textContent=text;
   });
   layer.append(labels);
   if(press?.mode==='box'){
@@ -813,13 +847,13 @@ $('cycle').onkeydown=event=>{
   if(!$('cycle').value&&/^Arrow(Up|Down)$/.test(event.key))$('cycle').value=now.flyers[0]?.cycle??'';
 };
 function saveSettings(){
-  try{localStorage.setItem(SETTINGS,JSON.stringify({build:$('build').checked,layout:$('layout').value,show:Object.fromEntries(SHOWS.map(name=>[name,shown(name)]))}));}
+  try{localStorage.setItem(SETTINGS,JSON.stringify({build:$('build').checked,layout:$('layout').value,version:SHOWN_VERSION,show:Object.fromEntries(SHOWS.map(name=>[name,shown(name)]))}));}
   catch{/* Storage is optional. */}
 }
 try{
-  const {build,circle,layout:how,show={}}=JSON.parse(localStorage.getItem(SETTINGS));$('build').checked=build;
+  const {build,circle,layout:how,version,show={}}=JSON.parse(localStorage.getItem(SETTINGS));$('build').checked=build;
   $('layout').value=how??(circle===false?'front':'circle');if(!$('layout').value)$('layout').value='circle';
-  for(const name of SHOWS)if(typeof show[name]==='boolean')$(`show-${name}`).checked=show[name];
+  if(version===SHOWN_VERSION)for(const name of SHOWS)if(typeof show[name]==='boolean')$(`show-${name}`).checked=show[name];
 }catch{/* As in the page. */}
 for(const name of SHOWS)$(`show-${name}`).onchange=()=>{saveSettings();$(`show-${name}`).blur();draw();};
 now=base=measure(graph,null);showFacts();
