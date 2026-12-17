@@ -157,6 +157,12 @@ function measure(count,arrows,moves,cycle,steps){
   // In a short cycle a piston fires only once every few cycles, so it takes that many pistons.
   const rounds=cycle-2*moves>=1?Math.ceil(Math.max(1,4/(cycle-2*moves))):1;
   const blocks=brought.map((_,i)=>blocksOf(pushed[i]*rounds,pulled[i]*rounds));
+  // Pulls cost more glue than their own block where they meet other work: beside a row of pushers the row needs a side arm,
+  // each further segment that pulls does it from another place, and with more than two pulls the sticky pistons are in each other's way.
+  blocks.forEach((block,i)=>{
+    const from=arrows.filter(({dst,kind})=>dst===i&&kind==='pull').length;
+    if(from)block.glue+=(pushed[i]>1?1:0)+from-1+(pulled[i]>2?1:0);
+  });
   // The pistons that each need a power block somewhere else.
   const alone=i=>arrows[i].kind==='pull'||pushed[arrows[i].dst]*rounds===1;
   const result=timing=>{
