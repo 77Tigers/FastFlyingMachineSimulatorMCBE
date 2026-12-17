@@ -6,11 +6,12 @@ import {read,write} from './text.js?v=__GRAPH_HASH__';
 import {bodyName,identify} from './blocks.js?v=__GRAPH_HASH__';
 import {timingText} from './plan.js?v=__GRAPH_HASH__';
 import {maker} from './maker.js?v=__GRAPH_HASH__';
+import {describe} from './suggest.js?v=__GRAPH_HASH__';
 import {parseFlyer} from '../flyer-io.js?v=__IO_HASH__';
 
 const $=id=>document.getElementById(id);
-const SPACING=125,SETTINGS='fastflyer-graph';
-const SHOWS=['moves','length','parts','possible','count','pistons','ticks','limit','live']; // the switches of the menu, #show-NAME
+const SPACING=125,SETTINGS='fastflyer-graph',BUDGET=80,SHOWN=8; // BUDGET: estimates for suggestions, SHOWN: suggestions in the list
+const SHOWS=['moves','length','parts','possible','ticks','limit','live']; // the switches of the menu, #show-NAME
 const shown=name=>$(`show-${name}`).checked;
 const nameOf=({src,dst,kind})=>`${src} ${kind} ${dst}`;
 const sameArrow=a=>b=>a.src===b.src&&a.dst===b.dst&&a.kind===b.kind;
@@ -162,7 +163,7 @@ function changed(){
 }
 /** After anything that may change what is shown. */
 function refresh(){
-  aim();update();showFacts();draw();
+  aim();update();showFacts();draw();wantAdvice();
   port.stale(!!flyer?.graph&&!fresh());
 }
 function freeName(){
@@ -256,7 +257,7 @@ function startEstimator(){
     if(!result){working=key;return;}
     working=null;known.set(key,result);
     while(known.size>200)known.delete(known.keys().next().value);
-    update();showFacts();draw();
+    update();showFacts();draw();wantAdvice();
     if(wish)start();
   };
 }
@@ -328,13 +329,12 @@ function factsOf(name){
   return {...guess,possible,load:was?.load===undefined?guess.load:Math.max(1,Math.min(R(guess.load)+1,real.load+R(guess.load)-R(was.load)))};
 }
 
-/** What to show for an arrow: {pistons, ticks: when in the cycle it moves its segment, sure}, or null. */
+/** What to show for an arrow: {ticks: when in the cycle it moves its segment, sure}, or null. */
 function arrowFacts(arrow){
-  if(fresh()&&flyer.found){const edge=inFlyer({arrow})?.arrow;return edge?.ticks&&{pistons:edge.pistons.length,ticks:edge.ticks,sure:true};}
+  if(fresh()&&flyer.found){const edge=inFlyer({arrow})?.arrow;return edge?.ticks&&{ticks:edge.ticks,sure:true};}
   const {flyer:one,at}=now.byArrow.get(nameOf(arrow))??{};
   if(!one?.timing?.words)return null;
-  const picks=one.timing.picks.filter(pick=>pick.arrow===at);
-  return {pistons:picks.length*one.timing.rounds,ticks:[...new Set(picks.map(({way})=>way.t))].sort((a,b)=>a-b)};
+  return {ticks:[...new Set(one.timing.picks.filter(pick=>pick.arrow===at).map(({way})=>way.t))].sort((a,b)=>a-b)};
 }
 /** The arrows that make the heaviest segments long, by the estimate. */
 function stretching(heavy){
@@ -376,6 +376,7 @@ function showFacts(){
   $('cycle').disabled=!editing;$('undo').disabled=!editing||!port.canUndo();$('tidy').disabled=!editing||graph.nodes.length<2;
   if(graph.nodes.length||!flyer)say('');
   $('empty').hidden=!!graph.nodes.length||!editing||!!$('graph-note').textContent;
+  if(advice.list.length)showAdvice();
 }
 /** A message in place of the graph. */
 function say(text){$('graph-note').textContent=text;}
@@ -389,7 +390,9 @@ function note(message){
 let soon=0,wish=false; // wish: start when the timing is known
 let wanted=''; // the shape of the graph that a flyer was last made or asked for
 let making=null; // what the maker is at
-const tell=(text,bad=false)=>{$('build-state').textContent=text;$('build-state').classList.toggle('warning',bad);};
+const tell=(text,bad=false)=>{$('build-state').textContent=text;$('build-state').classList.toggle('warning',bad);showBuild();};
+/** What the build is at, in the bar above the graph, in Edit mode only: in View mode nothing is built. */
+const showBuild=()=>{$('build-box').hidden=!port.editing()||!$('build-state').textContent;};
 const make=maker({
   found({bytes,marks,weight}){
     making.pl=Math.floor(weight);
@@ -406,11 +409,11 @@ const make=maker({
     tell(`Cannot build this: ${failed.error}`,true);
   },
 });
-function settle(){make.stop();tell(`Built at PL ${making.pl}`);}
+function settle(){make.stop();tell(`Built at PL ${making.pl}`);check();}
 function stopBuilding(){clearTimeout(soon);wish=false;make.stop();tell('');}
 /** The graph was changed: make a flyer for it, if that is switched on. */
 function wantFlyer(){
-  stopBuilding();wanted=shapeOf(graph);
+  stopBuilding();stopChecking();wanted=shapeOf(graph);
   if($('build').checked&&!fresh()&&graph.arrows.length)soon=setTimeout(start,400);
 }
 function start(){
@@ -429,16 +432,129 @@ function start(){
   make.start(timingText(one.timing,one.arrows),flyer?.bytes);
 }
 
+// ---- Suggestions: small changes that lower the PL (suggest.js), searched in a worker while the Graph tab is open. Only the built PL counts,
+// so while nothing else is built, the best ones are built from the flyer in view, a short build each (`check` of a suggestion: 'busy', or
+// {pl, bytes, marks} of the lightest flyer, or {failed}). Those that build lighter come first; taking one puts its flyer in view at once.
+let advice={key:'',list:[],done:true},adviser=null,preview=null,checking=null;
+const checker=maker({seeds:4,rounds:[.25,1],
+  found(got){if(checking)checking.best=got;},
+  ended(){
+    const {one,best}=checking;checking=null;
+    one.check=best?{pl:Math.floor(best.weight),bytes:best.bytes,marks:best.marks}:{failed:true};
+    showAdvice();check();
+  },
+});
+/** Builds the next suggestion that is not built yet, if the flyer in view is that of the graph and nothing else is being built. */
+function check(){
+  if(checking||make.busy||!fresh()||!flyer?.found||$('panel-graph').offsetParent===null)return;
+  const one=ranked().find(one=>!one.check);if(!one)return;
+  checking={one,best:null};one.check='busy';showAdvice();
+  checker.start(one.text,flyer.bytes);
+}
+function stopChecking(){
+  if(!checking)return;
+  checker.stop();delete checking.one.check;checking=null;
+}
+/** The suggestions in the order to show them: built lighter first, then by what the numbers say; not those that built no lighter. */
+function ranked(){
+  const shown=plNow(),pl=one=>one.check?.pl??plAfter(one);
+  return advice.list.filter(one=>!one.check?.failed&&(shown===null||pl(one)<shown))
+    .sort((a,b)=>pl(a)-pl(b)||!!b.check?.pl-!!a.check?.pl||a.pl-b.pl||a.did.length-b.did.length).slice(0,SHOWN);
+}
+/** The PL shown for the graph on the board, if it is one flyer. */
+function plNow(){
+  const [one,...more]=now.flyers;if(!one||more.length)return null;
+  const loads=one.nodes.map(i=>factsOf(graph.nodes[i].name)?.load);
+  return loads.every(load=>load!==undefined)?Math.max(...loads.map(Math.round)):null;
+}
+/** What the PL should be after a suggestion: the most of the numbers that its segments will show (as in factsOf). */
+function plAfter(one){
+  return Math.max(...one.loads.map((load,i)=>{
+    const name=one.names[i],real=name&&realOf(name),was=real&&guessOf(base,name)?.load;
+    return was===undefined||!real?Math.round(load):Math.max(1,Math.min(Math.round(load)+1,real.load+Math.round(load)-Math.round(was)));
+  }));
+}
+function wantAdvice(){
+  const [one,...more]=now.flyers,open=$('panel-graph').offsetParent!==null;
+  const whole=open&&one&&!more.length&&one.nodes.length===graph.nodes.length&&one.got.every(value=>Math.abs(value-one.moves)<1e-6)
+    &&one.arrows.every(arrow=>arrow.moves%1===0)&&Number.isInteger(one.cycle)&&2*one.moves<one.cycle;
+  const ready=whole&&!one.pending&&one.timing?.words,key=ready?JSON.stringify([one.arrows,one.cycle,one.job.prefer.map(word=>word?.join('')??'')]):'';
+  if(key===advice.key)return check();
+  adviser?.terminate();adviser=null;stopChecking();
+  advice={key,list:[],done:!key,why:!open?'':!one?'Draw a graph first':more.length?'Only for one flyer':!whole?'Only when every segment has the same whole number of moves'
+    :one.pending?'waiting for the estimate':ready?'':'Only for a graph with a timing'};
+  if(preview){preview=null;draw();}
+  if(key){
+    const names=one.nodes.map(i=>graph.nodes[i].name);
+    adviser=new Worker(new URL('./suggester.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
+    adviser.onmessage=({data})=>{
+      if(data.key!==advice.key)return;
+      if(data.found)advice.list.push({...data.found,names});
+      if(data.done){advice.done=true;adviser.terminate();adviser=null;}
+      showAdvice();check();
+    };
+    adviser.onerror=()=>{advice.done=true;advice.why='Could not look for suggestions';adviser=null;showAdvice();};
+    adviser.postMessage({key,graph:{count:one.nodes.length,arrows:one.arrows,moves:one.moves,cycle:one.cycle},prefer:one.job.prefer,budget:BUDGET,pl:Math.round(one.pl)});
+  }
+  showAdvice();
+}
+/** The graph after a suggestion: arrows named, new segments named and placed. */
+function afterAdvice(one){
+  const names=[...one.names],nodes=graph.nodes.map(node=>({...node})),added=[];
+  while(names.length<one.count){
+    const used=new Set([...nodes.map(node=>node.name),...names]);let name='';
+    for(let i=0;!name;i++)if(!used.has(bodyName(i)))name=bodyName(i);
+    names.push(name);added.push({name,x:0,y:0});
+  }
+  const arrows=one.arrows.map(({src,dst,kind,moves})=>({src:names[src],dst:names[dst],kind,moves}));
+  for(const node of added)putBeside(node,nodes,arrows);
+  return {nodes,arrows,added:new Set(added.map(node=>node.name))};
+}
+function showAdvice(){
+  const box=$('suggestions'),editing=port.editing(),shown=plNow(),list=ranked();
+  box.replaceChildren(...list.map(one=>{
+    const button=document.createElement('button'),after=afterAdvice(one),grown=after.added.size,built=one.check?.pl;
+    button.type='button';button.className=`suggestion${editing?'':' off'}${built?' built':''}`;
+    const name=i=>i<one.names.length?one.names[i]:[...after.added][i-one.names.length];
+    button.append(Object.assign(document.createElement('strong'),{textContent:`${shown??'?'} → ${built??`${plAfter(one)}?`}${one.check==='busy'?' …':''}`}),
+      Object.assign(document.createElement('span'),{textContent:describe(one.did,name)}));
+    button.title=built?'Built: taking it puts that flyer in view':one.check==='busy'?'Being built…':'Estimated, not built yet';
+    if(grown)button.append(Object.assign(document.createElement('em'),{textContent:`+${grown} segment${grown>1?'s':''}`}));
+    if(!editing)button.title+=' · Switch to Edit mode to make this change';
+    button.onmouseenter=()=>{preview=one;draw();};
+    button.onmouseleave=()=>{if(preview===one){preview=null;draw();}};
+    button.onclick=()=>{button.blur();take(one);};
+    return button;
+  }));
+  $('suggest-state').textContent=advice.why||(!advice.done?'looking…':list.length?'':'none found');
+}
+/** Makes a suggestion: one undo step. Arrows keep their order, so that the drawing does not jump. A built one brings its flyer. */
+function take(one){
+  if(!port.editing())return note('Switch to Edit mode to make a suggestion');
+  port.remember();
+  const {nodes,arrows,added}=afterAdvice(one),key=arrow=>nameOf(arrow),next=new Map(arrows.map(arrow=>[key(arrow),arrow]));
+  graph.nodes.push(...nodes.filter(node=>added.has(node.name)));
+  graph.arrows=[...graph.arrows.filter(arrow=>next.has(key(arrow))).map(arrow=>({...arrow,moves:next.get(key(arrow)).moves})),
+    ...arrows.filter(arrow=>!graph.arrows.some(old=>key(old)===key(arrow)))];
+  preview=null;
+  const built=one.check?.bytes&&one.check;
+  if(built)port.install(built.bytes,{built:{marks:built.marks,names:[...one.names,...added],graph:copyOf(graph)}});
+  changed();
+  if(built)tell(`Built at PL ${built.pl}`);
+}
+for(const id of ['panel-graph','right-panel'])new MutationObserver(wantAdvice).observe($(id),{attributes:true,attributeFilter:['hidden']});
+
 // ---- Where things are
 const toGraph=([x,y])=>[(x-view.x)/view.scale,(y-view.y)/view.scale];
 const bounds=nodes=>[Math.min(...nodes.map(node=>node.x)),Math.min(...nodes.map(node=>node.y)),
   Math.max(...nodes.map(node=>node.x)),Math.max(...nodes.map(node=>node.y))];
 /** Each arrow with its line. */
-function lines(){
-  const at=new Map(graph.nodes.map(node=>[node.name,[node.x,node.y]])),used=new Map();
-  return graph.arrows.map(arrow=>{
+function lines(nodes=graph.nodes,arrows=graph.arrows){
+  const at=new Map(nodes.map(node=>[node.name,[node.x,node.y]])),used=new Map(),between=new Map(),both=({src,dst})=>[src,dst].sort().join('|');
+  for(const arrow of arrows)between.set(both(arrow),(between.get(both(arrow))||0)+1);
+  return arrows.map(arrow=>{
     const pair=`${arrow.src}>${arrow.dst}`,nth=used.get(pair)||0;used.set(pair,nth+1);
-    return {arrow,line:curve(at.get(arrow.src),at.get(arrow.dst),nth)};
+    return {arrow,line:curve(at.get(arrow.src),at.get(arrow.dst),nth,between.get(both(arrow))===1)};
   });
 }
 function under(point){
@@ -460,7 +576,7 @@ function aim(){
 function arrange(target,bodies){
   if(!target.nodes.length)return;
   const index=new Map(target.nodes.map((node,i)=>[node.name,i]));
-  const points=layout(bodies??target.nodes.map(({x,y})=>({z:x,y:-y})),target.arrows.map(arrow=>({...arrow,src:index.get(arrow.src),dst:index.get(arrow.dst)})),$('circle').checked);
+  const points=layout(bodies??target.nodes.map(({x,y})=>({z:x,y:-y})),target.arrows.map(arrow=>({...arrow,src:index.get(arrow.src),dst:index.get(arrow.dst)})),$('layout').value);
   target.nodes.forEach((node,i)=>{[node.x,node.y]=points[i].map(value=>value*SPACING);});
 }
 function arrangeAll(){arrange(graph,fresh()&&flyer.found?graph.nodes.map(({name})=>flyer.found.nodes[flyer.names.indexOf(name)]):null);}
@@ -518,14 +634,23 @@ function paint(){
   const facts=new Map(graph.nodes.map(({name})=>[name,factsOf(name)??{}])),heaviest=Math.max(...[...facts.values()].map(one=>Math.round(one.load??0)));
   const heavy=shown('limit')?graph.nodes.map(({name})=>name).filter(name=>facts.get(name).load!==undefined&&Math.round(facts.get(name).load)===heaviest):[];
   const long=new Set(heavy.filter(name=>facts.get(name).length>1)),stretched=stretching(long),live=played();
-  lines().forEach(({arrow,line})=>{
-    const {flyer:one,at,waiting}=now.byArrow.get(nameOf(arrow))??{},[a,b]=line.at(.5),on=lit(arrow)&&'on',more=arrowFacts(arrow);
+  // A suggestion that the mouse points at: what it adds glows, what it takes away fades.
+  const after=preview&&afterAdvice(preview),nodes=after?after.nodes:graph.nodes;
+  let drawn=lines().map(item=>({...item,status:''}));
+  if(after){
+    const next=new Map(after.arrows.map(arrow=>[nameOf(arrow),arrow])),old=new Map(graph.arrows.map(arrow=>[nameOf(arrow),arrow]));
+    drawn=lines(nodes,[...graph.arrows,...after.arrows.filter(arrow=>!old.has(nameOf(arrow)))]).map(({arrow,line})=>{
+      const was=old.get(nameOf(arrow)),is=next.get(nameOf(arrow));
+      return {arrow:is??arrow,line,status:!was?'added':!is?'gone':is.moves!==was.moves?'changed':''};
+    });
+  }
+  drawn.forEach(({arrow,line,status})=>{
+    const {flyer:one,at,waiting}=now.byArrow.get(nameOf(arrow))??{},[a,b]=line.at(.5),on=lit(arrow)&&'on',more=!after&&arrowFacts(arrow);
     el('path',{d:line.d,class:classes('arrow',arrow.kind,on,!fresh()&&(one?.open?.has(at)&&'open'),!fresh()&&waiting&&'waiting',editing&&hover?.arrow===arrow&&'hover',
-      stretched.has(arrow)&&'stretch',live!==null&&more?.ticks.includes(live)&&'firing'),
+      !after&&stretched.has(arrow)&&'stretch',live!==null&&more?.ticks.includes(live)&&'firing',status),
       'stroke-width':strokeWidth(arrow.moves),'marker-end':`url(#arrow-${arrow.kind})`},layer);
-    if(shown('count'))el('text',{x:a,y:b+4,class:classes('count',on)},labels).textContent=rounded(arrow.moves);
-    const text=more&&[shown('pistons')&&`${more.pistons} piston${more.pistons===1?'':'s'}`,shown('ticks')&&more.ticks.length&&`at ${more.ticks.join(' ')}`].filter(Boolean).join(' · ');
-    if(text)el('text',{x:a,y:b+(shown('count')?17:4),class:classes('count','small',on)},labels).textContent=text+(more.sure?'':'?');
+    el('text',{x:a,y:b+4,class:classes('count',on,(status==='added'||status==='changed')&&'changed')},labels).textContent=rounded(arrow.moves);
+    if(more&&shown('ticks')&&more.ticks.length)el('text',{x:a,y:b+17,class:classes('count','small',on)},labels).textContent=`at ${more.ticks.join(' ')}${more.sure?'':'?'}`;
   });
   if(press?.mode==='arrow'){
     const from=nodeNamed(press.item.node),to=target&&nodeNamed(target),end=to?[to.x,to.y]:toGraph(mouse);
@@ -534,10 +659,11 @@ function paint(){
       el('path',{d,class:`arrow draft ${press.kind}`,'marker-end':`url(#arrow-${press.kind})`},layer);
     }
   }
-  graph.nodes.forEach(node=>{
-    const {load,sure,parts,length,word,missing,waiting,possible}=facts.get(node.name),here=hover?.node===node.name,on=purple.has(node.name)&&'on';
+  nodes.forEach(node=>{
+    const {load,sure,parts,length,word,missing,waiting,possible}=facts.get(node.name)??{},here=hover?.node===node.name,on=purple.has(node.name)&&'on';
     const limits=heavy.includes(node.name),moving=live!==null&&word?.[live];
-    const group=el('g',{class:classes('body',on,editing&&selection.has(node.name)&&'selected',(on||target===node.name)&&'picked',limits&&'heaviest',waiting&&'waiting',moving&&'moving')},layer);
+    const group=el('g',{class:classes('body',on,editing&&selection.has(node.name)&&'selected',(on||target===node.name)&&'picked',limits&&'heaviest',waiting&&'waiting',moving&&'moving',
+      after?.added.has(node.name)&&'added')},layer);
     el('circle',{cx:node.x,cy:node.y,r:R},group);
     el('text',{x:node.x,y:node.y+(load===undefined?5:-1),class:'name'},group).textContent=node.name;
     if(load!==undefined)el('text',{x:node.x,y:node.y+12,class:'load'},group).textContent=`${Math.round(load)}${sure?'':'?'}`;
@@ -672,7 +798,7 @@ function key(event){
 $('undo').onclick=()=>{port.undo();$('undo').blur();};
 $('tidy').onclick=()=>{tidy();$('tidy').blur();};
 $('build').onchange=()=>{saveSettings();$('build').blur();wantFlyer();};
-$('circle').onchange=()=>{saveSettings();$('circle').blur();arrangeAll();fit();};
+$('layout').onchange=()=>{saveSettings();$('layout').blur();arrangeAll();fit();};
 let cycleChanged=false; // one undo step per visit to the field
 $('cycle').onfocus=()=>{cycleChanged=false;};
 $('cycle').oninput=()=>{
@@ -687,16 +813,22 @@ $('cycle').onkeydown=event=>{
   if(!$('cycle').value&&/^Arrow(Up|Down)$/.test(event.key))$('cycle').value=now.flyers[0]?.cycle??'';
 };
 function saveSettings(){
-  try{localStorage.setItem(SETTINGS,JSON.stringify({build:$('build').checked,circle:$('circle').checked,show:Object.fromEntries(SHOWS.map(name=>[name,shown(name)]))}));}
+  try{localStorage.setItem(SETTINGS,JSON.stringify({build:$('build').checked,layout:$('layout').value,show:Object.fromEntries(SHOWS.map(name=>[name,shown(name)]))}));}
   catch{/* Storage is optional. */}
 }
 try{
-  const {build,circle,show={}}=JSON.parse(localStorage.getItem(SETTINGS));$('build').checked=build;$('circle').checked=circle;
+  const {build,circle,layout:how,show={}}=JSON.parse(localStorage.getItem(SETTINGS));$('build').checked=build;
+  $('layout').value=how??(circle===false?'front':'circle');if(!$('layout').value)$('layout').value='circle';
   for(const name of SHOWS)if(typeof show[name]==='boolean')$(`show-${name}`).checked=show[name];
 }catch{/* As in the page. */}
 for(const name of SHOWS)$(`show-${name}`).onchange=()=>{saveSettings();$(`show-${name}`).blur();draw();};
 now=base=measure(graph,null);showFacts();
-new ResizeObserver(()=>{examine();if(view.moved)draw();else fit();}).observe(board);
+let size=[board.clientWidth,board.clientHeight]; // the point in the middle stays there when the board changes size
+new ResizeObserver(()=>{
+  const now=[board.clientWidth,board.clientHeight];
+  if(view.moved&&size[0]&&now[0]){view.x+=(now[0]-size[0])/2;view.y+=(now[1]-size[1])/2;}
+  size=now;examine();if(view.moved)draw();else fit();
+}).observe(board);
 
 return {
   show,key,examine,
@@ -716,6 +848,6 @@ return {
     return {graph:read(graph),flyer};
   },
   /** Edit mode began or ended. */
-  mode(){selection=new Set();if(!port.editing()&&make.busy&&make.hasFlyer)settle();aim();showFacts();draw();},
+  mode(){selection=new Set();if(!port.editing()&&make.busy&&make.hasFlyer)settle();aim();showFacts();draw();showAdvice();showBuild();},
 };
 }

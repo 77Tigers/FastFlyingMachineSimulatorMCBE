@@ -132,11 +132,20 @@ right-click for one less; right-click deletes a segment. Drag pans, Shift+drag s
 (`text.js` has the format). Keys go to the side the mouse is on; one undo (Z, redo Y) covers blocks and graph. After a change the flyer is
 not up to date, and the numbers end in `?`: what was measured plus how much the estimate of the graph changed, but at most one more than the
 estimate (`estimate.js`, its timing from `timing.js`, which keeps the words of the flyer in view where it can). The Graph tab of the side panel
-switches what the graph shows: when segments move, length, glue, power and pistons, the estimate from the graph alone, moves, pistons and
-ticks of arrows, the heaviest segments with the arrows that make them long by the estimate, and what moves while the flyer plays. With **Build** ticked, every change of the graph makes a flyer for it (`panel.js`, `maker.js`): the constructor below as
+switches what the graph shows: when segments move, length, glue, power and pistons, the estimate from the graph alone, the
+ticks at which arrows move their segment, the heaviest segments with the arrows that make them long by the estimate, and what moves while the flyer plays; and the
+layout that Tidy uses: the main ring on a circle, or the bodies as in the flyer, seen from the front or isometric (along (1,1,1) onto the
+plane x+y+z=0), then moved apart where they would overlap (`view.js`). An arrow that is the only one between two segments is straight.
+With **Build** ticked (Graph tab), every change of the graph makes a flyer for it (`panel.js`, `maker.js`): the constructor below as
 WebAssembly in eight workers, first a quick one, then rounds that go on from the lightest until a long round finds nothing lighter.
 Half the first round starts from the flyer in view, so segments that still move the same keep their blocks. Opening a flyer never builds.
 The flyer and its graph are saved in the browser together.
+**Suggestions** (Graph tab) are small changes of the graph that should lower the PL and keep the speed: `suggest.js` searches up to three
+changes together by the estimate, in a worker (`suggester.js`), and while nothing else is built the best are built from the flyer in view
+with four workers, a short build each. Built ones show their real PL (no `?`) and come first; those that build no lighter go away.
+Pointing at one shows it on the graph (white: added, faded: taken away), clicking makes it, and a built one brings its flyer.
+`node tools/graph_suggest.mjs "A>B 3" ..` lists the suggestions for a graph; `--test FILE.. [--verify K]` compares the suggesters with
+random changes, by the estimate and by building the K best from the flyer.
 
 **Graph constructor.** `node tools/graph_build.mjs [--cycle RT] [-o OUT.flyer] "A>B 3" "B<A 1" ..` builds a flyer from a carry graph,
 in about a second for small graphs. It needs `target/release/graph-construct` (build command under "Research tools"), which can also

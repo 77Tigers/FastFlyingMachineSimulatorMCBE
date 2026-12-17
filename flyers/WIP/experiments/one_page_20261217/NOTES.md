@@ -54,3 +54,28 @@ The timing search can prefer given words (`prefer` in `schedule`/`estimate`): th
 untouched segments keep their word in 79 of 191 cases instead of 13, at the same PL (55 flips), so a build from the flyer can keep their blocks.
 `prefer_test.mjs` builds each flip from the flyer twice, with the timing of the free search and with the preferring one: 153 pairs that fly,
 62 with other words. Preferring is lighter in 36, heavier in 5, -1.87 PL on average (lighter in all loads in 45). It stays.
+
+## Step 3: the menu (commit 16eb834) and the user's points (2026-12-17 night)
+
+The user: the pistons of an arrow are almost always its number of moves (dropped); moves per cycle are always shown (no switch);
+"Live while it plays" is very good; diagnostics should say more with less and look better (ideas to discuss). Also: the middle of the
+graph stays in the middle when the divider moves; an arrow alone between two segments is straight; layout is a list with a third,
+isometric choice; Build is a setting in the Graph tab and its state is in the bar above the graph, in Edit mode only.
+
+## Step 4: suggestions
+
+`viewer/graph/suggest.js`: six suggesters, each from what makes the heaviest segments heavy (carry: a light segment brings one of their
+pistons; pull: a push into a segment that is pushed often becomes a pull; shorten: an arrow that makes it long changes; partners: fewer
+partners, no tentacles; power: a second pusher shares redstone; helper: a new segment takes over half of what it brings). A beam search
+(3 graphs kept, 3 rounds, 80 estimates at 20000 steps) puts changes together and yields every graph with a lower estimated PL.
+
+`tools/graph_suggest.mjs --test` (same search, same number of estimates; random = all changes of one move in random order):
+
+- 68 bank flyers up to PL20, the best suggestion built from the flyer: estimate lower for 38 (suggesters) and 39 (random); built lighter
+  than both the flyer and the unchanged graph built again for only 3 each. Bank flyers are records: hard to beat by one change.
+- 40 logged graphs (search results), the 4 best suggestions built: built lighter for 26 of 40 with both, by 46 and 47 PL in all.
+- So far the suggesters are no better than random changes ranked by the estimate: what helps is the estimate's ranking and building
+  the best. `change_study.mjs` builds every change that a suggester proposes and a random sample of others, to find out which changes
+  really build lighter.
+- On the page: after flipping one arrow of the PL16 five-segment flyer (built at PL23), three suggestions built at PL20 within a minute,
+  and taking one put that flyer in view.

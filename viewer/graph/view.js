@@ -63,18 +63,23 @@ function onCircle(home,edges){
   return {points,fixed:new Set(ring)};
 }
 
-/** Even out arrow lengths and keep nodes off each other and off other arrows, while
- * staying close to the true positions, or to the circle. Returns points with arrow length ~1. */
-export function layout(nodes,edges,circle){
-  const count=nodes.length,mean=axis=>nodes.reduce((sum,node)=>sum+node[axis],0)/count;
-  const cz=mean('z'),cy=mean('y');
-  const extent=Math.max(1e-6,...nodes.map(node=>Math.max(Math.abs(node.z-cz),Math.abs(node.y-cy))));
-  // Bodies stacked along x start a hair apart, in x order, so they can separate.
-  let home=nodes.map((node,i)=>[(node.z-cz)/extent+i*1e-3,(cy-node.y)/extent]);
+/** Where a body at x, y, z is seen: from the front (along x, the way flyers go), or isometric: along (1,1,1) onto the plane x+y+z=0, with
+ * y up. Points without x are seen from the front. Screen y goes down. */
+const views={
+  front:({y,z})=>[z,-y],
+  isometric:({x,y,z})=>x===undefined?[z,-y]:[(z-x)/Math.SQRT2,(x+z-2*y)/Math.sqrt(6)],
+};
+/** Even out arrow lengths and keep nodes off each other and off other arrows, while staying close to the true positions or to the circle.
+ * `how`: 'circle' (the main ring on a circle), 'front' or 'isometric' (see views). Returns points with arrow length ~1. */
+export function layout(nodes,edges,how='circle'){
+  const count=nodes.length,seen=nodes.map(views[how]??views.front),mean=k=>seen.reduce((sum,point)=>sum+point[k],0)/count;
+  const middle=[mean(0),mean(1)],extent=Math.max(1e-6,...seen.map(point=>Math.max(...[0,1].map(k=>Math.abs(point[k]-middle[k])))));
+  // Bodies behind each other start a hair apart, in order, so they can separate.
+  let home=seen.map((point,i)=>[(point[0]-middle[0])/extent+i*1e-3,(point[1]-middle[1])/extent]);
   const pairs=[...new Set(edges.map(({src,dst})=>src<dst?`${src},${dst}`:`${dst},${src}`))].map(pair=>pair.split(',').map(Number));
   const lengths=pairs.map(([a,b])=>distance(home[a],home[b])).sort((a,b)=>a-b);
   let unit=Math.max(Math.min(.75,2.4/Math.sqrt(count)),lengths[lengths.length>>1]||0),fixed=new Set();
-  const ring=circle&&onCircle(home,edges);
+  const ring=how==='circle'&&onCircle(home,edges);
   if(ring){home=ring.points;fixed=ring.fixed;unit=1;}
   const points=home.map(point=>[...point]),steps=600;
   for(let step=0;step<steps;step++){
@@ -106,11 +111,10 @@ export function layout(nodes,edges,circle){
 }
 
 export const R=19; // of a node
-/** The curved line of an arrow between nodes at a and b. Opposite arrows bend away from
- * each other; `nth` arrows before it already run the same way. Returns the path and
- * its point at 0..1. */
-export function curve(a,b,nth=0){
-  const length=distance(a,b),bend=Math.min(.17*length,40)*(nth?2.3:1);
+/** The line of an arrow between nodes at a and b: straight if it is the only one between them (`alone`), else curved. Opposite arrows bend
+ * away from each other; `nth` arrows before it already run the same way. Returns the path and its point at 0..1. */
+export function curve(a,b,nth=0,alone=false){
+  const length=distance(a,b),bend=alone?0:Math.min(.17*length,40)*(nth?2.3:1);
   const c=[(a[0]+b[0])/2-(b[1]-a[1])/length*bend,(a[1]+b[1])/2+(b[0]-a[0])/length*bend];
   const toward=(p,gap)=>{const d=distance(p,c);return [p[0]+(c[0]-p[0])/d*gap,p[1]+(c[1]-p[1])/d*gap];};
   const start=toward(a,R+1),end=toward(b,R+3);

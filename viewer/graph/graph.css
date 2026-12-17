@@ -18,10 +18,8 @@
 .graph-note{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:24px;text-align:center;color:#9bb3b7;pointer-events:none}
 .graph .hint,.graph .note{position:absolute;left:0;right:0;margin:0;padding:0 12px;text-align:center;pointer-events:none}
 .graph .hint{bottom:12px;color:#7f969b;font-size:12px}
-.graph .note{top:52px;color:#ffb3a8}
-.graph .build{position:absolute;left:12px;top:10px;display:flex;align-items:center;gap:7px;max-width:calc(100% - 24px);padding:6px 11px;border:1px solid #36464d;border-radius:7px;background:#141c20e6;color:#eaf2f3;font-size:12px;font-weight:600;cursor:pointer}
-.graph .build input{margin:0;accent-color:#4acdbc}
-#build-state{color:#8ff0e0;font-weight:500}#build-state.warning{color:#f2c063}#build-state:empty{display:none}
+.graph .note{top:12px;color:#ffb3a8}
+#build-state{color:#8ff0e0}#build-state.warning{color:#f2c063}
 
 #board text{fill:#eaf2f3;text-anchor:middle;font-size:12px;pointer-events:none}
 #board .arrow{fill:none;stroke-linecap:round}
@@ -51,3 +49,17 @@
 #board .box{fill:#6fe6d414;stroke:#6fe6d4;stroke-width:1}
 #board.aim{cursor:pointer}#board.panning{cursor:grabbing}#board.moving{cursor:move}
 @media(max-width:680px){.graph .hint{display:none}}
+
+/* Suggestions, in the Graph tab of the side panel, and what they change on the graph. */
+.suggestions{display:flex;flex-direction:column;gap:7px}
+.suggestion{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;width:100%;padding:8px 10px;border:1px solid #36464d;border-radius:7px;background:#1c292e;color:#d8e3e5;text-align:left;font-size:12px}
+.suggestion:hover{background:#25383d;border-color:#6fe6d4}
+.suggestion strong{color:#8ff0e0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.suggestion span{color:#b8c6c9;line-height:1.4}
+.suggestion em{grid-column:2;color:#f2c063;font-style:normal;font-size:11px}
+.suggestion.off{cursor:default}.suggestion.off:hover{border-color:#36464d}
+#board .arrow.added{filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 2px #fff)}
+#board .arrow.gone{opacity:.25;stroke-dasharray:5 5}
+#board .count.changed{fill:#fff;font-weight:700}
+#board .body.added circle{stroke:#fff;stroke-width:2.4;filter:drop-shadow(0 0 4px #fff)}
+.suggestion.built{border-color:#4acdbc}.suggestion.built strong{color:#b8fff4}
