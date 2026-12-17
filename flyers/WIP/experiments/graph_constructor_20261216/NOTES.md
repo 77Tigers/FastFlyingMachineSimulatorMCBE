@@ -131,6 +131,19 @@ If only the back counts and the others may be up to 6 heavier, the tail of the 3
 the floor of the PL: more segments in front can take over its work, and those in turn need others in front of them. Balanced sets (every start tick the same number of times) at 3 bps give PL13 with 5 segments, 12 with 10, 11 with 15, and with 20 segments all but one segment at 10 or less
 (19 segments, 11 for the tail, 9.3 on average). They need longer builds: 1,000,000 steps instead of 30,000.
 
+## Fewest segments at 3 bps (2026-12-17)
+Every set of 2 to 5 words was built once (`word_evolve.mjs --every`), the best ones more often. All 80/80, in [small_3bps](small_3bps/):
+
+| segments | PL | loads | blocks | words |
+|---|---|---|---|---|
+| 2 | 15 | 15, 14 | 28 | moves at 0, 2, 6 / 4, 6, 8 |
+| 3 | 13 | 13, 13, 13 | 40 | all three move twice in a row, rest, then once |
+| 4 | 13 | 13, 12, 12, 12 (69 builds of this set, none lighter) | 49 | two in a row, two uneven |
+| 5 | 12 | 12, 12, 11, 11, 10 | 54 | three in a row, two uneven |
+
+With so few segments uneven words (move, move, wait, move, wait) are lighter than three moves in a row: for 5 segments in a row there is one set only, and it ends at 12 everywhere.
+Moves at odd ticks add nothing with 2 or 3 segments; with 4 that was not tried. A human flyer with 7 segments was at PL12 before.
+
 ## What does not help (2026-12-16)
 - Sliding a whole part of a flyer by one block: of 6700 tries 3 made it lighter. The flyers are packed tightly.
 - More than two materials: pretending that different segments never stick gives 361.5 instead of 363.5 over the 25 test graphs.

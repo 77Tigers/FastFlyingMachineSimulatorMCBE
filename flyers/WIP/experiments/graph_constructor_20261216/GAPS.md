@@ -40,6 +40,7 @@ records_helpers comes from the number of moves per arrow, which the graph fixes:
 | 2 | pull_triangle_333: 19, built 24 | the estimate: where two segments move at the same tick and a piston touches both, only one of them carries it (4 pistons per segment, built 6) | estimate: it rides with both, since either may go first | 116, 91, 2451, 118 | 96, 75, 2037, 102 | kept |
 | 3 | larger graphs (6-20 segments): 8 times longer builds are still 0.4-0.8 PL lighter | perhaps the search lacks variety | 279 simple squeezers: 20 ways to take pistons out x 14 ways to put them back | - | full builds +0.14 +- 0.11 (10 graphs), -0.15 +- 0.13 (5 graphs kept aside) | dropped, code on branch `dumb-squeezers` |
 | 4 | hexagon_skip_333: 24, but a longer build gives 21 | the estimate takes the first way to share out the moves of a segment over its arrows | estimate: the lightest way, segment by segment | gaps 75, 2037; too high 21, 163 (test graphs, random graphs) | gaps 80, 2211; too high 13, 142 | kept: it was not the lightest |
+| 5 | larger graphs, as in row 3 | after every round the worse half is dropped by the weight at that moment; perhaps other signs tell better which flyer ends light | 58 stats of half-finished flyers; end rounds cold; start with more flyers | - | cold -0.06 +- 0.06; more flyers -0.09 +- 0.03 (10 graphs), but +0.16 +- 0.10 (11 graphs kept aside) | dropped, code on branch `early-stats` |
 
 ### What round 1 showed
 
@@ -83,6 +84,20 @@ The bricks were proposed by a Sonnet subagent that only got a one-page descripti
 - **Faster steps:** a step of 0.1 to 0.5 ms has no slow part that stands out: finding the free places 15-43%, costs 15-32%, placing 23-46% (of which joining and pruning the glue half).
   `lto=fat` with `codegen-units=1` makes large graphs 15-20% faster on the command line, the same flyers, and nothing in the browser; it takes 40 s to compile instead of 10. Not in.
   For long runs: `CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`.
+
+### What round 5 showed (stats of half-finished flyers, 2026-12-17, 00:40-01:20)
+
+336 flyers of 21 graphs (builds of 1/16 of the usual steps), written down after rounds 1, 2 and 4 of 8, each continued 4 times with other random numbers. 58 stats: weight now and
+lately, what the loads consist of, double use, crowding, free room, distances, shape.
+
+- **How much is decided early:** after round 1 a bit less than half of the differences in the final weight, after round 4 about 70%. Flyers of one graph differ by 0.2 to 1.5 PL (standard deviation), but for a few that get stuck.
+- **The weight now says most of it** (rank correlation 0.5 after round 1, 0.6 and 0.7 later). One stat adds to it beyond luck, in both sets: the weight after a short search that only
+  goes down (+0.3). Distance between the blocks with a job and total glue add a little. Crowding, free room, shared power, slime and honey, shape: nothing that holds.
+- **But choosing better hardly pays:** even a perfect choice of the better half after a round makes the result only 0.05 to 0.1 lighter (0.3 at most). So dropping by weight is good enough.
+- Slime or honey, fixed for a whole run, does not decide the end: flyers with the same pattern differ as much (0.94 times) as any two.
+- Symmetric starts sometimes get stuck at twice the weight; they are dropped after the first round.
+- One of the 5 graphs kept aside (`human12`) was the same as one of the 10 (`b_human_tm_smol_3bps`), also in round 3. Taken out; the 7 graphs that could not be read before are in. The
+  conclusion of round 3 does not change: the other four said nothing better.
 
 ## Later
 

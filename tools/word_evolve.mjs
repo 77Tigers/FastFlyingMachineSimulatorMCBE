@@ -3,6 +3,7 @@
 //   node tools/word_evolve.mjs MOVES CYCLE LOG [--segments 6-14] [--minutes 5] [--steps 60000] [--any] [--save DIR] [--start FLYER] [--turn T]
 // Only words that start all moves at even ticks, unless --any. --rows: only words that make all their moves right after each other, then rest: those
 // give the lightest flyers from 3 bps on. LOG: lines of JSON {words, cycle, loads, steps, flyer}.
+// --every: first builds every set of words once (up to a turn of the clock), the smallest sets first; for a few segments that is quick, as most sets cannot fly.
 // --turn T: every word comes with itself T ticks later, 2T ticks later and so on, for flyers that turn or mirror into themselves.
 // Most builds go on from the flyer of one of the best sets, with one to three of its words changed. --start: a flyer to begin with. --steps: the longest build.
 import {spawn,execFileSync} from 'node:child_process';
@@ -13,7 +14,7 @@ import {freeText} from '../viewer/graph/plan.js';
 
 const tool=process.env.GC??fileURLToPath(new URL('../target/release/graph-construct'+(process.platform==='win32'?'.exe':''),import.meta.url));
 const args=process.argv.slice(2),option=(name,other)=>{const at=args.indexOf(name);return at<0?other:args.splice(at,2)[1];},flag=name=>{const at=args.indexOf(name);if(at>=0)args.splice(at,1);return at>=0;};
-const [least,most]=option('--segments','6-14').split('-').map(Number),end=Date.now()+60000*Number(option('--minutes',5)),full=Number(option('--steps',60000)),any=flag('--any'),rows=flag('--rows'),save=option('--save','target/words'),start=option('--start'),by=Number(option('--turn',0));
+const [least,most]=option('--segments','6-14').split('-').map(Number),end=Date.now()+60000*Number(option('--minutes',5)),full=Number(option('--steps',60000)),any=flag('--any'),rows=flag('--rows'),every=flag('--every'),save=option('--save','target/words'),start=option('--start'),by=Number(option('--turn',0));
 const KEEP=150,[m,c,log]=args,moves=Number(m),cycle=Number(c);mkdirSync(save,{recursive:true});
 const all=wordsOf(cycle,moves).map(word=>word.join('')).filter(word=>any||[...word].every((on,t)=>on==='0'||t%2===0)).filter(word=>!rows||[...word].filter((on,t)=>on==='1'&&word[(t+2)%cycle]==='0').length===1);
 const turn=(word,r)=>word.slice(r)+word.slice(0,r);
@@ -41,6 +42,9 @@ if(start){
   const loads=JSON.parse(execFileSync(tool,['timing',start],{encoding:'utf8',maxBuffer:1e8}).split('\n')[0].slice(6));
   add({words:wordsIn(start),cycle,loads:loads.sort((a,b)=>b-a),steps:full/4,flyer:start});
 }
+/** Every set of words of the allowed sizes, once. */
+const queue=[];
+if(every){const seen=new Set(),more=(from,words,size)=>{if(words.length===size){const id=key(words);if(!seen.has(id)&&!pool.has(id)){seen.add(id);queue.push(words);}}else for(let i=from;i<all.length;i++)more(i,[...words,all[i]],size);};for(let size=least;size<=most;size++)more(0,[],size);console.log(`${queue.length} sets of words`);}
 let number=0,built=0;
 const build=(words,steps,from)=>new Promise(done=>{
   const id=`${process.pid}_${number++}`,timing=`${save}/${id}.txt`,flyer=`${save}/${id}.flyer`;writeFileSync(timing,freeText(words.map(word=>Uint8Array.from(word,Number))));
@@ -56,6 +60,7 @@ const build=(words,steps,from)=>new Promise(done=>{
 });
 await Promise.all([0,1].map(async()=>{
   while(Date.now()<end){
+    if(queue.length){await build(queue.shift(),full/4);continue;}
     const list=best(),one=list[Math.min(list.length-1,Math.floor(-Math.log(1-Math.random())*4))],size=()=>words.reduce((sum,word)=>sum+orbit(word).length,0);
     const from=one&&random(8)&&existsSync(one.flyer)?one.flyer:null,theirs=from&&wordsIn(from);let words;
     if(theirs&&random(4)===0){one.tried++;await build(theirs,Math.min(full,one.steps*2),from);continue;} // the same, longer
