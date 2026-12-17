@@ -76,3 +76,5 @@ Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Starte
 - 23:30 Closing the gaps ([GAPS.md](GAPS.md)): a quick test for squeezers (5 s instead of 95 s) and two rounds. Both causes were in the estimate, not in the builder: glue for a pull
   that is behind every push, and pistons that ride with two segments at once. Squared gaps of the 22 test graphs 168 to 75, of 713 random graphs 4186 to 2037.
 - 00:05 (2026-12-17) 279 dumb squeezers at once, proposed by a Sonnet subagent: no gain (GAPS.md, round 3).
+- 00:32 Website work merged into master and live (3f915c2). Improve keeps all pistons now; the estimate shares out the moves better; redstone in front of a pulling piston cannot
+  work; no quick way to faster steps (GAPS.md, after round 3).

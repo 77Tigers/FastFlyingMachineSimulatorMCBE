@@ -39,6 +39,7 @@ records_helpers comes from the number of moves per arrow, which the graph fixes:
 | 1 | hexagon_25: 7, built 10 | the estimate: it pushes and pulls a segment at the same block of glue, also where the push is ahead of the pull | estimate: a pull that cannot line up with any push needs a block of its own | squared gaps 194 (9 proposals), 168 (with the best known), 4186 (750 random graphs), 167 (19 bank graphs) | 116, 91, 2451, 118 | kept |
 | 2 | pull_triangle_333: 19, built 24 | the estimate: where two segments move at the same tick and a piston touches both, only one of them carries it (4 pistons per segment, built 6) | estimate: it rides with both, since either may go first | 116, 91, 2451, 118 | 96, 75, 2037, 102 | kept |
 | 3 | larger graphs (6-20 segments): 8 times longer builds are still 0.4-0.8 PL lighter | perhaps the search lacks variety | 279 simple squeezers: 20 ways to take pistons out x 14 ways to put them back | - | full builds +0.14 +- 0.11 (10 graphs), -0.15 +- 0.13 (5 graphs kept aside) | dropped, code on branch `dumb-squeezers` |
+| 4 | hexagon_skip_333: 24, but a longer build gives 21 | the estimate takes the first way to share out the moves of a segment over its arrows | estimate: the lightest way, segment by segment | gaps 75, 2037; too high 21, 163 (test graphs, random graphs) | gaps 80, 2211; too high 13, 142 | kept: it was not the lightest |
 
 ### What round 1 showed
 
@@ -71,10 +72,19 @@ The bricks were proposed by a Sonnet subagent that only got a one-page descripti
 - So at the larger graphs the kind of step is not what is missing either. More steps do help: a faster step is worth more than another squeezer.
 - `squeeze` counts steps and not time for its small builds. For squeezers that are much slower that is not fair.
 
-## Later
+### After round 3 (2026-12-17, 00:10-00:32)
 
-- Reading a saved flyer back loses pistons for some graphs (`wave7_3p57`: 30 of 35, `wave11_3p57`, `mixed_screw_pl15`, `mixed_screw_pl16`). Probably also for the Improve button.
-- The estimate of hexagon_skip_333 is 24, but a build of 13 s gives PL21 (seed 2, 8 times the usual steps). Perhaps it takes the first way to share out the moves and not the lightest.
+- **Reading a flyer back** lost pistons, so Improve partly started again and could make a flyer heavier (`wave11_3p57` 24 to 23, 25 or 28). A flyer is written as it is at the
+  tick when the fewest blocks move, so its clock can start later than that of the plan; also rods in a row of redstone were not recognised, and segments with the same word
+  were sometimes mixed up. Now all 126 saved flyers are read whole.
+- **A redstone block between a sticky piston and the glue that it pulls** cannot work: redstone is not sticky, so the piston pulls that block only and the segment stays.
+- triangle_333 and pull_twice_mmwmmw stay 2 too high: the total weight is right, but the estimate spreads it as 15, 19, 18 and the build as 18, 17, 17. Counting the glue of the
+  pulls when the lengths are chosen does not help.
+- **Faster steps:** a step of 0.1 to 0.5 ms has no slow part that stands out: finding the free places 15-43%, costs 15-32%, placing 23-46% (of which joining and pruning the glue half).
+  `lto=fat` with `codegen-units=1` makes large graphs 15-20% faster on the command line, the same flyers, and nothing in the browser; it takes 40 s to compile instead of 10. Not in.
+  For long runs: `CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`.
+
+## Later
 
 - 3 bps at PL10: two flyers are close (`target/relief/16204_147.flyer`, `target/farm10_3/9576_27.flyer`).
 - 3.33 bps at PL14.
