@@ -1,24 +1,48 @@
 //! Reads a flyer that exists as a state, so that the builder can go on from there.
 use super::*;
 
-/// The layout with the segments of the plan, if it has any in common.
+/// How often to try to find out which segment is which. It stops when every piston has its arrow.
+const TRIES: usize = 500;
+
+/// The layout with the segments of the plan, if it has any in common. Its clock may have to start later: a flyer is written as it is when
+/// the fewest blocks move.
 pub(super) fn fit(plan: &Plan, layout: &Layout) -> Option<Layout> {
-    let names = if layout.world.c == plan.world.c { names(plan, layout) } else { vec![] };
-    names.iter().any(Option::is_some).then(|| layout.onto(&plan.world.segments, &names))
+    if layout.world.c != plan.world.c {
+        return None;
+    }
+    let same = |layout: &Layout| {
+        let mut left: Vec<u64> = plan.world.segments.iter().map(|s| s.moves).collect();
+        layout.world.segments.iter().filter(|s| left.iter().position(|&w| w == s.moves).map(|i| left.swap_remove(i)).is_some()).count()
+    };
+    let turned: Vec<(usize, Layout)> = (0..plan.world.c).map(|t| layout.later(t)).map(|layout| (same(&layout), layout)).collect();
+    let most = turned.iter().map(|t| t.0).max().filter(|&most| most > 0)?;
+    let fits = turned.into_iter().filter(|t| t.0 == most).map(|(_, layout)| (names(plan, &layout), layout));
+    let ((_, names), layout) = fits.reduce(|best, next| if next.0.0 > best.0.0 { next } else { best })?;
+    Some(layout.onto(&plan.world.segments, &names))
 }
 
 /// Which segment of the plan each segment of a layout becomes: one that moves the same, chosen so that as many pistons as possible
-/// still go between segments that have such an arrow.
-fn names(plan: &Plan, layout: &Layout) -> Vec<Option<usize>> {
+/// still go between segments that have such an arrow. Also how many those are.
+fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
     let (old, new) = (&layout.world, &plan.world);
     let arrows: HashSet<(usize, usize, bool)> = plan.spots.iter().zip(&new.pistons).map(|(spot, q)| (spot.source, q.victim, q.sticky)).collect();
-    let good = |names: &[Option<usize>]| old.pistons.iter().filter(|q| {
-        let carry = q.roles.iter().flat_map(|r| &r.carry).fold(0, |all, set| all | set);
-        (0..names.len()).any(|s| carry >> s & 1 == 1 && names[s].zip(names[q.victim]).is_some_and(|(from, to)| arrows.contains(&(from, to, q.sticky))))
-    }).count();
+    // Per segment that is pushed or pulled: the segments that do so.
+    let mut into = vec![[0u64; 2]; new.segments.len()];
+    arrows.iter().for_each(|&(from, to, sticky)| into[to][sticky as usize] |= 1 << from);
+    let carry: Vec<u64> = old.pistons.iter().map(|q| q.roles.iter().flat_map(|r| &r.carry).fold(0, |all, set| all | set)).collect();
+    let good = |names: &[Option<usize>]| old.pistons.iter().zip(&carry).filter(|(q, &carry)| names[q.victim].is_some_and(|to| {
+        let mut left = carry;
+        while left != 0 && names[left.trailing_zeros() as usize].is_none_or(|from| into[to][q.sticky as usize] >> from & 1 == 0) {
+            left &= left - 1;
+        }
+        left != 0
+    })).count();
     let mut mixer = Mixer(0);
     let mut best: Option<(usize, Vec<Option<usize>>)> = None;
-    for _ in 0..30 {
+    for _ in 0..TRIES {
+        if best.as_ref().is_some_and(|b| b.0 == old.pistons.len()) {
+            break;
+        }
         let mut order: Vec<usize> = (0..old.segments.len()).collect();
         mixer.shuffle(&mut order);
         let mut names = vec![None; order.len()];
@@ -44,7 +68,7 @@ fn names(plan: &Plan, layout: &Layout) -> Vec<Option<usize>> {
             best = Some((count, names));
         }
     }
-    best.map(|b| b.1).unwrap_or_default()
+    best.unwrap_or_default()
 }
 
 impl Builder<'_> {
@@ -129,7 +153,7 @@ impl Builder<'_> {
             let at = (hit.0, hit.1 - want.contact);
             let mut placed = Placed { job: (0, (0, 0), 0), orbit: 0, spot, at, needs: Few([(0, (0, 0)); 4], 0), source: 0, plate: Few([0; 3], 0) };
             for k in 0..want.plate {
-                placed.plate.push(state.sources.iter().flatten().position(|o| o.kind == Kind::Redstone && o.at == (hit.0, hit.1 + k))?);
+                placed.plate.push(state.sources.iter().flatten().position(|o| o.at == (hit.0, hit.1 + k))?);
             }
             let there = |n: &Near| places(at, n).into_iter().find(|p| state.glue[n.segment].contains(p)).map(|p| (n.segment, p));
             placed.needs.push(there(&Near { segment: real.victim, side: false, dx: want.contact + want.plate })?);
@@ -138,5 +162,26 @@ impl Builder<'_> {
             placed.source = state.sources.iter().flatten().position(|o| Self::source_atoms(o).any(|a| want.fed(at, a)))?;
             Some(placed)
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::construct::{import, timing::Timing};
+
+    #[test]
+    fn a_flyer_is_read_whole_whenever_its_clock_starts() {
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../flyers/bank/pl16/six_segments_3p33.flyer");
+        let layout = import::layout(&fastflyer::Flyer::load(file).unwrap()).unwrap();
+        let plan = Plan::new(&Timing::of(&layout).unwrap()).unwrap();
+        let tables = Tables::new(&plan);
+        for t in 0..layout.world.c {
+            let turned = layout.later(t);
+            assert_eq!(turned.problems(), Vec::<String>::new());
+            let mut builder = Builder::new(&plan, &tables, &[1], 0);
+            let (state, todo) = builder.read(&fit(&plan, &turned).unwrap()).unwrap();
+            assert_eq!((todo.len(), state.pistons.len()), (0, layout.pistons.len()));
+        }
     }
 }

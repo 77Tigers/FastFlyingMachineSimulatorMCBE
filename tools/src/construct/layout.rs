@@ -131,6 +131,24 @@ impl Layout {
         Layout { world, cells, pistons: places }
     }
 
+    /// The same flyer on a clock that starts t ticks later.
+    pub fn later(&self, t: i32) -> Layout {
+        let (mut out, c) = (self.clone(), self.world.c);
+        let track = |old: &Track| Track::new(c, Track::later(c, old.moves, t));
+        out.world.segments = self.world.segments.iter().map(track).collect();
+        out.cells.iter_mut().for_each(|cell| cell.x += self.world.segments[cell.segment].made(t));
+        for (piston, at) in out.world.pistons.iter_mut().zip(&mut out.pistons) {
+            piston.roles.iter_mut().for_each(|r| r.x += r.track.made(t));
+            let first = piston.roles[0].x;
+            at.1 += first;
+            for r in &mut piston.roles {
+                (r.x, r.track, r.fire, r.wait) = (r.x - first, track(&r.track), (r.fire - t).rem_euclid(c), Track::later(c, r.wait, t));
+                r.carry.rotate_left(t as usize);
+            }
+        }
+        out
+    }
+
     /// Pieces of glue of a segment, plus its other blocks that touch none of it.
     fn pieces(&self, s: usize) -> usize {
         let mut glue: Vec<_> = self.cells.iter().filter(|c| c.segment == s && c.kind == Kind::Glue).map(|c| (c.lane, c.x)).collect();
