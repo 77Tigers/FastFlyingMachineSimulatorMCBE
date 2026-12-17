@@ -5,6 +5,9 @@
 .graph-editor .graph-stats dd{font-variant-numeric:tabular-nums}
 .graph-editor .graph-stats>div{min-width:58px}.graph-editor .graph-stats>.pl{min-width:76px}.graph-stats .pl dd{color:#8ff0e0}
 .graph-stats .warning{color:#f2c063}
+.graph-editor .setting{display:flex;flex:none;align-items:center;gap:6px;font-size:12px;color:#c3d2d5;cursor:pointer}
+.graph-editor .setting input{margin:0;accent-color:#4acdbc}
+#effort{width:64px}#effort-name{width:58px;color:#eaf2f3;font-weight:600}
 #cycle{width:58px;height:21px;margin:0 0 -3px -6px;padding:0 5px;border:1px solid #3a4c53;border-radius:5px;background:#10191d;color:#eaf2f3;font-weight:600}
 #cycle{appearance:textfield}#cycle::-webkit-inner-spin-button{appearance:none;margin:0}
 #cycle::placeholder{color:#eaf2f3;opacity:1}
@@ -28,4 +31,5 @@
 .graph-editor .note{top:14px;color:#ffb3a8}
 .graph-editor .built{position:absolute;right:14px;top:14px;max-width:min(360px,80%);margin:0;padding:10px 13px;border:1px solid #2a3a40;border-radius:8px;background:#141c20;font-size:13px}
 .graph-editor .built a{margin-left:10px;color:#8ff0e0}
+@media(max-width:1180px){.graph-editor header{flex-wrap:wrap;height:auto;padding:4px 12px 8px}.graph-editor header .graph-stats{flex:1 0 calc(100% - 110px)}}
 @media(max-width:680px){.graph-editor .hint{display:none}}

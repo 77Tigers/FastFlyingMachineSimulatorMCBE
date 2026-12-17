@@ -3,7 +3,7 @@
 // they fit the bank: flyers/WIP/experiments/pl_from_graph_20261214/NOTES.md.
 import {schedule,riders,counts} from './timing.js?v=__GRAPH_HASH__';
 
-const MAX_EXTRA=20,FREE=3;
+const MAX_EXTRA=20,FREE=3,SHARE=2; // SHARE: pistons per power block, at best (the lightest builds of 21 of 22 graphs)
 
 /** Glue and redstone of a flat segment that is pushed `p` and pulled `q` times per cycle. The
  * pushers stand in a row with redstone of the segment between them, so one block serves two.
@@ -60,7 +60,9 @@ function reaches({words,rounds,picks},arrows){
     const {src,dst,kind}=arrows[arrow],e=way.e+N,before=t=>t+N*(t<way.e); // the ride before e
     const held=Math.max(...way.byX.map(before)),rode=way.moves.filter(t=>before(t)>=held).length;
     const ahead=(kind==='push'?1-made(dst,e):-2-made(dst,e+2))+rode+made(src,held);
-    links.set(`${arrow},${ahead}`,{src,dst,ahead,slack:0});
+    const id=`${arrow},${ahead}`;
+    if(!links.has(id))links.set(id,{src,dst,kind,ahead,slack:0,count:0});
+    links.get(id).count++;
   }
   return [...links.values()];
 }
@@ -167,18 +169,30 @@ function measure(count,arrows,moves,cycle,steps){
     const base=parts.map(part=>part.glue+part.redstone+part.pistons);
     const got=solve(count,links,base,held.map(n=>n===Infinity?0:n*rounds));
     if(!got)return {pl:null,loads:null,extra:null,parts,open,timing};
+    if(timing.words){
+      // A pusher stands right behind the glue it pushes, a puller right in front of the glue it pulls. So a pull that is
+      // behind every push cannot be on the same block, nor in the same row: it needs a block of its own.
+      const push=Array(count).fill(Infinity);
+      for(const {src,dst,kind,ahead} of links)if(kind==='push')push[dst]=Math.min(push[dst],Math.max(got.back[dst],got.back[src]+ahead));
+      for(const {src,dst,kind,ahead,count:n} of links)if(kind==='pull'&&push[dst]<Infinity&&Math.min(got.front[dst],got.front[src]+ahead)<push[dst]){
+        got.loads[dst]+=n;parts[dst].glue+=n;
+      }
+    }
     // A power block sits beside the piston when that fires, so its segment must be within a block of there.
-    const beside=({arrow,way,sources})=>{
-      const {dst,kind}=arrows[arrow],made=mover(timing.words),e=way.e+timing.rounds*cycle,all=[...new Set(sources.map(s=>s.z))];
+    const beside=({arrow,way,sources:all})=>{
+      const {dst,kind}=arrows[arrow],made=mover(timing.words),e=way.e+timing.rounds*cycle;
       const piston=kind==='push'?made(dst,e)-1:made(dst,e+2)+2; // past the glue it acts on, that at tick 0
       const gap=z=>{const at=piston-made(z,e);return Math.max(got.back[z]-got.front[dst]-at,at+got.back[dst]-got.front[z]);};
-      const near=all.filter(z=>gap(z)<=1);return near.length?near:all;
+      const near=all.filter(({z})=>gap(z)<=1);return near.length?near:all;
     };
     const needs=timing.words?timing.picks.filter(({arrow,sources})=>alone(arrow)&&sources.length).map(beside)
-      :arrows.flatMap(({moves:n},i)=>alone(i)?Array.from({length:Math.ceil(n)},()=>[...got.loads.keys()]):[]);
-    for(const list of needs.sort((a,b)=>a.length-b.length)){ // the lightest of them
-      const i=list.reduce((a,b)=>got.loads[b]<got.loads[a]?b:a);
-      got.loads[i]++;parts[i].power++;
+      :arrows.flatMap(({moves:n},i)=>alone(i)?Array.from({length:Math.ceil(n)},()=>got.loads.map((_,z)=>({z,type:'block'}))):[]);
+    const room=new Map(),key=({z,type})=>z+type; // places left beside the power blocks that are there
+    for(const list of needs.sort((a,b)=>a.length-b.length)){ // else a new one on the lightest of them
+      const has=list.find(source=>room.get(key(source)));
+      if(has){room.set(key(has),room.get(key(has))-1);continue;}
+      const best=list.reduce((a,b)=>got.loads[b.z]<got.loads[a.z]?b:a);
+      got.loads[best.z]++;parts[best.z].power++;room.set(key(best),SHARE-1);
     }
     // Crowding: a segment meets 3 partners for free; each further one needs a tentacle of glue, each 1 longer
     // than the last (2, 3, 4, ...). The segment or one of its partners grows it, whichever is lightest.
@@ -195,7 +209,7 @@ function measure(count,arrows,moves,cycle,steps){
   partners.forEach((set,i)=>{partners[i]=[...set].sort((a,b)=>a-b);});
   const finished=pushed.every((n,i)=>n+pulled[i]===moves);
   const weigh={blocks:blocks.map(({glue,redstone})=>glue+redstone),limit:timing=>result(timing).pl??Infinity,
-    power:finished?arrows.reduce((sum,{moves:n},i)=>sum+(alone(i)?n:0),0):0};
+    power:finished?Math.ceil(arrows.reduce((sum,{moves:n},i)=>sum+(alone(i)?n:0),0)/SHARE):0};
   let timing=schedule(count,arrows,moves,cycle,{steps,weigh});
   if(timing.reason==='timing'||timing.reason==='power'){
     const other=schedule(count,arrows,moves,cycle,{steps,weigh,more:true});

@@ -213,6 +213,17 @@ impl Builder<'_> {
                 }
             }
         }
+        if (1..y.order).contains(&images.len()) {
+            // The piston is its own image, so the blocks that power it must be too.
+            let last = &next.pistons[first];
+            for &i in [last.source].iter().chain(last.plate.iter()) {
+                let old = next.sources[i].as_ref()?;
+                let image = images.iter().fold(old.clone(), |image, _| y.source(next, &image));
+                if (image.segment, image.kind, image.at) != (old.segment, old.kind, old.at) {
+                    return None;
+                }
+            }
+        }
         for k in 1..images.len() {
             let last = next.pistons.last().unwrap().clone();
             let (spot, at) = images[k];
@@ -227,7 +238,7 @@ impl Builder<'_> {
                     return Some(i);
                 }
                 let parts = Self::source_atoms(&image);
-                if !parts.iter().all(|&(atom, at)| self.allowed(next, &atoms, atom, at)) {
+                if !parts.clone().all(|(atom, at)| self.allowed(next, &atoms, atom, at)) {
                     return None;
                 }
                 atoms.extend(parts);
@@ -254,11 +265,13 @@ impl Symmetry {
     }
 
     fn source(&self, state: &State, old: &Source) -> Source {
+        let turn = |d: u8| {
+            let (to, x) = step((0, 0), 0, d);
+            (0..6).find(|&d| step((0, 0), 0, d) == (turned(self.turn, to), x)).unwrap()
+        };
         let kind = match old.kind {
-            Kind::Observer(d) => {
-                let (to, x) = step((0, 0), 0, d);
-                Kind::Observer((0..6).find(|&d| step((0, 0), 0, d) == (turned(self.turn, to), x)).unwrap())
-            }
+            Kind::Observer(d) => Kind::Observer(turn(d)),
+            Kind::Rod(d) => Kind::Rod(turn(d)),
             kind => kind,
         };
         let place = |at: At| state.place(self, old.segment, at);

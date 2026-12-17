@@ -1,5 +1,5 @@
 //! A flyer as segments and pistons, all placed as they are at tick 0 of the cycle.
-use super::physics::{Atom, On, World, REACH};
+use super::physics::{Atom, On, Piston, Track, World, REACH};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// (y, z): blocks never leave their lane.
@@ -119,6 +119,36 @@ impl Layout {
         out
     }
 
+    /// The same flyer for other words: segment s becomes segment `new[s]`, and its blocks and pistons go along. The others go, and
+    /// segments that nothing became have no blocks yet.
+    pub fn onto(&self, words: &[Track], new: &[Option<usize>]) -> Layout {
+        let mut world = World { c: self.world.c, segments: words.to_vec(), slime: vec![true; words.len()], pistons: vec![] };
+        (0..new.len()).for_each(|s| if let Some(to) = new[s] { world.slime[to] = self.world.slime[s] });
+        let cells = self.cells.iter().filter_map(|c| Some(Cell { segment: new[c.segment]?, ..*c })).collect();
+        let (pistons, places) = self.world.pistons.iter().zip(&self.pistons)
+            .filter_map(|(p, &at)| Some((Piston { victim: new[p.victim]?, ..p.clone() }, at))).unzip();
+        world.pistons = pistons;
+        Layout { world, cells, pistons: places }
+    }
+
+    /// The same flyer on a clock that starts t ticks later.
+    pub fn later(&self, t: i32) -> Layout {
+        let (mut out, c) = (self.clone(), self.world.c);
+        let track = |old: &Track| Track::new(c, Track::later(c, old.moves, t));
+        out.world.segments = self.world.segments.iter().map(track).collect();
+        out.cells.iter_mut().for_each(|cell| cell.x += self.world.segments[cell.segment].made(t));
+        for (piston, at) in out.world.pistons.iter_mut().zip(&mut out.pistons) {
+            piston.roles.iter_mut().for_each(|r| r.x += r.track.made(t));
+            let first = piston.roles[0].x;
+            at.1 += first;
+            for r in &mut piston.roles {
+                (r.x, r.track, r.fire, r.wait) = (r.x - first, track(&r.track), (r.fire - t).rem_euclid(c), Track::later(c, r.wait, t));
+                r.carry.rotate_left(t as usize);
+            }
+        }
+        out
+    }
+
     /// Pieces of glue of a segment, plus its other blocks that touch none of it.
     fn pieces(&self, s: usize) -> usize {
         let mut glue: Vec<_> = self.cells.iter().filter(|c| c.segment == s && c.kind == Kind::Glue).map(|c| (c.lane, c.x)).collect();
@@ -145,15 +175,16 @@ impl Layout {
         }
         let c = self.world.c as usize;
         own.iter().enumerate().map(|(s, cells)| {
-            // Every role of a column is taken once, by any of its pistons.
+            // Every role of a column is taken once, so it carries at most as many of them as it carries roles, and as it has pistons.
             let riders = |t: usize| {
-                let mut taken = BTreeSet::new();
-                for (i, q) in self.world.pistons.iter().enumerate() {
-                    for (j, r) in q.roles.iter().enumerate().filter(|(_, r)| r.track.moves >> t & 1 == 1 && r.carry[t] >> s & 1 == 1) {
-                        taken.insert(if q.roles.len() > 1 { (q.column, j, r.fire) } else { (i, 0, -1) });
-                    }
+                let mut columns: BTreeMap<usize, (BTreeSet<usize>, usize)> = BTreeMap::new();
+                for q in &self.world.pistons {
+                    let roles: Vec<usize> = (0..q.roles.len()).filter(|&j| q.roles[j].track.moves >> t & 1 == 1 && q.roles[j].carry[t] >> s & 1 == 1).collect();
+                    let (taken, pistons) = columns.entry(q.column).or_default();
+                    *pistons += usize::from(!roles.is_empty());
+                    taken.extend(roles);
                 }
-                taken.len()
+                columns.values().map(|(taken, pistons)| taken.len().min(*pistons)).sum::<usize>()
             };
             cells + (0..c).map(riders).max().unwrap_or(0)
         }).collect()

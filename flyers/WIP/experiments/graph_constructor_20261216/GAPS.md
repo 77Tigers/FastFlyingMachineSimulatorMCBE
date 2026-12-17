@@ -1,0 +1,82 @@
+# Closing the gaps: plan and table
+
+**Goal:** a good graph constructor. Close the gaps between the built PL and the estimate, biggest first. No record hunting.
+Until Thursday 2026-12-17 12:00. Background: [plan](../../../../GRAPH_CONSTRUCTOR_PLAN.md), [notes](NOTES.md), [log](CHECKLIST.md).
+
+## Rules
+
+1. One gap at a time: the row marked `open` in the table. No new row until that one is filled in.
+2. At most 45 minutes per row. Then write down what is known and take the next.
+3. Anything else that comes up: one line under Later, not acted on.
+4. Quick tests take under 5 s. Only the full comparison may run longer than a minute. No long searches, no subagents.
+5. A squeezer stays only if the full comparison gets better; otherwise its code is deleted.
+6. The rules of the plan hold: construct time < estimate time + 1 s, never fails, always valid, same graph gives the same flyer, no special cases.
+7. The bench (`tools/graph_bench.mjs`, 23 s for both sets) runs once per round: at the end, and only for a change that stays.
+8. Commit after every step that works. Push nothing without asking. Bank only after the 80 cases.
+
+## Plan
+
+1. **Fast testing.** Split `change` in `build.rs` into separate squeezers: flyer in, changed flyer out. Save the flyers of every test graph early, halfway and
+   finished. Keep 5 bank graphs aside, only looked at in the end. Test one squeezer on all saved flyers at once, 16 in parallel: weight saved per second of CPU.
+2. **Find the cause of each gap.** Built against estimate per segment: glue, power, pistons, glue that only connects. The most common cause first.
+3. **Squeezers for the causes found.** First ideas: take out one power block with all its pistons and put them back so that they share (local); relieve the heaviest
+   segment (local); rebuild a whole segment (global, followed by some local steps and compared with local steps of the same CPU time); rods that power a block only
+   when it is there, only where a power block on a heavy segment feeds a single piston (local).
+4. **Keep what earns its place.** Winners get one full comparison, over all cores, stopped early when losing.
+5. **Redundant squeezers.** After a new one is kept: switch off each older one in turn, same CPU time, on the saved flyers. If nothing gets worse, confirm with
+   the full comparison and delete it.
+6. No squeezer closes the gap: look at the estimate (up only for a clear geometric reason), otherwise write down why the gap stays.
+7. Every few rows some new graphs: 2-5 segments, PL under 25.
+
+Gaps at the start (built minus estimate): zigzag 8, square_cross 6, records_helpers 5, pull_triangle 5, hexagon_25 3. About 4 of the gaps of zigzag and
+records_helpers comes from the number of moves per arrow, which the graph fixes: with free numbers they reach PL21 instead of 25.
+
+## Table
+
+| # | gap | cause | fix | score before | score after | result |
+|---|-----|-------|-----|--------------|-------------|--------|
+| 0 | none yet: make testing fast | one long comparison per idea (95 s) | separate squeezers, saved flyers, 5 graphs aside | 95 s per test | 5 s (quick), 90 s (full) per mix | kept |
+| 1 | hexagon_25: 7, built 10 | the estimate: it pushes and pulls a segment at the same block of glue, also where the push is ahead of the pull | estimate: a pull that cannot line up with any push needs a block of its own | squared gaps 194 (9 proposals), 168 (with the best known), 4186 (750 random graphs), 167 (19 bank graphs) | 116, 91, 2451, 118 | kept |
+| 2 | pull_triangle_333: 19, built 24 | the estimate: where two segments move at the same tick and a piston touches both, only one of them carries it (4 pistons per segment, built 6) | estimate: it rides with both, since either may go first | 116, 91, 2451, 118 | 96, 75, 2037, 102 | kept |
+| 3 | larger graphs (6-20 segments): 8 times longer builds are still 0.4-0.8 PL lighter | perhaps the search lacks variety | 279 simple squeezers: 20 ways to take pistons out x 14 ways to put them back | - | full builds +0.14 +- 0.11 (10 graphs), -0.15 +- 0.13 (5 graphs kept aside) | dropped, code on branch `dumb-squeezers` |
+
+### What round 1 showed
+
+- The search is not what is missing on small graphs: 12 of 12 seeds end at exactly the same weight for pentagon_3 and diamond_25, 6 of 12 for hexagon_25, and
+  builds of 16 times as many steps give 24, 17, 23, 24, 10 instead of 25, 17, 25, 24, 10. So no squeezer can close these gaps.
+- Four other ways to choose the pistons to take out (a power block with its pistons, all pistons of a segment, the ones that cost most, the hardest one back
+  first) change nothing: between -0.05 and +0.16 +- 0.2 PL in small builds, -0.02 to +0.01 +- 0.02 on saved flyers. Deleted.
+- Of the squeezers that were there, `share` is worth 0.49 +- 0.15 PL in full builds, `glue` nothing (0.01 +- 0.05).
+- By hand for hexagon_25: every segment has its push ahead of its pull, so it takes a bar and two blocks beside it, at least 5 blocks of glue. Built: 5.7.
+
+### What round 2 showed
+
+- Pistons per segment are now right: at 4 moves 5.57 on average, built 5.60 (it was 5.14), and the same for every share of pulls.
+- Where the rest is, at 4 moves: glue 11.5 against 13.0 built, power 2.2 against 3.0.
+- First idea, dropped: two pistons share a power block only if both can be beside it when they fire. True, but along x they nearly always can:
+  squared gaps 1581 to 1568 at 4 moves. So the extra power blocks have another cause.
+- The estimate is above the build for 19 of the 213 random graphs at 4 moves (it was 13), by 3 at most, and by 2 above the best known triangle_333 and
+  pull_twice_mmwmmw. At least for the random ones it is the glue that holds pistons: a block for each, while some share one. Letting all of them share is
+  worse (3118 instead of 1219); at most 6 blocks per segment is nearly as good (1287, 13 too high), but there is no reason for a 6.
+- The order in which the ways of a piston are tried does not matter: nearly every move has exactly one way.
+
+### What round 3 showed (many dumb squeezers at once)
+
+The bricks were proposed by a Sonnet subagent that only got a one-page description; about a fifth of its list was there already or known not to help.
+
+- Everything at the same CPU time, going on from saved flyers of 10 larger graphs. Mean of a brick over all its partners: ways to take out -0.011 to +0.015 PL, ways to
+  put back -0.010 to +0.018, where the search as it is gains 0.26. The best way to put back is the one that was there.
+- The best of 279 looked good (+0.06), but with other random numbers and more time all were within the noise; all 279 together were worse (-0.067 +- 0.030).
+- Only all 19 ways to take out together did well in full builds (+0.14 +- 0.11), and the graphs kept aside say the opposite (-0.15 +- 0.13).
+- So at the larger graphs the kind of step is not what is missing either. More steps do help: a faster step is worth more than another squeezer.
+- `squeeze` counts steps and not time for its small builds. For squeezers that are much slower that is not fair.
+
+## Later
+
+- Reading a saved flyer back loses pistons for some graphs (`wave7_3p57`: 30 of 35, `wave11_3p57`, `mixed_screw_pl15`, `mixed_screw_pl16`). Probably also for the Improve button.
+- The estimate of hexagon_skip_333 is 24, but a build of 13 s gives PL21 (seed 2, 8 times the usual steps). Perhaps it takes the first way to share out the moves and not the lightest.
+
+- 3 bps at PL10: two flyers are close (`target/relief/16204_147.flyer`, `target/farm10_3/9576_27.flyer`).
+- 3.33 bps at PL14.
+- Steeper price `GROWTH` (1.4, 2.0) for large graphs: `target/growth_2.patch`.
+- Graph editor: better tidy layouts, more inferred info, one graph tab that is used again.

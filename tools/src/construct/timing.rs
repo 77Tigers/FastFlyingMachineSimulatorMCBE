@@ -13,6 +13,7 @@ const FIRST: u8 = b'0';
 
 /// What `tools/graph_build.mjs` prints: a word per segment, the arrows, and the moves that each arrow could make with
 /// per move the ways that its piston can spend the cycle (tick by tick: the segment that carries it).
+#[derive(PartialEq, Eq, Hash)]
 pub struct Timing {
     /// How many moves the arrow (victim, source, pull) makes. None: any segment may make the moves of any other.
     pub arrows: BTreeMap<(usize, usize, bool), u32>,
@@ -21,6 +22,7 @@ pub struct Timing {
     pub moves: Vec<Move>,
 }
 
+#[derive(PartialEq, Eq, Hash)]
 pub struct Move {
     pub victim: usize,
     pub tick: i32,
@@ -73,6 +75,29 @@ impl Timing {
         out
     }
 
+    /// These moves of one arrow alone, with only the segments that carry its pistons and one more per word. Also returns which
+    /// segments each of those stands for.
+    fn of_arrow(&self, moves: &[&Move]) -> (Vec<Vec<usize>>, Timing) {
+        let mut own = vec![moves[0].victim, moves[0].source];
+        for &s in moves.iter().flat_map(|m| m.ways.iter().flatten().flatten()) {
+            if !own.contains(&s) {
+                own.push(s);
+            }
+        }
+        let mut names: Vec<Vec<usize>> = own.iter().map(|&s| vec![s]).collect();
+        for s in (0..self.words.len()).filter(|s| !own.contains(s)) {
+            match names[own.len()..].iter_mut().find(|n| self.words[n[0]] == self.words[s]) {
+                Some(name) => name.push(s),
+                None => names.push(vec![s]),
+            }
+        }
+        let new = |s: usize| own.iter().position(|&o| o == s).unwrap();
+        let moves = moves.iter().map(|m| Move {
+            victim: 0, source: 1, ways: m.ways.iter().map(|w| w.iter().map(|by| by.map(new)).collect()).collect(), ..**m
+        }).collect();
+        (names.clone(), Timing { arrows: BTreeMap::new(), c: self.c, words: names.iter().map(|n| self.words[n[0]].clone()).collect(), moves })
+    }
+
     /// The timing that a real flyer has.
     pub fn of(layout: &Layout) -> Result<Self, String> {
         let world = &layout.world;
@@ -114,11 +139,13 @@ pub struct Near {
     pub dx: i32,
 }
 
-/// Power for a piston from beside it: from a redstone block or through glue, or from an observer that faces it.
+/// Power for a piston from beside it: from a redstone block, through glue that a lightning rod or an observer faces, or
+/// from an observer that faces the piston.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Feed {
     pub on: On,
     pub direct: bool,
+    pub glue: bool,
     pub near: Near,
 }
 
@@ -142,6 +169,27 @@ pub struct Spot {
     pub feeds: Vec<Feed>,
     /// Also works if both segments are of the same material.
     pub same: bool,
+    /// The same for spots that only differ in the numbers of their segments.
+    pub kind: usize,
+}
+
+/// Segments as bits, with their new numbers.
+fn renamed(set: u64, names: &[Vec<usize>]) -> u64 {
+    (0..names.len()).filter(|s| set >> s & 1 == 1).fold(0, |new, s| new | 1 << names[s][0])
+}
+
+impl Spot {
+    /// The same with new numbers for the segments. Power that can come from several segments now does.
+    fn renamed(&self, names: &[Vec<usize>], kind: usize) -> Self {
+        let one = |n: &Near| Near { segment: names[n.segment][0], ..*n };
+        Spot {
+            source: names[self.source][0],
+            covers: self.covers.iter().map(|set| set.iter().map(one).collect()).collect(),
+            feeds: self.feeds.iter().flat_map(|f| names[f.near.segment].iter().map(|&segment| Feed { near: Near { segment, ..f.near }, ..*f })).collect(),
+            kind,
+            ..*self
+        }
+    }
 }
 
 /// Moves (ticks as bits) that one piston makes, or a column of pistons that fire in random order, and the arrow they
@@ -180,39 +228,49 @@ impl Plan {
     pub fn new(timing: &Timing) -> Result<Self, String> {
         let mut arrows: BTreeMap<_, Vec<&Move>> = BTreeMap::new();
         timing.moves.iter().for_each(|m| arrows.entry((m.victim, m.source, m.pull)).or_default().push(m));
-        let arrows: Vec<_> = arrows.into_iter().collect();
-        // Every arrow has its own plan, made by any of some threads. Then they are put together.
+        // Arrows between segments that move alike have the same pistons, so every kind of arrow is planned once, by any of some
+        // threads. Then they are put together.
+        let mut kinds: HashMap<(Timing, u32), usize> = HashMap::new();
+        let arrows: Vec<_> = arrows.into_iter().map(|(arrow, moves)| {
+            let (names, small) = timing.of_arrow(&moves);
+            let next = kinds.len();
+            (arrow, names, *kinds.entry((small, timing.arrows.get(&arrow).copied().unwrap_or(u32::MAX))).or_insert(next))
+        }).collect();
+        let mut kinds: Vec<_> = kinds.into_iter().collect();
+        kinds.sort_by_key(|k| k.1);
         let next = AtomicUsize::new(0);
-        let work = || {
-            let mut known = [HashMap::new(), HashMap::new()];
-            std::iter::from_fn(|| {
-                let i = next.fetch_add(1, Ordering::Relaxed);
-                let mut part = Plan::empty(timing);
-                part.known = std::mem::take(&mut known);
-                let (arrow, moves) = arrows.get(i)?;
-                part.arrow(moves, timing.arrows.get(arrow).copied().unwrap_or(u32::MAX));
-                known = std::mem::take(&mut part.known);
-                Some((i, part))
-            }).collect::<Vec<_>>()
-        };
-        let mut parts: Vec<(usize, Plan)> = side_by_side(vec![&work; 8.min(arrows.len())]).into_iter().flatten().collect();
+        let work = || std::iter::from_fn(|| {
+            let i = next.fetch_add(1, Ordering::Relaxed);
+            let ((small, count), _) = kinds.get(i)?;
+            let mut part = Plan::empty(small);
+            part.arrow(&small.moves.iter().collect::<Vec<_>>(), *count);
+            Some((i, part))
+        }).collect::<Vec<_>>();
+        let mut parts: Vec<(usize, Plan)> = side_by_side(vec![&work; 8.min(kinds.len())]).into_iter().flatten().collect();
         parts.sort_by_key(|p| p.0);
+        let firsts: Vec<usize> = parts.iter().scan(0, |sum, p| { *sum += p.1.spots.len(); Some(*sum - p.1.spots.len()) }).collect();
         let mut plan = Plan::empty(timing);
-        for (i, part) in parts {
-            let arrow = arrows[i].0;
-            let group = part.groups.into_iter().next().unwrap();
-            let from = plan.spots.len();
-            plan.spots.extend(part.spots);
-            plan.world.pistons.extend(part.world.pistons.into_iter().map(|p| Piston { column: p.column + from, ..p }));
+        if let Some(s) = (0..timing.words.len()).find(|&s| arrows.iter().all(|a| a.0.0 != s)) {
+            return Err(format!("nothing can move segment {s}"));
+        }
+        for (arrow, names, kind) in arrows {
+            let (part, from) = (&parts[kind].1, plan.spots.len());
+            let group = &part.groups[0];
+            plan.spots.extend(part.spots.iter().enumerate().map(|(i, spot)| spot.renamed(&names, firsts[kind] + i)));
+            plan.world.pistons.extend(part.world.pistons.iter().map(|p| Piston {
+                column: p.column + from,
+                victim: names[p.victim][0],
+                roles: p.roles.iter().map(|r| Role { carry: r.carry.iter().map(|&c| renamed(c, &names)).collect(), ..r.clone() }).collect(),
+                ..*p
+            }));
             let g = match plan.groups.iter().position(|g| g.victim == arrow.0) {
                 Some(g) => g,
                 None => {
-                    plan.groups.push(Group { counts: vec![], sets: BTreeMap::new(), ..group });
+                    plan.groups.push(Group { victim: arrow.0, moves: timing.words[arrow.0].moves, counts: vec![], arrows: vec![], sets: BTreeMap::new() });
                     plan.groups.len() - 1
                 }
             };
             let to = &mut plan.groups[g];
-            to.moves |= group.moves;
             match timing.arrows.get(&arrow) {
                 Some(&count) => {
                     to.counts.push(count);
@@ -220,14 +278,23 @@ impl Plan {
                 }
                 None => to.counts = vec![to.moves.count_ones()],
             }
-            for ((_, set), spots) in group.sets {
-                to.sets.entry((to.counts.len() - 1, set)).or_default().extend(spots.into_iter().map(|s| s + from));
+            for (&(_, set), spots) in &group.sets {
+                to.sets.entry((to.counts.len() - 1, set)).or_default().extend(spots.iter().map(|s| s + from));
             }
         }
         if let Some(g) = plan.groups.iter().find(|g| !plan.covers(g, g.moves, &g.counts, None)) {
             return Err(format!("these pistons cannot make all moves of segment {}", g.victim));
         }
         plan.knots = plan.tie()?;
+        // Numbers the spots so that those which are looked at together are stored together.
+        let order: Vec<usize> = plan.groups.iter().flat_map(|g| g.sets.values().flatten().copied()).collect();
+        plan.spots = order.iter().map(|&s| plan.spots[s].clone()).collect();
+        plan.world.pistons = order.iter().map(|&s| plan.world.pistons[s].clone()).collect();
+        let mut next = 0;
+        for spot in plan.groups.iter_mut().flat_map(|g| g.sets.values_mut().flatten()) {
+            *spot = next;
+            next += 1;
+        }
         Ok(plan)
     }
 
@@ -396,22 +463,19 @@ impl Plan {
         }
         let mut feeds = vec![];
         for segment in 0..world.segments.len() {
-            for on in [On::Still, On::Pulse] {
-                for (atom, side) in [(Atom::Power(segment, on), true), (Atom::Power(segment, on), false), (Atom::Point(segment, on), false)] {
-                    let direct = matches!(atom, Atom::Point(..));
-                    if direct && on == On::Still {
-                        continue;
-                    }
+            for (on, glue, direct) in [(On::Still, false, false), (On::Still, true, false), (On::Pulse, true, false), (On::Pulse, false, true)] {
+                for side in if direct { &[false][..] } else { &[true, false] }.iter().copied() {
+                    let atom = if direct { Atom::Point(segment, on) } else { Atom::Power(segment, on) };
                     let fits = fits(atom, side);
                     // Power through glue: that glue must not disturb the piston.
-                    let glue = world.clash(Atom::Piston(id), Atom::Glue(segment), side);
-                    let fits = |dx: i32| fits(dx) && (direct || on == On::Still || glue >> (dx + REACH) & 1 == 0);
+                    let bad = if glue { world.clash(Atom::Piston(id), Atom::Glue(segment), side) } else { 0 };
+                    let fits = |dx: i32| fits(dx) && bad >> (dx + REACH) & 1 == 0;
                     feeds.extend((-REACH..=REACH).filter(|&dx| fits(dx) && q.roles.iter().all(|r| world.fires(atom, q, r, side, dx)))
-                        .map(|dx| Feed { on, direct, near: Near { segment, side, dx } }));
+                        .map(|dx| Feed { on, direct, glue, near: Near { segment, side, dx } }));
                 }
             }
         }
-        let mut spot = Spot { source, contact, plate, covers, feeds, same: false };
+        let mut spot = Spot { source, contact, plate, covers, feeds, same: false, kind: 0 };
         let pairs: Vec<Vec<bool>> = spot.covers.iter().map(|c| spot.feeds.iter().map(|f| self.fit(id, &spot, c, f, false)).collect()).collect();
         let covers: Vec<_> = spot.covers.iter().zip(&pairs).filter(|p| p.1.contains(&true)).map(|p| p.0.clone()).collect();
         let feeds: Vec<_> = spot.feeds.iter().enumerate().filter(|f| pairs.iter().any(|p| p[f.0])).map(|f| *f.1).collect();
@@ -436,7 +500,7 @@ impl Plan {
                 vec![(feed.atom(), (0, 0), dx), (Atom::Solid(s), l, x)]
             }).collect()
         } else {
-            let block = if feed.on == On::Still { Atom::Solid(s) } else { Atom::Glue(s) };
+            let block = if feed.glue { Atom::Glue(s) } else { Atom::Solid(s) };
             lanes(&feed.near).into_iter().map(|l| vec![(feed.atom(), l, dx), (block, l, dx)]).collect()
         });
         self.fit_rest(&needs, &mut vec![(Atom::Piston(id), (0, 0), 0)], same)

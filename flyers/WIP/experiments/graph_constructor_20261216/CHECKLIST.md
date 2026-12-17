@@ -35,4 +35,44 @@ Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Starte
   look for symmetric flyers: segments that are each other's image after a turn or mirror and a shift in time. New record: **3.75 bps at PL25**
   (`bank/pl25/symmetric_ring_3p75`, bank had PL26). `hexagon_skip_333` PL24-25 (was 27). All 34 builds pass the 80 cases.
   Loose arrows (numbers per arrow free as well) would give zigzag PL21 instead of 25, records_helpers 21 instead of 25.
-- 06:46 Asked by the user: constructor on the website (Build button in the graph editor, WASM), pushed and merged into master.
+- 06:46 Asked by the user: constructor on the website (Build button in the graph editor, WASM), pushed and merged into master (49a4b64).
+- 07:00-08:40 Estimate: up to four pistons share a power block. `graph_bench.mjs --rebuild` builds real flyers again from their timing and from their
+  words only: 2-segment 2.5 bps flyers PL9-20 -> 8-9, small 3.33 bps rings PL19-57 -> 17-20, 5-segment 3 bps PL18-19 -> 13; 18+ segments come out 3-10 too heavy.
+  Builder: places near heavy segments are picked more often, a change stops as soon as it gets too heavy, 8 rounds instead of 4: sum of the
+  25 test texts 375.6 -> 371.7. Words at 3.57 bps: PL23 with 6-7 segments (bank PL23).
+- 09:00 `--from FLYER --timing WORDS` with other words: segments that still move the same keep their blocks. `word_evolve.mjs` now changes the words of
+  the best flyers step by step. 2.5 bps: best [7,6,6,6,6,6,4,4], so one segment away from PL6.
+- 09:25 Lightning rods (user's friend): glue with a rod on it can carry and power. About 0.1 PL lighter per graph, 3.75 bps ring PL25 -> 24 (80/80).
+- 10:05 Rods that power glue of another segment when they line up (user): works (80/80) and is used in half of the large flyers, but they get no
+  lighter and building takes 25 % longer. Parked on branch `timed-rods`.
+- 10:08 Same graph, 8 other node orders (user), 4 graphs: the orders differ by at most 1 PL. Power and riders are the same everywhere, only the glue
+  differs (41-46, 75-86, 52-59, 32-34). Laying the glue again with the pistons in place gains nothing, so the pistons stand in better or worse places.
+  In the 13-segment flyer the load is also uneven: 147 blocks over 13 segments is 11.3, but PL13.
+- 11:35 Estimate: two pistons per power block at best (the lightest builds of 21 of 22 graphs). Every kind of arrow is planned once: 20 segments 2.4 s -> 0.05 s.
+  A flyer that is already there (`--from`) gets less heat, so it is not shaken apart. Found why cycles between 3 and 3.33 bps do not help: 4 pistons per segment
+  from just above 3 bps on (NOTES).
+- 12:30 Steps 2-3 times faster (smaller boards, only what a piston asks for, no look at places that cost more than is left): test sum 369.0 -> 365.8 in the same time.
+- 13:10 **2.5 bps at PL6** (banked `ring8_2p5`, 80/80; bank was PL7): eight segments in a ring, every neighbour moves every neighbour.
+- 13:30 Up to four builders work on the same large flyer, at different places; their changes are put together every few steps. 20 segments at 3.33 bps:
+  PL19.9 -> 18.3 in the same time. `--from` finds out by itself which segment is which. Test sum 363.5.
+- 13:20-14:40 Words with all moves back to back are the lightest at every speed from 3 bps on, and in the best flyers a segment is pushed by the one that starts 4 ticks
+  later and pulled by the one that starts 4 ticks earlier ("the wave", NOTES). New lightest: 3.57 bps PL21 with 7 segments (bank PL23), 3.75 bps PL24 (bank PL25),
+  3.33 bps PL16 with only 6 segments, 3 bps PL11 with 3 of 13 segments at 11. Average weight of a segment = 3.9 m - 1.9.
+- The estimate says little about which graph is lighter: over 5000 built graphs the correlation with the built PL is about 0.2.
+- 14:40-15:30 Builder: the price of a heavy segment grows faster (1.6 instead of 1.4), and a flyer that is its own image is kept whole. Switched off one by one: without
+  symmetry +1.6 PL over the 25 test graphs, without power through glue +1.5, without shared power +12.8; so all of them stay.
+  Website: eight workers instead of one, a build takes 1-3 s. Checked in a headless browser with three graphs.
+- 15:30 Banked 3.57 bps PL21 (7 segments), 3.75 bps PL24 (4 segments), 3.33 bps PL16 (6 segments), all 80/80.
+- 15:40 Fixed: a move that no piston can make was dropped without a word, and the flyer fell apart in the simulator. Now the builder refuses the timing.
+- 16:30 All 1400 random graphs that have a timing were built; the gap to the estimate is acknowledged (NOTES).
+- 16:30 Engine behind, chain in front (NOTES): why only the loop of segments at the back is heavy.
+- 17:10 Tried and dropped: pistons that take turns but are brought by different segments (NOTES). Fixed: the load of such a real flyer was counted too high.
+- 17:10 Banked **3.57 bps PL20** (11 segments) and **3.75 bps PL23** (7 segments), both 80/80.
+- 17:35 Corrected: at 2.5 and 3 bps the lightest flyers have no loop of pushes but a tail, a segment that is only pulled (NOTES).
+- 18:00-20:10 **Larger flyers with longer builds are lighter** (NOTES). 3 bps: 19 segments, all but the tail at 10 or less (PL11, 9.3 on average; the PL11 record has 10.6).
+  3.33 bps: 21 segments, PL16 but 12.3 on average and only three segments above 14. Tried to get the last heavy ones down by letting the others be heavier for a while,
+  by a steeper price, by changing words: not yet.
+- 21:20 For later: a steeper price (`GROWTH` 1.4 to 2.0 instead of 1.6) gives PL11.7 instead of 12.2 on 20 segments at 3 bps, 362.25 instead of 363.5 on the 25 test graphs, and nothing on the record sets. Not in yet.
+- 23:30 Closing the gaps ([GAPS.md](GAPS.md)): a quick test for squeezers (5 s instead of 95 s) and two rounds. Both causes were in the estimate, not in the builder: glue for a pull
+  that is behind every push, and pistons that ride with two segments at once. Squared gaps of the 22 test graphs 168 to 75, of 713 random graphs 4186 to 2037.
+- 00:05 (2026-12-17) 279 dumb squeezers at once, proposed by a Sonnet subagent: no gain (GAPS.md, round 3).

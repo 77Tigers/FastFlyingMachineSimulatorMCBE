@@ -133,16 +133,25 @@ ones, dragging from a segment an arrow (left push, right pull; again for one mor
 arrow for one more, right-click for one less; right-click deletes a segment. Drag pans, Shift+drag selects. Ctrl+C and Ctrl+V copy the selected part as JSON (`text.js` has the format). Parts with no arrow between them count as separate flyers, shown from left to right. The PL is that of the best timing (a fixed number of search steps in a worker; "≤" if it stopped early), and depends on the shape of the graph only, not on how it was drawn. A segment short of moves counts as unfinished: what is not drawn yet makes the rest. The bar under a
 segment shows when it moves during a cycle; point at a segment to see what it weighs. `timing.js` finds that timing,
 `estimate.js` the loads. **Build** makes a flyer with the graph (the one with a selected segment, if there are several): the
-constructor below as WebAssembly, on one thread, so it takes 5-30 s. Its link to the viewer holds the whole flyer (`#flyer=NAME|BASE64`).
+constructor below as WebAssembly in eight workers and keeps the lightest, in 1-3 s. **Improve** goes on from the last flyer and only takes a lighter one;
+after a change to the graph, the segments that still move the same keep their blocks. The **effort** slider sets how long both keep trying (a quarter, 1, 4 or 16 times the usual steps;
+over 25 graphs 4 times is 0.3 PL lighter and 16 times 0.5), and **Auto build** builds after every change. The link to the viewer holds the whole flyer (`#flyer=NAME|BASE64`).
 
 **Graph constructor.** `node tools/graph_build.mjs [--cycle RT] [-o OUT.flyer] "A>B 3" "B<A 1" ..` builds a flyer from a carry graph,
 in about a second for small graphs. It needs `target/release/graph-construct` (build command under "Research tools"), which can also
-`check FLYER..` the rules on real flyers and `build --from FLYER` to go on from a flyer. With `--free` `graph_build.mjs` keeps only when
+`check FLYER..` the rules on real flyers and `build --from FLYER [--timing FILE]` to go on from a flyer, also with other words: segments that
+still move the same keep their blocks, whatever their names. With `--free` `graph_build.mjs` keeps only when
 every segment moves, and `graph-construct build --timing FILE` then picks the arrows. `tools/graph_bench.mjs GRAPHS.json` compares
-built, estimated and best known PL; `tools/graph_explore.mjs SEGMENTS MOVES CYCLE` goes through all graphs where every segment plays the
-same part; `tools/graph_evolve.mjs` and `tools/word_evolve.mjs MOVES CYCLE LOG` keep changing graphs or words and build the results.
+built, estimated and best known PL, and `--rebuild FLYER..` builds real flyers again from scratch; `tools/graph_explore.mjs SEGMENTS MOVES CYCLE` goes through all graphs where every segment plays the
+same part; `tools/graph_evolve.mjs` and `tools/word_evolve.mjs MOVES CYCLE LOG` keep changing graphs or words and build the results (the
+last one changes the best flyers so far, `--start FLYER` to begin with one, `--rows` for segments that make all their moves in a row, which is
+the lightest from 3 bps on).
 The builder may use any arrow of the graph for a move as long as the numbers add up, and half of its attempts look for symmetric flyers
-(`tools/src/construct/build/symmetry.rs`). Built flyers get a quick check only: run the 80 cases before banking.
+(`tools/src/construct/build/symmetry.rs`). On large flyers up to four of its eight threads work on the same flyer, at different places.
+What changes a flyer are the *squeezers* (the list `SQUEEZERS` in `tools/src/construct/build.rs`: a flyer in, a changed one out).
+`graph-construct squeeze DIR --mix NAME=TURNS,..` shows in about 5 s whether other turns for them are better, with small builds and by going on from saved
+flyers; `--full` does the usual builds, about 90 s per mix. The test graphs are in `flyers/WIP/experiments/graph_constructor_20261216/timings`.
+The same graph always gives the same flyer. Built flyers get a quick check only: run the 80 cases before banking.
 
 **Graph search.** `python tools/graph_search.py MOVES CYCLE PL` finds a carry graph of flat segments under a push limit, or says
 that none exists under the rules of `estimate.js` (needs OR-Tools; options in the file).

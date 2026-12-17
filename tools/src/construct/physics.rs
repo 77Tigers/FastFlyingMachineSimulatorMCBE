@@ -12,7 +12,7 @@ pub const REACH: i32 = 31;
 pub type Offsets = u64;
 
 /// When something moves: one step at each tick of `moves`, repeated every `c` ticks.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Track {
     pub c: i32,
     pub moves: u64,
@@ -29,6 +29,10 @@ impl Track {
     }
     pub fn goes(&self, t: i32) -> bool {
         self.moves >> t.rem_euclid(self.c) & 1 == 1
+    }
+    /// These ticks (as bits) on a clock that starts t ticks later.
+    pub fn later(c: i32, ticks: u64, t: i32) -> u64 {
+        (0..c).filter(|&k| ticks >> ((k + t) % c) & 1 == 1).fold(0, |set, k| set | 1 << k)
     }
     /// Steps made from tick 0 to the start of tick t.
     pub fn made(&self, t: i32) -> i32 {
