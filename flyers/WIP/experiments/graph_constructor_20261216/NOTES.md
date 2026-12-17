@@ -171,6 +171,7 @@ Every set of words was built once (`word_evolve.mjs --every`), the best ones mor
 | 3 | [19](../../../bank/pl11/nineteen_segments_3bps.flyer) | 11 | 11 once, 10 nine times, 8 or 9 | 181 | nearly PL10 |
 | 3.33 | [2](../../../bank/pl21/two_segments_3p33.flyer) | 21 | 21, 21 | 40 | fewest blocks 64 (PL22) |
 | 3.33 | [3](../../../bank/pl17/three_segments_3p33.flyer) | 17 | 17, 17, 17 | 50 | |
+| 3.33 | [5](../../../bank/pl16/five_segments_3p33.flyer) | 16 | 16, 16, 15, 14, 13 | 72 | PL16 with 6 segments |
 | 3.57 | [3](../../../bank/pl23/three_segments_3p57.flyer) | 23 | 23, 22, 20 | 64 | fewest blocks 120 (PL21) |
 | 3.75 | [3](../../../bank/pl28/three_segments_3p75.flyer) | 28 | 28, 28, 28 | 81 | fewest blocks 97 (PL24) |
 
@@ -178,7 +179,7 @@ With so few segments uneven words (at 3 bps: move, move, wait, move, wait) are l
 constructor. Only moves at even ticks; at 3 bps odd ticks add nothing with 2 or 3 segments. Not all sets of 4 were built at 3.57 and 3.75 bps. A human flyer had 3 bps at PL12 with 7 segments.
 
 ## Unusual cycles (2026-12-17)
-The usual cycle has 2m + 4 ticks for m moves: a piston fires for 4 and is moved for 2 each. Other cycles work too; how each was made to work is in [GAPS.md](GAPS.md), rounds 8 to 19.
+The usual cycle has 2m + 4 ticks for m moves: a piston fires for 4 and is moved for 2 each. Other cycles work too; how each was made to work is in [GAPS.md](GAPS.md), rounds 8 to 19, 24 and 25.
 - **Shorter cycles** (1 move in 5 ticks): a piston fires once in several cycles. They are built as one long cycle.
 - **Longer cycles** leave idle ticks. The power of a piston has to be gone when it goes back in, and in a cycle with an odd number of ticks often no power block leaves in time. In the simulator a piston
   just stays out as long as it has power, so now it may wait up to 3 ticks for that. Smallest example: B>A, A<B, A<C with 1 move in 7 ticks.
@@ -186,6 +187,9 @@ The usual cycle has 2m + 4 ticks for m moves: a piston fires for 4 and is moved 
   and gives a timing to most graphs that had none. It costs about 2 blocks per carrier, so it does not make light flyers lighter. Segments of the usual words move in step or not at all together, so they
   can never take turns: either their glue is beside the piston all the time or never.
 - Pushers in random order must be of one arrow. Pushers of different segments cannot wait for each other.
+- **Odd cycles at speed.** [40/13 bps](../../../bank/pl18/ring13_40_13.flyer) (4 moves in 13 ticks) at PL18 with 13 segments: all have the word 1010101000000, one at each of the 13 start ticks. Before: PL39 with 26 segments.
+  [30/11 bps](../../../bank/pl11/eight_segments_30_11.flyer) (3 in 11) at PL11 with 8 segments, [PL12](../../../bank/pl12/seven_segments_30_11.flyer) with 7. Such a set is found by taking every start tick of one word and
+  letting the builder pick the arrows; then `word_evolve.mjs --any --start FLYER` makes it smaller and lighter.
 - The estimate is still lower than what is built: by 1 to 2 where the two segments of an arrow do everything themselves, by 2 to 4 where others carry pistons.
 
 ## What does not help (2026-12-16)
