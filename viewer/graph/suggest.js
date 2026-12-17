@@ -1,7 +1,9 @@
 // Suggestions: small changes of a carry graph that lower its push limit, by the estimate. As the squeezers change flyers, each suggester
 // here has its own idea of what to change, from what makes the heaviest segments heavy. Every change keeps the speed: each segment keeps
 // its moves per cycle and the cycle stays. A short search puts a few changes together, as several segments are often equally heavy.
-// tools/graph_suggest.mjs compares the suggesters with random changes.
+// Random changes take part too: built from the flyer, they find lighter flyers that the suggesters miss. tools/graph_suggest.mjs and
+// flyers/WIP/experiments/one_page_20261217 (change_study.mjs, NOTES.md) compare the suggesters with random changes; two that did no
+// better than random (a light segment carries a heavy one's piston; a push becomes a pull) were taken out.
 import {estimate} from './estimate.js?v=__GRAPH_HASH__';
 
 const R=Math.round;
@@ -40,29 +42,6 @@ export function factsOf(graph,result,real=result.loads){
 const step=(arrows,i,src,kind)=>({move:[arrows[i].src,arrows[i].dst,arrows[i].kind],to:[src,kind]});
 const moved=(graph,i,src,kind)=>({arrows:give(graph.arrows,i,src,kind),count:graph.count,did:[step(graph.arrows,i,src,kind)]});
 export const SUGGESTERS={
-  /** A heavy segment brings fewer pistons: one of its moves of another segment is made by a light segment. */
-  carry(graph,_,{heavy,lightest}){
-    const out=[];
-    for(const h of heavy)graph.arrows.forEach((arrow,i)=>{
-      if(arrow.src!==h)return;
-      for(const z of lightest)if(z!==h&&z!==arrow.dst)out.push(moved(graph,i,z,arrow.kind));
-    });
-    return out;
-  },
-  /** A heavy segment that is pushed often holds a row of pushers on glue and redstone: one push becomes a pull, by the same
-   * segment or a light one. One that is pulled more than its pushers need gets a push instead. */
-  pull(graph,_,{heavy,lightest,pushed,pulled}){
-    const out=[];
-    for(const h of heavy){
-      const from=pushed[h]>=2?'push':pulled[h]>=2&&pulled[h]>2*pushed[h]-1?'pull':null;
-      if(from)graph.arrows.forEach((arrow,i)=>{
-        if(arrow.dst!==h||arrow.kind!==from)return;
-        out.push(moved(graph,i,arrow.src,other(from)));
-        for(const z of lightest.slice(0,3))if(z!==h&&z!==arrow.src)out.push(moved(graph,i,z,other(from)));
-      });
-    }
-    return out;
-  },
   /** A heavy segment that is long: an arrow that makes it long changes way or source. */
   shorten(graph,result,{heavy,lightest}){
     const out=[];
@@ -109,15 +88,20 @@ export const SUGGESTERS={
   },
 };
 
-/** The steps of a suggestion in words, with `name(i)` for segment i. */
+/** The steps of a suggestion in words, with `name(i)` for segment i. Moves to a new segment are told with it. */
 export const describe=(did,name)=>{
-  const how=kind=>kind==='push'?'pushed':'pulled',added=did.find(step=>step.added!==undefined)?.added;
-  if(added!==undefined){
-    const from=[...new Set(did.filter(step=>step.move).map(step=>step.move[0]))].map(name),taken=did.filter(step=>step.move).length;
-    return `new segment ${name(added)} takes ${taken} move${taken>1?'s':''} from ${from.join(', ')}`;
+  const how=kind=>kind==='push'?'pushed':'pulled',parts=[];
+  for(const step of did){
+    const grown=step.move&&parts.find(part=>part.added===step.to[0]);
+    if(step.added!==undefined)parts.push({added:step.added,from:[],taken:0});
+    else if(grown){grown.taken++;if(!grown.from.includes(step.move[0]))grown.from.push(step.move[0]);}
+    else parts.push(step);
   }
-  return did.map(({move:[src,dst,kind],to:[by,way]})=>by===src?`${name(dst)}: ${how(way)}, not ${how(kind)}, by ${name(src)}`
-    :`${name(dst)}: ${how(way)} by ${name(by)}, not ${how(kind)} by ${name(src)}`).join(' · ');
+  return parts.map(part=>{
+    if(part.added!==undefined)return `new segment ${name(part.added)} takes ${part.taken} move${part.taken>1?'s':''} from ${part.from.map(name).join(', ')}`;
+    const {move:[src,dst,kind],to:[by,way]}=part;
+    return by===src?`${name(dst)}: ${how(way)}, not ${how(kind)}, by ${name(src)}`:`${name(dst)}: ${how(way)} by ${name(by)}, not ${how(kind)} by ${name(src)}`;
+  }).join(' · ');
 };
 
 /** Changes of the same kinds at random, the same ones every time for the same graph: what the suggesters have to beat. */
@@ -129,10 +113,11 @@ export function randomChanges(graph,_,__,seed=1){
   return out;
 }
 
-/** Changes from the suggesters `names`, taking turns, `per` from each. */
-export function smartChanges(names=Object.keys(SUGGESTERS)){
-  return (graph,result,facts,_,per)=>{
+/** Changes from the suggesters `names`, taking turns, `per` from each, and with `random` as many random changes. */
+export function smartChanges(names=Object.keys(SUGGESTERS),{random=true}={}){
+  return (graph,result,facts,seed,per)=>{
     const lists=names.map(name=>SUGGESTERS[name](graph,result,facts).slice(0,per).map(change=>({...change,by:name}))),out=[];
+    if(random)lists.push(randomChanges(graph,result,facts,seed).slice(0,per).map(change=>({...change,by:'random'})));
     for(let k=0;k<per;k++)for(const list of lists)if(list[k])out.push(list[k]);
     return out;
   };

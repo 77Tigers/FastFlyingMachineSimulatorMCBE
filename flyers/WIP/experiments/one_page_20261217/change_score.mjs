@@ -18,3 +18,17 @@ line('random only',rows.filter(r=>r.tags.length===1&&r.tags[0]==='random'));
 console.log('\nby the change of the estimate:');
 for(const d of [...new Set(rows.map(r=>Math.max(-3,Math.min(3,r.drop))))].sort((a,b)=>a-b))line(`estimate ${d>0?'-':'+'}${Math.abs(d)}${Math.abs(d)===3?' or more':''}`,rows.filter(r=>Math.max(-3,Math.min(3,r.drop))===d));
 console.log('\ngraphs: flyer PL minus the flyer built again:',Object.entries([...graphs].map(g=>rows.find(r=>r.graph===g)).reduce((m,r)=>{const k=r.same?pl(r.real)-pl(r.same):'none';m[k]=(m[k]||0)+1;return m;},{})).map(([k,v])=>`${k}:${v}`).join(' '));
+
+// What the page shows: changes that lower the estimate. Among those, does the source matter?
+console.log('\nchanges that lower the estimate by 1 or more:');
+const shown=rows.filter(r=>r.drop>=1);
+for(const tag of tags)line(tag,shown.filter(r=>r.tags.includes(tag)));
+line('any suggester',shown.filter(r=>r.tags.some(t=>t!=='random')));
+line('random only',shown.filter(r=>r.tags.length===1&&r.tags[0]==='random'));
+// Per graph, as the page would: the K changes that lower the estimate most (ties: fewest segments added), built; did one build lighter?
+const pick=(list,k)=>[...list].sort((a,b)=>b.drop-a.drop||a.grown-b.grown).slice(0,k);
+for(const k of [4,8]){
+  const score=name=>[...graphs].filter(g=>pick(rows.filter(r=>r.graph===g&&name(r)),k).some(r=>r.gain>0)).length;
+  console.log(`best ${k} by the estimate, graphs with a lighter build: suggesters ${score(r=>r.tags.some(t=>t!=='random'))}, random ${score(r=>r.tags.includes('random'))}, both ${score(()=>true)}`);
+  for(const tag of tags.filter(t=>t!=='random'))console.log(`  without ${tag.padEnd(18)} ${score(r=>r.tags.some(t=>t!==tag))}`);
+}

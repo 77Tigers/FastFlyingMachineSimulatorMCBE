@@ -3,11 +3,12 @@
 //   node tools/graph_suggest.mjs --test FILE... [--budget 80] [--jobs 7] [--only NAME,NAME] [--most 40] [--build] [--verify K] [--quick]
 // --test takes .flyer files (their graph and words, from target/release/graph-construct timing) and logs of graphs (.jsonl lines with
 // arrows and cycle, complete graphs only, `--most` evenly spread of each). Every way of choosing changes gets the same search and the same
-// number of estimates: all suggesters, random changes, and all suggesters but one, for each one. A suggester that the others do as well
-// without, or that random changes beat, has no place in suggest.js. Only the push limit of a built flyer counts in the end: --build builds
+// number of estimates: what the website uses (all suggesters and random changes, taking turns), all suggesters alone, random changes alone,
+// and the website's mix but one suggester, for each one. A suggester that the others do as well without, or that random changes beat,
+// has no place in suggest.js. Only the push limit of a built flyer counts in the end: --build builds
 // the graph and the best suggestion of each way (from the flyer if there is one, as Build on the website does), and a suggestion only counts
 // if it builds lighter than both the flyer and the graph built without the change; --verify K builds the K best suggestions by the estimate
-// (1 with --build) and keeps the lightest. --quick: only all suggesters and random changes.
+// (1 with --build) and keeps the lightest. --quick: only the website's mix, all suggesters and random changes.
 import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
 import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
@@ -53,7 +54,7 @@ function graphsOf(files,most){
 
 const ways=(only,quick)=>{
   const all=Object.keys(SUGGESTERS).filter(name=>!only||only.includes(name));
-  return {all,list:['suggesters','random',...all.length>1&&!quick?all.map(name=>`without ${name}`):[]]};
+  return {all,list:['page','suggesters','random',...all.length>1&&!quick?all.map(name=>`without ${name}`):[]]};
 };
 /** The push limit of a flyer built for this timing, from the graph's flyer if it has one; null if none flies. */
 function built(graph,result,arrows,id){
@@ -66,8 +67,9 @@ function built(graph,result,arrows,id){
   }catch{return null;}
 }
 function changesFor(way,all){
-  if(way==='random')return (graph,result,facts,seed,per)=>randomChanges(graph,result,facts,seed).slice(0,per*Object.keys(SUGGESTERS).length);
-  if(way==='suggesters')return smartChanges(all);
+  if(way==='random')return (graph,result,facts,seed,per)=>randomChanges(graph,result,facts,seed).slice(0,per*(Object.keys(SUGGESTERS).length+1));
+  if(way==='suggesters')return smartChanges(all,{random:false});
+  if(way==='page')return smartChanges(all);
   return smartChanges(all.filter(name=>`without ${name}`!==way));
 }
 
@@ -112,7 +114,7 @@ if(!isMainThread){
     }
     if(build)for(const way of list)for(const r of results.get(way))if(r.built!==null)
       console.log(`  ${way}: ${r.graph.name}: flyer ${r.graph.real??'-'}, built without change ${unchanged.get(r.graph)??'-'}, suggestions ${r.tried.join(' ')} (estimate ${r.pl} -> ${r.pl-r.drop}): ${r.did}`);
-    const by=new Map();for(const r of results.get('suggesters'))for(const name of r.by)by.set(name,(by.get(name)??0)+1);
+    const by=new Map();for(const r of results.get('page'))for(const name of r.by)by.set(name,(by.get(name)??0)+1);
     console.log('steps of the best suggestions by suggester:',[...by].map(([k,v])=>`${k} ${v}`).join(', '));
   }else{
     const graph=parse(args);if(!graph.complete)throw Error('Every segment needs the same number of moves');

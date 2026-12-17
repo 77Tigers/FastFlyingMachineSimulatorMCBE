@@ -143,11 +143,12 @@ WebAssembly in eight workers, first a quick one, then rounds that go on from the
 Half the first round starts from the flyer in view, so segments that still move the same keep their blocks. Opening a flyer never builds.
 The flyer and its graph are saved in the browser together.
 **Suggestions** (Graph tab) are small changes of the graph that should lower the PL and keep the speed: `suggest.js` searches up to three
-changes together by the estimate, in a worker (`suggester.js`), and while nothing else is built the best are built from the flyer in view
+changes together by the estimate, from four suggesters (shorten a long heavy segment, give the second pusher the power, fewer partners,
+a new helper segment) and random changes in turn, in a worker (`suggester.js`), and while nothing else is built the best are built from the flyer in view
 with four workers, a short build each. Built ones show their real PL (no `?`) and come first; those that build no lighter go away.
 Pointing at one shows it on the graph (white: added, faded: taken away), clicking makes it, and a built one brings its flyer.
-`node tools/graph_suggest.mjs "A>B 3" ..` lists the suggestions for a graph; `--test FILE.. [--verify K]` compares the suggesters with
-random changes, by the estimate and by building the K best from the flyer.
+`node tools/graph_suggest.mjs "A>B 3" ..` lists the suggestions for a graph; `--test FILE.. [--verify K]` compares the page's mix, the
+suggesters alone and random changes, by the estimate and by building the K best from the flyer.
 
 **Graph constructor.** `node tools/graph_build.mjs [--cycle RT] [-o OUT.flyer] "A>B 3" "B<A 1" ..` builds a flyer from a carry graph,
 in about a second for small graphs. It needs `target/release/graph-construct` (build command under "Research tools"), which can also

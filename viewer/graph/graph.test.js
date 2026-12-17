@@ -197,4 +197,6 @@ test('suggestions keep every segment at its moves, lower the estimate, and say w
   }
   assert.equal(describe([{move:[0,1,'push'],to:[2,'pull']}],i=>'ABC'[i]),'B: pulled by C, not pushed by A');
   assert.equal(describe([{move:[0,1,'push'],to:[0,'pull']}],i=>'ABC'[i]),'B: pulled, not pushed, by A');
+  assert.equal(describe([{added:3},{move:[1,2,'push'],to:[3,'push']},{added:4},{move:[0,2,'pull'],to:[4,'pull']},{move:[0,1,'push'],to:[2,'push']}],i=>'ABCDE'[i]),
+    'new segment D takes 1 move from B · new segment E takes 1 move from A · B: pushed by C, not pushed by A');
 });

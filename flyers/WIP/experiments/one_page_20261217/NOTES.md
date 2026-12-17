@@ -79,3 +79,21 @@ partners, no tentacles; power: a second pusher shares redstone; helper: a new se
   really build lighter.
 - On the page: after flipping one arrow of the PL16 five-segment flyer (built at PL23), three suggestions built at PL20 within a minute,
   and taking one put that flyer in view.
+
+## Step 5: which changes build lighter (change_study.mjs, 2026-12-17 late)
+
+`change_study.mjs target/change_study.jsonl 6 30 30`: for 84 graphs (bank flyers and logged graphs), every change that a suggester
+proposes (6 from each, for the heaviest segments by the estimate and by the flyer) and 30 random changes, each built from the flyer
+(short build). "Lighter": lighter than both the flyer and the unchanged graph built again. `change_score.mjs` scores it. 2752 builds.
+
+- One change alone builds heavier by about 1.8 on average, whoever proposes it. What tells is the estimate: a change that lowers it by 1
+  builds lighter in 27% of cases, by 2 in 59%; one that keeps it in 13%, one that raises it by 1 in 6%. So the page ranks by the estimate.
+- Changes that lower the estimate, lighter when built: shorten 58% (estimate) / 43% (flyer), power 53%, partners 67% / 44% (15 changes),
+  random 35%, pull 39% / 22%, helper 30% / 25%, carry 18% / 22%.
+- As the page picks (the K changes that lower the estimate most, built; graphs with one that builds lighter): K=8: all suggesters 22,
+  random 21, shorten+power+partners+helper 22 (with 13 changes a graph instead of 23), those four and random 25, everything 25.
+  K=4: 20, 18, 19, 21, 22.
+- Carry and pull add nothing: no graph that only they made lighter, and the four others do as well without them. Taken out of suggest.js.
+- Helper (the only one that adds a segment) is weak per change but made 3 graphs lighter that nothing else did. Stays.
+- Random changes made 5 graphs lighter that no suggester did. The page's search now takes random changes in turn with the suggesters
+  (`smartChanges(names, {random})`); `graph_suggest.mjs --test` has the page's mix as `page`, all suggesters alone, random alone.
