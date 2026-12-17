@@ -59,7 +59,8 @@ Background: [plan of the constructor](../../../../GRAPH_CONSTRUCTOR_PLAN.md), [n
 | 17 | all speeds: a piston rides only with the two segments of its arrow, a rule that nothing asks for | a third segment can carry it for a part of the cycle ("hops"), which takes load from a heavy segment, and makes timings possible that were not | any segment that moves at the right tick may carry a piston, as long as the one at the start of the arrow is the last to do so before it fires | 4 moves: 22.90 and 23.41 (41 + 41 graphs, 2 seeds); 180 random graphs at 6 cycles: about 90 have a timing | 22.38 and 23.07; 134 have a timing, 133 of them built; 2 and 3 moves as before | kept |
 | 18 | unusual cycles: 46 of 140 random graphs have no timing, most of them for lack of power | a piston always fires for exactly 4 ticks: its power has to be gone 2 ticks after it fires. In the simulator it just stays out as long as it has power | let pistons stay out up to 3 ticks longer where the cycle has room for it | 40 graphs each: 1 in 7: 3 have a timing, 2 in 9: 18, 2 in 11: 21, 3 in 11: 18 | 9, 31, 36, 23; of 126 graphs with a timing 125 are built; nothing else changes | kept |
 | 19 | unusual cycles: the estimate is 2 to 4 too low | power: 2.2 blocks per segment built, 1.6 estimated; glue: each block of another segment that carries a piston misses 1.2 (regression over 284 graphs) | estimate: two pistons share a power block only if one place is beside both; an observer of a segment that is not at the arrow needs a glue block to face; a carrier needs a block and one to get there | 328 graphs kept aside: too low 1567, too high 42 (squares) | 1167, 72; builds the same (+0.03 PL, 158 graphs) | kept |
-| 20 | 3.33 bps: the loop at the back is 3 blocks too heavy for PL14 | the segments of the usual loop move in step, so no other can carry a piston for a while; uneven segments can | the best uneven tails of round 14 again, now with carriers | best of 38 tails: 3 too heavy (8 segments) | | open |
+| 20 | 3.33 bps: the loop at the back is 3 blocks too heavy for PL14 | the segments of the usual loop move in step, so no other can carry a piston for a while; uneven segments can | the best uneven tails of round 14 again, now with carriers | 38 tails of 7 to 10 segments, 3 seeds: PL16 at best | the same, with and without carriers | no gain: PL15 stays |
+| 21 | large graphs at 3.33 bps: 19 segments, estimate 16 and a flyer with PL16 exists, built PL20 to 23 | not enough search: with 16 times the steps PL17. One step takes 0.6 ms with 19 segments, 0.1 ms in a small flyer, though it changes one place | do less work that has nothing to do with that place: cost maps only as far as glue can get, clean up only segments that lost something; the time saved goes into more steps | 9 bank flyers with 7 to 20 segments, 4 seeds: sum of PL 173.0 in 14.9 s | 168.8 in 14.0 s; small graphs 337.5 to 336.5 | kept |
 
 ### What round 1 showed
 
@@ -225,6 +226,15 @@ lately, what the loads consist of, double use, crowding, free room, distances, s
 - Counting the glue block for every observer is better still on paper (1035 instead of 1272 on the first set), but puts three well-known flyers too high: an observer of the segment that brings the
   piston faces the very glue that holds it.
 - 3 moves in 11 ticks is still the hardest: 4 of 15 graphs are not built with the first timing (two pushers in random order of which one is also carried by a third segment); then the next best is taken.
+
+### What rounds 20 and 21 showed (3.33 bps tails and large graphs, 2026-12-17, 10:07-10:42)
+
+- Segments of the usual words move in step or at other ticks altogether, so none can carry a piston for the other for a while. Uneven tails can, but the 38 best tails of round 14 are as heavy as before.
+- The graphs of my own best flyers were the widest gap left: the estimate is right (PL16 exists), the builder got 20 to 23 in its usual 2 s. More steps help: 40% more make 0.8 PL at 7 to 20 segments.
+- Not the heat (a lower one for large flyers is a little worse) and not the team: eight builders on one flyer are as good as two teams of four in the same time. Longer turns save waiting but are worse.
+- Tried and dropped: a squeezer that copies the pistons around a light segment to a heavy one that moves alike. The exact places are free for 1 in 10 pistons; with free places for the rest it is no better than
+  `replace`. Looking for short glue paths first: no faster.
+- The steps are the same as before for the same seed, except that cleaning up draws fewer random numbers.
 
 ## Later
 

@@ -175,6 +175,17 @@ Every set of words was built once (`word_evolve.mjs --every`), the best ones mor
 With so few segments uneven words (at 3 bps: move, move, wait, move, wait) are lighter than all moves in a row. Two segments were not possible at 3.57 and 3.75 bps, by the rules of the
 constructor. Only moves at even ticks; at 3 bps odd ticks add nothing with 2 or 3 segments. Not all sets of 4 were built at 3.57 and 3.75 bps. A human flyer had 3 bps at PL12 with 7 segments.
 
+## Unusual cycles (2026-12-17)
+The usual cycle has 2m + 4 ticks for m moves: a piston fires for 4 and is moved for 2 each. Other cycles work too; how each was made to work is in [GAPS.md](GAPS.md), rounds 8 to 19.
+- **Shorter cycles** (1 move in 5 ticks): a piston fires once in several cycles. They are built as one long cycle.
+- **Longer cycles** leave idle ticks. The power of a piston has to be gone when it goes back in, and in a cycle with an odd number of ticks often no power block leaves in time. In the simulator a piston
+  just stays out as long as it has power, so now it may wait up to 3 ticks for that. Smallest example: B>A, A<B, A<C with 1 move in 7 ticks.
+- **Pistons carried by others.** Any segment that moves at the right tick can carry a piston for a part of the cycle, as long as the segment at the start of the arrow brings it. This works at every speed
+  and gives a timing to most graphs that had none. It costs about 2 blocks per carrier, so it does not make light flyers lighter. Segments of the usual words move in step or not at all together, so they
+  can never take turns: either their glue is beside the piston all the time or never.
+- Pushers in random order must be of one arrow. Pushers of different segments cannot wait for each other.
+- The estimate is still lower than what is built: by 1 to 2 where the two segments of an arrow do everything themselves, by 2 to 4 where others carry pistons.
+
 ## What does not help (2026-12-16)
 - At 3.33 bps (2026-12-17): placing whole segments exactly with a solver (one or two are already the best possible, three are too many for it); sliding a group of pistons with
   its glue by one block; a price that is flat below the PL that is aimed for (0.1 PL lighter at best).

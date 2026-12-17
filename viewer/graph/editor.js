@@ -221,7 +221,7 @@ function start(improve=false,quiet=false){
     soon=setTimeout(start,200,improve,quiet);return;
   }
   if(flyer.got.some(value=>value!==flyer.moves))return stop('Every segment needs the same number of moves');
-  if(!flyer.timing.words)return stop('This graph has no timing that works');
+  if(!flyer.timing.words)return stop(flyer.timing.complete?'This graph has no timing that works':'No timing found for this graph');
   const text=timingText(flyer.timing,flyer.arrows);
   const old=improve&&last?.text===text?last:null,from=improve&&last?last.bytes:new Uint8Array();
   presses=improve?presses+1:0;
