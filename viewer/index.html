@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FastFlyer · Inspector</title>
   <link rel="stylesheet" href="./style.css?v=__STYLE_HASH__">
+  <link rel="stylesheet" href="./graph/graph.css?v=__GRAPH_HASH__">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js","@trystero-p2p/nostr":"./vendor/trystero-nostr/index.js","@trystero-p2p/core":"./vendor/trystero-core/index.js","@noble/secp256k1":"./vendor/noble-secp256k1/index.js"}}</script>
 </head>
 <body>
@@ -23,10 +24,14 @@
       <div id="step-counter">Initial state</div>
       <label class="push-limit-control" for="push-limit"><span>Push limit</span><input id="push-limit" type="number" min="0" step="1" value="12" disabled aria-label="Push limit" aria-description="Enter Edit mode to change the push limit"></label>
       <div class="player"><button id="reset" aria-label="Reset to start" title="Reset to start">↺</button><button id="direction" aria-label="Direction: forward" title="Toggle playback direction">→</button><button id="step" aria-label="Step forward" title="Step once">›</button><button id="play" aria-label="Play" title="Play / pause">▶</button></div>
+      <div class="segmented mode-switch" role="group" aria-label="Edit or view" title="View or edit the flyer and its graph (X)"><button id="mode-view" class="active" aria-pressed="true">View</button><button id="mode-edit" aria-pressed="false">Edit</button></div>
+      <div class="segmented shows" role="group" aria-label="What to show"><button id="shows-flyer" type="button" aria-pressed="false" title="Only the flyer">Flyer</button><button id="shows-both" type="button" class="active" aria-pressed="true" title="The flyer and its graph">Both</button><button id="shows-graph" type="button" aria-pressed="false" title="Only the graph">Graph</button></div>
       <div class="right-tabs" role="tablist" aria-label="Sidebar panels"><button id="tab-general" type="button" role="tab" aria-selected="true" aria-controls="panel-general" class="active">General</button><button id="tab-debug" type="button" role="tab" aria-selected="false" aria-controls="panel-debug">Debug</button><button id="tab-graph" type="button" role="tab" aria-selected="false" aria-controls="panel-graph">Graph</button></div>
     </div>
+    <div id="stage" class="stage">
     <section class="workspace">
       <div id="viewport">
+        <div id="stale" class="stale" hidden>Not up to date with the graph</div>
         <div id="viewport-label" class="viewport-label" hidden><span id="step-badge">INITIAL</span><span id="step-title">Initial configuration</span></div>
         <div id="canvas"></div>
         <div id="piston-label-layer" aria-hidden="true"></div>
@@ -37,13 +42,35 @@
         <button id="open-help" class="help-btn" type="button" aria-label="Need help?" title="Need help?"><span class="help-mark" aria-hidden="true">?</span><span class="help-text">Need help?</span></button>
       </div>
     </section>
-    <div id="splitter" role="separator" aria-orientation="vertical" aria-label="Resize side panel" tabindex="0" title="Drag to resize · double-click to reset"></div>
+    <div id="splitter" role="separator" aria-orientation="vertical" aria-label="Divide flyer and graph" tabindex="0" title="Drag to resize · double-click to reset"></div>
+    <section class="graph-side" aria-label="Carry graph">
+      <div class="graph-head">
+        <dl class="graph-stats">
+          <div class="pl" title="The push limit it needs. With ?: estimated, not measured"><dt>PL</dt><dd id="pl">—</dd></div>
+          <div><dt>Speed</dt><dd id="speed">—</dd></div>
+          <div title="In redstone ticks. Empty: the usual cycle for this many moves"><dt><label for="cycle">Cycle</label></dt><dd><input id="cycle" type="number" min="1" step="1" autocomplete="off" disabled></dd></div>
+          <div><dt>Segments</dt><dd id="graph-size">—</dd></div>
+          <div id="warning-box" hidden><dt>Check</dt><dd id="warning" class="warning"></dd></div>
+        </dl>
+        <button id="undo" class="subtle" type="button" title="Undo (Z) · redo (Y)" disabled>Undo</button>
+        <button id="tidy" class="subtle" type="button" title="Arrange the graph (T)" disabled>Tidy</button>
+      </div>
+      <div class="graph">
+        <svg id="board" role="application" aria-label="Carry graph"></svg>
+        <p id="graph-note" class="graph-note" role="status"></p>
+        <p id="empty" class="graph-note" hidden>Click anywhere to add a segment</p>
+        <p id="note" class="note" role="status" hidden></p>
+        <label class="build" title="After every change of the graph, make a flyer for it"><input id="build" type="checkbox" checked>Build<span id="build-state" role="status"></span></label>
+        <p id="hint" class="hint"></p>
+      </div>
+    </section>
+    </div>
     <aside id="right-panel" class="right-panel">
       <div id="panel-general" class="right-tab-content" role="tabpanel" aria-labelledby="tab-general">
       <div id="status" class="status panel-section" role="status" aria-live="polite">Loading…</div>
       <div class="panel-section navigation-panel">
         <div class="section-head"><span>CONTROLS</span></div>
-        <label class="range-setting" for="speed"><span>Game speed</span><output id="speed-label" for="speed">1×</output><input id="speed" type="range" min="0" max="100" step="1" value="50" autocomplete="off" aria-valuetext="1×"></label>
+        <label class="range-setting" for="game-speed"><span>Game speed</span><output id="speed-label" for="game-speed">1×</output><input id="game-speed" type="range" min="0" max="100" step="1" value="50" autocomplete="off" aria-valuetext="1×"></label>
         <label class="range-setting" for="player-speed"><span>Player speed</span><output id="player-speed-label" for="player-speed">1×</output><input id="player-speed" type="range" min="0" max="100" step="1" value="50" autocomplete="off" aria-valuetext="1×"></label>
         <label class="range-setting" for="sensitivity"><span>Mouse sensitivity</span><output id="sensitivity-label" for="sensitivity">1×</output><input id="sensitivity" type="range" min="0" max="100" step="1" value="50" autocomplete="off" aria-valuetext="1×"></label>
         <label class="range-setting" for="rotate-speed"><span>Camera rotate speed</span><output id="rotate-speed-label" for="rotate-speed">1×</output><input id="rotate-speed" type="range" min="0" max="100" step="1" value="50" autocomplete="off" aria-valuetext="1×"></label>
@@ -54,7 +81,6 @@
       </div>
       <div id="multiplayer-panel" class="panel-section multiplayer-panel" hidden><div class="section-head"><span>MULTIPLAYER</span><span id="mp-count" class="tiny"></span></div><p id="mp-status" class="mp-status"></p><div id="mp-invite-row" class="mp-invite-row"><input id="mp-invite" type="text" readonly aria-label="Invite link"><button id="mp-copy" type="button" class="subtle">Copy</button></div><ul id="mp-players" class="mp-players" aria-label="Players"></ul></div>
       <div class="panel-section floor-panel"><label class="toggle"><input id="show-floor" type="checkbox" checked>Show floor</label></div>
-      <div class="panel-section mode-panel"><div class="section-head"><span>EDIT / VIEW</span></div><div class="segmented mode-select" role="group" aria-label="Edit or view"><button id="mode-view" class="active" aria-pressed="true">View</button><button id="mode-edit" aria-pressed="false">Edit</button></div></div>
       </div>
       <div id="panel-debug" class="right-tab-content" role="tabpanel" aria-labelledby="tab-debug" hidden>
         <div id="inspector-section" class="panel-section"><div class="section-head"><span>INSPECTOR</span></div><div id="inspector" class="empty-inspector">Select a block to see its state, owner, and coordinates.</div></div>
@@ -62,10 +88,10 @@
         <details class="panel-section slice-panel"><summary>Slice filter <span>optional</span></summary><div class="slice-footer-controls"><div class="slice-row"><label><input id="slice-x-on" type="checkbox"> X</label><input id="slice-x" type="number" value="0"></div><div class="slice-row"><label><input id="slice-y-on" type="checkbox"> Y</label><input id="slice-y" type="number" value="1"></div><div class="slice-row"><label><input id="slice-z-on" type="checkbox"> Z</label><input id="slice-z" type="number" value="0"></div></div></details>
         <div class="panel-section playback-detail-panel"><div class="section-head"><span>PLAYBACK DETAIL</span></div><div class="segmented mode-select" role="group" aria-label="Playback detail"><button id="mode-ticks" class="active" aria-pressed="true">Ticks</button><button id="mode-detailed" aria-pressed="false">Detailed</button></div></div>
       </div>
-      <div id="panel-graph" class="right-tab-content graph-panel" role="tabpanel" aria-labelledby="tab-graph" hidden>
-        <div class="graph-head"><dl id="graph-stats" class="graph-stats"></dl><label class="toggle"><input id="graph-circle" type="checkbox" checked>Main ring on a circle</label><a id="graph-edit" class="subtle" href="./graph/index.html" target="_blank" rel="noopener" title="Open this graph in the graph editor" hidden>Edit</a></div>
-        <div class="graph-area"><div id="graph" class="graph"></div><p id="graph-note" class="graph-note" role="status"></p></div>
-        <dl id="graph-selected" class="graph-stats" aria-live="polite"></dl>
+      <div id="panel-graph" class="right-tab-content" role="tabpanel" aria-labelledby="tab-graph" hidden>
+        <div class="panel-section"><div class="section-head"><span>SHOW</span></div>
+          <label class="toggle"><input id="circle" type="checkbox" checked>Main ring on a circle</label>
+        </div>
       </div>
     </aside>
   </main>
@@ -110,7 +136,7 @@
             <dt>↺</dt><dd>Reset to the starting state.</dd>
             <dt>J / L</dt><dd>Set playback backward / forward and take one step in that direction.</dd>
             <dt>K</dt><dd>Play or pause.</dd>
-            <dt>X</dt><dd>Switch Edit / View. Returning to View with X starts playback.</dd>
+            <dt>X</dt><dd>Switch Edit / View, for the flyer and its graph. Returning to View with X starts playback.</dd>
             <dt>Game speed</dt><dd>0.1× to 30×. At 1× the simulation runs 10 ticks per second.</dd>
           </dl>
         </section>
@@ -132,8 +158,9 @@
             <dt>Browse flyer bank</dt><dd>Search, filter and sort the collection, or click a bar in the chart to open a fastest flyer at that push limit. “At frontier” keeps new speed records (over 0.002 bps better than lower limits), one-limit-higher improvements, and flyers within 0.005 bps of each retained limit’s best. Flyers open paused; copy the page URL to share the selected bank flyer.</dd>
             <dt>Open .flyer</dt><dd>Load a file from your computer. It stays in your browser and is never uploaded. Click its title to rename it.</dd>
             <dt>Slime and honey</dt><dd>In View mode, click a slime or honey block to color its whole connected segment purple. It stays marked while the flyer moves, and in the Graph tab.</dd>
-            <dt>Side panel</dt><dd>Drag its left edge to resize it, or double-click the edge to reset. Graph has its own width, separate from General and Debug.</dd>
-            <dt>Graph</dt><dd>The Graph tab shows which slime or honey segments bring pistons to which others. Blue arrows push, red arrows pull, and the number is how often per cycle. The number in a node is its max load. Point at a node to color that segment purple in the flyer, or at an arrow to color both its segments and outline its pistons; click to keep it. Scroll to zoom, drag to pan, double-click to fit. Edit opens the graph in the <a href="./graph/index.html" target="_blank" rel="noopener">graph editor</a>, where you can draw graphs of your own and see the push limit they would need.</dd>
+            <dt>Layout</dt><dd>Flyer, Both and Graph choose what is shown; drag the line between flyer and graph, double-click it to share the width equally. Click the open tab of the side panel to close it.</dd>
+            <dt>Graph</dt><dd>Beside the flyer: which slime or honey segments bring pistons to which others. Blue arrows push, red arrows pull, and the number is how often per cycle. The number in a node is the size of the segment's heaviest move, measured on the flyer; the bar under it shows when it moves. Point at a node or arrow to color it in the flyer, click to keep it. Scroll to zoom, drag to pan, double-click to fit.</dd>
+            <dt>Editing the graph</dt><dd>In Edit mode: click adds a segment, drag from a segment adds a push arrow (S held or right button: pull), Shift+click adds an arrow from the selected segments. Click an arrow for one more, right-click for one less, F turns it around between push and pull, Q deletes what the mouse points at. Keys go to the side the mouse is on. Numbers that end in ? are estimates: the flyer is not built for the graph yet. With Build ticked, every change makes a flyer for the graph, and it keeps getting lighter for a while.</dd>
             <dt>New flyer</dt><dd>Start an Untitled six-block engine at push limit 12. You will be warned before replacing substantial edits.</dd>
             <dt>Edit / View</dt><dd>Edit resets to tick 0 and disables playback. Choose a hotbar slot with 1–9 or 0. Right-click a block within 36 blocks to place beside it; pistons default to +X and stickies to −X. While holding right-click, directional blocks use the last player-movement direction; mouse turning does not change facing. With a non-directional block, the first cell looks placed immediately. Your first movement chooses an axis, then aiming into empty space previews further ghost blocks along that axis, stopping before an occupied cell. Release to place. Left-click deletes; in fullscreen, hold it to break blocks within 36 blocks. Z undoes, as far back as you like. C or middle-click picks a block type. T cycles piston states or toggles observer power. Change push limit in the bar above the canvas.</dd>
             <dt>Export</dt><dd>Download the current time-zero design, including edits, as a .flyer file.</dd>

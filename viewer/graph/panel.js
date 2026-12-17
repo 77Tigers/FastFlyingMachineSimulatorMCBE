@@ -1,0 +1,664 @@
+// The graph beside the flyer: shows the carry graph of the flyer in view, changes it, and has flyers built for it.
+// A graph is {nodes:[{name,x,y}],arrows:[{src,dst,kind,moves}],cycle}: arrows name their segments, cycle null is the usual one.
+import {el,R,curve,strokeWidth,arrowHeads,layout,rounded,distance} from './view.js?v=__GRAPH_HASH__';
+import {flyersOf,usualCycle} from './estimate.js?v=__GRAPH_HASH__';
+import {read,write} from './text.js?v=__GRAPH_HASH__';
+import {bodyName,identify} from './blocks.js?v=__GRAPH_HASH__';
+import {timingText} from './plan.js?v=__GRAPH_HASH__';
+import {maker} from './maker.js?v=__GRAPH_HASH__';
+import {parseFlyer} from '../flyer-io.js?v=__IO_HASH__';
+
+const $=id=>document.getElementById(id);
+const SPACING=125,SETTINGS='fastflyer-graph';
+const nameOf=({src,dst,kind})=>`${src} ${kind} ${dst}`;
+const sameArrow=a=>b=>a.src===b.src&&a.dst===b.dst&&a.kind===b.kind;
+const copyOf=({nodes,arrows,cycle})=>({nodes:nodes.map(node=>({...node})),arrows:arrows.map(arrow=>({...arrow})),cycle});
+function flyersIn({nodes,arrows}){
+  const index=new Map(nodes.map((node,i)=>[node.name,i]));
+  return flyersOf(nodes.length,arrows.map(arrow=>({...arrow,src:index.get(arrow.src),dst:index.get(arrow.dst)}))).filter(flyer=>flyer.moves);
+}
+/** What makes graphs the same: all but where the segments are drawn. */
+const shapeOf=graph=>JSON.stringify([graph.nodes.map(node=>node.name).sort(),graph.arrows.map(a=>`${nameOf(a)} ${Number(a.moves.toFixed(2))}`).sort(),
+  graph.cycle??usualCycle(Math.max(0,...flyersIn(graph).map(flyer=>flyer.moves)))]);
+const sameBytes=(a,b)=>a.length===b.length&&a.every((byte,i)=>byte===b[i]);
+
+/** The graph panel of the page. `port` is what the page does for it: engine(): the compiled simulator; install(bytes, how): puts a flyer in view,
+ * which must come back as show(bytes, how); remember(): an undo step before a change, forget() drops it; undo(), redo(), canUndo(); editing():
+ * whether the graph may be changed; point(item), pick(item): {body} or {arrow} as numbered in the flyer, or null; stale(is): whether the flyer in
+ * view is from before the last change of the graph; over(is): whether the mouse is on the graph; save(): after a change. */
+export function graphPanel(port){
+const board=$('board');
+let graph={nodes:[],arrows:[],cycle:null};
+/** The flyer in view: {bytes, names: the segment that each body is, found: what its run showed or null, graph: the one it has or null, shape: of that
+ * graph, built: it was made for that graph, follow: the graph on the board becomes that of the flyer once it is known; places and world: where the
+ * glue of every body is, in the file and in the page}. */
+let flyer=null;
+let selection=new Set(),hover=null,marked=null;
+let now=null,base=null; // the estimates of the graph on the board, and of the graph that the flyer has
+const view={x:0,y:0,scale:1,moved:false};
+let mouse=null,press=null,over=false; // mouse: where it is on the board, null when away
+
+const nodeNamed=name=>graph.nodes.find(node=>node.name===name);
+/** Whether the flyer in view has the graph on the board. */
+const fresh=()=>!!flyer?.graph&&flyer.shape===shapeOf(graph);
+
+// ---- The flyer in view
+let worker=null,job=0;
+function startWorker(){
+  worker=new Worker(new URL('./worker.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
+  worker.onerror=event=>{
+    worker.terminate();worker=null;if(flyer)flyer.asked=false;
+    say(`Could not read the flyer: ${event.message||'the code did not load. The site may be unreachable, or an ad blocker may be stopping it'}`);
+  };
+  worker.onmessage=({data})=>{if(data.job===job)measured(data);};
+}
+/** Runs the flyer in view if that is still to be done and the graph can be seen. */
+function examine(){
+  if(!flyer||flyer.found||flyer.asked||!port.engine()||!board.clientWidth)return;
+  flyer.asked=true;
+  if(!worker)startWorker();
+  worker.postMessage({job:++job,module:port.engine(),bytes:flyer.bytes});
+  if(!graph.nodes.length)say('Simulating…');
+}
+/** A flyer by itself. `origin`: where its file starts in the page. */
+function flyerOf(bytes,origin=[0,0,0]){
+  const {at,bodyOf,bodies}=identify(parseFlyer(bytes)),places=bodies.map(()=>[]);
+  for(const [id,i] of at)if(bodyOf[i]>=0)places[bodyOf[i]].push(id);
+  const world=places.map(list=>list.map(id=>id.split(',').map((v,k)=>Number(v)+origin[k]).join()));
+  return {bytes,places,world,names:bodies.map(body=>body.name),found:null,graph:null,shape:'',built:false,follow:true};
+}
+/** Another flyer is in view. `how`: {origin} and nothing more for one that was opened, {again:true} for the same one, {edited:true} after a change of its blocks,
+ * {built:{marks,names,graph}} for one that was made for this graph, {saved,undone} for a snapshot. */
+function show(bytes,how={}){
+  if(how.again||(flyer&&!how.saved&&!how.built&&sameBytes(bytes,flyer.bytes)&&(fresh()||!flyer.graph)))return;
+  if(!how.built)stopBuilding();
+  const old=flyer;
+  if(how.saved){
+    graph=copyOf(how.saved.graph);flyer=how.saved.flyer;flyer.asked=!!flyer.found;$('cycle').value=graph.cycle??'';wanted=shapeOf(graph);
+    refresh();examine();
+    if(!view.moved)fit();
+    if(how.undone&&!fresh())wantFlyer();
+    return;
+  }
+  flyer=flyerOf(bytes,how.origin);
+  if(how.built)nameBuilt(how.built);
+  else if(how.edited&&old)flyer.names=keptNames(old,flyer);
+  else{graph={nodes:[],arrows:[],cycle:null};selection=new Set();view.moved=false;$('cycle').value='';}
+  refresh();examine();
+}
+function nameBuilt({marks,names,graph:own}){
+  const corner=[Infinity,Infinity,Infinity],at=new Map();
+  for(const id of parseFlyer(flyer.bytes).cells.keys())id.split(',').forEach((v,k)=>{corner[k]=Math.min(corner[k],Number(v));});
+  flyer.places.forEach((list,body)=>list.forEach(id=>at.set(id,body)));
+  marks.forEach((mark,i)=>{const body=at.get(mark.map((v,k)=>v+corner[k]).join());if(body!==undefined)flyer.names[body]=names[i];});
+  Object.assign(flyer,{graph:own,shape:shapeOf(own),built:true,follow:false});
+}
+/** After a change of the blocks a body keeps the name of the one that most of its blocks were in. */
+function keptNames(old,flyer){
+  const was=new Map(),votes=[],names=Array(flyer.names.length).fill(null),used=new Set();
+  old.world.forEach((list,body)=>list.forEach(id=>was.set(id,body)));
+  flyer.world.forEach((list,body)=>{
+    const count=new Map();for(const id of list)if(was.has(id))count.set(was.get(id),(count.get(was.get(id))||0)+1);
+    for(const [from,n] of count)votes.push([n,body,old.names[from]]);
+  });
+  for(const [,body,name] of votes.sort((a,b)=>b[0]-a[0]||a[1]-b[1]))if(!names[body]&&!used.has(name)){names[body]=name;used.add(name);}
+  return names.map(name=>{for(let i=0;!name;i++)if(!used.has(bodyName(i)))name=bodyName(i);used.add(name);return name;});
+}
+function measured({error,graph:found,progress,done}){
+  if(error)return say(`Could not read the flyer: ${error}`);
+  if(!found){if(!graph.nodes.length)say(`Simulating… ${Math.min(99,Math.round(progress*100))}%`);return;}
+  const follow=flyer.found?!flyer.built&&fresh():flyer.follow;
+  flyer.found=found;flyer.done=done;
+  if(!flyer.built){flyer.graph=graphOf(found,flyer.names);flyer.shape=shapeOf(flyer.graph);}
+  if(follow){
+    const nodes=flyer.graph.nodes,old=new Map(graph.nodes.map(node=>[node.name,node])),added=nodes.filter(node=>!old.has(node.name));
+    for(const node of nodes)if(old.has(node.name))Object.assign(node,{x:old.get(node.name).x,y:old.get(node.name).y});
+    if(added.length===nodes.length)arrange(flyer.graph,found.nodes);
+    else added.forEach(node=>putBeside(node,nodes.filter(other=>!added.includes(other)),flyer.graph.arrows));
+    graph=copyOf(flyer.graph);$('cycle').value=graph.cycle??'';wanted=flyer.shape;
+    if(!view.moved)fit();
+    if(!nodes.length)say('No slime or honey');
+  }
+  refresh();
+}
+/** The graph that a run showed. Without a cycle the moves are per second. */
+function graphOf({nodes,edges,cycle},names){
+  const most=Math.max(0,...nodes.map(node=>node.moves)),whole=value=>Math.abs(value-Math.round(value))<.02?Math.round(value):value;
+  return {nodes:nodes.map((_,i)=>({name:names[i],x:0,y:0})),
+    arrows:edges.filter(edge=>edge.moves>=.05).map(({src,dst,kind,moves})=>({src:names[src],dst:names[dst],kind,moves:whole(moves)})),
+    cycle:(cycle||10)===usualCycle(most)?null:cycle||10};
+}
+/** A place for a new segment: near those that it has arrows with, where there is most room. */
+function putBeside(node,others,arrows){
+  const near=others.filter(({name})=>arrows.some(a=>(a.src===node.name&&a.dst===name)||(a.dst===node.name&&a.src===name))),from=near.length?near:others;
+  const [x,y]=['x','y'].map(axis=>from.reduce((sum,other)=>sum+other[axis],0)/from.length);
+  let best=null;
+  for(const r of [.9,1.3])for(let k=0;k<24;k++){
+    const at=[x+r*SPACING*Math.cos(k*Math.PI/12),y+r*SPACING*Math.sin(k*Math.PI/12)],room=Math.min(SPACING,...others.map(other=>distance(at,[other.x,other.y])));
+    if(!best||room>best.room+1)best={room,at};
+  }
+  [node.x,node.y]=best.at;others.push(node);
+}
+/** A segment or arrow of the graph as numbered in the flyer, and back. */
+function inFlyer(item){
+  if(!item||!flyer)return null;
+  const body=name=>flyer.names.indexOf(name);
+  if(!item.arrow)return body(item.node)<0?null:{body:body(item.node)};
+  const arrow={src:body(item.arrow.src),dst:body(item.arrow.dst),kind:item.arrow.kind};
+  return arrow.src<0||arrow.dst<0?null:{arrow:flyer.found?.edges.find(sameArrow(arrow))??{...arrow,pistons:[]}};
+}
+const inGraph=item=>!item||!flyer?null:item.arrow?{arrow:{...item.arrow,src:flyer.names[item.arrow.src],dst:flyer.names[item.arrow.dst]}}:{node:flyer.names[item.body]};
+
+// ---- Changing the graph. Every function here calls changed() once, and port.remember() before it.
+function changed(){
+  const names=new Set(graph.nodes.map(node=>node.name));
+  selection=new Set([...selection].filter(name=>names.has(name)));
+  refresh();
+  if(shapeOf(graph)!==wanted)wantFlyer();
+  port.save();
+}
+/** After anything that may change what is shown. */
+function refresh(){
+  aim();update();showFacts();draw();
+  port.stale(!!flyer?.graph&&!fresh());
+}
+function freeName(){
+  const used=new Set(graph.nodes.map(node=>node.name));
+  for(let i=0;;i++)if(!used.has(bodyName(i)))return bodyName(i);
+}
+function addNode([x,y]){
+  const node={name:freeName(),x,y};
+  graph.nodes.push(node);return node.name;
+}
+/** One more push or pull of `dst` by each source. */
+function connect(sources,dst,kind){
+  for(const src of sources)if(src!==dst){
+    const arrow={src,dst,kind,moves:1},old=graph.arrows.find(sameArrow(arrow));
+    if(old)old.moves++;else graph.arrows.push(arrow);
+  }
+}
+/** Shift+click: arrows from everything selected to `name`, or to a new segment. */
+function extend(name,kind){
+  const from=[...selection];
+  if(name&&!from.some(src=>src!==name)){selection=new Set([name]);draw();return;}
+  port.remember();
+  name??=addNode(toGraph(mouse));
+  connect(from,name,kind);
+  if(from.length<2)selection=new Set([name]); // so that further clicks make a chain
+  changed();
+}
+function remove(names,arrow){
+  if(!names.size&&!arrow)return;
+  port.remember();
+  graph.nodes=graph.nodes.filter(node=>!names.has(node.name));
+  graph.arrows=graph.arrows.filter(other=>other!==arrow&&!names.has(other.src)&&!names.has(other.dst));
+  changed();
+}
+function setMoves(arrow,moves){
+  if(moves<=0)return remove(new Set(),arrow);
+  port.remember();arrow.moves=moves;changed();
+}
+function flip(arrow){
+  port.remember();
+  arrow.kind=arrow.kind==='push'?'pull':'push';
+  const twin=graph.arrows.find(other=>other!==arrow&&sameArrow(arrow)(other));
+  if(twin){arrow.moves+=twin.moves;graph.arrows=graph.arrows.filter(other=>other!==twin);}
+  changed();
+}
+
+// ---- Copy and paste
+const part=names=>({nodes:graph.nodes.filter(node=>names.has(node.name)),
+  arrows:graph.arrows.filter(({src,dst})=>names.has(src)&&names.has(dst)),cycle:graph.cycle});
+function paste(text,at){
+  let added;
+  try{added=read(text);}catch(error){note(error.message);return;}
+  if(!added.nodes.length)return;
+  if(!added.placed)arrange(added);
+  port.remember();
+  const first=!graph.nodes.length,[left,top,right,bottom]=bounds(added.nodes);
+  const dx=at[0]-(left+right)/2,dy=at[1]-(top+bottom)/2,names=new Map();
+  for(const node of added.nodes){
+    const name=nodeNamed(node.name)?freeName():node.name;names.set(node.name,name);
+    graph.nodes.push({name,x:node.x+dx,y:node.y+dy});
+  }
+  for(const arrow of added.arrows)graph.arrows.push({...arrow,src:names.get(arrow.src),dst:names.get(arrow.dst)});
+  if(first){graph.cycle=added.cycle;$('cycle').value=graph.cycle??'';}
+  selection=new Set(names.values());changed();
+  if(first)fit();
+}
+/** Keys and the clipboard are for the graph while the mouse is on it. */
+const active=()=>over&&!document.activeElement?.matches('input:not([type=checkbox]), textarea, select');
+function copySelected(event){
+  if(!active()||!graph.nodes.length)return false;
+  event.preventDefault();
+  event.clipboardData.setData('text/plain',write(selection.size?part(selection):graph));
+  if(!selection.size)note('Copied the whole graph');
+  return selection.size>0;
+}
+document.addEventListener('copy',copySelected);
+document.addEventListener('cut',event=>{if(port.editing()&&copySelected(event))remove(new Set(selection));});
+document.addEventListener('paste',event=>{
+  if(!active()||!port.editing())return;
+  event.preventDefault();
+  paste(event.clipboardData.getData('text/plain'),toGraph(mouse||[board.clientWidth/2,board.clientHeight/2]));
+});
+
+// ---- Estimates, in a worker
+const known=new Map(); // by flyer, the most recently used last
+const avoid=new Map(); // per flyer the timings that could not be built
+let estimator=null,working=null,waiting=0;
+function startEstimator(){
+  estimator=new Worker(new URL('./estimator.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
+  estimator.onmessage=({data:{key,result}})=>{
+    if(!result){working=key;return;}
+    working=null;known.set(key,result);
+    while(known.size>200)known.delete(known.keys().next().value);
+    update();showFacts();draw();
+    if(wish)start();
+  };
+}
+/** Estimate these flyers, dropping any other that the worker is busy with. */
+function ask(jobs){
+  if(working&&!jobs.some(job=>job.key===working)){estimator.terminate();estimator=null;working=null;}
+  if(!jobs.length)return;
+  if(!estimator)startEstimator();
+  estimator.postMessage(jobs.filter(job=>job.key!==working));
+}
+/** New estimates when every flyer is known; else the old ones stay a moment, then wait greyed. */
+function update(){
+  const all=()=>{const next=measure(graph,now);return [next,flyer?.graph&&!fresh()?measure(flyer.graph,base):next];},[next,under]=all();
+  const jobs=[...new Map([...next.flyers,...under.flyers].filter(one=>one.pending).map(({job})=>[job.key,job])).values()];
+  clearTimeout(waiting);
+  if(!jobs.length||!now)[now,base]=[next,under];
+  ask(jobs);
+  if(jobs.length)waiting=setTimeout(()=>{[now,base]=all();showFacts();draw();},150);
+}
+/** {flyers: left to right, byName, byArrow: the flyer of every segment and arrow, and its
+ * place in that flyer, or the last known one while it waits}. */
+function measure(graph,last){
+  const byName=new Map(),byArrow=new Map();
+  const flyers=flyersIn(graph).map(one=>{
+    const cycle=graph.cycle??usualCycle(one.moves),key=JSON.stringify([one.nodes.length,one.arrows,cycle]),got=known.get(key);
+    if(got){known.delete(key);known.set(key,got);}
+    const job={key,count:one.nodes.length,arrows:one.arrows,moves:one.moves,cycle,avoid:avoid.get(key)??[]};
+    const result={...one,cycle,job,...got??{pending:true}};
+    result.x=Math.min(...one.nodes.map(i=>graph.nodes[i].x));
+    const name=i=>graph.nodes[i].name,before=(map,key)=>({...last?.[map].get(key),waiting:true});
+    one.nodes.forEach((i,at)=>byName.set(name(i),got?{flyer:result,at}:before('byName',name(i))));
+    one.from.forEach((i,at)=>{const key=nameOf(graph.arrows[i]);byArrow.set(key,got?{flyer:result,at}:before('byArrow',key));});
+    return result;
+  }).sort((a,b)=>a.x-b.x);
+  return {flyers,byName,byArrow};
+}
+
+// ---- The numbers to show: measured, or what was measured plus the change of the estimate, marked by a question mark
+/** A segment as estimated: {load, parts, length, word, missing: moves, waiting}, without load if there is no estimate; or null. */
+function guessOf(from,name){
+  const {flyer:one,at,waiting}=from?.byName.get(name)??{};if(!one)return null;
+  const {loads,parts,extra,timing,got,moves}=one,missing=moves-got[at]>.05?`${rounded(got[at])} of ${rounded(moves)} moves`:'';
+  if(!loads)return {waiting,missing};
+  const {glue,redstone,power,pistons}=parts[at],bridge=loads[at]-glue-redstone-power-pistons;
+  return {waiting,missing,load:loads[at],parts:{glue:glue+bridge,power:redstone+power,pistons},length:extra[at]+1,word:timing.words?.[at]};
+}
+/** The same for a segment of the flyer in view. */
+function realOf(name){
+  const node=flyer?.found?.nodes[flyer.names.indexOf(name)];
+  return node&&{load:node.load,parts:node.parts,length:node.length,word:node.word,sure:true};
+}
+/** What to show for a segment. `sure`: measured; `possible`: the load that the graph alone should need. */
+function factsOf(name){
+  const guess=guessOf(now,name),real=realOf(name),possible=guess?.load;
+  if(fresh())return {...real??{...guess,waiting:true},possible};
+  if(guess?.load===undefined)return guess;
+  const was=real&&guessOf(base,name);
+  return {...guess,possible,load:was?.load===undefined?guess.load:Math.max(1,guess.load+real.load-was.load)};
+}
+
+function showFacts(){
+  const warnings=new Set(),list=values=>values.join(' · ')||'—',real=fresh()&&flyer.found;let wrong=0;
+  const limits=now.flyers.map(({nodes,moves,cycle,got,loads,timing,open,pending})=>{
+    const most=Math.max(...nodes.map(i=>factsOf(graph.nodes[i].name)?.load??0));
+    if(real)return most;
+    wrong+=got.filter(value=>moves-value>.05).length;
+    if(pending)return '…';
+    const possible=cycle>2*moves&&loads,untimed=possible&&(timing.reason==='timing'||timing.reason==='power'),never=untimed&&timing.complete;
+    if(!possible)warnings.add('cycle too short');else if(never)warnings.add('no timing works');
+    else if(untimed)warnings.add('no timing found yet');
+    if(open.size)warnings.add('dashed loops do not close');
+    return !possible||never?'—':`${Math.round(most)}?`;
+  });
+  if(wrong)warnings.add(`${wrong} segment${wrong>1?'s':''} short of moves`);
+  if(real&&real.nodes.length&&!real.edges.length)warnings.add('nothing moves');
+  else if(real&&!real.exact&&real.nodes.length)warnings.add(!real.cycle?'no cycle: moves per second':flyer.done?'random order: moves on average':'measuring averages…');
+  $('pl').textContent=list(limits);
+  $('speed').textContent=now.flyers.length?`${list(now.flyers.map(({moves,cycle})=>Number((10*moves/cycle).toFixed(2))))} bps`:'—';
+  $('cycle').placeholder=now.flyers.map(({moves})=>usualCycle(moves)).join(' · ')||'auto';
+  $('graph-size').textContent=graph.nodes.length||'—';
+  $('warning-box').hidden=!warnings.size;$('warning').textContent=[...warnings].join(' · ');
+  const editing=port.editing();
+  $('cycle').disabled=!editing;$('undo').disabled=!editing||!port.canUndo();$('tidy').disabled=!editing||graph.nodes.length<2;
+  if(graph.nodes.length||!flyer)say('');
+  $('empty').hidden=!!graph.nodes.length||!editing||!!$('graph-note').textContent;
+}
+/** A message in place of the graph. */
+function say(text){$('graph-note').textContent=text;}
+let noteTimer=0;
+function note(message){
+  $('note').textContent=message;$('note').hidden=false;
+  clearTimeout(noteTimer);noteTimer=setTimeout(()=>{$('note').hidden=true;},3500);
+}
+
+// ---- Building. Only a change of the graph starts it.
+let soon=0,wish=false; // wish: start when the timing is known
+let wanted=''; // the shape of the graph that a flyer was last made or asked for
+let making=null; // what the maker is at
+const tell=(text,bad=false)=>{$('build-state').textContent=text;$('build-state').classList.toggle('warning',bad);};
+const make=maker({
+  found({bytes,marks,weight}){
+    making.pl=Math.floor(weight);
+    port.install(bytes,{built:{marks,names:making.names,graph:making.graph}});
+    tell(`PL ${making.pl} · improving…`);
+    if(!port.editing())settle(); // a flyer that is being watched stays as it is
+  },
+  ended(failed){
+    if(!failed)return settle();
+    const {job,words}=making;
+    if(failed.timing&&job.avoid.length<5){ // try the next best timing
+      avoid.set(job.key,[...job.avoid,words]);known.delete(job.key);wish=true;return update();
+    }
+    tell(`Cannot build this: ${failed.error}`,true);
+  },
+});
+function settle(){make.stop();tell(`Built at PL ${making.pl}`);}
+function stopBuilding(){clearTimeout(soon);wish=false;make.stop();tell('');}
+/** The graph was changed: make a flyer for it, if that is switched on. */
+function wantFlyer(){
+  stopBuilding();wanted=shapeOf(graph);
+  if($('build').checked&&!fresh()&&graph.arrows.length)soon=setTimeout(start,400);
+}
+function start(){
+  wish=false;
+  const why=text=>tell(text,true),[one,...more]=now.flyers;
+  if(fresh())return tell('');
+  if(!one)return why('Draw some arrows first');
+  if(one.pending||one.nodes.some(i=>now.byName.get(graph.nodes[i].name)?.waiting!==undefined)){wish=true;return tell('Looking for a timing…');}
+  if(more.length)return why('These are separate flyers: connect them, or delete all but one');
+  if(one.nodes.length<graph.nodes.length)return why('Some segments have no arrows');
+  if(one.got.some(value=>Math.abs(value-one.moves)>1e-6))return why('Every segment needs the same number of moves');
+  if(one.arrows.some(arrow=>arrow.moves%1))return why('Arrows need whole numbers of moves');
+  if(!one.timing.words)return why(one.timing.complete?'No timing works for this graph':'Found no timing for this graph');
+  making={job:one.job,words:one.timing.words,names:one.nodes.map(i=>graph.nodes[i].name),graph:copyOf(graph)};
+  tell('Building…');
+  make.start(timingText(one.timing,one.arrows),flyer?.bytes);
+}
+
+// ---- Where things are
+const toGraph=([x,y])=>[(x-view.x)/view.scale,(y-view.y)/view.scale];
+const bounds=nodes=>[Math.min(...nodes.map(node=>node.x)),Math.min(...nodes.map(node=>node.y)),
+  Math.max(...nodes.map(node=>node.x)),Math.max(...nodes.map(node=>node.y))];
+/** Each arrow with its line. */
+function lines(){
+  const at=new Map(graph.nodes.map(node=>[node.name,[node.x,node.y]])),used=new Map();
+  return graph.arrows.map(arrow=>{
+    const pair=`${arrow.src}>${arrow.dst}`,nth=used.get(pair)||0;used.set(pair,nth+1);
+    return {arrow,line:curve(at.get(arrow.src),at.get(arrow.dst),nth)};
+  });
+}
+function under(point){
+  const at=toGraph(point),node=[...graph.nodes].reverse().find(({x,y})=>distance(at,[x,y])<=R+4);
+  if(node)return {node:node.name};
+  let best=null,nearest=Math.max(9,9/view.scale);
+  for(const {arrow,line} of lines())for(let t=0;t<=1;t+=.04){
+    const d=distance(at,line.at(t))-(Math.abs(t-.5)<.03?5:0);if(d<nearest){nearest=d;best=arrow;}
+  }
+  return best&&{arrow:best};
+}
+/** Finds out what the mouse points at, and whether that is something else than before. */
+function aim(){
+  const old=hover;hover=mouse&&!press?.mode?under(mouse):null;
+  if(old?.node===hover?.node&&old?.arrow===hover?.arrow)return false;
+  port.point(inFlyer(hover));return true;
+}
+/** Places the segments of `target`, near where `bodies` are in the flyer, or near where they are now. */
+function arrange(target,bodies){
+  if(!target.nodes.length)return;
+  const index=new Map(target.nodes.map((node,i)=>[node.name,i]));
+  const points=layout(bodies??target.nodes.map(({x,y})=>({z:x,y:-y})),target.arrows.map(arrow=>({...arrow,src:index.get(arrow.src),dst:index.get(arrow.dst)})),$('circle').checked);
+  target.nodes.forEach((node,i)=>{[node.x,node.y]=points[i].map(value=>value*SPACING);});
+}
+function arrangeAll(){arrange(graph,fresh()&&flyer.found?graph.nodes.map(({name})=>flyer.found.nodes[flyer.names.indexOf(name)]):null);}
+function fit(){
+  view.moved=false;
+  if(!graph.nodes.length||!board.clientWidth)return;
+  const [left,top,right,bottom]=bounds(graph.nodes),w=board.clientWidth,h=board.clientHeight-40; // above the hint
+  const scale=Math.max(.1,Math.min(1.25,(w-30)/(right-left+4*R),(h-20)/(bottom-top+5*R)));
+  Object.assign(view,{scale,x:w/2-scale*(left+right)/2,y:h/2+4-scale*(top+bottom)/2});draw();
+}
+function tidy(){
+  if(graph.nodes.length<2)return;
+  const from=copyOf(graph).nodes;
+  port.remember();arrangeAll();
+  const to=copyOf(graph).nodes,nodes=graph.nodes;
+  changed();fit();
+  const start=performance.now();
+  (function glide(){ // unless something else happens first
+    if(graph.nodes!==nodes||press)return place(1);
+    const t=Math.min(1,(performance.now()-start)/220);place(t*(2-t));
+    if(t<1)requestAnimationFrame(glide);
+  })();
+  function place(t){
+    if(graph.nodes!==nodes)return;
+    nodes.forEach((node,i)=>{if(to[i]){node.x=from[i].x+(to[i].x-from[i].x)*t;node.y=from[i].y+(to[i].y-from[i].y)*t;}});draw();
+  }
+}
+
+// ---- Drawing, at most once per frame
+let frame=0;
+function draw(){frame||=requestAnimationFrame(()=>{frame=0;paint();});}
+const hints={
+  away:'',
+  look:'Point: shows it in the flyer · Click: keeps it marked · Drag: pan · Scroll: zoom · X: edit',
+  board:'Click: segment · Shift+click: segment with an arrow to it · Drag: pan · Shift+drag: select · Scroll: zoom',
+  node:'Drag: push arrow · S+drag or right-drag: pull arrow · Shift+click: arrow from the selected one · Shift+drag: move · Right-click: delete',
+  arrow:'Click: one more · Right-click: one less · F: push ↔ pull · Q: delete',
+  selected:'Drag one: move all · Shift+click another: arrows from all · Ctrl+C, Ctrl+V · Q: delete',
+};
+/** The cycle from left to right, with the ticks `on` filled. */
+function bar(parent,x,y,on){
+  const wide=2*R/on.length;
+  on.forEach((go,t)=>el('rect',{x:x-R+t*wide,y,width:wide+.2,height:3,class:go?'move':'rest'},parent));
+}
+/** The ticks at which a segment is on its way: each move takes two. */
+const going=word=>Array.from(word,(go,t)=>go||word[(t+word.length-1)%word.length]);
+function paint(){
+  board.replaceChildren();arrowHeads(board);
+  const {x,y,scale}=view,editing=port.editing(),mark=hover??(editing?null:marked);
+  const layer=el('g',{transform:`translate(${x} ${y}) scale(${scale})`},board),labels=el('g');
+  const target=press?.mode==='arrow'?press.over:null;
+  const purple=new Set(!mark?[]:mark.arrow?[mark.arrow.src,mark.arrow.dst]:[mark.node]);
+  const lit=arrow=>!!mark&&(mark.arrow?sameArrow(mark.arrow)(arrow):arrow.src===mark.node||arrow.dst===mark.node);
+  const classes=(...names)=>names.filter(Boolean).join(' ');
+  lines().forEach(({arrow,line})=>{
+    const {flyer:one,at,waiting}=now.byArrow.get(nameOf(arrow))??{},[a,b]=line.at(.5),on=lit(arrow)&&'on';
+    el('path',{d:line.d,class:classes('arrow',arrow.kind,on,!fresh()&&(one?.open?.has(at)&&'open'),!fresh()&&waiting&&'waiting',editing&&hover?.arrow===arrow&&'hover'),
+      'stroke-width':strokeWidth(arrow.moves),'marker-end':`url(#arrow-${arrow.kind})`},layer);
+    el('text',{x:a,y:b+4,class:classes('count',on)},labels).textContent=rounded(arrow.moves);
+  });
+  if(press?.mode==='arrow'){
+    const from=nodeNamed(press.item.node),to=target&&nodeNamed(target),end=to?[to.x,to.y]:toGraph(mouse);
+    if(distance([from.x,from.y],end)>R+6){
+      const d=to?curve([from.x,from.y],end).d:`M${from.x},${from.y} L${end}`;
+      el('path',{d,class:`arrow draft ${press.kind}`,'marker-end':`url(#arrow-${press.kind})`},layer);
+    }
+  }
+  const facts=new Map(graph.nodes.map(({name})=>[name,factsOf(name)??{}])),heaviest=Math.max(...[...facts.values()].map(one=>Math.round(one.load??0)));
+  graph.nodes.forEach(node=>{
+    const {load,sure,parts,length,word,missing,waiting}=facts.get(node.name),here=hover?.node===node.name,on=purple.has(node.name)&&'on';
+    const group=el('g',{class:classes('body',on,editing&&selection.has(node.name)&&'selected',(on||target===node.name)&&'picked',Math.round(load)===heaviest&&'heaviest',waiting&&'waiting')},layer);
+    el('circle',{cx:node.x,cy:node.y,r:R},group);
+    el('text',{x:node.x,y:node.y+(load===undefined?5:-1),class:'name'},group).textContent=node.name;
+    if(load!==undefined)el('text',{x:node.x,y:node.y+12,class:'load'},group).textContent=`${Math.round(load)}${sure?'':'?'}`;
+    if(word)bar(group,node.x,node.y+R+5,going(word));
+    const text=[missing,...here&&parts?[`${parts.glue} glue`,`${parts.power} power`,`${parts.pistons} pistons`,parts.other&&`${parts.other} other`]:[],
+      (here?length:length>1)&&`length ${length}`].filter(Boolean).join(' · ');
+    if(text)el('text',{x:node.x,y:node.y+R+(word?21:15),class:classes('below',on,missing&&'warning')},labels).textContent=text;
+  });
+  layer.append(labels);
+  if(press?.mode==='box'){
+    const [a,b]=press.from,[c,d]=mouse;
+    el('rect',{x:Math.min(a,c),y:Math.min(b,d),width:Math.abs(c-a),height:Math.abs(d-b),class:'box'},board);
+  }
+  board.setAttribute('class',classes(mark&&!editing&&'focused',hover&&'aim',press?.mode==='pan'&&'panning',press?.mode==='move'&&'moving'));
+  $('hint').textContent=hints[!mouse||!graph.nodes.length?'away':!editing?'look':selection.size>1&&!hover?.arrow?'selected':hover?.node?'node':hover?.arrow?'arrow':'board'];
+}
+
+// ---- Mouse. Arrows pull with the right button, or while S (sticky) is held.
+let sticky=false;
+const kindOf=button=>button===2||sticky?'pull':'push';
+const place=event=>{const box=board.getBoundingClientRect();return [event.clientX-box.left,event.clientY-box.top];};
+board.addEventListener('pointerdown',event=>{
+  if(press)return;
+  mouse=place(event);
+  press={button:event.button,id:event.pointerId,from:mouse,item:under(mouse)||{},shift:event.shiftKey,add:event.ctrlKey||event.metaKey,mode:null};
+  board.setPointerCapture(event.pointerId);
+});
+board.addEventListener('mousedown',event=>{if(event.button===1)event.preventDefault();}); // no autoscroll
+board.addEventListener('contextmenu',event=>event.preventDefault());
+function startDrag(){
+  const {button,item,shift,add}=press;
+  if(!port.editing()||button===1||(!item.node&&(button===2||!(shift||add)))){press.mode='pan';press.view={...view};}
+  else if(!item.node){press.mode='box';press.before=add?new Set(selection):new Set();}
+  else if(button===0&&(shift||(selection.size>1&&selection.has(item.node)))){
+    press.mode='move';port.remember();
+    const names=selection.has(item.node)?selection:new Set([item.node]);
+    press.moving=graph.nodes.filter(node=>names.has(node.name)).map(node=>({node,x:node.x,y:node.y}));
+  }else{press.mode='arrow';press.kind=kindOf(button);}
+}
+board.addEventListener('pointermove',event=>{
+  mouse=place(event);
+  if(!press){if(aim()||!$('hint').textContent)draw();return;}
+  const dx=mouse[0]-press.from[0],dy=mouse[1]-press.from[1];
+  if(!press.mode){if(Math.hypot(dx,dy)<5)return;startDrag();aim();}
+  if(press.mode==='pan')Object.assign(view,{x:press.view.x+dx,y:press.view.y+dy,moved:true});
+  else if(press.mode==='box'){
+    const [a,b]=toGraph(press.from),[c,d]=toGraph(mouse),inside=(value,from,to)=>value>=Math.min(from,to)&&value<=Math.max(from,to);
+    selection=new Set([...press.before,...graph.nodes.filter(({x,y})=>inside(x,a,c)&&inside(y,b,d)).map(node=>node.name)]);
+  }else if(press.mode==='move'){
+    for(const {node,x,y} of press.moving){node.x=x+dx/view.scale;node.y=y+dy/view.scale;}
+  }else{const to=under(mouse)?.node;press.over=to===press.item.node?null:to;}
+  draw();
+});
+function click({button,item,shift,add}){
+  if(button===1)return;
+  if(!port.editing()){if(button===0)port.pick(inFlyer(item.node||item.arrow?item:null));return;}
+  const kind=kindOf(button);
+  if(item.arrow&&!add&&!shift)return setMoves(item.arrow,item.arrow.moves+(button===2?-1:1));
+  if(shift)return extend(item.node,kind);
+  if(button===2)return item.node&&remove(new Set([item.node]));
+  if(item.node){
+    if(!add)selection=new Set([item.node]);
+    else if(!selection.delete(item.node))selection.add(item.node);
+  }else if(selection.size>1||add)selection=new Set(); // first let go of the group
+  else{port.remember();selection=new Set([addNode(toGraph(mouse))]);return changed();}
+  draw();
+}
+board.addEventListener('pointerup',event=>{
+  if(!press)return;
+  mouse=place(event);
+  const ended=press;press=null;
+  if(!ended.mode)click(ended);
+  else if(ended.mode==='arrow'&&ended.over){port.remember();connect([ended.item.node],ended.over,ended.kind);changed();}
+  else if(ended.mode==='move')changed();
+  if(!over)mouse=null;
+  aim();draw();
+});
+function cancel(){
+  if(!press)return false;
+  const {mode,moving,before}=press;press=null;
+  if(mode==='move'){for(const {node,x,y} of moving){node.x=x;node.y=y;}port.forget();}
+  if(mode==='box')selection=before;
+  aim();draw();return true;
+}
+board.addEventListener('pointercancel',cancel);
+const enter=is=>{over=is;port.over(is);};
+board.addEventListener('pointerenter',()=>enter(true));
+board.addEventListener('pointerleave',()=>{enter(false);holdSticky(false);if(!press){mouse=null;aim();draw();}});
+board.addEventListener('dblclick',()=>{if(!port.editing())fit();});
+board.addEventListener('wheel',event=>{
+  event.preventDefault();
+  mouse=place(event);
+  const pixels=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?board.clientHeight:1);
+  const scale=Math.max(.1,Math.min(4,view.scale*Math.exp(-pixels*(event.ctrlKey?.01:.0015)))),ratio=scale/view.scale;
+  Object.assign(view,{scale,x:mouse[0]-(mouse[0]-view.x)*ratio,y:mouse[1]-(mouse[1]-view.y)*ratio,moved:true});aim();draw();
+},{passive:false});
+
+// ---- Keys act on what the mouse points at, as in an inventory.
+function dropHovered(){
+  if(hover?.arrow)remove(new Set(),hover.arrow);
+  else if(hover?.node&&!selection.has(hover.node))remove(new Set([hover.node]));
+  else remove(new Set(selection));
+}
+function holdSticky(held){
+  if(sticky===held)return;
+  sticky=held;
+  if(press?.mode==='arrow'){press.kind=kindOf(press.button);draw();}
+}
+document.addEventListener('keyup',event=>{if(event.key.toLowerCase()==='s')holdSticky(false);});
+window.addEventListener('blur',()=>holdSticky(false));
+const keys={q:dropHovered,delete:dropHovered,backspace:dropHovered,f:()=>{if(hover?.arrow)flip(hover.arrow);},
+  z:()=>port.undo(),y:()=>port.redo(),t:tidy,escape:()=>{if(!cancel()){selection=new Set();draw();}}};
+/** Whether the key was for the graph. */
+function key(event){
+  if(!active())return false;
+  const name=event.key.toLowerCase(),control=event.ctrlKey||event.metaKey;
+  if(!port.editing()){if(name!=='escape')return false;port.pick(null);return true;}
+  if(name==='s'&&!control&&!event.altKey){holdSticky(true);return true;}
+  if(press&&name!=='escape')return false;
+  if(control&&name==='a'){event.preventDefault();selection=new Set(graph.nodes.map(node=>node.name));draw();return true;}
+  if(control&&(name==='z'||name==='y')){event.preventDefault();if(name==='y'||event.shiftKey)port.redo();else port.undo();return true;}
+  if(control||event.altKey||!keys[name])return false;
+  event.preventDefault();keys[name]();return true;
+}
+
+// ---- Buttons
+$('undo').onclick=()=>{port.undo();$('undo').blur();};
+$('tidy').onclick=()=>{tidy();$('tidy').blur();};
+$('build').onchange=()=>{saveSettings();$('build').blur();wantFlyer();};
+$('circle').onchange=()=>{saveSettings();$('circle').blur();arrangeAll();fit();};
+let cycleChanged=false; // one undo step per visit to the field
+$('cycle').onfocus=()=>{cycleChanged=false;};
+$('cycle').oninput=()=>{
+  const value=$('cycle').valueAsNumber,cycle=value>0?value:null;
+  if(cycle===graph.cycle)return;
+  if(!cycleChanged)port.remember();
+  cycleChanged=true;graph.cycle=cycle;changed();
+};
+$('cycle').onkeydown=event=>{
+  if(event.key==='Enter'||event.key==='Escape')return $('cycle').blur();
+  // Step from the usual cycle, not from 0.
+  if(!$('cycle').value&&/^Arrow(Up|Down)$/.test(event.key))$('cycle').value=now.flyers[0]?.cycle??'';
+};
+function saveSettings(){try{localStorage.setItem(SETTINGS,JSON.stringify({build:$('build').checked,circle:$('circle').checked}));}catch{/* Storage is optional. */}}
+try{const {build,circle}=JSON.parse(localStorage.getItem(SETTINGS));$('build').checked=build;$('circle').checked=circle;}catch{/* As in the page. */}
+now=base=measure(graph,null);showFacts();
+new ResizeObserver(()=>{examine();if(view.moved)draw();else fit();}).observe(board);
+
+return {
+  show,key,examine,
+  /** Marks a body or arrow of the flyer, or nothing. */
+  mark(item){marked=inGraph(item);draw();},
+  /** The graph and the flyer in view as they are, for show(bytes,{saved}). */
+  snapshot:()=>({graph:copyOf(graph),flyer}),
+  /** The same as plain data, and back. */
+  save:()=>flyer&&{graph:write(graph),names:flyer.names,own:flyer.built?write(flyer.graph):null,follow:flyer.graph?!flyer.built&&fresh():flyer.follow},
+  load(bytes,origin,{graph,names,own,follow}){
+    const flyer=flyerOf(bytes,origin);
+    if(names.length!==flyer.names.length)throw Error('A graph of another flyer');
+    Object.assign(flyer,{names,follow},own?{graph:read(own),built:true}:{});
+    if(own)flyer.shape=shapeOf(flyer.graph);
+    return {graph:read(graph),flyer};
+  },
+  /** Edit mode began or ended. */
+  mode(){selection=new Set();if(!port.editing()&&make.busy&&make.hasFlyer)settle();aim();showFacts();draw();},
+};
+}

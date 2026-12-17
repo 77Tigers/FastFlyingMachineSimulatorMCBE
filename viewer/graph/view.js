@@ -1,4 +1,4 @@
-// Draws a carry graph as SVG, bodies near their (z, y) position in the flyer.
+// What a carry graph looks like: where its segments go, and the lines between them.
 export const el=(tag,attributes={},parent)=>{
   const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
   for(const name in attributes)node.setAttribute(name,attributes[name]);
@@ -124,90 +124,5 @@ export function arrowHeads(svg){
     el('marker',{id:`arrow-${kind}`,viewBox:'0 0 10 10',refX:8.5,refY:5,markerWidth:11,markerHeight:11,orient:'auto',markerUnits:'userSpaceOnUse'},defs));
 }
 
-/** Let the wheel zoom and a drag pan `layer`, a group of `width` x `height` inside
- * `svg`. `view` {scale,x,y,moved} outlives a redraw; until the user moves it, the
- * drawing is kept fitted to the panel. Double-click fits it again. */
-function zoomable(svg,layer,width,height,view){
-  const apply=()=>layer.setAttribute('transform',`translate(${view.x} ${view.y}) scale(${view.scale})`);
-  const fitted=()=>Math.min(1.5,svg.clientWidth/width,svg.clientHeight/height);
-  const fit=()=>{
-    const scale=fitted();if(!scale)return; // the tab is hidden
-    Object.assign(view,{scale,x:(svg.clientWidth-width*scale)/2,y:(svg.clientHeight-height*scale)/2,moved:false});apply();
-  };
-  if(view.moved)apply();
-  new ResizeObserver(()=>{if(!view.moved)fit();}).observe(svg);
-  svg.addEventListener('wheel',event=>{
-    event.preventDefault();
-    const box=svg.getBoundingClientRect(),x=event.clientX-box.left,y=event.clientY-box.top;
-    const pixels=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?box.height:1);
-    const scale=Math.max(fitted()/2,Math.min(5,view.scale*Math.exp(-pixels*(event.ctrlKey?.01:.0015)))),ratio=scale/view.scale;
-    Object.assign(view,{scale,x:x-(x-view.x)*ratio,y:y-(y-view.y)*ratio,moved:true});apply();
-  },{passive:false});
-  let grab=null;
-  svg.addEventListener('pointerdown',event=>{if(event.button===0)grab={x:event.clientX,y:event.clientY,from:{...view},dragged:false};});
-  svg.addEventListener('pointermove',event=>{
-    if(!grab||!(event.buttons&1))return;
-    const dx=event.clientX-grab.x,dy=event.clientY-grab.y;
-    if(!grab.dragged&&Math.hypot(dx,dy)<4)return;
-    if(!grab.dragged){grab.dragged=true;svg.setPointerCapture(event.pointerId);svg.classList.add('panning');}
-    Object.assign(view,{x:grab.from.x+dx,y:grab.from.y+dy,moved:true});apply();
-  });
-  svg.addEventListener('lostpointercapture',()=>svg.classList.remove('panning'));
-  // The click that ends a drag must not change the selection.
-  svg.addEventListener('click',event=>{if(grab?.dragged)event.stopPropagation();grab=null;},true);
-  svg.addEventListener('dblclick',fit);
-}
-
 /** The bodies drawn purple, in the graph and in the flyer: a body itself, or both ends of an arrow. */
 export const bodiesOf=item=>!item?[]:item.arrow?[item.arrow.src,item.arrow.dst]:[item.body];
-
-/** Draw into `parent`. `pick({body}|{arrow}|null)` is called on clicks, and `point`
- * likewise while the mouse is over something (null: nothing). `view` keeps the zoom
- * between redraws; `circle` puts the main ring on a circle. Returns the nodes' `points`
- * and `mark(item)`, which marks a body or arrow: only the caller decides what is marked. */
-export function drawGraph(parent,graph,view,pick,point,circle){
-  const {nodes}=graph,edges=graph.edges.filter(edge=>edge.moves>=.05);
-  const margin=R+16,points=layout(nodes,edges,circle);
-  const low=[0,1].map(axis=>Math.min(...points.map(point=>point[axis]))),high=[0,1].map(axis=>Math.max(...points.map(point=>point[axis])));
-  const span=Math.max(high[0]-low[0],high[1]-low[1],1e-6),scale=Math.max(92,Math.min(240,(480-2*margin)/span));
-  const at=points.map(point=>point.map((value,axis)=>(value-low[axis])*scale+margin));
-  const svg=el('svg',{role:'img','aria-label':'Carry graph'},parent),layer=el('g',{},svg);
-  arrowHeads(svg);
-  const lines=el('g',{},layer),circles=el('g',{},layer),labels=el('g',{},layer);
-  const parts=[],used=new Map(),heaviest=Math.max(...nodes.map(node=>node.load));
-  const mark=current=>{
-    const purple=bodiesOf(current);
-    svg.classList.toggle('focused',!!current);
-    for(const {element,body,arrow} of parts){
-      element.classList.toggle('picked',purple.includes(body));
-      element.classList.toggle('on',!!current&&(arrow
-      ?(current.arrow?current.arrow===arrow:arrow.src===current.body||arrow.dst===current.body)
-      :purple.includes(body)));
-    }
-  };
-  const add=(element,item)=>parts.push({element,...item});
-  const interactive=(element,item)=>{
-    element.addEventListener('pointerenter',()=>point(item));
-    element.addEventListener('pointerleave',()=>point(null));
-    element.addEventListener('click',event=>{event.stopPropagation();pick(item);});
-  };
-  for(const arrow of edges){
-    const a=at[arrow.src],b=at[arrow.dst],pair=`${arrow.src}>${arrow.dst}`,nth=used.get(pair)||0;used.set(pair,nth+1);
-    const {d,at:along}=curve(a,b,nth),middle=along(.5);
-    const line=el('path',{d,class:`arrow ${arrow.kind}`,'stroke-width':strokeWidth(arrow.moves),'marker-end':`url(#arrow-${arrow.kind})`},lines);
-    const hit=el('path',{d,class:'hit'},lines);
-    const label=el('text',{x:middle[0],y:middle[1]+4,class:'count'},labels);
-    label.textContent=rounded(arrow.moves);
-    add(line,{arrow});add(label,{arrow});interactive(hit,{arrow});
-  }
-  nodes.forEach((node,body)=>{
-    const [x,y]=at[body],group=el('g',{class:`body${node.load===heaviest?' heaviest':''}`},circles);
-    el('circle',{cx:x,cy:y,r:R},group);
-    el('text',{x,y:y-1,class:'name'},group).textContent=node.name;
-    el('text',{x,y:y+12,class:'load'},group).textContent=node.load;
-    add(group,{body});interactive(group,{body});
-  });
-  svg.addEventListener('click',()=>pick(null));
-  zoomable(svg,layer,(high[0]-low[0])*scale+2*margin,(high[1]-low[1])*scale+2*margin,view);
-  return {mark,points:at};
-}

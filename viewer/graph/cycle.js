@@ -3,7 +3,8 @@
 import {parseFlyer} from '../flyer-io.js?v=__IO_HASH__';
 import {identify,movesOf,applyMoves} from './blocks.js?v=__GRAPH_HASH__';
 
-const WARM=200,SHORT=600,LONG=6200;
+const WARM=200,SHORT=600,LONG=6200,MOST=6;
+const GLUE=new Set([1,2]),POWER=new Set([6,7,8]),PISTON=9;
 
 /** Smallest number of ticks (1 rt each) after which every body repeats its moves, or null. */
 function cycleOf(history,from,to){
@@ -15,12 +16,17 @@ function cycleOf(history,from,to){
 
 /** Records who moved what, tick by tick; `graph()` turns the record into arrows. */
 export function recorder(bytes){
-  const start=parseFlyer(bytes),{at,bodyOf,bodies}=identify(start);
+  const start=parseFlyer(bytes),{at,bodyOf,bodies,kinds}=identify(start);
   let origin=[0,0,0],tick=0;
   const moved=bodies.map(()=>[]);      // moved[body][tick] = 1 when it moved
-  const loads=bodies.map(()=>[]);      // [tick, blocks moved with it]
+  const loads=bodies.map(()=>[]);      // [tick, blocks moved with it, what they are]
   const acts=new Map(),rides=new Map();// piston -> [[tick, bodies, pull]] / [[tick, bodies]]
   const add=(map,id,value)=>map.has(id)?map.get(id).push(value):map.set(id,[value]);
+  const partsOf=ids=>{
+    const parts={glue:0,power:0,pistons:0,other:0};
+    for(const id of ids)parts[GLUE.has(kinds[id])?'glue':POWER.has(kinds[id])?'power':kinds[id]===PISTON?'pistons':'other']++;
+    return parts;
+  };
   return {
     get tick(){return tick;},
     record(bytes,shift){
@@ -31,7 +37,7 @@ export function recorder(bytes){
         const ids=from.map(pos=>at.get(pos)).filter(id=>id!==undefined);
         const hit=[...new Set(ids.map(id=>bodyOf[id]).filter(b=>b>=0))].sort((a,b)=>a-b);
         if(!hit.length)continue;
-        for(const b of hit){moved[b][tick]=1;loads[b].push([tick,from.length]);}
+        for(const b of hit){moved[b][tick]=1;loads[b].push([tick,from.length,ids]);}
         const actor=at.get(piston);
         if(actor!==undefined)add(acts,actor,[tick,hit,pull]);
         for(const id of ids)if(bodyOf[id]<0)add(rides,id,[tick,hit]);
@@ -39,10 +45,7 @@ export function recorder(bytes){
       applyMoves(at,moves);tick++;
     },
     graph(){
-      const cycle=cycleOf(moved,WARM,tick);
-      const cycles=cycle?Math.floor((tick-WARM)/cycle):(tick-WARM)/10;
-      const from=cycle?tick-cycles*cycle:WARM;
-      const edges=new Map();
+      const repeat=cycleOf(moved,WARM,tick),events=new Map();
       for(const [piston,list] of acts){
         // A push can move several bodies at once. The piston belongs to the one
         // common to all its pushes, else to the one it moves most often.
@@ -55,25 +58,39 @@ export function recorder(bytes){
         for(const [t,hit,pull] of list){
           for(;next<ridden.length&&ridden[next][0]<t;next++)if(!ridden[next][1].includes(owner))
             bringer=ridden[next][1].reduce((a,b)=>(alone.get(b)||0)>(alone.get(a)||0)?b:a);
-          if(t<from||bringer===owner)continue;
-          for(const dst of hit)if(dst!==bringer){ // one arrow for each body it moves
-            const id=`${bringer}>${dst}:${pull}`;
-            if(!edges.has(id))edges.set(id,{src:bringer,dst,kind:pull?'pull':'push',moves:0,pistons:new Set()});
-            const edge=edges.get(id);edge.moves+=1/cycles;edge.pistons.add(piston);
-          }
+          if(t<WARM||bringer===owner)continue;
+          for(const dst of hit)if(dst!==bringer)add(events,`${bringer}>${dst}:${pull}`,[t,piston]); // one arrow for each body it moves
         }
       }
-      const nodes=bodies.map((body,b)=>({name:body.name,material:body.material,cells:body.members.length,
-        x:body.x,y:body.y,z:body.z,
-        moves:moved[b].slice(from).reduce((sum,value)=>sum+value,0)/cycles,
-        load:loads[b].reduce((max,[t,load])=>t>=from?Math.max(max,load):max,0)}));
-      return {cycle,cycles,pistons:acts.size,nodes,edges:[...edges.values()]
-        .map(edge=>({...edge,moves:Math.round(edge.moves*1e6)/1e6,pistons:[...edge.pistons]}))};
+      // Pistons that fire once in several cycles: those together are the cycle.
+      const exactly=rounds=>{
+        const long=rounds*repeat,times=Math.floor((tick-WARM)/long);
+        return times>1&&[...events.values()].every(list=>{
+          const at=new Map();
+          for(const [t] of list)if(t>=tick-times*long)at.set(t%long,(at.get(t%long)||0)+1);
+          return [...at.values()].every(n=>n%times===0);
+        });
+      };
+      const rounds=repeat?Array.from({length:MOST},(_,i)=>i+1).find(exactly):0;
+      const cycle=repeat&&repeat*(rounds||1),cycles=cycle?Math.floor((tick-WARM)/cycle):(tick-WARM)/10;
+      const from=cycle?tick-cycles*cycle:WARM;
+      const edges=[...events].map(([id,list])=>{
+        const [,src,dst,pull]=/(\d+)>(\d+):(\w+)/.exec(id),now=list.filter(([t])=>t>=from);
+        return {src:Number(src),dst:Number(dst),kind:pull==='true'?'pull':'push',moves:Math.round(1e6*now.length/cycles)/1e6,
+          pistons:[...new Set(now.map(([,piston])=>piston))],ticks:cycle?[...new Set(now.map(([t])=>t%cycle))].sort((a,b)=>a-b):[]};
+      }).filter(edge=>edge.moves);
+      const nodes=bodies.map((body,b)=>{
+        const [,load,ids]=loads[b].reduce((most,now)=>now[0]>=from&&now[1]>most[1]?now:most,[0,0,[]]);
+        return {name:body.name,material:body.material,cells:body.members.length,length:body.length,x:body.x,y:body.y,z:body.z,
+          moves:moved[b].slice(from).reduce((sum,value)=>sum+value,0)/cycles,load,parts:partsOf(ids),
+          word:cycle?Array.from({length:cycle},(_,t)=>moved[b][from+(t-from%cycle+cycle)%cycle]):null};
+      });
+      return {cycle,cycles,exact:!!rounds,pistons:acts.size,nodes,edges};
     },
   };
 }
 
-/** Simulate and report graphs. Whole numbers are final after a short run; if the
+/** Simulate and report graphs. A graph that repeats exactly is final after a short run; if the
  * random update order decides who brings a piston, keep averaging. `step` advances
  * one tick; `report` gets {graph, done} or {progress}. Stops after `budget` ms, or
  * as soon as `cancelled()` is true. */
@@ -92,7 +109,7 @@ export async function analyse(bytes,step,report,{budget=20000,cancelled=()=>fals
   await run(SHORT);
   if(cancelled())return;
   let graph=record.graph();
-  while(graph.edges.some(edge=>edge.moves%1)&&graph.cycle&&record.tick<LONG&&performance.now()-began<budget){
+  while(!graph.exact&&graph.cycle&&record.tick<LONG&&performance.now()-began<budget){
     report({graph,done:false});
     await run(Math.min(LONG,record.tick*2));
     if(cancelled())return;

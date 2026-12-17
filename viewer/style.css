@@ -23,7 +23,14 @@
 
 /* Serverless viewer: one canvas and one internally scrolling control rail. */
 html,body{height:100%;overflow:hidden}
-.layout{grid-template-columns:minmax(0,1fr) 7px clamp(230px,var(--panel-width,310px),calc(100% - 300px));grid-template-rows:auto minmax(0,1fr);min-height:0;height:calc(100vh - 66px)}
+.layout{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);min-height:0;height:calc(100vh - 66px)}
+/* The flyer and its graph side by side, or one of them. */
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 7px calc(var(--share,50%) - 4px);min-width:0;min-height:0}
+.stage[data-shows=flyer],.stage[data-shows=graph]{grid-template-columns:minmax(0,1fr)}
+.stage[data-shows=flyer]>:not(.workspace),.stage[data-shows=graph]>:not(.graph-side),.right-panel[hidden]{display:none!important}
+.right-panel{width:300px}
+.stale{position:absolute;z-index:3;left:50%;top:16px;transform:translateX(-50%);padding:6px 12px;border:1px solid #7b6a3a;border-radius:7px;background:#2b2615e6;color:#f2c063;font-size:12px;pointer-events:none}
+.stale[hidden]{display:none}
 .workspace{min-width:0;min-height:0}
 .right-panel{display:block;min-width:0;overflow-y:auto;overflow-x:hidden}
 .topbar .brand{min-width:0}.topbar .brand>div{min-width:0}
@@ -207,45 +214,18 @@ html,body{height:100%;overflow:hidden}
 #join-name:focus{outline:2px solid #6bdecc;outline-offset:1px}
 .join-error{min-height:16px;margin-top:6px;color:#ff9c90;font-size:11px}
 .join-error:empty{min-height:0}
-/* Graph tab */
-.graph-panel{overflow:hidden}
-.graph-stats{display:flex;flex:none;align-items:center;gap:22px;height:48px;margin:0;padding:0 14px;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
-.graph-head{display:flex;flex:none;align-items:center;border-bottom:1px solid #2a363c}
-#graph-stats{flex:1;min-width:0}.graph-head .toggle{flex:none;margin:0;padding:0 14px}
-#graph-edit{flex:none;margin-right:12px;padding:5px 10px}#graph-edit[hidden]{display:none}
 .help-body a{color:#8fe8da}
 #highest-load-label{margin-bottom:0}#highest-load-label[hidden]{display:none}
-#graph-selected{border-top:1px solid #2a363c}
-.graph-stats dt{font-size:10px;color:#8aa2a7}
-.graph-stats dd{margin:1px 0 0;font-size:14px;font-weight:600;color:#eaf2f3}
-.graph-stats .push{color:#6db8ff}.graph-stats .pull{color:#ff7d75}
-.graph-area{position:relative;flex:1;min-height:0}
-.graph,.graph svg{position:absolute;inset:0;width:100%;height:100%}
-.graph svg{display:block;cursor:grab;touch-action:none;user-select:none}
-.graph svg.panning,.graph svg.panning *{cursor:grabbing}
-.graph-note{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:24px;text-align:center;color:#9bb3b7;pointer-events:none}
-.graph .arrow{fill:none;stroke-linecap:round}
-.graph .arrow.push{stroke:#4c9be8}.graph .arrow.pull{stroke:#e5605a}
-.graph .head.push{fill:#4c9be8}.graph .head.pull{fill:#e5605a}
-.graph .hit{fill:none;stroke:transparent;stroke-width:16;cursor:pointer}
-.graph .body{cursor:pointer}
-.graph circle{fill:#16232a;stroke:#c9d8da;stroke-width:1.2}
-.graph .heaviest circle{stroke-width:3.2}
-.graph text{fill:#eaf2f3;text-anchor:middle;font-size:12px;pointer-events:none}
-.graph .name{font-size:14px;font-weight:600}
-.graph .load{font-size:11px}
-.graph .count{paint-order:stroke;stroke:#10191d;stroke-width:4px}
-.graph .focused .arrow:not(.on),.graph .focused .count:not(.on),.graph .focused .body:not(.on){opacity:.22}
-.graph .picked circle{fill:#7d55c9}
-/* One bar for playback and the side panel's tabs: the tabs never move. */
-.control-bar{grid-column:1/-1;position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 290px;align-items:center;gap:14px;padding:7px 10px 7px 18px;border-bottom:1px solid #314148;background:#182328}
-.control-bar .player{justify-self:end}
+/* One bar for playback, the mode, what is shown and the side panel's tabs: nothing in it moves. */
+.control-bar{grid-column:1/-1;position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto 280px;align-items:center;gap:14px;padding:7px 10px 7px 18px;border-bottom:1px solid #314148;background:#182328}
+.control-bar .segmented{min-width:0}.control-bar .segmented button{padding:7px 11px;font-size:11px}
 #step-counter{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #splitter{background:#22323a;cursor:col-resize;touch-action:none}
 #splitter:hover,#splitter:focus-visible,#splitter.dragging{background:#4d9b91;outline:none}
-.right-panel{border-left:0}
-@media(max-width:900px){.control-bar{grid-template-columns:minmax(0,1fr) auto auto 210px;gap:10px}}
-@media(max-width:680px){.layout{display:grid;height:calc(100vh - 66px)}.control-bar{grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:6px 10px}.push-limit-control{justify-self:end}.control-bar .player{justify-self:start}#splitter{display:none}}
+.right-panel{border-left:1px solid #2a363c}
+@media(max-width:1250px){.control-bar{grid-template-columns:minmax(0,1fr) auto auto auto auto 180px;gap:9px}.control-bar .segmented button{padding:7px 7px}.push-limit-control span{display:none}}
+@media(max-width:900px){.control-bar{grid-template-columns:repeat(6,auto);justify-content:space-between;gap:6px}#step-counter{grid-column:1/-1}.control-bar .right-tabs{min-width:150px}}
+@media(max-width:680px){.layout{display:grid;height:calc(100vh - 66px)}.control-bar{display:flex;flex-wrap:wrap;gap:6px;padding:6px 10px}#step-counter{flex:1 0 100%}#splitter{display:none}.right-panel{width:auto}.stage,.stage[data-shows]{grid-template-columns:minmax(0,1fr)}.stage[data-shows=both]{grid-template-rows:minmax(0,1fr) minmax(0,1fr)}}
 /* The view can be narrow next to the graph: wrap the block bar, lift the help button. */
 #viewport{container-type:inline-size}
 @container (max-width:900px){.edit-hotbar{width:max-content;flex-wrap:wrap;justify-content:center;max-width:calc(100cqw - 16px)}.edit-hotbar:not([hidden])~.help-btn{top:16px;bottom:auto}}

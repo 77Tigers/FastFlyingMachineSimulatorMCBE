@@ -15,7 +15,7 @@ export function bodyName(i){
 }
 
 /** Number the blocks of a parsed flyer (piston arms excluded) in file order and find
- * the bodies, named back to front as in tools/carry_graph.py. */
+ * the bodies, named back to front as in tools/carry_graph.py. `kinds`: what every block is. */
 export function identify({cells},origin=[0,0,0]){
   const blocks=[...cells].filter(([,cell])=>(cell&15)!==ARM).map(([id,cell])=>[shifted(coord(id),origin,1),cell&15]);
   const at=new Map(blocks.map(([pos],i)=>[key(pos),i]));
@@ -28,12 +28,13 @@ export function identify({cells},origin=[0,0,0]){
       if(next!==undefined&&!seen.has(next)&&blocks[next][1]===kind){seen.add(next);members.push(next);}
     }
     const mean=axis=>members.reduce((sum,i)=>sum+blocks[i][0][axis],0)/members.length;
-    found.push({material:kind===1?'slime':'honey',members,x:mean(0),y:mean(1),z:mean(2)});
+    const along=members.map(i=>blocks[i][0][0]);
+    found.push({material:kind===1?'slime':'honey',members,x:mean(0),y:mean(1),z:mean(2),length:1+along.reduce((a,b)=>Math.max(a,b))-along.reduce((a,b)=>Math.min(a,b))});
   });
   found.sort((a,b)=>a.x-b.x);
   const bodyOf=new Array(blocks.length).fill(-1);
   found.forEach((body,b)=>{body.name=bodyName(b);for(const i of body.members)bodyOf[i]=b;});
-  return {at,bodyOf,bodies:found};
+  return {at,bodyOf,bodies:found,kinds:blocks.map(([,kind])=>kind)};
 }
 
 /** Every push and pull that started in the tick that produced `flyer`. Such a piston

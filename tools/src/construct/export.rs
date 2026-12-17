@@ -4,11 +4,26 @@ use fastflyer::{Block, Coord, Flyer, Kind as Type};
 use std::collections::BTreeMap;
 
 impl Layout {
-    /// The flyer at the start of the tick at which the fewest blocks are on their way.
+    /// The tick at which the fewest blocks are on their way.
+    fn quiet(&self) -> i32 {
+        let moving = |t: &i32| self.cells.iter().filter(|c| self.world.segments[c.segment].goes(t - 1)).count();
+        (0..self.world.c).min_by_key(moving).unwrap_or(0)
+    }
+
+    /// Per segment a block of its glue in `flyer()`, as x, y and z from the corner of the flyer.
+    pub fn marks(&self) -> Vec<[i32; 3]> {
+        let (t, flyer) = (self.quiet(), self.flyer(0));
+        let low = |of: &dyn Fn(Coord) -> i64| flyer.blocks().into_iter().map(|(p, _)| of(p)).min().unwrap_or(0) as i32;
+        let corner = [low(&|p| p.x), low(&|p| p.y), low(&|p| p.z)];
+        (0..self.world.segments.len()).map(|s| {
+            let glue = self.cells.iter().find(|c| c.segment == s && c.kind == Kind::Glue);
+            glue.map_or([-1; 3], |c| [c.x + self.world.segments[s].made(t) - corner[0], c.lane.0 - corner[1], c.lane.1 - corner[2]])
+        }).collect()
+    }
+
+    /// The flyer at the start of its quiet tick.
     pub fn flyer(&self, limit: usize) -> Flyer {
-        let world = &self.world;
-        let moving = |t: &i32| self.cells.iter().filter(|c| world.segments[c.segment].goes(t - 1)).count();
-        let t = (0..world.c).min_by_key(moving).unwrap_or(0);
+        let (world, t) = (&self.world, self.quiet());
         let mut f = Flyer::new(0, 0, 0, limit as u64).unwrap();
         let place = |lane: (i32, i32), x: i32| Coord::new(x.into(), lane.0.into(), lane.1.into());
         // Blocks that each segment took along a tick ago.

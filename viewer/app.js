@@ -3,9 +3,8 @@ import * as THREE from 'three';
 import {parseFlyer,serializeFlyer} from './flyer-io.js?v=__IO_HASH__';
 import {setupMultiplayer} from './multiplayer/ui.js?v=__MP_HASH__';
 import {identify,movesOf,applyMoves} from './graph/blocks.js?v=__GRAPH_HASH__';
-import {drawGraph,rounded,bodiesOf} from './graph/view.js?v=__GRAPH_HASH__';
-import {usualCycle} from './graph/estimate.js?v=__GRAPH_HASH__';
-import {write as writeGraph} from './graph/text.js?v=__GRAPH_HASH__';
+import {bodiesOf} from './graph/view.js?v=__GRAPH_HASH__';
+import {graphPanel} from './graph/panel.js?v=__GRAPH_HASH__';
 
 let wasm,wasmModule;
 const utf8 = new TextDecoder();
@@ -297,7 +296,7 @@ const movingFlashMaterials=new Set();
 let selected = null, playing = false, playingBeforeEdit = false, direction = 1, sourceBytes = null, sourceTitle = '';
 let loadedBaseline=null;
 let sourceOrigin=[0,0,0],editorMode='view',editFlyer=null,selectedSlot=1;
-let undoStack=[]; // the design before each edit since the flyer was loaded
+let undoStack=[],redoStack=[]; // the flyer and its graph before each edit since the flyer was loaded, and after those that were undone
 let recentDbPromise=null,recentWrite=Promise.resolve(),restoringRecent=false;
 // Multiplayer: 'solo', 'host' or 'guest'. Joining as a guest turns autosave off
 // for the rest of the page's life so it never overwrites the guest's own flyer.
@@ -343,7 +342,7 @@ function rememberFlyer(){
   if(!autosaveEnabled||restoringRecent||!sourceBytes)return;
   const snapshot={bytes:sourceBytes.slice(),title:sourceTitle,origin:[...sourceOrigin],
     baseline:loadedBaseline?{bytes:loadedBaseline.bytes.slice(),origin:[...loadedBaseline.origin]}:null,
-    mode:editorMode,slot:selectedSlot};
+    mode:editorMode,slot:selectedSlot,graph:graphs?.save()??null};
   recentWrite=recentWrite.catch(()=>{}).then(()=>writeRecentFlyer(snapshot)).catch(error=>{
     console.warn('Could not save the recent flyer locally',error);
     $('status').textContent='Local autosave unavailable. Export your flyer to keep your edits.';
@@ -1163,7 +1162,7 @@ function processSeek(){
 function followPlayback(state){
   if(!trace||editorMode==='edit')return;
   if(state.direction!==direction)setPlaybackDirection(state.direction);
-  if(Number($('speed').value)!==state.speed){$('speed').value=String(state.speed);updateSpeedLabel();}
+  if(Number($('game-speed').value)!==state.speed){$('game-speed').value=String(state.speed);updateSpeedLabel();}
   if(!state.playing&&playing)stopPlayback();
   // While both play, small drift is expected from latency; only correct real gaps.
   const slack=state.playing?Math.max(3,Math.ceil(4*playbackSpeed())):0;
@@ -1195,7 +1194,7 @@ function sliderStop(id,stops,unityIndex){
     unityIndex+Math.round((position-.5)*2*(stops.length-1-unityIndex));
   return stops[index];
 }
-function playbackSpeed(){return sliderStop('speed',speedStops,11);}
+function playbackSpeed(){return sliderStop('game-speed',speedStops,11);}
 function playerSpeed(){return sliderStop('player-speed',playerSpeedStops,5);}
 // Radians per pixel at slider stop 1; the slider's 1× is stop .4.
 const BASE_SENSITIVITY=.012;
@@ -1204,8 +1203,9 @@ function rotateSpeed(){return sliderStop('rotate-speed',rotateSpeedStops,3);}
 function multiplier(value){return `${Number(value.toFixed(2))}×`;}
 function showError(error){$('status').textContent=error.message;$('status').classList.add('error');console.error(error);}
 function displayName(name){return name.trim().replace(/\.flyer$/i,'').trim()||'Untitled';}
-function captureBaseline(){undoStack=[];loadedBaseline={bytes:sourceBytes.slice(),origin:[...sourceOrigin]};}
-function installFlyer(bytes,title,origin=[0,0,0],preserveCamera=false) {
+function captureBaseline(){undoStack=[];redoStack=[];loadedBaseline={bytes:sourceBytes.slice(),origin:[...sourceOrigin]};}
+/** `how`: what graphPanel().show() should know about it. */
+function installFlyer(bytes,title,origin=[0,0,0],preserveCamera=false,how={}) {
   const result=runEngine(bytes);
   clearPistonStats();
   motionFrameKey='';
@@ -1226,13 +1226,13 @@ function installFlyer(bytes,title,origin=[0,0,0],preserveCamera=false) {
   $('status').textContent='';$('status').classList.remove('error');
   $('export').disabled=false;
   stopPlayback();if(!preserveCamera)frameCamera();render();followAnchor.copy(flyerMiddle);followVelocity.set(0,0,0);
-  showSelection();refreshGraph();
+  graphs.show(sourceBytes,{...how,origin:sourceOrigin});showSelection();
   emitApp('flyer');
 }
 // Back to tick 0 of the same design, keeping a following camera in place.
 function restartFromSource(){
   const previousMiddle=flyerMiddle.clone(),keep=[selectedId,highlight];
-  installFlyer(sourceBytes,sourceTitle,sourceOrigin,true);
+  installFlyer(sourceBytes,sourceTitle,sourceOrigin,true,{again:true});
   if(keep[0]!==null||keep[1]){[selectedId,highlight]=keep;showSelection();render();}
   if($('follow-flyer').checked)camera.position.x+=flyerMiddle.x-previousMiddle.x;
 }
@@ -1315,25 +1315,42 @@ function setEditorMode(mode,{remote=false}={}){
   if(mode==='edit')$('push-limit').removeAttribute('aria-description');
   else $('push-limit').setAttribute('aria-description','Enter Edit mode to change the push limit');
   $('inspector-section').hidden=mode==='edit';
-  for(const id of ['reset','direction','step','play','speed','mode-ticks','mode-detailed'])$(id).disabled=mode==='edit';
+  for(const id of ['reset','direction','step','play','game-speed','mode-ticks','mode-detailed'])$(id).disabled=mode==='edit';
   $('viewport').classList.toggle('editing',mode==='edit');
   editGesture=null;clearPlacementPreview();
   if(mode==='view')hoverOutline.visible=false;
-  render();
+  render();showSelection();graphs.mode();
   rememberFlyer();
   emitApp('mode');
 }
 function saveEditedFlyer(){
-  const {bytes,shift}=serializeFlyer(editFlyer),before={bytes:sourceBytes,origin:sourceOrigin};
-  installFlyer(bytes,sourceTitle,shift.map(value=>-value),true);
-  undoStack.push(before);
+  const {bytes,shift}=serializeFlyer(editFlyer);
+  remember();
+  installFlyer(bytes,sourceTitle,shift.map(value=>-value),true,{edited:true});
   setFlyerLink(null);
   rememberFlyer();
 }
-function undoEdit(){
-  const before=undoStack.pop();if(!before)return;
-  installFlyer(before.bytes,sourceTitle,before.origin,true);
+// One undo step holds the flyer and the graph: they can differ while a flyer is being built.
+const present=()=>({bytes:sourceBytes,origin:sourceOrigin,graph:graphs.snapshot()});
+function remember(){undoStack.push(present());if(undoStack.length>1000)undoStack.shift();redoStack=[];}
+function step(from,to){
+  const next=from.pop();if(!next)return;
+  to.push(present());
+  const how={saved:next.graph,undone:true};
+  if(next.bytes===sourceBytes)graphs.show(sourceBytes,how);else installFlyer(next.bytes,sourceTitle,next.origin,true,how);
   rememberFlyer();
+}
+const undoEdit=()=>step(undoStack,redoStack),redoEdit=()=>step(redoStack,undoStack);
+/** A flyer that was built for the graph takes the place of the one in view, around the same middle. */
+function installBuilt(bytes,how){
+  const middle=cells=>{
+    const all=[...cells.keys()].map(id=>id.split(',').map(Number));
+    return [0,1,2].map(i=>(all.reduce((m,p)=>Math.min(m,p[i]),Infinity)+all.reduce((m,p)=>Math.max(m,p[i]),-Infinity))/2);
+  };
+  const from=middle(parseFlyer(bytes).cells),to=editFlyer?.cells.size?middle(editFlyer.cells):[0,0,0],wasPlaying=playing;
+  installFlyer(bytes,sourceTitle||'Untitled',from.map((v,i)=>Math.round(to[i]-v)),true,how);
+  if(wasPlaying)startPlayback();
+  setFlyerLink(null);rememberFlyer();
 }
 function removeCell(pos){
   if(!editFlyer)return;
@@ -1366,143 +1383,68 @@ $('push-limit').addEventListener('change',commitPushLimit);
 $('push-limit').addEventListener('keydown',event=>{
   if(event.key==='Enter'){event.preventDefault();commitPushLimit();$('push-limit').blur();}
 });
-const panelTabs=['general','debug','graph'];
-for(const tabName of panelTabs)$('tab-'+tabName).onclick=()=>{
+// What the page shows: the flyer, its graph or both, and the side panel with one of its tabs (a click on the open tab closes it).
+const panelTabs=['general','debug','graph'],parts=['flyer','both','graph'],LAYOUT='fastflyer-layout';
+let look={tab:'general',shows:'both',share:50}; // share: how much of the width the graph gets, in percent
+try{look={...look,...JSON.parse(localStorage.getItem(LAYOUT))};}catch{/* Storage is optional. */}
+function applyLook(){
   for(const name of panelTabs){
-    const active=name===tabName;
+    const active=name===look.tab;
     $('tab-'+name).classList.toggle('active',active);
     $('tab-'+name).setAttribute('aria-selected',String(active));
     $('panel-'+name).hidden=!active;
   }
-  applyPanelWidth();refreshGraph();
-};
-// Side panel width, dragged with the splitter. The graph wants more room than the
-// other tabs, so it keeps its own width, as a share of the window.
-const defaultPanelWidths={side:'310px',graph:'50%'};
-let panelWidths={...defaultPanelWidths};
-try{panelWidths={...panelWidths,...JSON.parse(localStorage.getItem('fastflyer-panel-widths'))};}catch{/* Storage is optional. */}
-const panelWidthName=()=>$('panel-graph').hidden?'side':'graph';
-function applyPanelWidth(){document.querySelector('.layout').style.setProperty('--panel-width',panelWidths[panelWidthName()]);}
-function setPanelWidth(pixels){
-  const name=panelWidthName(),total=document.querySelector('.layout').clientWidth;
-  const width=Math.max(230,Math.min(total-300,pixels));
-  panelWidths[name]=pixels===null?defaultPanelWidths[name]:name==='graph'?`${(100*width/total).toFixed(2)}%`:`${Math.round(width)}px`;
-  applyPanelWidth();
-  try{localStorage.setItem('fastflyer-panel-widths',JSON.stringify(panelWidths));}catch{/* Storage is optional. */}
+  for(const name of parts){
+    $('shows-'+name).classList.toggle('active',name===look.shows);
+    $('shows-'+name).setAttribute('aria-pressed',String(name===look.shows));
+  }
+  $('right-panel').hidden=!look.tab;
+  $('stage').dataset.shows=look.shows;$('stage').style.setProperty('--share',`${look.share}%`);
+  try{localStorage.setItem(LAYOUT,JSON.stringify(look));}catch{/* Storage is optional. */}
 }
+for(const name of panelTabs)$('tab-'+name).onclick=()=>{look.tab=look.tab===name?null:name;applyLook();};
+for(const name of parts)$('shows-'+name).onclick=()=>{look.shows=name;applyLook();};
 {
   const splitter=$('splitter');let grab=null;
+  const setShare=pixels=>{const total=$('stage').clientWidth;look.share=Math.round(1e4*Math.max(.15,Math.min(.85,pixels/total)))/100;applyLook();};
+  const graphWidth=()=>$('stage').getBoundingClientRect().right-splitter.getBoundingClientRect().right;
   splitter.onpointerdown=event=>{
     if(event.button!==0)return;
     event.preventDefault();splitter.setPointerCapture(event.pointerId);splitter.classList.add('dragging');
-    grab=event.clientX-$('right-panel').getBoundingClientRect().left;
+    grab=event.clientX+graphWidth();
   };
-  splitter.onpointermove=event=>{if(grab!==null)setPanelWidth(document.querySelector('.layout').clientWidth-event.clientX+grab);};
+  splitter.onpointermove=event=>{if(grab!==null)setShare(grab-event.clientX);};
   splitter.onlostpointercapture=()=>{grab=null;splitter.classList.remove('dragging');};
-  splitter.ondblclick=()=>setPanelWidth(null);
+  splitter.ondblclick=()=>setShare($('stage').clientWidth/2);
   splitter.onkeydown=event=>{
     if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
     event.preventDefault();event.stopPropagation();
-    setPanelWidth($('right-panel').clientWidth+(event.key==='ArrowLeft'?20:-20));
+    setShare(graphWidth()+(event.key==='ArrowLeft'?20:-20));
   };
 }
-applyPanelWidth();
-// Graph tab: a worker simulates the time-zero design whenever the tab shows a new one.
-// It loads with the page, so the tab keeps working if the server goes away later.
-let graphWorker=null,graphJob=0,graphBytes=null,graph=null,showInGraph=null,graphView={},pointFrame=0;
-// Facts as [label, value, class]; the top row is about the flyer, the bottom row
-// about the body or arrow that is pointed at or selected.
-function showFacts(list,facts){
-  $(list).replaceChildren(...facts.map(([label,value,className=''])=>{
-    const box=document.createElement('div'),name=document.createElement('dt'),fact=document.createElement('dd');
-    name.textContent=label;fact.textContent=value;fact.className=className;box.append(name,fact);return box;
-  }));
-}
-function clearGraph(message){
-  graph=null;showInGraph=null;pointInGraph(null);$('graph').replaceChildren();$('graph-note').textContent=message;
-  showFacts('graph-stats',[]);showFacts('graph-selected',[]);$('graph-edit').hidden=true;
-}
-function graphFailed(message){
-  graphBytes=null; // so that opening the tab again retries
-  clearGraph(`Could not make the graph: ${message}`);
-}
-function startGraphWorker(){
-  const worker=graphWorker=new Worker(new URL('./graph/worker.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
-  worker.onerror=event=>{
-    worker.terminate();graphWorker=null;
-    if(graphBytes)graphFailed(event.message||'its code did not load. The site may be unreachable, or an ad blocker may be stopping it. Fix that, then open this tab again.');
-  };
-  worker.onmessage=({data})=>{if(data.job===graphJob)showGraphResult(data);};
-}
-function refreshGraph(){
-  if($('panel-graph').hidden||!sourceBytes||(graphBytes?.length===sourceBytes.length&&graphBytes.every((byte,i)=>byte===sourceBytes[i])))return;
-  graphBytes=sourceBytes;graphView={};clearGraph('Simulating…');
-  if(!graphWorker)startGraphWorker();
-  graphWorker.postMessage({job:++graphJob,module:wasmModule,bytes:sourceBytes});
-}
-function showGraphResult(data){
-  if(data.error)return graphFailed(data.error);
-  if(!data.graph){
-    if(!graph)$('graph-note').textContent=`Simulating… ${Math.min(99,Math.round(data.progress*100))}%`;
-    return;
-  }
-  const changed=!graph||data.done;graph=data.graph;
-  if(!changed)return;
-  const {nodes,cycle,pistons}=graph,perCycle=new Set(nodes.map(node=>node.moves));
-  $('graph-note').textContent=nodes.length?'':'No slime or honey.';
-  showFacts('graph-stats',[
-    ...(cycle&&perCycle.size===1?[['Speed',`${Number((10*nodes[0].moves/cycle).toFixed(2))} bps`]]:[]),
-    ['Cycle',cycle?`${cycle} rt`:'none'],['Max load',Math.max(0,...nodes.map(node=>node.load))],
-    ['Segments',nodes.length],['Pistons',pistons],...(data.done?[]:[['Averages','measuring…']]),
-  ]);
-  paintGraph();
-}
-function paintGraph(){
-  $('graph').replaceChildren();showInGraph=null;pointInGraph(null);
-  if(!graph.nodes.length)return;
-  if(highlight?.arrow)highlight.arrow=graph.edges.find(({src,dst,kind})=>
-    src===highlight.arrow.src&&dst===highlight.arrow.dst&&kind===highlight.arrow.kind)||highlight.arrow;
-  const {mark,points}=drawGraph($('graph'),graph,graphView,choice=>{
-    if(editorMode==='edit')return;
-    selected=null;selectedId=null;highlight=choice;showSelection();render();
-  },pointInGraph,$('graph-circle').checked);
-  showInGraph=mark;linkToEditor(points);
-  showSelection();
-}
-// The editor opens the same graph, laid out the same way. Without a cycle the moves are per second.
-function linkToEditor(points){
-  const {nodes,edges}=graph,cycle=graph.cycle||10,moves=Math.max(0,...nodes.map(node=>node.moves));
-  $('graph-edit').href=`./graph/index.html#${encodeURIComponent(writeGraph({
-    nodes:nodes.map(({name},i)=>({name,x:points[i][0],y:points[i][1]})),
-    arrows:edges.filter(edge=>edge.moves>=.05).map(edge=>({...edge,src:nodes[edge.src].name,dst:nodes[edge.dst].name})),
-    cycle:cycle===usualCycle(moves)?null:cycle}))}`;
-  $('graph-edit').hidden=false;
-}
-// The flyer follows on the next frame, once, however many nodes the mouse crosses.
-function pointInGraph(item){
-  if(item===pointedAt)return;
-  pointedAt=item;showSelection();
-  pointFrame||=requestAnimationFrame(()=>{pointFrame=0;drawMarks();});
-}
-try{$('graph-circle').checked=localStorage.getItem('fastflyer-graph-circle')!=='no';}catch{/* Storage is optional. */}
-$('graph-circle').onchange=()=>{
-  try{localStorage.setItem('fastflyer-graph-circle',$('graph-circle').checked?'yes':'no');}catch{/* Storage is optional. */}
-  graphView={};if(graph)paintGraph();
-};
-// Mark the highlighted body or arrow in the graph and show its facts.
-function showSelection(){showInGraph?.(lit());showSelected();}
-function showSelected(){
-  const item=graph&&lit(),per=graph?.cycle?'':' / s';
-  if(!item)return showFacts('graph-selected',[]);
-  if(item.arrow){
-    const {src,dst,kind,moves,pistons}=item.arrow;
-    return showFacts('graph-selected',[['Arrow',`${graph.nodes[src].name} → ${graph.nodes[dst].name}`,kind],
-      [(kind==='push'?'Pushes':'Pulls')+per,rounded(moves)],['Pistons',pistons.length]]);
-  }
-  const node=graph.nodes[item.body];
-  showFacts('graph-selected',[['Segment',node.name],['Max load',node.load],['Moves'+per,rounded(node.moves)],
-    [node.material==='slime'?'Slime':'Honey',node.cells]]);
-}
+applyLook();
+// The flyer follows what the graph points at on the next frame, once, however many segments the mouse crosses.
+let pointFrame=0,sceneWaits=false;
+const graphs=graphPanel({
+  engine:()=>wasmModule,
+  install:installBuilt,
+  remember,forget:()=>undoStack.pop(),
+  undo:()=>{if(editorMode==='edit')edits.undo();},redo:()=>{if(editorMode==='edit'&&!isGuest())redoEdit();},canUndo:()=>undoStack.length>0,
+  editing:()=>editorMode==='edit'&&!isGuest(),
+  point(item){
+    if(item?.body===pointedAt?.body&&item?.arrow===pointedAt?.arrow)return;
+    pointedAt=item;
+    pointFrame||=requestAnimationFrame(()=>{pointFrame=0;if(trace)drawMarks();});
+  },
+  pick(item){selected=null;selectedId=null;highlight=item;showSelection();render();},
+  stale:is=>{$('stale').hidden=!is;},
+  over(is){ // keys go to the side that the mouse is on
+    if(is){sceneWaits=displayFocused&&!drag;if(sceneWaits)setDisplayFocused(false);}
+    else if(sceneWaits){sceneWaits=false;setDisplayFocused(true);}
+  },
+  save:rememberFlyer,
+});
+function showSelection(){graphs.mark(highlight);}
 $('export').onclick=()=>{
   if(!sourceBytes)return;
   const url=URL.createObjectURL(new Blob([sourceBytes],{type:'application/octet-stream'}));
@@ -1768,13 +1710,13 @@ function setPlaybackDirection(value){
 }
 $('direction').onclick=()=>{if(editorMode==='view'){userPlayback();setPlaybackDirection(-direction);}};
 $('step').onclick=()=>{if(editorMode==='view'){userPlayback();advance(direction);}};
-function updateSpeedLabel(){const label=`${playbackSpeed()}×`;$('speed-label').textContent=label;$('speed').setAttribute('aria-valuetext',label);}
-$('speed').oninput=event=>{updateSpeedLabel();if(event.isTrusted)userPlayback();};
+function updateSpeedLabel(){const label=`${playbackSpeed()}×`;$('speed-label').textContent=label;$('game-speed').setAttribute('aria-valuetext',label);}
+$('game-speed').oninput=event=>{updateSpeedLabel();if(event.isTrusted)userPlayback();};
 $('player-speed').oninput=()=>{const label=multiplier(playerSpeed()/playerSpeedStops[5]);$('player-speed-label').textContent=label;$('player-speed').setAttribute('aria-valuetext',label);};
 $('sensitivity').oninput=()=>{const label=multiplier(mouseSensitivity()/(BASE_SENSITIVITY*sensitivityStops[6]));$('sensitivity-label').textContent=label;$('sensitivity').setAttribute('aria-valuetext',label);};
 $('rotate-speed').oninput=()=>{const label=multiplier(rotateSpeed());$('rotate-speed-label').textContent=label;$('rotate-speed').setAttribute('aria-valuetext',label);};
 function resetSpeedControls(){
-  for(const id of ['speed','player-speed','sensitivity','rotate-speed']){
+  for(const id of ['game-speed','player-speed','sensitivity','rotate-speed']){
     $(id).value='50';
     $(id).dispatchEvent(new Event('input'));
   }
@@ -2191,7 +2133,7 @@ renderer.domElement.addEventListener('wheel',event=>{
   const step=Math.max(.8,distance*.08);
   camera.position.addScaledVector(forward,-Math.sign(event.deltaY)*step);
 },{passive:false});
-const playbackControls=new Set(['reset','direction','step','play','speed','player-speed','sensitivity','follow-flyer','follow-host','mode-ticks','mode-detailed','mode-view','mode-edit']);
+const playbackControls=new Set(['reset','direction','step','play','game-speed','player-speed','sensitivity','follow-flyer','follow-host','mode-ticks','mode-detailed','mode-view','mode-edit']);
 document.addEventListener('pointerdown',event=>{
   if(event.target===renderer.domElement||playbackControls.has(event.target.id)||event.target.closest('.navigation-panel, .edit-hotbar'))return;
   setDisplayFocused(false);renderer.domElement.blur();
@@ -2202,6 +2144,7 @@ window.addEventListener('keydown',event=>{
   }
   if($('bank-dialog').open||$('help-dialog').open)return;
   if(event.target instanceof HTMLElement&&(event.target.matches('input, textarea, select')||event.target.isContentEditable))return;
+  if(graphs.key(event))return;
   if(event.key==='Enter'){if(!event.repeat&&openChat?.())event.preventDefault();return;}
   if(event.key.toLowerCase()==='x'){event.preventDefault();if(!event.repeat){
     if(editorMode==='edit'){
@@ -2210,7 +2153,8 @@ window.addEventListener('keydown',event=>{
     }else setEditorMode('edit');
   }return;}
   if(editorMode==='edit'&&/^[0-9]$/.test(event.key)){event.preventDefault();selectSlot(Number(event.key));return;}
-  if(editorMode==='edit'&&event.key.toLowerCase()==='z'){event.preventDefault();edits.undo();return;}
+  if(editorMode==='edit'&&event.key.toLowerCase()==='z'){event.preventDefault();if(event.shiftKey&&!isGuest())redoEdit();else edits.undo();return;}
+  if(editorMode==='edit'&&event.key.toLowerCase()==='y'&&!isGuest()){event.preventDefault();redoEdit();return;}
   if(editorMode==='edit'&&event.key.toLowerCase()==='c'&&!event.ctrlKey&&!event.metaKey){event.preventDefault();pickBlockAtAim();return;}
   if(editorMode==='edit'&&event.key.toLowerCase()==='t'){event.preventDefault();if(!event.repeat)cycleStateAtAim();return;}
   if(event.key==='ArrowRight'||event.key==='ArrowLeft'){
@@ -2376,7 +2320,7 @@ const multiplayerPort={
   hasFlyer:()=>!!sourceBytes,
   getFlyer:()=>({bytes:sourceBytes,title:sourceTitle,origin:[...sourceOrigin]}),
   getMode:()=>editorMode,
-  getPlayback:()=>({tick:tickIndex,playing,direction,speed:Number($('speed').value)}),
+  getPlayback:()=>({tick:tickIndex,playing,direction,speed:Number($('game-speed').value)}),
   applyEdit:applyRemoteEdit,
   loadFlyer({bytes,title,origin},{first}){
     try{seekTarget=null;installFlyer(bytes,title,origin,!first);captureBaseline();}
@@ -2400,7 +2344,7 @@ let bankLoaded=false,bankRequest=null;
 const multiplayer=setupMultiplayer(multiplayerPort);
 async function initialize(){
   try{
-    await loadWasm();startGraphWorker();
+    await loadWasm();graphs.examine();
     bankRequest=loadBank().then(items=>{bankLoaded=true;return {items};},error=>({error}));
     if(multiplayer.invite){
       // A guest's flyer comes from the host; nothing local is loaded or saved.
@@ -2412,14 +2356,7 @@ async function initialize(){
   }
   catch(error){showError(error);}
 }
-/** A whole flyer in the link: #flyer=NAME|BASE64. The graph editor makes these. */
-function linkedFlyer(){
-  const [,name,data]=location.hash.match(/^#flyer=(.*?)\|(.+)$/)??[];
-  return data&&{name:decodeURIComponent(name),bytes:Uint8Array.from(atob(decodeURIComponent(data)),c=>c.charCodeAt(0))};
-}
 async function loadInitialFlyer(){
-  const linked=linkedFlyer();
-  if(linked){installFlyer(linked.bytes,linked.name);captureBaseline();rememberFlyer();return;}
   const bank=bankRequest;
   const requested=new URLSearchParams(window.location.search).get('flyer');
   if(requested!==null){
@@ -2445,7 +2382,9 @@ async function loadInitialFlyer(){
         if(!(saved.bytes instanceof Uint8Array)||typeof saved.title!=='string'||
            !Array.isArray(saved.origin)||saved.origin.length!==3||
            !saved.origin.every(Number.isSafeInteger))throw Error('Invalid cached flyer');
-        installFlyer(saved.bytes,saved.title,saved.origin);
+        let how={};
+        try{if(saved.graph)how={saved:graphs.load(saved.bytes,saved.origin,saved.graph)};}catch(error){console.warn('Could not restore the graph',error);}
+        installFlyer(saved.bytes,saved.title,saved.origin,false,how);
         loadedBaseline=saved.baseline?.bytes instanceof Uint8Array&&Array.isArray(saved.baseline.origin)
           ?{bytes:saved.baseline.bytes,origin:saved.baseline.origin}:null;
         if(!loadedBaseline)captureBaseline();

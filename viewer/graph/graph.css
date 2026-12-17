@@ -1,0 +1,47 @@
+/* The graph beside the flyer. */
+.graph-side{display:flex;flex-direction:column;min-width:0;min-height:0;background:#0e161a;border-left:1px solid #2a363c;user-select:none}
+.graph-side [hidden]{display:none}
+.graph-head{display:flex;flex:none;align-items:center;gap:8px;min-height:49px;padding-right:10px;border-bottom:1px solid #2a363c;background:#141c20}
+.graph-head .subtle{flex:none;padding:6px 11px}.graph-head .subtle:disabled{opacity:.5;cursor:default;background:#1c292e}
+.graph-stats{display:flex;flex:1;min-width:0;align-items:center;gap:20px;height:48px;margin:0;padding:0 14px;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.graph-stats dt{font-size:10px;color:#8aa2a7}
+.graph-stats dd{margin:1px 0 0;font-size:14px;font-weight:600;color:#eaf2f3;font-variant-numeric:tabular-nums}
+.graph-stats .pl{min-width:30px}.graph-stats .pl dd{color:#8ff0e0}
+.graph-side .warning{color:#f2c063}
+#cycle{width:50px;height:21px;margin:0 0 -3px -6px;padding:0 5px;border:1px solid #3a4c53;border-radius:5px;background:#10191d;color:#eaf2f3;font-weight:600;appearance:textfield}
+#cycle::-webkit-inner-spin-button{appearance:none;margin:0}
+#cycle::placeholder{color:#eaf2f3;opacity:1}
+#cycle:focus{border-color:#6bdecc;outline:none}
+#cycle:disabled{border-color:transparent;background:none}
+.graph{position:relative;flex:1;min-height:0;overflow:hidden}
+#board{position:absolute;inset:0;display:block;width:100%;height:100%;cursor:default;touch-action:none}
+.graph-note{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:24px;text-align:center;color:#9bb3b7;pointer-events:none}
+.graph .hint,.graph .note{position:absolute;left:0;right:0;margin:0;padding:0 12px;text-align:center;pointer-events:none}
+.graph .hint{bottom:12px;color:#7f969b;font-size:12px}
+.graph .note{top:52px;color:#ffb3a8}
+.graph .build{position:absolute;left:12px;top:10px;display:flex;align-items:center;gap:7px;max-width:calc(100% - 24px);padding:6px 11px;border:1px solid #36464d;border-radius:7px;background:#141c20e6;color:#eaf2f3;font-size:12px;font-weight:600;cursor:pointer}
+.graph .build input{margin:0;accent-color:#4acdbc}
+#build-state{color:#8ff0e0;font-weight:500}#build-state.warning{color:#f2c063}#build-state:empty{display:none}
+
+#board text{fill:#eaf2f3;text-anchor:middle;font-size:12px;pointer-events:none}
+#board .arrow{fill:none;stroke-linecap:round}
+#board .arrow.push{stroke:#4c9be8}#board .arrow.pull{stroke:#e5605a}
+#board .head.push{fill:#4c9be8}#board .head.pull{fill:#e5605a}
+#board .arrow.hover{filter:brightness(1.35);stroke-width:5}
+#board .arrow.draft{stroke-width:2.6;opacity:.8}
+#board .arrow.open{stroke-dasharray:7 6}
+#board .count,#board .below{paint-order:stroke;stroke:#0e161a;stroke-width:4px}
+#board circle{fill:#16232a;stroke:#c9d8da;stroke-width:1.2}
+#board .heaviest circle{stroke-width:3.2}
+#board .selected circle{fill:#24464a;stroke:#6fe6d4;stroke-width:2.4}
+#board .picked circle{fill:#7d55c9}
+#board .name{font-size:14px;font-weight:600}
+#board .load{font-size:11px}
+#board .below{font-size:11px;fill:#8aa2a7}
+#board .below.warning{fill:#f2c063}
+#board .rest{fill:#2a3a40}#board .move{fill:#6fe6d4}
+#board .waiting .load,#board .waiting rect,#board .arrow.waiting{opacity:.45;transition:opacity .2s}
+#board.focused .arrow:not(.on),#board.focused .count:not(.on),#board.focused .below:not(.on),#board.focused .body:not(.on){opacity:.22}
+#board .box{fill:#6fe6d414;stroke:#6fe6d4;stroke-width:1}
+#board.aim{cursor:pointer}#board.panning{cursor:grabbing}#board.moving{cursor:move}
+@media(max-width:680px){.graph .hint{display:none}}
