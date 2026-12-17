@@ -5,6 +5,7 @@ import {recorder} from './cycle.js';
 import {mainRing,bodiesOf} from './view.js';
 import {estimate,flyersOf,usualCycle} from './estimate.js';
 import {schedule,riders} from './timing.js';
+import {timingText} from './plan.js';
 import {read,write} from './text.js';
 import {serializeFlyer} from '../flyer-io.js';
 
@@ -126,6 +127,18 @@ test('every move of a schedule has its piston, and a piston rides for all its mo
 test('a piston that touches two segments that move at once rides with both',()=>{
   const arrows=ring(3,'pull',4);
   assert.deepEqual(riders(schedule(3,arrows,4,12,{more:true}),arrows).map(list=>Math.max(...list)),[6,6,6]);
+});
+
+test('pistons that fire once in two cycles make one long cycle for the constructor',()=>{
+  const arrows=ring(5,'push',1),{timing}=estimate(5,arrows,1,5),text=timingText(timing,arrows);
+  assert.equal(timing.rounds,2);
+  assert.match(text,/^arrow 1 push 0 2\n/);
+  for(const [,word] of text.matchAll(/^word (\d+)$/gm)){assert.equal(word.length,10);assert.equal(word.slice(0,5),word.slice(5));}
+});
+test('a timing that cannot be built is left out for another one',()=>{
+  const graph=[[2,0,'pull',3],[0,1,'push',1],[0,1,'pull',2],[1,2,'pull',2],[0,2,'push',1]].map(([src,dst,kind,moves])=>({src,dst,kind,moves}));
+  const first=estimate(3,graph,3,14),next=estimate(3,graph,3,14,{avoid:[first.timing.words]});
+  assert.notDeepEqual(next.timing.words,first.timing.words);
 });
 
 test('graphs survive being written and read, and bad text is refused',()=>{

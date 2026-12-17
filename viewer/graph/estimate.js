@@ -10,9 +10,9 @@ const MAX_EXTRA=20,FREE=3,SHARE=2; // SHARE: pistons per power block, at best (t
  * A sticky piston takes the other side of the same glue. (Above 6 pushes a grid is lighter.)
  * A single pusher and sticky pistons can get their power from any segment: see estimate(). */
 export const blocksOf=(p,q)=>({redstone:p>1?Math.ceil(p/2):0,glue:Math.max(2*p-1,q)});
-/** What a longer segment weighs more, when the far end holds `n` pistons: a bridge with
- * places to hold them, or just the length if that is more. */
-const bridge=(n,extra)=>extra?Math.max(Math.ceil(n/2)+2,extra):0;
+/** What a segment weighs more with 0, 1, 2, ... blocks of extra length, when the far end holds `n` pistons: a bridge with
+ * places to hold them, or just the length if that is more. Glue that holds a pusher (`hold`) is part of the bridge. */
+const bridges=(n,hold)=>Array.from({length:MAX_EXTRA+1},(_,extra)=>extra&&Math.max(Math.ceil(n/2)+2,extra)-(hold?1:0));
 
 /** A pushed segment sits `step` ahead of the one that brought the piston, a pulled one
  * as far behind. `frac` is where each segment is within a block; `open` are the arrows
@@ -80,9 +80,8 @@ function settle(size,limits,source){
   return null;
 }
 
-/** The lightest segments whose ends are far enough apart. Segment i weighs base[i] and its
- * bridge, with held[i] pistons at the far end. */
-function solve(count,links,base,held){
+/** The lightest segments whose ends are far enough apart. Segment i weighs base[i], and bridge[i][n] more if it is n blocks longer. */
+function solve(count,links,base,bridge){
   // Segment i has its back end at node i and its front end at node count+i.
   const limits=[];
   for(const {src,dst,ahead,slack} of links)limits.push([count+src,dst,Math.floor(ahead+slack)],[count+dst,src,Math.floor(slack-ahead)]);
@@ -90,12 +89,12 @@ function solve(count,links,base,held){
   for(let i=0;i<count;i++)limits.push(ends[i],[count+i,i,0]);
   const fits=load=>{
     for(let i=0;i<count;i++){
-      if(load<base[i]-1e-9)return false;
-      const room=Math.floor(load-base[i]+1e-9);ends[i][2]=room>=bridge(held[i],1)?Math.min(MAX_EXTRA,room):0;
+      ends[i][2]=bridge[i].findLastIndex(more=>base[i]+more<=load+1e-9);
+      if(ends[i][2]<0)return false;
     }
     return !!settle(2*count,limits);
   };
-  const loads=[...new Set(base.flatMap((value,i)=>[value,...Array.from({length:MAX_EXTRA},(_,n)=>value+bridge(held[i],n+1))]))].sort((a,b)=>a-b);
+  const loads=[...new Set(base.flatMap((value,i)=>bridge[i].map(more=>value+more)))].sort((a,b)=>a-b);
   let low=0,high=loads.length-1;
   while(low<high){const middle=low+high>>1;if(fits(loads[middle]))high=middle;else low=middle+1;}
   if(!fits(loads[low]))return null;
@@ -105,7 +104,7 @@ function solve(count,links,base,held){
     extra[i]=ends[i][2]&&Math.max(0,-settle(2*count,limits,count+i)[i]);ends[i][2]=extra[i];
   }
   const at=settle(2*count,limits);
-  return {extra,back:at.slice(0,count),front:at.slice(count),loads:base.map((value,i)=>value+bridge(held[i],extra[i]))};
+  return {extra,back:at.slice(0,count),front:at.slice(count),loads:base.map((value,i)=>value+bridge[i][extra[i]])};
 }
 
 /** An order of the segments that depends on the shape of the graph only, not on how it was
@@ -170,12 +169,34 @@ function measure(count,arrows,moves,cycle,options){
   const result=timing=>{
     const {links,open}=timing.words?{links:reaches(timing,arrows),open:new Set()}:places(count,arrows,1+4*moves/cycle);
     const carried=timing.words?riders(timing,arrows).map(list=>Math.max(...list)):brought.map(n=>Math.max(n,moves-1));
-    // Glue that holds a piston beyond one cell of X: a second cell of X in a row, or a cell of Y beside it.
+    // Glue that pistons need beside the row.
     const hold=Array(count).fill(0);
-    if(timing.words)for(const {arrow,y,way} of timing.picks){hold[arrows[arrow].src]+=way.cells-1;if(way.beside!==null)hold[y]++;}
+    if(timing.words){
+      // Pushers that have power at the same time fire in any order, so each of them needs what all their ways need together.
+      const same=new Map(timing.picks.map(pick=>[pick,[pick]]));
+      for(const pick of timing.picks){
+        const races=pick.sources.reduce((a,b)=>b.races.length<a.length?b.races:a,pick.sources[0]?.races??[]);
+        for(const t of races){
+          const other=timing.picks.find(({y,way})=>y===pick.y&&way.t===t%cycle),both=same.get(pick);
+          if(other&&same.get(other)!==both)for(const one of same.get(other)){both.push(one);same.set(one,both);}
+        }
+      }
+      for(const pick of timing.picks){
+        const {src,kind}=arrows[pick.arrow],all=same.get(pick).map(({way})=>way),from=pick.sources.map(({z})=>z);
+        // A second cell of X in a row (two pistons can share it), or a cell of Y beside it.
+        if(all.some(({cells})=>cells>1))hold[src]+=.5;
+        if(all.some(({beside})=>beside!==null))hold[pick.y]++;
+        // A pusher that Y cannot power stands apart from the row around the redstone of Y: glue on both sides, and more if
+        // the power comes from X too.
+        if(kind==='push'&&!from.includes(pick.y)){hold[src]++;hold[pick.y]+=from.includes(src)?2:1;}
+      }
+      // Pistons of one arrow that act at different distances cannot stand at the same block of Y.
+      links.forEach(({src,dst,kind},i)=>{if(links.findIndex(l=>l.src===src&&l.dst===dst&&l.kind===kind)<i)hold[dst]++;});
+      hold.forEach((n,i)=>{hold[i]=Math.ceil(n);});
+    }
     const parts=carried.map((pistons,i)=>({...blocks[i],glue:blocks[i].glue+hold[i],pistons,power:0}));
     const base=parts.map(part=>part.glue+part.redstone+part.pistons);
-    const got=solve(count,links,base,held.map(n=>n===Infinity?0:n*rounds));
+    const got=solve(count,links,base,held.map((n,i)=>bridges(n===Infinity?0:n*rounds,hold[i])));
     if(!got)return {pl:null,loads:null,extra:null,parts,open,timing};
     if(timing.words){
       // A pusher stands right behind the glue it pushes, a puller right in front of the glue it pulls. So a pull that is

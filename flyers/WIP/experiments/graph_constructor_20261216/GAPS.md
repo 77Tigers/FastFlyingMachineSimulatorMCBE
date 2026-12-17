@@ -55,7 +55,7 @@ Background: [plan of the constructor](../../../../GRAPH_CONSTRUCTOR_PLAN.md), [n
 | 13 | all cycles: glue is 4 too low per segment, most of all where a segment is pulled | a pull counts as 1 block of glue, or none beside pushes | estimate: 1 block more for a pull beside two or more pushes, 1 for each further arrow that pulls, 1 with more than two pulls | squares 71 (test graphs), 2188 (random), 8856 (unusual); too high 4, 43, 11 | 43, 1350, 7505; 5, 50, 13 | kept: of 38 rules tried, the others gain less or raise more graphs above what was built |
 | 14 | 3.33 bps: all light flyers have the same loop, 16 + 15 + 14; everything in front is far below 14 | the builder makes the front lighter still, which the PL does not need | price: below a target weight a block costs little, above it 1.5 to 3 times more per block (`target/aim`) | 3 above PL14 after hours (7 segments, sum 94) | 3 above PL14 in 1.5 s from scratch (7 segments, sum 94, 1 in 50), and never less, also after 2,000,000 steps | PL15 is the limit for usual words; the price is not in the builder (too little gain) |
 | 15 | unusual cycles: 60 of 628 random graphs get an estimate but no flyer | pistons that fire once in several cycles (30) are not supported; the estimate lets pushers of different segments wait for each other (21); blocks in each other's way, or a third material (9) | several cycles become one long one; pushers that wait for each other must be of one arrow; if a timing cannot be built, the next best one | 60 of 628 fail, 6 of 251 others too | 1 of 879 fails; 16 have no timing, and the estimate says so | kept |
-| 16 | unusual cycles: squares 7516, the estimate is 2.7 too low on average | a pusher that its own victim cannot power costs 4 blocks, the estimate says 0.5 (regression over 442 graphs built with the timing of the estimate) | - | 7516 (568 graphs), too high 14 | | open |
+| 16 | unusual cycles: squares 7516, the estimate is 2.7 too low on average | a pusher that its own victim cannot power costs 4 blocks, the estimate says 0.5 (regression over 442 graphs built with the timing of the estimate) | estimate: such a pusher needs glue on both sides of the redstone, and more if its power comes from its own segment; pushers in random order each need the glue of all; an arrow with two distances needs a block more; glue that holds a pusher is part of the bridge | all 1000 graphs: 7800, too high 63 (by 105 together) | 5034, too high 47 (67) | kept; builds are as heavy as before |
 
 ### What round 1 showed
 
@@ -187,10 +187,20 @@ lately, what the loads consist of, double use, crowding, free room, distances, s
   and 207.2 with more and more of it). Dropped.
 - A price that is flat up to one below the best PL so far, in the last two of the eight rounds: 168.3 instead of 169.3 (sum of PL over 9 graphs, 6 seeds). Too little to say; in the first rounds no gain.
 
+### What rounds 15 and 16 showed (unusual cycles, 2026-12-17, 05:50-08:35)
+
+- Pushers of different segments cannot wait for each other: only pushers of one arrow may fire in random order. With that in the estimate, nearly every timing it proposes can be built; for the
+  rest the next best timing is tried (at most 5). Short cycles (1 move in 5 ticks) are built as one long cycle in which each piston fires once.
+- What the estimate missed, found by a regression of "built minus estimate" on counts per graph: pushers that the pushed segment cannot power itself (4 blocks), further distances of one arrow (2), pullers (1).
+- Settings were tried on fixed sets of timings per graph (1 to 4 minutes for hundreds of settings) with a price of 20 for each block above a known flyer, and then checked with the full search.
+- What is left: power, 1.1 to 1.3 more for each pusher without power of its own and for each further distance; pullers about 1 more. Counting it lowers the squares but puts the estimate above more known flyers.
+- The new timings do not make the flyers heavier or lighter (25.0 and 25.1 on average, 70 graphs kept aside).
+
 ## Later
 
 - Give the builder several timings of a graph (the best few of the estimate, as different as possible) and let the first rounds choose.
 - 3 bps at PL10: two flyers are close (`target/relief/16204_147.flyer`, `target/farm10_3/9576_27.flyer`).
 - 3.33 bps at PL14.
 - Steeper price `GROWTH` (1.4, 2.0) for large graphs: `target/growth_2.patch`.
+- Short cycles: a ring of 5 with 1 move in 5 ticks has estimate 10, built 15. With 8 or more moves per arrow the plan takes 2.7 s.
 - Graph editor: better tidy layouts, more inferred info, one graph tab that is used again.

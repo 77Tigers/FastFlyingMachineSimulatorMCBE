@@ -131,6 +131,28 @@ If only the back counts and the others may be up to 6 heavier, the tail of the 3
 the floor of the PL: more segments in front can take over its work, and those in turn need others in front of them. Balanced sets (every start tick the same number of times) at 3 bps give PL13 with 5 segments, 12 with 10, 11 with 15, and with 20 segments all but one segment at 10 or less
 (19 segments, 11 for the tail, 9.3 on average). They need longer builds: 1,000,000 steps instead of 30,000.
 
+## 3.33 bps: why PL15 (2026-12-17)
+Details per round in [GAPS.md](GAPS.md), rounds 7 and 9 to 14.
+- **The average load is 4 + glue and power per segment.** At 3.33 bps every piston fires once per cycle and rides along with the 4 moves in between, so with 4 pistons per segment (the
+  fewest possible) each block of glue or power counts once, and each piston once. The best flyers are at 12 on average ([19 segments](../../../bank/pl16/light_screw_19_segments_333.flyer), PL16), a chain segment can weigh 10.
+- **Only the loop at the back is too heavy.** With all moves in a row (starts 0, 4, 8) three segments push each other in a circle, and together they must be 7 blocks longer than flat ones.
+  With any of the 105 words: 3 or 4 segments need at least 7 blocks, 5 need 5, 6 or 7 need 3, 8 need 2. But uneven words need more power and glue per move and end 1.5 per segment heavier.
+- **How light the loop can be was measured by building only a piece**: the moves that the rest would make are left out, and segments in front may help without being moved themselves. That
+  takes a second instead of hours, and nearly all seeds agree:
+
+  | piece | least weight |
+  |---|---|
+  | loop of three without its last pulls | 10 + 11 + 17 = 38 |
+  | the same, carrying the pushers for the first chain segment, nothing above 14 | 3 too heavy |
+  | helpers in front that lend power and pulls | fits in 14 |
+  | helpers that may only pull, 6 complete segments | 2 too heavy |
+  | complete flyers, 7 to 12 segments | 3 too heavy: 16 + 15 + 14 |
+
+  A helper that lends power needs only two blocks as long as nobody has to push it, so that help is gone in a complete flyer. Hence PL15 for these words.
+- A loop with uneven words that gets one move each from the front needs 4 blocks of extra length instead of 7 (100000101010, 101010100000, 001010001010), but its pullers start at ticks that
+  a usual chain does not have. All tails of 3 to 5 segments behind a usual chain were built: none better.
+- At PL15: 12 segments ([screw_12](../../../bank/pl15/screw_12_segments_333_pl15.flyer)); before that 20.
+
 ## Fewest segments (2026-12-17)
 Every set of words was built once (`word_evolve.mjs --every`), the best ones more often. All are in the bank (80/80):
 
@@ -154,6 +176,8 @@ With so few segments uneven words (at 3 bps: move, move, wait, move, wait) are l
 constructor. Only moves at even ticks; at 3 bps odd ticks add nothing with 2 or 3 segments. Not all sets of 4 were built at 3.57 and 3.75 bps. A human flyer had 3 bps at PL12 with 7 segments.
 
 ## What does not help (2026-12-16)
+- At 3.33 bps (2026-12-17): placing whole segments exactly with a solver (one or two are already the best possible, three are too many for it); sliding a group of pistons with
+  its glue by one block; a price that is flat below the PL that is aimed for (0.1 PL lighter at best).
 - Sliding a whole part of a flyer by one block: of 6700 tries 3 made it lighter. The flyers are packed tightly.
 - More than two materials: pretending that different segments never stick gives 361.5 instead of 363.5 over the 25 test graphs.
 - Slower than 2.5 bps: the lightest flyers at 2 bps are PL7 and at 1.82 bps PL9 (2 pistons per segment are needed above 1.67 bps). All sets of 2 to 4 words were built for 2.5, 2.22 and 2 bps.
