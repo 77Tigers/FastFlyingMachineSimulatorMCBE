@@ -90,4 +90,5 @@ Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Starte
   (GAPS.md, round 16). Banked the lightest flyer at 3.33 bps (12.0 blocks per segment, PL16, 19 segments).
 - 08:40-09:35 Pistons may be carried by any segment for a part of the cycle: of 180 random graphs 134 have a timing instead of about 90, and flyers with 4 moves per cycle are 0.3 to 0.5 PL lighter
   (GAPS.md, round 17).
-- 09:35-09:52 Pistons may stay out longer where the cycle has room: at 2 moves in 9 or 11 ticks 67 of 80 random graphs have a timing instead of 39 (GAPS.md, round 18).
+- 09:35-09:47 Pistons may stay out longer where the cycle has room: at 2 moves in 9 or 11 ticks 67 of 80 random graphs have a timing instead of 39 (GAPS.md, round 18).
+- 09:47-10:07 The estimate where other segments carry pistons or observers give the power: squares of graphs kept aside 1567 to 1167 (GAPS.md, round 19).

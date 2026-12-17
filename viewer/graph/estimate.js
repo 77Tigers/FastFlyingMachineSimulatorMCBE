@@ -197,8 +197,8 @@ function measure(count,arrows,moves,cycle,options){
       // Pistons of one arrow that act at different distances cannot stand at the same block of Y.
       const own=links.filter(({count})=>count);
       own.forEach(({src,dst,kind},i)=>{if(own.findIndex(l=>l.src===src&&l.dst===dst&&l.kind===kind)<i)hold[dst]++;});
-      // Another segment that carries a piston for a while needs glue beside it.
-      for(const {by} of timing.picks)for(const {z} of by)hold[z]++;
+      // Another segment that carries a piston for a while needs glue beside it, and a block to get there.
+      for(const {by} of timing.picks)for(const {z} of by)hold[z]+=2;
       hold.forEach((n,i)=>{hold[i]=Math.ceil(n);});
     }
     const parts=carried.map((pistons,i)=>({...blocks[i],glue:blocks[i].glue+hold[i],pistons,power:0}));
@@ -215,11 +215,15 @@ function measure(count,arrows,moves,cycle,options){
       }
     }
     // A power block sits beside the piston when that fires. If its segment does not reach to within a block of there, it needs that much more glue.
+    // An observer faces glue beside the piston: glue that is there anyway, if it is of one of the two segments of the arrow.
     const beside=({arrow,way,sources:all})=>{
-      const {dst,kind}=arrows[arrow],made=mover(timing.words),e=way.e+timing.rounds*cycle;
+      const {src,dst,kind}=arrows[arrow],made=mover(timing.words),e=way.e+timing.rounds*cycle;
       const piston=kind==='push'?made(dst,e)-1:made(dst,e+2+way.hold)+2; // past the glue it acts on, that at tick 0
-      const gap=z=>{const at=piston-made(z,e);return Math.max(got.back[z]-got.front[dst]-at,at+got.back[dst]-got.front[z]);};
-      return all.map(source=>({...source,far:Math.max(0,gap(source.z)-1)}));
+      return all.map(source=>{
+        const at=piston-made(source.z,e),low=at+got.back[dst],high=at+got.front[dst];
+        const facing=source.type==='observer'&&source.z!==src&&source.z!==dst?1:0;
+        return {...source,far:facing+Math.max(0,got.back[source.z]-high-1,low-got.front[source.z]-1),low:low-(kind==='push'),high:high+(kind==='pull')};
+      });
     };
     // Pushers stand around power of the segment that they push, if that can fire them. The others, and all sticky pistons, need it from elsewhere.
     const own=({arrow,y,sources:all})=>arrows[arrow].kind==='push'&&!alone(arrow)&&all.some(({z,type})=>z===y&&type==='block');
@@ -229,13 +233,16 @@ function measure(count,arrows,moves,cycle,options){
       got.loads[i]+=now-part.redstone;part.redstone=now;
     });
     const needs=timing.words?timing.picks.filter(pick=>!own(pick)&&pick.sources.length).map(beside)
-      :arrows.flatMap(({moves:n},i)=>alone(i)?Array.from({length:Math.ceil(n)},()=>got.loads.map((_,z)=>({z,type:'block',far:0}))):[]);
-    const room=new Map(),key=({z,type})=>z+type; // places left beside the power blocks that are there
-    for(const list of needs.sort((a,b)=>a.length-b.length)){ // else a new one on the lightest of them
-      const has=list.find(source=>room.get(key(source)));
-      if(has){room.set(key(has),room.get(key(has))-1);continue;}
+      :arrows.flatMap(({moves:n},i)=>alone(i)?Array.from({length:Math.ceil(n)},()=>got.loads.map((_,z)=>({z,type:'block',far:0,low:0,high:0}))):[]);
+    const there=[]; // power blocks, each with where the pistons beside it can stand (and a block further: few segments are as short as they could be)
+    for(const list of needs.sort((a,b)=>a.length-b.length)){ // where that can be, else a new one on the lightest of them
+      const meets=one=>list.find(({z,type,low,high})=>z===one.z&&type===one.type&&low<=one.high+1&&high>=one.low-1);
+      const has=there.find(one=>one.left&&meets(one));
+      if(has){
+        const {low,high}=meets(has);has.left--;has.low=Math.max(has.low,low);has.high=Math.min(has.high,high);continue;
+      }
       const weight=({z,far})=>got.loads[z]+1+far,best=list.reduce((a,b)=>weight(b)<weight(a)?b:a);
-      got.loads[best.z]+=1+best.far;parts[best.z].power++;parts[best.z].glue+=best.far;room.set(key(best),SHARE-1);
+      got.loads[best.z]+=1+best.far;parts[best.z].power++;parts[best.z].glue+=best.far;there.push({...best,left:SHARE-1});
     }
     // Crowding: a segment meets 3 partners for free; each further one needs a tentacle of glue, each 1 longer
     // than the last (2, 3, 4, ...). The segment or one of its partners grows it, whichever is lightest.

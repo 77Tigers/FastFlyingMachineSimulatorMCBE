@@ -58,7 +58,8 @@ Background: [plan of the constructor](../../../../GRAPH_CONSTRUCTOR_PLAN.md), [n
 | 16 | unusual cycles: squares 7516, the estimate is 2.7 too low on average | a pusher that its own victim cannot power costs 4 blocks, the estimate says 0.5 (regression over 442 graphs built with the timing of the estimate) | estimate: such a pusher needs glue on both sides of the redstone, and more if its power comes from its own segment; pushers in random order each need the glue of all; an arrow with two distances needs a block more; glue that holds a pusher is part of the bridge | all 1000 graphs: 7800, too high 63 (by 105 together) | 5034, too high 47 (67) | kept; builds are as heavy as before |
 | 17 | all speeds: a piston rides only with the two segments of its arrow, a rule that nothing asks for | a third segment can carry it for a part of the cycle ("hops"), which takes load from a heavy segment, and makes timings possible that were not | any segment that moves at the right tick may carry a piston, as long as the one at the start of the arrow is the last to do so before it fires | 4 moves: 22.90 and 23.41 (41 + 41 graphs, 2 seeds); 180 random graphs at 6 cycles: about 90 have a timing | 22.38 and 23.07; 134 have a timing, 133 of them built; 2 and 3 moves as before | kept |
 | 18 | unusual cycles: 46 of 140 random graphs have no timing, most of them for lack of power | a piston always fires for exactly 4 ticks: its power has to be gone 2 ticks after it fires. In the simulator it just stays out as long as it has power | let pistons stay out up to 3 ticks longer where the cycle has room for it | 40 graphs each: 1 in 7: 3 have a timing, 2 in 9: 18, 2 in 11: 21, 3 in 11: 18 | 9, 31, 36, 23; of 126 graphs with a timing 125 are built; nothing else changes | kept |
-| 19 | unusual cycles: the estimate is 2 to 4 too low | ? | | | | open |
+| 19 | unusual cycles: the estimate is 2 to 4 too low | power: 2.2 blocks per segment built, 1.6 estimated; glue: each block of another segment that carries a piston misses 1.2 (regression over 284 graphs) | estimate: two pistons share a power block only if one place is beside both; an observer of a segment that is not at the arrow needs a glue block to face; a carrier needs a block and one to get there | 328 graphs kept aside: too low 1567, too high 42 (squares) | 1167, 72; builds the same (+0.03 PL, 158 graphs) | kept |
+| 20 | 3.33 bps: the loop at the back is 3 blocks too heavy for PL14 | the segments of the usual loop move in step, so no other can carry a piston for a while; uneven segments can | the best uneven tails of round 14 again, now with carriers | best of 38 tails: 3 too heavy (8 segments) | | open |
 
 ### What round 1 showed
 
@@ -209,13 +210,21 @@ lately, what the loads consist of, double use, crowding, free room, distances, s
   no lighter: 3 segments PL17, 5 PL17, 6 flat ones 18.5 blocks each.
 - A set of glue for a piston must not contain a smaller set that also works: such sets only made the choice worse.
 
-### What round 18 showed (pistons stay out longer, 2026-12-17, 09:35-09:52)
+### What round 18 showed (pistons stay out longer, 2026-12-17, 09:35-09:47)
 
 - A piston that still has power 2 ticks after it fired stays out until that is gone, and a sticky one pulls only then. In a cycle of more than 2 ticks per move plus 4 that gives its power time to leave,
   and at cycles with an odd number of ticks this is often the only timing there is. Example with three segments, one move in 7 ticks: B>A, A<B, A<C.
 - The physics of the builder agrees with the simulator: 22 such flyers changed at random 80 times each, nothing was accepted that does not fly.
 - It is used only where a timing needs it. Giving the builder these ways always made no difference: -0.14 PL at 2 in 10 and 3 in 12, +0.43 at 2 in 11 (7 to 14 graphs each).
 - It cannot help at 3.33 bps (4 moves in 12 ticks): there the cycle has no tick to spare.
+
+### What round 19 showed (the estimate for unusual cycles, 2026-12-17, 09:47-10:07)
+
+- Of the three changes the observer's glue block brings most (squares 1372 to 1167 on the graphs kept aside), then the carriers; where power can be shared brings little, and only with a block of slack
+  (segments are seldom as short as they could be): without slack two graphs came out 4 too high.
+- Counting the glue block for every observer is better still on paper (1035 instead of 1272 on the first set), but puts three well-known flyers too high: an observer of the segment that brings the
+  piston faces the very glue that holds it.
+- 3 moves in 11 ticks is still the hardest: 4 of 15 graphs are not built with the first timing (two pushers in random order of which one is also carried by a third segment); then the next best is taken.
 
 ## Later
 
