@@ -79,3 +79,4 @@ Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Starte
 - 00:32 Website work merged into master and live (3f915c2). Improve keeps all pistons now; the estimate shares out the moves better; redstone in front of a pulling piston cannot
   work; no quick way to faster steps (GAPS.md, after round 3).
 - 01:20 Stats of half-finished flyers: the weight is already nearly the best sign, and even a perfect choice would give little (GAPS.md, round 5). 3 bps at PL12 with 5 segments (NOTES).
+- 01:35 Banked 13 flyers with few segments or close to the next PL, all 80/80 (NOTES, Fewest segments).

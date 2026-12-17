@@ -137,3 +137,16 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 16,six_segments_3p33,10,3343,3333,83,20000
 20,wave11_3p57,2,3574,3572,177,39286
 23,wave7_3p75,10,3760,3750,149,26250
+11,nineteen_segments_3bps,3,3003,3000,181,57000
+12,five_segments_3bps,13,3013,3000,54,15000
+12,five_segment_ring_3bps,11,3011,3000,59,15000
+13,four_segments_3bps,13,3013,3000,49,12000
+13,three_segments_3bps,14,3014,3000,40,9000
+14,three_segments_3bps,13,3013,3000,38,9000
+15,two_segments_3bps,13,3013,3000,28,6000
+7,three_segments_2p5,14,2514,2500,20,7500
+7,four_segments_2p5,14,2514,2500,25,10000
+21,two_segments_3p33,14,3347,3333,40,6667
+17,three_segments_3p33,13,3346,3333,50,10000
+23,three_segments_3p57,12,3582,3570,64,10714
+28,three_segments_3p75,13,3763,3750,81,11250
