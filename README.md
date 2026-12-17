@@ -309,7 +309,7 @@ Shell scripts with a `.sh` suffix require Bash (for example, Git Bash or WSL on
 Windows); Python entry points and the compiled tools select the host executable
 suffix automatically. Historical experiment outputs may require regeneration
 from their constructors; the supported test suite builds its own fixtures.
-The test workflow checks fresh checkouts on Windows, Linux and macOS.
+The test workflow checks fresh checkouts on Windows and Linux.
 
 The bank standard is speed: 80/80 RNG/phase cases clean and reaching the flyer's distance at 10,000 ticks
 (exact recurrence is optional extra evidence, `samples --distance D`). To bank a flyer:
