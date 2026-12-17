@@ -77,6 +77,11 @@ fn fuzz(n: usize, files: &[String]) {
         for _ in 0..n {
             let mut l = start.clone();
             let name = change(&mut l, &mut random);
+            // Two things in one place say nothing about the rules: one of them is lost.
+            if l.cells.iter().any(|c| l.cells.iter().filter(|o| (o.lane, o.x) == (c.lane, c.x)).count() > 1
+                || l.pistons.iter().zip(&l.world.pistons).any(|(&(lane, x), q)| lane == c.lane && l.world.inside(c.segment, q, c.x - x))) {
+                continue;
+            }
             let (problems, real) = (l.problems(), good(&l));
             *table.entry((name, problems.is_empty(), real)).or_default() += 1;
             if problems.is_empty() && !real {
@@ -283,8 +288,9 @@ fn main() {
             let limit = loads.iter().copied().max().unwrap();
             let flyer = layout.flyer(limit);
             let per = layout.world.segments[0].made(layout.world.c);
-            let good = (0..8).all(|s| flies(&flyer, layout.world.c, per, 30, (s, (s * 5 % 16) as u8, (s * 3 % 16) as u8)));
-            println!("built: PL {limit}, loads {loads:?}, {} ({} problems), {} ms, {} ms for the plan", if good { "flies" } else { "DOES NOT FLY" },
+            let good = |limit| { let flyer = layout.flyer(limit);  (0..8).all(|s| flies(&flyer, layout.world.c, per, 30, (s, (s * 5 % 16) as u8, (s * 3 % 16) as u8))) };
+            let verdict = if good(limit) { "flies".into() } else { format!("DOES NOT FLY, at PL {:?} it does", (limit + 1..limit + 9).find(|&l| good(l))) };
+            println!("built: PL {limit}, loads {loads:?}, {verdict} ({} problems), {} ms, {} ms for the plan",
                 problems.len(), took.as_millis(), planned.as_millis());
             problems.iter().take(5).for_each(|p| println!("   {p}"));
             if let Some(out) = option("-o") {
@@ -300,9 +306,10 @@ fn main() {
         },
         Some("pistons") => {
             let l = import::layout(&Flyer::load(&args[1]).unwrap()).unwrap();
+            let riders = l.riders();
             for (s, load) in l.loads().into_iter().enumerate() {
                 let own = |glue: bool| l.cells.iter().filter(|c| c.segment == s && (c.kind == Kind::Glue) == glue).count();
-                println!("segment {s}: load {load} = {} glue + {} power + {} pistons", own(true), own(false), load - own(true) - own(false));
+                println!("segment {s}: load {load} = {} glue + {} power + {} pistons, per move {:?}", own(true), own(false), load - own(true) - own(false), (0..l.world.c).filter(|&t| l.world.segments[s].goes(t)).map(|t| riders[s][t as usize]).collect::<Vec<_>>());
             }
             for (q, &(lane, x)) in l.world.pistons.iter().zip(&l.pistons) {
                 println!("{} {} at {lane:?} x {x}", if q.sticky { "pull" } else { "push" }, q.victim);

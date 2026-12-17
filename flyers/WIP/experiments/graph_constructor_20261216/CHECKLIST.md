@@ -76,3 +76,25 @@ Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Starte
 - 23:30 Closing the gaps ([GAPS.md](GAPS.md)): a quick test for squeezers (5 s instead of 95 s) and two rounds. Both causes were in the estimate, not in the builder: glue for a pull
   that is behind every push, and pistons that ride with two segments at once. Squared gaps of the 22 test graphs 168 to 75, of 713 random graphs 4186 to 2037.
 - 00:05 (2026-12-17) 279 dumb squeezers at once, proposed by a Sonnet subagent: no gain (GAPS.md, round 3).
+- 00:32 Website work merged into master and live (3f915c2). Improve keeps all pistons now; the estimate shares out the moves better; redstone in front of a pulling piston cannot
+  work; no quick way to faster steps (GAPS.md, after round 3).
+- 01:20 Stats of half-finished flyers: the weight is already nearly the best sign, and even a perfect choice would give little (GAPS.md, round 5). 3 bps at PL12 with 5 segments (NOTES).
+- 01:35 Banked 13 flyers with few segments or close to the next PL, all 80/80 (NOTES, Fewest segments).
+- 01:50-07:20 3.33 bps and the gaps at the same time (GAPS.md, rounds 6 to 14). No PL14: the loop at the back stays 3 blocks too heavy, in every way that was tried; why is in the NOTES.
+  New tools for that were throwaway (pieces of flyers built alone, staged building, tails of uneven words). The estimate got closer: squares of 750 random graphs 2188 to 1350,
+  of 568 graphs with unusual cycles 8856 to 7505.
+- 07:20-08:10 Graphs with unusual cycles that could not be built: 60 of 628, now 1 of 879. Short cycles (a piston fires once in several cycles) work now, and if a timing cannot be built the next
+  best one is taken, on the website too.
+- 08:10 Banked 3.33 bps at PL15 with 12 segments (80/80).
+- 08:10-08:40 The estimate for unusual cycles: pushers without power of their own, pushers in random order, several distances of one arrow. Squares of all 1000 graphs 7800 to 5034, too high 63 to 47
+  (GAPS.md, round 16). Banked the lightest flyer at 3.33 bps (12.0 blocks per segment, PL16, 19 segments).
+- 08:40-09:35 Pistons may be carried by any segment for a part of the cycle: of 180 random graphs 134 have a timing instead of about 90, and flyers with 4 moves per cycle are 0.3 to 0.5 PL lighter
+  (GAPS.md, round 17).
+- 09:35-09:47 Pistons may stay out longer where the cycle has room: at 2 moves in 9 or 11 ticks 67 of 80 random graphs have a timing instead of 39 (GAPS.md, round 18).
+- 09:47-10:07 The estimate where other segments carry pistons or observers give the power: squares of graphs kept aside 1567 to 1167 (GAPS.md, round 19).
+- 10:07-10:42 3.33 bps: uneven tails with carriers are no lighter (round 20). Builder 20 to 30% faster on large flyers and more steps for them: 0.5 PL lighter on nine bank graphs (round 21).
+- 10:45-11:07 The estimate was above the real PL for 18 bank flyers, now 15: one block of extra length costs one block (GAPS.md, round 22). All bank flyers up to PL30 but one pass the rules of the builder.
+- 11:10-11:19 First words with all moves in a row in the search for the timing: no graph gets better from it, dropped (GAPS.md, round 23).
+- 11:20-11:43 Odd cycles: 40/13 bps at PL18 with 13 segments (was PL39 with 26), 30/11 bps at PL11 with 8 and PL12 with 7 segments (new speed), and 3.33 bps at PL16 with 5 segments (was 6). All 80/80 and banked
+  (GAPS.md, round 24).
+- 11:33-11:43 The search for the timing starts again in another order when it runs out of steps: large graphs with odd cycles are built 1.6 PL lighter (GAPS.md, round 25).

@@ -115,6 +115,7 @@ document.addEventListener('paste',event=>{
 // ---- Estimate, in a worker
 const known=new Map(); // estimates by flyer, the most recently used last
 let estimator=null,working=null,waiting=0;
+const avoid=new Map(); // per flyer the timings that could not be built
 const arrowKey=({src,dst,kind})=>`${src} ${kind} ${dst}`;
 function startEstimator(){
   estimator=new Worker(new URL('./estimator.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
@@ -149,8 +150,8 @@ function measure(){
   const flyers=flyersOf(graph.nodes.length,arrows).filter(flyer=>flyer.moves).map(flyer=>{
     const cycle=graph.cycle??usualCycle(flyer.moves),key=JSON.stringify([flyer.nodes.length,flyer.arrows,cycle]),got=known.get(key);
     if(got){known.delete(key);known.set(key,got);}
-    const job={key,count:flyer.nodes.length,arrows:flyer.arrows,moves:flyer.moves,cycle};
-    const result={...flyer,cycle,...got??{pending:true,job}};
+    const job={key,count:flyer.nodes.length,arrows:flyer.arrows,moves:flyer.moves,cycle,avoid:avoid.get(key)??[]};
+    const result={...flyer,cycle,job,...got??{pending:true}};
     result.x=Math.min(...flyer.nodes.map(i=>graph.nodes[i].x));
     const name=i=>graph.nodes[i].name,last=(map,key)=>({...results?.[map].get(key),waiting:true});
     flyer.nodes.forEach((i,at)=>byName.set(name(i),got?{flyer:result,at}:last('byName',name(i))));
@@ -212,7 +213,7 @@ function showBuilt(flyer,remark=''){
 /** Builds the graph as it is now. `improve`: goes on from the last flyer; `quiet`: says nothing if the graph is not finished yet. */
 function start(improve=false,quiet=false){
   stopBuilding();
-  const flyer=chosen();let text;
+  const flyer=chosen();
   const stop=why=>{showBuilt(null);if(!quiet)say(why);};
   if(!flyer)return stop('Draw a graph first');
   if(flyer.pending){
@@ -220,9 +221,9 @@ function start(improve=false,quiet=false){
     soon=setTimeout(start,200,improve,quiet);return;
   }
   if(flyer.got.some(value=>value!==flyer.moves))return stop('Every segment needs the same number of moves');
-  if(!flyer.timing.words)return stop('This graph has no timing that works');
-  try{text=timingText(flyer.timing,flyer.arrows);}catch(error){return stop(`Cannot build this yet: ${error.message}`);}
-  const old=improve&&last?.text===text?last:null,known=improve&&last?last.bytes:new Uint8Array();
+  if(!flyer.timing.words)return stop(flyer.timing.complete?'This graph has no timing that works':'No timing found for this graph');
+  const text=timingText(flyer.timing,flyer.arrows);
+  const old=improve&&last?.text===text?last:null,from=improve&&last?last.bytes:new Uint8Array();
   presses=improve?presses+1:0;
   builtShape=shape();$('build').textContent='Stop';$('improve').disabled=true;$('built-pl').textContent='…';say(improve?'Improving…':'Building…');
   const found=[];
@@ -230,13 +231,17 @@ function start(improve=false,quiet=false){
     const best=found.filter(one=>one.bytes).sort((a,b)=>a.weight-b.weight)[0],better=best&&(!old||best.weight<old.weight);
     if(better)last={...best,text,shape:shape()};
     stopBuilding();
-    if(better)showBuilt(last,old?' · lighter':'');else if(old)showBuilt(old,' · nothing lighter found');else{showBuilt(null);say(`Cannot build this: ${found[0].error}`);}
+    if(better)showBuilt(last,old?' · lighter':'');else if(old)showBuilt(old,' · nothing lighter found');
+    else if(found.every(one=>one.timing)&&flyer.job.avoid.length<5){ // try the next best timing
+      avoid.set(flyer.job.key,[...flyer.job.avoid,flyer.timing.words]);known.delete(flyer.job.key);
+      update();results=measure();showFacts();start(improve,quiet);
+    }else{showBuilt(null);say(`Cannot build this: ${found[0].error}`);}
   };
   builders=Array.from({length:SEEDS},(_,seed)=>{
     const one=new Worker(new URL('./builder.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
     one.onerror=()=>{stopBuilding();showBuilt(null);say('The constructor failed');};
     one.onmessage=({data})=>{found[seed]=data;if(found.filter(Boolean).length===SEEDS)finish();};
-    one.postMessage({text,known,seed:presses*SEEDS+seed,effort:EFFORTS[$('effort').value][1]});
+    one.postMessage({text,known:from,seed:presses*SEEDS+seed,effort:EFFORTS[$('effort').value][1]});
     return one;
   });
 }

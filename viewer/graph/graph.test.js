@@ -4,7 +4,8 @@ import {identify,movesOf,applyMoves} from './blocks.js';
 import {recorder} from './cycle.js';
 import {mainRing,bodiesOf} from './view.js';
 import {estimate,flyersOf,usualCycle} from './estimate.js';
-import {schedule,riders} from './timing.js';
+import {schedule,riders,counts} from './timing.js';
+import {timingText} from './plan.js';
 import {read,write} from './text.js';
 import {serializeFlyer} from '../flyer-io.js';
 
@@ -125,7 +126,45 @@ test('every move of a schedule has its piston, and a piston rides for all its mo
 });
 test('a piston that touches two segments that move at once rides with both',()=>{
   const arrows=ring(3,'pull',4);
-  assert.deepEqual(riders(schedule(3,arrows,4,12,{more:true}),arrows).map(list=>Math.max(...list)),[6,6,6]);
+  assert.deepEqual(riders(schedule(3,arrows,4,12,{more:1}),arrows).map(list=>Math.max(...list)),[6,6,6]);
+});
+
+test('pistons that fire once in two cycles make one long cycle for the constructor',()=>{
+  const arrows=ring(5,'push',1),{timing}=estimate(5,arrows,1,5),text=timingText(timing,arrows);
+  assert.equal(timing.rounds,2);
+  assert.match(text,/^arrow 1 push 0 2\n/);
+  for(const [,word] of text.matchAll(/^word (\d+)$/gm)){assert.equal(word.length,10);assert.equal(word.slice(0,5),word.slice(5));}
+});
+test('a timing that cannot be built is left out for another one',()=>{
+  const graph=[[2,0,'pull',3],[0,1,'push',1],[0,1,'pull',2],[1,2,'pull',2],[0,2,'push',1]].map(([src,dst,kind,moves])=>({src,dst,kind,moves}));
+  const first=estimate(3,graph,3,14),next=estimate(3,graph,3,14,{avoid:[first.timing.words]});
+  assert.notDeepEqual(next.timing.words,first.timing.words);
+});
+
+test('where two segments cannot do it alone, others carry a piston for a part of the cycle',()=>{
+  const arrows=[[1,0,2],[0,1,1],[2,1,1],[0,2,2]].map(([src,dst,moves])=>({src,dst,kind:'push',moves})),{timing}=estimate(3,arrows,2,8);
+  assert.equal(schedule(3,arrows,2,8,{more:1}).reason,'timing');
+  const {arrow,way,by}=timing.picks.find(({by})=>by.length);
+  for(const {z,ticks} of by)for(const t of ticks)assert.ok(timing.words[z][t]);
+  assert.equal(way.byX.length+way.byY.length+by.flatMap(({ticks})=>ticks).length,2);
+  assert.match(timingText(timing,arrows),new RegExp(`^move ${arrows[arrow].dst} ${way.t} push ${arrows[arrow].src}$`,'m'));
+});
+
+test('in a longer cycle a piston may stay out until the power beside it has left',()=>{
+  const arrows=[[1,0,'push'],[0,1,'pull'],[0,2,'pull']].map(([src,dst,kind])=>({src,dst,kind,moves:1})),{timing}=estimate(3,arrows,1,7);
+  assert.ok(schedule(3,arrows,1,7,{more:1}).reason);
+  const {way,sources}=timing.picks.find(({way})=>way.hold),made=(z,t)=>counts(timing.words[z])[t+7];
+  assert.equal(way.t,(way.e+2+way.hold)%7);
+  // All that time its power stands still.
+  for(const {z} of sources)assert.equal(made(z,way.e+2+way.hold-1),made(z,way.e));
+  assert.match(timingText(timing,arrows),new RegExp(`^way \\S+ ${way.hold}$`,'m'));
+});
+
+test('where there are too many words to try them all, the search starts again in another order',()=>{
+  // 40/13 bps with 14 segments, read from a flyer with PL19. The first pass alone stops at 23.
+  const {nodes,arrows}=read('{"arrows":["C>A 4","C>B 2","C<B 1","E<B 1","A<C 1","I<C 1","J>C 2","E>D 3","F<D 1","B>E 3","D<E 1","D>F 4","I>G 4","E>H 4","H>I 4","H<J 1","I<J 1","L<J 1","M<J 1","M>K 4","J>L 3","M<L 1","L>M 4","G>N 4"]}');
+  const at=name=>nodes.findIndex(node=>node.name===name),{pl,timing}=estimate(14,arrows.map(a=>({...a,src:at(a.src),dst:at(a.dst)})),4,13);
+  assert.ok(pl<=20,`PL ${pl}`);assert.equal(timing.complete,false);
 });
 
 test('graphs survive being written and read, and bad text is refused',()=>{

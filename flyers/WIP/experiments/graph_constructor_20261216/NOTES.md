@@ -131,7 +131,70 @@ If only the back counts and the others may be up to 6 heavier, the tail of the 3
 the floor of the PL: more segments in front can take over its work, and those in turn need others in front of them. Balanced sets (every start tick the same number of times) at 3 bps give PL13 with 5 segments, 12 with 10, 11 with 15, and with 20 segments all but one segment at 10 or less
 (19 segments, 11 for the tail, 9.3 on average). They need longer builds: 1,000,000 steps instead of 30,000.
 
+## 3.33 bps: why PL15 (2026-12-17)
+Details per round in [GAPS.md](GAPS.md), rounds 7, 9 to 14, 20 and 21.
+- **The average load is 4 + glue and power per segment.** At 3.33 bps every piston fires once per cycle and rides along with the 4 moves in between, so with 4 pistons per segment (the
+  fewest possible) each block of glue or power counts once, and each piston once. The best flyers are at 12 on average ([19 segments](../../../bank/pl16/light_screw_19_segments_333.flyer), PL16), a chain segment can weigh 10.
+- **Only the loop at the back is too heavy.** With all moves in a row (starts 0, 4, 8) three segments push each other in a circle, and together they must be 7 blocks longer than flat ones.
+  With any of the 105 words: 3 or 4 segments need at least 7 blocks, 5 need 5, 6 or 7 need 3, 8 need 2. But uneven words need more power and glue per move and end 1.5 per segment heavier.
+- **How light the loop can be was measured by building only a piece**: the moves that the rest would make are left out, and segments in front may help without being moved themselves. That
+  takes a second instead of hours, and nearly all seeds agree:
+
+  | piece | least weight |
+  |---|---|
+  | loop of three without its last pulls | 10 + 11 + 17 = 38 |
+  | the same, carrying the pushers for the first chain segment, nothing above 14 | 3 too heavy |
+  | helpers in front that lend power and pulls | fits in 14 |
+  | helpers that may only pull, 6 complete segments | 2 too heavy |
+  | complete flyers, 7 to 12 segments | 3 too heavy: 16 + 15 + 14 |
+
+  A helper that lends power needs only two blocks as long as nobody has to push it, so that help is gone in a complete flyer. Hence PL15 for these words.
+- A loop with uneven words that gets one move each from the front needs 4 blocks of extra length instead of 7 (100000101010, 101010100000, 001010001010), but its pullers start at ticks that
+  a usual chain does not have. All tails of 3 to 5 segments behind a usual chain were built: none better.
+- **How the light flyers were found:** a long search from scratch stops at 13.3 blocks per segment, after 100,000 steps or 1,000,000. Starting with the loop and adding one segment at a time in front,
+  with few bad steps allowed, gets to 12.1 with 12 segments in 13 s (`tools/word_grow.mjs`). With a given graph of 12 to 19 segments the builder gets PL20 to 23 in its usual 2 s, PL16 or 17 in half a minute.
+- At PL15: 12 segments ([screw_12](../../../bank/pl15/screw_12_segments_333_pl15.flyer)); before that 20.
+
+## Fewest segments (2026-12-17)
+Every set of words was built once (`word_evolve.mjs --every`), the best ones more often. All are in the bank (80/80):
+
+| bps | segments | PL | loads | blocks | in the bank before |
+|---|---|---|---|---|---|
+| 2.5 | [3](../../../bank/pl7/three_segments_2p5.flyer) | 7 | 7, 7, 6 | 20 | PL7 with 30 blocks |
+| 2.5 | [4](../../../bank/pl7/four_segments_2p5.flyer) | 7 | 7, 6, 6, 4 | 25 | |
+| 3 | [2](../../../bank/pl15/two_segments_3bps.flyer) | 15 | 15, 14 | 28 | 2 segments PL33, 60 blocks (the fewest at 3 bps) |
+| 3 | [3](../../../bank/pl14/three_segments_3bps.flyer) | 14 | 14, 13, 13 | 38 | |
+| 3 | [3](../../../bank/pl13/three_segments_3bps.flyer) | 13 | 13, 13, 13 | 40 | |
+| 3 | [4](../../../bank/pl13/four_segments_3bps.flyer) | 13 | 13, 12, 12, 12 (69 builds of this set, none lighter) | 49 | |
+| 3 | [5](../../../bank/pl12/five_segments_3bps.flyer) | 12 | 12, 12, 11, 11, 10 | 54 | 5 segments PL18; PL12 with 13 segments, 148 blocks |
+| 3 | [5](../../../bank/pl12/five_segment_ring_3bps.flyer) | 12 | 12 five times | 59 | the only set of 5 where all move three times in a row |
+| 3 | [19](../../../bank/pl11/nineteen_segments_3bps.flyer) | 11 | 11 once, 10 nine times, 8 or 9 | 181 | nearly PL10 |
+| 3.33 | [2](../../../bank/pl21/two_segments_3p33.flyer) | 21 | 21, 21 | 40 | fewest blocks 64 (PL22) |
+| 3.33 | [3](../../../bank/pl17/three_segments_3p33.flyer) | 17 | 17, 17, 17 | 50 | |
+| 3.33 | [5](../../../bank/pl16/five_segments_3p33.flyer) | 16 | 16, 16, 15, 14, 13 | 72 | PL16 with 6 segments |
+| 3.57 | [3](../../../bank/pl23/three_segments_3p57.flyer) | 23 | 23, 22, 20 | 64 | fewest blocks 120 (PL21) |
+| 3.75 | [3](../../../bank/pl28/three_segments_3p75.flyer) | 28 | 28, 28, 28 | 81 | fewest blocks 97 (PL24) |
+
+With so few segments uneven words (at 3 bps: move, move, wait, move, wait) are lighter than all moves in a row. Two segments were not possible at 3.57 and 3.75 bps, by the rules of the
+constructor. Only moves at even ticks; at 3 bps odd ticks add nothing with 2 or 3 segments. Not all sets of 4 were built at 3.57 and 3.75 bps. A human flyer had 3 bps at PL12 with 7 segments.
+
+## Unusual cycles (2026-12-17)
+The usual cycle has 2m + 4 ticks for m moves: a piston fires for 4 and is moved for 2 each. Other cycles work too; how each was made to work is in [GAPS.md](GAPS.md), rounds 8 to 19, 24 and 25.
+- **Shorter cycles** (1 move in 5 ticks): a piston fires once in several cycles. They are built as one long cycle.
+- **Longer cycles** leave idle ticks. The power of a piston has to be gone when it goes back in, and in a cycle with an odd number of ticks often no power block leaves in time. In the simulator a piston
+  just stays out as long as it has power, so now it may wait up to 3 ticks for that. Smallest example: B>A, A<B, A<C with 1 move in 7 ticks.
+- **Pistons carried by others.** Any segment that moves at the right tick can carry a piston for a part of the cycle, as long as the segment at the start of the arrow brings it. This works at every speed
+  and gives a timing to most graphs that had none. It costs about 2 blocks per carrier, so it does not make light flyers lighter. Segments of the usual words move in step or not at all together, so they
+  can never take turns: either their glue is beside the piston all the time or never.
+- Pushers in random order must be of one arrow. Pushers of different segments cannot wait for each other.
+- **Odd cycles at speed.** [40/13 bps](../../../bank/pl18/ring13_40_13.flyer) (4 moves in 13 ticks) at PL18 with 13 segments: all have the word 1010101000000, one at each of the 13 start ticks. Before: PL39 with 26 segments.
+  [30/11 bps](../../../bank/pl11/eight_segments_30_11.flyer) (3 in 11) at PL11 with 8 segments, [PL12](../../../bank/pl12/seven_segments_30_11.flyer) with 7. Such a set is found by taking every start tick of one word and
+  letting the builder pick the arrows; then `word_evolve.mjs --any --start FLYER` makes it smaller and lighter.
+- The estimate is still lower than what is built: by 1 to 2 where the two segments of an arrow do everything themselves, by 2 to 4 where others carry pistons.
+
 ## What does not help (2026-12-16)
+- At 3.33 bps (2026-12-17): placing whole segments exactly with a solver (one or two are already the best possible, three are too many for it); sliding a group of pistons with
+  its glue by one block; a price that is flat below the PL that is aimed for (0.1 PL lighter at best).
 - Sliding a whole part of a flyer by one block: of 6700 tries 3 made it lighter. The flyers are packed tightly.
 - More than two materials: pretending that different segments never stick gives 361.5 instead of 363.5 over the 25 test graphs.
 - Slower than 2.5 bps: the lightest flyers at 2 bps are PL7 and at 1.82 bps PL9 (2 pistons per segment are needed above 1.67 bps). All sets of 2 to 4 words were built for 2.5, 2.22 and 2 bps.
@@ -152,5 +215,7 @@ Random connected graphs of 2 to 7 segments with 2 to 4 moves per cycle, every se
 - The glue hardly depends on the graph: 5.5 blocks per segment at 2 moves, 9.3 at 3, 13.3 at 4, whatever the mix of pushes, pulls and partners (spread 0.6, 0.9, 1.5).
   The estimate thinks it does. It also lets a push and a pull share one block of glue; record flyers do that for a third of their pulls, random ones for a sixth.
 - Simple formulas in the number of moves, riders and segments come out just as well as the estimate, not better. So this gap is acknowledged: a build of a second says far more.
+- Against the bank (97 flyers up to PL30, 2026-12-17): the estimate is above the real PL for 15 of them, by 1 or 2, and by 3 or 4 once each. These flyers are unusually compact: four pushers around one
+  redstone block (5 + 1 blocks where the estimate counts 7 + 2), or pulls that share glue. Counting every segment that light makes the estimate much too low for everything else.
 - Later that day two causes were found after all, see [GAPS.md](GAPS.md): a pull that is behind every push needs glue of its own, and a piston that touches two
   segments that move at the same tick rides with both. Squared gaps of 713 random graphs: 4186 before, 2037 after.

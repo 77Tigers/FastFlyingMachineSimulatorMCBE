@@ -20,6 +20,8 @@ pub struct Timing {
     pub c: i32,
     pub words: Vec<Track>,
     pub moves: Vec<Move>,
+    /// So much heavier does a segment count than it is. With this for all but some, those may become heavy to relieve the others.
+    pub extra: BTreeMap<usize, usize>,
 }
 
 #[derive(PartialEq, Eq, Hash)]
@@ -28,13 +30,21 @@ pub struct Move {
     pub tick: i32,
     pub pull: bool,
     pub source: usize,
-    /// Per way, for each tick: the segment that carries the piston, if any.
-    pub ways: Vec<Vec<Option<usize>>>,
+    pub ways: Vec<Way>,
+}
+
+/// How a piston can spend the cycle.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct Way {
+    /// For each tick: the segment that carries it, if any.
+    pub by: Vec<Option<usize>>,
+    /// See `Role::hold`.
+    pub hold: i32,
 }
 
 impl Timing {
     pub fn read(text: &str) -> Result<Self, String> {
-        let (mut words, mut moves, mut c, mut arrows) = (vec![], Vec::<Move>::new(), 0, BTreeMap::new());
+        let (mut words, mut moves, mut c, mut arrows, mut extra) = (vec![], Vec::<Move>::new(), 0, BTreeMap::new(), BTreeMap::new());
         for line in text.lines() {
             let part: Vec<&str> = line.split_whitespace().collect();
             let number = |i: usize| part.get(i).and_then(|p| p.parse::<usize>().ok()).ok_or(format!("bad line: {line}"));
@@ -50,12 +60,16 @@ impl Timing {
                 Some(&"move") => moves.push(Move { victim: number(1)?, tick: number(2)? as i32, pull: part[3] == "pull", source: number(4)?, ways: vec![] }),
                 Some(&"way") => {
                     let m = moves.last_mut().ok_or("way before move")?;
-                    m.ways.push(part[1].bytes().map(|b| b.checked_sub(FIRST).map(usize::from)).collect());
+                    let by = part[1].bytes().map(|b| b.checked_sub(FIRST).map(usize::from)).collect();
+                    m.ways.push(Way { by, hold: number(2).unwrap_or(0) as i32 });
+                }
+                Some(&"extra") => {
+                    extra.insert(number(1)?, number(2)?);
                 }
                 _ => return Err(format!("bad line: {line}")),
             }
         }
-        Ok(Timing { arrows, c, words, moves })
+        Ok(Timing { arrows, c, words, moves, extra })
     }
 
     pub fn write(&self) -> String {
@@ -66,10 +80,13 @@ impl Timing {
         for ((victim, source, pull), count) in &self.arrows {
             out += &format!("arrow {victim} {} {source} {count}\n", if *pull { "pull" } else { "push" });
         }
+        for (segment, blocks) in &self.extra {
+            out += &format!("extra {segment} {blocks}\n");
+        }
         for m in &self.moves {
             out += &format!("move {} {} {} {}\n", m.victim, m.tick, if m.pull { "pull" } else { "push" }, m.source);
             for way in &m.ways {
-                out += &format!("way {}\n", way.iter().map(|by| by.map_or('.', |s| (FIRST + s as u8) as char)).collect::<String>());
+                out += &format!("way {} {}\n", way.by.iter().map(|by| by.map_or('.', |s| (FIRST + s as u8) as char)).collect::<String>(), way.hold);
             }
         }
         out
@@ -79,7 +96,7 @@ impl Timing {
     /// segments each of those stands for.
     fn of_arrow(&self, moves: &[&Move]) -> (Vec<Vec<usize>>, Timing) {
         let mut own = vec![moves[0].victim, moves[0].source];
-        for &s in moves.iter().flat_map(|m| m.ways.iter().flatten().flatten()) {
+        for &s in moves.iter().flat_map(|m| m.ways.iter().flat_map(|w| w.by.iter().flatten())) {
             if !own.contains(&s) {
                 own.push(s);
             }
@@ -93,9 +110,9 @@ impl Timing {
         }
         let new = |s: usize| own.iter().position(|&o| o == s).unwrap();
         let moves = moves.iter().map(|m| Move {
-            victim: 0, source: 1, ways: m.ways.iter().map(|w| w.iter().map(|by| by.map(new)).collect()).collect(), ..**m
+            victim: 0, source: 1, ways: m.ways.iter().map(|w| Way { by: w.by.iter().map(|by| by.map(new)).collect(), ..*w }).collect(), ..**m
         }).collect();
-        (names.clone(), Timing { arrows: BTreeMap::new(), c: self.c, words: names.iter().map(|n| self.words[n[0]].clone()).collect(), moves })
+        (names.clone(), Timing { arrows: BTreeMap::new(), c: self.c, words: names.iter().map(|n| self.words[n[0]].clone()).collect(), moves, extra: BTreeMap::new() })
     }
 
     /// The timing that a real flyer has.
@@ -104,15 +121,16 @@ impl Timing {
         let mut moves: Vec<Move> = vec![];
         for q in &world.pistons {
             for role in &q.roles {
-                let tick = (role.fire + if q.sticky { 2 } else { 0 }) % world.c;
+                let tick = if q.sticky { role.back() } else { role.fire } % world.c;
                 // The last to carry it before it fired, other than the victim, brought it.
                 let by = |back: i32| role.carry[(role.fire - back).rem_euclid(world.c) as usize] & !(1 << q.victim);
                 let source = (1..world.c).map(by).find(|&c| c != 0).ok_or("a piston that nobody brings")?.trailing_zeros() as usize;
-                let way = (0..world.c).map(|t| {
+                let by = (0..world.c).map(|t| {
                     let carry = role.carry[t as usize];
                     let one = if carry >> source & 1 == 1 && !(world.touches(q, role, t) && carry >> q.victim & 1 == 1) { 1 << source } else { carry };
                     (one != 0).then_some(one.trailing_zeros() as usize)
                 }).collect();
+                let way = Way { by, hold: role.hold };
                 let at = moves.iter().position(|m| m.victim == q.victim && m.tick == tick).unwrap_or(moves.len());
                 if at == moves.len() {
                     moves.push(Move { victim: q.victim, tick, pull: q.sticky, source, ways: vec![] });
@@ -127,7 +145,7 @@ impl Timing {
         }
         let mut arrows = BTreeMap::new();
         moves.iter().for_each(|m| *arrows.entry((m.victim, m.source, m.pull)).or_default() += 1);
-        Ok(Timing { arrows, c: world.c, words: world.segments.clone(), moves })
+        Ok(Timing { arrows, c: world.c, words: world.segments.clone(), moves, extra: BTreeMap::new() })
     }
 }
 
@@ -175,17 +193,20 @@ pub struct Spot {
 
 /// Segments as bits, with their new numbers.
 fn renamed(set: u64, names: &[Vec<usize>]) -> u64 {
-    (0..names.len()).filter(|s| set >> s & 1 == 1).fold(0, |new, s| new | 1 << names[s][0])
+    (0..names.len()).filter(|s| set >> s & 1 == 1).flat_map(|s| &names[s]).fold(0, |new, s| new | 1 << s)
 }
 
 impl Spot {
-    /// The same with new numbers for the segments. Power that can come from several segments now does.
+    /// The same with new numbers for the segments. Power and glue that can come from several segments now do.
     fn renamed(&self, names: &[Vec<usize>], kind: usize) -> Self {
-        let one = |n: &Near| Near { segment: names[n.segment][0], ..*n };
+        let all = |n: &Near| names[n.segment].iter().map(|&segment| Near { segment, ..*n }).collect::<Vec<_>>();
+        let sets = |cover: &Vec<Near>| cover.iter().fold(vec![vec![]], |sets: Vec<Vec<Near>>, n| {
+            sets.iter().flat_map(|set| all(n).into_iter().map(move |n| [&set[..], &[n]].concat())).collect()
+        });
         Spot {
             source: names[self.source][0],
-            covers: self.covers.iter().map(|set| set.iter().map(one).collect()).collect(),
-            feeds: self.feeds.iter().flat_map(|f| names[f.near.segment].iter().map(|&segment| Feed { near: Near { segment, ..f.near }, ..*f })).collect(),
+            covers: self.covers.iter().flat_map(sets).collect(),
+            feeds: self.feeds.iter().flat_map(|f| all(&f.near).into_iter().map(|near| Feed { near, ..*f })).collect(),
             kind,
             ..*self
         }
@@ -214,6 +235,8 @@ pub struct Plan {
     pub groups: Vec<Group>,
     /// Per segment: its knot, the segments whose materials follow from each other, and which of both it has in there.
     pub knots: Vec<(usize, bool)>,
+    /// Per segment: so much heavier does it count than it is.
+    pub extra: Vec<usize>,
     /// Offsets that clash, for pairs that were asked for: of blocks, and of the piston at hand with blocks.
     known: [HashMap<(Atom, Atom, bool), Offsets>; 2],
 }
@@ -300,7 +323,8 @@ impl Plan {
 
     fn empty(timing: &Timing) -> Self {
         let world = World { c: timing.c, segments: timing.words.clone(), slime: vec![true; timing.words.len()], pistons: vec![] };
-        Plan { world, spots: vec![], groups: vec![], knots: vec![], known: [HashMap::new(), HashMap::new()] }
+        let extra = (0..timing.words.len()).map(|s| timing.extra.get(&s).copied().unwrap_or(0)).collect();
+        Plan { world, spots: vec![], groups: vec![], knots: vec![], extra, known: [HashMap::new(), HashMap::new()] }
     }
 
     /// Adds a group for one arrow: pistons of one segment, that make at most `count` of these moves.
@@ -367,7 +391,7 @@ impl Plan {
 
     /// Spots for pistons that share these moves at random (one move: a piston of its own).
     fn column(&mut self, moves: &[&Move]) -> Vec<usize> {
-        let mut choices: Vec<Vec<&Vec<Option<usize>>>> = vec![vec![]];
+        let mut choices: Vec<Vec<&Way>> = vec![vec![]];
         for m in moves {
             choices = choices.iter().flat_map(|c| m.ways.iter().map(move |w| [c.clone(), vec![w]].concat())).collect();
             choices.truncate(400);
@@ -380,9 +404,10 @@ impl Plan {
             let (first, column) = (moves[0], self.world.pistons.len());
             let face = if first.pull { -1 } else { 1 };
             let mut roles: Vec<Role> = moves.iter().zip(&ways).map(|(m, way)| {
-                let track = Track::new(self.world.c, way.iter().enumerate().fold(0, |w, (t, by)| w | (by.is_some() as u64) << t));
-                let fire = (m.tick - if m.pull { 2 } else { 0 }).rem_euclid(self.world.c);
-                Role { track, fire, x: 0, carry: vec![0; self.world.c as usize], wait: 0 }
+                let track = Track::new(self.world.c, way.by.iter().enumerate().fold(0, |w, (t, by)| w | (by.is_some() as u64) << t));
+                let fire = (m.tick - if m.pull { 2 + way.hold } else { 0 }).rem_euclid(self.world.c);
+                let ago = (1..self.world.c).find(|ago| way.by[(fire - ago).rem_euclid(self.world.c) as usize] == Some(m.source)).unwrap_or(0);
+                Role { track, fire, hold: way.hold, x: 0, carry: vec![0; self.world.c as usize], wait: 0, ago }
             }).collect();
             let mut piston = Piston { sticky: first.pull, face, victim: first.victim, column, roles: vec![] };
             // Every role must act on the same block: shift the others to the contact of the first.
@@ -391,11 +416,13 @@ impl Plan {
                 role.x = contacts[0] - contact;
             }
             for role in &mut roles {
-                // Both segments of the arrow may carry it, in any order. But a pusher that touches its victim goes with
-                // that only: the other would push it into the victim.
+                // Any segments that move may carry it, in any order, until its source brings it; from then on only both of its
+                // arrow. But a pusher that touches its victim goes with that only: others would push it into the victim.
                 for t in (0..self.world.c).filter(|&t| role.track.goes(t)) {
                     let touches = !first.pull && self.world.touches(&piston, role, t);
-                    role.carry[t as usize] = if touches { 1 << first.victim } else { 1 << first.victim | 1 << first.source };
+                    let brought = (role.fire - t).rem_euclid(self.world.c) <= role.ago;
+                    let all = (0..self.world.segments.len()).filter(|&s| !brought && self.world.segments[s].goes(t)).fold(1 << first.source, |set, s| set | 1 << s);
+                    role.carry[t as usize] = 1 << first.victim | if touches { 0 } else { all };
                     if touches && role.fire != t && moves.iter().any(|m| m.tick == t) {
                         role.wait |= 1 << t;
                     }
@@ -437,12 +464,12 @@ impl Plan {
         if !fits(blocks[0], false)(contact + plate) || !(0..plate).all(|k| blocks[1..].iter().all(|&a| fits(a, false)(contact + k))) {
             return None;
         }
-        // The ticks of each role at which nobody carries the piston yet.
-        let open: Vec<u64> = q.roles.iter().map(|r| r.track.moves & !world.carried(blocks[(plate > 0) as usize], r, false, contact)).collect();
+        // The ticks of each role at which nobody carries the piston yet, and the one at which its source brings it.
+        let brings: Vec<u64> = q.roles.iter().map(|r| 1 << (r.fire - r.ago).rem_euclid(world.c)).collect();
+        let open: Vec<u64> = q.roles.iter().zip(&brings).map(|(r, b)| r.track.moves & !world.carried(blocks[(plate > 0) as usize], r, false, contact) | b).collect();
         let mut cells = vec![];
-        let mut segments = vec![source, q.victim];
-        segments.dedup();
-        for &segment in &segments {
+        // The source first: it has to be in every set.
+        for segment in [source].into_iter().chain((0..world.segments.len()).filter(|&s| s != source)) {
             for side in [true, false] {
                 let fits = fits(Atom::Glue(segment), side);
                 for dx in -REACH..=REACH {
@@ -453,11 +480,15 @@ impl Plan {
                 }
             }
         }
-        // The smallest sets that carry it all the time.
+        // The smallest sets that carry it all the time. Two segments that share the work may be better than one.
         let mut covers: Vec<Vec<Near>> = vec![];
-        for size in 0..=3 {
-            choose(&cells, size, 0, &open, &mut vec![], &mut covers);
-            if !covers.is_empty() {
+        for size in 1..=3 {
+            let mut more = vec![];
+            choose(&cells, size, 0, &open, &mut vec![], &mut more);
+            more.retain(|set| !covers.iter().any(|less: &Vec<Near>| less.iter().all(|n| set.contains(n)))
+                && (0..open.len()).all(|r| set.iter().any(|n| n.segment == source && cells.iter().any(|c| c.0 == *n && c.1[r] & brings[r] != 0))));
+            covers.extend(more);
+            if size > 1 && !covers.is_empty() {
                 break;
             }
         }

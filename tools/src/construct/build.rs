@@ -453,13 +453,19 @@ impl<'a> Builder<'a> {
         // The offsets that clash, per kind of atom, when first needed.
         let mut sets: Vec<[Offsets; 2]> = Vec::with_capacity(1024);
         let mut rows = vec![0u16; 5 * self.n + self.plan.spots.len()];
+        let codes: Vec<usize> = news.iter().map(|&new| code(self.n, new)).collect();
         for &(atom, (i, x)) in atoms {
             if (i / SIZE + 1).wrapping_sub(area.y.0) >= high || (i % SIZE + 1).wrapping_sub(area.z.0) >= wide {
                 continue;
             }
             let row = &mut rows[code(self.n, atom)];
             if *row == 0 {
-                sets.extend(news.iter().map(|&new| self.table(atom, new, Self::sticks(state, atom, new))));
+                let known = self.tables.clash[code(self.n, atom)].get();
+                sets.extend(news.iter().zip(&codes).map(|(&new, &code)| {
+                    // Most are known; glue with glue depends on the materials.
+                    let set = known.filter(|_| !matches!((atom, new), (Atom::Glue(_), Atom::Glue(_)))).map_or([0; 2], |row| [row[code][0].load(Relaxed), row[code][1].load(Relaxed)]);
+                    if set[0] & set[1] & KNOWN != 0 { set.map(|s| s & !KNOWN) } else { self.table(atom, new, Self::sticks(state, atom, new)) }
+                }));
                 *row = (sets.len() / count) as u16;
             }
             let sets = &sets[(*row as usize - 1) * count..*row as usize * count];
@@ -469,14 +475,16 @@ impl<'a> Builder<'a> {
                 *side |= set[1] << up >> down;
             }
         }
-        (0..count).map(|n| {
-            let mut free = vec![0; LANES];
-            area.lanes(|i| {
-                let at = spot(i) + n;
-                free[i] = !(line[at] | side[at - count] | side[at + count] | side[at - wide * count] | side[at + wide * count]) & area.x;
-            });
-            free
-        }).collect()
+        let (mut free, mut row) = (vec![vec![0; LANES]; count], vec![0; count]);
+        area.lanes(|i| {
+            let at = spot(i);
+            row.copy_from_slice(&line[at..at + count]);
+            for beside in [at - count, at + count, at - wide * count, at + wide * count] {
+                row.iter_mut().zip(&side[beside..beside + count]).for_each(|(bad, side)| *bad |= side);
+            }
+            free.iter_mut().zip(&row).for_each(|(free, bad)| free[i] = !bad & area.x);
+        });
+        free
     }
 
     fn allowed(&self, state: &State, atoms: &[(Atom, At)], new: Atom, at: At) -> bool {
@@ -544,7 +552,7 @@ impl<'a> Builder<'a> {
                 }
             }
         }
-        let mut own: Vec<usize> = state.glue.iter().map(Vec::len).collect();
+        let mut own: Vec<usize> = state.glue.iter().zip(&self.plan.extra).map(|(glue, extra)| glue.len() + extra).collect();
         state.sources.iter().flatten().for_each(|s| own[s.segment] += 1);
         (own, ride)
     }
@@ -583,7 +591,14 @@ impl<'a> Builder<'a> {
     fn costs(&self, state: &State, s: usize, area: &Area, free: [&Board; 4], want: [bool; KINDS], deep: u8, out: &mut Costs) {
         out.want = want;
         out.want[GLUE] = true;
-        area.lanes(|i| out.used.push(i));
+        // With so many new blocks it can only be in these lanes.
+        let within = |blocks: u8| {
+            let mut near = area.clone();
+            near.close(&state.glue[s], blocks as usize, LONG);
+            near
+        };
+        let mut near = within(0);
+        within(deep + 1).lanes(|i| out.used.push(i));
         let [free, solid, still, pulse] = free;
         let mut front = vec![0; LANES];
         state.glue[s].iter().for_each(|&(i, x)| front[i] |= bit(x));
@@ -599,15 +614,16 @@ impl<'a> Builder<'a> {
         let mut seen = front.clone();
         let mut hung = vec![0; LANES];
         let mut next = vec![0; LANES];
-        while cost <= deep && front.iter().any(|&f| f != 0) {
-            area.lanes(|i| {
+        let mut any = true;
+        while cost <= deep && any {
+            near.lanes(|i| {
                 out.reach[GLUE].set(i, front[i], cost);
                 out.glue[i] |= front[i];
             });
             if cost == deep {
                 break;
             }
-            area.lanes(|i| {
+            near.lanes(|i| {
                 if want[PULSE] {
                     out.reach[PULSE].set(i, front[i] & pulse[i], cost + 1);
                 }
@@ -615,8 +631,11 @@ impl<'a> Builder<'a> {
                     out.reach[ROD].set(i, front[i] & still[i], cost + 1);
                 }
             });
-            spread(&front, area, |i, cells| {
+            near = within(cost + 1);
+            any = false;
+            spread(&front, &near, |i, cells| {
                 next[i] = cells & free[i] & !seen[i];
+                any |= next[i] != 0;
                 let solid = cells & solid[i] & !hung[i];
                 if want[OBSERVER] {
                     out.reach[OBSERVER].set(i, solid, cost + 1);
@@ -626,7 +645,7 @@ impl<'a> Builder<'a> {
                 }
                 hung[i] |= solid;
             });
-            area.lanes(|i| seen[i] |= next[i]);
+            near.lanes(|i| seen[i] |= next[i]);
             std::mem::swap(&mut front, &mut next);
             cost += 1;
         }
@@ -782,13 +801,20 @@ impl<'a> Builder<'a> {
 
     /// Takes pistons out, with the glue and power that only they need.
     fn remove(&mut self, state: &mut State, gone: impl Fn(&Placed) -> bool) {
-        state.pistons.retain(|p| !gone(p));
+        let mut touched = 0u64;
+        state.pistons.retain(|p| {
+            let gone = gone(p);
+            if gone {
+                p.needs.iter().for_each(|n| touched |= 1 << n.0);
+            }
+            !gone
+        });
         for i in 0..state.sources.len() {
             if !state.pistons.iter().any(|p| p.source == i || p.plate.contains(&i)) {
-                state.sources[i] = None;
+                touched |= state.sources[i].take().map_or(0, |o| 1 << o.segment);
             }
         }
-        for s in (0..self.n).filter(|&s| state.leads(s)).collect::<Vec<_>>() {
+        for s in (0..self.n).filter(|&s| touched >> s & 1 == 1 && state.leads(s)).collect::<Vec<_>>() {
             self.prune(state, s);
         }
     }
@@ -1368,7 +1394,7 @@ pub fn weight(loads: &[usize]) -> f64 {
 /// Steps that take a bit less than a second.
 pub fn usual_steps(plan: &Plan) -> usize {
     let pistons: usize = plan.groups.iter().map(|g| g.moves.count_ones() as usize).sum();
-    2_600_000 / (25 + pistons)
+    4_000_000 / (40 + pistons)
 }
 
 /// Changes a flyer near a place to make it lighter. Nothing if that does not work out, or if the energy would get above the last number.
@@ -1576,7 +1602,8 @@ impl Builder<'_> {
         let first = next.orbits + 1;
         for p in come {
             let column = |p: &Placed| self.plan.world.pistons[p.spot].column;
-            if !self.allowed(&next, &atoms, Atom::Piston(p.spot), p.at)
+            // Another builder may have shared out the moves of this segment in another way.
+            if !next.choice[p.job.0].contains(&p.job.1) || !self.allowed(&next, &atoms, Atom::Piston(p.spot), p.at)
                 || next.pistons.iter().any(|q| (q.job.0, q.job.1) == (p.job.0, p.job.1) && column(q) != column(&p)) {
                 return None;
             }

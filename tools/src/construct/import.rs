@@ -14,6 +14,8 @@ struct Seen {
     x: Vec<i32>,
     moved: Vec<bool>,
     fired: Vec<bool>,
+    /// Whether it is back in after this tick.
+    back: Vec<bool>,
 }
 
 /// Follows every block, arms left out, for `ticks` ticks after a warm-up.
@@ -27,7 +29,7 @@ fn watch(flyer: &Flyer, ticks: usize) -> Result<Vec<Seen>, String> {
     for (p, block) in f.blocks() {
         if block.kind() != Block::PistonArm {
             at.insert(p, seen.len());
-            seen.push(Seen { block, lane: (p.y as i32, p.z as i32), x: vec![p.x as i32], moved: vec![], fired: vec![] });
+            seen.push(Seen { block, lane: (p.y as i32, p.z as i32), x: vec![p.x as i32], moved: vec![], fired: vec![], back: vec![] });
         }
     }
     for _ in 0..ticks {
@@ -35,14 +37,12 @@ fn watch(flyer: &Flyer, ticks: usize) -> Result<Vec<Seen>, String> {
         if report.extension_failures > 0 {
             return Err("a piston fails to extend".into());
         }
-        let (mut went, mut fired, mut from, mut to) = (BTreeSet::new(), BTreeSet::new(), vec![], vec![]);
+        let (mut went, mut fired, mut back, mut from, mut to) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new(), vec![], vec![]);
         for (p, block) in f.blocks() {
             if block.kind() != Block::Piston || block.moving() || (block.state() != 1 && block.state() != 3) {
                 continue;
             }
-            if block.state() == 1 {
-                fired.insert(p);
-            }
+            if block.state() == 1 { &mut fired } else { &mut back }.insert(p);
             let face = match block.direction() {
                 0 => 1,
                 1 => -1,
@@ -67,6 +67,7 @@ fn watch(flyer: &Flyer, ticks: usize) -> Result<Vec<Seen>, String> {
             s.x.push(p.x as i32);
             s.moved.push(went.contains(&id));
             s.fired.push(fired.contains(p));
+            s.back.push(back.contains(p));
         }
     }
     Ok(seen)
@@ -135,16 +136,16 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
         let mut victim = None;
         for k in 0..CYCLES - 1 {
             let from = k * c + cut;
-            let fire = from + (0..c).find(|&t| s.fired[from + t]).unwrap();
+            let fired = from + (0..c).find(|&t| s.fired[from + t]).unwrap();
+            let back = (fired..fired + c).find(|&t| s.back[t]).ok_or("a piston stays out")?;
             let moves = (0..c).filter(|&t| s.moved[from + t]).fold(0u64, |w, t| w | 1 << ((from + t) % c));
             let track = Track::new(c as i32, moves);
             let x = s.x[cut] - track.made(cut as i32);
-            let fire = (fire % c) as i32;
-            if roles.iter().any(|r| r.fire == fire && r.track == track && r.x == x) {
+            let (fire, hold) = ((fired % c) as i32, (back - fired) as i32 - 2);
+            if roles.iter().any(|r| r.fire == fire && r.hold == hold && r.track == track && r.x == x) {
                 continue;
             }
-            let at = from + (0..c).find(|&t| s.fired[from + t]).unwrap();
-            let (at, ahead) = if sticky { (at + 2, 2 * face) } else { (at, face) };
+            let (at, ahead) = if sticky { (back, 2 * face) } else { (fired, face) };
             let hit = seen.iter().position(|b| b.lane == s.lane && b.x[at] == s.x[at] + ahead).ok_or("a piston fires at nothing")?;
             if segment[hit] == usize::MAX {
                 return Err("a piston moves another piston".into());
@@ -152,7 +153,7 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
             if victim.replace(segment[hit]).is_some_and(|v| v != segment[hit]) {
                 return Err("a piston has several victims".into());
             }
-            roles.push(Role { track, fire, x, carry: vec![], wait: 0 });
+            roles.push(Role { track, fire, hold, x, carry: vec![], wait: 0, ago: 0 });
         }
         let x = roles[0].x;
         for role in &mut roles {

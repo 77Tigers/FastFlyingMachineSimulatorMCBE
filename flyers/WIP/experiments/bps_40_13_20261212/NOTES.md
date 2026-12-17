@@ -1,5 +1,7 @@
 # 40/13 bps (3.333 bps plus 1 rt per cycle), branch bps-40-13
 
+**2026-12-17: 40/13 bps is at PL18 now**, built by the graph constructor: [bank/pl18/ring13_40_13](../../../bank/pl18/ring13_40_13.flyer), [notes](../graph_constructor_20261216/NOTES.md).
+
 Task (user, 2026-12-12): a 40/13 bps flyer = 4 blocks per 13 rt (1 sim tick = 1 rt, a slot = 2 rt).  Discuss the
 approach first; the user reviews the plan.  The user's reading is the **literal** one: a 13 rt period with events on
 odd ticks.  Same speed with even ticks only: 8 moves in 13 slots (26 rt).

@@ -19,7 +19,7 @@ const build=(text,steps,out)=>{
 };
 if(!isMainThread)parentPort.on('message',({into,moves,cycle,most,good,out})=>{
   // into[y]: the moves of y, each [source, 'push' or 'pull'].
-  const arrows=toArrows(into),{pl,timing}=estimate(into.length,arrows,moves,cycle,20000),done=(loads,note)=>parentPort.postMessage({into,estimate:pl===null?null:Math.round(pl),loads,note});
+  const arrows=toArrows(into),{pl,timing}=estimate(into.length,arrows,moves,cycle,{steps:20000}),done=(loads,note)=>parentPort.postMessage({into,estimate:pl===null?null:Math.round(pl),loads,note});
   if(!timing.words||pl>most)return done(null,timing.words?'estimate':'timing');
   let text;try{text=timingText(timing,arrows);}catch{return done(null,'timing');}
   let loads=build(text,4000);
