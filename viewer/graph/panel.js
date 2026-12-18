@@ -330,9 +330,9 @@ function factsOf(name){
   return {...guess,possible,load:was?.load===undefined?guess.load:Math.max(1,Math.min(R(guess.load)+1,real.load+R(guess.load)-R(was.load)))};
 }
 
-/** What to show for an arrow: {ticks: when in the cycle it moves its segment, sure}, or null. */
+/** What to show for an arrow: {ticks: when in the cycle it starts a move of its segment}, or null. */
 function arrowFacts(arrow){
-  if(fresh()&&flyer.found){const edge=inFlyer({arrow})?.arrow;return edge?.ticks&&{ticks:edge.ticks,sure:true};}
+  if(fresh()&&flyer.found){const edge=inFlyer({arrow})?.arrow;return edge?.ticks&&{ticks:edge.ticks};}
   const {flyer:one,at}=now.byArrow.get(nameOf(arrow))??{};
   if(!one?.timing?.words)return null;
   return {ticks:[...new Set(one.timing.picks.filter(pick=>pick.arrow===at).map(({way})=>way.t))].sort((a,b)=>a-b)};
