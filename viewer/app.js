@@ -1613,20 +1613,20 @@ async function loadBank() {
     const chart=$('bank-chart');chart.replaceChildren();
     const chartMax=Math.max(1,top??0),shownLimits=[...new Set(measured.map(item=>item.push_limit))].sort((a,b)=>a-b);
     const width=(chart.clientWidth||Math.min(1180,innerWidth-32)-250)/Math.max(1,shownLimits.length);
-    let fastest=-Infinity,lastLabel=-Infinity,lastLimit=-Infinity;
+    const upright=width<36; // narrow columns: the speeds stand upright, with room above the bars
+    let fastest=-Infinity,lastLimit=-Infinity;
     shownLimits.forEach((limit,i)=>{
       const candidates=measured.filter(item=>item.push_limit===limit),best=Math.max(...candidates.map(item=>item.speed_bps));
       const record=best>fastest+.002;fastest=Math.max(fastest,best);
-      const labelled=record&&(i-lastLabel)*width>=36;if(labelled)lastLabel=i;
       const button=document.createElement('button');button.className=`chart-column${record?' record':''}`;
       button.setAttribute('aria-label',`Open fastest PL ${limit} flyer: ${formatSpeed(best)} blocks per second`);
       button.title=`PL ${limit}: ${formatSpeed(best)} bps${record?' (record)':''} · click to open a fastest flyer`;
       const track=document.createElement('span');track.className='chart-track';
-      const height=Math.max(1,best/chartMax*80);
+      const height=Math.max(1,best/chartMax*(upright?64:80));
       const fill=document.createElement('span');fill.className='chart-fill';fill.style.height=`${height}%`;track.append(fill);
-      if(labelled){
-        const value=document.createElement('span');value.className='chart-value';value.textContent=formatSpeed(best);value.style.bottom=`${height}%`;
-        if(i===0)Object.assign(value.style,{left:'0',transform:'none'});else if(i===shownLimits.length-1)Object.assign(value.style,{left:'auto',right:'0',transform:'none'});
+      if(record){
+        const value=document.createElement('span');value.className=`chart-value${upright?' upright':''}`;value.textContent=formatSpeed(best);value.style.bottom=`${height}%`;
+        if(!upright&&i===0)Object.assign(value.style,{left:'0',transform:'none'});else if(!upright&&i===shownLimits.length-1)Object.assign(value.style,{left:'auto',right:'0',transform:'none'});
         track.append(value);
       }
       const named=(i-lastLimit)*width>=7*String(limit).length+6&&(record||width>=18);if(named)lastLimit=i;
