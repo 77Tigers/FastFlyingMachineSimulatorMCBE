@@ -112,16 +112,25 @@
   </main>
   <dialog id="bank-dialog" aria-labelledby="bank-title">
     <div class="bank-modal">
-      <header class="bank-header"><div><span class="eyebrow">EXPLORE THE COLLECTION</span><h1 id="bank-title">Flyer bank</h1><div id="bank-summary" class="bank-summary"></div></div><button id="close-bank" class="subtle" aria-label="Close flyer bank">✕</button></header>
-      <section class="bank-chart-section" aria-label="Fastest flyers by push limit"><div class="chart-heading"><strong>Best speed by push limit</strong><span>Click a bar to open a fastest matching flyer · ties chosen randomly</span></div><div id="bank-chart" class="bank-chart"></div><p class="chart-note">Average blocks/second over 10,000 ticks at the saved RNG/phase. Cached measurements; not an all-seed robustness claim.</p></section>
-      <div class="bank-toolbar">
-        <label class="bank-search-label">Search <input id="bank-search" type="search" placeholder="Find a flyer…"></label>
-        <div class="bank-filters"><label>Push limit from <select id="bank-min"></select></label><label>to <select id="bank-max"></select></label></div>
-        <label>Sort <select id="bank-sort"><option value="speed">Fastest first</option><option value="blocks">Fewest blocks</option><option value="limit" selected>Push limit</option><option value="name">Name</option></select></label>
+      <header class="bank-header"><h1 id="bank-title">Flyer bank</h1><span id="bank-summary" class="bank-summary"></span><button id="close-bank" class="bank-close" aria-label="Close flyer bank">✕</button></header>
+      <div class="bank-body">
+        <aside class="bank-side">
+          <input id="bank-search" type="search" placeholder="Search…" aria-label="Search flyers">
+          <label class="bank-field">Push limit<span><select id="bank-min" aria-label="Lowest push limit"></select>–<select id="bank-max" aria-label="Highest push limit"></select></span></label>
+          <label class="bank-field">Sort<select id="bank-sort"><option value="speed">Fastest</option><option value="blocks">Fewest blocks</option><option value="limit" selected>Push limit</option><option value="name">Name</option></select></label>
+          <div class="bank-tags-head"><span>Only</span><button id="bank-clear" class="bank-clear" title="Clear search and filters">clear</button></div>
+          <div class="bank-tag-filters" role="group" aria-label="Flyer categories, all selected must match">
+            <label title="New speed records (over 0.002 bps better than lower limits), one-limit-higher improvements, and flyers within 0.005 bps of each kept limit's best"><input type="checkbox" id="filter-frontier" checked>At frontier</label>
+            <label><input type="checkbox" id="filter-pushing">Pushing-only</label><label><input type="checkbox" id="filter-pulling">Pulling-only</label>
+            <label><input type="checkbox" id="filter-observer">Observer-only</label><label><input type="checkbox" id="filter-no-observer">No observers</label>
+          </div>
+          <p class="bank-note">Speeds: average blocks per second over 10,000 ticks at the saved RNG, not over all seeds. Flyers open paused.</p>
+        </aside>
+        <section class="bank-main">
+          <div class="bank-chart-section" aria-label="Fastest flyers by push limit"><div class="chart-heading"><strong>Best speed by push limit</strong><span id="bank-count"></span></div><div id="bank-chart" class="bank-chart"></div></div>
+          <div id="bank-list" class="bank-list"></div>
+        </section>
       </div>
-      <div class="bank-tag-filters" role="group" aria-label="Flyer categories"><span>Match all selected:</span><label><input type="checkbox" id="filter-frontier" checked> At frontier</label><label><input type="checkbox" id="filter-pushing"> Pushing-only</label><label><input type="checkbox" id="filter-pulling"> Pulling-only</label><label><input type="checkbox" id="filter-observer"> Observer-only</label><label><input type="checkbox" id="filter-no-observer"> No observers</label><button id="bank-clear" class="subtle">Clear filters</button></div>
-      <div class="bank-list-heading"><span id="bank-count"></span><span>Choose a flyer to open it paused</span></div>
-      <div id="bank-list" class="bank-list"></div>
     </div>
   </dialog>
   <dialog id="join-dialog" aria-labelledby="join-title"><form id="join-form" class="confirm-modal" novalidate><h2 id="join-title">Join session</h2><p>You have been invited to explore a flyer together. You can move around and watch, and edit while the host is in Edit mode. Your own saved flyer is left untouched.</p><label class="join-name-label" for="join-name">Your name</label><input id="join-name" type="text" maxlength="24" autocomplete="nickname" required><div id="join-error" class="join-error" role="alert"></div><div class="confirm-actions"><button id="join-cancel" type="button" class="top-btn secondary">Not now</button><button type="submit" class="top-btn primary">Join</button></div></form></dialog>

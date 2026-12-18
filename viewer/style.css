@@ -39,15 +39,6 @@ html,body{height:100%;overflow:hidden}
 .title-row{display:flex;align-items:center;gap:6px;min-width:0}
 .title-row #rename-input{min-width:100px;width:min(42vw,390px);background:transparent;border:0;border-bottom:1px solid #79bcb4;border-radius:0;color:#e5ebed;padding:0 0 2px;font-size:14px;font-weight:700;letter-spacing:.13em;outline:none}
 .title-row [hidden]{display:none!important}
-.bank-filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
-.bank-filters label{font-size:11px;color:#aec0c2}
-.bank-filters select{margin-left:3px;background:#10191d;color:#e4eeee;border:1px solid #41545a;border-radius:4px;padding:4px}
-.bank-list{max-height:230px;min-width:0;overflow-y:auto;overflow-x:hidden;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:4px;padding-right:4px;scrollbar-width:thin;scrollbar-color:#4acdbc #142329}
-.bank-list::-webkit-scrollbar{width:10px}.bank-list::-webkit-scrollbar-track{background:#142329;border-radius:10px}.bank-list::-webkit-scrollbar-thumb{background:linear-gradient(#68e0d0,#297d7b);border:2px solid #142329;border-radius:10px}.bank-list::-webkit-scrollbar-thumb:hover{background:#80f3df}
-.bank-item{display:flex;align-items:center;gap:8px;width:100%;max-width:100%;min-width:0;text-align:left;background:#203137;color:#c5d8d9;border:1px solid #334a4f;border-radius:5px;padding:4px 6px;font-size:11px}
-.bank-item canvas{width:54px;height:35px;flex:none;background:#14252a;border-radius:3px}
-.bank-item .bank-copy{min-width:0;display:flex;flex-direction:column;gap:2px}.bank-item .bank-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.bank-item .bank-meta{color:#829ca0;font:10px 'DM Mono',Consolas,monospace;white-space:nowrap}
-.bank-item:hover,.bank-item:focus-visible{background:#2c5654;border-color:#5bd8ca}
 .slice-panel summary{cursor:pointer;text-transform:uppercase;letter-spacing:.08em;font-size:11px}
 .slice-panel summary span{color:#879ca0;font-weight:normal;text-transform:none;letter-spacing:0}
 .slice-panel .slice-footer-controls{display:block}
@@ -58,27 +49,6 @@ html,body{height:100%;overflow:hidden}
 @media(max-width:900px){.top-actions{gap:4px}}
 @media(max-width:680px){.layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) 175px}.right-panel{border-left:0;border-top:1px solid #2a363c}.workspace{height:auto;min-height:0}.topbar{height:66px}}
 
-/* The bank gets the whole available window, rather than a small sidebar slot. */
-#bank-dialog{width:min(1180px,calc(100vw - 32px));height:min(900px,calc(100dvh - 32px));max-width:none;max-height:none;padding:0;border:1px solid #426462;border-radius:14px;background:#142126;color:#e5ebed;box-shadow:0 24px 100px #0009;overflow:hidden}
-#bank-dialog::backdrop{background:#071013b8;backdrop-filter:blur(5px)}
-.bank-modal{height:100%;display:flex;flex-direction:column;min-height:0}
-.bank-header{display:flex;justify-content:space-between;align-items:center;padding:22px 26px 18px;border-bottom:1px solid #2b4247}
-.bank-header h1{margin:5px 0 6px;font-size:28px;letter-spacing:-.04em}.bank-summary{color:#a3bec0;font-size:12px}
-.bank-chart-section{padding:18px 26px 8px;background:linear-gradient(135deg,#1b3033,#152327)}
-.chart-heading{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.chart-heading strong{font-size:13px}.chart-heading span,.chart-note{color:#8ba9ad;font-size:10px}.chart-note{margin:9px 0 0;line-height:1.5}
-.bank-chart{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(26px,1fr);gap:6px;height:184px;margin-top:18px;align-items:end;overflow-x:auto;padding-bottom:2px}
-.chart-column{height:100%;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;gap:6px;border:0;background:transparent;padding:0;color:#bdd6d7}
-.chart-column:disabled{cursor:default;color:#607b81}.chart-track{height:150px;display:flex;align-items:flex-end;position:relative;background:#0c1c2050;border-radius:5px;border-bottom:1px solid #416063}
-.chart-fill{width:100%;min-height:2px;border-radius:4px 4px 0 0;background:linear-gradient(#68ead4,#268d83);transition:height .18s}.chart-column:hover:not(:disabled) .chart-fill{background:linear-gradient(#e5dca8,#c89548)}
-.chart-value{position:absolute;top:5px;left:0;right:0;text-align:center;font:10px 'DM Mono',Consolas,monospace;color:#e3f8ef;text-shadow:0 1px 3px #10272a}.chart-limit{font:11px 'DM Mono',Consolas,monospace}.chart-column:focus-visible{outline:2px solid #7cf3dd;outline-offset:3px;border-radius:4px}
-.bank-toolbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 26px 10px}.bank-toolbar label{font-size:11px;color:#aec0c2}.bank-toolbar select,.bank-toolbar input{background:#0c191d;color:#e4eeee;border:1px solid #41545a;border-radius:5px;padding:7px}.bank-toolbar .bank-filters{margin:0}.bank-search-label{flex:1;min-width:150px;display:flex;gap:9px;align-items:center}.bank-search-label input{width:100%;min-width:0}
-.bank-tag-filters{padding:0 26px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.bank-tag-filters>span{font-size:10px;color:#879fa4}.bank-tag-filters label{border:1px solid #345154;background:#1c3235;border-radius:20px;padding:6px 9px;font-size:11px;cursor:pointer}.bank-tag-filters input{accent-color:#5de1c9}.bank-tag-filters .subtle{padding:5px 8px;font-size:10px;margin-left:auto}
-.bank-list-heading{display:flex;justify-content:space-between;gap:8px;padding:10px 26px;border-top:1px solid #294248;color:#88a9ad;font-size:11px}
-#bank-dialog .bank-list{flex:1;min-height:0;max-height:none;margin:0 20px 20px 26px;padding-right:7px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px}
-#bank-dialog .bank-item{padding:10px;align-items:center;gap:12px;border-radius:8px;min-height:94px}#bank-dialog .bank-item canvas{width:82px;height:56px}#bank-dialog .bank-copy{flex:1;gap:5px}#bank-dialog .bank-name{font-size:12px;font-weight:600}#bank-dialog .bank-meta{white-space:normal;line-height:1.5}.bank-tags{color:#6ccfbd;font-size:9px;line-height:1.5}.bank-empty{grid-column:1/-1;padding:36px;text-align:center;color:#9bb8bc}
-@media(max-width:680px){#bank-dialog{width:calc(100vw - 12px);height:calc(100dvh - 12px);border-radius:8px}.bank-header{padding:12px 14px}.bank-header h1{font-size:22px}.bank-chart-section{padding:12px 14px 6px}.chart-heading{display:block}.chart-heading span{display:block;margin-top:5px}.bank-chart{gap:3px;grid-auto-columns:minmax(22px,1fr);height:140px;margin-top:10px}.chart-track{height:108px}.chart-value{font-size:8px;writing-mode:vertical-rl;left:50%;right:auto;transform:translateX(-50%)}.chart-limit{font-size:9px}.bank-toolbar{gap:10px;padding:10px 14px}.bank-tag-filters{padding:0 14px 8px;gap:5px}.bank-tag-filters label{font-size:10px;padding:4px 7px}.bank-list-heading{padding:8px 14px}#bank-dialog .bank-list{margin:0 10px 12px 14px}.bank-summary{font-size:10px}.topbar #open-bank{font-size:10px;padding:8px}}
-@media(max-height:800px){.bank-header{padding-top:12px;padding-bottom:12px}.bank-header h1{font-size:23px}.bank-chart-section{padding-top:12px;padding-bottom:6px}.bank-chart{height:124px;margin-top:10px}.chart-track{height:96px}.bank-toolbar{padding-top:10px;padding-bottom:8px}}
-@media(max-height:540px){.bank-modal{overflow-y:auto}.bank-header,.bank-chart-section,.bank-toolbar,.bank-tag-filters,.bank-list-heading{flex-shrink:0}#bank-dialog .bank-list{flex:none;min-height:220px;overflow:visible}}
 /* top buttons: Browse flyer bank is the primary action, Open .flyer is secondary */
 .top-btn{border:1px solid #36464d;padding:9px 13px;background:#1c292e;border-radius:7px;text-decoration:none;color:#d8e3e5;font-weight:600;font-size:12px;cursor:pointer}
 .top-btn:hover{background:#2a3b40}
@@ -229,3 +199,56 @@ html,body{height:100%;overflow:hidden}
 /* The view can be narrow next to the graph: wrap the block bar, lift the help button. */
 #viewport{container-type:inline-size}
 @container (max-width:900px){.edit-hotbar{width:max-content;flex-wrap:wrap;justify-content:center;max-width:calc(100cqw - 16px)}.edit-hotbar:not([hidden])~.help-btn{top:16px;bottom:auto}}
+
+/* Scrollbars: thin and dark everywhere. */
+*{scrollbar-width:thin;scrollbar-color:#33474d transparent}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#33474d;border-radius:8px}::-webkit-scrollbar-thumb:hover{background:#4a666d}
+
+/* The flyer bank: filters on the left, the chart and the flyers on the right; no scrollbars. */
+#bank-dialog{width:min(1180px,calc(100vw - 32px));height:min(860px,calc(100dvh - 32px));max-width:none;max-height:none;padding:0;border:1px solid #35504f;border-radius:12px;background:#121d21;color:#e5ebed;box-shadow:0 24px 90px #0009;overflow:hidden}
+#bank-dialog::backdrop{background:#071013b0;backdrop-filter:blur(4px)}
+.bank-modal{height:100%;display:flex;flex-direction:column;min-height:0}
+.bank-header{display:flex;align-items:baseline;gap:14px;padding:14px 18px 12px;border-bottom:1px solid #243a3f}
+.bank-header h1{margin:0;font-size:18px;letter-spacing:-.02em}
+.bank-summary{flex:1;min-width:0;color:#86a3a7;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bank-close{align-self:center;width:28px;height:28px;border:0;border-radius:6px;background:none;color:#9fb6b9;font-size:15px;line-height:1}
+.bank-close:hover{background:#22363b;color:#fff}
+.bank-body{flex:1;min-height:0;display:flex}
+.bank-side{flex:none;width:210px;display:flex;flex-direction:column;gap:12px;padding:14px 16px;border-right:1px solid #243a3f;background:#152226;overflow-y:auto;scrollbar-width:none}
+.bank-side input[type=search],.bank-side select{background:#0d181b;color:#e4eeee;border:1px solid #34494e;border-radius:6px;padding:6px 8px;font-size:12px}
+.bank-side input[type=search]{width:100%}.bank-side input[type=search]:focus,.bank-side select:focus{border-color:#4acdbc;outline:none}
+.bank-field{display:flex;flex-direction:column;gap:5px;color:#86a3a7;font-size:11px}
+.bank-field span{display:flex;align-items:center;gap:5px;color:#5f7b80}.bank-field span select{flex:1;min-width:0}
+.bank-tags-head{display:flex;justify-content:space-between;align-items:baseline;color:#86a3a7;font-size:11px;margin-bottom:-6px}
+.bank-clear{border:0;background:none;padding:0;color:#5fcfc0;font-size:11px}.bank-clear:hover{text-decoration:underline}
+.bank-tag-filters{display:flex;flex-direction:column;gap:2px}
+.bank-tag-filters label{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;color:#b9cacc;font-size:12px;cursor:pointer}
+.bank-tag-filters label:hover{background:#1d2f33}.bank-tag-filters label:has(input:checked){background:#1f3e3c;color:#d9fff9}
+.bank-tag-filters input{margin:0;accent-color:#4acdbc}
+.bank-note{margin:auto 0 0;color:#5f7b80;font-size:10px;line-height:1.5}
+.bank-main{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+.bank-chart-section{flex:none;padding:12px 18px 10px;border-bottom:1px solid #243a3f}
+.chart-heading{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.chart-heading strong{font-size:12px;color:#cfe0e2}.chart-heading span{color:#86a3a7;font-size:11px}
+.bank-chart{display:flex;gap:3px;height:112px;margin-top:10px;align-items:stretch;overflow:hidden}
+.chart-column{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;border:0;background:transparent;padding:0;color:#7f9ca0}
+.chart-track{flex:1;display:flex;align-items:flex-end;position:relative;border-bottom:1px solid #2c4448}
+.chart-fill{width:100%;min-height:2px;border-radius:3px 3px 0 0;background:#2c6b66;transition:height .18s}
+.chart-column.record .chart-fill{background:linear-gradient(#6ee8d4,#2a978b)}
+.chart-column:hover .chart-fill{background:linear-gradient(#f0dfa6,#c89548)}
+.chart-value{z-index:1;position:absolute;text-shadow:0 0 3px #121d21,0 0 2px #121d21;left:50%;transform:translateX(-50%);margin-bottom:3px;font:10px 'DM Mono',Consolas,monospace;color:#d9f5ef;white-space:nowrap;pointer-events:none}
+.chart-limit{display:flex;justify-content:center;font:10px 'DM Mono',Consolas,monospace;white-space:nowrap;height:12px}
+.chart-column.record .chart-limit{color:#cfe8e6}
+.chart-column:focus-visible{outline:2px solid #7cf3dd;outline-offset:2px;border-radius:3px}
+.bank-list{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));align-content:start;gap:6px;padding:12px 18px 18px;mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}
+.bank-list::-webkit-scrollbar{display:none}
+.bank-item{display:flex;align-items:center;gap:10px;min-width:0;text-align:left;background:#182a2e;color:#c5d8d9;border:1px solid transparent;border-radius:8px;padding:6px 8px;font-size:11px}
+.bank-item canvas{width:66px;height:43px;flex:none;background:#10201f;border-radius:5px}
+.bank-copy{min-width:0;display:flex;flex-direction:column;gap:3px}
+.bank-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:600;color:#e2eeee}
+.bank-meta{color:#7f9ca0;font:10px 'DM Mono',Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bank-meta b{color:#8ff0e0;font-weight:500}
+.bank-tags{color:#6f8c90;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bank-tags em{font-style:normal;color:#5fcfc0}
+.bank-item:hover,.bank-item:focus-visible{background:#1f3a3a;border-color:#4acdbc;outline:none}
+.bank-empty{grid-column:1/-1;padding:30px 0;text-align:center;color:#86a3a7}
+@media(max-width:760px){#bank-dialog{width:calc(100vw - 12px);height:calc(100dvh - 12px);border-radius:8px}.bank-body{flex-direction:column}.bank-side{width:auto;flex-direction:row;flex-wrap:wrap;align-items:flex-end;gap:8px 12px;border-right:0;border-bottom:1px solid #243a3f;padding:10px 12px}.bank-side input[type=search]{width:150px}.bank-tags-head,.bank-note{display:none}.bank-tag-filters{flex-direction:row;flex-wrap:wrap}.bank-chart{height:84px}.bank-list{padding:10px 12px}}
+@media(max-height:560px){.bank-chart-section{display:none}}

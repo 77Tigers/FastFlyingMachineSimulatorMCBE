@@ -1605,27 +1605,36 @@ async function loadBank() {
         :sort==='blocks'?a.blocks-b.blocks:sort==='limit'?a.push_limit-b.push_limit:a.name.localeCompare(b.name);
       return primary||a.push_limit-b.push_limit||a.blocks-b.blocks||a.path.localeCompare(b.path);
     });
-    $('bank-count').textContent=`${filtered.length} of ${items.length} flyers`;
+    $('bank-count').textContent=`${filtered.length} of ${items.length} shown`;
     const measured=filtered.filter(item=>item.speed_bps!==null&&item.speed_bps!==undefined);
     const top=measured.length?Math.max(...measured.map(item=>item.speed_bps)):null;
-    $('bank-summary').textContent=`${items.length} machines · ${limits.length} push limits populated${limits.length?` (PL ${limits[0]}–${limits.at(-1)})`:''}${top!==null?` · best matching speed ${formatSpeed(top)} bps`:''}`;
+    $('bank-summary').textContent=`${items.length} flyers${limits.length?` · PL ${limits[0]}–${limits.at(-1)}`:''}${top!==null?` · fastest shown ${formatSpeed(top)} bps`:''}`;
+    // One column per push limit with a flyer that matches; records (faster than every lower limit) are bright and labelled.
     const chart=$('bank-chart');chart.replaceChildren();
-    const chartMax=Math.max(1,top??0);
-    // One column per push limit that has a flyer in the bank; limits with no match for the current filters are greyed out.
-    for(const limit of limits){
-      const candidates=measured.filter(item=>item.push_limit===limit);
-      const best=candidates.length?Math.max(...candidates.map(item=>item.speed_bps)):null;
-      const button=document.createElement('button');button.className='chart-column';button.disabled=best===null;
-      button.setAttribute('aria-label',best===null?`PL ${limit}: no matching measured flyers`:`Open fastest PL ${limit} flyer: ${formatSpeed(best)} blocks per second`);
-      button.title=best===null?'No matching measured flyers':`${formatSpeed(best)} bps · click to open a fastest flyer`;
+    const chartMax=Math.max(1,top??0),shownLimits=[...new Set(measured.map(item=>item.push_limit))].sort((a,b)=>a-b);
+    const width=(chart.clientWidth||Math.min(1180,innerWidth-32)-250)/Math.max(1,shownLimits.length);
+    let fastest=-Infinity,lastLabel=-Infinity,lastLimit=-Infinity;
+    shownLimits.forEach((limit,i)=>{
+      const candidates=measured.filter(item=>item.push_limit===limit),best=Math.max(...candidates.map(item=>item.speed_bps));
+      const record=best>fastest+.002;fastest=Math.max(fastest,best);
+      const labelled=record&&(i-lastLabel)*width>=36;if(labelled)lastLabel=i;
+      const button=document.createElement('button');button.className=`chart-column${record?' record':''}`;
+      button.setAttribute('aria-label',`Open fastest PL ${limit} flyer: ${formatSpeed(best)} blocks per second`);
+      button.title=`PL ${limit}: ${formatSpeed(best)} bps${record?' (record)':''} · click to open a fastest flyer`;
       const track=document.createElement('span');track.className='chart-track';
-      const fill=document.createElement('span');fill.className='chart-fill';fill.style.height=best===null?'0':`${Math.max(1,Math.max(0,best)/chartMax*100)}%`;if(best===null)fill.style.visibility='hidden';
-      const value=document.createElement('span');value.className='chart-value';value.textContent=best===null?'—':formatSpeed(best);
-      const caption=document.createElement('span');caption.className='chart-limit';caption.textContent=limit;
-      track.append(fill,value);button.append(track,caption);
+      const height=Math.max(1,best/chartMax*80);
+      const fill=document.createElement('span');fill.className='chart-fill';fill.style.height=`${height}%`;track.append(fill);
+      if(labelled){
+        const value=document.createElement('span');value.className='chart-value';value.textContent=formatSpeed(best);value.style.bottom=`${height}%`;
+        if(i===0)Object.assign(value.style,{left:'0',transform:'none'});else if(i===shownLimits.length-1)Object.assign(value.style,{left:'auto',right:'0',transform:'none'});
+        track.append(value);
+      }
+      const named=(i-lastLimit)*width>=7*String(limit).length+6&&(record||width>=18);if(named)lastLimit=i;
+      const caption=document.createElement('span');caption.className='chart-limit';caption.textContent=named?limit:'';
+      button.append(track,caption);
       button.onclick=()=>{const winners=candidates.filter(item=>item.speed_bps===best);openFlyer(winners[Math.floor(Math.random()*winners.length)]);};
       chart.appendChild(button);
-    }
+    });
     previewObserver.disconnect();list.replaceChildren();
     if(!filtered.length){const empty=document.createElement('div');empty.className='bank-empty';empty.textContent='No flyers match these filters. Try clearing a category or widening the push-limit range.';list.appendChild(empty);}
     for(const item of filtered){
@@ -1634,8 +1643,9 @@ async function loadBank() {
       image.setAttribute('aria-hidden','true');
       const label=document.createElement('span');label.className='bank-copy';
       const name=document.createElement('span');name.className='bank-name';name.textContent=item.name;
-      const meta=document.createElement('span');meta.className='bank-meta';meta.textContent=`PL ${item.push_limit} · ${item.blocks} blocks · ${item.speed_bps==null?'Unmeasured':`${formatSpeed(item.speed_bps)} bps`}`;
-      const badges=document.createElement('span');badges.className='bank-tags';badges.textContent=(item.categories||[]).map(tag=>categoryNames[tag]).join(' · ');
+      const meta=document.createElement('span');meta.className='bank-meta';
+      meta.append(Object.assign(document.createElement('b'),{textContent:`PL ${item.push_limit}`}),` · ${item.speed_bps==null?'unmeasured':`${formatSpeed(item.speed_bps)} bps`}`);
+      const badges=document.createElement('span');badges.className='bank-tags';badges.append(`${item.blocks} blocks`,...(item.categories||[]).map(tag=>Object.assign(document.createElement('em'),{textContent:` · ${categoryNames[tag]}`})));
       label.append(name,meta,badges);button.append(image,label);
       button.title=item.path;button.onclick=()=>openFlyer(item);
       list.appendChild(button);
@@ -1649,7 +1659,7 @@ async function loadBank() {
   return items;
 }
 $('open-bank').disabled=true;
-$('open-bank').onclick=()=>{setDisplayFocused(false);$('bank-dialog').showModal();};
+$('open-bank').onclick=()=>{setDisplayFocused(false);$('bank-dialog').showModal();$('bank-search').dispatchEvent(new Event('input'));}; // the chart fits its width
 $('close-bank').onclick=()=>$('bank-dialog').close();
 $('open-help').onclick=()=>{setDisplayFocused(false);$('help-dialog').showModal();};
 $('close-help').onclick=()=>$('help-dialog').close();
