@@ -97,3 +97,9 @@ proposes (6 from each, for the heaviest segments by the estimate and by the flye
 - Helper (the only one that adds a segment) is weak per change but made 3 graphs lighter that nothing else did. Stays.
 - Random changes made 5 graphs lighter that no suggester did. The page's search now takes random changes in turn with the suggesters
   (`smartChanges(names, {random})`); `graph_suggest.mjs --test` has the page's mix as `page`, all suggesters alone, random alone.
+- Check on the 68 bank flyers up to PL20 (`graph_suggest.mjs --test --verify 4 --quick`, same search, 80 estimates, the 4 best built
+  from the flyer; log `target/suggest_page_bank.log`): the page's mix, all suggesters alone and random changes alone each build lighter
+  than flyer and rebuild for 3 graphs (by 4, 4 and 3 PL). Page and suggesters: pl10/pulling_alternating 10 -> 8,
+  pl12/human_hopping_pistons_uneven 11 -> 10, pl14/exclusive_roles_3bps 14 -> 13; random: the last two and pl18/n3_five_body 15 -> 14.
+  Steps of the page's best suggestions: shorten 38, random 27, helper 13, power 1. None is a record (the bank has lower PLs at these
+  speeds). Records stay hard to beat by small changes; the mix loses nothing there.
