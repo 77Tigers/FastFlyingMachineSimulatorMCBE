@@ -119,23 +119,36 @@ files or change the `.flyer` format. The optional server binds only to
 The last opened flyer and its time-zero edits are autosaved in the browser's
 IndexedDB and restored on reload. Local preview and GitHub Pages have separate caches.
 
-**Graph tab.** Shows the flyer's carry graph: slime and honey segments are nodes,
-and an arrow X → Y counts how often per cycle a piston brought by X pushes (blue)
-or pulls (red) Y. A node's number is the size of its heaviest move. Point at a node
-or arrow to see it in the 3D view, click to keep it; scroll zooms, drag pans, double-click fits. A worker simulates 600 ticks, or up to 6,200
-when the random update order makes a number fractional. The code lives in
-`viewer/graph/`; `blocks.js` also keeps clicked segments highlighted as they move.
+**The graph.** Beside the flyer stands its carry graph: slime and honey segments are nodes,
+and an arrow X → Y counts how often per cycle a piston brought by X pushes (blue) or pulls (red) Y. Flyer, Both and Graph in the bar
+choose what is shown; the line between them moves. A worker runs the flyer 600 ticks, or up to 6,200 when the random update order makes a
+number fractional (a piston that fires once in a few cycles makes the cycle that much longer instead). A number in a node is measured on the
+flyer in view: the size of the segment's heaviest move. Point at a node or arrow to see it in the flyer, click to keep it. The bar under a
+segment shows when it moves during a cycle; point at it to see what its heaviest move takes along.
 
-**Graph editor** ([live](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/graph/), locally
-`/graph/index.html`, source `viewer/graph/editor.js`). Draw a carry graph and see the push limit it would
-need, updated on every change. Click adds a segment, Shift+click a segment with an arrow from the selected
-ones, dragging from a segment an arrow (left push, right pull; again for one more per cycle). Click an
-arrow for one more, right-click for one less; right-click deletes a segment. Drag pans, Shift+drag selects. Ctrl+C and Ctrl+V copy the selected part as JSON (`text.js` has the format). Parts with no arrow between them count as separate flyers, shown from left to right. The PL is that of the best timing (a fixed number of search steps in a worker; "≤" if it stopped early), and depends on the shape of the graph only, not on how it was drawn. A segment short of moves counts as unfinished: what is not drawn yet makes the rest. The bar under a
-segment shows when it moves during a cycle; point at a segment to see what it weighs. `timing.js` finds that timing,
-`estimate.js` the loads. **Build** makes a flyer with the graph (the one with a selected segment, if there are several): the
-constructor below as WebAssembly in eight workers and keeps the lightest, in 1-3 s. **Improve** goes on from the last flyer and only takes a lighter one;
-after a change to the graph, the segments that still move the same keep their blocks. The **effort** slider sets how long both keep trying (a quarter, 1, 4 or 16 times the usual steps;
-over 25 graphs 4 times is 0.3 PL lighter and 16 times 0.5), and **Auto build** builds after every change. The link to the viewer holds the whole flyer (`#flyer=NAME|BASE64`).
+In **Edit** mode (shared with the flyer, X) the graph can be changed: click adds a segment, Shift+click a segment with an arrow from the
+selected ones, dragging from a segment an arrow (left push, right pull or S held; again for one more per cycle). Click an arrow for one more,
+right-click for one less; right-click deletes a segment. Drag pans, Shift+drag selects; Ctrl+C and Ctrl+V copy the selected part as JSON
+(`text.js` has the format). Keys go to the side the mouse is on; one undo (Z, redo Y) covers blocks and graph. After a change the flyer is
+not up to date, and the numbers end in `?`: what was measured plus how much the estimate of the graph changed, but at most one more than the
+estimate (`estimate.js`, its timing from `timing.js`, which keeps the words of the flyer in view where it can). The Graph tab of the side panel
+switches what the graph shows: a bar for when each segment moves (blue pushed, red pulled; pointing at an arrow lights its moves),
+ring colour from cool to hot by load, a ring of glue, power, pistons and other blocks as far round as the load is of the PL, length,
+a small grey number where the graph alone needs another load, the heaviest segments with the arrows that make them long by the estimate
+(yellow glow), and what moves while the flyer plays. Pointing at a segment gives its numbers. The tab also has the
+layout that Tidy uses: the main ring on a circle, or the bodies as in the flyer, seen from the front or isometric (along (1,1,1) onto the
+plane x+y+z=0), then moved apart where they would overlap (`view.js`). An arrow that is the only one between two segments is straight.
+With **Build** ticked (Graph tab), every change of the graph makes a flyer for it (`panel.js`, `maker.js`): the constructor below as
+WebAssembly in eight workers, first a quick one, then rounds that go on from the lightest until a long round finds nothing lighter.
+Half the first round starts from the flyer in view, so segments that still move the same keep their blocks. Opening a flyer never builds.
+The flyer and its graph are saved in the browser together.
+**Suggestions** (Graph tab) are small changes of the graph that should lower the PL and keep the speed: `suggest.js` searches up to three
+changes together by the estimate, from four suggesters (shorten a long heavy segment, give the second pusher the power, fewer partners,
+a new helper segment) and random changes in turn, in a worker (`suggester.js`), and while nothing else is built the best are built from the flyer in view
+with four workers, a short build each. Built ones show their real PL (no `?`) and come first; those that build no lighter go away.
+Pointing at one shows it on the graph (white: added, faded: taken away), clicking makes it, and a built one brings its flyer.
+`node tools/graph_suggest.mjs "A>B 3" ..` lists the suggestions for a graph; `--test FILE.. [--verify K]` compares the page's mix, the
+suggesters alone and random changes, by the estimate and by building the K best from the flyer.
 
 **Graph constructor.** `node tools/graph_build.mjs [--cycle RT] [-o OUT.flyer] "A>B 3" "B<A 1" ..` builds a flyer from a carry graph,
 in about a second for small graphs. It needs `target/release/graph-construct` (build command under "Research tools"), which can also

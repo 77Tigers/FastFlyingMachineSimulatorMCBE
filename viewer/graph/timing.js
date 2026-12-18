@@ -234,11 +234,11 @@ function tablesOf(C,moves,more){
  * Returns {words, rounds, picks:[{arrow, y, way, sources}]}, or {reason}.
  * With `weigh`, the lightest of all timings: {blocks: what each segment weighs without pistons,
  * power: power blocks to share out, limit: timing -> its push limit, sum: timing -> the weight of all segments together}.
- * `avoid`: timings to leave out, each a list of words. `more`: the ways that are used, 1: with more glue, 2: also pistons that
+ * `avoid`: timings to leave out, each a list of words. `prefer`: a word per segment (or none) to try first. `more`: the ways that are used, 1: with more glue, 2: also pistons that
  * stay out for longer, or that segments at neither end of the arrow carry for a part of the cycle (in a pick, `by`: who, when).
  * `complete` tells whether that is certain, or if it stopped after `steps`: a number of steps
  * and not a time, so that everyone gets the same answer. */
-export function schedule(count,arrows,moves,C,{steps=STEPS,more=0,weigh=null,avoid=[]}={}){
+export function schedule(count,arrows,moves,C,{steps=STEPS,more=0,weigh=null,avoid=[],prefer=[]}={}){
   const spare=C-2*moves;
   if(spare<1||!Number.isInteger(C)||!Number.isInteger(moves)||arrows.some(a=>!Number.isInteger(a.moves)))return {reason:'input',complete:false};
   const into=Array.from({length:count},()=>[]),near=Array.from({length:count},()=>[]);
@@ -322,7 +322,10 @@ export function schedule(count,arrows,moves,C,{steps=STEPS,more=0,weigh=null,avo
   };
   const fits=limit=>low.every(load=>load<=limit)&&low.reduce((room,load)=>room+limit-load,0)>=(weigh?.power??0);
   // The words that could make it lightest first.
-  let options=order.map(i=>words.map((_,w)=>[lightest(i,w),w]).filter(([load])=>load<Infinity).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(([,w])=>w));
+  // A preferred word goes first: of timings that are equally good, the search keeps the first it finds.
+  const liked=order.map(i=>prefer[i]?ids.get(Array.from(prefer[i]).join('')):undefined);
+  let options=order.map((i,d)=>words.map((_,w)=>[lightest(i,w),w]).filter(([load])=>load<Infinity)
+    .sort((a,b)=>(b[1]===liked[d])-(a[1]===liked[d])||a[0]-b[0]||a[1]-b[1]).map(([,w])=>w));
   const low=Array(count).fill(0);order.forEach((i,d)=>{low[i]=Math.min(...options[d].map(w=>lightest(i,w)));});
   if(low.includes(Infinity))return {reason:'timing',complete:short,rounds};
   let floor=Math.max(...low);while(!fits(floor))floor++;
@@ -347,7 +350,7 @@ export function schedule(count,arrows,moves,C,{steps=STEPS,more=0,weigh=null,avo
     const open=j=>{const d=depthOf(j);for(const w of options[d]){work++;if(lightest(j,w)<best)return true;}return false;};
     let stop=false;
     for(const w of options[depth]){
-      if(roots.has(i)&&!first[w])continue; // the first one may be turned any way
+      if(roots.has(i)&&!first[w]&&w!==liked[depth])continue; // the first one may be turned any way
       work+=touched.length;pick[i]=w;
       touched.forEach(j=>{low[j]=lightest(j,pick[j]);});
       if(touched.every(j=>low[j]<Infinity)&&(best===Infinity||fits(best-1))
