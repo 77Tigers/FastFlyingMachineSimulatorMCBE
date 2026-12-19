@@ -71,3 +71,14 @@ Tried for the starts, 4 seeds each, mean PL and weight (usual: 29.25 and 28.75, 
   With both, 4 seeds: PL28 four times, weight 33.6. So less luck, but no lighter.
 - **The page does worse than one long build**: it goes on from its first quick flyer and never starts anew. Its rounds, run natively: PL41 after 7 s, 32 after 13 s, 27 after 83 s and then nothing for two more rounds, with
   about 740,000 steps in all. One build of 400,000 steps: PL24 in 61 s, 3 seeds of 3. (One run of the rounds only.)
+
+## The goal is speed, not PL (user, 2026-12-19): the same PL with 100x less work
+
+- **Stage:** gain per time compared with the average of the whole build (8 graphs, `order.py`): first two rounds glue 5.0, 1-4 pistons out 2.1 to 2.5, 5-6 out 1.5; last two rounds 0.28, 0.17 to 0.26, 0.11. So the ranking hardly
+  changes; only the lead of glue does (2x early, next to nothing late).
+- **Order:** chance of a gain after a certain squeezer, compared with the usual chance in that round: mostly 0.9 to 1.1 (error 0.05 to 0.1). One piston after one piston 0.71 +- 0.07; one or two pistons after six 1.25 +- 0.09 and 1.14 +- 0.06.
+- **Steps per segment are about the same for small and large graphs** at 3.33 bps: 400,000 for 24 segments (17,000 each), 64,000 for hexagon_skip_333 (11,000 each). But a step costs 4 times as much with 24 (1.2 and 0.3 ms of
+  one core). So doing a large graph in pieces makes steps cheaper, not fewer; fewer steps need something else, such as ready-made pieces.
+- **Do shapes come back?** 1401 segments of 4 or more blocks, from the 128 smallest readable bank flyers; turns, mirrors and shifts count as the same. Glue and power only: 526 kinds, 28% of the segments have a shape that another flyer has
+  too, 52% repeat one of their own flyer. With the pistons around them: 1096 kinds, 16% and 14%.
+- The graph is 4 rings of 6 behind each other. In the PL24 flyer the first three rings do lie behind each other (2.2 lanes from a segment to the one in front of it), the fourth does not (4.2).
