@@ -12,6 +12,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Barrier, Mutex, OnceLock, RwLock};
 
 mod known;
+mod points;
 mod symmetry;
 pub mod trial;
 use symmetry::Symmetry;
@@ -186,6 +187,10 @@ struct Builder<'a> {
     used: usize,
     /// Does it look for flyers that are their own image?
     symmetric: bool,
+    /// Does it start from a layout of points?
+    points: bool,
+    /// Is the flyer loose: only the blocks that pistons need are there, and what connects them is an estimate?
+    loose: bool,
     /// Was there a place for the last piston, but a too heavy one?
     full: bool,
     why: &'static str,
@@ -386,7 +391,7 @@ impl Feed {
 
 impl<'a> Builder<'a> {
     fn new(plan: &'a Plan, tables: &'a Tables, mix: &[usize], seed: u64) -> Self {
-        Builder { plan, tables, price: Price::new(GROWTH.0), n: plan.world.segments.len(), free: vec![], costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, full: false, why: "", watch: None }
+        Builder { plan, tables, price: Price::new(GROWTH.0), n: plan.world.segments.len(), free: vec![], costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, points: false, loose: false, full: false, why: "", watch: None }
     }
 
     /// Bad offsets `x of b - x of a`, in the same lane and beside it. `same`: both stick to each other.
@@ -559,6 +564,7 @@ impl<'a> Builder<'a> {
             }
         }
         let mut own: Vec<usize> = state.glue.iter().zip(&self.plan.extra).map(|(glue, extra)| glue.len() + extra).collect();
+        (0..self.n).for_each(|s| own[s] += self.ghosts(state, s).len());
         state.sources.iter().flatten().for_each(|s| own[s.segment] += 1);
         (own, ride)
     }
@@ -567,6 +573,14 @@ impl<'a> Builder<'a> {
     fn riders(&self, ride: &[u8], s: usize) -> usize {
         let c = self.plan.world.c as usize;
         *ride[s * c..(s + 1) * c].iter().max().unwrap() as usize
+    }
+
+    /// The ticks at which segment s carries a piston that has these blocks.
+    fn ticks<'b>(role: &[u64], s: usize, near: impl Iterator<Item = &'b Near>) -> u64 {
+        near.filter(|n| n.segment == s).fold(0, |ticks, n| {
+            let dx = n.dx + NEAR as i32 / 2;
+            ticks | if (0..NEAR as i32).contains(&dx) { role[(s * 2 + n.side as usize) * NEAR + dx as usize] } else { 0 }
+        })
     }
 
     /// What a piston costs as a rider, with each set of glue that can carry it.
@@ -578,10 +592,7 @@ impl<'a> Builder<'a> {
             let mut with = ride.clone();
             for role in &self.tables.rides[spot] {
                 for s in 0..self.n {
-                    let ticks = set.iter().chain([&contact]).filter(|n| n.segment == s).fold(0, |ticks, n| {
-                        let dx = n.dx + NEAR as i32 / 2;
-                        ticks | if (0..NEAR as i32).contains(&dx) { role[(s * 2 + n.side as usize) * NEAR + dx as usize] } else { 0 }
-                    });
+                    let ticks = Self::ticks(role, s, set.iter().chain([&contact]));
                     (0..c).for_each(|t| with[s * c + t] += (ticks >> t & 1) as u8);
                 }
             }
@@ -598,9 +609,11 @@ impl<'a> Builder<'a> {
         out.want = want;
         out.want[GLUE] = true;
         // With so many new blocks it can only be in these lanes.
+        let ghosts = self.ghosts(state, s);
+        let there = [&state.glue[s][..], &ghosts].concat();
         let within = |blocks: u8| {
             let mut near = area.clone();
-            near.close(&state.glue[s], blocks as usize, LONG);
+            near.close(&there, blocks as usize, LONG);
             near
         };
         let mut near = within(0);
@@ -618,6 +631,11 @@ impl<'a> Builder<'a> {
             out.glue[i] |= bit(x);
             out.used.push(i);
         }
+        for &(i, x) in &ghosts {
+            front[i] |= bit(x);
+            out.glue[i] |= bit(x) & free[i];
+            out.used.push(i);
+        }
         let mut seen = front.clone();
         let mut hung = vec![0; LANES];
         let mut next = vec![0; LANES];
@@ -625,7 +643,7 @@ impl<'a> Builder<'a> {
         while cost <= deep && any {
             near.lanes(|i| {
                 out.reach[GLUE].set(i, front[i], cost);
-                out.glue[i] |= front[i];
+                out.glue[i] |= if ghosts.is_empty() || cost > 0 { front[i] } else { 0 };
             });
             if cost == deep {
                 break;
@@ -741,6 +759,9 @@ impl<'a> Builder<'a> {
 
     /// Joins the pieces of these segments, and adds the images of everything that is new compared with `before`.
     fn join(&mut self, before: &State, next: &mut State, touched: &[usize]) -> Option<()> {
+        if self.loose {
+            return Some(());
+        }
         touched.iter().all(|&s| self.connect(next, s)).then_some(())?;
         self.repeat(before, next)?;
         let whole = |next: &State, s: usize| {
@@ -765,6 +786,9 @@ impl<'a> Builder<'a> {
     /// Takes away the glue of segment s and its images that nothing needs.
     fn prune(&mut self, state: &mut State, s: usize) {
         let keep = self.needed(state, s);
+        if self.loose {
+            return state.glue[s].retain(|at| keep.contains(at));
+        }
         let hung: Vec<At> = state.sources.iter().flatten().filter(|o| o.segment == s).map(|o| o.at).collect();
         let mut glue = std::mem::take(&mut state.glue[s]);
         self.mixer.shuffle(&mut glue);
@@ -840,10 +864,8 @@ impl<'a> Builder<'a> {
         let atoms = self.atoms(state);
         let mut area = Area::new(&atoms);
         let group = &plan.groups[job.0];
-        // Pistons of one column have the same roles.
-        let column = state.pistons.iter().find(|p| (p.job.0, p.job.1) == (job.0, job.1)).map(|p| plan.world.pistons[p.spot].column);
-        let options: Vec<usize> = group.sets[&job.1].iter().copied()
-            .filter(|&s| plan.suits(s, state.slime) && state.symmetry.as_ref().is_none_or(|y| y.has(s)) && column.is_none_or(|c| plan.world.pistons[s].column == c)).collect();
+        let column = self.column(state, job);
+        let options = self.spots(state, job, column);
         let weights = self.weights(state);
         let loads = self.heavy(&weights);
         let before = self.energy(&loads);
@@ -854,7 +876,8 @@ impl<'a> Builder<'a> {
         self.full |= deep.iter().any(|&d| d < limit);
         // It touches both segments, so it is close to the glue that they have.
         let far = options.iter().map(|&s| plan.spots[s].far()).max()?;
-        let close = |area: &mut Area, s: usize| area.close(&state.glue[s], deep[s] as usize + 2, deep[s] as usize + far);
+        let there: Vec<Vec<At>> = (0..self.n).map(|s| [&state.glue[s][..], &self.ghosts(state, s)].concat()).collect();
+        let close = |area: &mut Area, s: usize| area.close(&there[s], deep[s] as usize + 2, deep[s] as usize + far);
         if !close(&mut area, group.victim) {
             return None;
         }
@@ -989,6 +1012,18 @@ impl<'a> Builder<'a> {
             eprintln!("{} pistons placed, cannot place {job:?}, {} candidates, {}", state.pistons.len(), looked, self.why);
         }
         found.map(|f| f.1)
+    }
+
+    /// The column of a piston, if another one of it is there.
+    fn column(&self, state: &State, job: Job) -> Option<usize> {
+        state.pistons.iter().find(|p| (p.job.0, p.job.1) == (job.0, job.1)).map(|p| self.plan.world.pistons[p.spot].column)
+    }
+
+    /// The spots that a piston can have with these materials. Pistons of one column have the same roles.
+    fn spots(&self, state: &State, job: Job, column: Option<usize>) -> Vec<usize> {
+        let plan = self.plan;
+        let fits = |s: &usize| plan.suits(*s, state.slime) && state.symmetry.as_ref().is_none_or(|y| y.has(*s)) && column.is_none_or(|c| plan.world.pistons[*s].column == c);
+        plan.groups[job.0].sets[&job.1].iter().copied().filter(fits).collect()
     }
 
     /// Where the sources that are there would fire a piston.
@@ -1201,15 +1236,19 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// A flyer without blocks yet, its materials at random.
+    fn empty(&mut self, symmetry: Option<Arc<Symmetry>>) -> State {
+        let slime = self.materials(&symmetry);
+        State { choice: vec![vec![]; self.plan.groups.len()], slime, glue: vec![vec![]; self.n], sources: vec![], pistons: vec![], orbits: 0, symmetry, middle: (0, 0) }
+    }
+
     fn start(&mut self, tries: usize) -> Option<State> {
         let plan = self.plan;
-        let groups = plan.groups.len();
         let symmetry = if self.symmetric { (0..100).find_map(|_| Symmetry::random(plan, &mut self.mixer)).map(Arc::new) } else { None };
-        let slime = self.materials(&symmetry);
-        let mut state = State { choice: vec![vec![]; groups], slime, glue: vec![vec![]; self.n], sources: vec![], pistons: vec![], orbits: 0, symmetry, middle: (0, 0) };
+        let mut state = self.empty(symmetry);
         state.around((SIZE as i32 / 2, SIZE as i32 / 2), &mut self.mixer);
         let mut todo = vec![];
-        for g in 0..groups {
+        for g in 0..plan.groups.len() {
             todo.extend(self.share(&mut state, g)?);
         }
         self.mixer.shuffle(&mut todo);
@@ -1361,7 +1400,10 @@ impl<'a> Builder<'a> {
     }
 
     /// The same pistons, other glue between them.
-    fn reglue(&mut self, state: &State, at: At, _: f64) -> Option<State> {
+    fn reglue(&mut self, state: &State, at: At, most: f64) -> Option<State> {
+        if self.loose {
+            return self.replace(state, at, most);
+        }
         self.steps += 1;
         let close = self.close(state, at);
         let s = if self.mixer.below(2) == 0 { close.needs.last().unwrap().0 } else { self.plan.world.pistons[close.spot].victim };
@@ -1421,6 +1463,8 @@ const SQUEEZERS: [(&str, usize, Squeezer); 3] = [
 /// starts several copies of this program, with other seeds.
 const BUILDERS: usize = if cfg!(target_family = "wasm") { 1 } else { 8 };
 const ROUNDS: usize = 8;
+/// Flyers with so many segments start from a layout of points, and are loose in the first round.
+const MANY: usize = 10;
 /// How fast the price of a segment grows per block, in the first and in the last round.
 const GROWTH: (f64, f64) = (1.4, 1.6);
 /// Placements that a builder of a team does before the others get to see them.
@@ -1529,10 +1573,18 @@ fn build_with(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
     let team = (segments / 4).max(1).next_power_of_two().min(4).min(count);
     let mut builders: Vec<Builder> = (0..count).map(|i| Builder::new(plan, &tables, mix, seed * count as u64 + i as u64)).collect();
     builders.iter_mut().for_each(|b| b.watch = watch);
-    let mut flyers: Vec<Option<Found>> = side_by_side(builders.iter_mut().map(|b| move || b.first(steps / count / ROUNDS, known)).collect());
+    let planned = known.is_none() && segments >= MANY;
+    if planned {
+        builders.iter_mut().for_each(|b| (b.points, b.loose) = (true, true));
+    }
     let energy = |f: &Option<Found>| f.as_ref().map_or(f64::INFINITY, |f| f.energy);
-    flyers.sort_by(|a, b| energy(a).total_cmp(&energy(b)));
-    flyers.truncate(count / team);
+    let first = |builders: &mut [Builder]| {
+        let mut flyers: Vec<Option<Found>> = side_by_side(builders.iter_mut().map(|b| move || b.first(steps / count / ROUNDS, known)).collect());
+        flyers.sort_by(|a, b| energy(a).total_cmp(&energy(b)));
+        flyers.truncate(count / team);
+        flyers
+    };
+    let mut flyers = first(&mut builders);
     for round in 0..ROUNDS {
         let heat = |done: f64| builders[0].heat(known.is_some()) * (1.0 - done);
         let heat = (heat(round as f64 / ROUNDS as f64), heat((round + 1) as f64 / ROUNDS as f64));
@@ -1544,6 +1596,14 @@ fn build_with(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
                 improve(team, found, steps / ROUNDS / (count / team.len()), heat);
             }
         }).collect());
+        if planned && round == 0 {
+            connect(&mut builders, &mut flyers);
+            if flyers.iter().all(Option::is_none) {
+                // Too full to connect any: then like a small graph.
+                builders.iter_mut().for_each(|b| b.points = false);
+                flyers = first(&mut builders);
+            }
+        }
         flyers.sort_by(|a, b| energy(a).total_cmp(&energy(b)));
         if std::env::var("SHOW").is_ok() {
             let show: Vec<_> = flyers.iter().flatten().map(|f| (ranked(&builders[0].loads(&f.state)), &f.rank)).collect();
@@ -1556,6 +1616,19 @@ fn build_with(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
     }
     let best = flyers.iter().flatten().min_by(|a, b| a.rank.cmp(&b.rank))?;
     Some(builders[0].layout(&best.best))
+}
+
+/// Connects all loose flyers, as far as that works out.
+fn connect(builders: &mut [Builder], flyers: &mut [Option<Found>]) {
+    side_by_side(builders.iter_mut().zip(flyers).map(|(b, flyer)| move || if let Some(found) = flyer.take() {
+        *flyer = b.route(&found.best).map(|state| {
+            let loads = b.loads(&state);
+            let found = Found { best: state.clone(), energy: b.energy(&loads), rank: ranked(&loads), state };
+            b.tell(&found);
+            found
+        });
+    }).collect());
+    builders.iter_mut().for_each(|b| b.loose = false);
 }
 
 /// Changes a flyer until its team has done `steps` placements; the heat says how much heavier it may get on the way.
@@ -1619,10 +1692,11 @@ impl Builder<'_> {
         for k in 0.. {
             // Not every graph has a symmetry that works.
             self.symmetric &= k < 10;
-            if (found.is_some() && k >= 5) || (found.is_none() && k >= 50 && (known.is_some() || self.steps >= end)) {
+            if (found.is_some() && (k >= 5 || self.points)) || (found.is_none() && k >= 50 && (known.is_some() || self.steps >= end)) {
                 break;
             }
             let state = match known {
+                None if self.points && k < 3 => self.planned().and_then(|(state, left)| self.finish(state, left, 3)),
                 None => self.start(3),
                 Some(layout) => {
                     let Some((state, todo)) = self.read(layout) else { continue };
@@ -1644,7 +1718,7 @@ impl Builder<'_> {
     }
 
     fn tell(&self, found: &Found) {
-        if let Some(watch) = self.watch {
+        if let Some(watch) = self.watch.filter(|_| !self.loose) {
             watch(&found.rank, &|| self.layout(&found.best));
         }
     }
@@ -1665,9 +1739,9 @@ impl Builder<'_> {
     }
 
     /// How much heavier a flyer may get on the way, at first. What is there already should not fall apart, so there it counts how heavy one
-    /// segment is.
+    /// segment is. Nor should a planned one.
     fn heat(&self, known: bool) -> f64 {
-        if known { (2.0 / self.n as f64).min(0.5) } else { 0.5 }
+        if known { (2.0 / self.n as f64).min(0.5) } else if self.points { 0.1 } else { 0.5 }
     }
 
     /// The energy that a flyer may get.

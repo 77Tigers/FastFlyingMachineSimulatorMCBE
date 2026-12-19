@@ -795,6 +795,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl23/torus_24_segments_333.flyer": {
+      "sha256": "58cece8e6bb2804dde2fcdcd45a9263721736da08eb778445f98448e29a3ebf8",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 80000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl23/wave7_3p75.flyer": {
       "sha256": "68632028f03ada98dd377e1fe027b9dd5d54bd760c811237b67a0589303116fd",
       "ticks": 10000,
