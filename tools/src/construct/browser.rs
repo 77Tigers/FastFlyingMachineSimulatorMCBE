@@ -17,22 +17,41 @@ fn read(flyer: &[u8]) -> Result<Layout, String> {
     import::layout(&Flyer::from_bytes(flyer).map_err(|e| e.to_string())?)
 }
 
-/// The flyer. `known`: one to go on from, if there is any and it can be read. `effort`: 1 for the usual steps.
-fn construct(text: &[u8], known: &[u8], seed: u32, effort: f64) -> Result<Output, String> {
-    let plan = Plan::new(&Timing::read(std::str::from_utf8(text).map_err(|e| e.to_string())?)?)?;
-    let known = if known.is_empty() { None } else { read(known).ok() };
-    let steps = (build::usual_steps(&plan) as f64 * effort) as usize / SEEDS;
-    let layout = build::build(&plan, steps, seed as u64, known.as_ref()).ok_or("nothing found")?;
+#[link(wasm_import_module = "page")]
+extern "C" {
+    /// Does the page want to see a flyer of this weight already, though the build goes on?
+    fn wants(weight: f64) -> u32;
+    /// There is one in the output.
+    fn show();
+}
+
+/// A layout as the output, if its flyer flies.
+fn output(layout: &Layout) -> Result<Output, String> {
     let loads = layout.loads();
-    let most = loads.iter().copied().max().unwrap_or(0);
-    let flyer = layout.flyer(most);
+    let flyer = layout.flyer(loads.iter().copied().max().unwrap_or(0));
     let (c, per) = (layout.world.c, layout.world.segments[0].made(layout.world.c));
     let problem = layout.problems().into_iter().next();
     if problem.is_some() || !(0..4).all(|s| flies(&flyer, c, per, 20, (s, (s * 5 % 16) as u8, (s * 3 % 16) as u8))) {
         return Err(format!("the flyer does not fly, please report this graph ({})", problem.unwrap_or("no reason found".into())));
     }
-    let others = loads.iter().map(|&l| 1.6f64.powi(l as i32 - most as i32)).sum::<f64>() / 1e3;
-    Ok(Output(flyer.to_bytes().map_err(|e| e.to_string())?, most as f64 + others, layout.marks()))
+    Ok(Output(flyer.to_bytes().map_err(|e| e.to_string())?, build::score(&loads), layout.marks()))
+}
+
+/// The flyer. `known`: one to go on from, if there is any and it can be read. `effort`: 1 for the usual steps. On the way the page gets to
+/// see lighter and lighter ones.
+fn construct(text: &[u8], known: &[u8], seed: u32, effort: f64) -> Result<Output, String> {
+    let plan = Plan::new(&Timing::read(std::str::from_utf8(text).map_err(|e| e.to_string())?)?)?;
+    let known = if known.is_empty() { None } else { read(known).ok() };
+    let steps = (build::usual_steps(&plan) as f64 * effort) as usize / SEEDS;
+    let watch = |loads: &[usize], layout: &dyn Fn() -> Layout| {
+        if unsafe { wants(build::score(loads)) } == 1 {
+            if let Ok(flyer) = output(&layout()) {
+                put(Ok(flyer));
+                unsafe { show() }
+            }
+        }
+    };
+    output(&build::build_alone(&plan, steps.max(1), seed as u64, known.as_ref(), &watch).ok_or("nothing found")?)
 }
 
 /// The timing of a flyer as text.

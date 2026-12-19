@@ -60,7 +60,7 @@ impl Bench {
     /// The weight of a build from scratch: the usual one, or a small one by one builder.
     pub fn build(&self, mix: &[usize], seed: u64, small: bool) -> Option<f64> {
         let (part, builders) = if small { (64, 1) } else { (1, BUILDERS) };
-        build_with(&self.plan, usual_steps(&self.plan) / part, seed, None, mix, builders).map(|layout| weight(&layout.loads()))
+        build_with(&self.plan, usual_steps(&self.plan) / part, seed, None, mix, builders, None).map(|layout| weight(&layout.loads()))
     }
 
     /// The weight that flyer `i` gets in `seconds` with one builder, and what each squeezer did. None if it cannot be read.

@@ -178,6 +178,7 @@ struct Builder<'a> {
     n: usize,
     mixer: Mixer,
     /// Kept, because making them takes time.
+    free: Vec<u64>,
     costs: Vec<Costs>,
     steps: usize,
     /// How many of the turns each squeezer gets, and the one that had the last turn.
@@ -188,6 +189,7 @@ struct Builder<'a> {
     /// Was there a place for the last piston, but a too heavy one?
     full: bool,
     why: &'static str,
+    watch: Option<Watch<'a>>,
 }
 
 /// Number of an atom in the tables: the kinds of block per segment, then the pistons.
@@ -384,7 +386,7 @@ impl Feed {
 
 impl<'a> Builder<'a> {
     fn new(plan: &'a Plan, tables: &'a Tables, mix: &[usize], seed: u64) -> Self {
-        Builder { plan, tables, price: Price::new(GROWTH.0), n: plan.world.segments.len(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, full: false, why: "" }
+        Builder { plan, tables, price: Price::new(GROWTH.0), n: plan.world.segments.len(), free: vec![], costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, full: false, why: "", watch: None }
     }
 
     /// Bad offsets `x of b - x of a`, in the same lane and beside it. `same`: both stick to each other.
@@ -443,48 +445,52 @@ impl<'a> Builder<'a> {
         }
     }
 
-    /// Where each of `news` may go within the area.
-    fn free(&self, state: &State, atoms: &[(Atom, At)], news: &[Atom], area: &Area) -> Vec<Board> {
-        // Per lane one number for each of `news`: what is wrong in the lane itself, and in those beside it.
+    /// Where each of `news` may go within the area: a board each, in `out`. What it says outside of the area means nothing.
+    fn free(&self, state: &State, atoms: &[(Atom, At)], news: &[Atom], area: &Area, out: &mut Vec<u64>) {
+        // Per lane one number for each of `news`: what is wrong there.
         let count = news.len();
         let (high, wide) = (area.y.1 - area.y.0 + 3, area.z.1 - area.z.0 + 3);
         let spot = |i: usize| ((i / SIZE + 1 - area.y.0) * wide + i % SIZE + 1 - area.z.0) * count;
-        let (mut line, mut side) = (vec![0u64; high * wide * count], vec![0u64; high * wide * count]);
-        // The offsets that clash, per kind of atom, when first needed.
-        let mut sets: Vec<[Offsets; 2]> = Vec::with_capacity(1024);
-        let mut rows = vec![0u16; 5 * self.n + self.plan.spots.len()];
+        // With room at both ends, so that what is beside a lane at the edge is in there too.
+        let first = wide * count + count;
+        let mut bad = vec![0u64; (high + 2) * wide * count + 2 * count];
+        // The offsets that clash, per kind of atom, when first needed, and whether there are any beside it.
+        let mut sets: Vec<[Offsets; 2]> = Vec::with_capacity(64 * count);
+        let mut rows = vec![(0u16, false); 5 * self.n + self.plan.spots.len()];
         let codes: Vec<usize> = news.iter().map(|&new| code(self.n, new)).collect();
         for &(atom, (i, x)) in atoms {
             if (i / SIZE + 1).wrapping_sub(area.y.0) >= high || (i % SIZE + 1).wrapping_sub(area.z.0) >= wide {
                 continue;
             }
             let row = &mut rows[code(self.n, atom)];
-            if *row == 0 {
+            if row.0 == 0 {
                 let known = self.tables.clash[code(self.n, atom)].get();
+                let from = sets.len();
                 sets.extend(news.iter().zip(&codes).map(|(&new, &code)| {
                     // Most are known; glue with glue depends on the materials.
                     let set = known.filter(|_| !matches!((atom, new), (Atom::Glue(_), Atom::Glue(_)))).map_or([0; 2], |row| [row[code][0].load(Relaxed), row[code][1].load(Relaxed)]);
                     if set[0] & set[1] & KNOWN != 0 { set.map(|s| s & !KNOWN) } else { self.table(atom, new, Self::sticks(state, atom, new)) }
                 }));
-                *row = (sets.len() / count) as u16;
+                *row = ((sets.len() / count) as u16, sets[from..].iter().any(|s| s[1] != 0));
             }
-            let sets = &sets[(*row as usize - 1) * count..*row as usize * count];
-            let (i, up, down) = (spot(i), (x - REACH).max(0), (REACH - x).max(0));
-            for ((line, side), set) in line[i..i + count].iter_mut().zip(&mut side[i..i + count]).zip(sets) {
-                *line |= set[0] << up >> down;
-                *side |= set[1] << up >> down;
+            let sets = &sets[(row.0 as usize - 1) * count..row.0 as usize * count];
+            let (i, up, down) = (first + spot(i), (x - REACH).max(0), (REACH - x).max(0));
+            bad[i..i + count].iter_mut().zip(sets).for_each(|(bad, set)| *bad |= set[0] << up >> down);
+            if row.1 {
+                for beside in [i - count, i + count, i - wide * count, i + wide * count] {
+                    bad[beside..beside + count].iter_mut().zip(sets).for_each(|(bad, set)| *bad |= set[1] << up >> down);
+                }
             }
         }
-        let (mut free, mut row) = (vec![vec![0; LANES]; count], vec![0; count]);
-        area.lanes(|i| {
-            let at = spot(i);
-            row.copy_from_slice(&line[at..at + count]);
-            for beside in [at - count, at + count, at - wide * count, at + wide * count] {
-                row.iter_mut().zip(&side[beside..beside + count]).for_each(|(bad, side)| *bad |= side);
+        out.resize(out.len().max(count * LANES), 0);
+        for a in area.y.0..=area.y.1 {
+            let from = a * SIZE + area.z.0;
+            let bad = &bad[first + spot(from)..];
+            for (k, out) in out.chunks_mut(LANES).take(count).enumerate() {
+                let bad = bad[k..].iter().step_by(count);
+                out[from..=a * SIZE + area.z.1].iter_mut().zip(bad).for_each(|(out, bad)| *out = !bad & area.x);
             }
-            free.iter_mut().zip(&row).for_each(|(free, bad)| free[i] = !bad & area.x);
-        });
-        free
+        }
     }
 
     fn allowed(&self, state: &State, atoms: &[(Atom, At)], new: Atom, at: At) -> bool {
@@ -588,7 +594,7 @@ impl<'a> Builder<'a> {
     }
 
     /// Fills `out` for segment s, for the kinds that it wants. `free`: where its glue, any block, still and pulsing power may be.
-    fn costs(&self, state: &State, s: usize, area: &Area, free: [&Board; 4], want: [bool; KINDS], deep: u8, out: &mut Costs) {
+    fn costs(&self, state: &State, s: usize, area: &Area, free: [&[u64]; 4], want: [bool; KINDS], deep: u8, out: &mut Costs) {
         out.want = want;
         out.want[GLUE] = true;
         // With so many new blocks it can only be in these lanes.
@@ -604,7 +610,8 @@ impl<'a> Builder<'a> {
         state.glue[s].iter().for_each(|&(i, x)| front[i] |= bit(x));
         let mut cost = 0;
         if state.glue[s].is_empty() {
-            (front, cost) = (free.clone(), 1);
+            area.lanes(|i| front[i] = free[i]);
+            cost = 1;
         }
         for &(i, x) in &state.glue[s] {
             out.reach[GLUE].set(i, bit(x), 0);
@@ -687,7 +694,8 @@ impl<'a> Builder<'a> {
             }
             let atoms = self.atoms(state);
             let area = Area::new(&atoms);
-            let mut free = self.free(state, &atoms, &[Atom::Glue(s)], &area).swap_remove(0);
+            let mut free = vec![];
+            self.free(state, &atoms, &[Atom::Glue(s)], &area, &mut free);
             let mut front = vec![0; LANES];
             for (k, &(i, x)) in state.glue[s].iter().enumerate() {
                 free[i] |= bit(x);
@@ -765,10 +773,10 @@ impl<'a> Builder<'a> {
         let fixed = which(&|at| keep.contains(at));
         let holds: Vec<u128> = hung.iter().map(|&o| around(o)).map(|near| which(&|at| near.contains(at))).collect();
         // Blocks that are images of each other go together.
-        let together: Vec<u128> = glue.iter().map(|&at| {
+        let together: Vec<u128> = glue.iter().enumerate().map(|(i, &at)| 1 << i | if state.symmetry.is_none() { 0 } else {
             let images = state.blocks(s, at);
             if images.len() == 1 { 0 } else { which(&|&at| images.contains(&(s, at))) }
-        }).enumerate().map(|(i, set)| set | 1 << i).collect();
+        }).collect();
         let mut there = which(&|_| true);
         loop {
             let before = there;
@@ -876,13 +884,15 @@ impl<'a> Builder<'a> {
             news.extend(want(&[BLOCK, ROD]).then_some(Atom::Power(s, On::Still)));
             news.extend(want(&[PULSE]).then_some(Atom::Power(s, On::Pulse)));
         }
-        let free = self.free(state, &atoms, &news, &area);
+        let mut boards = std::mem::take(&mut self.free);
+        self.free(state, &atoms, &news, &area, &mut boards);
+        let free: Vec<&[u64]> = boards.chunks(LANES).collect();
         let mut costs = std::mem::take(&mut self.costs);
         let none = vec![0; LANES];
         costs.iter_mut().for_each(Costs::clear);
         for &s in &wanted {
             let free = [Atom::Glue(s), Atom::Solid(s), Atom::Power(s, On::Still), Atom::Power(s, On::Pulse)]
-                .map(|atom| news.iter().position(|&new| new == atom).map_or(&none, |i| &free[i]));
+                .map(|atom| news.iter().position(|&new| new == atom).map_or(&none[..], |i| free[i]));
             self.costs(state, s, &area, free, wants[s], deep[s], &mut costs[s]);
         }
         // Of a column the first piston pays for all.
@@ -901,7 +911,7 @@ impl<'a> Builder<'a> {
             let (want, victim) = (&plan.spots[spot], plan.world.pistons[spot].victim);
             let contact = Near { segment: victim, side: false, dx: want.contact + want.plate };
             let face = plan.world.pistons[spot].face;
-            let free = &free[o];
+            let free = free[o];
             let powered = self.powered(&atoms, spot);
             let mut noise = Mixer(self.mixer.below(1 << 30) as u64);
             // Where the glue that a piston at any x of lane i needs can be.
@@ -959,6 +969,7 @@ impl<'a> Builder<'a> {
                 }
             });
         }
+        self.free = boards;
         let looked = best.len();
         let mut found: Option<(f64, State)> = None;
         for (cost, o, at) in best {
@@ -1418,11 +1429,98 @@ const TURN: usize = 5;
 /// The lightest layout found in about `steps` placements. After every round the worst flyers are replaced by the
 /// best ones. With a `known` layout it starts from what that has of this plan: the segments that move the same.
 pub fn build(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>) -> Option<Layout> {
-    build_with(plan, steps, seed, known, &SQUEEZERS.map(|s| s.1), BUILDERS)
+    build_with(plan, steps, seed, known, &SQUEEZERS.map(|s| s.1), BUILDERS, None)
+}
+
+/// How light a flyer is, lower is lighter: the PL, and after the point how heavy its segments are together.
+pub fn score(loads: &[usize]) -> f64 {
+    let most = loads.iter().copied().max().unwrap_or(0);
+    most as f64 + loads.iter().map(|&l| 1.6f64.powi(l as i32 - most as i32)).sum::<f64>() / 1e3
+}
+
+/// When a search stops and how it goes on, as the page does it too (maker.js): pairs of builds, one anew and one from the lightest flyer,
+/// every pair with twice the steps of the one before, until all of it took `patience` times what it took to get to the lowest PL.
+pub struct Search {
+    pub patience: f64,
+    /// It never stops before so much work, as a part of the usual steps.
+    pub least: f64,
+    /// Steps of the first builds, as a part of the usual ones.
+    pub first: f64,
+    /// Done when a flyer has at most this PL, or after so many seconds.
+    pub target: usize,
+    pub cap: f64,
+}
+
+/// What came out of a search, and the steps and the seconds in all and until the lowest PL was there.
+pub struct Outcome {
+    pub layout: Layout,
+    pub steps: (usize, usize),
+    pub seconds: (f64, f64),
+}
+
+impl Default for Search {
+    fn default() -> Self {
+        Search { patience: 3.0, least: 0.25, first: 1.0 / 64.0, target: 0, cap: f64::INFINITY }
+    }
+}
+
+impl Search {
+    /// `watch` gets every flyer that is lighter than the ones before.
+    pub fn run(&self, plan: &Plan, seed: u64, known: Option<&Layout>, watch: Watch) -> Option<Outcome> {
+        let (began, usual) = (std::time::Instant::now(), usual_steps(plan) as f64);
+        let mut part = self.first;
+        let (mut done, mut best): (usize, Option<(f64, Outcome)>) = (0, None);
+        for k in 0.. {
+            let mut steps = (part * usual) as usize;
+            if let Some((_, best)) = &best {
+                let left = (self.patience * best.steps.1 as f64).max(self.least * usual) as usize;
+                if done >= left || best.layout.loads().into_iter().max()? <= self.target {
+                    break;
+                }
+                steps = steps.min(left - done);
+            } else if done > 20 * usual as usize {
+                return None;
+            }
+            if began.elapsed().as_secs_f64() > self.cap {
+                break;
+            }
+            let from = if k % 2 == 1 { best.as_ref().map(|b| &b.1.layout) } else { None }.or(known.filter(|_| best.is_none()));
+            let least = Mutex::new(best.as_ref().map_or((f64::INFINITY, 0.0), |b| (b.0, b.1.seconds.1)));
+            let see = |loads: &[usize], layout: &dyn Fn() -> Layout| {
+                let mut least = least.lock().unwrap();
+                if score(loads) < least.0 - 1e-9 {
+                    let time = if (score(loads) as usize) < least.0 as usize { began.elapsed().as_secs_f64() } else { least.1 };
+                    *least = (score(loads), time);
+                    watch(loads, layout);
+                }
+            };
+            let layout = build_with(plan, steps.max(1), seed * 1000 + k, from, &SQUEEZERS.map(|s| s.1), BUILDERS, Some(&see));
+            done += steps.max(1);
+            if let Some(layout) = layout {
+                let score = score(&layout.loads());
+                if best.as_ref().is_none_or(|b| score < b.0 - 1e-9) {
+                    let found = best.as_ref().filter(|b| score as usize == b.0 as usize).map_or(done, |b| b.1.steps.1);
+                    best = Some((score, Outcome { layout, steps: (done, found), seconds: (0.0, least.lock().unwrap().1) }));
+                }
+            }
+            part *= if k % 2 == 1 { 2.0 } else { 1.0 };
+        }
+        let mut best = best?.1;
+        (best.steps.0, best.seconds.0) = (done, began.elapsed().as_secs_f64());
+        Some(best)
+    }
+}
+
+/// Gets the loads of a flyer that is lighter than the ones before in the same build, and what makes its layout.
+pub type Watch<'a> = &'a (dyn Fn(&[usize], &dyn Fn() -> Layout) + Sync);
+
+/// The same for a browser: one builder, that tells about every lighter flyer.
+pub fn build_alone(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, watch: Watch) -> Option<Layout> {
+    build_with(plan, steps, seed, known, &SQUEEZERS.map(|s| s.1), 1, Some(watch))
 }
 
 /// The same, with other turns for the squeezers and another number of builders.
-fn build_with(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix: &[usize], count: usize) -> Option<Layout> {
+fn build_with(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix: &[usize], count: usize, watch: Option<Watch>) -> Option<Layout> {
     let tables = Tables::new(plan);
     let known = known.and_then(|layout| known::fit(plan, layout));
     let known = known.as_ref();
@@ -1430,6 +1528,7 @@ fn build_with(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
     // In a large flyer several builders can work at different places.
     let team = (segments / 4).max(1).next_power_of_two().min(4).min(count);
     let mut builders: Vec<Builder> = (0..count).map(|i| Builder::new(plan, &tables, mix, seed * count as u64 + i as u64)).collect();
+    builders.iter_mut().for_each(|b| b.watch = watch);
     let mut flyers: Vec<Option<Found>> = side_by_side(builders.iter_mut().map(|b| move || b.first(steps / count / ROUNDS, known)).collect());
     let energy = |f: &Option<Found>| f.as_ref().map_or(f64::INFINITY, |f| f.energy);
     flyers.sort_by(|a, b| energy(a).total_cmp(&energy(b)));
@@ -1540,7 +1639,14 @@ impl Builder<'_> {
                 found = Some(Found { best: state.clone(), state, energy, rank: ranked(&loads) });
             }
         }
+        found.iter().for_each(|found| self.tell(found));
         found
+    }
+
+    fn tell(&self, found: &Found) {
+        if let Some(watch) = self.watch {
+            watch(&found.rank, &|| self.layout(&found.best));
+        }
     }
 
     /// A few changes near one place; the heat says how much heavier it may get on the way. Nothing if none worked.
@@ -1580,6 +1686,7 @@ impl Builder<'_> {
         let rank = ranked(&loads);
         if rank < found.rank {
             (found.rank, found.best) = (rank, found.state.clone());
+            self.tell(found);
         }
         true
     }

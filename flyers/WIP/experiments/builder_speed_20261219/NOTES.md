@@ -1,10 +1,10 @@
 # A faster, smarter builder (2026-12-19, branch builder-speed)
 
 The user's three points: choose squeezers by what they bring; converge much faster (without only making the code faster); a graph of 24 segments that the
-builder turns into a knot ([graph](torus24_graph.json), [timing](torus24_timing.txt): 4 rings of 6 segments, 3.33 bps, estimate PL24).
+builder turns into a knot ([graph](torus24_graph.json), [timing](race/torus24.txt): 4 rings of 6 segments, 3.33 bps, estimate PL24).
 
-**Status: measured only, nothing in the builder changed.** The trials were made in a copy of the tools; what is worth keeping of them is in `trials.patch`
-(switches by environment variables, against `tools/src/construct`).
+**Status:** the search starts tiny, doubles and stops by itself ([below](#time-to-a-known-pl-the-test-for-everything-from-here)), in the builder and on the page. The steps themselves are hardly
+cheaper yet. Trials that were not kept are in `trials.patch` (switches by environment variables, against `tools/src/construct`).
 
 ## The 24-segment graph today
 
@@ -82,3 +82,23 @@ Tried for the starts, 4 seeds each, mean PL and weight (usual: 29.25 and 28.75, 
 - **Do shapes come back?** 1401 segments of 4 or more blocks, from the 128 smallest readable bank flyers; turns, mirrors and shifts count as the same. Glue and power only: 526 kinds, 28% of the segments have a shape that another flyer has
   too, 52% repeat one of their own flyer. With the pistons around them: 1096 kinds, 16% and 14%.
 - The graph is 4 rings of 6 behind each other. In the PL24 flyer the first three rings do lie behind each other (2.2 lanes from a segment to the one in front of it), the fourth does not (4.2).
+
+## Time to a known PL: the test for everything from here
+
+`graph-construct race targets.txt FILE..`: how long until a flyer has the PL that a usual build gets (middle of 5; `targets.txt`, 29 graphs; timings of bank flyers in `race/`). The time is until the
+first flyer with that PL is there.
+
+- **Most of the old time was waste on small graphs.** Builds anew with 1/64 of the usual steps, then twice as many each time: 13 of the 20 graphs with up to 6 segments have the PL of a usual build after
+  0.02 to 0.2 s, while a usual build takes 1 to 1.5 s.
+- **A build from scratch is a lottery with the same odds per step at any length** (500 to 8000 steps per builder; pentagon_3, n3_five_body, triangle_333 ..: CPU seconds per hit differ less than 2x). So long builds
+  are not better than many short ones on graphs of up to 6 segments, and it hardly matters how the steps are divided.
+- **Going on from the lightest flyer every second round:** 1.3x fewer steps than always anew (9 graphs, 8 seeds). Factor 1.5 or 3 between rounds instead of 2: the same within the noise (15%).
+- **When to stop:** 3 times the work that the lowest PL took, at least 1/4 of the usual steps. 20 small graphs, 3 seeds: the PL of a usual build or lower in 56 of 60, 0.4 s in all on average. Without the least amount it is 0.16 s and
+  51 of 60. With 6 times instead of 3, four_push_ring took 5 s instead of 0.7 for the same PL. Every lighter segment must not count, only the PL: human12 then went on for 45 s at the same PL, now 6 s.
+- **Knobs of the search do not matter much** (CPU seconds per hit, 5 graphs, 400 to 500 builds per setting, error 8%): heat 0.25, 0.5, 1; 1 to 4 places per piston; 2, 5 or 12 steps per turn; 2, 5 or 10 starts: all
+  within 15%, except heat 0.12 (0.75x).
+- **How many pistons to take out matters: 1 to 6 is best.** Only 1 or 2 takes twice the steps to the same PL, up to 3 or up to 9 about 1.4x, though large ones bring less per second in the table above. Gain per second is not the goal: the
+  large changes get a flyer out of where it is stuck. So squeezers must be judged by the time to a PL.
+- An eighth to a third of the builders that look for a symmetric flyer get stuck 5 to 10 PL too heavy (pentagon_3, triangle_333, pull_twice_mmwmmw). The materials (slime or honey) that a build starts with make no difference there.
+- **Cheaper steps that did not work:** other segments may only lend power from 2 blocks away; joining pieces nearby first; looking 1, 2 or 3 blocks far before 6; boards of their own for every segment (1.3x slower). In a graph of 24
+  segments, at a start, nearly all time goes to spreading 6 blocks around 20 segments that could lend power, and a third of the pistons finds no place, which costs most (2 ms each).

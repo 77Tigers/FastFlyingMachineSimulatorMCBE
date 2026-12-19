@@ -85,7 +85,9 @@ function show(bytes,how={}){
     if(how.undone&&!fresh())wantFlyer();
     return;
   }
-  flyer=flyerOf(bytes,how.origin);
+  // While a lighter flyer for the same graph is measured, the numbers of the one before stay: a build shows a new one every second.
+  const same=how.built&&old?.shape===shapeOf(how.built.graph),last=!same?null:old.found?new Map(old.graph.nodes.map(({name})=>[name,realOf(name)])):old.last;
+  flyer=flyerOf(bytes,how.origin);flyer.last=last;
   if(how.built)nameBuilt(how.built);
   else if(how.edited&&old)flyer.names=keptNames(old,flyer);
   else{graph={nodes:[],arrows:[],cycle:null};selection=new Set();view.moved=false;$('cycle').value='';}
@@ -324,7 +326,7 @@ function realOf(name){
  * (flyers/WIP/experiments/one_page_20261217/NOTES.md has how well that guesses). */
 function factsOf(name){
   const guess=guessOf(now,name),real=realOf(name),possible=guess?.load;
-  if(fresh())return {...real??{...guess,waiting:true},possible};
+  if(fresh())return {...real??flyer.last?.get(name)??{...guess,waiting:true},possible};
   if(guess?.load===undefined)return guess;
   const was=real&&guessOf(base,name),R=Math.round;
   return {...guess,possible,load:was?.load===undefined?guess.load:Math.max(1,Math.min(R(guess.load)+1,real.load+R(guess.load)-R(was.load)))};
@@ -356,7 +358,7 @@ function showFacts(){
   const warnings=new Set(),list=values=>values.join(' · ')||'—',real=fresh()&&flyer.found;let wrong=0;
   const limits=now.flyers.map(({nodes,moves,cycle,got,loads,timing,open,pending})=>{
     const most=Math.max(...nodes.map(i=>factsOf(graph.nodes[i].name)?.load??0));
-    if(real)return most;
+    if(real||fresh()&&flyer.last)return most;
     wrong+=got.filter(value=>moves-value>.05).length;
     if(pending)return '…';
     const possible=cycle>2*moves&&loads,untimed=possible&&(timing.reason==='timing'||timing.reason==='power'),never=untimed&&timing.complete;
@@ -398,6 +400,7 @@ const make=maker({
   found({bytes,marks,weight}){
     making.pl=Math.floor(weight);
     port.install(bytes,{built:{marks,names:making.names,graph:making.graph}});
+    flyer.pl=making.pl;
     tell(`PL ${making.pl} · improving…`);
     if(!port.editing())settle(); // a flyer that is being watched stays as it is
   },
@@ -410,17 +413,18 @@ const make=maker({
     tell(`Cannot build this: ${failed.error}`,true);
   },
 });
-function settle(){make.stop();tell(`Built at PL ${making.pl}`);check();}
+function settle(){make.finish();tell(`Built at PL ${making.pl}`);check();}
 function stopBuilding(){clearTimeout(soon);wish=false;make.stop();tell('');}
 /** The graph was changed: make a flyer for it, if that is switched on. */
 function wantFlyer(){
   stopBuilding();stopChecking();wanted=shapeOf(graph);
-  if($('build').checked&&!fresh()&&graph.arrows.length)soon=setTimeout(start,400);
+  if($('build').value!=='off'&&!fresh()&&graph.arrows.length)soon=setTimeout(start,400);
 }
-function start(){
+/** `on`: the flyer in view is one of this graph, look for a lighter one. */
+function start(on=false){
   wish=false;
   const why=text=>tell(text,true),[one,...more]=now.flyers;
-  if(fresh())return tell('');
+  if(fresh()&&!on)return tell('');
   if(!one)return why('Draw some arrows first');
   if(one.pending||one.nodes.some(i=>now.byName.get(graph.nodes[i].name)?.waiting!==undefined)){wish=true;return tell('Looking for a timing…');}
   if(more.length)return why('These are separate flyers: connect them, or delete all but one');
@@ -429,15 +433,18 @@ function start(){
   if(one.arrows.some(arrow=>arrow.moves%1))return why('Arrows need whole numbers of moves');
   if(!one.timing.words)return why(one.timing.complete?'No timing works for this graph':'Found no timing for this graph');
   making={job:one.job,words:one.timing.words,names:one.nodes.map(i=>graph.nodes[i].name),graph:copyOf(graph)};
-  tell('Building…');
-  make.start(timingText(one.timing,one.arrows),flyer?.bytes);
+  // Only what is lighter than the flyer in view may take its place.
+  const pl=!on||!fresh()?null:flyer.pl??plNow();
+  if(pl!==null)making.pl=pl;
+  tell(pl===null?'Building…':`PL ${pl} · improving…`);
+  make.start(timingText(one.timing,one.arrows),flyer?.bytes,pl??Infinity);
 }
 
 // ---- Suggestions: small changes that lower the PL (suggest.js), searched in a worker while the Graph tab is open. Only the built PL counts,
 // so while nothing else is built, the best ones are built from the flyer in view, a short build each (`check` of a suggestion: 'busy', or
 // {pl, bytes, marks} of the lightest flyer, or {failed}). Those that build lighter come first; taking one puts its flyer in view at once.
 let advice={key:'',list:[],done:true},adviser=null,preview=null,checking=null;
-const checker=maker({seeds:4,rounds:[.25,1],
+const checker=maker({seeds:4,most:1.25,
   found(got){if(checking)checking.best=got;},
   ended(){
     const {one,best}=checking;checking=null;
@@ -831,7 +838,13 @@ function key(event){
 // ---- Buttons
 $('undo').onclick=()=>{port.undo();$('undo').blur();};
 $('tidy').onclick=()=>{tidy();$('tidy').blur();};
-$('build').onchange=()=>{saveSettings();$('build').blur();wantFlyer();};
+$('build').onchange=()=>{
+  saveSettings();$('build').blur();
+  const how=$('build').value;make.keepGoing(how==='more');
+  if(how==='off')return stopBuilding();
+  if(make.busy)return;
+  if(how==='more'&&port.editing()&&graph.arrows.length){stopBuilding();stopChecking();start(fresh());}else wantFlyer();
+};
 $('layout').onchange=()=>{saveSettings();$('layout').blur();arrangeAll();fit();};
 let cycleChanged=false; // one undo step per visit to the field
 $('cycle').onfocus=()=>{cycleChanged=false;};
@@ -847,14 +860,15 @@ $('cycle').onkeydown=event=>{
   if(!$('cycle').value&&/^Arrow(Up|Down)$/.test(event.key))$('cycle').value=now.flyers[0]?.cycle??'';
 };
 function saveSettings(){
-  try{localStorage.setItem(SETTINGS,JSON.stringify({build:$('build').checked,layout:$('layout').value,version:SHOWN_VERSION,show:Object.fromEntries(SHOWS.map(name=>[name,shown(name)]))}));}
+  try{localStorage.setItem(SETTINGS,JSON.stringify({build:$('build').value,layout:$('layout').value,version:SHOWN_VERSION,show:Object.fromEntries(SHOWS.map(name=>[name,shown(name)]))}));}
   catch{/* Storage is optional. */}
 }
 try{
-  const {build,circle,layout:how,version,show={}}=JSON.parse(localStorage.getItem(SETTINGS));$('build').checked=build;
+  const {build,circle,layout:how,version,show={}}=JSON.parse(localStorage.getItem(SETTINGS));$('build').value=typeof build==='boolean'?build?'on':'off':build;if(!$('build').value)$('build').value='on';
   $('layout').value=how??(circle===false?'front':'circle');if(!$('layout').value)$('layout').value='circle';
   if(version===SHOWN_VERSION)for(const name of SHOWS)if(typeof show[name]==='boolean')$(`show-${name}`).checked=show[name];
 }catch{/* As in the page. */}
+make.keepGoing($('build').value==='more');
 for(const name of SHOWS)$(`show-${name}`).onchange=()=>{saveSettings();$(`show-${name}`).blur();draw();};
 now=base=measure(graph,null);showFacts();
 let size=[board.clientWidth,board.clientHeight]; // the point in the middle stays there when the board changes size
