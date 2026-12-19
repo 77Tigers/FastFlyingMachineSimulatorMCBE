@@ -1,0 +1,73 @@
+# A faster, smarter builder (2026-12-19, branch builder-speed)
+
+The user's three points: choose squeezers by what they bring; converge much faster (without only making the code faster); a graph of 24 segments that the
+builder turns into a knot ([graph](torus24_graph.json), [timing](torus24_timing.txt): 4 rings of 6 segments, 3.33 bps, estimate PL24).
+
+**Status: measured only, nothing in the builder changed.** The trials were made in a copy of the tools; what is worth keeping of them is in `trials.patch`
+(switches by environment variables, against `tools/src/construct`).
+
+## The 24-segment graph today
+
+- Usual build: PL 26, 28, 30, 33 and with other random numbers 26, 28, 30, 31. Mean 29, spread 2.3, so a mean of 4 builds is only good to +-1.2.
+- 400,000 steps instead of 29,400 (61 s): PL24 with each of 3 seeds, the same as the estimate. So the graph is fine, the search is too slow.
+- A build takes 6.5 to 14 s, depending on what else the computer does; the rule says estimate + 1 s, which is about 3 to 4 s here. The starts alone take 4 s or more: every builder makes 5 starts, they get stuck again and
+  again ("no room"), and the result weighs 55 to 68 per segment.
+- **The knot is real and can be measured:** how far apart the segments of an arrow lie, in lanes (mean). It is 1.2 to 2.4 in the light flyers in the bank, 3.9 in the PL24 flyer, 5.4 in the PL33 one. Six usual builds, weight and
+  distance: 31.1 and 3.63, 31.1 and 3.65, 32.3 and 3.70, 32.3 and 3.71, 34.0 and 4.79, 35.2 and 5.00. All starts are at 4.5 to 6.5, so every build begins as a knot.
+
+## Which squeezer when
+
+Gain per second of each kind of step, usual build (`model.py` reads the rows):
+
+| graph | when | 1-2 pistons out | 3-4 | 5-6 | share | glue |
+|---|---|---|---|---|---|---|
+| 24 segments | first 3 rounds | 5.2 | 3.8 | 3.0 | 3.6 | 15.6 |
+| 24 segments | last 3 rounds | 2.0 | 1.6 | 0.6 | 1.6 | 6.6 |
+| records_helpers_333 | first 3 | 31 | 25 | 12 | 18 | 80 |
+| records_helpers_333 | last 3 | 3.2 | 2.7 | 0.9 | 0.8 | 10 |
+| hexagon_25 | last 3 | 8.0 | 4.8 | 2.1 | 8.5 | 7.7 |
+| triangle_333 | last 3 | 3.4 | 2.0 | 0.2 | 1.4 | 0 |
+| hexagon_skip_333 | last 3 | 0.16 | 0.07 | 0.10 | 0 | 0 |
+
+- Taking out 5 or 6 pistons is a third of the turns and nearly half of the time, and brings the least per second everywhere.
+- Trying the very same thing in the very same surroundings again: 1 to 13% of the turns, and then it hardly ever helps (0 to 4% lighter instead of 4 to 27%).
+- hexagon_skip_333 stands still for the last three rounds (3 of 8), at PL24, while PL21 exists. More steps from there are wasted.
+- **A model hardly helps.** From 150,000 tries of 8 graphs: how many pistons are taken out and the round say nearly all there is to know about the odds (AUC 0.67 to 0.77). What the taken
+  pistons free in blocks or energy adds nothing, with a linear model or with trees, tested on graphs the model had not seen. The half of the time that such a model likes best holds 54 to 66% of the
+  gains, where 50% would be luck.
+- Tried: each kind of step gets turns by what it brought per unit of work lately (a bandit, `SMART`). Weight with it and without, 6 graphs, 4 or 6 seeds: 33.63 / 33.16, 27.07 / 27.65, 28.37 / 28.28,
+  17.25 / 17.19, 21.97 / 22.19, 26.31 / 26.41. So no lighter, and hardly faster (24 segments: 6.3 s instead of about 7 s).
+
+## Convergence
+
+- **After a usual build, single segments are far from done.** In the PL33 flyer one segment at a time got 1500 steps of its own (1 to 2.5 s on one core; `focus`): 19 of 24 get lighter, 2.1 blocks on
+  average and 9 at most, and the others together nearly always lighter too. In the PL24 flyer (long build) it is 0.75 on average.
+- **Small graphs are nearly instant**, mean PL of 4 builds:
+
+  | steps | triangle_333 (3) | hexagon_25 (6) | hexagon_skip_333 (6) | records_helpers_333 (5) | human12 (13) |
+  |---|---|---|---|---|---|
+  | 1000 | 19.25, 0.09 s | 10.25, 0.05 s | 29.25, 0.2 s | 29.75, 0.1 s | 20, 0.4 s |
+  | 8000 | 17.75, 0.2 s | 10.25, 0.2 s | 26.25, 0.5 s | 27.5, 0.3 s | 15.5, 1.4 s |
+  | 64000 | 17.5, 1.1 s | 10, 1.3 s | 24, 2.4 s | 26.25, 1.8 s | 13.25, 4.4 s |
+
+  If a large graph could be done piece by piece, 24 segments would cost a few times that, not 60 s.
+- So the steps are spread too thin: a segment is left when it is heavy enough to matter but not done, and then everything around it is built on an unfinished one.
+- Where the time goes (24 segments): 33% cost maps, 24% free places, 17% placing; both maps are made anew for the whole surroundings at every single piston, though one place changed.
+
+## The knot
+
+Tried for the starts, 4 seeds each, mean PL and weight (usual: 29.25 and 28.75, 33.9 and 33.2):
+
+| start | PL | weight |
+|---|---|---|
+| places for all segments first (x from the timing, lanes by springs), pistons drawn there | 30.75, 30.25, 32 | 35.7, 34.5, 36.6 |
+| the same with the places of the PL24 flyer | 28.5, 28 | 33.0, 32.6 |
+| one segment at a time, tidied up before the next (150 steps each) | 27.75, with other steps 29.75 | 32.2, 33.3 |
+| partners never of the same material | 29 | 33.7 |
+
+- None is better by more than the noise. Even the places of the good flyer do not bring it back in the usual time, so knowing where the segments go is not enough: the pieces must be finished as well.
+- **Symmetry is never found in larger graphs.** Half of the builders look for a flyer that is its own image, but they guess the image of every segment at random. This graph is the same three columns further, and with
+  8 segments per word the guess is never right. Following the arrows from one guess finds it at once (`SYM`). Most of the starts then fail at the first piston, because its image is put at a random distance; more tries help.
+  With both, 4 seeds: PL28 four times, weight 33.6. So less luck, but no lighter.
+- **The page does worse than one long build**: it goes on from its first quick flyer and never starts anew. Its rounds, run natively: PL41 after 7 s, 32 after 13 s, 27 after 83 s and then nothing for two more rounds, with
+  about 740,000 steps in all. One build of 400,000 steps: PL24 in 61 s, 3 seeds of 3. (One run of the rounds only.)
