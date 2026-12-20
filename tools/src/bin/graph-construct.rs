@@ -11,7 +11,7 @@
 //!     With --patience it stops by itself instead, after N times the work that the lowest PL took, and shows the PLs. With --targets it measures those two instead (5 usual builds, the middle one; the best of 2 with 14 times the steps)
 //! graph-construct fuzz N FLYER...    change each flyer N times at random: does the physics agree with the simulator?
 use fastflyer::Flyer;
-use fastflyer_tools::construct::{build::{self, trial}, export::flies, import, layout::*, physics::Atom, timing::{Plan, Timing, Without}, ways::Ways};
+use fastflyer_tools::construct::{build::{self, trial}, export::flies, import, layout::*, physics::Atom, timing::{word, Plan, Timing, Without}, ways::Ways};
 use std::collections::BTreeMap;
 use std::sync::{atomic::{AtomicUsize, Ordering::Relaxed}, Mutex};
 
@@ -95,7 +95,7 @@ fn fuzz(n: usize, files: &[String]) {
                 if std::env::var("SHOW").is_ok() {
                     let &Cell { lane, x, .. } = l.cells.last().unwrap();
                     let close = |at: Lane, y: i32| (at.0 - lane.0).abs() + (at.1 - lane.1).abs() <= 1 && (y - x).abs() < 6;
-                    l.world.segments.iter().enumerate().for_each(|(s, w)| println!("   {s}: {:b} {}", w.moves, l.world.slime[s]));
+                    l.world.segments.iter().enumerate().for_each(|(s, w)| println!("   {s}: {:?} {}", w.moves, l.world.slime[s]));
                     l.cells.iter().filter(|c| close(c.lane, c.x)).for_each(|c| println!("   {c:?}"));
                     for (q, &(at, y)) in l.pistons.iter().enumerate().filter(|(_, p)| close(p.0, p.1)) {
                         println!("   piston {at:?} {y} {:?}", l.world.pistons[q]);
@@ -375,11 +375,11 @@ fn main() {
             for (q, &(lane, x)) in l.world.pistons.iter().zip(&l.pistons) {
                 println!("{} {} at {lane:?} x {x}", if q.sticky { "pull" } else { "push" }, q.victim);
                 for r in &q.roles {
-                    println!("   fire {} contact {} carry {:?} wait {:b}", r.fire, l.world.contact(q, r), r.carry, r.wait);
+                    println!("   fire {} contact {} carry {:?} wait {:?}", r.fire, l.world.contact(q, r), r.carry, r.wait);
                 }
                 for (a, at, y) in l.atoms() {
                     if (at.0 - lane.0).abs() + (at.1 - lane.1).abs() <= 1 && (y - x).abs() < 4 && !matches!(a, Atom::Piston(_)) {
-                        println!("      {a:?} {} {} carries {:b} fires {}", at == lane, y - x, l.world.carried(a, &q.roles[0], at != lane, y - x), l.world.fires(a, q, &q.roles[0], at != lane, y - x));
+                        println!("      {a:?} {} {} carries {:?} fires {}", at == lane, y - x, l.world.carried(a, &q.roles[0], at != lane, y - x), l.world.fires(a, q, &q.roles[0], at != lane, y - x));
                     }
                 }
             }
@@ -388,9 +388,9 @@ fn main() {
             let text = std::io::read_to_string(std::io::stdin()).unwrap();
             let plan = Plan::new(&Timing::read(&text).unwrap()).unwrap();
             for group in &plan.groups {
-                println!("segment {}, moves {:b}", group.victim, group.moves);
-                for (set, spots) in &group.sets {
-                    println!("  {} {:b}: {spots:?}", set.0, set.1);
+                println!("segment {}, moves {:?}", group.victim, group.moves);
+                for share in &group.shares {
+                    println!("  {} {:?}: {:?}", share.arrow, share.moves, share.spots);
                 }
             }
             for (i, spot) in plan.spots.iter().enumerate() {
@@ -406,8 +406,8 @@ fn main() {
             println!("{:?}", bench.parts(0).expect("a flyer that can be read"));
         },
         Some("free") => {
-            let words: Vec<u64> = args[1..].iter().map(|w| w.bytes().enumerate().fold(0, |set, (t, b)| set | ((b == b'1') as u64) << t)).collect();
-            print!("{}", Ways::new(args[1].len() as i32, words[0].count_ones() as i32, Without::default()).timing(&words, &|_, _| true).write());
+            let words: Vec<_> = args[1..].iter().map(|w| word(w)).collect();
+            print!("{}", Ways::new(args[1].len() as i32, words[0].count() as i32, Without::default()).timing(&words, &|_, _| true).write());
         }
         Some("explore") => {
             let layout = import::layout(&Flyer::load(&args[1]).expect("FLYER")).unwrap();

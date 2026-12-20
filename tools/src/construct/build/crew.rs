@@ -129,11 +129,20 @@ parts! {
 
 impl Pack for Track {
     fn pack(&self, to: &mut Vec<u8>) {
-        (self.c, self.moves).pack(to);
+        (self.c, self.moves.clone()).pack(to);
     }
     fn unpack(from: &mut &[u8]) -> Self {
         let (c, moves) = Pack::unpack(from);
         Track::new(c, moves)
+    }
+}
+
+impl Pack for Bits {
+    fn pack(&self, to: &mut Vec<u8>) {
+        self.iter().collect::<Vec<_>>().pack(to);
+    }
+    fn unpack(from: &mut &[u8]) -> Self {
+        Vec::unpack(from).into_iter().collect()
     }
 }
 

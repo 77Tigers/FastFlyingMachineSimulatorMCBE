@@ -7,7 +7,7 @@ use super::layout::{step, Cell, Kind, Lane, Layout};
 use super::bits::Bits;
 use super::physics::{middle, Atom, On, Role};
 use super::side_by_side;
-use super::timing::{Feed, Group, Memory, Near, Plan, Share, Spot};
+use super::timing::{Feed, Group, Memory, Near, Plan, Spot};
 use std::cell;
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
@@ -41,8 +41,8 @@ const AGAIN: usize = 3;
 /// So many clashes a builder keeps at hand, as a power of two: more would not fit in the cache of a processor.
 const AT_HAND: u32 = 14;
 
-/// A piston to place: its group, the moves that it makes with the others of its column, and its number there.
-type Job = (usize, Share, usize);
+/// A piston to place: its group, the share of the moves that it makes with the others of its column, and its number there.
+type Job = (usize, usize, usize);
 
 fn beyond(at: At, direction: u8) -> At {
     let (to, x) = step(lane(at.0), at.1, direction);
@@ -91,7 +91,7 @@ struct Source {
 #[derive(Clone)]
 struct State {
     /// Per group: how its moves are shared out.
-    choice: Vec<Vec<Share>>,
+    choice: Vec<Vec<usize>>,
     ties: Ties,
     glue: Vec<Vec<At>>,
     sources: Vec<Option<Source>>,
@@ -169,14 +169,16 @@ pub(super) struct Tables {
     /// Numbers per set of offsets, and the bit that stands for 0 there.
     words: usize,
     middle: i32,
-    /// The ticks at which glue takes a piston along: per spot and role, see `ticks`.
+    /// The ticks at which glue takes a piston along, some numbers for each place: per spot and role, see `ticks`.
     rides: Vec<Vec<Arc<Vec<u64>>>>,
+    /// Numbers per set of ticks.
+    clock: usize,
     /// Glue that is further than this along x never does.
     near: i32,
     /// Per two segments: the offsets at which their glue would stick together if it was the same, in the same lane and beside it.
     touch: Vec<u64>,
-    /// Per group: the shares whose pistons only work if the segment that brings them is of another material, and that segment.
-    apart: Vec<HashMap<Share, usize>>,
+    /// Per group and share: the segment that brings its pistons, if those only work when that is of another material.
+    apart: Vec<Vec<Option<usize>>>,
     /// See `Symmetry::round`.
     symmetries: OnceLock<Vec<Arc<Symmetry>>>,
     mates: OnceLock<mates::Mates>,
@@ -288,17 +290,18 @@ impl Tables {
         let roles = plan.world.pistons.iter().flat_map(|q| &q.roles);
         let near = roles.map(|r| r.x.abs()).max().unwrap_or(0) + plan.world.steps() + 1;
         let long = 2 * near as usize + 1;
-        let mut ride = |r: &Role| Arc::clone(same.entry((r.track.moves, r.x)).or_insert_with(|| Arc::new((0..n * 2 * long).map(|i| {
+        let clock = (plan.world.c as usize).div_ceil(64);
+        let mut ride = |r: &Role| Arc::clone(same.entry((r.track.moves.clone(), r.x)).or_insert_with(|| Arc::new((0..n * 2 * long).flat_map(|i| {
             let (segment, side, dx) = (i / 2 / long, i / long % 2 == 1, (i % long) as i32 - near);
-            plan.world.carried(Atom::Glue(segment), r, side, dx)
+            let ticks = plan.world.carried(Atom::Glue(segment), r, side, dx);
+            (0..clock).map(move |k| ticks.word(k))
         }).collect())));
         let rides = plan.world.pistons.iter().map(|q| q.roles.iter().map(&mut ride).collect()).collect();
         // Atoms in the order of `code`.
-        let words: Vec<u64> = plan.world.segments.iter().map(|s| s.moves).collect();
         // Even numbers are blocks, odd ones pistons.
         let mut kinds: Vec<Sort> = (0..5 * n).map(|i| {
             let next = memory.blocks.len();
-            Sort { kind: 2 * *memory.blocks.entry((i / n, words[i % n])).or_insert(next) as u64, segments: [(i % n) as u32; 2], column: u32::MAX, carriers: Bits::default() }
+            Sort { kind: 2 * *memory.blocks.entry((i / n, plan.world.segments[i % n].moves.clone())).or_insert(next) as u64, segments: [(i % n) as u32; 2], column: u32::MAX, carriers: Bits::default() }
         }).collect();
         let going: Vec<Bits> = (0..plan.world.c).map(|t| (0..n).filter(|&s| plan.world.segments[s].goes(t)).collect()).collect();
         kinds.extend(plan.world.pistons.iter().zip(&plan.spots).map(|(q, spot)| {
@@ -311,16 +314,16 @@ impl Tables {
             }
             Sort { kind: 2 * spot.kind as u64 + 1, segments: [spot.source as u32, q.victim as u32], column: q.column as u32, carriers }
         }));
-        let apart = plan.groups.iter().map(|g| g.sets.iter().filter_map(|(&share, spots)| {
-            let source = plan.spots[*spots.first()?].source;
-            spots.iter().all(|&s| !plan.spots[s].same && plan.spots[s].source == source).then_some((share, source))
+        let apart = plan.groups.iter().map(|g| g.shares.iter().map(|share| {
+            let source = plan.spots[*share.spots.first()?].source;
+            share.spots.iter().all(|&s| !plan.spots[s].same && plan.spots[s].source == source).then_some(source)
         }).collect()).collect();
         // What is known from a plan with shorter or longer sets does not help.
         let words = plan.world.words();
         if memory.clashes.lock().unwrap().words != words {
             memory.clashes = Arc::new(Mutex::new(Clashing { words, ..Clashing::default() }));
         }
-        let mut tables = Tables { n, kinds, found: memory.clashes.clone(), words, middle: middle(words), rides, near, touch: vec![], apart, symmetries: OnceLock::new(), mates: OnceLock::new() };
+        let mut tables = Tables { n, kinds, found: memory.clashes.clone(), words, middle: middle(words), rides, clock, near, touch: vec![], apart, symmetries: OnceLock::new(), mates: OnceLock::new() };
         let (mut same, mut other) = (vec![0; 2 * words], vec![0; 2 * words]);
         for (s, t) in (0..n).flat_map(|s| (0..n).map(move |t| (s, t))) {
             for (set, alike) in [(&mut same, true), (&mut other, false)] {
@@ -582,14 +585,23 @@ impl<'a> Builder<'a> {
     fn loads(&self, state: &State) -> Vec<usize> {
         self.heavy(&self.weights(state))
     }
-    fn heavy(&self, (own, ride): &(Vec<usize>, Vec<u8>)) -> Vec<usize> {
+    fn heavy(&self, (own, ride): &(Vec<usize>, Vec<u16>)) -> Vec<usize> {
         (0..self.n).map(|s| own[s] + self.riders(ride, s)).collect()
     }
 
     /// The blocks of each segment, and the pistons that it carries at each tick.
-    fn weights(&self, state: &State) -> (Vec<usize>, Vec<u8>) {
-        let (c, long) = (self.plan.world.c as usize, 2 * self.tables.near as usize + 1);
-        let mut ride = vec![0u8; self.n * c];
+    fn weights(&self, state: &State) -> (Vec<usize>, Vec<u16>) {
+        let ride = if self.tables.clock == 1 { self.ride::<true>(state) } else { self.ride::<false>(state) };
+        let mut own: Vec<usize> = state.glue.iter().zip(&self.plan.extra).map(|(glue, extra)| glue.len() + extra).collect();
+        (0..self.n).for_each(|s| own[s] += self.ghosts(state, s).len());
+        state.sources.iter().flatten().for_each(|s| own[s.segment] += 1);
+        (own, ride)
+    }
+
+    /// `SMALL`: one number is enough for all ticks.
+    fn ride<const SMALL: bool>(&self, state: &State) -> Vec<u16> {
+        let (c, long, clock) = (self.plan.world.c as usize, 2 * self.tables.near as usize + 1, if SMALL { 1 } else { self.tables.clock });
+        let mut ride = vec![0; self.n * c];
         let glue = Lanes::new(&state.glue);
         // Every role of a column is taken once, so a role counts once, with the glue of all pistons of the column.
         let mut pistons: Vec<(usize, &Placed)> = state.pistons.iter().map(|p| (self.plan.world.pistons[p.spot].column, p)).collect();
@@ -598,49 +610,56 @@ impl<'a> Builder<'a> {
         for column in pistons.chunk_by(|a, b| a.0 == b.0) {
             let roles = self.tables.rides[column[0].1.spot].len();
             taken.clear();
-            taken.resize(roles * self.n, 0u64);
+            taken.resize(roles * self.n * clock, 0u64);
             for &(_, p) in column {
                 for i in SIDE.iter().map(|&d| p.at.0.wrapping_add(d)).chain([p.at.0]) {
                     for &(s, x) in glue.at(i) {
                         let dx = (x - p.at.1 + self.tables.near) as usize;
                         if dx < long {
-                            let k = (s as usize * 2 + usize::from(i != p.at.0)) * long + dx;
-                            self.tables.rides[p.spot].iter().enumerate().for_each(|(j, r)| taken[j * self.n + s as usize] |= r[k]);
+                            let k = ((s as usize * 2 + usize::from(i != p.at.0)) * long + dx) * clock;
+                            for (j, role) in self.tables.rides[p.spot].iter().enumerate() {
+                                let to = (j * self.n + s as usize) * clock;
+                                (0..clock).for_each(|w| taken[to + w] |= role[k + w]);
+                            }
                         }
                     }
                 }
             }
             for (k, &ticks) in taken.iter().enumerate() {
+                let (s, from) = (k / clock % self.n, 64 * (k % clock));
                 let mut ticks = ticks;
                 while ticks != 0 {
-                    ride[k % self.n * c + ticks.trailing_zeros() as usize] += 1;
+                    ride[s * c + from + ticks.trailing_zeros() as usize] += 1;
                     ticks &= ticks - 1;
                 }
             }
         }
-        let mut own: Vec<usize> = state.glue.iter().zip(&self.plan.extra).map(|(glue, extra)| glue.len() + extra).collect();
-        (0..self.n).for_each(|s| own[s] += self.ghosts(state, s).len());
-        state.sources.iter().flatten().for_each(|s| own[s.segment] += 1);
-        (own, ride)
+        ride
     }
 
     /// The most pistons that segment s carries at any tick.
-    fn riders(&self, ride: &[u8], s: usize) -> usize {
+    fn riders(&self, ride: &[u16], s: usize) -> usize {
         let c = self.plan.world.c as usize;
         *ride[s * c..(s + 1) * c].iter().max().unwrap() as usize
     }
 
-    /// The ticks at which segment s carries a piston that has these blocks.
-    fn ticks<'b>(&self, role: &[u64], s: usize, near: impl Iterator<Item = &'b Near>) -> u64 {
-        let long = 2 * self.tables.near as usize + 1;
-        near.filter(|n| n.segment == s).fold(0, |ticks, n| {
-            let dx = (n.dx + self.tables.near) as usize;
-            ticks | if dx < long { role[(s * 2 + n.side as usize) * long + dx] } else { 0 }
-        })
+    /// Does this for all ticks at which segment s carries a piston that has these blocks.
+    fn ticks<'b>(&self, role: &[u64], s: usize, near: impl Iterator<Item = &'b Near> + Clone, mut each: impl FnMut(usize)) {
+        let (long, clock) = (2 * self.tables.near as usize + 1, self.tables.clock);
+        for w in 0..clock {
+            let mut ticks = near.clone().filter(|n| n.segment == s).fold(0, |ticks, n| {
+                let dx = (n.dx + self.tables.near) as usize;
+                ticks | if dx < long { role[((s * 2 + n.side as usize) * long + dx) * clock + w] } else { 0 }
+            });
+            while ticks != 0 {
+                each(64 * w + ticks.trailing_zeros() as usize);
+                ticks &= ticks - 1;
+            }
+        }
     }
 
     /// What a piston costs as a rider, with each set of glue that can carry it.
-    fn riding(&self, spot: usize, (own, ride): &(Vec<usize>, Vec<u8>)) -> Vec<f64> {
+    fn riding(&self, spot: usize, (own, ride): &(Vec<usize>, Vec<u16>)) -> Vec<f64> {
         let c = self.plan.world.c as usize;
         let want = &self.plan.spots[spot];
         let contact = Near { segment: self.plan.world.pistons[spot].victim, side: false, dx: want.contact };
@@ -648,8 +667,7 @@ impl<'a> Builder<'a> {
             let mut with = ride.clone();
             for role in &self.tables.rides[spot] {
                 for s in 0..self.n {
-                    let ticks = self.ticks(role, s, set.iter().chain([&contact]));
-                    (0..c).for_each(|t| with[s * c + t] += (ticks >> t & 1) as u8);
+                    self.ticks(role, s, set.iter().chain([&contact]), |t| with[s * c + t] += 1);
                 }
             }
             (0..self.n).map(|s| self.price.0[own[s] + self.riders(&with, s)] - self.price.0[own[s] + self.riders(ride, s)]).sum()
@@ -1094,7 +1112,7 @@ impl<'a> Builder<'a> {
     fn spots(&self, state: &State, job: Job, column: Option<usize>) -> Vec<usize> {
         let plan = self.plan;
         let fits = |s: &usize| plan.suits(*s, &state.ties.0) && state.symmetry.as_ref().is_none_or(|y| y.has(*s)) && column.is_none_or(|c| plan.world.pistons[*s].column == c);
-        plan.groups[job.0].sets[&job.1].iter().copied().filter(fits).collect()
+        plan.groups[job.0].shares[job.1].spots.iter().copied().filter(fits).collect()
     }
 
     /// Where the sources that are there would fire a piston.
@@ -1241,14 +1259,14 @@ impl<'a> Builder<'a> {
     }
 
     /// The moves of a group that are left after these shares, in all and per arrow. None if they do not go together.
-    fn left(group: &Group, choice: &[Share]) -> Option<(u64, Vec<u32>)> {
-        let (mut left, mut counts) = (group.moves, group.counts.clone());
-        for &(arrow, set) in choice {
-            if set & !left != 0 || set.count_ones() > counts[arrow] {
+    fn left(group: &Group, choice: &[usize]) -> Option<(Bits, Vec<usize>)> {
+        let (mut left, mut counts) = (group.moves.clone(), group.counts.clone());
+        for share in choice.iter().map(|&share| &group.shares[share]) {
+            if !share.moves.within(&left) || share.moves.count() > counts[share.arrow] {
                 return None;
             }
-            left &= !set;
-            counts[arrow] -= set.count_ones();
+            left = left.minus(&share.moves);
+            counts[share.arrow] -= share.moves.count();
         }
         Some((left, counts))
     }
@@ -1261,15 +1279,15 @@ impl<'a> Builder<'a> {
         let wish = if self.alike { self.wish(state, group) } else { vec![] };
         loop {
             let (left, counts) = Self::left(g, &state.choice[group])?;
-            if left == 0 {
+            if left.is_empty() {
                 return Some(jobs);
             }
             let same = Some(&state.ties.0[..]);
-            let mut options: Vec<Vec<(usize, Share)>> = plan.next(g, left, &counts, same).filter_map(|(share, ..)| {
-                let images = state.shares(group, share);
-                let here: Vec<Share> = images.iter().filter(|i| i.0 == group).map(|i| i.1).collect();
+            let mut options: Vec<Vec<(usize, usize)>> = plan.next(g, &left, &counts, same).filter_map(|(share, ..)| {
+                let images = state.shares(group, share)?;
+                let here: Vec<usize> = images.iter().filter(|i| i.0 == group).map(|i| i.1).collect();
                 let (left, counts) = Self::left(g, &[&state.choice[group], &here[..]].concat())?;
-                plan.covers(g, left, &counts, same).then_some(images)
+                plan.covers(g, &left, &counts, same).then_some(images)
             }).collect();
             if options.is_empty() {
                 return None;
@@ -1278,9 +1296,9 @@ impl<'a> Builder<'a> {
                 options.retain(|images| wish.contains(&images[0].1));
             }
             let images = options.swap_remove(self.mixer.below(options.len()));
-            jobs.extend((0..images[0].1.1.count_ones() as usize).map(|i| (group, images[0].1, i)));
+            jobs.extend((0..g.shares[images[0].1].moves.count()).map(|i| (group, images[0].1, i)));
             for (group, share) in images {
-                if let Some(&source) = self.tables.apart[group].get(&share) {
+                if let Some(source) = self.tables.apart[group][share] {
                     state.ties.tie(plan.groups[group].victim, &[source as u32]).then_some(())?;
                 }
                 state.choice[group].push(share);
@@ -1314,7 +1332,7 @@ impl<'a> Builder<'a> {
         while !todo.is_empty() {
             // First what hangs on segments that are there.
             let there = |s: usize| !state.glue[s].is_empty();
-            let sources = |job: &Job| plan.groups[job.0].sets[&job.1].iter().map(|&s| plan.spots[s].source);
+            let sources = |job: &Job| plan.groups[job.0].shares[job.1].spots.iter().map(|&s| plan.spots[s].source);
             let near = |job: &Job| there(plan.groups[job.0].victim) as usize + sources(job).any(there) as usize;
             let i = (0..todo.len()).max_by_key(|&i| near(&todo[i]))?;
             let job = todo.swap_remove(i);
@@ -1419,7 +1437,7 @@ impl<'a> Builder<'a> {
         let mut gone = state.choice[g].clone();
         self.mixer.shuffle(&mut gone);
         gone.truncate(1 + self.mixer.below(gone.len()));
-        let gone: Vec<(usize, Share)> = gone.into_iter().flat_map(|share| state.shares(g, share)).collect();
+        let gone: Vec<(usize, usize)> = gone.into_iter().filter_map(|share| state.shares(g, share)).flatten().collect();
         let mut next = state.clone();
         next.choice.iter_mut().enumerate().for_each(|(g, shares)| shares.retain(|&share| !gone.contains(&(g, share))));
         self.remove(&mut next, |p| gone.contains(&(p.job.0, p.job.1)));
@@ -1474,7 +1492,7 @@ pub fn weight(loads: &[usize]) -> f64 {
 
 /// Steps that take a bit less than a second.
 pub fn usual_steps(plan: &Plan) -> usize {
-    let pistons: usize = plan.groups.iter().map(|g| g.moves.count_ones() as usize).sum();
+    let pistons: usize = plan.groups.iter().map(|g| g.moves.count()).sum();
     4_000_000 / (40 + pistons)
 }
 

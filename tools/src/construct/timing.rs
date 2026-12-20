@@ -2,6 +2,7 @@
 //!
 //! A move of the timing (Y moves at tick t, by a piston that X brought) becomes one or more `Spot`s: a piston with
 //! exact blocks around it. `physics` decides which spots work, so a timing that cannot be built gives no spots.
+use super::bits::Bits;
 use super::layout::{step, Kind, Lane, Layout};
 use super::side_by_side;
 use super::physics::{Atom, Carry, On, Piston, Role, Track, World};
@@ -50,7 +51,7 @@ impl Without {
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Timing {
     /// How many moves the arrow (victim, source, pull) makes. None: any segment may make the moves of any other.
-    pub arrows: BTreeMap<(usize, usize, bool), u32>,
+    pub arrows: BTreeMap<(usize, usize, bool), usize>,
     pub c: i32,
     pub words: Vec<Track>,
     pub moves: Vec<Move>,
@@ -87,11 +88,11 @@ impl Timing {
             match part.first() {
                 None => {}
                 Some(&"arrow") => {
-                    arrows.insert((number(1)?, number(3)?, part[2] == "pull"), number(4)? as u32);
+                    arrows.insert((number(1)?, number(3)?, part[2] == "pull"), number(4)?);
                 }
                 Some(&"word") => {
                     c = part[1].len() as i32;
-                    words.push(Track::new(c, part[1].bytes().enumerate().fold(0, |w, (t, b)| w | ((b == b'1') as u64) << t)));
+                    words.push(Track::new(c, word(part[1])));
                 }
                 Some(&"move") => moves.push(Move { victim: number(1)?, tick: number(2)? as i32, pull: part[3] == "pull", source: number(4)?, ways: vec![] }),
                 Some(&"way") => {
@@ -188,6 +189,11 @@ impl Timing {
     }
 }
 
+/// The ticks with a 1 in a text like 10100.
+pub fn word(text: &str) -> Bits {
+    text.bytes().enumerate().filter(|b| b.1 == b'1').map(|b| b.0).collect()
+}
+
 /// A block of a segment, seen from the piston: in a lane beside it or in its own, `dx` further (at tick 0).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Near {
@@ -248,20 +254,31 @@ impl Spot {
     }
 }
 
-/// Moves (ticks as bits) that one piston makes, or a column of pistons that fire in random order, and the arrow they
-/// belong to: its number in the group.
-pub type Share = (usize, u64);
+/// Some moves of a segment for one piston, or for a column of pistons that fire in random order.
+pub struct Share {
+    /// The arrow that they belong to: its number in the group.
+    pub arrow: usize,
+    pub moves: Bits,
+    /// The spots for its pistons. All of a column must be of the same `Piston::column`.
+    pub spots: Vec<usize>,
+}
 
 /// The moves of one segment, to be shared out over the arrows.
 pub struct Group {
     pub victim: usize,
-    pub moves: u64,
+    pub moves: Bits,
     /// How many moves each arrow makes. If the arrows are free, one for all.
-    pub counts: Vec<u32>,
+    pub counts: Vec<usize>,
     /// The source of each arrow, and whether it pulls. Empty if they are free.
     pub arrows: Vec<(usize, bool)>,
-    /// The spots for the pistons of every possible share. All pistons of a column must be of the same `Piston::column`.
-    pub sets: BTreeMap<Share, Vec<usize>>,
+    /// Every possible share, in the order of the arrows.
+    pub shares: Vec<Share>,
+}
+
+impl Group {
+    pub fn find(&self, arrow: usize, moves: &Bits) -> Option<usize> {
+        self.shares.binary_search_by(|share| (share.arrow, &share.moves).cmp(&(arrow, moves))).ok()
+    }
 }
 
 pub struct Plan {
@@ -284,10 +301,10 @@ pub struct Plan {
 #[derive(Default)]
 pub struct Memory {
     /// Per kind of arrow its plan and the number of its first spot, counted over all of them.
-    parts: HashMap<(Timing, u32), (usize, Arc<Plan>)>,
+    parts: HashMap<(Timing, usize), (usize, Arc<Plan>)>,
     spots: usize,
     /// For the tables of the builder: numbers for the kinds of blocks, and the offsets that clash per two kinds.
-    pub(super) blocks: HashMap<(usize, u64), usize>,
+    pub(super) blocks: HashMap<(usize, Bits), usize>,
     pub(super) clashes: Arc<Mutex<super::build::Clashing>>,
 }
 
@@ -322,7 +339,7 @@ impl Plan {
         // threads. Then they are put together.
         let arrows: Vec<_> = arrows.into_iter().map(|(arrow, moves)| {
             let (names, small) = timing.of_arrow(&moves);
-            (arrow, names, (small, timing.arrows.get(&arrow).copied().unwrap_or(u32::MAX)))
+            (arrow, names, (small, timing.arrows.get(&arrow).copied().unwrap_or(usize::MAX)))
         }).collect();
         let mut seen = HashSet::new();
         let kinds: Vec<_> = arrows.iter().map(|a| &a.2).filter(|&kind| !memory.parts.contains_key(kind) && seen.insert(kind)).collect();
@@ -355,7 +372,7 @@ impl Plan {
             let g = match plan.groups.iter().position(|g| g.victim == arrow.0) {
                 Some(g) => g,
                 None => {
-                    plan.groups.push(Group { victim: arrow.0, moves: timing.words[arrow.0].moves, counts: vec![], arrows: vec![], sets: BTreeMap::new() });
+                    plan.groups.push(Group { victim: arrow.0, moves: timing.words[arrow.0].moves.clone(), counts: vec![], arrows: vec![], shares: vec![] });
                     plan.groups.len() - 1
                 }
             };
@@ -365,22 +382,27 @@ impl Plan {
                     to.counts.push(count);
                     to.arrows.push((arrow.1, arrow.2));
                 }
-                None => to.counts = vec![to.moves.count_ones()],
+                None => to.counts = vec![to.moves.count()],
             }
-            for (&(_, set), spots) in &group.sets {
-                to.sets.entry((to.counts.len() - 1, set)).or_default().extend(spots.iter().map(|s| s + from));
+            for share in &group.shares {
+                to.shares.push(Share { arrow: to.counts.len() - 1, moves: share.moves.clone(), spots: share.spots.iter().map(|s| s + from).collect() });
             }
         }
-        if let Some(g) = plan.groups.iter().find(|g| !plan.covers(g, g.moves, &g.counts, None)) {
+        // Where the arrows are free, several of them may have the same share.
+        for group in &mut plan.groups {
+            group.shares.sort_by(|a, b| (a.arrow, &a.moves).cmp(&(b.arrow, &b.moves)));
+            group.shares.dedup_by(|b, a| (a.arrow, &a.moves) == (b.arrow, &b.moves) && { a.spots.append(&mut b.spots); true });
+        }
+        if let Some(g) = plan.groups.iter().find(|g| !plan.covers(g, &g.moves, &g.counts, None)) {
             return Err(format!("these pistons cannot make all moves of segment {}", g.victim));
         }
         plan.knots = plan.tie()?;
         // Numbers the spots so that those which are looked at together are stored together.
-        let order: Vec<usize> = plan.groups.iter().flat_map(|g| g.sets.values().flatten().copied()).collect();
+        let order: Vec<usize> = plan.groups.iter().flat_map(|g| g.shares.iter().flat_map(|s| &s.spots).copied()).collect();
         plan.spots = order.iter().map(|&s| plan.spots[s].clone()).collect();
         plan.world.pistons = order.iter().map(|&s| plan.world.pistons[s].clone()).collect();
         let mut next = 0;
-        for spot in plan.groups.iter_mut().flat_map(|g| g.sets.values_mut().flatten()) {
+        for spot in plan.groups.iter_mut().flat_map(|g| g.shares.iter_mut().flat_map(|s| &mut s.spots)) {
             *spot = next;
             next += 1;
         }
@@ -394,26 +416,26 @@ impl Plan {
     }
 
     /// Adds a group for one arrow: pistons of one segment, that make at most `count` of these moves.
-    fn arrow(&mut self, moves: &[&Move], count: u32) {
-        let all = moves.iter().fold(0, |set, m| set | 1u64 << m.tick);
-        let mut sets = BTreeMap::new();
+    fn arrow(&mut self, moves: &[&Move], count: usize) {
+        let mut shares = vec![];
         let many = moves.len();
         // Of a long list of moves only those that follow each other: any of them would be far too many.
-        let parts: Vec<u64> = if many <= ALL { (1..1 << many).collect() } else {
-            let runs = (1..many).flat_map(|length| (0..many).map(move |from| (0..length).fold(0, |set, k| set | 1 << ((from + k) % many))));
-            runs.chain([u64::MAX >> (64 - many)]).collect()
+        let parts: Vec<Vec<usize>> = if many <= ALL { (1..1 << many).map(|part: usize| (0..many).filter(|i| part >> i & 1 == 1).collect()).collect() } else {
+            let runs = (1..many).flat_map(|length| (0..many).map(move |from| (0..length).map(|k| (from + k) % many).collect()));
+            runs.chain([(0..many).collect()]).collect()
         };
         for part in parts {
-            if part.count_ones() > if moves[0].pull { 1 } else { count } {
+            if part.len() > if moves[0].pull { 1 } else { count } {
                 continue; // sticky pistons cannot wait for each other
             }
-            let some: Vec<&Move> = (0..moves.len()).filter(|i| part >> i & 1 == 1).map(|i| moves[i]).collect();
+            let mut some: Vec<&Move> = part.into_iter().map(|i| moves[i]).collect();
+            some.sort_by_key(|m| m.tick);
             let spots = self.column(&some);
             if !spots.is_empty() {
-                sets.insert((0, some.iter().fold(0, |set, m| set | 1 << m.tick)), spots);
+                shares.push(Share { arrow: 0, moves: some.iter().map(|m| m.tick as usize).collect(), spots });
             }
         }
-        self.groups.push(Group { victim: moves[0].victim, moves: all, counts: vec![], arrows: vec![], sets });
+        self.groups.push(Group { victim: moves[0].victim, moves: moves.iter().map(|m| m.tick as usize).collect(), counts: vec![], arrows: vec![], shares });
     }
 
     /// Does this spot work? `same`: per segment a number, those with the same number have the same material.
@@ -423,24 +445,25 @@ impl Plan {
     }
 
     /// Can a group make these moves, so many per arrow? `same`: see `suits`.
-    pub fn covers(&self, group: &Group, moves: u64, counts: &[u32], same: Option<&[u32]>) -> bool {
-        moves == 0 || self.next(group, moves, counts, same).any(|(_, moves, counts)| self.covers(group, moves, &counts, same))
+    pub fn covers(&self, group: &Group, moves: &Bits, counts: &[usize], same: Option<&[u32]>) -> bool {
+        moves.is_empty() || self.next(group, moves, counts, same).any(|(_, moves, counts)| self.covers(group, &moves, &counts, same))
     }
 
     /// The shares that make the first of these moves, with what is left to do after each.
-    pub fn next<'a>(&'a self, group: &'a Group, moves: u64, counts: &'a [u32], same: Option<&'a [u32]>) -> impl Iterator<Item = (Share, u64, Vec<u32>)> + 'a {
-        group.sets.iter().filter(move |(&(arrow, set), spots)| set & !moves == 0 && set >> moves.trailing_zeros() & 1 == 1
-            && set.count_ones() <= counts[arrow] && same.is_none_or(|same| spots.iter().any(|&s| self.suits(s, same)))
-        ).map(move |(&(arrow, set), _)| {
+    pub fn next<'a>(&'a self, group: &'a Group, moves: &'a Bits, counts: &'a [usize], same: Option<&'a [u32]>) -> impl Iterator<Item = (usize, Bits, Vec<usize>)> + 'a {
+        let first = moves.first().unwrap_or(0);
+        group.shares.iter().enumerate().filter(move |(_, share)| share.moves.has(first) && share.moves.within(moves)
+            && share.moves.count() <= counts[share.arrow] && same.is_none_or(|same| share.spots.iter().any(|&s| self.suits(s, same)))
+        ).map(move |(i, share)| {
             let mut counts = counts.to_vec();
-            counts[arrow] -= set.count_ones();
-            ((arrow, set), moves & !set, counts)
+            counts[share.arrow] -= share.moves.count();
+            (i, moves.clone().minus(&share.moves), counts)
         })
     }
 
     /// The segments that bring pistons to a group.
     fn bringers(&self, group: &Group) -> Vec<usize> {
-        let mut all: Vec<usize> = group.sets.values().flatten().map(|&s| self.spots[s].source).collect();
+        let mut all: Vec<usize> = group.shares.iter().flat_map(|s| &s.spots).map(|&s| self.spots[s].source).collect();
         all.sort();
         all.dedup();
         all
@@ -458,7 +481,7 @@ impl Plan {
             let differ = move |&s: &usize| {
                 let mut same: Vec<u32> = (0..n as u32).collect();
                 same[s] = same[g.victim];
-                !self.covers(g, g.moves, &g.counts, Some(&same))
+                !self.covers(g, &g.moves, &g.counts, Some(&same))
             };
             self.bringers(g).into_iter().filter(differ).map(|s| (s, g.victim))
         }).collect();
@@ -480,10 +503,10 @@ impl Plan {
             let (first, column) = (moves[0], self.world.pistons.len());
             let face = if first.pull { -1 } else { 1 };
             let mut roles: Vec<Role> = moves.iter().zip(&ways).map(|(m, way)| {
-                let track = Track::new(self.world.c, way.by.iter().enumerate().fold(0, |w, (t, by)| w | (by.is_some() as u64) << t));
+                let track = Track::new(self.world.c, way.by.iter().enumerate().filter(|b| b.1.is_some()).map(|b| b.0).collect());
                 let fire = (m.tick - if m.pull { 2 + way.hold } else { 0 }).rem_euclid(self.world.c);
                 let ago = (1..self.world.c).find(|ago| way.by[(fire - ago).rem_euclid(self.world.c) as usize] == Some(m.source)).unwrap_or(0);
-                Role { track, fire, hold: way.hold, x: 0, carry: vec![Carry::default(); self.world.c as usize], wait: 0, ago }
+                Role { track, fire, hold: way.hold, x: 0, carry: vec![Carry::default(); self.world.c as usize], wait: Bits::default(), ago }
             }).collect();
             let mut piston = Piston { sticky: first.pull, face, victim: first.victim, column, roles: vec![] };
             // Every role must act on the same block: shift the others to the contact of the first.
@@ -504,7 +527,7 @@ impl Plan {
                         carry.any = !brought;
                     }
                     if touches && role.fire != t && moves.iter().any(|m| m.tick == t) {
-                        role.wait |= 1 << t;
+                        role.wait.add(t as usize);
                     }
                 }
             }
@@ -543,16 +566,18 @@ impl Plan {
             return None;
         }
         // The ticks of each role at which nobody carries the piston yet, and the one at which its source brings it.
-        let brings: Vec<u64> = q.roles.iter().map(|r| 1 << (r.fire - r.ago).rem_euclid(world.c)).collect();
-        let open: Vec<u64> = q.roles.iter().zip(&brings).map(|(r, b)| r.track.moves & !world.carried(blocks[(plate > 0) as usize], r, false, contact) | b).collect();
+        let brings: Vec<usize> = q.roles.iter().map(|r| (r.fire - r.ago).rem_euclid(world.c) as usize).collect();
+        let open: Vec<Bits> = q.roles.iter().zip(&brings).map(|(r, &b)| {
+            r.track.moves.clone().minus(&world.carried(blocks[(plate > 0) as usize], r, false, contact)).or(&Bits::one(b))
+        }).collect();
         let mut cells = vec![];
         // The source first: it has to be in every set.
         for segment in [source].into_iter().chain((0..world.segments.len()).filter(|&s| s != source)) {
             for side in [true, false] {
                 let carriers: Vec<_> = q.roles.iter().map(|r| world.carriers(segment, r, side)).collect();
                 for dx in -reach..=reach {
-                    let carried = || carriers.iter().zip(&open).map(|(ticks, o)| o & ticks[(dx + reach) as usize]);
-                    if carried().any(|c| c != 0) && (side || dx != contact) && fits(Atom::Glue(segment), side, dx) {
+                    let carried = || carriers.iter().zip(&open).map(|(ticks, o)| ticks[(dx + reach) as usize].clone().and(o));
+                    if carriers.iter().zip(&open).any(|(ticks, o)| ticks[(dx + reach) as usize].meets(o)) && (side || dx != contact) && fits(Atom::Glue(segment), side, dx) {
                         cells.push((Near { segment, side, dx }, carried().collect()));
                     }
                 }
@@ -564,7 +589,7 @@ impl Plan {
             let mut more = vec![];
             choose(&cells, size, 0, &open, &mut vec![], &mut more);
             more.retain(|set| !covers.iter().any(|less: &Vec<Near>| less.iter().all(|n| set.contains(n)))
-                && (0..open.len()).all(|r| set.iter().any(|n| n.segment == source && cells.iter().any(|c| c.0 == *n && c.1[r] & brings[r] != 0))));
+                && (0..open.len()).all(|r| set.iter().any(|n| n.segment == source && cells.iter().any(|c| c.0 == *n && c.1[r].has(brings[r])))));
             covers.extend(more);
             if size > 1 && !covers.is_empty() {
                 break;
@@ -668,8 +693,8 @@ pub fn parity(n: usize, ties: &[(usize, usize, bool)]) -> Option<Vec<(usize, boo
 }
 
 /// Sets of `left` more cells that carry all `open` ticks.
-fn choose(cells: &[(Near, Vec<u64>)], left: usize, from: usize, open: &[u64], set: &mut Vec<Near>, out: &mut Vec<Vec<Near>>) {
-    if open.iter().all(|&o| o == 0) {
+fn choose(cells: &[(Near, Vec<Bits>)], left: usize, from: usize, open: &[Bits], set: &mut Vec<Near>, out: &mut Vec<Vec<Near>>) {
+    if open.iter().all(Bits::is_empty) {
         if left == 0 {
             out.push(set.clone());
         }
@@ -679,9 +704,9 @@ fn choose(cells: &[(Near, Vec<u64>)], left: usize, from: usize, open: &[u64], se
         return;
     }
     for (i, (near, carried)) in cells.iter().enumerate().skip(from) {
-        if open.iter().zip(carried).any(|(o, c)| o & c != 0) {
+        if open.iter().zip(carried).any(|(o, c)| o.meets(c)) {
             set.push(*near);
-            let rest: Vec<u64> = open.iter().zip(carried).map(|(o, c)| o & !c).collect();
+            let rest: Vec<Bits> = open.iter().zip(carried).map(|(o, c)| o.clone().minus(c)).collect();
             choose(cells, left - 1, i + 1, &rest, set, out);
             set.pop();
         }

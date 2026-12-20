@@ -81,13 +81,13 @@ impl Builder<'_> {
     fn points(&mut self, state: State, jobs: &[Job], known: &HashMap<Job, usize>) -> Option<Lay> {
         let (plan, c) = (self.plan, self.plan.world.c as usize);
         let mut ride = vec![0u32; self.n * c];
-        let mut columns: HashMap<(usize, Share), usize> = HashMap::new();
+        let mut columns: HashMap<(usize, usize), usize> = HashMap::new();
         let (mut points, mut orbits) = (vec![], vec![]);
         for &job in jobs {
             let options = self.spots(&state, job, columns.get(&(job.0, job.1)).copied());
             let mut spot = known.get(&job).copied().filter(|s| options.contains(s)).or_else(|| options.get(self.mixer.below(options.len())).copied())?;
             let first = points.len();
-            for (group, share) in state.shares(job.0, job.1) {
+            for (group, share) in state.shares(job.0, job.1)? {
                 if points.len() > first {
                     spot = state.symmetry.as_ref()?.spot(spot)?;
                 }
@@ -98,8 +98,7 @@ impl Builder<'_> {
                 if columns.insert((group, share), plan.world.pistons[spot].column).is_none() {
                     for role in &self.tables.rides[spot] {
                         for s in 0..self.n {
-                            let ticks = self.ticks(role, s, near.iter().copied());
-                            (0..c).for_each(|t| ride[s * c + t] += (ticks >> t & 1) as u32);
+                            self.ticks(role, s, near.iter().copied(), |t| ride[s * c + t] += 1);
                         }
                     }
                 }
@@ -300,7 +299,7 @@ impl Builder<'_> {
                 let mut gone = state.choice[g].clone();
                 self.mixer.shuffle(&mut gone);
                 gone.truncate(1 + self.mixer.below(gone.len()));
-                let gone: Vec<(usize, Share)> = gone.into_iter().flat_map(|share| state.shares(g, share)).collect();
+                let gone: Vec<(usize, usize)> = gone.into_iter().filter_map(|share| state.shares(g, share)).flatten().collect();
                 state.choice.iter_mut().enumerate().for_each(|(g, shares)| shares.retain(|&share| !gone.contains(&(g, share))));
                 let new = self.share(&mut state, g)?;
                 let stay: Vec<&Range<usize>> = lay.orbits.iter().filter(|o| !gone.contains(&(first(o).0.0, first(o).0.1))).collect();

@@ -4,11 +4,10 @@
 use super::symmetry::later;
 use super::*;
 
-/// A group whose segment does `tick` earlier what this one does. `arrows`: which arrow here stands for each one there.
+/// A group whose segment does the same some ticks earlier than this one. `shares`: for each share there the same one here, if there is one.
 struct Mate {
     group: usize,
-    tick: i32,
-    arrows: Vec<usize>,
+    shares: Vec<Option<usize>>,
 }
 
 /// Per group its mates, for every way to pair the arrows.
@@ -20,7 +19,7 @@ const PAIRINGS: usize = 24;
 impl Mates {
     pub fn new(plan: &Plan) -> Self {
         let c = plan.world.c;
-        let later = |s: usize, tick: i32| later(plan.world.segments[s].moves, tick, c);
+        let later = |s: usize, tick: i32| later(&plan.world.segments[s].moves, tick, c);
         Mates(plan.groups.iter().map(|to| {
             let mut out = vec![];
             for (group, from) in plan.groups.iter().enumerate().filter(|g| g.1.victim != to.victim && !to.arrows.is_empty() && g.1.arrows.len() == to.arrows.len()) {
@@ -31,7 +30,9 @@ impl Mates {
                         pairings = pairings.iter().flat_map(|some| (0..to.arrows.len()).filter(|&j| !some.contains(&j) && same(j)).map(|j| [&some[..], &[j]].concat())).collect();
                         pairings.truncate(PAIRINGS);
                     }
-                    out.extend(pairings.into_iter().map(|arrows| Mate { group, tick, arrows }));
+                    out.extend(pairings.into_iter().map(|arrows| Mate {
+                        group, shares: from.shares.iter().map(|share| to.find(arrows[share.arrow], &super::symmetry::later(&share.moves, tick, c))).collect()
+                    }));
                 }
             }
             out
@@ -41,10 +42,10 @@ impl Mates {
 
 impl Builder<'_> {
     /// How one of the mates of a group shares out its moves, if any does so already.
-    pub(super) fn wish(&mut self, state: &State, group: usize) -> Vec<Share> {
+    pub(super) fn wish(&mut self, state: &State, group: usize) -> Vec<usize> {
         let mates = self.tables.mates.get_or_init(|| Mates::new(self.plan));
         let ready: Vec<&Mate> = mates.0[group].iter().filter(|m| !state.choice[m.group].is_empty()).collect();
         let Some(m) = ready.get(self.mixer.below(ready.len())) else { return vec![] };
-        state.choice[m.group].iter().map(|&(arrow, set)| (m.arrows[arrow], later(set, m.tick, self.plan.world.c))).collect()
+        state.choice[m.group].iter().filter_map(|&share| m.shares[share]).collect()
     }
 }

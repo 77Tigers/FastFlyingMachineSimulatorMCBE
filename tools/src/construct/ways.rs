@@ -1,5 +1,6 @@
 //! What pistons can do between segments of which only the moves are known: the same as `freeText` in viewer/graph/plan.js, for when the
 //! builder itself changes a graph. See `ways` in viewer/graph/timing.js for the rules.
+use super::bits::Bits;
 use super::physics::Track;
 use super::timing::{Move, Timing, Way, Without};
 use std::collections::{BTreeMap, HashMap};
@@ -44,13 +45,13 @@ enum By {
 
 /// The ways of a piston that x brings to make the move of y at tick t.
 #[allow(clippy::too_many_arguments)]
-fn ways(x: u64, y: u64, c: i32, t: i32, pull: bool, track: Option<&[i32]>, hold: i32, out: &mut Vec<(Vec<By>, i32)>) {
-    let (m, fire) = (x.count_ones() as i32, 4 + hold);
+fn ways(x: &Bits, y: &Bits, c: i32, t: i32, pull: bool, track: Option<&[i32]>, hold: i32, out: &mut Vec<(Vec<By>, i32)>) {
+    let (m, fire) = (x.count() as i32, 4 + hold);
     let e = (if pull { t - 2 - hold } else { t }).rem_euclid(c);
     if c < 2 * m + fire {
         return;
     }
-    let goes = |word: u64, tau: i32| word >> ((e + tau) % c) & 1 == 1;
+    let goes = |word: &Bits, tau: i32| word.has(((e + tau) % c) as usize);
     let front = pull as i32;
     let first = if pull { -((0..fire - 2).filter(|&tau| goes(y, tau)).count() as i32) } else { 0 };
     for cells in [1, 2] {
@@ -112,7 +113,7 @@ pub struct Ways {
     c: i32,
     choices: Vec<(Option<Vec<i32>>, i32)>,
     without: Without,
-    known: HashMap<(u64, u64, i32, bool), Vec<Found>>,
+    known: HashMap<(Bits, Bits, i32, bool), Vec<Found>>,
 }
 
 impl Ways {
@@ -127,37 +128,37 @@ impl Ways {
     }
 
     /// How a piston that x brings can make the move of y at this tick. `moving`: the ticks at which any segment moves.
-    fn of(&mut self, x: u64, y: u64, tick: i32, pull: bool, moving: u64) -> impl Iterator<Item = &Found> {
+    fn of<'a>(&'a mut self, x: &Bits, y: &Bits, tick: i32, pull: bool, moving: &'a Bits) -> impl Iterator<Item = &'a Found> {
         let (c, choices) = (self.c, &self.choices);
-        let found = self.known.entry((x, y, tick, pull)).or_insert_with(|| choices.iter().flat_map(|(track, hold)| {
+        let found = self.known.entry((x.clone(), y.clone(), tick, pull)).or_insert_with(|| choices.iter().flat_map(|(track, hold)| {
             let mut out = vec![];
             ways(x, y, c, tick, pull, track.as_deref(), *hold, &mut out);
             out.into_iter().map(|(by, hold)| Found { by, needs: track.clone().unwrap_or_default(), hold })
         }).collect());
         found.iter().filter(move |found| {
             let start = if pull { tick - 2 - found.hold } else { tick };
-            found.needs.iter().all(|tau| moving >> (start + tau).rem_euclid(c) & 1 == 1)
+            found.needs.iter().all(|tau| moving.has((start + tau).rem_euclid(c) as usize))
         })
     }
 
     /// Can the others together make all moves of every segment?
-    pub fn work(&mut self, words: &[u64]) -> bool {
-        let (moving, kinds) = (words.iter().fold(0, |all, w| all | w), self.kinds());
-        (0..words.len()).all(|v| (0..self.c).filter(|&t| words[v] >> t & 1 == 1).all(|t| {
-            (0..words.len()).any(|s| s != v && kinds.iter().any(|&pull| self.of(words[s], words[v], t, pull, moving).next().is_some()))
+    pub fn work(&mut self, words: &[Bits]) -> bool {
+        let (moving, kinds) = (words.iter().fold(Bits::default(), Bits::or), self.kinds());
+        (0..words.len()).all(|v| words[v].iter().all(|t| {
+            (0..words.len()).any(|s| s != v && kinds.iter().any(|&pull| self.of(&words[s], &words[v], t as i32, pull, &moving).next().is_some()))
         }))
     }
 
     /// Any segment may make the moves of any other, in every way, as far as `pairs` says so for the one that brings the pistons and the other.
-    pub fn timing(&mut self, words: &[u64], pairs: &dyn Fn(usize, usize) -> bool) -> Timing {
-        let (moving, kinds) = (words.iter().fold(0, |all, w| all | w), self.kinds());
+    pub fn timing(&mut self, words: &[Bits], pairs: &dyn Fn(usize, usize) -> bool) -> Timing {
+        let (moving, kinds) = (words.iter().fold(Bits::default(), Bits::or), self.kinds());
         let mut moves = vec![];
         for victim in 0..words.len() {
             for source in (0..words.len()).filter(|&s| s != victim && pairs(s, victim)) {
                 for &pull in &kinds {
-                    for tick in (0..self.c).filter(|&t| words[victim] >> t & 1 == 1) {
+                    for tick in words[victim].iter().map(|t| t as i32) {
                         let mut ways: Vec<Way> = vec![];
-                        for found in self.of(words[source], words[victim], tick, pull, moving) {
+                        for found in self.of(&words[source], &words[victim], tick, pull, &moving) {
                             let by = found.by.iter().map(|by| match by {
                                 By::Nobody => None,
                                 By::Source => Some(source),
@@ -175,6 +176,6 @@ impl Ways {
                 }
             }
         }
-        Timing { arrows: BTreeMap::new(), c: self.c, words: words.iter().map(|&w| Track::new(self.c, w)).collect(), moves, extra: BTreeMap::new(), without: self.without }
+        Timing { arrows: BTreeMap::new(), c: self.c, words: words.iter().map(|w| Track::new(self.c, w.clone())).collect(), moves, extra: BTreeMap::new(), without: self.without }
     }
 }

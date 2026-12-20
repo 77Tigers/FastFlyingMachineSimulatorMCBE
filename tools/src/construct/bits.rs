@@ -17,7 +17,8 @@ impl Bits {
     pub fn one(i: usize) -> Self {
         [i].into_iter().collect()
     }
-    fn word(&self, k: usize) -> u64 {
+    /// The bits of 64 numbers, from 64 k on.
+    pub fn word(&self, k: usize) -> u64 {
         if k == 0 { self.first } else { self.more.get(k - 1).copied().unwrap_or(0) }
     }
     fn words(&self) -> usize {

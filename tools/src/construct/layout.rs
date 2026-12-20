@@ -1,4 +1,5 @@
 //! A flyer as segments and pistons, all placed as they are at tick 0 of the cycle.
+use super::bits::Bits;
 use super::physics::{middle, Atom, On, Piston, Track, World};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -108,9 +109,9 @@ impl Layout {
                 if mine(contact).is_none() || ahead == Some(None) || (piston.sticky && mine(contact) != Some(Kind::Glue)) {
                     out.push(format!("piston {q} at {lane:?} x {x} fires at {} and misses segment {}", role.fire, piston.victim));
                 }
-                let carried = near.iter().fold(0, |set, &&(a, at, ax)| set | self.world.carried(a, role, at != lane, ax - x));
+                let carried = near.iter().fold(Bits::default(), |set, &&(a, at, ax)| set.or(&self.world.carried(a, role, at != lane, ax - x)));
                 if carried != role.track.moves {
-                    out.push(format!("piston {q} at {lane:?} x {x}, fires at {}: nobody carries it at ticks {:b}", role.fire, role.track.moves & !carried));
+                    out.push(format!("piston {q} at {lane:?} x {x}, fires at {}: nobody carries it at ticks {:?}", role.fire, role.track.moves.clone().minus(&carried)));
                 }
                 if !near.iter().any(|&&(a, at, ax)| self.world.fires(a, piston, role, at != lane, ax - x)) {
                     out.push(format!("piston {q} at {lane:?} x {x} has no power at {}", role.fire));
@@ -118,8 +119,8 @@ impl Layout {
             }
         }
         for s in 0..self.world.segments.len() {
-            let (made, moves) = (self.world.pistons.iter().filter(|q| q.victim == s).count(), self.world.segments[s].moves.count_ones());
-            if made != moves as usize {
+            let (made, moves) = (self.world.pistons.iter().filter(|q| q.victim == s).count(), self.world.segments[s].moves.count());
+            if made != moves {
                 out.push(format!("segment {s} has {made} pistons for {moves} moves"));
             }
             if self.pieces(s) != 1 {
@@ -144,7 +145,7 @@ impl Layout {
     /// The same flyer on a clock that starts t ticks later.
     pub fn later(&self, t: i32) -> Layout {
         let (mut out, c) = (self.clone(), self.world.c);
-        let track = |old: &Track| Track::new(c, Track::later(c, old.moves, t));
+        let track = |old: &Track| Track::new(c, Track::later(c, &old.moves, t));
         out.world.segments = self.world.segments.iter().map(track).collect();
         out.cells.iter_mut().for_each(|cell| cell.x += self.world.segments[cell.segment].made(t));
         for (piston, at) in out.world.pistons.iter_mut().zip(&mut out.pistons) {
@@ -152,7 +153,7 @@ impl Layout {
             let first = piston.roles[0].x;
             at.1 += first;
             for r in &mut piston.roles {
-                (r.x, r.track, r.fire, r.wait) = (r.x - first, track(&r.track), (r.fire - t).rem_euclid(c), Track::later(c, r.wait, t));
+                (r.x, r.track, r.fire, r.wait) = (r.x - first, track(&r.track), (r.fire - t).rem_euclid(c), Track::later(c, &r.wait, t));
                 r.carry.rotate_left(t as usize);
             }
         }
@@ -192,7 +193,7 @@ impl Layout {
             // Every role of a column is taken once, so it carries at most as many of them as it carries roles, and as it has pistons.
             let mut columns: BTreeMap<usize, (BTreeSet<usize>, usize)> = BTreeMap::new();
             for q in &self.world.pistons {
-                let roles: Vec<usize> = (0..q.roles.len()).filter(|&j| q.roles[j].track.moves >> t & 1 == 1 && q.roles[j].carry[t].has(s)).collect();
+                let roles: Vec<usize> = (0..q.roles.len()).filter(|&j| q.roles[j].track.moves.has(t) && q.roles[j].carry[t].has(s)).collect();
                 let (taken, pistons) = columns.entry(q.column).or_default();
                 *pistons += usize::from(!roles.is_empty());
                 taken.extend(roles);

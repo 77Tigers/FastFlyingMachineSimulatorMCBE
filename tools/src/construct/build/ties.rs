@@ -50,15 +50,15 @@ impl Ties {
 
 impl Builder<'_> {
     /// What the plan says about materials, and these shares of the moves: some pistons only work between segments of different ones.
-    pub(super) fn ties(&self, choice: &[Vec<Share>]) -> Option<Ties> {
+    pub(super) fn ties(&self, choice: &[Vec<usize>]) -> Option<Ties> {
         let mut ties = Ties::new(self.n, self.plan.without.glue().is_some());
         for (s, &(first, _)) in self.plan.knots.iter().enumerate().filter(|k| !k.1.1) {
             let others: Vec<u32> = (0..self.n as u32).filter(|&t| self.plan.knots[t as usize] == (first, true)).collect();
             ties.tie(s, &others).then_some(())?;
         }
         for (g, shares) in choice.iter().enumerate() {
-            for share in shares {
-                if let Some(&source) = self.tables.apart[g].get(share) {
+            for &share in shares {
+                if let Some(source) = self.tables.apart[g][share] {
                     ties.tie(self.plan.groups[g].victim, &[source as u32]).then_some(())?;
                 }
             }

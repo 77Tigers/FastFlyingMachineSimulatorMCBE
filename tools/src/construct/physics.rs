@@ -55,28 +55,30 @@ impl std::fmt::Debug for Carry {
     }
 }
 
+use super::bits::Bits;
+
 /// When something moves: one step at each tick of `moves`, repeated every `c` ticks.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Track {
     pub c: i32,
-    pub moves: u64,
+    pub moves: Bits,
     made: Vec<i32>,
 }
 
 impl Track {
-    pub fn new(c: i32, moves: u64) -> Self {
+    pub fn new(c: i32, moves: Bits) -> Self {
         let mut made = vec![0; c as usize + 1];
         for t in 0..c as usize {
-            made[t + 1] = made[t] + (moves >> t & 1) as i32;
+            made[t + 1] = made[t] + moves.has(t) as i32;
         }
         Track { c, moves, made }
     }
     pub fn goes(&self, t: i32) -> bool {
-        self.moves >> t.rem_euclid(self.c) & 1 == 1
+        self.moves.has(t.rem_euclid(self.c) as usize)
     }
-    /// These ticks (as bits) on a clock that starts t ticks later.
-    pub fn later(c: i32, ticks: u64, t: i32) -> u64 {
-        (0..c).filter(|&k| ticks >> ((k + t) % c) & 1 == 1).fold(0, |set, k| set | 1 << k)
+    /// These ticks on a clock that starts t ticks later.
+    pub fn later(c: i32, ticks: &Bits, t: i32) -> Bits {
+        ticks.iter().map(|k| (k as i32 - t).rem_euclid(c) as usize).collect()
     }
     /// Steps made from tick 0 to the start of tick t.
     pub fn made(&self, t: i32) -> i32 {
@@ -116,7 +118,7 @@ pub struct Role {
     /// For every tick: the segments that may carry it then.
     pub carry: Vec<Carry>,
     /// Ticks where it may have power although another piston of its column fires.
-    pub wait: u64,
+    pub wait: Bits,
     /// So many ticks before it fires its source brings it: the last move that the source carries it.
     pub ago: i32,
 }
@@ -256,7 +258,7 @@ impl World {
             Atom::Power(z, on) | Atom::Point(z, on) => {
                 let hit = if matches!(a, Atom::Point(..)) { !side && gap == 0 } else { beside && (side || gap != q.face) };
                 // Power matters when it starts to retract, and while it waits.
-                let matters = since == 2 || (since > 3 && role.wait >> t & 1 == 0);
+                let matters = since == 2 || (since > 3 && !role.wait.has(t as usize));
                 hit && matters && !role.track.goes(t - 1) && self.powers(z, on, t)
             }
             _ => {
@@ -294,24 +296,24 @@ impl World {
     }
 
     /// The ticks at which block `a` carries the piston in this role, `d` as in `piston_clash`.
-    pub fn carried(&self, a: Atom, role: &Role, side: bool, d: i32) -> u64 {
-        let (Atom::Glue(s) | Atom::Solid(s)) = a else { return 0 };
+    pub fn carried(&self, a: Atom, role: &Role, side: bool, d: i32) -> Bits {
+        let (Atom::Glue(s) | Atom::Solid(s)) = a else { return Bits::default() };
         let glue = matches!(a, Atom::Glue(_));
         (0..self.c).filter(|&t| {
             let gap = d + self.segments[s].made(t) - role.at(t);
             self.segments[s].goes(t) && role.track.goes(t)
                 && if side { glue && gap == 0 } else { gap == -1 || (glue && gap == 1) }
-        }).fold(0, |set, t| set | 1 << t)
+        }).map(|t| t as usize).collect()
     }
 
     /// For every offset from -reach on: the ticks at which glue of segment s there carries the piston in this role.
-    pub fn carriers(&self, s: usize, role: &Role, side: bool) -> Vec<u64> {
-        let mut out = vec![0; 2 * self.reach() as usize + 1];
+    pub fn carriers(&self, s: usize, role: &Role, side: bool) -> Vec<Bits> {
+        let mut out = vec![Bits::default(); 2 * self.reach() as usize + 1];
         for t in (0..self.c).filter(|&t| self.segments[s].goes(t) && role.track.goes(t)) {
             for gap in if side { &[0][..] } else { &[-1, 1] } {
                 let d = gap + role.at(t) - self.segments[s].made(t) + self.reach();
                 if let Some(ticks) = out.get_mut(d as usize) {
-                    *ticks |= 1 << t;
+                    ticks.add(t as usize);
                 }
             }
         }

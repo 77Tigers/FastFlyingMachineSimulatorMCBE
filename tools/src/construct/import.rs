@@ -1,4 +1,5 @@
 //! Reads the layout and the timing of a real flyer by running it.
+use super::bits::Bits;
 use super::layout::{step, Cell, Kind, Lane, Layout};
 use super::physics::{Carry, Piston, Role, Track, World};
 use fastflyer::{Coord, Flyer, Kind as Block};
@@ -77,7 +78,7 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
     // The cycle: the shortest after which all glue repeats its moves.
     let long = watch(flyer, 64 * 4)?;
     let glue = |s: &Seen| matches!(s.block.kind(), Block::Slime | Block::Honey);
-    let word = |s: &Seen, c: usize| s.moved[..c].iter().enumerate().fold(0u64, |w, (t, &m)| w | (m as u64) << t);
+    let word = |s: &Seen, c: usize| (0..c).filter(|&t| s.moved[t]).collect::<Bits>();
     let c = (1..=64).find(|&c| long.iter().filter(|s| glue(s)).all(|s| (c..s.moved.len()).all(|t| s.moved[t] == s.moved[t - c]))).ok_or("no cycle")?;
     // A piston may fire once in several cycles.
     let fires = |c: usize| long.iter().filter(|s| s.block.kind() == Block::Piston)
@@ -138,7 +139,7 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
             let from = k * c + cut;
             let fired = from + (0..c).find(|&t| s.fired[from + t]).unwrap();
             let back = (fired..fired + c).find(|&t| s.back[t]).ok_or("a piston stays out")?;
-            let moves = (0..c).filter(|&t| s.moved[from + t]).fold(0u64, |w, t| w | 1 << ((from + t) % c));
+            let moves = (0..c).filter(|&t| s.moved[from + t]).map(|t| (from + t) % c).collect();
             let track = Track::new(c as i32, moves);
             let x = s.x[cut] - track.made(cut as i32);
             let (fire, hold) = ((fired % c) as i32, (back - fired) as i32 - 2);
@@ -153,7 +154,7 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
             if victim.replace(segment[hit]).is_some_and(|v| v != segment[hit]) {
                 return Err("a piston has several victims".into());
             }
-            roles.push(Role { track, fire, hold, x, carry: vec![], wait: 0, ago: 0 });
+            roles.push(Role { track, fire, hold, x, carry: vec![], wait: Bits::default(), ago: 0 });
         }
         let x = roles[0].x;
         for role in &mut roles {
@@ -212,7 +213,7 @@ impl Layout {
                     let (super::physics::Atom::Glue(s) | super::physics::Atom::Solid(s)) = a else { continue };
                     if (at.0 - lane.0).abs() + (at.1 - lane.1).abs() <= 1 {
                         let ticks = self.world.carried(a, role, at != lane, ax - x);
-                        (0..c).filter(|t| ticks >> t & 1 == 1).for_each(|t| carry[t as usize].add(s));
+                        ticks.iter().for_each(|t| carry[t].add(s));
                     }
                 }
                 self.world.pistons[q].roles[r].carry = carry;
@@ -233,10 +234,10 @@ impl Layout {
             self.world.pistons[q].column = column;
             self.world.pistons[q].roles.sort_by_key(|r| r.fire);
             let piston = &self.world.pistons[q];
-            let waits: Vec<u64> = piston.roles.iter().map(|role| {
+            let waits: Vec<Bits> = piston.roles.iter().map(|role| {
                 let waiting = |t: i32| t >= 0 && t != role.fire && !piston.sticky && self.world.touches(piston, role, t)
                     && role.track.goes(t) && role.carry[t as usize].alone() == Some(piston.victim);
-                keys[q].2.iter().filter(|&&t| waiting(t)).fold(0, |set, t| set | 1 << t)
+                keys[q].2.iter().filter(|&&t| waiting(t)).map(|&t| t as usize).collect()
             }).collect();
             for (role, wait) in self.world.pistons[q].roles.iter_mut().zip(waits) {
                 role.wait = wait;

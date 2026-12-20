@@ -11,8 +11,8 @@ pub(super) fn fit(plan: &Plan, layout: &Layout) -> Option<Layout> {
         return None;
     }
     let same = |layout: &Layout| {
-        let mut left: Vec<u64> = plan.world.segments.iter().map(|s| s.moves).collect();
-        layout.world.segments.iter().filter(|s| left.iter().position(|&w| w == s.moves).map(|i| left.swap_remove(i)).is_some()).count()
+        let mut left: Vec<&Bits> = plan.world.segments.iter().map(|s| &s.moves).collect();
+        layout.world.segments.iter().filter(|s| left.iter().position(|&w| *w == s.moves).map(|i| left.swap_remove(i)).is_some()).count()
     };
     let turned: Vec<(usize, Layout)> = (0..plan.world.c).map(|t| layout.later(t)).map(|layout| (same(&layout), layout)).collect();
     let most = turned.iter().map(|t| t.0).max().filter(|&most| most > 0)?;
@@ -121,22 +121,22 @@ impl Builder<'_> {
         }
         let mut taken = vec![false; layout.pistons.len()];
         for (g, group) in plan.groups.iter().enumerate() {
-            for (&share, spots) in &group.sets {
+            for (k, share) in group.shares.iter().enumerate() {
                 let found: Vec<(usize, Placed)> = (0..taken.len()).filter(|&q| !taken[q])
-                    .filter_map(|q| Some((q, self.same(&state, layout, q, spots, &place)?))).collect();
+                    .filter_map(|q| Some((q, self.same(&state, layout, q, &share.spots, &place)?))).collect();
                 // Whole columns only.
                 let column = |p: &Placed| plan.world.pistons[p.spot].column;
                 let Some(first) = found.first().map(|f| column(&f.1)) else { continue };
-                let count = share.1.count_ones() as usize;
+                let count = share.moves.count();
                 let found: Vec<_> = found.into_iter().filter(|f| column(&f.1) == first).take(count).collect();
-                let with = [&state.choice[g][..], &[share]].concat();
+                let with = [&state.choice[g][..], &[k]].concat();
                 if found.len() < count || Self::left(group, &with).is_none() {
                     continue;
                 }
                 state.choice[g] = with;
                 for (i, (q, placed)) in found.into_iter().enumerate() {
                     taken[q] = true;
-                    state.pistons.push(Placed { job: (g, share, i), orbit: state.orbits, ..placed });
+                    state.pistons.push(Placed { job: (g, k, i), orbit: state.orbits, ..placed });
                     state.orbits += 1;
                 }
             }
@@ -176,7 +176,7 @@ impl Builder<'_> {
     fn same(&self, state: &State, layout: &Layout, q: usize, spots: &[usize], place: &dyn Fn(Lane, i32) -> At) -> Option<Placed> {
         let (plan, real) = (self.plan, &layout.world.pistons[q]);
         let lives = |p: &super::super::physics::Piston| {
-            let mut all: Vec<_> = p.roles.iter().map(|r| (r.fire, r.track.moves)).collect();
+            let mut all: Vec<_> = p.roles.iter().map(|r| (r.fire, r.track.moves.clone())).collect();
             all.sort();
             all
         };
@@ -187,7 +187,7 @@ impl Builder<'_> {
                 return None;
             }
             let at = (hit.0, hit.1 - want.contact);
-            let mut placed = Placed { job: (0, (0, 0), 0), orbit: 0, spot, at, needs: Few([(0, (0, 0)); 4], 0), source: 0, plate: Few([0; 3], 0) };
+            let mut placed = Placed { job: (0, 0, 0), orbit: 0, spot, at, needs: Few([(0, (0, 0)); 4], 0), source: 0, plate: Few([0; 3], 0) };
             for k in 0..want.plate {
                 placed.plate.push(state.sources.iter().flatten().position(|o| o.at == (hit.0, hit.1 + k))?);
             }
