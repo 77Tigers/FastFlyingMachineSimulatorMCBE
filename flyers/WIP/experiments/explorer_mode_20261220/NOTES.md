@@ -78,3 +78,20 @@ normal pistons.
 
 So none of them is a record. The simple cycles 1/6, 1/4, 3/10 and 1/3 are the light ones; with more moves in a cycle that are not evenly spread, a flyer gets
 heavier at once. Nothing above 1.67 bps came below PL 6.
+
+## Records per category
+
+From the lightest bank flyer of every speed, 75 s with the blocks left out, then 150 s more from the best of each category (8 threads, one seed each). In
+bold what went into the bank; the others were known.
+
+| bps | only pushes | only pulls | no observers | only observers | all blocks |
+|---|---|---|---|---|---|
+| 2.5 | 9 | 9 | **7** (was 9) | 9 | 6 |
+| 3 | **14** (was 15) | **17** (was 102) | 12 | **14** (new) | 11 |
+| 3.33 | 17 | **24** (new) | 15 | **19** (was 43) | 15 |
+| 3.57 | 23 | **32** (new) | **22** (was 23) | **25** (new) | 20 |
+| 3.75 | 24 | **39** (new) | 23 | **30** (new) | 23 |
+
+- Pulling alone costs the most: 6 to 16 PL above the best flyers from 3 bps on. Pushing alone costs 1 to 3, and no observers 0 to 2.
+- With all blocks nothing beat the bank. The lightest flyer at exactly 2 bps went from PL 10 to 7 (banked), but 2.5 bps at PL 6 is better.
+- `without redstone` first left redstone blocks between a piston and what it pushes (they keep it from sticking); fixed, with a test.
