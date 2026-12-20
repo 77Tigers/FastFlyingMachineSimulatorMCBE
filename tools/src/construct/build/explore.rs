@@ -98,14 +98,14 @@ impl Pool {
 /// What all edits need: random numbers, and what is known about words.
 struct Desk {
     mixer: Mixer,
-    ways: BTreeMap<(i32, i32), Ways>,
+    /// Per cycle.
+    ways: BTreeMap<i32, Ways>,
     without: Without,
 }
 
 impl Desk {
-    fn ways(&mut self, c: i32, words: &[Bits]) -> &mut Ways {
-        let m = words[0].count() as i32;
-        self.ways.entry((c, m)).or_insert_with(|| Ways::new(c, m, self.without))
+    fn ways(&mut self, c: i32) -> &mut Ways {
+        self.ways.entry(c).or_insert_with(|| Ways::new(c, self.without))
     }
 
     /// A flyer with another graph, and the segments whose blocks are only a hint.
@@ -138,7 +138,7 @@ impl Desk {
                             word
                         }
                     };
-                    if new[s] != words[s] && self.ways(c, &words).work(&new) {
+                    if new[s] != words[s] && self.ways(c).work(&new) {
                         next.world.segments[s] = Track::new(c, new[s].clone());
                         return Some((next, Bits::one(s)));
                     }
@@ -147,7 +147,7 @@ impl Desk {
             }
             2 => {
                 let left: Vec<Bits> = (0..n).filter(|&i| i != s).map(|i| words[i].clone()).collect();
-                (n > 2 && self.ways(c, &words).work(&left)).then(|| (without(&[s]), Bits::default()))
+                (n > 2 && self.ways(c).work(&left)).then(|| (without(&[s]), Bits::default()))
             }
             3 => {
                 (n < 40).then_some(())?;
@@ -187,7 +187,7 @@ impl Desk {
                 let keep = 3 + self.mixer.below(n - 3);
                 for (_, i) in far {
                     let left: Vec<Bits> = (0..n).filter(|j| *j != i && !gone.contains(j)).map(|j| words[j].clone()).collect();
-                    if left.len() >= keep && self.ways(c, &words).work(&left) {
+                    if left.len() >= keep && self.ways(c).work(&left) {
                         gone.push(i);
                     }
                 }
@@ -210,7 +210,7 @@ impl Desk {
                 let words: Vec<Bits> = words.into_iter().map(|w| {
                     if longer { w.iter().map(|t| t + part).collect::<Bits>().or(&w.and(&window)) } else { w.iter().filter_map(|t| t.checked_sub(part)).collect() }
                 }).collect();
-                self.ways(new, &words).work(&words).then_some(())?;
+                self.ways(new).work(&words).then_some(())?;
                 let mut next = turned;
                 next.world.c = new;
                 next.world.segments = words.iter().map(|w| Track::new(new, w.clone())).collect();
@@ -231,7 +231,7 @@ impl Desk {
                         gaps.iter().scan(0, |t, gap| { *t += gap; Some(*t - gap) }).collect()
                     }).collect();
                     let words: Vec<Bits> = (0..2 + self.mixer.below(5)).map(|_| Track::later(c, &some[self.mixer.below(some.len())], self.mixer.below(c as usize) as i32)).collect();
-                    if self.ways(c, &words).work(&words) {
+                    if self.ways(c).work(&words) {
                         let world = World { c, segments: words.iter().map(|w| Track::new(c, w.clone())).collect(), slime: vec![true; words.len()], pistons: vec![] };
                         return Some((Layout { world, cells: vec![], pistons: vec![] }, Bits::default()));
                     }
@@ -349,7 +349,7 @@ impl Explorer {
         let Some((layout, loose)) = self.desk.edit(which, from) else { return (which, None) };
         let words: Vec<Bits> = layout.world.segments.iter().map(|w| w.moves.clone()).collect();
         let pairs = pairs(&layout, &mut self.desk.mixer);
-        let timing = self.desk.ways(layout.world.c, &words).timing(&words, &|s, v| pairs[v].has(s));
+        let timing = self.desk.ways(layout.world.c).timing(&words, &|s, v| pairs[v].has(s));
         if self.memory.full() {
             self.memory = Memory::default();
         }
@@ -421,7 +421,7 @@ mod tests {
     fn nothing_is_pushed_by_redstone_blocks_that_are_left_out() {
         let words = ["1010001010100010", "0010101000101010", "1000101010001010", "1010100010101000"].map(crate::construct::timing::word);
         let plates = |names: &[&str]| {
-            let timing = Ways::new(16, 6, Without::read(names.iter().copied()).unwrap()).timing(&words, &|_, _| true);
+            let timing = Ways::new(16, Without::read(names.iter().copied()).unwrap()).timing(&words, &|_, _| true);
             Plan::with(&timing, &mut Memory::default()).unwrap_or_else(|e| panic!("{e}")).spots.iter().filter(|s| s.plate > 0).count()
         };
         assert!(plates(&[]) > 0);

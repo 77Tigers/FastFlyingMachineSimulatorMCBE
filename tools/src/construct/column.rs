@@ -5,16 +5,15 @@
 //! (at tick 0), and what a piston needs for one move in one way is only worked out once (`Part`). Then ways are put together as long as there is
 //! glue that can carry them all and something that can power them all.
 use super::bits::Bits;
+use super::build::Mixer;
 use super::layout::{step, Lane};
 use super::physics::{Atom, Carry, On, Piston, Role, Track, World};
 use super::plan::{Feed, Near, Plan, Share, Spot};
 use super::timing::{Move, Way, Without};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-/// With more moves than this for one arrow, pistons only share moves that follow each other.
-const ALL: usize = 8;
-/// The most ways to keep for one piston or column.
-const WAYS: usize = 6;
+/// When the moves of an arrow can be shared in more ways than this, only some of them are tried.
+const MANY: usize = 300;
 
 /// A block near a piston: its lane and x, from the origin.
 type Block = (Atom, Lane, i32);
@@ -99,22 +98,49 @@ struct Arrow<'a> {
     clashes: HashMap<(Atom, Atom, bool, i32), bool>,
 }
 
+/// The sets of at most `most` of `n` moves that pistons may share. Of a long list of moves there are far too many: then the small sets, those that
+/// follow each other, and what random ways to divide all moves are made of. With every set also those that are as many moves later, for the images
+/// of a flyer with symmetry.
+fn parts(n: usize, most: usize) -> Vec<Vec<usize>> {
+    let mut all: Vec<Vec<usize>> = (0..n).map(|i| vec![i]).collect();
+    let mut before = 0;
+    for _ in 1..most {
+        let more: Vec<Vec<usize>> = all[before..].iter().flat_map(|part| (part[part.len() - 1] + 1..n).map(|i| [&part[..], &[i]].concat())).collect();
+        if all.len() + more.len() > MANY {
+            break;
+        }
+        before = all.len();
+        all.extend(more);
+    }
+    let small = all.last().map_or(0, Vec::len);
+    if small == most {
+        return all;
+    }
+    let mut seen: HashSet<Vec<usize>> = all.iter().cloned().collect();
+    let mut add = |part: &[usize]| for later in 0..n {
+        let mut part: Vec<usize> = part.iter().map(|i| (i + later) % n).collect();
+        part.sort();
+        if seen.insert(part.clone()) {
+            all.push(part);
+        }
+    };
+    (small + 1..=most).for_each(|length| add(&(0..length).collect::<Vec<_>>()));
+    let mut mixer = Mixer(0);
+    for _ in 0..MANY / n {
+        let mut order: Vec<usize> = (0..n).collect();
+        mixer.shuffle(&mut order);
+        order.chunks(small + 1 + mixer.below(most - small)).for_each(&mut add);
+    }
+    all
+}
+
 /// Adds a group to the plan for one arrow: pistons that make at most `count` of these moves.
 pub(super) fn arrow(plan: &mut Plan, moves: &[Move], count: usize) {
     let world = plan.world.clone();
     let mut arrow = Arrow::new(&world, plan.without, moves);
     let mut shares = vec![];
-    let many = moves.len();
-    // Of a long list of moves only those that follow each other: any of them would be far too many.
-    let parts: Vec<Vec<usize>> = if many <= ALL { (1..1 << many).map(|part: usize| (0..many).filter(|i| part >> i & 1 == 1).collect()).collect() } else {
-        let runs = (1..many).flat_map(|length| (0..many).map(move |from| (0..length).map(|k| (from + k) % many).collect()));
-        runs.chain([(0..many).collect()]).collect()
-    };
-    for mut part in parts {
-        if part.len() > if moves[0].pull { 1 } else { count } {
-            continue; // sticky pistons cannot wait for each other
-        }
-        part.sort_by_key(|&i| moves[i].tick);
+    // Sticky pistons cannot wait for each other.
+    for part in parts(moves.len(), if moves[0].pull { 1 } else { count.min(moves.len()) }) {
         let (first, mut spots) = (plan.spots.len(), vec![]);
         arrow.ways(&part, &mut vec![], &mut spots);
         // All spots with the same ways are for the same columns.
@@ -173,11 +199,8 @@ impl<'a> Arrow<'a> {
         arrow
     }
 
-    /// All ways in which a column can make these moves, or so many: the spots of each. `chosen`: the ways of the first of them.
+    /// All ways in which a column can make these moves: the spots of each. `chosen`: the ways of the first of them.
     fn ways(&mut self, moves: &[usize], chosen: &mut Vec<usize>, out: &mut Vec<Vec<(Piston, Spot)>>) {
-        if out.len() == WAYS {
-            return;
-        }
         let Some(column) = self.column(moves, chosen) else { return };
         if chosen.len() == moves.len() {
             let spots = self.spots(&column);

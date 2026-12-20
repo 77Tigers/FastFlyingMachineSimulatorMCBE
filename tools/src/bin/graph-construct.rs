@@ -11,7 +11,7 @@
 //!     With --patience it stops by itself instead, after N times the work that the lowest PL took, and shows the PLs. With --targets it measures those two instead (5 usual builds, the middle one; the best of 2 with 14 times the steps)
 //! graph-construct fuzz N FLYER...    change each flyer N times at random: does the physics agree with the simulator?
 use fastflyer::Flyer;
-use fastflyer_tools::construct::{build::{self, trial}, export::flies, import, layout::*, physics::Atom, timing::{word, Plan, Timing, Without}, ways::Ways};
+use fastflyer_tools::construct::{build::{self, trial}, export::flies, import, layout::*, physics::Atom, plan::Plan, timing::{word, Timing, Without}, ways::Ways};
 use std::collections::BTreeMap;
 use std::sync::{atomic::{AtomicUsize, Ordering::Relaxed}, Mutex};
 
@@ -407,7 +407,7 @@ fn main() {
         },
         Some("free") => {
             let words: Vec<_> = args[1..].iter().map(|w| word(w)).collect();
-            print!("{}", Ways::new(args[1].len() as i32, words[0].count() as i32, Without::default()).timing(&words, &|_, _| true).write());
+            print!("{}", Ways::new(args[1].len() as i32, Without::default()).timing(&words, &|_, _| true).write());
         }
         Some("explore") => {
             let layout = import::layout(&Flyer::load(&args[1]).expect("FLYER")).unwrap();

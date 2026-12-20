@@ -57,7 +57,7 @@ impl Mixer {
         let z = (z ^ z >> 27).wrapping_mul(0x94d049bb133111eb);
         (((z ^ z >> 31) >> 32) * n as u64 >> 32) as usize
     }
-    fn shuffle<T>(&mut self, list: &mut [T]) {
+    pub(super) fn shuffle<T>(&mut self, list: &mut [T]) {
         for i in (1..list.len()).rev() {
             list.swap(i, self.below(i + 1));
         }
