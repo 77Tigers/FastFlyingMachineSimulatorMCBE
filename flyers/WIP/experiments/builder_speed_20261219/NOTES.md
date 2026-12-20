@@ -102,3 +102,19 @@ first flyer with that PL is there.
 - An eighth to a third of the builders that look for a symmetric flyer get stuck 5 to 10 PL too heavy (pentagon_3, triangle_333, pull_twice_mmwmmw). The materials (slime or honey) that a build starts with make no difference there.
 - **Cheaper steps that did not work:** other segments may only lend power from 2 blocks away; joining pieces nearby first; looking 1, 2 or 3 blocks far before 6; boards of their own for every segment (1.3x slower). In a graph of 24
   segments, at a start, nearly all time goes to spreading 6 blocks around 20 segments that could lend power, and a third of the pistons finds no place, which costs most (2 ms each).
+
+## After a success, go on next to it? No (user's question, 2026-12-20)
+
+A turn is 5 changes around one place, mostly near a heavy segment, and then comes another place. 48 builds anew each of light_screw_19, torus24 and nineteen_segments; after every turn that made the flyer lighter, the next one was at random
+one of three. Gain per second (logarithm of the energy), in the rounds 0, 1, 2 and 4:
+
+| next turn | light_screw_19 | torus24 | nineteen_segments |
+|---|---|---|---|
+| usual place | 57, 38, 13, 5.1 | 59, 9.8, 4.1, 1.7 | 56, 43, 11, 4.9 |
+| the same place | 20, 19, 9.6, 5.2 | 30, 5.5, 2.3, 1.3 | 28, 23, 7.7, 3.9 |
+| a piston of a segment next to it | 22, 20, 10, 4.7 | 38, 6.4, 3.1, 1.9 | 31, 21, 7.9, 4.9 |
+
+Early it is about half as good, where most of the gain is made; later there is no clear difference. The neighbours had their turn already in those 5 changes, and a heavy segment somewhere else has more to win.
+
+**Segments that play the same part** ("soulmates": the same word, maybe later, and the same arrows to and from such segments; in brackets also 2 arrows far): torus24 4 groups of 6 (the same), nk_lat_n5 all 28, nk_lat_n8 all 20,
+light_screw_19 10 of 19 (7), nineteen_segments 6 of 19 and four pairs (3 and three pairs), screw_12 4 and four pairs (6 pairs), human12 5 pairs (3 pairs).
