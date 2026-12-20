@@ -500,7 +500,7 @@ impl Plan {
             piston.roles = roles;
             // Longer rows of redstone only if nothing else works.
             let mut spots: Vec<usize> = vec![];
-            for plate in 0..=if first.pull { 0 } else { 3 } {
+            for plate in 0..=if first.pull || self.without.has("redstone") { 0 } else { 3 } {
                 if plate < 2 || spots.is_empty() {
                     spots.extend(self.spot(piston.clone(), contacts[0], plate, first.source));
                 }

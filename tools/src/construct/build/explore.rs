@@ -413,6 +413,17 @@ mod tests {
     use crate::construct::{export::flies, import};
 
     #[test]
+    fn nothing_is_pushed_by_redstone_blocks_that_are_left_out() {
+        let words = ["1010001010100010", "0010101000101010", "1000101010001010", "1010100010101000"].map(|w| (0..16).filter(|&t| w.as_bytes()[t] == b'1').fold(0u64, |w, t| w | 1 << t));
+        let plates = |names: &[&str]| {
+            let timing = Ways::new(16, 6, Without::read(names.iter().copied()).unwrap()).timing(&words, &|_, _| true);
+            Plan::with(&timing, &mut Memory::default()).unwrap_or_else(|e| panic!("{e}")).spots.iter().filter(|s| s.plate > 0).count()
+        };
+        assert!(plates(&[]) > 0);
+        assert_eq!(plates(&["redstone"]), 0);
+    }
+
+    #[test]
     fn it_flies_as_fast_without_the_blocks_that_are_left_out() {
         let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../flyers/bank/pl6/ring8_2p5.flyer");
         let start = import::layout(&fastflyer::Flyer::load(file).unwrap()).unwrap();
