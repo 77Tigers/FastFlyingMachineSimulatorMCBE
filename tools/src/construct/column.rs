@@ -31,7 +31,7 @@ struct Part {
     needs: [Vec<Bits>; 2],
     /// The feeds of the arrow that work, if its column is the right one.
     feeds: Bits,
-    /// How many redstone blocks may be between it and the glue that it pushes, if its column is the right one.
+    /// How many blocks may be between it and the glue that it pushes, if its column is the right one.
     rows: Bits,
     /// Which blocks are in its way, and when power in a place would be wrong, of those that were asked for.
     clashes: HashMap<Block, bool>,
@@ -185,14 +185,14 @@ impl<'a> Arrow<'a> {
         for p in parts.iter_mut().flatten() {
             p.needs = [0, 1].map(|row| sorted(p.open[row].iter().map(|t| arrow.carriers(p, t).and(&p.free)).collect()));
             let fits = |atom, dx| world.trouble(atom, &p.piston, false, dx).next().is_none();
-            p.rows = (0..=arrow.rows()).take_while(|&row| row == 0 || fits(Atom::Solid(victim), row - 1) && p.waits(Atom::Power(victim, On::Still), world, false, row - 1, &ticks))
+            p.rows = (0..=arrow.rows()).take_while(|&row| row == 0 || fits(Atom::Solid(victim), row - 1))
                 .filter(|&row| fits(Atom::Glue(victim), row)).map(|row| row as usize).collect();
         }
         arrow.parts = parts;
         arrow
     }
 
-    /// So many redstone blocks may be between a piston and the glue that it pushes.
+    /// So many blocks may be between a piston and the glue that it pushes.
     fn rows(&self) -> i32 {
         if self.pull || self.without.has("redstone") { 0 } else { self.world.reach() }
     }
@@ -256,7 +256,7 @@ impl<'a> Arrow<'a> {
         })
     }
 
-    /// The spots for a column, with more and more redstone blocks between the pistons and the glue that they push.
+    /// The spots for a column, with more and more redstone blocks or glass between the pistons and the glue that they push.
     fn spots(&mut self, column: &Column) -> Vec<(Piston, Spot)> {
         let (victim, here) = (self.victim, (0, 0));
         let first = |p: &(usize, usize)| &self.parts[p.0][p.1];
@@ -269,7 +269,7 @@ impl<'a> Arrow<'a> {
         let (mut out, mut around) = (vec![], [None, None]);
         for row in 0..=self.rows() {
             // Longer rows only if nothing else works.
-            if row > 1 && !out.is_empty() || row > 0 && [Atom::Solid(victim), Atom::Power(victim, On::Still)].into_iter().any(|a| self.hit(column, (a, here, row - 1))) {
+            if row > 1 && !out.is_empty() || row > 0 && self.hit(column, (Atom::Solid(victim), here, row - 1)) {
                 break;
             }
             if self.hit(column, (Atom::Glue(victim), here, row)) {
@@ -327,7 +327,7 @@ impl<'a> Arrow<'a> {
         let (face, x) = (first.piston.face, first.role().x);
         let lanes = |n: &Near| if n.side { vec![(1, 0), (-1, 0), (0, 1), (0, -1)] } else { vec![(0, 0)] };
         // For every block that it needs: its options.
-        let mut needs: Vec<Vec<Vec<Block>>> = vec![vec![(0..row).flat_map(|k| [Atom::Solid(v), Atom::Power(v, On::Still)].map(|a| (a, here, k))).chain([(Atom::Glue(v), here, row)]).collect()]];
+        let mut needs: Vec<Vec<Vec<Block>>> = vec![vec![(0..row).map(|k| (Atom::Solid(v), here, k)).chain([(Atom::Glue(v), here, row)]).collect()]];
         needs.extend(cover.iter().map(|n| {
             let other = (!n.side && n.dx < x).then(|| vec![(Atom::Solid(n.segment), here, n.dx)]);
             lanes(n).into_iter().map(|l| vec![(Atom::Glue(n.segment), l, n.dx)]).chain(other).collect()

@@ -239,7 +239,7 @@ impl Builder<'_> {
                     let prices = &prices[bit * count..][..count];
                     let mut cost = prices[needs.contact];
                     for j in 0..needs.plate {
-                        let block = costs[victim].least(BLOCK, lane, (64 * k + bit) as i32 + needs.front + j, false);
+                        let block = [BLOCK, OBSERVER].map(|kind| costs[victim].least(kind, lane, (64 * k + bit) as i32 + needs.front + j, false)).into_iter().min().unwrap_or(FAR);
                         // In a longer row the first ones hang on the last.
                         cost += if block == 0 { 0.0 } else if block == FAR && needs.plate == 1 { f64::INFINITY } else { extra(victim, 1) };
                     }

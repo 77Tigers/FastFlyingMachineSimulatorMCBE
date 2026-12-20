@@ -95,7 +95,7 @@ impl Builder<'_> {
         let mut asked = vec![[false; KINDS]; self.n];
         let wants = around.used(options.iter().map(|o| o.1));
         wants.iter().map(|&i| &around.wants[i]).for_each(|want| asked[want.near.segment][want.what] = true);
-        asked[group.victim][BLOCK] |= options.iter().any(|o| plan.spots[o.0].plate > 0);
+        [BLOCK, OBSERVER].iter().for_each(|&kind| asked[group.victim][kind] |= options.iter().any(|o| plan.spots[o.0].plate > 0));
         // All places where the blocks around its pistons may be.
         let mut news: Vec<Atom> = vec![];
         let wanted: Vec<usize> = (0..self.n).filter(|&s| asked[s].contains(&true) && close(&mut area.clone(), s)).collect();
@@ -169,12 +169,12 @@ impl Builder<'_> {
         next.orbits += 1;
         next.pistons.push(Placed { job, orbit: next.orbits, spot, at, needs: Few::default(), source: usize::MAX, blocks: Few::default() });
         for k in 0..want.plate {
-            let block = Source { segment: victim, kind: Kind::Redstone, at: (at.0, at.1 + want.contact + k), through: None };
-            let there = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| o.at == block.at));
+            let place = (at.0, at.1 + want.contact + k);
+            let there = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| o.at == place));
             let i = match there {
                 Some(i) => i,
                 None => {
-                    let block = self.source(&mut next, block)?;
+                    let block = self.plate(&mut next, victim, place)?;
                     Self::add(&mut next, block)
                 }
             };
@@ -294,6 +294,11 @@ impl Builder<'_> {
         }
         state.sources[slot] = Some(source);
         slot
+    }
+
+    /// A block for a piston to push where glue would stick to it: redstone, or glass where the power of that is in the way.
+    pub(super) fn plate(&mut self, state: &mut State, segment: usize, at: At) -> Option<Source> {
+        [Kind::Redstone, Kind::Glass].into_iter().find_map(|kind| self.source(state, Source { segment, kind, at, through: None }))
     }
 
     /// Checks that a source may be where it is; an observer also gets its glue and a place behind that.

@@ -453,7 +453,7 @@ impl Builder<'_> {
             new.blocks.push(match there {
                 Some(i) => i,
                 None => {
-                    let block = self.source(&mut next, Source { segment: victim, kind: Kind::Redstone, at: place, through: None })?;
+                    let block = self.plate(&mut next, victim, place)?;
                     cost += slope[victim];
                     atoms.extend(Self::source_atoms(&block));
                     Self::add(&mut next, block)

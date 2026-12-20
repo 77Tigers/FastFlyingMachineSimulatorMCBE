@@ -46,7 +46,7 @@ pub struct Spot {
     pub source: usize,
     /// The block of the victim that it pushes or pulls, in its own lane.
     pub contact: i32,
-    /// Redstone blocks from there on, before the glue that they push: the piston does not stick to its victim then.
+    /// Redstone blocks or glass from there on, before the glue that they push: the piston does not stick to its victim then.
     pub plate: i32,
     /// Sets of glue that carry it; one set is enough. Behind it any other block of that segment will do.
     pub covers: Vec<Vec<Near>>,
