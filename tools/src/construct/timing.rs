@@ -294,6 +294,13 @@ pub struct Memory {
     pub(super) clashes: Arc<Mutex<super::build::Clashing>>,
 }
 
+impl Memory {
+    /// Time to start over: it takes about 100 MB.
+    pub fn full(&self) -> bool {
+        self.clashes.lock().unwrap().len() > 500_000
+    }
+}
+
 /// A block near a piston: its lane and x, from the piston at tick 0.
 type Block = (Atom, Lane, i32);
 

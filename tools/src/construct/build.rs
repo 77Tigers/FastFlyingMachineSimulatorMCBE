@@ -234,9 +234,6 @@ struct Builder<'a> {
     points: bool,
     /// Is the flyer loose: only the blocks that pistons need are there, and what connects them is an estimate?
     loose: bool,
-    /// If not 0: so many spots at most are tried for a piston.
-    few: usize,
-    luck: f64,
     /// Was there a place for the last piston, but a too heavy one?
     full: bool,
     why: &'static str,
@@ -450,7 +447,7 @@ impl Feed {
 
 impl<'a> Builder<'a> {
     fn new(plan: &'a Plan, tables: &'a Tables, mix: &[usize], seed: u64) -> Self {
-        Builder { plan, tables, price: Price::new(GROWTH.0), n: plan.world.segments.len(), free: vec![], bad: vec![], at_hand: vec![cell::Cell::new((0, [0; 2])); 1 << AT_HAND], clashes: HashMap::new(), slime: 0, costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, alike: seed % 2 == 1, points: false, loose: false, few: 0, luck: 1.0, full: false, why: "", watch: None }
+        Builder { plan, tables, price: Price::new(GROWTH.0), n: plan.world.segments.len(), free: vec![], bad: vec![], at_hand: vec![cell::Cell::new((0, [0; 2])); 1 << AT_HAND], clashes: HashMap::new(), slime: 0, costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, alike: seed % 2 == 1, points: false, loose: false, full: false, why: "", watch: None }
     }
 
     /// Bad offsets `x of b - x of a`, in the same lane and beside it. `same`: both stick to each other.
@@ -934,15 +931,6 @@ impl<'a> Builder<'a> {
         let mut options = self.spots(state, job, column);
         let weights = self.weights(state);
         let loads = self.heavy(&weights);
-        if self.few > 0 && options.len() > self.few {
-            // Those that add least to the segments that would carry the piston, and some luck.
-            let mut ranked: Vec<(f64, usize)> = options.iter().map(|&s| {
-                let least = self.riding(s, &weights).into_iter().fold(f64::INFINITY, f64::min);
-                ((least + 1.0) * self.luck.powi(self.mixer.below(5) as i32), s)
-            }).collect();
-            ranked.sort_by(|a, b| a.0.total_cmp(&b.0));
-            options = ranked.into_iter().take(self.few).map(|r| r.1).collect();
-        }
         let before = self.energy(&loads);
         let room = (most - before) / state.order() as f64;
         // So many blocks of a segment still fit in the energy that is left.
