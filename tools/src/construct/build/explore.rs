@@ -58,6 +58,9 @@ impl Site {
     }
 }
 
+/// The load that stands for a flyer that will not do.
+const NOTHING: usize = 999;
+
 /// What can be changed, and how many turns it gets.
 const EDITS: [(&str, usize); 7] = [("none", 4), ("word", 4), ("goes", 2), ("split", 3), ("join", 1), ("half", 2), ("cycle", 1)];
 
@@ -260,7 +263,7 @@ impl Explorer {
     pub fn new(start: &Layout, without: Without, seed: u64, me: usize) -> Self {
         let mut best = Site::new(start.clone());
         if start.cells.iter().any(|c| without.bars(c.kind, start.world.slime[c.segment])) || start.world.pistons.iter().any(|p| without.has(if p.sticky { "sticky" } else { "piston" })) {
-            best.loads.fill(999);
+            best.loads.fill(NOTHING);
             best.energy = f64::INFINITY;
         }
         let mut pool = Pool(BTreeMap::new());
@@ -271,6 +274,11 @@ impl Explorer {
     /// The lightest flyer that any of the builders found.
     pub fn best(&self) -> &Layout {
         &self.best.layout
+    }
+
+    /// Its weight, see `score`. 999 if it still has blocks that it should not have.
+    pub fn weight(&self) -> f64 {
+        score(&self.best.loads)
     }
 
     /// Changes flyers until it has met the others so many times.

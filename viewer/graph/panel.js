@@ -13,8 +13,9 @@ const $=id=>document.getElementById(id);
 const SPACING=125,SETTINGS='fastflyer-graph',BUDGET=80,SHOWN=8; // BUDGET: estimates for suggestions, SHOWN: suggestions in the list
 const SHOWS=['moves','who','heat','parts','length','possible','limit','live']; // the switches of the menu, #show-NAME; 2: since the defaults changed
 const SHOWN_VERSION=2;
-/** The blocks that a build may be without, in the order of `BLOCKS` in tools/src/construct/timing.rs, and as the page calls them. */
-const BLOCKS=[['slime','Slime'],['honey','Honey'],['piston','Piston'],['sticky','Sticky piston'],['redstone','Redstone block'],['observer','Observer'],['rod','Rod']];
+/** The blocks that a build may be without, in the order of `BLOCKS` in tools/src/construct/timing.rs: what the page calls them, and the kind of their
+ * cells (256: the bit of a sticky piston). */
+const BLOCKS=[['slime','Slime',1],['honey','Honey',2],['piston','Piston',9],['sticky','Sticky piston',9|256],['redstone','Redstone block',6],['observer','Observer',7],['rod','Rod',8]];
 const shown=name=>$(`show-${name}`).checked;
 const nameOf=({src,dst,kind})=>`${src} ${kind} ${dst}`;
 const sameArrow=a=>b=>a.src===b.src&&a.dst===b.dst&&a.kind===b.kind;
@@ -121,6 +122,7 @@ function nameExplored({marks,text},old){
     const placed=[...there];for(const node of own.nodes)if(!there.includes(node))putBeside(node,placed,own.arrows);
   }
   graph=copyOf(own);$('cycle').value=graph.cycle??'';wanted=shapeOf(own);
+  if(!view.moved&&graph.nodes.some(({x,y})=>[[x,board.clientWidth,view.x],[y,board.clientHeight,view.y]].some(([v,size,from])=>Math.abs(from+view.scale*v-size/2)>size/2-2*R)))fit();
   nameBuilt({marks,names,graph:own});
 }
 /** The graph in the text of a timing. */
@@ -451,6 +453,8 @@ function showBlocks(){
   });
 }
 const withoutBits=()=>BLOCKS.reduce((bits,[name],i)=>bits|without.has(name)<<i,0);
+/** Does the flyer in view have any of them? */
+const hasThem=()=>[...parseFlyer(flyer.bytes).cells.values()].some(cell=>BLOCKS.some(([name,,kind])=>without.has(name)&&kind===((cell&15)===9?cell&(15|256):cell&15)));
 /** The line of a timing for that. */
 const withoutText=()=>without.size?`without ${BLOCKS.map(([name])=>name).filter(name=>without.has(name)).join(' ')}\n`:'';
 
@@ -459,6 +463,7 @@ let soon=0,wish=false; // wish: start when the timing is known
 let wanted=''; // the shape of the graph that a flyer was last made or asked for
 let making=null; // what the maker is at
 const tell=(text,bad=false)=>{state={text,bad};showState();};
+const tellWork=()=>tell(`PL ${making.pl} · ${making.explores?'exploring':'improving'}${making.share===null?'…':` ${Math.round(100*making.share)}%`}`);
 const make=maker({
   found({bytes,marks,weight,explored,text}){
     making.pl=Math.floor(weight);
@@ -466,10 +471,10 @@ const make=maker({
       if(!making.went)port.remember(); // undo goes back to the graph as it was
       making.went=true;port.install(bytes,{explored:{marks,text}});
     }else port.install(bytes,{built:{marks,names:making.names,graph:making.graph}});
-    flyer.pl=making.pl;
-    tell(`PL ${making.pl} · ${explored?'exploring':'improving'}…`);
+    flyer.pl=making.pl;tellWork();
     if(!port.editing())settle(); // a flyer that is being watched stays as it is
   },
+  went(share,explores){Object.assign(making,{share,explores});if(making.pl!==undefined)tellWork();},
   ended(failed){
     if(!failed)return settle();
     const {job,words}=making;
@@ -494,8 +499,9 @@ function start(on=false){
   if(fresh()&&!on)return tell('');
   if(!one)return why('Draw some arrows first');
   if($('explore').checked&&fresh()&&plNow()!==null){ // it needs no timing: the flyer in view has one
-    making={pl:flyer.pl??plNow()};tell(`PL ${making.pl} · exploring…`);
-    return make.start('',flyer.bytes,making.pl,'now',withoutBits());
+    making={pl:flyer.pl??plNow(),explores:true,share:null};tellWork();
+    // Any flyer without the blocks that are left out is better than one that has them: the builder says 999 for those.
+    return make.start('',flyer.bytes,hasThem()?999:making.pl,'now',withoutBits());
   }
   if(one.pending||one.nodes.some(i=>now.byName.get(graph.nodes[i].name)?.waiting!==undefined)){wish=true;return tell('Looking for a timing…');}
   if(more.length)return why('These are separate flyers: connect them, or delete all but one');
@@ -503,11 +509,11 @@ function start(on=false){
   if(one.got.some(value=>Math.abs(value-one.moves)>1e-6))return why('Every segment needs the same number of moves');
   if(one.arrows.some(arrow=>arrow.moves%1))return why('Arrows need whole numbers of moves');
   if(!one.timing.words)return why(one.timing.complete?'No timing works for this graph':'Found no timing for this graph');
-  making={job:one.job,words:one.timing.words,names:one.nodes.map(i=>graph.nodes[i].name),graph:copyOf(graph)};
+  making={job:one.job,words:one.timing.words,names:one.nodes.map(i=>graph.nodes[i].name),graph:copyOf(graph),share:null};
   // Only what is lighter than the flyer in view may take its place.
-  const pl=!on||!fresh()?null:flyer.pl??plNow();
+  const pl=!on||!fresh()||hasThem()?null:flyer.pl??plNow();
   if(pl!==null)making.pl=pl;
-  tell(pl===null?'Building…':`PL ${pl} · improving…`);
+  if(pl===null)tell('Building…');else tellWork();
   make.start(withoutText()+timingText(one.timing,one.arrows),flyer?.bytes,pl??Infinity,$('explore').checked?'on':'',withoutBits());
 }
 

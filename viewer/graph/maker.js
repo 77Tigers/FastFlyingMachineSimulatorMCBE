@@ -18,8 +18,9 @@ const load=async()=>{
 
 /** `found({bytes,marks,weight})` gets lighter and lighter flyers, at most one per second. `ended(failed)` comes once at the end: null, or
  * {error, timing} if there is no flyer; timing: another timing may work. `seeds`: how many builders, a power of two, `most`: so much work in all. A flyer of another graph
- * has `explored`. */
-export function maker({found,ended,seeds=SEEDS,most=Infinity}){
+ * has `explored`. `went(share,exploring)`: this much of
+ * the work is done if nothing lighter comes, null if it goes on until it is told to stop. */
+export function maker({found,ended,went=()=>{},seeds=SEEDS,most=Infinity}){
   let workers=[],job=0,got=[],best=null,text='',known=null,forever=false;
   let explores=false,exploring=false,without=0; // whether the graph may change, and whether that has begun; without: blocks to leave out then, as bits
   let done=0,enough=0,round=0,size=0; // work so far, work when the lowest PL was found, the number and the size of the round
@@ -36,13 +37,15 @@ export function maker({found,ended,seeds=SEEDS,most=Infinity}){
   function end(failed){put();if(workers.length){stop();ended(failed);}}
   function ask(){
     if(explores&&!exploring&&best){exploring=true;done=enough=round=0;}
+    const until=Math.max(PATIENCE*enough,exploring?ENOUGH:LEAST);
+    went(forever||!best?null:Math.min(1,done/until),exploring);
     if(exploring){
-      if(!forever&&done>=Math.max(PATIENCE*enough,ENOUGH))return end(null);
+      if(!forever&&done>=until)return end(null);
       size=EXPLORE;got=[];job++;
       const from=round?new Uint8Array():best.bytes;
       return workers.forEach(one=>one.postMessage({job,explore:true,without,seed:0,effort:size,best:seen?.one.weight??Infinity,known:from}));
     }
-    size=Math.min(FIRST*2**(round>>1),LARGEST,most-done,best&&!forever?Math.max(PATIENCE*enough,LEAST)-done:Infinity);
+    size=Math.min(FIRST*2**(round>>1),LARGEST,most-done,best&&!forever?until-done:Infinity);
     if(size<=1e-9)return end(null);
     got=[];job++;
     // The first flyer is often for a graph that was changed a little: what is in view may be close already.

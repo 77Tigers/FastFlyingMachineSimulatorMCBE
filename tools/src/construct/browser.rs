@@ -113,7 +113,7 @@ async fn explore(known: Vec<u8>, without: Without, seed: u32, meetings: usize, (
     let mut explorer = if known.is_empty() { last.ok_or("nothing to go on from")? } else { Explorer::new(&read(&known)?, without, seed as u64, me) };
     let crew = Crew { line: &Page, me, count };
     explorer.go(&crew, meetings, &|loads, layout| offer(loads, layout, explored)).await;
-    let best = explored(explorer.best());
+    let best = explored(explorer.best()).map(|best| Output { weight: explorer.weight(), ..best });
     EXPLORER.with(|e| *e.borrow_mut() = Some(explorer));
     best
 }
