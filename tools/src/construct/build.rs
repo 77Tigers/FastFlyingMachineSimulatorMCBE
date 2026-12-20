@@ -19,9 +19,11 @@ mod known;
 mod mates;
 mod points;
 mod symmetry;
+mod ties;
 pub mod trial;
 use crew::Crew;
 use symmetry::Symmetry;
+use ties::Ties;
 
 /// Lanes per side of the board. Nothing stands on the outer lanes.
 const SIZE: usize = 26;
@@ -39,6 +41,8 @@ const DEEP: u8 = 24;
 const SHORT: u8 = 6;
 /// Ways to choose the blocks around a piston, before its place is given up.
 const ATTEMPTS: usize = 8;
+/// So many times another path is looked for, if two materials are not enough for the first one.
+const AGAIN: usize = 3;
 /// Glue this far along x (half of it each way) can touch a piston at some tick.
 const NEAR: usize = 41;
 
@@ -125,7 +129,7 @@ struct Source {
 struct State {
     /// Per group: how its moves are shared out.
     choice: Vec<Vec<Share>>,
-    slime: u64,
+    ties: Ties,
     glue: Vec<Vec<At>>,
     sources: Vec<Option<Source>>,
     pistons: Vec<Placed>,
@@ -186,6 +190,10 @@ pub(super) struct Tables {
     found: Arc<Mutex<Clashing>>,
     /// The ticks at which glue takes a piston along: per spot and role, see `ride`.
     rides: Vec<Vec<Arc<Vec<u64>>>>,
+    /// Per two segments: the offsets at which their glue would stick together if it was the same, in the same lane and beside it.
+    touch: Vec<[Offsets; 2]>,
+    /// Per group: the shares whose pistons only work if the segment that brings them is of another material, and that segment.
+    apart: Vec<HashMap<Share, usize>>,
     /// See `Symmetry::round`.
     symmetries: OnceLock<Vec<Arc<Symmetry>>>,
     mates: OnceLock<mates::Mates>,
@@ -219,9 +227,8 @@ struct Builder<'a> {
     costs: Vec<Costs>,
     /// Clashes that were asked for lately, each in the place that its key gives.
     at_hand: Vec<cell::Cell<(u64, [Offsets; 2])>>,
-    /// For lists of new atoms: what clashes with them. All of it is for the materials in `slime`.
+    /// For lists of new atoms: what clashes with them, as if all glue was of different materials.
     clashes: HashMap<Vec<usize>, Clashes>,
-    slime: u64,
     steps: usize,
     /// How many of the turns each squeezer gets, and the one that had the last turn.
     mix: Vec<usize>,
@@ -417,7 +424,43 @@ impl Tables {
             kind: 2 * spot.kind as u64 + 1, segments: [spot.source as u8, q.victim as u8], column: q.column as u32,
             carriers: q.roles.iter().flat_map(|r| &r.carry).fold(0, |all, c| all | c),
         }));
-        Tables { kinds, found: memory.clashes.clone(), rides, symmetries: OnceLock::new(), mates: OnceLock::new() }
+        let apart = plan.groups.iter().map(|g| g.sets.iter().filter_map(|(&share, spots)| {
+            let source = plan.spots[*spots.first()?].source;
+            spots.iter().all(|&s| !plan.spots[s].same && plan.spots[s].source == source).then_some((share, source))
+        }).collect()).collect();
+        let mut tables = Tables { kinds, found: memory.clashes.clone(), rides, touch: vec![], apart, symmetries: OnceLock::new(), mates: OnceLock::new() };
+        let pairs = (0..n).flat_map(|s| (0..n).map(move |t| (s, t)));
+        tables.touch = pairs.map(|(s, t)| {
+            let [same, other] = [true, false].map(|same| tables.clash(plan, Atom::Glue(s), Atom::Glue(t), same));
+            if s == t { [0; 2] } else { [same[0] & !other[0], same[1] & !other[1]] }
+        }).collect();
+        tables
+    }
+
+    /// Bad offsets `x of b - x of a`, in the same lane and beside it, looked up or worked out. `same`: both stick to each other.
+    fn clash(&self, plan: &Plan, a: Atom, b: Atom, same: bool) -> [Offsets; 2] {
+        let (a, b, key, apart) = self.key(plan.world.segments.len(), a, b, same);
+        let found = self.found.lock().unwrap().get(&key).copied();
+        let sets = found.unwrap_or_else(|| {
+            let sets = [false, true].map(|side| plan.world.clash(a, b, side));
+            self.found.lock().unwrap().insert(key, sets);
+            sets
+        });
+        [sets[0], if apart { 0 } else { sets[1] }]
+    }
+
+    /// The number that stands for two kinds of atoms and the segments that they share, never 0. Glue of other material is like any solid block,
+    /// but nothing beside it matters.
+    fn key(&self, n: usize, a: Atom, b: Atom, same: bool) -> (Atom, Atom, u64, bool) {
+        let (a, b, apart) = match (a, b) {
+            (Atom::Glue(s), Atom::Glue(f)) if s != f && !same => (Atom::Solid(s), Atom::Solid(f), true),
+            _ => (a, b, false),
+        };
+        let [one, two] = [a, b].map(|atom| &self.kinds[code(n, atom)]);
+        let (s, f) = (one.segments, two.segments);
+        // Two pistons of one kind may be carried by others, besides their source and victim.
+        let shared = [s[0] == f[0], s[0] == f[1], s[1] == f[0], s[1] == f[1], one.column == two.column, one.carriers >> f[0] & 1 == 1, two.carriers >> s[0] & 1 == 1];
+        (a, b, shared.into_iter().fold((one.kind + 1) << 28 | two.kind, |key, bit| key << 1 | bit as u64), apart)
     }
 }
 
@@ -447,31 +490,17 @@ impl Feed {
 
 impl<'a> Builder<'a> {
     fn new(plan: &'a Plan, tables: &'a Tables, mix: &[usize], seed: u64) -> Self {
-        Builder { plan, tables, price: Price::new(GROWTH.0), n: plan.world.segments.len(), free: vec![], bad: vec![], at_hand: vec![cell::Cell::new((0, [0; 2])); 1 << AT_HAND], clashes: HashMap::new(), slime: 0, costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, alike: seed % 2 == 1, points: false, loose: false, full: false, why: "", watch: None }
+        Builder { plan, tables, price: Price::new(GROWTH.0), n: plan.world.segments.len(), free: vec![], bad: vec![], at_hand: vec![cell::Cell::new((0, [0; 2])); 1 << AT_HAND], clashes: HashMap::new(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, alike: seed % 2 == 1, points: false, loose: false, full: false, why: "", watch: None }
     }
 
-    /// Bad offsets `x of b - x of a`, in the same lane and beside it. `same`: both stick to each other.
+    /// The same as `Tables::clash`, with those that were asked for lately at hand.
     fn table(&self, a: Atom, b: Atom, same: bool) -> [Offsets; 2] {
-        // Glue of other material is like any solid block, but nothing beside it matters.
-        let (a, b, apart) = match (a, b) {
-            (Atom::Glue(s), Atom::Glue(f)) if s != f && !same => (Atom::Solid(s), Atom::Solid(f), true),
-            _ => (a, b, false),
-        };
-        let [one, two] = [a, b].map(|atom| &self.tables.kinds[code(self.n, atom)]);
-        let (s, f) = (one.segments, two.segments);
-        // Two pistons of one kind may be carried by others, besides their source and victim.
-        let shared = [s[0] == f[0], s[0] == f[1], s[1] == f[0], s[1] == f[1], one.column == two.column, one.carriers >> f[0] & 1 == 1, two.carriers >> s[0] & 1 == 1];
-        // Never 0.
-        let key = shared.into_iter().fold((one.kind + 1) << 28 | two.kind, |key, bit| key << 1 | bit as u64);
+        let (_, _, key, apart) = self.tables.key(self.n, a, b, same);
         let place = (key.wrapping_mul(0x9e3779b97f4a7c15) >> (64 - AT_HAND)) as usize;
         let (last, mut sets) = self.at_hand[place].get();
         if last != key {
-            let found = self.tables.found.lock().unwrap().get(&key).copied();
-            sets = found.unwrap_or_else(|| {
-                let sets = [false, true].map(|side| self.plan.world.clash(a, b, side));
-                self.tables.found.lock().unwrap().insert(key, sets);
-                sets
-            });
+            let (a, b, ..) = self.tables.key(self.n, a, b, same);
+            sets = self.tables.clash(self.plan, a, b, true);
             self.at_hand[place].set((key, sets));
         }
         [sets[0], if apart { 0 } else { sets[1] }]
@@ -499,13 +528,6 @@ impl<'a> Builder<'a> {
         [Some((Atom::Solid(s), source.at)), own, other].into_iter().flatten()
     }
 
-    fn sticks(state: &State, a: Atom, b: Atom) -> bool {
-        match (a, b) {
-            (Atom::Glue(a), Atom::Glue(b)) => state.slime >> a & 1 == state.slime >> b & 1,
-            _ => true,
-        }
-    }
-
     /// Where each of `news` may go within the area: a board each, in `out`. What it says outside of the area means nothing.
     fn free(&mut self, state: &State, atoms: &[(Atom, At)], news: &[Atom], area: &Area, out: &mut Vec<u64>) {
         // Per lane one number for each of `news`: what is wrong there.
@@ -519,12 +541,14 @@ impl<'a> Builder<'a> {
         bad.resize((high + 2) * wide * count + 2 * count, 0u64);
         // The same lists of `news` come back again and again.
         let codes: Vec<usize> = news.iter().map(|&new| code(self.n, new)).collect();
-        if self.slime != state.slime || self.clashes.len() > MOST_LISTS {
+        if self.clashes.len() > MOST_LISTS {
             self.clashes.clear();
-            self.slime = state.slime;
         }
         let Clashes { mut rows, mut sets } = self.clashes.remove(&codes).unwrap_or_default();
         rows.resize(5 * self.n + self.plan.spots.len(), (0, false));
+        // Glue that must have the same material sticks together too: those rows are made anew every time.
+        let glue: Vec<(usize, usize)> = news.iter().enumerate().filter_map(|(k, &new)| if let Atom::Glue(s) = new { Some((k, s)) } else { None }).collect();
+        let mut stuck: Vec<Option<Vec<[Offsets; 2]>>> = vec![None; self.n];
         for &(atom, (i, x)) in atoms {
             if (i / SIZE + 1).wrapping_sub(area.y.0) >= high || (i % SIZE + 1).wrapping_sub(area.z.0) >= wide {
                 continue;
@@ -532,10 +556,24 @@ impl<'a> Builder<'a> {
             let row = &mut rows[code(self.n, atom)];
             if row.0 == 0 {
                 let from = sets.len();
-                sets.extend(news.iter().map(|&new| self.table(atom, new, Self::sticks(state, atom, new))));
+                sets.extend(news.iter().map(|&new| self.table(atom, new, matches!((atom, new), (Atom::Glue(s), Atom::Glue(t)) if s == t))));
                 *row = ((sets.len() / count) as u32, sets[from..].iter().any(|s| s[1] != 0));
             }
-            let sets = &sets[(row.0 as usize - 1) * count..row.0 as usize * count];
+            let mut row = *row;
+            let mut sets = &sets[(row.0 as usize - 1) * count..row.0 as usize * count];
+            if let Atom::Glue(t) = atom {
+                if glue.iter().any(|&(_, s)| s != t && state.ties.alike(s, t)) {
+                    row.1 = true;
+                    sets = stuck[t].get_or_insert_with(|| {
+                        let mut sets = sets.to_vec();
+                        for &(k, s) in glue.iter().filter(|g| g.1 != t && state.ties.alike(g.1, t)) {
+                            let touch = self.tables.touch[t * self.n + s];
+                            sets[k] = [sets[k][0] | touch[0], sets[k][1] | touch[1]];
+                        }
+                        sets
+                    });
+                }
+            }
             let (i, up, down) = (first + spot(i), (x - REACH).max(0), (REACH - x).max(0));
             bad[i..i + count].iter_mut().zip(sets).for_each(|(bad, set)| *bad |= set[0] << up >> down);
             if row.1 {
@@ -558,14 +596,35 @@ impl<'a> Builder<'a> {
     }
 
     fn allowed(&self, state: &State, atoms: &[(Atom, At)], new: Atom, at: At) -> bool {
+        self.room(state, atoms, new, at).is_some()
+    }
+
+    /// May it go there? For glue also says, as bits, which other segments it would stick to if they were of the same material.
+    fn room(&self, state: &State, atoms: &[(Atom, At)], new: Atom, at: At) -> Option<u64> {
         let here = lane(at.0);
         let edge = SIZE as i32 - 1;
-        (1..edge).contains(&here.0) && (1..edge).contains(&here.1) && (1..LONG as i32 - 1).contains(&at.1) && atoms.iter().all(|&(atom, (i, x))| {
+        ((1..edge).contains(&here.0) && (1..edge).contains(&here.1) && (1..LONG as i32 - 1).contains(&at.1)).then_some(())?;
+        let mut touched = 0;
+        for &(atom, (i, x)) in atoms {
             let to = lane(i);
             let apart = (here.0 - to.0).abs() + (here.1 - to.1).abs();
-            apart > 1 || (at.1 - x).abs() > REACH
-                || self.table(atom, new, Self::sticks(state, atom, new))[apart as usize] >> (at.1 - x + REACH) & 1 == 0
-        })
+            if apart > 1 || (at.1 - x).abs() > REACH {
+                continue;
+            }
+            let bad = |sets: [Offsets; 2]| sets[apart as usize] >> (at.1 - x + REACH) & 1 == 1;
+            match (atom, new) {
+                (Atom::Glue(t), Atom::Glue(s)) if s != t => {
+                    if bad(self.table(atom, new, false)) {
+                        return None;
+                    }
+                    touched |= (bad(self.tables.touch[t * self.n + s]) as u64) << t;
+                }
+                _ if bad(self.table(atom, new, true)) => return None,
+                _ => (),
+            }
+        }
+        let Atom::Glue(s) = new else { return Some(0) };
+        state.ties.fits(s, touched).then_some(touched)
     }
 
     /// Blocks that each segment moves.
@@ -746,10 +805,12 @@ impl<'a> Builder<'a> {
             let Some(source) = state.sources.iter().flatten().find(|o| o.segment == s) else { return true };
             let (atoms, mut beside) = (self.atoms(state), around(source.at));
             self.mixer.shuffle(&mut beside);
-            let Some(&first) = beside.iter().find(|&&at| self.allowed(state, &atoms, Atom::Glue(s), at)) else { return false };
-            state.glue[s].push(first);
+            if !beside.iter().any(|&at| self.put(state, &atoms, s, at)) {
+                return false;
+            }
         }
-        loop {
+        let mut again = 0;
+        'next: loop {
             let glue = &state.glue[s];
             if glue.len() > 128 {
                 return false;
@@ -805,10 +866,16 @@ impl<'a> Builder<'a> {
                 layers.push(next);
             };
             // Walk back; any of the shortest paths will do.
-            let mut at = end;
+            let (mut at, before) = (end, state.glue[s].len());
             for layer in layers.iter().rev() {
-                if !state.glue[s].contains(&at) {
-                    state.glue[s].push(at);
+                if !state.glue[s].contains(&at) && !self.put(state, &atoms, s, at) {
+                    // Every block could go there, but not all of them together. With what is known now another path may do.
+                    state.glue[s].truncate(before);
+                    again += 1;
+                    if again > AGAIN {
+                        return false;
+                    }
+                    continue 'next;
                 }
                 let back: Vec<At> = around(at).into_iter().filter(|&(i, x)| layer[i] >> x & 1 == 1).collect();
                 at = back[self.mixer.below(back.len())];
@@ -912,6 +979,7 @@ impl<'a> Builder<'a> {
         for s in (0..self.n).filter(|&s| touched >> s & 1 == 1 && state.leads(s)).collect::<Vec<_>>() {
             self.prune(state, s);
         }
+        self.untie(state);
     }
 
     /// Puts a piston where it costs least: tries the `tries` places that look cheapest. Nothing if the energy would get above `most`.
@@ -1082,10 +1150,10 @@ impl<'a> Builder<'a> {
         state.pistons.iter().find(|p| (p.job.0, p.job.1) == (job.0, job.1)).map(|p| self.plan.world.pistons[p.spot].column)
     }
 
-    /// The spots that a piston can have with these materials. Pistons of one column have the same roles.
+    /// The spots that a piston can have with what is known about the materials. Pistons of one column have the same roles.
     fn spots(&self, state: &State, job: Job, column: Option<usize>) -> Vec<usize> {
         let plan = self.plan;
-        let fits = |s: &usize| plan.suits(*s, state.slime) && state.symmetry.as_ref().is_none_or(|y| y.has(*s)) && column.is_none_or(|c| plan.world.pistons[*s].column == c);
+        let fits = |s: &usize| plan.suits(*s, &state.ties.same) && state.symmetry.as_ref().is_none_or(|y| y.has(*s)) && column.is_none_or(|c| plan.world.pistons[*s].column == c);
         plan.groups[job.0].sets[&job.1].iter().copied().filter(fits).collect()
     }
 
@@ -1143,12 +1211,9 @@ impl<'a> Builder<'a> {
                 let s = n.segment;
                 let mut sides: Vec<_> = places(n).into_iter().map(|p| (costs[s].at(GLUE, p), self.mixer.below(16), p)).collect();
                 sides.sort();
-                let &(_, _, p) = sides.iter().find(|&&(c, _, p)| next.glue[s].contains(&p) || (c != FAR && self.allowed(&next, &atoms, Atom::Glue(s), p)))?;
+                let &(_, _, p) = sides.iter().find(|&&(c, _, p)| next.glue[s].contains(&p) || (c != FAR && self.put(&mut next, &atoms, s, p)))?;
                 atoms.push((Atom::Glue(s), p));
                 touched.push(s);
-                if !next.glue[s].contains(&p) {
-                    next.glue[s].push(p);
-                }
                 next.pistons.last_mut().unwrap().needs.push((s, p));
             }
             // Power: from what is there, else from the cheapest new source.
@@ -1219,9 +1284,8 @@ impl<'a> Builder<'a> {
         };
         let new = !state.glue[s].contains(&glue);
         let still = matches!(source.kind, Kind::Rod(_));
-        if (new && !self.allowed(state, &atoms, Atom::Glue(s), glue)) || !self.allowed(state, &atoms, Atom::Power(s, if still { On::Still } else { On::Pulse }), glue) {
-            return None;
-        }
+        let touched = if new { self.room(state, &atoms, Atom::Glue(s), glue)? } else { 0 };
+        self.allowed(state, &atoms, Atom::Power(s, if still { On::Still } else { On::Pulse }), glue).then_some(())?;
         let mut faces: Vec<u8> = (0..6).collect();
         self.mixer.shuffle(&mut faces);
         let face = faces.into_iter().find(|&d| {
@@ -1230,38 +1294,9 @@ impl<'a> Builder<'a> {
         })?;
         (source.at, source.kind) = (beyond(glue, face), if still { Kind::Rod(face ^ 1) } else { Kind::Observer(face ^ 1) });
         if new {
-            state.glue[s].push(glue);
+            Self::paste(state, s, glue, touched);
         }
         Some(source)
-    }
-
-    /// Slime or honey for every segment, mostly different for segments that share pistons.
-    fn materials(&mut self, symmetry: &Option<Arc<Symmetry>>) -> u64 {
-        if let Some(slime) = self.plan.without.glue() {
-            return if slime { u64::MAX >> (64 - self.n) } else { 0 };
-        }
-        let knots = symmetry.as_ref().map_or(&self.plan.knots, |y| &y.knots);
-        let mut order: Vec<usize> = (0..self.n).filter(|&s| knots[s].0 == s).collect();
-        self.mixer.shuffle(&mut order);
-        let pairs = self.plan.pairs();
-        let (mut slime, mut done) = (0u64, 0u64);
-        for knot in order {
-            let members = (0..self.n).filter(|&s| knots[s].0 == knot).fold(0, |set, s| set | 1u64 << s);
-            let first = (0..self.n).filter(|&s| knots[s] == (knot, true)).fold(0, |set, s| set | 1u64 << s);
-            // How many neighbours that have a material already would have the same one.
-            let mut votes = [0, 0];
-            for &(a, b) in &pairs {
-                for (me, other) in [(a, b), (b, a)] {
-                    if members >> me & 1 == 1 && done >> other & 1 == 1 {
-                        votes[((first >> me ^ slime >> other) & 1) as usize] += 1;
-                    }
-                }
-            }
-            let flip = if votes[0] == votes[1] { self.mixer.below(2) == 1 } else { votes[0] > votes[1] };
-            slime |= if flip { members & !first } else { first };
-            done |= members;
-        }
-        slime
     }
 
     /// The moves of a group that are left after these shares, in all and per arrow. None if they do not go together.
@@ -1277,10 +1312,10 @@ impl<'a> Builder<'a> {
         Some((left, counts))
     }
 
-    /// Completes the choice for a group and its images at random, with what these materials allow. Returns the pistons
+    /// Completes the choice for a group and its images at random, with what the materials allow. Returns the pistons
     /// to place.
     fn share(&mut self, state: &mut State, group: usize) -> Option<Vec<Job>> {
-        let (plan, g, slime) = (self.plan, &self.plan.groups[group], Some(state.slime));
+        let (plan, g) = (self.plan, &self.plan.groups[group]);
         let mut jobs = vec![];
         let wish = if self.alike { self.wish(state, group) } else { vec![] };
         loop {
@@ -1288,11 +1323,12 @@ impl<'a> Builder<'a> {
             if left == 0 {
                 return Some(jobs);
             }
-            let mut options: Vec<Vec<(usize, Share)>> = plan.next(g, left, &counts, slime).filter_map(|(share, ..)| {
+            let same = Some(&state.ties.same[..]);
+            let mut options: Vec<Vec<(usize, Share)>> = plan.next(g, left, &counts, same).filter_map(|(share, ..)| {
                 let images = state.shares(group, share);
                 let here: Vec<Share> = images.iter().filter(|i| i.0 == group).map(|i| i.1).collect();
                 let (left, counts) = Self::left(g, &[&state.choice[group], &here[..]].concat())?;
-                plan.covers(g, left, &counts, slime).then_some(images)
+                plan.covers(g, left, &counts, same).then_some(images)
             }).collect();
             if options.is_empty() {
                 return None;
@@ -1302,14 +1338,19 @@ impl<'a> Builder<'a> {
             }
             let images = options.swap_remove(self.mixer.below(options.len()));
             jobs.extend((0..images[0].1.1.count_ones() as usize).map(|i| (group, images[0].1, i)));
-            images.into_iter().for_each(|(group, share)| state.choice[group].push(share));
+            for (group, share) in images {
+                if let Some(&source) = self.tables.apart[group].get(&share) {
+                    state.ties.tie(plan.groups[group].victim, 1 << source).then_some(())?;
+                }
+                state.choice[group].push(share);
+            }
         }
     }
 
-    /// A flyer without blocks yet, its materials at random.
-    fn empty(&mut self, symmetry: Option<Arc<Symmetry>>) -> State {
-        let slime = self.materials(&symmetry);
-        State { choice: vec![vec![]; self.plan.groups.len()], slime, glue: vec![vec![]; self.n], sources: vec![], pistons: vec![], orbits: 0, symmetry, middle: (0, 0) }
+    /// A flyer without blocks yet.
+    fn empty(&self, symmetry: Option<Arc<Symmetry>>) -> State {
+        let choice = vec![vec![]; self.plan.groups.len()];
+        State { ties: self.ties(&choice).expect("the plan has materials"), choice, glue: vec![vec![]; self.n], sources: vec![], pistons: vec![], orbits: 0, symmetry, middle: (0, 0) }
     }
 
     fn start(&mut self, tries: usize) -> Option<State> {
@@ -1493,7 +1534,7 @@ impl<'a> Builder<'a> {
 
     fn layout(&self, state: &State) -> Layout {
         let mut world = self.plan.world.clone();
-        world.slime = (0..self.n).map(|s| state.slime >> s & 1 == 1).collect();
+        world.slime = self.materials(state);
         world.pistons = state.pistons.iter().map(|p| self.plan.world.pistons[p.spot].clone()).collect();
         let mut cells: Vec<Cell> = state.glue.iter().enumerate()
             .flat_map(|(segment, glue)| glue.iter().map(move |&(i, x)| Cell { segment, kind: Kind::Glue, lane: lane(i), x })).collect();

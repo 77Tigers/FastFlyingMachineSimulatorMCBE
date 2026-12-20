@@ -1,6 +1,5 @@
 //! Flyers that look the same after a turn or a mirror and a shift in time: every segment becomes another one (or
 //! itself). The builder then only looks for a part of the flyer, the rest are its images.
-use super::super::timing::parity;
 use super::crew::{parts, Pack};
 use super::*;
 use std::collections::HashMap;
@@ -17,12 +16,10 @@ pub(super) struct Symmetry {
     group: Vec<usize>,
     arrow: Vec<Vec<usize>>,
     spot: Vec<Option<usize>>,
-    /// Like `Plan::knots`.
-    pub knots: Vec<(usize, bool)>,
     c: i32,
 }
 
-parts! { Symmetry { order turn tick segment shift group arrow spot knots c } }
+parts! { Symmetry { order turn tick segment shift group arrow spot c } }
 
 /// The most images, the first one included.
 const MOST: usize = 4;
@@ -120,7 +117,7 @@ impl Symmetry {
     pub fn random(plan: &Plan, mixer: &mut Mixer) -> Option<Self> {
         let (order, turn, tick) = Self::turn(plan, &ALL, mixer)?;
         let segment = Self::any(plan, order, tick, mixer)?;
-        Self::new(plan, (order, turn, tick, &segment), mixer)
+        Self::new(plan, (order, turn, tick, &segment))
     }
 
     /// Some that a large flyer can have. Those hardly ever work out with a mirror.
@@ -132,12 +129,12 @@ impl Symmetry {
             let Some(segment) = Self::follow(plan, order, tick, &mut mixer) else { continue };
             let new = (order, turn, tick, segment);
             if out.len() < ENOUGH && !seen.contains(&new) {
-                // With slime and honey for the segments and their images either way around.
-                let found = (0..4).find_map(|_| Self::new(plan, (order, turn, tick, &new.3), &mut mixer));
+                let found = Self::new(plan, (order, turn, tick, &new.3));
                 out.extend(found.filter(|y| y.own(plan) <= OWN).map(Arc::new));
                 seen.push(new);
             }
         }
+        out.sort_by_key(|y| std::cmp::Reverse(y.order));
         out
     }
 
@@ -153,8 +150,8 @@ impl Symmetry {
         }).map(|(g, a)| plan.groups[g].counts[a]).sum()
     }
 
-    fn new(plan: &Plan, (order, turn, tick, segment): (usize, usize, i32, &[usize]), mixer: &mut Mixer) -> Option<Self> {
-        let (c, n, all) = (plan.world.c, plan.world.segments.len(), &plan.world.segments);
+    fn new(plan: &Plan, (order, turn, tick, segment): (usize, usize, i32, &[usize])) -> Option<Self> {
+        let (c, all) = (plan.world.c, &plan.world.segments);
         let per = all[0].made(c);
         // The arrows must have images too.
         let group = plan.groups.iter().map(|g| plan.groups.iter().position(|h| h.victim == segment[g.victim])).collect::<Option<Vec<_>>>()?;
@@ -165,9 +162,6 @@ impl Symmetry {
                 Some(&(source, pull)) => h.arrows.iter().position(|&b| b == (segment[source], pull)).filter(|&b| h.counts[b] == g.counts[a]),
             }).collect::<Option<Vec<_>>>()
         }).collect::<Option<Vec<_>>>()?;
-        let edges = plan.knots.iter().enumerate().map(|(s, k)| (s, k.0, k.1));
-        let flip = mixer.below(2) == 1 && plan.without.glue().is_none();
-        let knots = parity(n, &edges.chain((0..n).map(|s| (s, segment[s], flip))).collect::<Vec<_>>())?;
         // The image of a spot does the same with the other segments.
         let key = |i: usize, map: &dyn Fn(usize) -> usize, tick: i32| {
             let (spot, q) = (&plan.spots[i], &plan.world.pistons[i]);
@@ -178,7 +172,7 @@ impl Symmetry {
         let spots: HashMap<_, usize> = (0..plan.spots.len()).map(|i| (key(i, &|s| s, 0), i)).collect();
         let spot = (0..plan.spots.len()).map(|i| spots.get(&key(i, &|s| segment[s], tick)).copied()).collect();
         let shift = all.iter().map(|s| s.made(-tick) + tick * per / c).collect();
-        Some(Symmetry { order, turn, tick, segment: segment.to_vec(), shift, group, arrow, spot, knots, c })
+        Some(Symmetry { order, turn, tick, segment: segment.to_vec(), shift, group, arrow, spot, c })
     }
 }
 
@@ -291,11 +285,8 @@ impl Builder<'_> {
         for (s, at) in new {
             for &(s, at) in &next.blocks(s, at)[1..] {
                 if !next.glue[s].contains(&at) {
-                    if !self.allowed(next, &atoms, Atom::Glue(s), at) {
-                        return None;
-                    }
+                    self.put(next, &atoms, s, at).then_some(())?;
                     atoms.push((Atom::Glue(s), at));
-                    next.glue[s].push(at);
                 }
             }
         }
@@ -358,10 +349,6 @@ impl Builder<'_> {
     }
 
     fn with(&self, state: &State, y: &Arc<Symmetry>, middle: Lane) -> Option<State> {
-        let slime = |s: usize| state.slime >> s & 1 == 1;
-        if (0..self.n).any(|s| slime(s) != slime(y.knots[s].0) ^ y.knots[s].1 ^ y.knots[y.knots[s].0].1) {
-            return None;
-        }
         let mut next = State { symmetry: Some(y.clone()), middle, pistons: vec![], choice: vec![vec![]; state.choice.len()], ..state.clone() };
         self.repeat(&State { glue: vec![vec![]; self.n], ..next.clone() }, &mut next)?;
         for p in &state.pistons {

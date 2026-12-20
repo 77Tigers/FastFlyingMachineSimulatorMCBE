@@ -75,7 +75,7 @@ fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
 
 impl Builder<'_> {
     /// The layout as a state of this plan, whose segments are the same, and the pistons that do not fit it: those still have to be placed. None if
-    /// the plan needs other materials.
+    /// those cannot make all moves.
     pub(super) fn read(&mut self, layout: &Layout) -> Option<(State, Vec<Job>)> {
         self.read_part(layout, 0)
     }
@@ -90,23 +90,21 @@ impl Builder<'_> {
         };
         let (y, z, x) = (middle(&|c| c.lane.0, SIZE)?, middle(&|c| c.lane.1, SIZE)?, middle(&|c| c.x, LONG)?);
         let place = |to: Lane, at: i32| (number((to.0 - y, to.1 - z)), at - x);
-        // A segment without blocks may have any material that goes with the others.
-        let bare = |s: usize| layout.cells.iter().all(|c| c.segment != s);
-        let mut slime = 0;
-        for knot in 0..self.n {
-            let of = |s: usize| plan.knots[s].0 == knot;
-            let first = (0..self.n).find(|&s| of(s) && !bare(s)).map_or_else(|| self.mixer.below(2) == 1, |s| layout.world.slime[s] ^ plan.knots[s].1);
-            (0..self.n).filter(|&s| of(s)).for_each(|s| slime |= ((if bare(s) { first ^ plan.knots[s].1 } else { layout.world.slime[s] }) as u64) << s);
-        }
+        // Where two materials are not enough for all segments, the glue of some is put in again.
         let mut loose = loose;
-        if plan.without.glue().is_some() {
-            // Those that get the other glue may stick to their neighbours now.
-            let old = slime;
-            slime = self.materials(&None);
-            loose |= old ^ slime;
+        let mut state = self.empty(None);
+        let mut glue = vec![vec![]; self.n];
+        layout.cells.iter().filter(|c| c.kind == Kind::Glue).for_each(|c| glue[c.segment].push(place(c.lane, c.x)));
+        let touching = self.touching(&glue);
+        let mut order: Vec<usize> = (0..self.n).filter(|s| loose >> s & 1 == 0).collect();
+        self.mixer.shuffle(&mut order);
+        for (k, &s) in order.iter().enumerate() {
+            let before = order[..k].iter().fold(0, |set, &t| set | 1u64 << t) & !loose;
+            if !state.ties.tie(s, touching[s] & before) {
+                loose |= 1 << s;
+            }
         }
         let fixed = |c: &&Cell| loose >> c.segment & 1 == 0;
-        let mut state = State { choice: vec![vec![]; plan.groups.len()], slime, glue: vec![vec![]; self.n], sources: vec![], pistons: vec![], orbits: 0, symmetry: None, middle: (0, 0) };
         for c in layout.cells.iter().filter(fixed) {
             if c.kind == Kind::Glue {
                 state.glue[c.segment].push(place(c.lane, c.x));

@@ -413,21 +413,21 @@ impl Plan {
         self.groups.push(Group { victim: moves[0].victim, moves: all, counts: vec![], arrows: vec![], sets });
     }
 
-    /// Does this spot work with these materials (as bits)?
-    pub fn suits(&self, spot: usize, slime: u64) -> bool {
+    /// Does this spot work? `same`: per segment, as bits, those that have the same material.
+    pub fn suits(&self, spot: usize, same: &[u64]) -> bool {
         let (a, b) = (self.spots[spot].source, self.world.pistons[spot].victim);
-        self.spots[spot].same || slime >> a & 1 != slime >> b & 1
+        self.spots[spot].same || same[a] >> b & 1 == 0
     }
 
-    /// Can a group make these moves, so many per arrow? `slime`: with these materials.
-    pub fn covers(&self, group: &Group, moves: u64, counts: &[u32], slime: Option<u64>) -> bool {
-        moves == 0 || self.next(group, moves, counts, slime).any(|(_, moves, counts)| self.covers(group, moves, &counts, slime))
+    /// Can a group make these moves, so many per arrow? `same`: see `suits`.
+    pub fn covers(&self, group: &Group, moves: u64, counts: &[u32], same: Option<&[u64]>) -> bool {
+        moves == 0 || self.next(group, moves, counts, same).any(|(_, moves, counts)| self.covers(group, moves, &counts, same))
     }
 
     /// The shares that make the first of these moves, with what is left to do after each.
-    pub fn next<'a>(&'a self, group: &'a Group, moves: u64, counts: &'a [u32], slime: Option<u64>) -> impl Iterator<Item = (Share, u64, Vec<u32>)> + 'a {
+    pub fn next<'a>(&'a self, group: &'a Group, moves: u64, counts: &'a [u32], same: Option<&'a [u64]>) -> impl Iterator<Item = (Share, u64, Vec<u32>)> + 'a {
         group.sets.iter().filter(move |(&(arrow, set), spots)| set & !moves == 0 && set >> moves.trailing_zeros() & 1 == 1
-            && set.count_ones() <= counts[arrow] && slime.is_none_or(|slime| spots.iter().any(|&s| self.suits(s, slime)))
+            && set.count_ones() <= counts[arrow] && same.is_none_or(|same| spots.iter().any(|&s| self.suits(s, same)))
         ).map(move |(&(arrow, set), _)| {
             let mut counts = counts.to_vec();
             counts[arrow] -= set.count_ones();
@@ -452,7 +452,11 @@ impl Plan {
         let n = self.world.segments.len();
         // Pairs that cannot be of the same material, even if all others differ from them.
         let apart: Vec<(usize, usize)> = self.groups.iter().flat_map(|g| {
-            let differ = move |s: &usize| !self.covers(g, g.moves, &g.counts, Some(!(1 << *s | 1 << g.victim)));
+            let differ = move |&s: &usize| {
+                let mut same = vec![0; n];
+                (same[s], same[g.victim]) = (1 << g.victim, 1 << s);
+                !self.covers(g, g.moves, &g.counts, Some(&same))
+            };
             self.bringers(g).into_iter().filter(differ).map(|s| (s, g.victim))
         }).collect();
         parity(n, &apart.into_iter().map(|(s, v)| (s, v, true)).collect::<Vec<_>>()).ok_or("it needs a third material".into())

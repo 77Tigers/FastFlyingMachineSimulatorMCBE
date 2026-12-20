@@ -118,7 +118,7 @@ pub(super) use parts;
 parts! {
     Placed { job orbit spot at needs source plate }
     Source { segment kind at through }
-    State { choice slime glue sources pistons orbits symmetry middle }
+    State { choice ties glue sources pistons orbits symmetry middle }
     Found { state energy best rank }
     Layout { world cells pistons }
     World { c segments slime pistons }
