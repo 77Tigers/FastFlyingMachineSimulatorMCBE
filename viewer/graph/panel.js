@@ -427,6 +427,7 @@ function showState(){
   $('graph-state').textContent=message||parts.join(' · ')||(flyer?.graph&&!fresh()?'The flyer has another graph':count?`${count} segment${count>1?'s':''}`:'');
   $('graph-state').title=$('graph-state').textContent;
   $('graph-state').classList.toggle('warning',!!message||!!wrongs.length||!!building&&state.bad);
+  $('graph-state').classList.toggle('idle',!message&&!parts.length);
 }
 function note(text){
   message=text;showState();

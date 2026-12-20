@@ -9,7 +9,7 @@
 /* What goes on, and below it what the mouse can do. */
 .say{flex:1;min-width:0;display:grid;gap:2px}
 .say p{margin:0;min-height:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#graph-state{color:#8ff0e0}#graph-state.warning{color:#f2c063}
+#graph-state{color:#8ff0e0}#graph-state.warning{color:#f2c063}#graph-state.idle{color:#7f969b}
 #hint{color:#7f969b;font-size:11px}
 
 #board text{fill:#eaf2f3;text-anchor:middle;font-size:12px;pointer-events:none}

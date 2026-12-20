@@ -215,8 +215,9 @@ impl Desk {
                 Some((next, u64::MAX >> (64 - n)))
             }
             _ => {
-                // Something else altogether: a few segments with words that are turns of one or two others.
-                let m = words[0].count_ones() as i32;
+                // Something else altogether: a few segments with words that are turns of one or two others. Perhaps it takes twice the cycle.
+                let times = if 2 * c <= 16 { 1 + self.mixer.below(2) as i32 } else { 1 };
+                let (c, m) = (times * c, times * words[0].count_ones() as i32);
                 for _ in 0..20 {
                     let some: Vec<u64> = (0..1 + self.mixer.below(2)).map(|_| {
                         // Moves are at least 2 ticks apart: the free ticks that are left go between them at random.
