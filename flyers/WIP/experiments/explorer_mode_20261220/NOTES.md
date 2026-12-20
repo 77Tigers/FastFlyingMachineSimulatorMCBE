@@ -40,6 +40,11 @@ Each measured against the version without it, on 3 to 5 starts (10 to 60 s, 1 to
 - groups of builders that share less often with those far away;
 - words with all moves in a row proposed more often (they are the lightest from 3 bps on, but it finds them without help).
 
+The changes themselves (5 starts, 20 s, 2 seeds, mean PL): all of them 11.9; without the one that keeps only a part of the flyer 13.3 (the torus stays at
+23 then); without joining 12.3; without another cycle 12.0.
+
+Usual builds give the same flyers as before, byte for byte (20 test graphs), in 5 to 17% less time.
+
 Cycles longer than 16 ticks are left out: a plan takes 2 s there, and they never gave anything.
 
 ## Without some blocks (branch allowed-blocks)
