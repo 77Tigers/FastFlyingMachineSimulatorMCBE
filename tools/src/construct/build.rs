@@ -6,13 +6,15 @@
 use super::layout::{step, Cell, Kind, Lane, Layout};
 use super::physics::{Atom, Offsets, On, Role, REACH};
 use super::side_by_side;
-use super::timing::{Feed, Group, Near, Plan, Share, Spot};
-use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use super::timing::{Feed, Group, Memory, Near, Plan, Share, Spot};
+use std::cell;
 use std::collections::{HashMap, HashSet};
+use std::hash::{BuildHasherDefault, Hasher};
 use std::ops::Range;
 use std::sync::{Arc, Mutex, OnceLock};
 
 pub mod crew;
+pub mod explore;
 mod known;
 mod mates;
 mod points;
@@ -30,7 +32,7 @@ const FAR: u8 = 255;
 /// Free room around the flyer where new blocks may go.
 const ROOM: usize = 2;
 /// So many lists of new atoms are kept with what clashes with them.
-const MOST_LISTS: usize = 300;
+const MOST_LISTS: usize = 30;
 /// The longest path of new glue.
 const DEEP: u8 = 24;
 /// What the longest path usually is: a piston is first looked a place for with this.
@@ -40,8 +42,8 @@ const ATTEMPTS: usize = 8;
 /// Glue this far along x (half of it each way) can touch a piston at some tick.
 const NEAR: usize = 41;
 
-/// Offsets never use this bit.
-const KNOWN: Offsets = 1 << 63;
+/// So many clashes a builder keeps at hand, as a power of two: more would not fit in the cache of a processor.
+const AT_HAND: u32 = 14;
 
 type Board = Vec<u64>;
 /// Lane number and x.
@@ -149,15 +151,39 @@ impl<T, const N: usize> std::ops::Deref for Few<T, N> {
     }
 }
 
+/// Per two kinds of atoms, and which segments they share, all in one number: the offsets that clash, in the same lane and beside it.
+pub(super) type Clashing = HashMap<u64, [Offsets; 2], BuildHasherDefault<Quick>>;
+
+/// A quick hash for a number.
+#[derive(Default)]
+pub(super) struct Quick(u64);
+impl Hasher for Quick {
+    fn write(&mut self, _: &[u8]) {
+        unreachable!("only for numbers")
+    }
+    fn write_u64(&mut self, number: u64) {
+        self.0 = (number ^ number >> 32).wrapping_mul(0x9e3779b97f4a7c15);
+    }
+    fn finish(&self) -> u64 {
+        self.0 ^ self.0 >> 29
+    }
+}
+
+/// What an atom does to others, whatever the numbers of its segments.
+struct Sort {
+    kind: u64,
+    /// Those of a piston: the one that brings it, and the one that it moves.
+    segments: [u8; 2],
+    column: u32,
+    /// The segments that may carry a piston at some tick, as bits.
+    carriers: u64,
+}
+
 /// What all builders share.
 pub(super) struct Tables {
-    /// Offsets that clash, per atom a row, with per other atom those in the same lane and those beside it. Filled in when
-    /// first needed: `KNOWN` says that it is.
-    clash: Vec<OnceLock<Vec<[AtomicU64; 2]>>>,
-    /// Atoms that do the same to others, whatever the number of their segments: the kind of each atom, its two segments, and
-    /// the column of a piston. The offsets only have to be found once per two kinds and the segments that they share.
-    kinds: Vec<(usize, [usize; 2], usize)>,
-    found: Mutex<HashMap<(usize, usize, [bool; 7]), [Offsets; 2]>>,
+    /// Atoms in the order of `code`. The offsets that clash only have to be found once per two kinds and the segments that they share.
+    kinds: Vec<Sort>,
+    found: Arc<Mutex<Clashing>>,
     /// The ticks at which glue takes a piston along: per spot and role, see `ride`.
     rides: Vec<Vec<Arc<Vec<u64>>>>,
     /// See `Symmetry::round`.
@@ -189,7 +215,10 @@ struct Builder<'a> {
     mixer: Mixer,
     /// Kept, because making them takes time.
     free: Vec<u64>,
+    bad: Vec<u64>,
     costs: Vec<Costs>,
+    /// Clashes that were asked for lately, each in the place that its key gives.
+    at_hand: Vec<cell::Cell<(u64, [Offsets; 2])>>,
     /// For lists of new atoms: what clashes with them. All of it is for the materials in `slime`.
     clashes: HashMap<Vec<usize>, Clashes>,
     slime: u64,
@@ -205,6 +234,9 @@ struct Builder<'a> {
     points: bool,
     /// Is the flyer loose: only the blocks that pistons need are there, and what connects them is an estimate?
     loose: bool,
+    /// If not 0: so many spots at most are tried for a piston.
+    few: usize,
+    luck: f64,
     /// Was there a place for the last piston, but a too heavy one?
     full: bool,
     why: &'static str,
@@ -365,8 +397,12 @@ fn piece(next_to: &[u128], blocks: u128) -> u128 {
 
 impl Tables {
     fn new(plan: &Plan) -> Self {
+        Self::with(plan, &mut Memory::default())
+    }
+
+    /// With what is known from other plans that were made with this memory.
+    fn with(plan: &Plan, memory: &mut Memory) -> Self {
         let n = plan.world.segments.len();
-        let all = 5 * n + plan.spots.len();
         let mut same = HashMap::new();
         let mut ride = |r: &Role| Arc::clone(same.entry((r.track.moves, r.x)).or_insert_with(|| Arc::new((0..n * 2 * NEAR).map(|i| {
             let (segment, side, dx) = (i / 2 / NEAR, i / NEAR % 2 == 1, (i % NEAR) as i32 - NEAR as i32 / 2);
@@ -375,15 +411,16 @@ impl Tables {
         let rides = plan.world.pistons.iter().map(|q| q.roles.iter().map(&mut ride).collect()).collect();
         // Atoms in the order of `code`.
         let words: Vec<u64> = plan.world.segments.iter().map(|s| s.moves).collect();
-        let mut names = HashMap::new();
-        let mut name = |text: String| {
-            let next = names.len();
-            *names.entry(text).or_insert(next)
-        };
-        let mut kinds: Vec<_> = (0..5 * n).map(|i| (name(format!("{} {}", i / n, words[i % n])), [i % n; 2], usize::MAX)).collect();
-        let blocks = names.len();
-        kinds.extend(plan.world.pistons.iter().zip(&plan.spots).map(|(q, spot)| (blocks + spot.kind, [spot.source, q.victim], q.column)));
-        Tables { clash: (0..all).map(|_| OnceLock::new()).collect(), kinds, found: Mutex::default(), rides, symmetries: OnceLock::new(), mates: OnceLock::new() }
+        // Even numbers are blocks, odd ones pistons.
+        let mut kinds: Vec<Sort> = (0..5 * n).map(|i| {
+            let next = memory.blocks.len();
+            Sort { kind: 2 * *memory.blocks.entry((i / n, words[i % n])).or_insert(next) as u64, segments: [(i % n) as u8; 2], column: u32::MAX, carriers: 0 }
+        }).collect();
+        kinds.extend(plan.world.pistons.iter().zip(&plan.spots).map(|(q, spot)| Sort {
+            kind: 2 * spot.kind as u64 + 1, segments: [spot.source as u8, q.victim as u8], column: q.column as u32,
+            carriers: q.roles.iter().flat_map(|r| &r.carry).fold(0, |all, c| all | c),
+        }));
+        Tables { kinds, found: memory.clashes.clone(), rides, symmetries: OnceLock::new(), mates: OnceLock::new() }
     }
 }
 
@@ -413,34 +450,34 @@ impl Feed {
 
 impl<'a> Builder<'a> {
     fn new(plan: &'a Plan, tables: &'a Tables, mix: &[usize], seed: u64) -> Self {
-        Builder { plan, tables, price: Price::new(GROWTH.0), n: plan.world.segments.len(), free: vec![], clashes: HashMap::new(), slime: 0, costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, alike: seed % 2 == 1, points: false, loose: false, full: false, why: "", watch: None }
+        Builder { plan, tables, price: Price::new(GROWTH.0), n: plan.world.segments.len(), free: vec![], bad: vec![], at_hand: vec![cell::Cell::new((0, [0; 2])); 1 << AT_HAND], clashes: HashMap::new(), slime: 0, costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, alike: seed % 2 == 1, points: false, loose: false, few: 0, luck: 1.0, full: false, why: "", watch: None }
     }
 
     /// Bad offsets `x of b - x of a`, in the same lane and beside it. `same`: both stick to each other.
     fn table(&self, a: Atom, b: Atom, same: bool) -> [Offsets; 2] {
-        let all = 5 * self.n + self.plan.spots.len();
         // Glue of other material is like any solid block, but nothing beside it matters.
         let (a, b, apart) = match (a, b) {
             (Atom::Glue(s), Atom::Glue(f)) if s != f && !same => (Atom::Solid(s), Atom::Solid(f), true),
             _ => (a, b, false),
         };
-        let row = self.tables.clash[code(self.n, a)].get_or_init(|| (0..all).map(|_| Default::default()).collect());
-        let place = &row[code(self.n, b)];
-        let mut sets = [place[0].load(Relaxed), place[1].load(Relaxed)];
-        if sets[0] & sets[1] & KNOWN == 0 {
-            let [(one, s, p), (two, f, q)] = [a, b].map(|atom| self.tables.kinds[code(self.n, atom)]);
-            // Two pistons of one kind may be carried by others, besides their source and victim.
-            let carried = |piston: Atom, by: usize| matches!(piston, Atom::Piston(i) if self.plan.world.pistons[i].roles.iter().any(|r| r.carry.iter().any(|c| c >> by & 1 == 1)));
-            let key = (one, two, [s[0] == f[0], s[0] == f[1], s[1] == f[0], s[1] == f[1], p == q, carried(a, f[0]), carried(b, s[0])]);
+        let [one, two] = [a, b].map(|atom| &self.tables.kinds[code(self.n, atom)]);
+        let (s, f) = (one.segments, two.segments);
+        // Two pistons of one kind may be carried by others, besides their source and victim.
+        let shared = [s[0] == f[0], s[0] == f[1], s[1] == f[0], s[1] == f[1], one.column == two.column, one.carriers >> f[0] & 1 == 1, two.carriers >> s[0] & 1 == 1];
+        // Never 0.
+        let key = shared.into_iter().fold((one.kind + 1) << 28 | two.kind, |key, bit| key << 1 | bit as u64);
+        let place = (key.wrapping_mul(0x9e3779b97f4a7c15) >> (64 - AT_HAND)) as usize;
+        let (last, mut sets) = self.at_hand[place].get();
+        if last != key {
             let found = self.tables.found.lock().unwrap().get(&key).copied();
             sets = found.unwrap_or_else(|| {
-                let sets = [false, true].map(|side| self.plan.world.clash(a, b, side) | KNOWN);
+                let sets = [false, true].map(|side| self.plan.world.clash(a, b, side));
                 self.tables.found.lock().unwrap().insert(key, sets);
                 sets
             });
-            (0..2).for_each(|i| place[i].store(sets[i], Relaxed));
+            self.at_hand[place].set((key, sets));
         }
-        [sets[0] & !KNOWN, if apart { 0 } else { sets[1] & !KNOWN }]
+        [sets[0], if apart { 0 } else { sets[1] }]
     }
 
     fn atoms(&self, state: &State) -> Vec<(Atom, At)> {
@@ -480,7 +517,9 @@ impl<'a> Builder<'a> {
         let spot = |i: usize| ((i / SIZE + 1 - area.y.0) * wide + i % SIZE + 1 - area.z.0) * count;
         // With room at both ends, so that what is beside a lane at the edge is in there too.
         let first = wide * count + count;
-        let mut bad = vec![0u64; (high + 2) * wide * count + 2 * count];
+        let mut bad = std::mem::take(&mut self.bad);
+        bad.clear();
+        bad.resize((high + 2) * wide * count + 2 * count, 0u64);
         // The same lists of `news` come back again and again.
         let codes: Vec<usize> = news.iter().map(|&new| code(self.n, new)).collect();
         if self.slime != state.slime || self.clashes.len() > MOST_LISTS {
@@ -495,13 +534,8 @@ impl<'a> Builder<'a> {
             }
             let row = &mut rows[code(self.n, atom)];
             if row.0 == 0 {
-                let known = self.tables.clash[code(self.n, atom)].get();
                 let from = sets.len();
-                sets.extend(news.iter().zip(&codes).map(|(&new, &code)| {
-                    // Most are known; glue with glue depends on the materials.
-                    let set = known.filter(|_| !matches!((atom, new), (Atom::Glue(_), Atom::Glue(_)))).map_or([0; 2], |row| [row[code][0].load(Relaxed), row[code][1].load(Relaxed)]);
-                    if set[0] & set[1] & KNOWN != 0 { set.map(|s| s & !KNOWN) } else { self.table(atom, new, Self::sticks(state, atom, new)) }
-                }));
+                sets.extend(news.iter().map(|&new| self.table(atom, new, Self::sticks(state, atom, new))));
                 *row = ((sets.len() / count) as u32, sets[from..].iter().any(|s| s[1] != 0));
             }
             let sets = &sets[(row.0 as usize - 1) * count..row.0 as usize * count];
@@ -523,6 +557,7 @@ impl<'a> Builder<'a> {
                 out[from..=a * SIZE + area.z.1].iter_mut().zip(bad).for_each(|(out, bad)| *out = !bad & area.x);
             }
         }
+        self.bad = bad;
     }
 
     fn allowed(&self, state: &State, atoms: &[(Atom, At)], new: Atom, at: At) -> bool {
@@ -896,9 +931,18 @@ impl<'a> Builder<'a> {
         let mut area = Area::new(&atoms);
         let group = &plan.groups[job.0];
         let column = self.column(state, job);
-        let options = self.spots(state, job, column);
+        let mut options = self.spots(state, job, column);
         let weights = self.weights(state);
         let loads = self.heavy(&weights);
+        if self.few > 0 && options.len() > self.few {
+            // Those that add least to the segments that would carry the piston, and some luck.
+            let mut ranked: Vec<(f64, usize)> = options.iter().map(|&s| {
+                let least = self.riding(s, &weights).into_iter().fold(f64::INFINITY, f64::min);
+                ((least + 1.0) * self.luck.powi(self.mixer.below(5) as i32), s)
+            }).collect();
+            ranked.sort_by(|a, b| a.0.total_cmp(&b.0));
+            options = ranked.into_iter().take(self.few).map(|r| r.1).collect();
+        }
         let before = self.energy(&loads);
         let room = (most - before) / state.order() as f64;
         // So many blocks of a segment still fit in the energy that is left.

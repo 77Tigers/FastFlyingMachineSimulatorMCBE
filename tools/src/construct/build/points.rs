@@ -534,7 +534,7 @@ impl Builder<'_> {
     }
 
     /// Glue for segment s in this place, if there is none yet.
-    fn glue(&self, state: &mut State, atoms: &mut Vec<(Atom, At)>, s: usize, at: At) -> Option<()> {
+    pub(super) fn glue(&self, state: &mut State, atoms: &mut Vec<(Atom, At)>, s: usize, at: At) -> Option<()> {
         if !state.glue[s].contains(&at) {
             self.allowed(state, atoms, Atom::Glue(s), at).then_some(())?;
             atoms.push((Atom::Glue(s), at));

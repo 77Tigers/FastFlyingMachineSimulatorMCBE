@@ -5,16 +5,16 @@
 use super::layout::{step, Lane, Layout};
 use super::side_by_side;
 use super::physics::{Atom, On, Piston, Role, Track, World, REACH};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// In a way, the letter of segment 0; a dot is nobody.
 const FIRST: u8 = b'0';
 
 /// What `tools/graph_build.mjs` prints: a word per segment, the arrows, and the moves that each arrow could make with
 /// per move the ways that its piston can spend the cycle (tick by tick: the segment that carries it).
-#[derive(PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Timing {
     /// How many moves the arrow (victim, source, pull) makes. None: any segment may make the moves of any other.
     pub arrows: BTreeMap<(usize, usize, bool), u32>,
@@ -25,7 +25,7 @@ pub struct Timing {
     pub extra: BTreeMap<usize, usize>,
 }
 
-#[derive(PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Move {
     pub victim: usize,
     pub tick: i32,
@@ -244,6 +244,18 @@ pub struct Plan {
     pub(super) tables: OnceLock<super::build::Tables>,
 }
 
+/// What plans have in common with the ones before: the pistons of every kind of arrow, and which blocks and pistons clash. With it the next
+/// plan for almost the same graph takes little time.
+#[derive(Default)]
+pub struct Memory {
+    /// Per kind of arrow its plan and the number of its first spot, counted over all of them.
+    parts: HashMap<(Timing, u32), (usize, Arc<Plan>)>,
+    spots: usize,
+    /// For the tables of the builder: numbers for the kinds of blocks, and the offsets that clash per two kinds.
+    pub(super) blocks: HashMap<(usize, u64), usize>,
+    pub(super) clashes: Arc<Mutex<super::build::Clashing>>,
+}
+
 /// A block near a piston: its lane and x, from the piston at tick 0.
 type Block = (Atom, Lane, i32);
 
@@ -252,40 +264,46 @@ const WAYS: usize = 6;
 
 impl Plan {
     pub fn new(timing: &Timing) -> Result<Self, String> {
+        Self::with(timing, &mut Memory::default())
+    }
+
+    pub fn with(timing: &Timing, memory: &mut Memory) -> Result<Self, String> {
         if timing.words.is_empty() {
             return Err("there are no segments".into());
         }
         let mut arrows: BTreeMap<_, Vec<&Move>> = BTreeMap::new();
         timing.moves.iter().for_each(|m| arrows.entry((m.victim, m.source, m.pull)).or_default().push(m));
+        if let Some(s) = (0..timing.words.len()).find(|&s| arrows.keys().all(|a| a.0 != s)) {
+            return Err(format!("nothing can move segment {s}"));
+        }
         // Arrows between segments that move alike have the same pistons, so every kind of arrow is planned once, by any of some
         // threads. Then they are put together.
-        let mut kinds: HashMap<(Timing, u32), usize> = HashMap::new();
         let arrows: Vec<_> = arrows.into_iter().map(|(arrow, moves)| {
             let (names, small) = timing.of_arrow(&moves);
-            let next = kinds.len();
-            (arrow, names, *kinds.entry((small, timing.arrows.get(&arrow).copied().unwrap_or(u32::MAX))).or_insert(next))
+            (arrow, names, (small, timing.arrows.get(&arrow).copied().unwrap_or(u32::MAX)))
         }).collect();
-        let mut kinds: Vec<_> = kinds.into_iter().collect();
-        kinds.sort_by_key(|k| k.1);
+        let mut seen = HashSet::new();
+        let kinds: Vec<_> = arrows.iter().map(|a| &a.2).filter(|&kind| !memory.parts.contains_key(kind) && seen.insert(kind)).collect();
         let next = AtomicUsize::new(0);
         let work = || std::iter::from_fn(|| {
             let i = next.fetch_add(1, Ordering::Relaxed);
-            let ((small, count), _) = kinds.get(i)?;
+            let (small, count) = kinds.get(i)?;
             let mut part = Plan::empty(small);
             part.arrow(&small.moves.iter().collect::<Vec<_>>(), *count);
             Some((i, part))
         }).collect::<Vec<_>>();
         let mut parts: Vec<(usize, Plan)> = side_by_side(vec![&work; 8.min(kinds.len())]).into_iter().flatten().collect();
         parts.sort_by_key(|p| p.0);
-        let firsts: Vec<usize> = parts.iter().scan(0, |sum, p| { *sum += p.1.spots.len(); Some(*sum - p.1.spots.len()) }).collect();
-        let mut plan = Plan::empty(timing);
-        if let Some(s) = (0..timing.words.len()).find(|&s| arrows.iter().all(|a| a.0.0 != s)) {
-            return Err(format!("nothing can move segment {s}"));
+        for (i, part) in parts {
+            let count = part.spots.len();
+            memory.parts.insert(kinds[i].clone(), (memory.spots, Arc::new(part)));
+            memory.spots += count;
         }
+        let mut plan = Plan::empty(timing);
         for (arrow, names, kind) in arrows {
-            let (part, from) = (&parts[kind].1, plan.spots.len());
+            let ((first, part), from) = (&memory.parts[&kind], plan.spots.len());
             let group = &part.groups[0];
-            plan.spots.extend(part.spots.iter().enumerate().map(|(i, spot)| spot.renamed(&names, firsts[kind] + i)));
+            plan.spots.extend(part.spots.iter().enumerate().map(|(i, spot)| spot.renamed(&names, first + i)));
             plan.world.pistons.extend(part.world.pistons.iter().map(|p| Piston {
                 column: p.column + from,
                 victim: names[p.victim][0],

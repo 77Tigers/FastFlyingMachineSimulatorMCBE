@@ -8,7 +8,7 @@
 //!     With --patience it stops by itself instead, after N times the work that the lowest PL took, and shows the PLs. With --targets it measures those two instead (5 usual builds, the middle one; the best of 2 with 14 times the steps)
 //! graph-construct fuzz N FLYER...    change each flyer N times at random: does the physics agree with the simulator?
 use fastflyer::Flyer;
-use fastflyer_tools::construct::{build::{self, trial}, export::flies, import, layout::*, physics::Atom, timing::{Plan, Timing}};
+use fastflyer_tools::construct::{build::{self, trial}, export::flies, import, layout::*, physics::Atom, timing::{Plan, Timing}, ways::Ways};
 use std::collections::BTreeMap;
 use std::sync::{atomic::{AtomicUsize, Ordering::Relaxed}, Mutex};
 
@@ -402,6 +402,29 @@ fn main() {
             let bench = trial::Bench::new(plan, &[import::layout(&Flyer::load(file).expect(file)).unwrap()]).expect("a flyer with this timing");
             println!("{:?}", bench.parts(0).expect("a flyer that can be read"));
         },
+        Some("free") => {
+            let words: Vec<u64> = args[1..].iter().map(|w| w.bytes().enumerate().fold(0, |set, (t, b)| set | ((b == b'1') as u64) << t)).collect();
+            print!("{}", Ways::new(args[1].len() as i32, words[0].count_ones() as i32).timing(&words, &|_, _| true).write());
+        }
+        Some("explore") => {
+            let layout = import::layout(&Flyer::load(&args[1]).expect("FLYER")).unwrap();
+            let (began, seconds, seed) = (std::time::Instant::now(), args[2].parse().expect("SECONDS"), args.get(3).map_or(1, |s| s.parse().expect("SEED")));
+            let least = Mutex::new(vec![usize::MAX]);
+            let best = build::explore::explore(&layout, seconds, seed, &|loads, _| {
+                let mut least = least.lock().unwrap();
+                if loads < &least[..] {
+                    if loads[0] < least[0] { println!("{:6.2} s: PL {}, {} segments", began.elapsed().as_secs_f64(), loads[0], loads.len()); }
+                    *least = loads.to_vec();
+                }
+            });
+            let mut loads = best.loads();
+            loads.sort_by(|a, b| b.cmp(a));
+            let flyer = best.flyer(loads[0]);
+            let per = best.world.segments[0].made(best.world.c);
+            let good = (0..8).all(|s| flies(&flyer, best.world.c, per, 30, (s, (s * 5 % 16) as u8, (s * 3 % 16) as u8)));
+            println!("PL {} {} loads {loads:?} {} problems {:?}", loads[0], if good { "flies" } else { "DOES NOT FLY" }, best.problems().len(), best.world.segments.iter().map(|w| (0..w.c).map(|t| if w.goes(t) { '1' } else { '0' }).collect::<String>()).collect::<Vec<_>>());
+            if let Some(out) = args.get(4) { flyer.save(out).unwrap(); }
+        }
         Some("squeeze") => squeeze(&args[1..]),
         Some("race") => race(&args[1..]),
         Some("fuzz") => fuzz(args[1].parse().expect("N"), &args[2..]),

@@ -77,7 +77,12 @@ impl Builder<'_> {
     /// The layout as a state of this plan, whose segments are the same, and the pistons that do not fit it: those still have to be placed. None if
     /// the plan needs other materials.
     pub(super) fn read(&mut self, layout: &Layout) -> Option<(State, Vec<Job>)> {
-        let plan = self.plan;
+        self.read_part(layout, 0)
+    }
+
+    /// The same, but the glue of the segments `loose` (as bits) is only a hint: what is in the way of others goes, and their power too.
+    pub(super) fn read_part(&mut self, layout: &Layout, loose: u64) -> Option<(State, Vec<Job>)> {
+        let (plan, fixed) = (self.plan, |c: &&Cell| loose >> c.segment & 1 == 0);
         // It gets to the middle of the board, if it is not too large for that.
         let middle = |of: &dyn Fn(&Cell) -> i32, size: usize| {
             let (low, high) = layout.cells.iter().map(of).fold((i32::MAX, i32::MIN), |r, v| (r.0.min(v), r.1.max(v)));
@@ -94,12 +99,12 @@ impl Builder<'_> {
             (0..self.n).filter(|&s| of(s)).for_each(|s| slime |= ((if bare(s) { first ^ plan.knots[s].1 } else { layout.world.slime[s] }) as u64) << s);
         }
         let mut state = State { choice: vec![vec![]; plan.groups.len()], slime, glue: vec![vec![]; self.n], sources: vec![], pistons: vec![], orbits: 0, symmetry: None, middle: (0, 0) };
-        for c in &layout.cells {
+        for c in layout.cells.iter().filter(fixed) {
             if c.kind == Kind::Glue {
                 state.glue[c.segment].push(place(c.lane, c.x));
             }
         }
-        for c in &layout.cells {
+        for c in layout.cells.iter().filter(fixed) {
             let at = place(c.lane, c.x);
             let through = if let Kind::Observer(d) | Kind::Rod(d) = c.kind { Some(beyond(at, d)).filter(|g| state.glue[c.segment].contains(g)) } else { None };
             if c.kind != Kind::Glue {
@@ -127,6 +132,24 @@ impl Builder<'_> {
                     state.orbits += 1;
                 }
             }
+        }
+        let mut atoms = self.atoms(&state);
+        for c in layout.cells.iter().filter(|c| !fixed(c) && c.kind == Kind::Glue) {
+            let _ = self.glue(&mut state, &mut atoms, c.segment, place(c.lane, c.x));
+        }
+        // Of those only one piece stays.
+        for glue in state.glue.iter_mut().enumerate().filter(|(s, glue)| loose >> s & 1 == 1 && (1..=128).contains(&glue.len())).map(|g| g.1) {
+            let next_to = neighbours(glue);
+            let (mut left, mut most) = (u128::MAX >> (128 - glue.len()), 0u128);
+            while left != 0 {
+                let one = piece(&next_to, left);
+                left &= !one;
+                if one.count_ones() > most.count_ones() {
+                    most = one;
+                }
+            }
+            let mut i = 0;
+            glue.retain(|_| { i += 1; most >> (i - 1) & 1 == 1 });
         }
         let mut todo = vec![];
         for g in 0..plan.groups.len() {
