@@ -1,4 +1,4 @@
-# Explorer mode (2026-12-20, branch explorer-mode)
+# Explorer mode (2026-12-20)
 
 Goal of the user: a build that may change the graph too, a little at a time, to find the flyer with the lowest PL that is as fast as the one it starts
 from. Anything may change: arrows, when segments move, how many there are, the cycle.
@@ -47,7 +47,7 @@ Usual builds give the same flyers as before, byte for byte (20 test graphs), in 
 
 Cycles longer than 16 ticks are left out: a plan takes 2 s there, and they never gave anything.
 
-## Without some blocks (branch allowed-blocks)
+## Without some blocks
 
 A timing may have a line `without honey rod`. Power: those spots are never made. Glue: all segments get the same one. Pistons and sticky pistons: only explorer
 mode leaves them out (no pushes or no pulls), since elsewhere the arrows of the graph say which ones there are. If the flyer that explorer mode starts from
