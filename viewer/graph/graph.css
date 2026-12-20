@@ -1,25 +1,16 @@
 /* The graph beside the flyer. */
-.graph-side{display:flex;flex-direction:column;min-width:0;min-height:0;background:#0e161a;border-left:1px solid #2a363c;user-select:none}
-.graph-side [hidden]{display:none}
-.graph-head{display:flex;flex:none;align-items:center;gap:8px;min-height:49px;padding-right:10px;border-bottom:1px solid #2a363c;background:#141c20}
-.graph-head .subtle{flex:none;padding:6px 11px}.graph-head .subtle:disabled{opacity:.5;cursor:default;background:#1c292e}
-.graph-stats{display:flex;flex:1;min-width:0;align-items:center;gap:20px;height:48px;margin:0;padding:0 14px;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
-.graph-stats dt{font-size:10px;color:#8aa2a7}
-.graph-stats dd{margin:1px 0 0;font-size:14px;font-weight:600;color:#eaf2f3;font-variant-numeric:tabular-nums}
-.graph-stats .pl{min-width:30px}.graph-stats .pl dd{color:#8ff0e0}
-.graph-side .warning{color:#f2c063}
-#cycle{width:50px;height:21px;margin:0 0 -3px -6px;padding:0 5px;border:1px solid #3a4c53;border-radius:5px;background:#10191d;color:#eaf2f3;font-weight:600;appearance:textfield}
-#cycle::-webkit-inner-spin-button{appearance:none;margin:0}
-#cycle::placeholder{color:#eaf2f3;opacity:1}
-#cycle:focus{border-color:#6bdecc;outline:none}
-#cycle:disabled{border-color:transparent;background:none}
-.graph{position:relative;flex:1;min-height:0;overflow:hidden}
+.graph-side{user-select:none;background:#0e161a}
 #board{position:absolute;inset:0;display:block;width:100%;height:100%;cursor:default;touch-action:none}
 .graph-note{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:24px;text-align:center;color:#9bb3b7;pointer-events:none}
-.graph .hint,.graph .note{position:absolute;left:0;right:0;margin:0;padding:0 12px;text-align:center;pointer-events:none}
-.graph .hint{bottom:12px;color:#7f969b;font-size:12px}
-.graph .note{top:12px;color:#ffb3a8}
-#build-state{color:#8ff0e0}#build-state.warning{color:#f2c063}
+.graph-side label{display:flex;align-items:center;gap:5px}
+#cycle{width:38px;height:26px}
+#cycle::placeholder{color:#eaf2f3;opacity:1}
+#cycle:disabled{border-color:transparent;background:none}
+/* What goes on, and below it what the mouse can do. */
+.say{flex:1;min-width:0;display:grid;gap:2px}
+.say p{margin:0;min-height:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#graph-state{color:#8ff0e0}#graph-state.warning{color:#f2c063}
+#hint{color:#7f969b;font-size:11px}
 
 #board text{fill:#eaf2f3;text-anchor:middle;font-size:12px;pointer-events:none}
 #board .arrow{fill:none;stroke-linecap:round}
@@ -50,32 +41,16 @@
 #board.focused .arrow:not(.on),#board.focused .count:not(.on),#board.focused .below:not(.on),#board.focused .body:not(.on){opacity:.22}
 #board .box{fill:#6fe6d414;stroke:#6fe6d4;stroke-width:1}
 #board.aim{cursor:pointer}#board.panning{cursor:grabbing}#board.moving{cursor:move}
-@media(max-width:680px){.graph .hint{display:none}}
-
-/* The Graph tab of the side panel: compact. */
-.graph-menu .panel-section{padding:11px 14px}
-.graph-menu .section-head{margin-bottom:7px}
-.graph-menu .toggle{margin:4px 0;gap:8px}
 /* The blocks that a build may use: a click takes one away. */
 .blocks{display:flex;gap:3px}
-.blocks button{flex:1;min-width:0;padding:2px;border:1px solid #3d6460;border-radius:5px;background:#203b3a}
+.blocks button{flex:0 1 30px;min-width:0;padding:2px;border:1px solid #3d6460;border-radius:5px;background:#203b3a}
 .blocks button:hover{border-color:#8ae5d7}
 .blocks button[aria-pressed=false]{border-color:#34434a;background:linear-gradient(to top right,#0000 47%,#e5605a 47%,#e5605a 53%,#0000 53%),#10191d}
 .blocks button[aria-pressed=false] canvas{opacity:.28}
 .blocks canvas{display:block;width:100%;image-rendering:pixelated}
-.layout-pick{display:flex;align-items:center;gap:8px;margin-top:7px;color:#b8c6c9;font-size:12px}
-.layout-pick select{flex:1;min-width:0;padding:4px 6px;background:#10191d;border:1px solid #41545a;border-radius:5px;color:#e5f0ee;font:12px Inter,system-ui,sans-serif}
 
-/* Suggestions, in the Graph tab of the side panel, and what they change on the graph. */
-.suggestions{display:flex;flex-direction:column;gap:5px}
-.suggestion{display:grid;grid-template-columns:auto 1fr;gap:1px 8px;align-items:baseline;width:100%;padding:6px 8px;border:1px solid #36464d;border-radius:7px;background:#1c292e;color:#d8e3e5;text-align:left;font-size:12px}
-.suggestion:hover{background:#25383d;border-color:#6fe6d4}
-.suggestion strong{color:#8ff0e0;font-variant-numeric:tabular-nums;white-space:nowrap}
-.suggestion span{color:#b8c6c9;line-height:1.4}
-.suggestion em{grid-column:2;color:#f2c063;font-style:normal;font-size:11px}
-.suggestion.off{cursor:default}.suggestion.off:hover{border-color:#36464d}
+/* What a suggestion would change. */
 #board .arrow.added{filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 2px #fff)}
 #board .arrow.gone{opacity:.25;stroke-dasharray:5 5}
 #board .count.changed{fill:#fff;font-weight:700}
 #board .body.added circle{stroke:#fff;stroke-width:2.4;filter:drop-shadow(0 0 4px #fff)}
-.suggestion.built{border-color:#4acdbc}.suggestion.built strong{color:#b8fff4}

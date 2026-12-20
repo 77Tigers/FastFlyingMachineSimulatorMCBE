@@ -170,7 +170,7 @@ export function setupMultiplayer(port){
     panel.hidden=true;followHost.closest('label').hidden=true;
     port.setEditRelay(null);port.setRole('solo');
     port.setStatus(reason);
-    setButton('Host session');
+    setButton('Host');
     if(wasGuest){
       clearInviteFromUrl();
       // A guest keeps the host's flyer as an ordinary local session.
@@ -180,7 +180,7 @@ export function setupMultiplayer(port){
 
   async function startHosting(){
     if(!port.hasFlyer())return;
-    role='host';setButton('Starting…',{disabled:true});
+    role='host';setButton('…',{disabled:true});
     try{
       const transportName=chosenTransport();
       const transport=await createTransport(transportName,multiplayerConfig);
@@ -193,7 +193,7 @@ export function setupMultiplayer(port){
       if(transportName!==multiplayerConfig.transport)url.searchParams.set('transport',transportName);
       inviteLink=url.toString();
       port.setRole('host');chat.setEnabled(true);
-      setButton('Stop hosting',{danger:true});
+      setButton('Stop',{danger:true});
       showPanel('Hosting. Share the invite link; guests can edit while you are in Edit mode.');
       chat.add({system:true,text:'Session started. Press Enter to chat.'});
       copyInvite(true);
@@ -208,7 +208,7 @@ export function setupMultiplayer(port){
     const name=await askName();
     if(name===null){clearInviteFromUrl();await port.loadInitialFlyer();return;}
     role='guest';port.setRole('guest');
-    setButton('Leave session',{danger:true});
+    setButton('Leave',{danger:true});
     followHost.checked=true;followHost.closest('label').hidden=false;
     showPanel('Connecting to the host…');
     port.setStatus('Connecting to the host…');

@@ -30,8 +30,7 @@ const sameBytes=(a,b)=>a.length===b.length&&a.every((byte,i)=>byte===b[i]);
 
 /** The graph panel of the page. `port` is what the page does for it: engine(): the compiled simulator; install(bytes, how): puts a flyer in view,
  * which must come back as show(bytes, how); icon(label): a drawing of a block; remember(): an undo step before a change, forget() drops it; undo(), redo(), canUndo(); editing():
- * whether the graph may be changed; point(item), pick(item): {body} or {arrow} as numbered in the flyer, or null; stale(is): whether the flyer in
- * view is from before the last change of the graph; over(is): whether the mouse is on the graph; save(): after a change. */
+ * whether the graph may be changed; point(item), pick(item): {body} or {arrow} as numbered in the flyer, or null; over(is): whether the mouse is on the graph; save(): after a change. */
 export function graphPanel(port){
 const board=$('board');
 let graph={nodes:[],arrows:[],cycle:null};
@@ -204,7 +203,6 @@ function changed(){
 /** After anything that may change what is shown. */
 function refresh(){
   aim();update();showFacts();draw();wantAdvice();
-  port.stale(!!flyer?.graph&&!fresh());
 }
 function freeName(){
   const used=new Set(graph.nodes.map(node=>node.name));
@@ -408,23 +406,29 @@ function showFacts(){
   if(wrong)warnings.add(`${wrong} segment${wrong>1?'s':''} short of moves`);
   if(real&&real.nodes.length&&!real.edges.length)warnings.add('nothing moves');
   else if(real&&!real.exact&&real.nodes.length)warnings.add(!real.cycle?'no cycle: moves per second':flyer.done?'random order: moves on average':'measuring averages…');
-  $('pl').textContent=list(limits);
-  $('speed').textContent=now.flyers.length?`${list(now.flyers.map(({moves,cycle})=>Number((10*moves/cycle).toFixed(2))))} bps`:'—';
+  const needs=list(limits);
+  $('pl').textContent=needs===$('push-limit').value||!now.flyers.length?'':needs.endsWith('?')?needs:`needs ${needs}`;
+  $('speed').textContent=now.flyers.length?`${list(now.flyers.map(({moves,cycle})=>Number((10*moves/cycle).toFixed(2))))} bps`:'';
   $('cycle').placeholder=now.flyers.map(({moves})=>usualCycle(moves)).join(' · ')||'auto';
-  $('graph-size').textContent=graph.nodes.length||'—';
-  $('warning-box').hidden=!warnings.size;$('warning').textContent=[...warnings].join(' · ');
+  wrongs=[...warnings];showState();
   const editing=port.editing();
   $('cycle').disabled=!editing;$('undo').disabled=!editing||!port.canUndo();$('tidy').disabled=!editing||graph.nodes.length<2;
   if(graph.nodes.length||!flyer)say('');
-  $('empty').hidden=!!graph.nodes.length||!editing||!!$('graph-note').textContent;
   if(advice.list.length)showAdvice();
 }
 /** A message in place of the graph. */
-function say(text){$('graph-note').textContent=text;}
-let noteTimer=0;
-function note(message){
-  $('note').textContent=message;$('note').hidden=false;
-  clearTimeout(noteTimer);noteTimer=setTimeout(()=>{$('note').hidden=true;},3500);
+function say(text){$('graph-note').textContent=text||(!graph.nodes.length&&port.editing()?'Click anywhere to add a segment':'');}
+// The line below the graph: a message for a moment, else what the build is at (in Edit mode only: in View mode nothing is built) and what is wrong.
+let message='',messageTimer=0,wrongs=[],state={text:'',bad:false};
+function showState(){
+  const building=port.editing()?state.text:'',parts=[...building?[building]:[],...wrongs],count=graph.nodes.length;
+  $('graph-state').textContent=message||parts.join(' · ')||(flyer?.graph&&!fresh()?'The flyer has another graph':count?`${count} segment${count>1?'s':''}`:'');
+  $('graph-state').title=$('graph-state').textContent;
+  $('graph-state').classList.toggle('warning',!!message||!!wrongs.length||!!building&&state.bad);
+}
+function note(text){
+  message=text;showState();
+  clearTimeout(messageTimer);messageTimer=setTimeout(()=>{message='';showState();},3500);
 }
 
 // ---- The blocks that a build may use. What is there already may stay.
@@ -454,9 +458,7 @@ const withoutText=()=>without.size?`without ${BLOCKS.map(([name])=>name).filter(
 let soon=0,wish=false; // wish: start when the timing is known
 let wanted=''; // the shape of the graph that a flyer was last made or asked for
 let making=null; // what the maker is at
-const tell=(text,bad=false)=>{$('build-state').textContent=text;$('build-state').classList.toggle('warning',bad);showBuild();};
-/** What the build is at, in the bar above the graph, in Edit mode only: in View mode nothing is built. */
-const showBuild=()=>{$('build-box').hidden=!port.editing()||!$('build-state').textContent;};
+const tell=(text,bad=false)=>{state={text,bad};showState();};
 const make=maker({
   found({bytes,marks,weight,explored,text}){
     making.pl=Math.floor(weight);
@@ -509,8 +511,8 @@ function start(on=false){
   make.start(withoutText()+timingText(one.timing,one.arrows),flyer?.bytes,pl??Infinity,$('explore').checked?'on':'',withoutBits());
 }
 
-// ---- Suggestions: small changes that lower the PL (suggest.js), searched in a worker while the Graph tab is open. Only the built PL counts,
-// so while nothing else is built, the best ones are built from the flyer in view, a short build each (`check` of a suggestion: 'busy', or
+// ---- Suggestions: small changes that lower the PL (suggest.js), searched in a worker. Only the built PL counts,
+// so in Edit mode, while nothing else is built, the best ones are built from the flyer in view, a short build each (`check` of a suggestion: 'busy', or
 // {pl, bytes, marks} of the lightest flyer, or {failed}). Those that build lighter come first; taking one puts its flyer in view at once.
 let advice={key:'',list:[],done:true},adviser=null,preview=null,checking=null;
 const checker=maker({seeds:4,most:1.25,
@@ -523,7 +525,7 @@ const checker=maker({seeds:4,most:1.25,
 });
 /** Builds the next suggestion that is not built yet, if the flyer in view is that of the graph and nothing else is being built. */
 function check(){
-  if(checking||make.busy||!fresh()||!flyer?.found||$('panel-graph').offsetParent===null)return;
+  if(checking||make.busy||!fresh()||!flyer?.found||!port.editing())return;
   const one=ranked().find(one=>!one.check);if(!one)return;
   checking={one,best:null};one.check='busy';showAdvice();
   checker.start(withoutText()+one.text,flyer.bytes);
@@ -552,14 +554,14 @@ function plAfter(one){
   }));
 }
 function wantAdvice(){
-  const [one,...more]=now.flyers,open=$('panel-graph').offsetParent!==null&&!exploring();
+  const [one,...more]=now.flyers,open=port.editing()&&!exploring();
   const whole=open&&one&&!more.length&&one.nodes.length===graph.nodes.length&&one.got.every(value=>Math.abs(value-one.moves)<1e-6)
     &&one.arrows.every(arrow=>arrow.moves%1===0)&&Number.isInteger(one.cycle)&&2*one.moves<one.cycle;
   const ready=whole&&!one.pending&&one.timing?.words,key=ready?JSON.stringify([one.arrows,one.cycle,one.job.prefer.map(word=>word?.join('')??'')]):'';
   if(key===advice.key)return check();
   adviser?.terminate();adviser=null;stopChecking();
-  advice={key,list:[],done:!key,why:exploring()?'Not while exploring':!open?'':!one?'Draw a graph first':more.length?'Only for one flyer':!whole?'Only when every segment has the same whole number of moves'
-    :one.pending?'waiting for the estimate':ready?'':'Only for a graph with a timing'};
+  advice={key,list:[],done:!key,why:exploring()?'not while exploring':!open?'in Edit mode':!one?'draw a graph first':more.length?'only for one flyer':!whole?'not for these moves'
+    :one.pending?'waiting…':ready?'':'no timing'};
   if(preview){preview=null;draw();}
   if(key){
     const names=one.nodes.map(i=>graph.nodes[i].name);
@@ -570,7 +572,7 @@ function wantAdvice(){
       if(data.done){advice.done=true;adviser.terminate();adviser=null;}
       showAdvice();check();
     };
-    adviser.onerror=()=>{advice.done=true;advice.why='Could not look for suggestions';adviser=null;showAdvice();};
+    adviser.onerror=()=>{advice.done=true;advice.why='failed';adviser=null;showAdvice();};
     adviser.postMessage({key,graph:{count:one.nodes.length,arrows:one.arrows,moves:one.moves,cycle:one.cycle},prefer:one.job.prefer,budget:BUDGET,pl:Math.round(one.pl)});
   }
   showAdvice();
@@ -587,15 +589,18 @@ function afterAdvice(one){
   for(const node of added)putBeside(node,nodes,arrows);
   return {nodes,arrows,added:new Set(added.map(node=>node.name))};
 }
+let listed=[];
 function showAdvice(){
-  const box=$('suggestions'),editing=port.editing(),shown=plNow(),list=ranked();
+  // While the mouse is on the list nothing in it moves.
+  const box=$('suggestions'),editing=port.editing(),shown=plNow(),stay=box.matches(':hover')?listed.filter(one=>advice.list.includes(one)):[];
+  const list=listed=[...stay,...ranked().filter(one=>!stay.includes(one))];
   box.replaceChildren(...list.map(one=>{
     const button=document.createElement('button'),after=afterAdvice(one),grown=after.added.size,built=one.check?.pl;
     button.type='button';button.className=`suggestion${editing?'':' off'}${built?' built':''}`;
     const name=i=>i<one.names.length?one.names[i]:[...after.added][i-one.names.length];
     button.append(Object.assign(document.createElement('strong'),{textContent:`${shown??'?'} → ${built??`${plAfter(one)}?`}${one.check==='busy'?' …':''}`}),
       Object.assign(document.createElement('span'),{textContent:describe(one.did,name)}));
-    button.title=built?'Built: taking it puts that flyer in view':one.check==='busy'?'Being built…':'Estimated, not built yet';
+    button.title=built?'Built: taking it puts that flyer in view':one.check==='busy'?'Being built…':one.check?.failed?'Did not get lighter':'Estimated, not built yet';
     if(grown)button.append(Object.assign(document.createElement('em'),{textContent:`+${grown} segment${grown>1?'s':''}`}));
     if(!editing)button.title+=' · Switch to Edit mode to make this change';
     button.onmouseenter=()=>{preview=one;draw();};
@@ -619,7 +624,7 @@ function take(one){
   changed();
   if(built)tell(`Built at PL ${built.pl}`);
 }
-for(const id of ['panel-graph','right-panel'])new MutationObserver(wantAdvice).observe($(id),{attributes:true,attributeFilter:['hidden']});
+$('suggestions').onmouseleave=()=>showAdvice();
 
 // ---- Where things are
 const toGraph=([x,y])=>[(x-view.x)/view.scale,(y-view.y)/view.scale];
@@ -660,9 +665,9 @@ function arrangeAll(){arrange(graph,fresh()&&flyer.found?graph.nodes.map(({name}
 function fit(){
   view.moved=false;
   if(!graph.nodes.length||!board.clientWidth)return;
-  const [left,top,right,bottom]=bounds(graph.nodes),w=board.clientWidth,h=board.clientHeight-40; // above the hint
-  const scale=Math.max(.1,Math.min(1.25,(w-30)/(right-left+4*R),(h-20)/(bottom-top+5*R)));
-  Object.assign(view,{scale,x:w/2-scale*(left+right)/2,y:h/2+4-scale*(top+bottom)/2});draw();
+  const [left,top,right,bottom]=bounds(graph.nodes),w=board.clientWidth,h=board.clientHeight;
+  const scale=Math.max(.1,Math.min(1.25,(w-30)/(right-left+4*R),(h-30)/(bottom-top+5*R)));
+  Object.assign(view,{scale,x:w/2-scale*(left+right)/2,y:h/2-4-scale*(top+bottom)/2});draw();
 }
 function tidy(){
   if(graph.nodes.length<2)return;
@@ -973,6 +978,6 @@ return {
     return {graph:read(graph),flyer};
   },
   /** Edit mode began or ended. */
-  mode(){selection=new Set();if(!port.editing()&&make.busy&&make.hasFlyer)settle();aim();showFacts();draw();showAdvice();showBuild();},
+  mode(){selection=new Set();if(!port.editing()&&make.busy&&make.hasFlyer)settle();aim();showFacts();draw();wantAdvice();showAdvice();},
 };
 }
