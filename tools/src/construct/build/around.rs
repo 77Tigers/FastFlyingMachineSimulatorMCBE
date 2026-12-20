@@ -1,6 +1,6 @@
 //! What the pistons of a share need around them. There may be more than a hundred sets of glue that can carry a piston, but they are made of the
 //! same few dozen blocks. So every block gets its price once per place, and then a set only costs some additions.
-use super::*;
+use super::{Near, Atom, ANY, GLUE, Plan, BLOCK, HashMap, At, Mixer, Costs, Builder, State, Job, Area, Window, moved, behind, SIDE, number, MIDDLE, loads, OBSERVER, FAR};
 
 /// A block near a piston, and what it has to be. `face`: an observer that faces the place, for a piston that faces this way.
 #[derive(Clone, Copy, PartialEq)]
@@ -110,7 +110,7 @@ fn least(sets: &[u16], long: usize, extra: impl Iterator<Item = f64>, prices: &[
 /// A small random number for a piston in some place: it makes that look a bit more expensive.
 fn noise(seed: u64, spot: usize, at: At) -> f64 {
     let place = (at.0 as u64) << 16 ^ at.1 as u64;
-    Mixer(seed ^ place.wrapping_mul(0x9e3779b97f4a7c15) ^ (spot as u64).wrapping_mul(0xd6e8feb86659fd93)).below(64) as f64 / 256.0
+    Mixer(seed ^ place.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ (spot as u64).wrapping_mul(0xd6e8_feb8_6659_fd93)).below(64) as f64 / 256.0
 }
 
 /// What the places for a piston are chosen by.
@@ -202,11 +202,11 @@ impl Builder<'_> {
             }
             // What is in the way of one is often in the way of the next one.
             let hit = near.1.iter().position(|&atom| !self.allowed(state, &[atom], Atom::Piston(spot), at));
-            hit.into_iter().for_each(|k| near.1.swap(0, k));
+            if let Some(k) = hit { near.1.swap(0, k); }
             hit.is_none()
         };
         area.lanes(w, |lane, i| for k in 0..words {
-            contacts.iter().for_each(|&c| masks[c] = mask(c, lane, k));
+            for &c in &contacts { masks[c] = mask(c, lane, k); }
             let mut inside = area.bits(w, k);
             if atoms.is_empty() {
                 inside &= w.find((number((MIDDLE, MIDDLE)), MIDDLE)).filter(|f| f.0 == lane + k).map_or(0, |f| 1 << f.1);
@@ -214,7 +214,7 @@ impl Builder<'_> {
             if contacts.iter().all(|&c| masks[c] & inside == 0) {
                 continue;
             }
-            wants.iter().for_each(|&i| masks[i] = mask(i, lane, k));
+            for &i in wants { masks[i] = mask(i, lane, k); }
             let mut all = 0;
             for (places, group) in places.iter_mut().zip(&groups) {
                 let needs = &around.needs[group.0];

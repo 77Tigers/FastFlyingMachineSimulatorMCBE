@@ -1,5 +1,5 @@
 //! What a flyer weighs, and what it costs to make a segment heavier.
-use super::*;
+use super::{Arc, FAR, Builder, State, Riders, Lanes, every, Placed, SIDE, RIDE_BESIDE, RIDE_GLUE, RIDE_OTHER, RIDES, Near, loads};
 
 /// What a segment costs, by its weight. The more a next block costs compared with the last one, the more it counts how heavy the
 /// heaviest segments are, and the less how heavy all of them are together.
@@ -117,9 +117,9 @@ impl Builder<'_> {
     }
 
     /// Does this for all ticks at which segment s carries a piston that has these blocks.
-    pub(super) fn ticks(&self, role: &[u64], s: usize, near: impl Iterator<Item = Near> + Clone, mut each: impl FnMut(usize)) {
+    pub(super) fn ticks(&self, role: &[u64], s: usize, near: &[Near], mut each: impl FnMut(usize)) {
         for w in 0..self.tables.clock {
-            let ticks = near.clone().filter(|n| n.segment == s).fold(0, |ticks, n| ticks | self.taken(role, &n).map_or(0, |ticks| ticks[w]));
+            let ticks = near.iter().filter(|n| n.segment == s).fold(0, |ticks, n| ticks | self.taken(role, n).map_or(0, |ticks| ticks[w]));
             loads::each(ticks, |t| each(64 * w + t));
         }
     }

@@ -59,13 +59,13 @@ fn beyond(at: At, direction: u8) -> At {
 pub struct Mixer(pub u64);
 impl Mixer {
     fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9e3779b97f4a7c15);
-        let z = (self.0 ^ self.0 >> 30).wrapping_mul(0xbf58476d1ce4e5b9);
-        let z = (z ^ z >> 27).wrapping_mul(0x94d049bb133111eb);
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let z = (self.0 ^ self.0 >> 30).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        let z = (z ^ z >> 27).wrapping_mul(0x94d0_49bb_1331_11eb);
         z ^ z >> 31
     }
     pub fn below(&mut self, n: usize) -> usize {
-        ((self.next() >> 32) * n as u64 >> 32) as usize
+        (((self.next() >> 32) * n as u64) >> 32) as usize
     }
     pub(super) fn shuffle<T>(&mut self, list: &mut [T]) {
         for i in (1..list.len()).rev() {
@@ -121,14 +121,11 @@ struct Few<T> {
 }
 impl<T: Copy> Few<T> {
     fn push(&mut self, new: T) {
-        match self.some.get_mut(self.count) {
-            Some(one) => *one = new,
-            None => {
-                if self.all.is_empty() {
-                    self.all.extend(self.some);
-                }
-                self.all.push(new);
+        if let Some(one) = self.some.get_mut(self.count) { *one = new } else {
+            if self.all.is_empty() {
+                self.all.extend(self.some);
             }
+            self.all.push(new);
         }
         self.count += 1;
     }
@@ -254,7 +251,7 @@ impl<'a> Builder<'a> {
             // First what hangs on segments that are there.
             let there = |s: usize| !state.glue[s].is_empty();
             let sources = |job: &Job| plan.groups[job.0].shares[job.1].spots.iter().map(|&s| plan.spots[s].source);
-            let near = |job: &Job| there(plan.groups[job.0].victim) as usize + sources(job).any(there) as usize;
+            let near = |job: &Job| usize::from(there(plan.groups[job.0].victim)) + usize::from(sources(job).any(there));
             let i = (0..todo.len()).max_by_key(|&i| near(&todo[i]))?;
             let job = todo.swap_remove(i);
             if let Some(next) = self.insert(&state, job, tries, f64::INFINITY) {

@@ -1,7 +1,7 @@
 //! Builders that work together. All of them run the same program in step, each with its own random numbers; at some points everyone tells the
 //! others what it has, and goes on when it has heard from all of them. So nobody needs the memory of another one: they can be threads, or
 //! workers of a web page, which can only send messages.
-use super::*;
+use super::{side_by_side, Placed, Source, State, Found, Layout, Cell, Bits, Kind, Few, Arc};
 use crate::construct::physics::{Carry, Joint, Link, On, Piston, Role, Track, World};
 use std::future::{poll_fn, Future};
 use std::ops::Range;
@@ -156,14 +156,14 @@ impl Pack for Carry {
         let (any, by): (bool, Vec<usize>) = Pack::unpack(from);
         let mut carry = Carry::default();
         carry.any = any;
-        by.into_iter().for_each(|s| carry.add(s));
+        for s in by { carry.add(s); }
         carry
     }
 }
 
 impl Pack for bool {
     fn pack(&self, to: &mut Vec<u8>) {
-        (*self as u8).pack(to);
+        u8::from(*self).pack(to);
     }
     fn unpack(from: &mut &[u8]) -> Self {
         u8::unpack(from) == 1
@@ -204,7 +204,7 @@ impl Pack for Kind {
 impl<T: Pack> Pack for Option<T> {
     fn pack(&self, to: &mut Vec<u8>) {
         self.is_some().pack(to);
-        self.iter().for_each(|one| one.pack(to));
+        if let Some(one) = self { one.pack(to); }
     }
     fn unpack(from: &mut &[u8]) -> Self {
         bool::unpack(from).then(|| T::unpack(from))
@@ -213,7 +213,7 @@ impl<T: Pack> Pack for Option<T> {
 impl<T: Pack> Pack for Vec<T> {
     fn pack(&self, to: &mut Vec<u8>) {
         self.len().pack(to);
-        self.iter().for_each(|one| one.pack(to));
+        for one in self { one.pack(to); }
     }
     fn unpack(from: &mut &[u8]) -> Self {
         (0..usize::unpack(from)).map(|_| T::unpack(from)).collect()

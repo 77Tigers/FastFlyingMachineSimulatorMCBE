@@ -6,8 +6,8 @@
 //! 3. For a short time the flyer stays loose: what connects the blocks of a segment is only an estimate that is in nobody's way (`ghosts`).
 //!    Then all of it is connected (`route`).
 //!
-//! What was tried and measured: flyers/WIP/experiments/builder_speed_20261219/point_layout/NOTES.md.
-use super::*;
+//! What was tried and measured: `flyers/WIP/experiments/builder_speed_20261219/point_layout/NOTES.md`.
+use super::{Job, State, At, lane, Builder, HashMap, Near, Symmetry, Arc, MIDDLE, number, Atom, Placed, Few, places, On, Source, Kind, behind};
 use std::ops::Range;
 
 /// Layouts from random places, and changes to the best of them.
@@ -97,24 +97,24 @@ impl Builder<'_> {
                 if columns.insert((group, share), plan.world.pistons[spot].column).is_none() {
                     for role in &self.tables.rides[spot] {
                         for s in 0..self.n {
-                            self.ticks(role, s, near.iter().copied(), |t| ride[s * c + t] += 1);
+                            self.ticks(role, s, &near, |t| ride[s * c + t] += 1);
                         }
                     }
                 }
-                let mut feeds: Vec<(usize, f64)> = want.feeds.iter().map(|f| (f.near.segment, f.near.dx as f64)).collect();
+                let mut feeds: Vec<(usize, f64)> = want.feeds.iter().map(|f| (f.near.segment, f64::from(f.near.dx))).collect();
                 feeds.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.abs().total_cmp(&b.1.abs())));
                 feeds.dedup_by_key(|f| f.0);
-                points.push(Point { job: (group, share, job.2), spot, ends: near.into_iter().map(|n| (n.segment, n.dx as f64)).collect(), feeds });
+                points.push(Point { job: (group, share, job.2), spot, ends: near.into_iter().map(|n| (n.segment, f64::from(n.dx))).collect(), feeds });
             }
             orbits.push(first..points.len());
         }
-        let ride = (0..self.n).map(|s| *ride[s * c..(s + 1) * c].iter().max().unwrap() as f64).collect();
+        let ride = (0..self.n).map(|s| f64::from(*ride[s * c..(s + 1) * c].iter().max().unwrap())).collect();
         Some(Lay { state, points, orbits, at: vec![], ride, score: 0.0, loads: vec![] })
     }
 
     /// Where the image of a point is, if that is point `to`.
     fn image(&self, y: &Symmetry, from: &Point, to: &Point, at: &Place) -> Place {
-        let hit = |p: &Point| self.plan.spots[p.spot].contact as f64;
+        let hit = |p: &Point| f64::from(self.plan.spots[p.spot].contact);
         let (a, b) = y.turned((at[0], at[1]));
         [a, b, at[2] + hit(from) + y.shift(self.plan.world.pistons[from.spot].victim) - hit(to)]
     }
@@ -318,7 +318,7 @@ impl Builder<'_> {
                 let jobs: Vec<Job> = lay.orbits.iter().map(|o| first(o).0).collect();
                 let known = lay.orbits.iter().filter(|o| !lay.points[(*o).clone()].iter().any(touches)).map(first).collect();
                 let mut next = self.points(lay.state.clone(), &jobs, &known)?;
-                next.at = lay.at.clone();
+                next.at.clone_from(&lay.at);
                 next
             }
             // Its pistons go somewhere else, together or each on its own.
@@ -369,7 +369,7 @@ impl Builder<'_> {
         }
         let shift = [(0, half[0]), (1, half[1]), (2, 0.0)].map(|(k, half)| {
             let (low, high) = lay.at.iter().fold((f64::MAX, f64::MIN), |r, p| (r.0.min(p[k]), r.1.max(p[k])));
-            (MIDDLE as f64 - (low + high) / 2.0 - half).round() + half
+            (f64::from(MIDDLE) - f64::midpoint(low, high) - half).round() + half
         });
         let goals: Vec<Place> = lay.at.iter().map(|p| [p[0] + shift[0], p[1] + shift[1], p[2] + shift[2]]).collect();
         let slope: Vec<f64> = lay.loads.iter().map(|&l| self.price.of(l as usize + 1) - self.price.of(l as usize)).collect();
@@ -395,7 +395,7 @@ impl Builder<'_> {
             for (a, b, c) in (-OFF..=OFF).flat_map(|a| (-OFF..=OFF).flat_map(move |b| (-OFF..=OFF).map(move |c| (a, b, c)))) {
                 let at = [goal[0].round() as i32 + a, goal[1].round() as i32 + b, goal[2].round() as i32 + c];
                 if a.abs() + b.abs() + c.abs() <= OFF {
-                    near.push((top * (0..3).map(|k| (at[k] as f64 - goal[k]).abs()).sum::<f64>(), (number((at[0], at[1])), at[2])));
+                    near.push((top * (0..3).map(|k| (f64::from(at[k]) - goal[k]).abs()).sum::<f64>(), (number((at[0], at[1])), at[2])));
                 }
             }
             near.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -433,7 +433,7 @@ impl Builder<'_> {
             let least = |list: &[At]| list.iter().map(|&g| apart(g, p)).min();
             match least(&state.glue[s]) {
                 Some(0) => 0.0,
-                there => (there.unwrap_or(9) as f64).min(least(&about[s]).map_or(3.0, |d| 1.0 + d as f64 / 2.0)),
+                there => f64::from(there.unwrap_or(9)).min(least(&about[s]).map_or(3.0, |d| 1.0 + f64::from(d) / 2.0)),
             }
         };
         let front = (at.0, at.1 + want.contact + want.plate);
@@ -450,14 +450,11 @@ impl Builder<'_> {
         for k in 0..want.plate {
             let place = (at.0, at.1 + want.contact + k);
             let there = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| o.at == place));
-            new.blocks.push(match there {
-                Some(i) => i,
-                None => {
-                    let block = self.plate(&mut next, victim, place)?;
-                    cost += slope[victim];
-                    atoms.extend(Self::source_atoms(&block));
-                    Self::add(&mut next, block)
-                }
+            new.blocks.push(if let Some(i) = there { i } else {
+                let block = self.plate(&mut next, victim, place)?;
+                cost += slope[victim];
+                atoms.extend(Self::source_atoms(&block));
+                Self::add(&mut next, block)
             });
         }
         // The glue that carries it. A redstone block behind it can do that as well, which is one block less if nothing powers it yet.
@@ -501,46 +498,40 @@ impl Builder<'_> {
                 new.needs.push((s, p));
                 continue;
             }
-            new.blocks.push(match self.block(&next, s, p) {
-                Some(i) => i,
-                None => {
-                    let block = self.source(&mut next, Source { segment: s, kind: Kind::Redstone, at: p, through: None })?;
-                    atoms.extend(Self::source_atoms(&block));
-                    Self::add(&mut next, block)
-                }
+            new.blocks.push(if let Some(i) = self.block(&next, s, p) { i } else {
+                let block = self.source(&mut next, Source { segment: s, kind: Kind::Redstone, at: p, through: None })?;
+                atoms.extend(Self::source_atoms(&block));
+                Self::add(&mut next, block)
             });
         }
         // Power: from what is there, else from the cheapest new block.
         let there = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).any(|a| want.fed(at, a))));
-        new.source = match there {
-            Some(i) => i,
-            None => {
-                let mut options: Vec<(f64, Source)> = vec![];
-                for f in &want.feeds {
-                    let s = f.near.segment;
-                    let mut option = |kind, p, through: Option<At>| {
-                        let blocks = if through.is_some() { far(&next, s, p) + 1.0 } else { far(&next, s, p).max(1.0) };
-                        options.push((slope[s] * (blocks + self.mixer.below(64) as f64 / 256.0), Source { segment: s, kind, at: p, through }));
-                    };
-                    if f.direct {
-                        behind(at, f.near.dx, plan.world.pistons[spot].face).for_each(|(d, p)| option(Kind::Observer(d), p, None));
-                        continue;
-                    }
-                    for p in places(at, &f.near) {
-                        match (f.on, f.glue) {
-                            (On::Still, false) => option(Kind::Redstone, p, None),
-                            (On::Still, true) => option(Kind::Rod(0), p, Some(p)),
-                            (On::Pulse, _) => option(Kind::Observer(0), p, Some(p)),
-                        }
+        new.source = if let Some(i) = there { i } else {
+            let mut options: Vec<(f64, Source)> = vec![];
+            for f in &want.feeds {
+                let s = f.near.segment;
+                let mut option = |kind, p, through: Option<At>| {
+                    let blocks = if through.is_some() { far(&next, s, p) + 1.0 } else { far(&next, s, p).max(1.0) };
+                    options.push((slope[s] * (blocks + self.mixer.below(64) as f64 / 256.0), Source { segment: s, kind, at: p, through }));
+                };
+                if f.direct {
+                    behind(at, f.near.dx, plan.world.pistons[spot].face).for_each(|(d, p)| option(Kind::Observer(d), p, None));
+                    continue;
+                }
+                for p in places(at, &f.near) {
+                    match (f.on, f.glue) {
+                        (On::Still, false) => option(Kind::Redstone, p, None),
+                        (On::Still, true) => option(Kind::Rod(0), p, Some(p)),
+                        (On::Pulse, _) => option(Kind::Observer(0), p, Some(p)),
                     }
                 }
-                options.sort_by(|a, b| a.0.total_cmp(&b.0));
-                let (more, source) = options.into_iter().find_map(|(more, o)| Some((more, self.source(&mut next, o)?)))?;
-                cost += more;
-                atoms.extend(source.through.map(|g| (Atom::Glue(source.segment), g)).filter(|a| !atoms.contains(a)));
-                atoms.extend(Self::source_atoms(&source));
-                Self::add(&mut next, source)
             }
+            options.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let (more, source) = options.into_iter().find_map(|(more, o)| Some((more, self.source(&mut next, o)?)))?;
+            cost += more;
+            atoms.extend(source.through.map(|g| (Atom::Glue(source.segment), g)).filter(|a| !atoms.contains(a)));
+            atoms.extend(Self::source_atoms(&source));
+            Self::add(&mut next, source)
         };
         next.pistons.push(new);
         if state.symmetry.is_some() {
@@ -610,7 +601,7 @@ impl Builder<'_> {
                 let before = next.clone();
                 self.join(&before, &mut next, &[s]).is_none()
             }) else {
-                order.iter().for_each(|&s| self.prune(&mut next, s));
+                for &s in &order { self.prune(&mut next, s); }
                 return self.finish(next, left, 3);
             };
             self.loose = true;

@@ -44,6 +44,7 @@ impl Carry {
         if self.any || self.count != 1 { None } else { Some(self.by[0] as usize) }
     }
     /// The same with other numbers for the segments.
+    #[must_use]
     pub fn renamed(self, names: impl Fn(usize) -> usize) -> Self {
         Carry { by: self.by.map(|s| names(s as usize) as u32), ..self }
     }
@@ -69,7 +70,7 @@ impl Track {
     pub fn new(c: i32, moves: Bits) -> Self {
         let mut made = vec![0; c as usize + 1];
         for t in 0..c as usize {
-            made[t + 1] = made[t] + moves.has(t) as i32;
+            made[t + 1] = made[t] + i32::from(moves.has(t));
         }
         Track { c, moves, made }
     }
@@ -294,7 +295,7 @@ impl World {
 
     /// Does it go wrong at tick t, when a piston among them has this role?
     fn bad_then(&self, (a, i): (Atom, usize), (b, j): (Atom, usize), side: bool, d: i32, t: i32) -> bool {
-        use Atom::*;
+        use Atom::{Power, Point, Relay, Glue, Solid, Slick, Wire, Piston};
         match (a, b) {
             (Power(..) | Point(..) | Relay(_), Power(..) | Point(..) | Relay(_)) => false,
             (Relay(_), Glue(_) | Solid(_) | Slick(_) | Wire(_)) | (Glue(_) | Solid(_) | Slick(_) | Wire(_), Relay(_)) => false,
@@ -309,7 +310,7 @@ impl World {
             (Glue(_) | Wire(_), Point(..)) => self.bad_then((b, j), (a, i), side, -d, t),
             (Piston(q), Piston(p)) => {
                 let (q, p) = (&self.pistons[q], &self.pistons[p]);
-                !side && !(q.column == p.column && i == j) && pistons_clash(q, &q.roles[i], p, &p.roles[j], d, t)
+                !(side || q.column == p.column && i == j) && pistons_clash(q, &q.roles[i], p, &p.roles[j], d, t)
             }
             (Piston(_), _) => self.bad_then((b, j), (a, i), side, -d, t),
             (_, Piston(q)) => self.piston_clash(a, &self.pistons[q], &self.pistons[q].roles[j], side, -d, t),

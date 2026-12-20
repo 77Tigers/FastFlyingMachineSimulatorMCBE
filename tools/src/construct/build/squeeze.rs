@@ -1,5 +1,5 @@
 //! What changes a flyer: the squeezers, and what they need.
-use super::*;
+use super::{Builder, State, At, Group, Bits, Job, Never, Placed, lane};
 
 /// Changes a flyer near a place to make it lighter. Nothing if that does not work out, or if the energy would get above the last number.
 type Squeezer = fn(&mut Builder, &State, At, f64) -> Option<State>;

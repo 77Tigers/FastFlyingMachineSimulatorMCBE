@@ -2,7 +2,7 @@
 //! out their moves the same way, that is good for all of them or bad for all of them, so more flyers are very good and more are very bad.
 //! Only the good ones count in the end.
 use super::symmetry::later;
-use super::*;
+use super::{Plan, Builder, State};
 
 /// A group whose segment does the same some ticks earlier than this one. `shares`: for each share there the same one here, if there is one.
 struct Mate {

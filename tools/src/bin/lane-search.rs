@@ -71,7 +71,7 @@ fn stats(f: &Flyer) -> (usize, i64) {
 }
 
 fn advance(lanes: &[(Lane, i64, i64, i64)], pl: u64, seed: u64, ticks: usize) -> i64 {
-    let mut f = match build(lanes, pl, seed) { Some(f) => f, None => return -1 };
+    let Some(mut f) = build(lanes, pl, seed) else { return -1 };
     let (n0, x0) = stats(&f);
     if n0 == 0 { return -1; }
     let mut idle = 0;
@@ -97,14 +97,14 @@ fn main() {
     let maxoff: i64 = a[3].parse().unwrap();
     let threads: usize = a[4].parse().unwrap();
     let out = a[5].clone();
-    let pl: u64 = a.get(6).map(|s| s.parse().unwrap()).unwrap_or(2);
-    let ticks: usize = a.get(7).map(|s| s.parse().unwrap()).unwrap_or(80);
+    let pl: u64 = a.get(6).map_or(2, |s| s.parse().unwrap());
+    let ticks: usize = a.get(7).map_or(80, |s| s.parse().unwrap());
     let opts = lane_options();
     let cells: Vec<(i64, i64)> = (0..ry).flat_map(|y| (0..rz).map(move |z| (y, z))).collect();
     let nl = cells.len();
     let per = (opts.len() as u64) * (maxoff as u64 + 1);
     let total = per.pow(nl as u32);
-    eprintln!("lanes {} options/lane {} total {}", nl, per, total);
+    eprintln!("lanes {nl} options/lane {per} total {total}");
     let next = Arc::new(AtomicU64::new(0));
     let found = Arc::new(AtomicU64::new(0));
     let mut hs = vec![];
@@ -139,9 +139,9 @@ fn main() {
                 let adv2 = advance(&lanes, pl, 0x9E37_79B9 ^ (i << 1), ticks * 3);
                 let adv3 = advance(&lanes, pl, 0xDEAD_BEEF ^ (i << 2), ticks * 3);
                 found.fetch_add(1, Ordering::Relaxed);
-                let line = format!("adv={} {} {} {:?}\n", adv, adv2, adv3, lanes);
+                let line = format!("adv={adv} {adv2} {adv3} {lanes:?}\n");
                 let mut fh = std::fs::OpenOptions::new().create(true).append(true)
-                    .open(format!("{}/found.txt", out)).unwrap();
+                    .open(format!("{out}/found.txt")).unwrap();
                 fh.write_all(line.as_bytes()).unwrap();
             }
         }));

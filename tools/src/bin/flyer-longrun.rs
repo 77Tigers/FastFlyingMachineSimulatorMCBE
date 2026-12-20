@@ -33,7 +33,7 @@ fn main() {
     for k in 1..=max_mult {
         let same = |i: usize| shifted(&snaps[i + k], k as i64 * adv) == snaps[i];
         if let Some(start) = (0..n - k).find(|&i| same(i)) {
-            if (start..n - k).all(|i| same(i)) {
+            if (start..n - k).all(same) {
                 println!("PASS: exact recurrence every {k} period(s) ({} ticks, +{}) from tick {} to {ticks}", k * p, k as i64 * adv, start * p);
                 return;
             }

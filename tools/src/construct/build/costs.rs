@@ -1,5 +1,5 @@
 //! How many new blocks it takes to get a block of a segment to each place.
-use super::*;
+use super::{Builder, State, Area, Window, KINDS, Costs, GLUE, ANY, PULSE, ROD, spread, OBSERVER, BLOCK, Kind};
 
 impl Builder<'_> {
     /// Fills `out` for segment s, for the kinds that it wants. `free`: where its glue, any block, still and pulsing power may be.
@@ -12,7 +12,7 @@ impl Builder<'_> {
         let there = [&state.glue[s][..], &ghosts].concat();
         let within = |blocks: u16| {
             let mut near = area.clone();
-            near.close(&there, blocks as i32, None);
+            near.close(&there, i32::from(blocks), None);
             near
         };
         let mut near = within(0);

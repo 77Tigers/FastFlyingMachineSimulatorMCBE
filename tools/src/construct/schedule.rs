@@ -371,7 +371,7 @@ fn sources(way: &Course, (t, pull): (i32, bool), words: &[&Track], rounds: i32) 
 }
 
 /// All arrows that can exist between segments with words of `moves` moves in `c` ticks and at most `rests` rests, if `even` only words that move
-/// on even ticks: what tools/graph_search.py starts from, as JSON. Per move of y that a piston of x can make, in each way: how far `ahead` of x y
+/// on even ticks: what `tools/graph_search.py` starts from, as JSON. Per move of y that a piston of x can make, in each way: how far `ahead` of x y
 /// is, when both carry the piston, whether y powers it itself (`own`: then when another piston has to have pushed first), and what else can.
 pub fn options(moves: usize, c: i32, rests: usize, even: bool) -> String {
     let long = c as usize;

@@ -23,10 +23,10 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
     if (rb.kind()==b.kind()||rb.kind()==Kind::Observer)&&!seen.contains(&r){seen.insert(r);stack.push(r);}
    }
   }}
-  let phase=if component.iter().any(|q|initial[q].moving()){2}else if component.iter().any(|q|initial[q].kind()==Kind::Observer&&initial[q].powered()){1}else{0};
+  let phase=if component.iter().any(|q|initial[q].moving()){2}else { usize::from(component.iter().any(|q|initial[q].kind()==Kind::Observer&&initial[q].powered())) };
   for q in component{tagged.insert(q,phase);sizes[phase]+=1;}
  }
- if sizes.iter().any(|&n|n==0){return Err("Missing initial core phase".into())}
+ if sizes.contains(&0){return Err("Missing initial core phase".into())}
  if initial.iter().any(|(p,b)|!matches!(b.kind(),Kind::Piston|Kind::PistonArm)&&!tagged.contains_key(p)){return Err("Untagged persistent core block".into())}
  let initial_counts=counts(&base);let mut passed=0;
  for rng in [0,1,2,5,42]{for px in [0,7,8,15]{for pz in [0,7,8,15]{

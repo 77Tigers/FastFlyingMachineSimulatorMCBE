@@ -349,5 +349,5 @@ pub(super) fn places(at: At, n: &Near) -> Vec<At> {
 
 /// Places for an observer that faces the cell `dx` before or behind a piston, with its direction. (In front of the piston it would not work.)
 pub(super) fn behind(at: At, dx: i32, face: i32) -> impl Iterator<Item = (u8, At)> {
-    (0..6u8).filter(move |&d| d != if face == 1 { 0 } else { 1 }).map(move |d| (d ^ 1, beyond((at.0, at.1 + dx), d)))
+    (0..6u8).filter(move |&d| d != u8::from(face != 1)).map(move |d| (d ^ 1, beyond((at.0, at.1 + dx), d)))
 }

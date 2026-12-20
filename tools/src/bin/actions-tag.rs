@@ -27,12 +27,12 @@ fn comps(world: &BTreeMap<Coord, Block>) -> Vec<Vec<Coord>> {
     }
     out
 }
-fn shape(c: &Vec<Coord>) -> Vec<(i64, i64, i64)> {
+fn shape(c: &[Coord]) -> Vec<(i64, i64, i64)> {
     let mx = c.iter().map(|p| p.x).min().unwrap();
     let my = c.iter().map(|p| p.y).min().unwrap();
     let mz = c.iter().map(|p| p.z).min().unwrap();
     let mut v: Vec<_> = c.iter().map(|p| (p.x - mx, p.y - my, p.z - mz)).collect();
-    v.sort();
+    v.sort_unstable();
     v
 }
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -53,7 +53,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if let Some(m) = &step.info.movement {
                 if t >= start && !m.sources.is_empty() && m.failure.is_none() {
                     let cs = comps(&world);
-                    let mut label = |c: &Vec<Coord>, ids: &mut HashMap<Vec<(i64,i64,i64)>, usize>| { let s = shape(c); let n = ids.len(); *ids.entry(s).or_insert(n) };
+                    let label = |c: &Vec<Coord>, ids: &mut HashMap<Vec<(i64,i64,i64)>, usize>| { let s = shape(c); let n = ids.len(); *ids.entry(s).or_insert(n) };
                     let mut cell_body: HashMap<Coord, usize> = HashMap::new();
                     for c in &cs { let id = label(c, &mut ids); for &p in c { cell_body.insert(p, id); } }
                     let mut victims = BTreeSet::new();

@@ -17,7 +17,7 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
       let dx=3*(t/10) as i64+(0..((t/2)%5)).filter(|u|(u+phase)%5<3).count() as i64;
       let normalized:BTreeSet<_>=sticky.iter().map(|p|Coord::new(p.x-dx,p.y,p.z)).collect();(normalized==*s).then_some(i)
      }).collect();
-     if matched.len()!=1{unmatched+=1}else{let r=loads.entry(matched[0]).or_insert((0,usize::MAX,0));r.0+=1;r.1=r.1.min(m.sources.len());r.2=r.2.max(m.sources.len());}
+     if matched.len() == 1 {let r=loads.entry(matched[0]).or_insert((0,usize::MAX,0));r.0+=1;r.1=r.1.min(m.sources.len());r.2=r.2.max(m.sources.len());} else {unmatched+=1}
     }
    }
    for change in step.changes{if let Some(cell)=change.cell{world.insert(change.pos,Block::from_cell(cell)?);}else{world.remove(&change.pos);}}

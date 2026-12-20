@@ -213,7 +213,7 @@ pub fn fast_kind_counts(f: &fastsim::FastFlyer) -> [usize; 11] {
 }
 
 pub fn default_jobs() -> usize {
-    std::thread::available_parallelism().map_or(1, |n| n.get())
+    std::thread::available_parallelism().map_or(1, std::num::NonZero::get)
 }
 
 /// Runs `work` on every item with up to `jobs` threads. `done` receives each

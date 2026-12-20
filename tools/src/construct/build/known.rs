@@ -1,5 +1,5 @@
 //! Reads a flyer that exists as a state, so that the builder can go on from there.
-use super::*;
+use super::{Plan, Layout, Bits, Mixer, HashSet, Tables, Builder, State, Job, Cell, Lane, number, MIDDLE, Kind, beyond, Source, Placed, glue, At, Few, Near, places};
 use crate::construct::{physics::{Piston, Track}, timing::Timing};
 use std::cmp::Reverse;
 
@@ -35,10 +35,10 @@ impl<'a> Graph<'a> {
         let words: Vec<&Bits> = words.map(|w| &w.moves).collect();
         let mut ends = vec![vec![]; words.len()];
         for (from, to, sticky) in arrows {
-            ends[to].push((from, sticky as u64));
-            ends[from].push((to, 2 + sticky as u64));
+            ends[to].push((from, u64::from(sticky)));
+            ends[from].push((to, 2 + u64::from(sticky)));
         }
-        ends.iter_mut().for_each(|e| { e.sort(); e.dedup(); });
+        for e in &mut ends { e.sort_unstable(); e.dedup(); }
         Graph { words, ends }
     }
 
@@ -71,17 +71,17 @@ fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
     let arrows: HashSet<(usize, usize, bool)> = plan.spots.iter().zip(&new.pistons).map(|(spot, q)| (spot.source, q.victim, q.sticky)).collect();
     // Per segment that is pushed or pulled: the segments that do so.
     let mut into: Vec<[Bits; 2]> = vec![Default::default(); new.segments.len()];
-    arrows.iter().for_each(|&(from, to, sticky)| into[to][sticky as usize].add(from));
+    for &(from, to, sticky) in &arrows { into[to][usize::from(sticky)].add(from); }
     let carry: Vec<Vec<usize>> = old.pistons.iter().map(|q| {
-        let mut all: Vec<usize> = q.roles.iter().flat_map(|r| &r.carry).flat_map(|c| c.iter()).collect();
-        all.sort();
+        let mut all: Vec<usize> = q.roles.iter().flat_map(|r| &r.carry).flat_map(super::super::physics::Carry::iter).collect();
+        all.sort_unstable();
         all.dedup();
         all
     }).collect();
     let loads = layout.loads();
     let heavy = |names: &[Option<usize>]| names.iter().zip(&loads).map(|(to, load)| to.map_or(0, |to| plan.extra[to] * load)).sum::<usize>();
     let good = |names: &[Option<usize>]| (old.pistons.iter().zip(&carry).filter(|(q, carry)| names[q.victim].is_some_and(|to| {
-        carry.iter().any(|&s| names[s].is_some_and(|from| into[to][q.sticky as usize].has(from)))
+        carry.iter().any(|&s| names[s].is_some_and(|from| into[to][usize::from(q.sticky)].has(from)))
     })).count(), usize::MAX - heavy(names));
     let from = Graph::new(old.segments.iter(), old.pistons.iter().filter_map(|q| Some((q.roles[0].source(q.victim)?, q.victim, q.sticky))));
     let to = Graph::new(new.segments.iter(), arrows.into_iter());
@@ -91,7 +91,7 @@ fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
         let mut names: Vec<Option<usize>> = vec![None; from.words.len()];
         loop {
             // The pair that looks the same from the furthest, of those one that can be mistaken for the fewest others.
-            let there: Vec<Option<usize>> = (0..to.words.len()).map(|b| names.iter().any(|&n| n == Some(b)).then_some(b)).collect();
+            let there: Vec<Option<usize>> = (0..to.words.len()).map(|b| names.contains(&Some(b)).then_some(b)).collect();
             let (here, there) = (from.looks(&names), (to.looks(&there), there));
             let free: Vec<usize> = (0..to.words.len()).filter(|&b| there.1[b].is_none()).collect();
             let same = |a: usize, b: usize| here[a].iter().zip(&there.0[b]).take_while(|(x, y)| x == y).count();

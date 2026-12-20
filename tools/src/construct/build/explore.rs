@@ -5,7 +5,7 @@
 //!
 //! Flyers of another size are hard to compare: a segment more makes a flyer heavier at first. So the lightest one of every size is kept, and all
 //! of them are changed on and on.
-use super::*;
+use super::{Layout, Bits, relief, ranked, Mixer, score, Cell, Kind, Lane, Memory, Crew, Watch, Plan, Tables, Builder, SQUEEZERS, Found, crew, BUILDERS, State};
 use crate::construct::{physics::{Track, World}, timing::Without};
 use crate::construct::ways::Ways;
 use std::collections::BTreeMap;
@@ -128,7 +128,7 @@ impl Desk {
                             let two = [t, (t + 1 + self.mixer.below(2)) % c as usize];
                             let mut word = words[s].clone();
                             if word.has(two[0]) != word.has(two[1]) {
-                                two.into_iter().for_each(|t| if word.has(t) { word.remove(t) } else { word.add(t) });
+                                for t in two { if word.has(t) { word.remove(t) } else { word.add(t) } }
                             }
                             word
                         }
@@ -148,7 +148,7 @@ impl Desk {
                 let axis = self.mixer.below(3);
                 let of = |cell: &Cell| [cell.lane.0, cell.lane.1, cell.x][axis];
                 let mut places: Vec<i32> = layout.cells.iter().filter(|c| c.segment == s).map(of).collect();
-                places.sort();
+                places.sort_unstable();
                 let cut = places[places.len() / 3 + self.mixer.below(places.len() / 3 + 1)];
                 (cut > places[0]).then_some(())?;
                 let up = self.mixer.below(2) == 1;
@@ -162,7 +162,7 @@ impl Desk {
                 (!same.is_empty()).then_some(())?;
                 let to = same[self.mixer.below(same.len())];
                 next.cells.iter_mut().filter(|c| c.segment == s).for_each(|c| c.segment = to);
-                let names: Vec<Option<usize>> = (0..n).map(|i| (i != s).then_some(i - (i > s) as usize)).collect();
+                let names: Vec<Option<usize>> = (0..n).map(|i| (i != s).then_some(i - usize::from(i > s))).collect();
                 let words: Vec<Track> = (0..n).filter(|&i| i != s).map(|i| layout.world.segments[i].clone()).collect();
                 Some((next.onto(&words, &names), Bits::one(names[to].unwrap())))
             }
@@ -171,7 +171,7 @@ impl Desk {
                 (n > 4).then_some(())?;
                 let place = |s: usize| {
                     let own: Vec<&Cell> = layout.cells.iter().filter(|c| c.segment == s).collect();
-                    let mean = |of: &dyn Fn(&Cell) -> i32| own.iter().map(|c| of(c)).sum::<i32>() as f64 / own.len().max(1) as f64;
+                    let mean = |of: &dyn Fn(&Cell) -> i32| f64::from(own.iter().map(|c| of(c)).sum::<i32>()) / own.len().max(1) as f64;
                     [mean(&|c| c.lane.0), mean(&|c| c.lane.1), mean(&|c| c.x)]
                 };
                 let at = place(s);
@@ -207,7 +207,7 @@ impl Desk {
                 // Something else altogether: a few segments with words that are turns of one or two others.
                 let m = words[0].count() as i32;
                 for _ in 0..20 {
-                    let some: Vec<Bits> = (0..1 + self.mixer.below(2)).map(|_| {
+                    let some: Vec<Bits> = (0..=self.mixer.below(2)).map(|_| {
                         // Moves are at least 2 ticks apart: the free ticks that are left go between them at random.
                         let mut gaps = vec![2; m as usize];
                         (0..c - 2 * m).for_each(|_| gaps[self.mixer.below(m as usize)] += 1);
@@ -401,7 +401,7 @@ impl Builder<'_> {
         let all: Vec<usize> = (0..self.n).collect();
         self.join(&before, &mut state, &all)?;
         let mut state = self.finish(state, todo, 3)?;
-        all.iter().for_each(|&s| self.prune(&mut state, s));
+        for &s in &all { self.prune(&mut state, s); }
         Some(state)
     }
 }

@@ -1,7 +1,7 @@
 //! Flyers that look the same after a turn or a mirror and a shift in time: every segment becomes another one (or
 //! itself). The builder then only looks for a part of the flyer, the rest are its images.
 use super::crew::{parts, Pack};
-use super::*;
+use super::{Lane, Bits, Plan, Mixer, Arc, State, At, lane, number, Builder, Job, Atom, Placed, Source, step, Kind};
 use crate::construct::physics::Track;
 use std::collections::HashMap;
 
@@ -90,7 +90,7 @@ impl Symmetry {
         let mut free: Vec<usize> = (0..n).collect();
         mixer.shuffle(&mut free);
         while let Some(first) = free.pop() {
-            let mut lengths: Vec<usize> = (1..=order).filter(|l| order % l == 0).collect();
+            let mut lengths: Vec<usize> = (1..=order).filter(|l| order.is_multiple_of(*l)).collect();
             mixer.shuffle(&mut lengths);
             let found = lengths.into_iter().find_map(|length| {
                 let word = |k: usize| later(&all[first].moves, k as i32 * tick % c, c);
@@ -302,9 +302,8 @@ impl Builder<'_> {
                 }
             }
         }
-        for k in 1..images.len() {
+        for &(spot, at) in images.iter().skip(1) {
             let last = next.pistons.last().unwrap().clone();
-            let (spot, at) = images[k];
             if !self.allowed(next, &atoms, Atom::Piston(spot), at) {
                 return None;
             }
@@ -362,7 +361,7 @@ impl Builder<'_> {
         }
         // Every piston needs a job of its own, and together they make all moves.
         let mut jobs: Vec<Job> = next.pistons.iter().map(|p| p.job).collect();
-        jobs.sort();
+        jobs.sort_unstable();
         jobs.dedup();
         jobs.iter().filter(|job| job.2 == 0).for_each(|job| next.choice[job.0].push(job.1));
         let whole = next.choice.iter().zip(&self.plan.groups).all(|(choice, group)| Self::left(group, choice).is_some_and(|left| left.0.is_empty()));
@@ -391,7 +390,7 @@ impl Symmetry {
     }
     /// How much further along x the image of a segment is.
     pub fn shift(&self, s: usize) -> f64 {
-        self.shift[s] as f64
+        f64::from(self.shift[s])
     }
 
     fn source(&self, state: &State, old: &Source) -> Source {

@@ -228,7 +228,7 @@ impl<'a> Arrow<'a> {
         let parts: Vec<(usize, usize)> = column.parts.iter().copied().chain([(m, way)]).collect();
         let all = || parts.iter().map(|&(m, way)| &self.parts[m][way]);
         let plates = rows.iter().last()?.min(1);
-        if !(1 - rows.has(0) as usize..=plates).any(|row| all().all(|p| p.needs[row].iter().all(|cells| cells.meets(&free)))) {
+        if !(1 - usize::from(rows.has(0))..=plates).any(|row| all().all(|p| p.needs[row].iter().all(|cells| cells.meets(&free)))) {
             return None;
         }
         let ticks: Bits = all().map(|p| p.tick).collect();
@@ -247,7 +247,7 @@ impl<'a> Arrow<'a> {
         let (world, side) = (self.world, lane != (0, 0));
         column.parts.iter().zip(&column.waits).any(|(&(m, way), wait)| {
             let p = &mut self.parts[m][way];
-            let key = (atom, (side as i32, 0), dx);
+            let key = (atom, (i32::from(side), 0), dx);
             if matches!(atom, Atom::Power(..) | Atom::Point(..)) {
                 !p.wrong.entry(key).or_insert_with(|| world.trouble(atom, &p.piston, side, dx).collect()).within(wait)
             } else {
@@ -311,9 +311,9 @@ impl<'a> Arrow<'a> {
     fn powers(&mut self, column: &Column) -> Vec<Feed> {
         let mut out = vec![];
         for feed in column.feeds.iter().map(|k| self.feeds[k]).collect::<Vec<_>>() {
-            let (lane, dx) = ((feed.near.side as i32, 0), feed.near.dx);
+            let (lane, dx) = ((i32::from(feed.near.side), 0), feed.near.dx);
             // Power through glue: that glue must not disturb the piston.
-            if !self.hit(column, (feed.atom(), lane, dx)) && !(feed.glue && self.hit(column, (Atom::Glue(feed.near.segment), lane, dx))) {
+            if !(self.hit(column, (feed.atom(), lane, dx)) || feed.glue && self.hit(column, (Atom::Glue(feed.near.segment), lane, dx))) {
                 out.push(feed);
             }
         }
@@ -334,7 +334,7 @@ impl<'a> Arrow<'a> {
         }));
         let (s, dx) = (feed.near.segment, feed.near.dx);
         needs.push(if feed.direct {
-            (0..6).filter(|&d| d != if face == 1 { 0 } else { 1 }).map(|d| {
+            (0..6).filter(|&d| d != u8::from(face != 1)).map(|d| {
                 let (l, x) = step(here, dx, d);
                 vec![(feed.atom(), here, dx), (Atom::Solid(s), l, x)]
             }).collect()
@@ -392,7 +392,7 @@ fn cover(needs: &[Bits], set: &mut Vec<usize>, out: &mut HashSet<Vec<usize>>) {
     }
     let Some(first) = needs.iter().find(|cells| !set.iter().any(|&cell| cells.has(cell))) else {
         let mut set = set.clone();
-        set.sort();
+        set.sort_unstable();
         out.insert(set);
         return;
     };

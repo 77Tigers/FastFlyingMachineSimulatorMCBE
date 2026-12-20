@@ -29,7 +29,7 @@ fn parse_script(contents: &str, ticks: usize) -> Result<Schedule, String> {
         let tick: usize = fields[0]
             .parse()
             .map_err(|_| format!("script line {line_no}: invalid nonnegative tick"))?;
-        if tick % 2 != 0 {
+        if !tick.is_multiple_of(2) {
             return Err(format!("script line {line_no}: tick must be even"));
         }
         if tick.checked_add(1).is_none_or(|settle_tick| settle_tick >= ticks) {

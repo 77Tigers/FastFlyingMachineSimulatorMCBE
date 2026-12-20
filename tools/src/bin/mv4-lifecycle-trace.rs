@@ -29,7 +29,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             for ch in step.changes {
-                let before=world.get(&ch.pos).cloned();
+                let before=world.get(&ch.pos).copied();
                 let after=ch.cell.map(Block::from_cell).transpose()?;
                 if let (Some(a),Some(b))=(&before,&after) {
                     if a.kind()==Kind::Piston && b.kind()==Kind::Piston {

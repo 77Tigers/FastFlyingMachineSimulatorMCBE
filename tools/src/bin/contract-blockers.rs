@@ -13,8 +13,8 @@
 // passes, no generated actor does). Research diagnostic only.
 use fastflyer::debug::TickTrace;
 use fastflyer::{Coord, Flyer, PrescribedOrder};
-use fastflyer_tools::contract::*;
-use fastflyer_tools::solve::*;
+use fastflyer_tools::contract::{load_ctx, Sample, Cells, ARM, evaluate, build, nbr, DIRS, piston_dir, arm_of, jstr, cell_desc};
+use fastflyer_tools::solve::{SELF_CARRIER, ORDERS, port_bodies, internal_moves, body_cells, scaffold_ctx_o, timed_actors, grown_actors, actor_candidates, path_actors, timed_actors_r, par_eval};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -89,7 +89,7 @@ fn main() {
     let carrier = |q: Coord| -> String {
         let c = rc[&q];
         let front = nbr(q, DIRS[piston_dir(c)]);
-        let s: BTreeSet<String> = DIRS.iter().map(|&d| nbr(q, d)).filter(|&n| n != front && base.contains_key(&n)).map(|n| body_name(n)).filter(|x| x != "-").collect();
+        let s: BTreeSet<String> = DIRS.iter().map(|&d| nbr(q, d)).filter(|&n| n != front && base.contains_key(&n)).map(&body_name).filter(|x| x != "-").collect();
         if s.is_empty() { "rider".into() } else { s.into_iter().collect::<Vec<_>>().join("+") }
     };
     let moves = internal_moves(&ctx);
@@ -153,7 +153,7 @@ fn main() {
             // power beside the actor (t0): which reference non-piston blocks touch it, and on which body they sit
             let pw: Vec<String> = DIRS.iter().map(|&d| nbr(q, d)).filter(|n| power.contains_key(n))
                 .map(|n| format!("{}@({},{},{}) on {}", cell_desc(power[&n]), n.x, n.y, n.z,
-                    DIRS.iter().map(|&d| nbr(n, d)).find(|m| base.contains_key(m)).map_or("-".into(), |m| body_name(m)))).collect();
+                    DIRS.iter().map(|&d| nbr(n, d)).find(|m| base.contains_key(m)).map_or("-".into(), body_name))).collect();
             let fires: BTreeSet<usize> = log.iter().filter(|x| x.2 == id).map(|x| x.0 % ctx.period).collect();
             desc.push(format!("{}{} @({},{},{}) {} on {} ticks {:?} [moves {}] power [{}]", if c & 0x100 != 0 { "sticky " } else { "" }, kinds.into_iter().collect::<Vec<_>>().join("/"),
                 q.x, q.y, q.z, cell_desc(c), carrier(q), fires, others.into_iter().collect::<Vec<_>>().join(","), pw.join(", ")));
@@ -173,7 +173,7 @@ fn main() {
         // actors present (a two-piston column serves both pushes; one-move contracts cannot express it)
         let mut column = false;
         if oracle.is_err() {
-            for &(pj, sj) in moves.iter() {
+            for &(pj, sj) in &moves {
                 if pj != pi || ((sj + 1) % (ctx.period / 2) != slot && (slot + 1) % (ctx.period / 2) != sj) {
                     continue;
                 }
@@ -242,17 +242,17 @@ fn main() {
         }
         let cat = match (&oracle, gen, gen_pass > 0) {
             _ if actor_ids.is_empty() => "no-actor(carried)",
-            (Ok(_), _, _) if column => "COLUMN(2-move contract ok)",
-            (Ok(_), _, _) if whole => "WHOLE-BODY(all its moves natural ok)",
-            (Ok(_), true, true) => "ok",
-            (Ok(_), true, false) => "GENERATOR-GAP",
-            (Ok(_), false, _) => "oracle-ok",
+            (Ok(()), _, _) if column => "COLUMN(2-move contract ok)",
+            (Ok(()), _, _) if whole => "WHOLE-BODY(all its moves natural ok)",
+            (Ok(()), true, true) => "ok",
+            (Ok(()), true, false) => "GENERATOR-GAP",
+            (Ok(()), false, _) => "oracle-ok",
             (Err(_), _, _) if merged => "MERGED-MOVE",
             (Err(_), _, _) => "DECOMPOSITION",
         };
         *summary.entry(cat.to_string()).or_default() += 1;
         println!("  move {k:>2} {} slot {slot}: {} actor(s) {} -> oracle {}{gen_s}  [{cat}]", ctx.ports[pi].name, actor_ids.len(), desc.join("; "),
-            match &oracle { Ok(_) => "PASS".to_string(), Err(m) => format!("FAIL {}", m.chars().take(110).collect::<String>()) });
+            match &oracle { Ok(()) => "PASS".to_string(), Err(m) => format!("FAIL {}", m.chars().take(110).collect::<String>()) });
     }
     println!("  summary: {}", summary.iter().map(|(k, v)| format!("{k} {v}")).collect::<Vec<_>>().join(", "));
     if let Some(i) = a.iter().position(|x| x == "--write-schedule") {

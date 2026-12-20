@@ -1,5 +1,5 @@
 //! Puts a piston where it costs least, with its glue and power, and takes pistons out.
-use super::*;
+use super::{Spot, Near, At, Atom, SIDE, Feed, OBSERVER, On, BLOCK, ROD, PULSE, Builder, State, Placed, Job, FAR, Area, Window, KINDS, Market, Miss, Costs, places, Few, ANY, GLUE, Source, Kind, behind, beyond};
 
 /// A piston is first looked a place for with no longer path of new glue than this, which is nearly always enough, and then with any.
 const SHORT: u16 = 6;
@@ -83,7 +83,7 @@ impl Builder<'_> {
         // It touches both segments, so it is close to the glue that they have.
         let far = options.iter().map(|o| around.needs[o.1].far).max()?;
         let there: Vec<Vec<At>> = (0..self.n).map(|s| [&state.glue[s][..], &self.ghosts(state, s)].concat()).collect();
-        let close = |area: &mut Area, s: usize| area.close(&there[s], deep[s] as i32 + 2, Some(deep[s] as i32 + far));
+        let close = |area: &mut Area, s: usize| area.close(&there[s], i32::from(deep[s]) + 2, Some(i32::from(deep[s]) + far));
         if !close(&mut area, group.victim) {
             return None;
         }
@@ -95,7 +95,7 @@ impl Builder<'_> {
         let mut asked = vec![[false; KINDS]; self.n];
         let wants = around.used(options.iter().map(|o| o.1));
         wants.iter().map(|&i| &around.wants[i]).for_each(|want| asked[want.near.segment][want.what] = true);
-        [BLOCK, OBSERVER].iter().for_each(|&kind| asked[group.victim][kind] |= options.iter().any(|o| plan.spots[o.0].plate > 0));
+        for &kind in &[BLOCK, OBSERVER] { asked[group.victim][kind] |= options.iter().any(|o| plan.spots[o.0].plate > 0); }
         // All places where the blocks around its pistons may be.
         let mut news: Vec<Atom> = vec![];
         let wanted: Vec<usize> = (0..self.n).filter(|&s| asked[s].contains(&true) && close(&mut area.clone(), s)).collect();
@@ -111,7 +111,7 @@ impl Builder<'_> {
         let free: Vec<&[u64]> = boards.chunks(w.size()).collect();
         let none = w.board();
         let mut costs = std::mem::take(&mut self.costs);
-        costs.iter_mut().for_each(|c| c.clear(&w));
+        for c in &mut costs { c.clear(&w); }
         for &s in &wanted {
             let free = [Atom::Glue(s), Atom::Solid(s), Atom::Power(s, On::Still), Atom::Power(s, On::Pulse)]
                 .map(|atom| news.iter().position(|&new| new == atom).map_or(&none[..], |i| free[i]));
@@ -171,12 +171,9 @@ impl Builder<'_> {
         for k in 0..want.plate {
             let place = (at.0, at.1 + want.contact + k);
             let there = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| o.at == place));
-            let i = match there {
-                Some(i) => i,
-                None => {
-                    let block = self.plate(&mut next, victim, place)?;
-                    Self::add(&mut next, block)
-                }
+            let i = if let Some(i) = there { i } else {
+                let block = self.plate(&mut next, victim, place)?;
+                Self::add(&mut next, block)
             };
             next.pistons.last_mut().unwrap().blocks.push(i);
         }
@@ -225,7 +222,7 @@ impl Builder<'_> {
                 }
                 // Every block on the cheapest side that still has room.
                 let mut sides: Vec<_> = places(n).into_iter().map(|p| (costs[s].at(GLUE, p), self.mixer.below(16), p)).collect();
-                sides.sort();
+                sides.sort_unstable();
                 let &(_, _, p) = sides.iter().find(|&&(c, _, p)| next.glue[s].contains(&p) || (c != FAR && self.put(&mut next, &atoms, s, p)))?;
                 atoms.push((Atom::Glue(s), p));
                 touched.push(s);
@@ -233,27 +230,24 @@ impl Builder<'_> {
             }
             // Power: from what is there, else from the cheapest new source.
             let have = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).any(|a| want.fed(at, a))));
-            let source = match have {
-                Some(i) => i,
-                None => {
-                    self.why = Miss::Power;
-                    let source = power.iter().find_map(|o| self.source(&mut next, o.2.clone()))?;
-                    touched.push(source.segment);
-                    Self::add(&mut next, source)
-                }
+            let source = if let Some(i) = have { i } else {
+                self.why = Miss::Power;
+                let source = power.iter().find_map(|o| self.source(&mut next, o.2.clone()))?;
+                touched.push(source.segment);
+                Self::add(&mut next, source)
             };
             next.pistons.last_mut().unwrap().source = source;
             Some((next, touched))
         })?;
-        touched.sort();
+        touched.sort_unstable();
         touched.dedup();
         self.mixer.shuffle(&mut touched);
         self.why = Miss::Join;
         self.join(state, &mut next, &touched)?;
         let mut touched: Vec<usize> = touched.iter().map(|&s| *next.segments(s).iter().min().unwrap()).collect();
-        touched.sort();
+        touched.sort_unstable();
         touched.dedup();
-        touched.iter().for_each(|&s| self.prune(&mut next, s));
+        for &s in &touched { self.prune(&mut next, s); }
         Some(next)
     }
 

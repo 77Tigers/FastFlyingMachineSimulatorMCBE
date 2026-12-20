@@ -1,5 +1,5 @@
 //! The glue of one segment: what joins its pieces, and what it can do without.
-use super::*;
+use super::{Bits, At, ROW, State, around, Builder, Area, Window, Atom, spread};
 
 /// So many times another path is looked for, if two materials are not enough for the first one.
 const AGAIN: usize = 3;
@@ -183,7 +183,7 @@ impl Builder<'_> {
             }
             for source in state.sources.iter().flatten().filter(|o| o.segment == s) {
                 if !around(source.at).iter().any(|at| glue.contains(at)) {
-                    around(source.at).into_iter().for_each(|at| w.set(&mut goal, at));
+                    for at in around(source.at) { w.set(&mut goal, at); }
                     missing = true;
                 }
             }

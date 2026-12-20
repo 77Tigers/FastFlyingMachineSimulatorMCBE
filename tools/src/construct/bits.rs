@@ -80,14 +80,17 @@ impl Bits {
         })))
     }
     /// Those in one of both.
+    #[must_use]
     pub fn or(self, other: &Bits) -> Self {
         self.with(other, |a, b| a | b)
     }
     /// Those in both.
+    #[must_use]
     pub fn and(self, other: &Bits) -> Self {
         self.with(other, |a, b| a & b)
     }
     /// Those that are not in the other one.
+    #[must_use]
     pub fn minus(self, other: &Bits) -> Self {
         self.with(other, |a, b| a & !b)
     }

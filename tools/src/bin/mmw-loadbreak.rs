@@ -17,7 +17,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let (mut gl, mut pi, mut ob, mut rs, mut ot) = (0, 0, 0, 0, 0);
                     let mut pl = vec![];
                     for s in &m.sources { match world.get(s).map(|b| b.kind()) {
-                        Some(Kind::Slime) | Some(Kind::Honey) => gl += 1,
+                        Some(Kind::Slime | Kind::Honey) => gl += 1,
                         Some(Kind::Piston) => { pi += 1; pl.push((s.x,s.y,s.z)); }
                         Some(Kind::Observer) => ob += 1,
                         Some(Kind::RedstoneBlock) => rs += 1,

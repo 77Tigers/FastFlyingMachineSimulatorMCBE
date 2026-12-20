@@ -1,5 +1,5 @@
 //! Where new blocks may go: for a whole area at once, or for one place.
-use super::*;
+use super::{Builder, Atom, cell, State, At, Area, Window, code, BLOCKS, stamp, lane};
 
 /// So many lists of new atoms are kept with what clashes with them.
 const MOST_LISTS: usize = 300;
@@ -21,7 +21,7 @@ impl Builder<'_> {
     fn table(&self, a: Atom, b: Atom, same: bool) -> (&[cell::Cell<u64>], &[cell::Cell<u64>]) {
         let (a, b, key, apart) = self.tables.key(a, b, same);
         let long = 1 + 2 * self.tables.words;
-        let place = (key.wrapping_mul(0x9e3779b97f4a7c15) >> (64 - AT_HAND)) as usize * long;
+        let place = (key.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> (64 - AT_HAND)) as usize * long;
         let place = &self.at_hand[place..place + long];
         if place[0].get() != key {
             let mut sets = [0; 8];
@@ -112,7 +112,7 @@ impl Builder<'_> {
             let (at, (here, beside)) = (first + a * line + b * one, sets.split_at(half));
             add(at, here);
             if row.1 {
-                [at - one, at + one, at - line, at + line].into_iter().for_each(|at| add(at, beside));
+                for at in [at - one, at + one, at - line, at + line] { add(at, beside); }
             }
         }
         self.clashes.insert(codes, Clashes { rows, sets });

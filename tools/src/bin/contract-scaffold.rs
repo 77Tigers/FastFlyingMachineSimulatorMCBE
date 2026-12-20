@@ -3,8 +3,8 @@
 // Lists internal moves, which are made by pinned hardware, and (with a reference) the scaffold result of the
 // reference with all moves natural and with each single move natural.
 use fastflyer::{Coord, Flyer, PrescribedOrder};
-use fastflyer_tools::contract::*;
-use fastflyer_tools::solve::*;
+use fastflyer_tools::contract::{load_ctx, Sample, Cells, evaluate, arm_of, ARM, cell_desc};
+use fastflyer_tools::solve::{internal_moves, scaffold_ctx, detect_natural, scaffold_ctx_o};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -56,7 +56,7 @@ fn main() {
     // single reference pieces (piston + arm) against single supplied moves
     let base = ctx.base_cells.clone();
     let mut groups: Vec<Vec<(Coord, u16)>> = vec![];
-    for (&p, &c) in cells.iter() {
+    for (&p, &c) in &cells {
         if c & 15 == 9 && !base.contains_key(&p) {
             let mut g = vec![(p, c)];
             if let Some(a) = arm_of(&cells, p, c) {

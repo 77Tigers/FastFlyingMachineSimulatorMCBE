@@ -1,7 +1,7 @@
 //! Slime or honey. Nobody chooses it while a flyer is built: where the glue of two segments would stick together, they need different ones, and
 //! that is all that counts. So glue may go wherever two materials are still enough for all segments. The flyer gets its materials at the end.
 use super::crew::Pack;
-use super::*;
+use super::{Builder, At, Lanes, every, ROW, State, Atom, HashMap};
 
 /// What is known about the materials of the segments, whatever they will be. Per segment a number: two that differ in the last bit only must have
 /// different ones, and with the same number the same one.

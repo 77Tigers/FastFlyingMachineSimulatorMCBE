@@ -73,10 +73,7 @@ fn non_arm(f: &Flyer) -> (usize, i64) {
 
 /// Score after `ticks` ticks: 8 x (minimum-X advance) + (X-sum advance), capped, 0 if anything breaks.
 fn advance(c: &Cells, pl: u64, seed: u64, ticks: usize) -> i64 {
-    let mut f = match build(c, pl, seed, (seed % 16) as u8, ((seed >> 8) % 16) as u8) {
-        Some(f) => f,
-        None => return 0,
-    };
+    let Some(mut f) = build(c, pl, seed, (seed % 16) as u8, ((seed >> 8) % 16) as u8) else { return 0 };
     let (n0, x0) = non_arm(&f);
     let s0 = xsum(&f);
     let mut idle = 0;
@@ -117,13 +114,13 @@ fn main() {
     let secs: u64 = a[1].parse().unwrap();
     let threads: usize = a[2].parse().unwrap();
     let out = a[3].clone();
-    let pl: u64 = a.get(4).map(|s| s.parse().unwrap()).unwrap_or(2);
-    let w: i64 = a.get(5).map(|s| s.parse().unwrap()).unwrap_or(4);
-    let h: i64 = a.get(6).map(|s| s.parse().unwrap()).unwrap_or(3);
-    let d: i64 = a.get(7).map(|s| s.parse().unwrap()).unwrap_or(2);
-    let nmin: usize = a.get(8).map(|s| s.parse().unwrap()).unwrap_or(4);
-    let nmax: usize = a.get(9).map(|s| s.parse().unwrap()).unwrap_or(10);
-    let cores: usize = a.get(10).map(|s| s.parse().unwrap()).unwrap_or(0);
+    let pl: u64 = a.get(4).map_or(2, |s| s.parse().unwrap());
+    let w: i64 = a.get(5).map_or(4, |s| s.parse().unwrap());
+    let h: i64 = a.get(6).map_or(3, |s| s.parse().unwrap());
+    let d: i64 = a.get(7).map_or(2, |s| s.parse().unwrap());
+    let nmin: usize = a.get(8).map_or(4, |s| s.parse().unwrap());
+    let nmax: usize = a.get(9).map_or(10, |s| s.parse().unwrap());
+    let cores: usize = a.get(10).map_or(0, |s| s.parse().unwrap());
     std::fs::create_dir_all(&out).unwrap();
     let deadline = Instant::now() + Duration::from_secs(secs);
     let evals = Arc::new(AtomicU64::new(0));
@@ -159,9 +156,7 @@ fn main() {
                                 let opts = [(0i64, 0i64, 1i64, 5u8), (0, 0, -1, 4), (0, 1, 0, 3), (0, -1, 0, 2)];
                                 let (dx, dy, dz, dir) = opts[r.range(4)];
                                 let q = Coord::new(gx + dx, gy + dy, z + dz);
-                                if !c.contains_key(&q) {
-                                    c.insert(q, Block::observer(dir, r.range(2) == 0, false).unwrap().cell());
-                                }
+                                c.entry(q).or_insert_with(|| Block::observer(dir, r.range(2) == 0, false).unwrap().cell());
                             }
                         }
                     }
@@ -220,7 +215,7 @@ fn main() {
                     let line = format!("fit={} confirm={:?} n={} {}\n", fit, conf, c.len(), describe(&c));
                     if fit > best_global || conf.iter().all(|&x| x >= 160) {
                         best_global = best_global.max(fit);
-                        let path = format!("{}/t{}.txt", out, t);
+                        let path = format!("{out}/t{t}.txt");
                         use std::io::Write;
                         let mut fh = std::fs::OpenOptions::new().create(true).append(true).open(path).unwrap();
                         fh.write_all(line.as_bytes()).unwrap();

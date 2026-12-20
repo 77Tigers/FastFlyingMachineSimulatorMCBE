@@ -86,7 +86,7 @@ fn rounds(seen: &[Seen], c: usize) -> Result<usize, String> {
     let pistons: Vec<&Seen> = seen.iter().filter(|s| s.block.kind() == Block::Piston).collect();
     let cycles = seen.first().map_or(0, |s| s.moved.len()) / c;
     let fires = pistons.iter().flat_map(|s| &s.fired[..cycles * c]).filter(|&&f| f).count();
-    if fires == 0 || pistons.len() * cycles % fires != 0 {
+    if fires == 0 || !(pistons.len() * cycles).is_multiple_of(fires) {
         return Err(format!("{} pistons fire {fires} times in {cycles} cycles", pistons.len()));
     }
     Ok(pistons.len() * cycles / fires)
@@ -155,7 +155,7 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
             let s = &seen[i];
             let with = |d: u8| place.get(&step(s.lane, s.x[0], d)).copied().filter(|&j| segment[j] != usize::MAX && seen[j].moved == s.moved);
             let holds = (0..6).filter(|_| kind != Kind::Terracotta).filter_map(with).find(|&j| glue(&seen[j])).or(with(1));
-            holds.is_some_and(|j| { segment[i] = segment[j]; true }) == false
+            !holds.is_some_and(|j| { segment[i] = segment[j]; true })
         });
         if left.len() == before {
             return Err("a block goes along with several segments in turn".into());
@@ -232,7 +232,7 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
     });
     let mut out = Layout { world: World { c: c as i32, segments, slime, pistons, together, relays: vec![] }, cells, pistons: places, counted };
     out.relays();
-    some.into_iter().for_each(|q| out.wander(q));
+    for q in some { out.wander(q); }
     out.settle();
     Ok(out)
 }
@@ -355,7 +355,7 @@ impl Layout {
             if more.is_empty() {
                 break;
             }
-            more.into_iter().for_each(|(q, r, t, s)| self.world.pistons[q].roles[r].carry[t].add(s));
+            for (q, r, t, s) in more { self.world.pistons[q].roles[r].carry[t].add(s); }
         }
     }
 
@@ -364,7 +364,7 @@ impl Layout {
     fn columns(&mut self) {
         let keys: Vec<_> = self.world.pistons.iter().enumerate().map(|(q, p)| {
             let mut fires: Vec<_> = p.roles.iter().map(|r| r.fire).collect();
-            fires.sort();
+            fires.sort_unstable();
             (p.victim, p.sticky, if fires.len() > 1 { fires } else { vec![-1 - q as i32] })
         }).collect();
         for q in 0..keys.len() {

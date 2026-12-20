@@ -256,7 +256,12 @@ The research tools simulate with `fastsim` too. Build from the repository root:
 cargo build --release --manifest-path tools/Cargo.toml --target-dir target
 ```
 
-This produces `target/release/fastflyer-research` (`.exe` on Windows) with the
+The tools crate has clippy's `all` and `pedantic` lints on (`[lints.clippy]` in
+[`tools/Cargo.toml`](tools/Cargo.toml), with the few allowed ones and why);
+`cargo clippy --all-targets --manifest-path tools/Cargo.toml` gives no warnings.
+The simulators (`src/`, `fastsim/`) are left as they are.
+
+The build produces `target/release/fastflyer-research` (`.exe` on Windows) with the
 subcommands `measure`, `audit`, `trace`, `batch`, `screen`, `verify` and `samples`
 (the standard 80 RNG/phase cases; `screen` and `samples` run in parallel, `--jobs N`,
 default all cores). Syntax and interpretation are in

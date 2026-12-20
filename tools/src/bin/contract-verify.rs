@@ -1,5 +1,5 @@
 //! Strict standard-sample verification without hardware search or limit raising.
-use fastflyer_tools::{contract::*, solve::{verify, ORDERS}};
+use fastflyer_tools::{contract::{load_ctx, jstr}, solve::{verify, ORDERS}};
 use std::{fs, path::PathBuf, time::{Duration, Instant}};
 
 fn main() -> Result<(), String> {
@@ -16,7 +16,7 @@ fn main() -> Result<(), String> {
     let (pass,total,fail,all_max,endogenous_max) = verify(&ctx,&ctx.base_cells,threads,start+Duration::from_secs_f64(seconds));
     let verified = pass == total && fail.is_none() && all_max <= ctx.push_limit;
     let result = format!("{{\"verified\":{verified},\"passed\":{pass},\"total\":{total},\"orders_per_sample\":{},\"ticks_per_order\":{},\"encoded_limit\":{},\"max_action\":{all_max},\"max_endogenous_action\":{endogenous_max},\"elapsed_seconds\":{},\"failure\":{}}}\n",
-        ctx.orders.len(),ctx.period*ctx.cycles,ctx.push_limit,start.elapsed().as_secs_f64(),fail.as_deref().map(jstr).unwrap_or("null".into()));
+        ctx.orders.len(),ctx.period*ctx.cycles,ctx.push_limit,start.elapsed().as_secs_f64(),fail.as_deref().map_or("null".into(), jstr));
     if let Some(parent) = output.parent() { fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
     fs::write(output,&result).map_err(|e| e.to_string())?;
     println!("{result}");

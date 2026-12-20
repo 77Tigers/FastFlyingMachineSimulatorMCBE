@@ -3,7 +3,7 @@
 //! work are dropped before anything is built, and a changed flyer gets a few dozen steps, at the heavy places, instead of 300 anywhere.
 use super::crew::{parts, Pack};
 use super::explore::{pairs, Desk, Site, HEAT, PLANNING};
-use super::*;
+use super::{Bits, Builder, State, Job, Placed, Found, Lane, Layout, Mixer, Cell, Kind, Memory, Plan, Tables, SQUEEZERS, ranked, price};
 use crate::construct::{physics::Track, ways::Ways};
 use std::cmp::Reverse;
 
@@ -49,7 +49,7 @@ impl Builder<'_> {
     fn burdens(&mut self, state: &State, s: usize, load: usize) -> Vec<(usize, Vec<Job>, State)> {
         let holds = |p: &&Placed| self.plan.world.pistons[p.spot].victim == s || p.needs.iter().any(|n| n.0 == s);
         let mut shares: Vec<(usize, usize)> = state.pistons.iter().filter(holds).map(|p| (p.job.0, p.job.1)).collect();
-        shares.sort();
+        shares.sort_unstable();
         shares.dedup();
         let mut out = vec![];
         for share in shares {
@@ -209,7 +209,7 @@ impl Desk {
                 let part = cut(layout, heavy, &mut self.mixer, None)?;
                 next.world.segments.push(layout.world.segments[heavy].clone());
                 next.world.slime.push(self.without.glue().unwrap_or(!layout.world.slime[heavy]));
-                part.into_iter().for_each(|i| next.cells[i].segment = n);
+                for i in part { next.cells[i].segment = n; }
                 Some((next, Bits::one(n)))
             }
             "give" => {
@@ -217,7 +217,7 @@ impl Desk {
                 let to = (0..n).filter(|&s| s != heavy && words[s] == words[heavy] && room(s, 2)).map(|s| (apart(&blocks[s], &blocks[heavy]) + self.mixer.below(4) as i32, s)).min()?.1;
                 let close = |cell: &Cell| apart(&blocks[to], &[(cell.lane, cell.x)]);
                 let part = cut(layout, heavy, &mut self.mixer, Some(&close))?;
-                part.into_iter().for_each(|i| next.cells[i].segment = to);
+                for i in part { next.cells[i].segment = to; }
                 Some((next, Bits::one(to)))
             }
             "goes" => {
@@ -230,12 +230,12 @@ impl Desk {
                     }
                 }
                 let mut order: Vec<(usize, usize)> = (0..n).map(|s| (2 * does[s].len() + self.mixer.below(4), s)).collect();
-                order.sort();
+                order.sort_unstable();
                 for (_, s) in order {
                     let left: usize = (0..n).filter(|&o| o != s).map(|o| (most - 1).saturating_sub(loads[o])).sum();
                     let words: Vec<Bits> = (0..n).filter(|&i| i != s).map(|i| words[i].clone()).collect();
                     if left + 2 * moves >= 2 * does[s].len() && self.ways.work(&words) {
-                        let names: Vec<Option<usize>> = (0..n).map(|i| (i != s).then_some(i - (i > s) as usize)).collect();
+                        let names: Vec<Option<usize>> = (0..n).map(|i| (i != s).then_some(i - usize::from(i > s))).collect();
                         let words: Vec<Track> = (0..n).filter(|&i| i != s).map(|i| layout.world.segments[i].clone()).collect();
                         return Some((layout.onto(&words, &names), Bits::default()));
                     }

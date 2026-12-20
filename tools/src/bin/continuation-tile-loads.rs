@@ -21,7 +21,7 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
     let normalized:BTreeSet<_>=sticky.iter().map(|p|Coord::new(p.x-dx,p.y,p.z)).collect();
     (normalized==*s).then_some(i)
    }).collect();
-   if matches.len()!=1{unmatched+=1;}else{let row=loads.entry(matches[0]).or_default();row.0+=1;row.1=row.1.max(m.sources.len());}
+   if matches.len() == 1 {let row=loads.entry(matches[0]).or_default();row.0+=1;row.1=row.1.max(m.sources.len());} else {unmatched+=1;}
   }}
  }
  println!("body,role,sticky_cells,successful_actions,max_load");

@@ -1,5 +1,5 @@
 //! Contract evaluator shared by contract-search and contract-solve (moved from bin/contract-search.rs).
-//! Mirrors tools/extension_contract.py in prescribed mode. Research tool only.
+//! Mirrors `tools/extension_contract.py` in prescribed mode. Research tool only.
 #![allow(dead_code, clippy::all)]
 // (origin) Local search that minimises load for an extension contract in prescribed mode.
 // usage: contract-search CONTRACT.json SECONDS THREADS OUT_DIR
@@ -17,7 +17,7 @@ use fastflyer::{
 };
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 
 
@@ -53,7 +53,7 @@ pub struct Parser<'a> {
     pub s: &'a [u8],
     pub i: usize,
 }
-impl<'a> Parser<'a> {
+impl Parser<'_> {
     fn ws(&mut self) {
         while self.i < self.s.len() && (self.s[self.i] as char).is_whitespace() {
             self.i += 1;
@@ -82,10 +82,7 @@ impl<'a> Parser<'a> {
                 }
                 loop {
                     self.ws();
-                    let k = match self.value()? {
-                        J::Str(s) => s,
-                        _ => return Err("json: object key must be string".into()),
-                    };
+                    let J::Str(k) = self.value()? else { return Err("json: object key must be string".into()) };
                     self.expect(b':')?;
                     let v = self.value()?;
                     out.push((k, v));
@@ -291,8 +288,8 @@ pub struct Ctx {
     pub push_limit: u64,
     pub owners: BTreeMap<Coord, Vec<Coord>>,
     pub base_cells: Cells,
-    /// Soft scoring (search only): keep simulating past port-word and recurrence errors; Progress.checks_ok
-    /// then counts per-(port,tick) move/wait correctness and Progress.soft_penalty counts recurrence misses.
+    /// Soft scoring (search only): keep simulating past port-word and recurrence errors; `Progress.checks_ok`
+    /// then counts per-(port,tick) move/wait correctness and `Progress.soft_penalty` counts recurrence misses.
     pub soft: bool,
     /// Scaffold contexts only: a powered piston that cannot extend is not a failure (supplied strokes may
     /// already have moved its target). The final natural check never sets this.
@@ -345,7 +342,7 @@ pub fn parse_contacts(j: Option<&J>, ports: &[Port], slots: usize) -> Result<Vec
     let mut out = vec![];
     for (i, c) in a.iter().enumerate() {
         let where_ = format!("contacts[{i}]");
-        let obj = match c { J::Obj(v) => v, _ => return Err(format!("{where_}: expected object")) };
+        let J::Obj(obj) = c else { return Err(format!("{where_}: expected object")) };
         for (key, _) in obj {
             if !["name", "a", "b", "relation", "offset", "slots", "required"].contains(&key.as_str()) {
                 return Err(format!("{where_}: unknown field {key}"));
@@ -394,12 +391,12 @@ pub fn parse_required_cells(j: Option<&J>) -> Result<Vec<(Coord, u16)>, String> 
     let mut out = vec![];
     for (i, item) in a.iter().enumerate() {
         let where_ = format!("required_cells[{i}]");
-        let obj = match item { J::Obj(v) => v, _ => return Err(format!("{where_}: expected object")) };
+        let J::Obj(obj) = item else { return Err(format!("{where_}: expected object")) };
         if obj.iter().any(|(k, _)| k != "at" && k != "cell") || item.get("at").is_none() || item.get("cell").is_none() {
             return Err(format!("{where_}: expected only at and cell"));
         }
         let at = coord_arr(item.get("at").unwrap(), &format!("{where_}.at"))?;
-        let cell = item.get("cell").and_then(J::int).filter(|n| *n > 0 && *n <= u16::MAX as i64).ok_or(format!("{where_}.cell: expected positive encoded integer"))? as u16;
+        let cell = item.get("cell").and_then(J::int).filter(|n| *n > 0 && *n <= i64::from(u16::MAX)).ok_or(format!("{where_}.cell: expected positive encoded integer"))? as u16;
         if !seen.insert(at) { return Err(format!("{where_}: duplicate coordinate")); }
         out.push((at, cell));
     }
@@ -469,7 +466,7 @@ pub fn load_ctx(path: &Path, recurrence_override: Option<&str>) -> Result<Ctx, S
         }
         let mut prefix = vec![0usize];
         for &m in &word {
-            prefix.push(prefix.last().unwrap() + m as usize);
+            prefix.push(prefix.last().unwrap() + usize::from(m));
         }
         let input = match p.get("role").and_then(J::str) {
             Some("input") => true,
@@ -539,7 +536,7 @@ pub fn load_ctx(path: &Path, recurrence_override: Option<&str>) -> Result<Ctx, S
         let slot = (tick % period) / 2;
         let m = ports.iter().filter(|p| p.input && p.word[slot] && port_position_at(p, tick, period) == c).count();
         if m != 1 {
-            return Err(format!("script tick {tick}: target {:?} does not identify exactly one declared moving input", c));
+            return Err(format!("script tick {tick}: target {c:?} does not identify exactly one declared moving input"));
         }
     }
     let flyer = Flyer::load(&flyer_path).map_err(|e| format!("failed to load {}: {e}", flyer_path.display()))?;
@@ -697,7 +694,7 @@ pub fn run_order(ctx: &Ctx, cells: &Cells, order: PrescribedOrder, sample: Sampl
                 }
             }
         }
-        let moves: &[PrescribedMove] = ctx.schedule.get(&tick).map(|v| v.as_slice()).unwrap_or(&[]);
+        let moves: &[PrescribedMove] = ctx.schedule.get(&tick).map_or(&[], std::vec::Vec::as_slice);
         let mut trace: TickTrace = session.new_trace();
         let report = session.tick_traced(moves, order, &mut trace, tick).map_err(|e| format!("tick {tick}: simulation error: {e}"))?;
         if order == PrescribedOrder::Interleaved {
@@ -737,7 +734,7 @@ pub fn run_order(ctx: &Ctx, cells: &Cells, order: PrescribedOrder, sample: Sampl
                         let a = step.info.active_piston.map_or(String::new(), |p| format!(" actor ({},{},{})", p.x, p.y, p.z));
                         let error = format!("tick {tick}: movement failed ({}) at ({},{},{}) action {:?}{a}", reason, pos.x, pos.y, pos.z, action);
                         if ctx.soft && ctx.allow_ext_fail
-                            && matches!(action, Some("extend failed") | Some("retract"))
+                            && matches!(action, Some("extend failed" | "retract"))
                             && matches!(reason, "push limit exceeded" | "immovable obstruction" | "glazed terracotta cannot be pulled") {
                             // Search only: retain the failure and score subsequent
                             // port checks instead of returning a flat tick-zero score.
@@ -754,7 +751,7 @@ pub fn run_order(ctx: &Ctx, cells: &Cells, order: PrescribedOrder, sample: Sampl
                     if mapping.len() != mv.sources.len() {
                         return Err(format!("tick {tick}: repeated movement source"));
                     }
-                    if matches!(action, Some("extend") | Some("retract") | Some("prescribed move")) {
+                    if matches!(action, Some("extend" | "retract" | "prescribed move")) {
                         let load = mv.sources.len() as u64;
                         if load > st.max_load {
                             st.max_load = load;
@@ -895,7 +892,7 @@ pub fn run_order(ctx: &Ctx, cells: &Cells, order: PrescribedOrder, sample: Sampl
                     if observed_provenance[pi] != Some(expected) {
                         ok = false;
                         let label = |v| match v { Provenance::Internal => "internal", Provenance::Supplied => "supplied" };
-                        port_err.get_or_insert_with(|| format!("tick {tick}: port {} expected provenance {}, observed {}", port.name, label(expected), observed_provenance[pi].map(label).unwrap_or("none")));
+                        port_err.get_or_insert_with(|| format!("tick {tick}: port {} expected provenance {}, observed {}", port.name, label(expected), observed_provenance[pi].map_or("none", label)));
                     }
                 }
             }
@@ -915,9 +912,9 @@ pub fn run_order(ctx: &Ctx, cells: &Cells, order: PrescribedOrder, sample: Sampl
             }
             if ctx.soft {
                 let word_ok = moved[pi] == should;
-                prog.checks_ok += word_ok as usize;
+                prog.checks_ok += usize::from(word_ok);
             } else {
-                prog.checks_ok += ok as usize;
+                prog.checks_ok += usize::from(ok);
             }
         }
         if let Some(e) = port_err {
@@ -945,7 +942,7 @@ pub fn run_order(ctx: &Ctx, cells: &Cells, order: PrescribedOrder, sample: Sampl
                     }
                 }
             } else if !ctx.bounded {
-                let miss = if cur.len() != cells.len() { cells.len().max(1) } else { cells.iter().filter(|(p, c)| cur.get(&shift(**p, dx)) != Some(c)).count() };
+                let miss = if cur.len() == cells.len() { cells.iter().filter(|(p, c)| cur.get(&shift(**p, dx)) != Some(c)).count() } else { cells.len().max(1) };
                 if miss > 0 {
                     let e = format!("tick {tick}: recurrence mismatch at cycle {k} boundary");
                     if !ctx.soft {
@@ -1082,7 +1079,7 @@ pub fn evaluate(ctx: &Ctx, cells: &Cells, sample: Sample, want_hot: bool) -> Res
     }
     let all_max = runs.iter().map(|r| r.max_load).max().unwrap_or(0);
     if ctx.rank_end {
-        for r in runs.iter_mut() {
+        for r in &mut runs {
             r.max_load = r.end_max;
             r.count_max = r.end_count;
             r.sum = r.end_sum;
@@ -1132,10 +1129,10 @@ pub struct MutCtx {
     pub owner_members: BTreeSet<Coord>,
 }
 pub fn glue_kind(cell: u16) -> Option<Kind> {
-    Block::from_cell(cell).ok().map(|b| b.kind()).filter(|k| matches!(k, Kind::Slime | Kind::Honey))
+    Block::from_cell(cell).ok().map(fastflyer::Block::kind).filter(|k| matches!(k, Kind::Slime | Kind::Honey))
 }
 pub fn kind_of(cell: u16) -> Option<Kind> {
-    Block::from_cell(cell).ok().map(|b| b.kind())
+    Block::from_cell(cell).ok().map(fastflyer::Block::kind)
 }
 pub fn in_box(m: &MutCtx, q: Coord) -> bool {
     q.x >= m.lo.x && q.y >= m.lo.y && q.z >= m.lo.z && q.x <= m.hi.x && q.y <= m.hi.y && q.z <= m.hi.z
@@ -1473,7 +1470,9 @@ pub fn write_outputs(ctx: &Ctx, out_dir: &Path, par: &Pareto, extra: &str) -> Re
     if let Ok(rd) = fs::read_dir(out_dir) {
         for e in rd.flatten() {
             let n = e.file_name().to_string_lossy().to_string();
-            if n.starts_with("pareto_") && n.ends_with(".flyer") {
+            if n.starts_with("pareto_") && std::path::Path::new(&n)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("flyer")) {
                 let _ = fs::remove_file(e.path());
             }
         }
@@ -1518,17 +1517,17 @@ pub fn multiplied(ctx: &Ctx, n: usize) -> Result<Ctx, String> {
     let mut c = ctx.clone();
     let slots = ctx.period / 2;
     let rep = |v: &Vec<Option<u64>>| -> Vec<Option<u64>> { (0..n).flat_map(|_| v.iter().copied()).collect() };
-    for p in c.ports.iter_mut() {
+    for p in &mut c.ports {
         p.word = (0..n).flat_map(|_| p.word.iter().copied()).collect();
         p.prefix = vec![0];
         for &m in &p.word {
-            p.prefix.push(p.prefix.last().unwrap() + m as usize);
+            p.prefix.push(p.prefix.last().unwrap() + usize::from(m));
         }
         p.baseline = p.baseline.as_ref().map(rep);
         p.spare = p.spare.as_ref().map(rep);
         p.provenance = p.provenance.as_ref().map(|v| (0..n).flat_map(|_| v.iter().copied()).collect());
     }
-    for k in c.contacts.iter_mut() {
+    for k in &mut c.contacts {
         k.slots = (0..n).flat_map(|j| k.slots.iter().map(move |s| s + j * slots)).collect();
     }
     c.period = ctx.period * n;

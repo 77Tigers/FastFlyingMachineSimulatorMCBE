@@ -17,7 +17,7 @@
 //!     With --patience it stops by itself instead, after N times the work that the lowest PL took, and shows the PLs. With --targets it measures those two instead (5 usual builds, the middle one; the best of 2 with 14 times the steps)
 //! graph-construct fuzz N FLYER...    change each flyer N times at random: does the physics agree with the simulator?
 use fastflyer::Flyer;
-use fastflyer_tools::construct::{build::{self, trial}, estimate::{estimate, Graph}, export::flies, import, layout::*, physics::Atom, plan::Plan, schedule::options, timing::{word, Timing, Without}, ways::Ways};
+use fastflyer_tools::construct::{build::{self, trial}, estimate::{estimate, Graph}, export::flies, import, layout::{Layout, step, Cell, Kind, Lane}, physics::Atom, plan::Plan, schedule::options, timing::{word, Timing, Without}, ways::Ways};
 use std::collections::BTreeMap;
 use std::sync::{atomic::{AtomicUsize, Ordering::Relaxed}, Mutex};
 
@@ -25,9 +25,9 @@ use std::sync::{atomic::{AtomicUsize, Ordering::Relaxed}, Mutex};
 struct Random(u64);
 impl Random {
     fn below(&mut self, n: usize) -> usize {
-        self.0 = self.0.wrapping_add(0x9e3779b97f4a7c15);
-        let z = (self.0 ^ self.0 >> 30).wrapping_mul(0xbf58476d1ce4e5b9);
-        let z = (z ^ z >> 27).wrapping_mul(0x94d049bb133111eb);
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let z = (self.0 ^ self.0 >> 30).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        let z = (z ^ z >> 27).wrapping_mul(0x94d0_49bb_1331_11eb);
         ((z ^ z >> 31) % n as u64) as usize
     }
 }
@@ -248,7 +248,9 @@ fn race(args: &[String]) {
     // With --patience a search stops by itself, and the PL is what counts too.
     let free = option("--patience").is_some();
     let only = option("--only").unwrap_or("");
-    let files: Vec<&String> = args[1..].iter().filter(|a| a.ends_with(".txt") && a.contains(only)).collect();
+    let files: Vec<&String> = args[1..].iter().filter(|a| std::path::Path::new(a)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("txt")) && a.contains(only)).collect();
     let name = |file: &str| std::path::Path::new(file).file_stem().unwrap().to_str().unwrap().to_string();
     let plan = |file: &str| Plan::new(&Timing::read(&std::fs::read_to_string(file).expect(file)).unwrap()).unwrap();
     let pl = |layout: Option<Layout>| layout.map_or(usize::MAX, |l| l.loads().into_iter().max().unwrap());
@@ -256,7 +258,7 @@ fn race(args: &[String]) {
         for file in files {
             let (plan, steps) = { let p = plan(file); let s = build::usual_steps(&p); (p, s) };
             let mut usual: Vec<usize> = (1..=5).map(|seed| pl(build::build(&plan, steps, seed, None))).collect();
-            usual.sort();
+            usual.sort_unstable();
             let long = (1..=2).map(|seed| pl(build::build(&plan, steps * 14, seed, None))).min().unwrap();
             println!("{} {} {}", name(file), usual[2], long.min(usual[0]));
         }
@@ -317,7 +319,7 @@ fn main() {
                 Ok(missing) if missing.is_empty() => println!("whole {file}"),
                 Ok(missing) => {
                     println!("PART  {file}: {} pistons", missing.len());
-                    missing.iter().for_each(|why| println!("      {why}"));
+                    for why in &missing { println!("      {why}"); }
                 }
                 Err(reason) => println!("NOT   {file}: {reason}"),
             }
@@ -445,7 +447,7 @@ fn main() {
         Some("explore") => {
             let relief = args.iter().position(|a| a == "--relief").map(|i| args.remove(i)).is_some();
             let layout = import::layout(&Flyer::load(&args[1]).expect("FLYER")).unwrap();
-            let without = args.iter().position(|a| a == "--without").map_or(Ok(Without::default()), |i| Without::read(args.remove(i + 1).split(',')).map(|w| { args.remove(i); w })).unwrap();
+            let without = args.iter().position(|a| a == "--without").map_or(Ok(Without::default()), |i| Without::read(args.remove(i + 1).split(',')).inspect(|_w| { args.remove(i); })).unwrap();
             let (began, seconds, seed) = (std::time::Instant::now(), args[2].parse().expect("SECONDS"), args.get(3).map_or(1, |s| s.parse().expect("SEED")));
             let least = Mutex::new(vec![usize::MAX]);
             let (best, did) = build::explore::explore(&layout, without, seconds, seed, relief, &|loads, _| {

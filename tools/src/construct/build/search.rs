@@ -1,5 +1,5 @@
 //! How the builders work together: rounds, teams, and which flyers go on.
-use super::*;
+use super::{Plan, Layout, SQUEEZERS, score, known, crew, Crew, Builder, Tables, Mixer, Price, State, Miss, ranked, Placed, Atom, At, Source, Few};
 use std::ops::Range;
 use std::sync::Mutex;
 
@@ -127,7 +127,7 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
     b.watch = watch.filter(|_| me == team.start);
     if known.is_some() {
         // Some go on with a symmetry that the flyer has, others without.
-        b.symmetric = segments >= MANY && number % 2 == 0;
+        b.symmetric = segments >= MANY && number.is_multiple_of(2);
     }
     b.points = known.is_none() && segments >= MANY;
     let steps = if b.points { steps.max((usual_steps(plan) as f64 * LEAST) as usize * count / BUILDERS) } else { steps };
@@ -163,7 +163,7 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
             let tight = crew.share(0..count, tight).await;
             b.loose = false;
             found = sorted(tight.into_iter().skip(me / size).step_by(loose.len().max(1)).filter(|_| me / size < loose.len()).collect()).into_iter().next().flatten();
-            found.iter().for_each(|found| b.tell(found));
+            if let Some(found) = &found { b.tell(found); }
             any = crew.share(0..count, found.is_some()).await.contains(&true);
             if any {
                 break;
@@ -173,7 +173,7 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
         if round == 0 && !any {
             b.points = false;
             found = sorted(crew.share(0..count, b.first(steps / count / ROUNDS, known)).await).swap_remove(me / size);
-            found.iter().for_each(|found| b.tell(found));
+            if let Some(found) = &found { b.tell(found); }
         }
         if round > 0 || !b.points {
             better(&mut b, &mut found, round).await;
@@ -201,7 +201,7 @@ async fn improve(b: &mut Builder<'_>, found: &mut Found, steps: usize, heat: (f6
         let (from, heat) = (b.steps, heat.0 + (heat.1 - heat.0) * done as f64 / steps as f64);
         let mut new = b.turn(found, heat);
         // It is long, and nobody changes it.
-        new.iter_mut().for_each(|new| new.symmetry = None);
+        if let Some(new) = &mut new { new.symmetry = None; }
         let news = crew.share(team.clone(), (new, b.steps - from)).await;
         std::mem::swap(&mut b.mixer, &mut same);
         let base = found.state.clone();
@@ -211,7 +211,7 @@ async fn improve(b: &mut Builder<'_>, found: &mut Found, steps: usize, heat: (f6
             let Some(new) = new.map(|new| State { symmetry: base.symmetry.clone(), ..new }) else { continue };
             let most = if team.len() > 1 { b.most(found.energy, heat) } else { f64::INFINITY };
             let next = if first { Some(new) } else { b.graft(&found.state, &base, &new) };
-            b.misses[Miss::Graft as usize] += next.is_none() as usize;
+            b.misses[Miss::Graft as usize] += usize::from(next.is_none());
             first &= !next.is_some_and(|next| b.accept(found, next, most));
         }
         std::mem::swap(&mut b.mixer, &mut same);
@@ -327,7 +327,7 @@ impl Builder<'_> {
             if state.choice[g] != base.choice[g] {
                 return None;
             }
-            next.choice[g] = shares.clone();
+            next.choice[g].clone_from(shares);
         }
         self.remove(&mut next, |p| gone.iter().any(|g| g.job == p.job)).then_some(())?;
         let mut atoms = self.atoms(&next);
@@ -378,7 +378,7 @@ impl Builder<'_> {
         let bare = next.clone();
         let leads: Vec<usize> = (0..self.n).filter(|&s| next.leads(s)).collect();
         self.join(&bare, &mut next, &leads)?;
-        leads.iter().for_each(|&s| self.prune(&mut next, s));
+        for &s in &leads { self.prune(&mut next, s); }
         Some(next)
     }
 }

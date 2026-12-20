@@ -117,7 +117,7 @@ impl Ride<'_> {
             return found;
         }
         let side = self.m + 1;
-        let id = ((((at.tau * side + at.p) * side + at.rests) * 2 + (at.last_x > at.last_rest) as i32) * 2 + (at.last == at.tau - 1) as i32) as usize;
+        let id = ((((at.tau * side + at.p) * side + at.rests) * 2 + i32::from(at.last_x > at.last_rest)) * 2 + i32::from(at.last == at.tau - 1)) as usize;
         if trail.dead[id] == trail.number {
             return false;
         }
@@ -132,17 +132,17 @@ impl Ride<'_> {
         let (c, m, fire) = (self.c, self.m, 4 + self.hold);
         let (tau, tick) = (at.tau, ((self.start + at.tau) % c) as usize);
         let (go_x, go_y, gap) = (self.x.has(tick), self.y.has(tick), self.from - (at.dx - at.p));
-        let (touch_x, touch_y, beside_y) = (gap >= 0 && gap < self.cells, at.dy - at.p == self.pull as i32, self.beside == Some(at.dy - at.p));
+        let (touch_x, touch_y, beside_y) = (gap >= 0 && gap < self.cells, at.dy - at.p == i32::from(self.pull), self.beside == Some(at.dy - at.p));
         let (on_x, on_y) = (go_x && touch_x, go_y && (beside_y || touch_y && (self.pull || self.glued)));
         at.tau += 1;
-        at.dx += go_x as i32;
-        at.dy += go_y as i32;
+        at.dx += i32::from(go_x);
+        at.dy += i32::from(go_y);
         // It stays behind what it pushes, and what it pulls comes to it.
         let apart = |at: &Past| if self.pull { at.dy - at.p > 1 } else { at.dy < at.p };
         if tau < fire {
             // While it fires it cannot be moved. At both ends the order decides, so nothing may try.
             let ends = tau == 0 || tau == fire - 1;
-            let tried = ends && (on_x || go_y && beside_y && !(tau == 0 && !self.pull)) || tau == fire - 1 && go_y && touch_y && (self.pull || self.glued);
+            let tried = ends && (on_x || go_y && beside_y && (tau != 0 || self.pull)) || tau == fire - 1 && go_y && touch_y && (self.pull || self.glued);
             return !tried && !apart(&at) && self.go(at, trail);
         }
         let carried = on_x || on_y;
@@ -150,7 +150,7 @@ impl Ride<'_> {
         let shoves = !self.pull && touch_y && (on_x || !on_y);
         let idle = !carried && (at.rests == *self.rests.end() || !self.moving.has(tick));
         let mut found = false;
-        let mut with = Past { p: at.p + 1, last: tau, rests: at.rests + !carried as i32, ..at };
+        let mut with = Past { p: at.p + 1, last: tau, rests: at.rests + i32::from(!carried), ..at };
         if !shoves && !idle && tau - at.last >= 2 && tau <= c - 2 && at.p < m && !apart(&with) {
             let mut lists = [(on_x, &mut trail.by_x), (on_y, &mut trail.by_y), (!carried, &mut trail.rest)];
             lists.iter_mut().filter(|list| list.0).for_each(|list| list.1.add(tick));
@@ -161,7 +161,7 @@ impl Ride<'_> {
                 with.last_rest = tau;
             }
             found = self.go(with, trail);
-            [&mut trail.by_x, &mut trail.by_y, &mut trail.rest].into_iter().for_each(|list| list.remove(tick));
+            for list in [&mut trail.by_x, &mut trail.by_y, &mut trail.rest] { list.remove(tick); }
         }
         // There must be time left for the other moves.
         found |= !carried && !apart(&at) && (c - at.tau) / 2 >= m - at.p && self.go(at, trail);
@@ -178,7 +178,7 @@ pub fn courses(x: &Bits, y: &Bits, moving: &Bits, c: i32, pull: bool, unusual: U
     for hold in 0..=if unusual >= Unusual::Hold { c - 2 * m - 4 } else { 0.min(c - 2 * m - 4) } {
         let start = if pull { c - 2 - hold } else { 0 };
         let dy = if pull { -((0..2 + hold).filter(|&tau| y.has(((start + tau) % c) as usize)).count() as i32) } else { 0 };
-        for (cells, from) in (1..=1 + more as i32).flat_map(|cells| (0..=m).map(move |from| (cells, from))) {
+        for (cells, from) in (1..=1 + i32::from(more)).flat_map(|cells| (0..=m).map(move |from| (cells, from))) {
             for beside in std::iter::once(None).chain((0..=if more { m } else { -1 }).map(Some)) {
                 for glued in if pull { &[true][..] } else { &[true, false] }.iter().copied() {
                     trail.number += 1;

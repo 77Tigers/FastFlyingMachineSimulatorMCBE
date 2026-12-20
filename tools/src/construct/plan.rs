@@ -185,12 +185,9 @@ impl Plan {
                 roles: p.roles.iter().map(|r| Role { carry: r.carry.iter().map(|c| c.renamed(|s| names[s][0])).collect(), ..r.clone() }).collect(),
                 ..*p
             }));
-            let g = match plan.groups.iter().position(|g| g.victim == arrow.0) {
-                Some(g) => g,
-                None => {
-                    plan.groups.push(Group { victim: arrow.0, moves: timing.words[arrow.0].moves.clone(), counts: vec![], arrows: vec![], shares: vec![] });
-                    plan.groups.len() - 1
-                }
+            let g = if let Some(g) = plan.groups.iter().position(|g| g.victim == arrow.0) { g } else {
+                plan.groups.push(Group { victim: arrow.0, moves: timing.words[arrow.0].moves.clone(), counts: vec![], arrows: vec![], shares: vec![] });
+                plan.groups.len() - 1
             };
             let to = &mut plan.groups[g];
             match timing.arrows.get(&arrow) {
@@ -224,10 +221,8 @@ impl Plan {
         let order: Vec<usize> = plan.groups.iter().flat_map(|g| g.shares.iter().flat_map(|s| &s.spots).copied()).collect();
         plan.spots = order.iter().map(|&s| plan.spots[s].clone()).collect();
         plan.world.pistons = order.iter().map(|&s| plan.world.pistons[s].clone()).collect();
-        let mut next = 0;
-        for spot in plan.groups.iter_mut().flat_map(|g| g.shares.iter_mut().flat_map(|s| &mut s.spots)) {
+        for (next, spot) in plan.groups.iter_mut().flat_map(|g| g.shares.iter_mut().flat_map(|s| &mut s.spots)).enumerate() {
             *spot = next;
-            next += 1;
         }
         Ok(plan)
     }
@@ -275,7 +270,7 @@ impl Plan {
     /// The segments that bring pistons to a group.
     fn bringers(&self, group: &Group) -> Vec<usize> {
         let mut all: Vec<usize> = group.shares.iter().flat_map(|s| &s.spots).map(|&s| self.spots[s].source).collect();
-        all.sort();
+        all.sort_unstable();
         all.dedup();
         all
     }

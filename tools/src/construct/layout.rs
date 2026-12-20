@@ -88,12 +88,12 @@ impl Layout {
     pub fn problems(&self) -> Vec<String> {
         let (atoms, mut out) = (self.atoms(), Vec::new());
         let mut places: Vec<_> = self.cells.iter().map(|c| (c.lane, c.x)).collect();
-        places.sort();
+        places.sort_unstable();
         out.extend(places.windows(2).filter(|w| w[0] == w[1]).map(|w| format!("two blocks at {:?}", w[0])));
         let (reach, words) = (self.world.reach(), self.world.words());
         let mut known: BTreeMap<(Atom, Atom, bool), Vec<u64>> = BTreeMap::new();
         let mut lanes: BTreeMap<Lane, Vec<(Atom, i32)>> = BTreeMap::new();
-        atoms.iter().for_each(|&(a, at, x)| lanes.entry(at).or_default().push((a, x)));
+        for &(a, at, x) in &atoms { lanes.entry(at).or_default().push((a, x)); }
         for &(a, at, x) in &atoms {
             for side in [(0, 0), (1, 0), (0, 1)] {
                 let (to, apart) = ((at.0 + side.0, at.1 + side.1), side != (0, 0));
@@ -121,6 +121,8 @@ impl Layout {
                 let contact = x + self.world.contact(piston, role);
                 // Only glue takes the rest of its segment along. Another block does if glue is right in front of it.
                 let mine = |x: i32| self.cells.iter().find(|c| c.segment == piston.victim && (c.lane, c.x) == (lane, x)).map(|c| c.kind);
+                // Ends: the segment has only so many cells, and mine() is None past them.
+                #[allow(clippy::maybe_infinite_iter)]
                 let ahead = (contact..).map(mine).find(|k| *k == Some(Kind::Glue) || k.is_none());
                 if mine(contact).is_none() || ahead == Some(None) || (piston.sticky && mine(contact) != Some(Kind::Glue)) {
                     out.push(format!("piston {q} at {lane:?} x {x} fires at {} and misses segment {}", role.fire, piston.victim));
@@ -155,6 +157,7 @@ impl Layout {
 
     /// The same flyer for other words: segment s becomes segment `new[s]`, and its blocks and pistons go along. The others go, and
     /// segments that nothing became have no blocks yet.
+    #[must_use]
     pub fn onto(&self, words: &[Track], new: &[Option<usize>]) -> Layout {
         let mut world = World { c: self.world.c, segments: words.to_vec(), slime: vec![true; words.len()], pistons: vec![], together: vec![], relays: vec![] };
         (0..new.len()).for_each(|s| if let Some(to) = new[s] { world.slime[to] = self.world.slime[s] });
@@ -166,6 +169,7 @@ impl Layout {
     }
 
     /// The same flyer on a clock that starts t ticks later.
+    #[must_use]
     pub fn later(&self, t: i32) -> Layout {
         let (mut out, c) = (self.clone(), self.world.c);
         let track = |old: &Track| Track::new(c, Track::later(c, &old.moves, t));

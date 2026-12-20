@@ -1,5 +1,5 @@
 //! Estimates the push limit that a carry graph needs, from the graph alone: no block positions. How the rules were found and how well they fit the
-//! bank: flyers/WIP/experiments/pl_from_graph_20261214/NOTES.md.
+//! bank: `flyers/WIP/experiments/pl_from_graph_20261214/NOTES.md`.
 use super::bits::Bits;
 use super::physics::Track;
 use super::schedule::{schedule, Arrow, Failed, Limits, Pick, Reason, Schedule, Task, Weigh, STEPS};
@@ -151,7 +151,7 @@ fn solve(links: &[Reach], base: &[f64], bridge: impl Fn(usize, usize) -> f64) ->
         loads.dedup();
         let (mut low, mut high) = (0, loads.len() - 1);
         while low < high {
-            let middle = (low + high) / 2;
+            let middle = usize::midpoint(low, high);
             if fits(&mut limits, loads[middle], most) { high = middle } else { low = middle + 1 }
         }
         if fits(&mut limits, loads[low], most) {
@@ -356,7 +356,7 @@ impl<'a> Measure<'a> {
     fn weigh(&self, timing: Option<&Schedule>) -> (Sizes, Vec<Parts>, Vec<usize>) {
         let count = self.graph.count;
         let (links, open) = timing.map_or_else(|| self.places(), |timing| (Self::reaches(timing), vec![]));
-        let carried = timing.map_or_else(|| self.brought.iter().map(|n| n.max(self.graph.moves - 1.0)).collect(), |timing| timing.carried());
+        let carried = timing.map_or_else(|| self.brought.iter().map(|n| n.max(self.graph.moves - 1.0)).collect(), super::schedule::Schedule::carried);
         let hold = timing.map_or(vec![0.0; count], |timing| Self::beside(timing, &links));
         let mut parts: Vec<Parts> = (0..count).map(|i| Parts { glue: self.blocks[i].0 + hold[i], redstone: self.blocks[i].1, pistons: carried[i], power: 0.0 }).collect();
         let base: Vec<f64> = parts.iter().map(|part| part.glue + part.redstone + part.pistons).collect();

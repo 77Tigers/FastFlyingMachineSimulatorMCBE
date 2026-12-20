@@ -57,7 +57,7 @@ impl Layout {
                 0..4 => since as u8,
                 _ => 0,
             };
-            f.set(place(lane, x), Block::piston(if q.face == 1 { 0 } else { 1 }, q.sticky, false, state, going).unwrap());
+            f.set(place(lane, x), Block::piston(u8::from(q.face != 1), q.sticky, false, state, going).unwrap());
             if state == 1 || state == 2 {
                 f.set(place(lane, x + q.face), Block::plain(Type::PistonArm, false).unwrap());
             }
@@ -84,6 +84,6 @@ pub fn flies(flyer: &Flyer, c: i32, step: i32, cycles: i64, sample: (u64, u8, u8
     let mut seen = fastsim::Diagnostics::default();
     (1..=cycles).all(|k| {
         (0..c).all(|_| f.tick_diagnosed(&mut seen).is_ok_and(|r| r.extension_failures == 0) && seen.failures.is_empty())
-            && (f.minimum_x() - start - k * step as i64).abs() <= step as i64 && f.occupied_count() == blocks
+            && (f.minimum_x() - start - k * i64::from(step)).abs() <= i64::from(step) && f.occupied_count() == blocks
     })
 }

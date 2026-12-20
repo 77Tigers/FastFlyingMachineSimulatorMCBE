@@ -7,8 +7,8 @@
 // non-pinned reference cell (a piston together with its arm). Tells whether greedy one-piece search can see
 // progress (single pieces must improve on the bare problem).
 use fastflyer::{Coord, Flyer, PrescribedOrder};
-use fastflyer_tools::contract::*;
-use fastflyer_tools::solve::*;
+use fastflyer_tools::contract::{load_ctx, Cells, arm_of, ARM, Sample, cell_desc};
+use fastflyer_tools::solve::{ORDERS, cost_of};
 use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 

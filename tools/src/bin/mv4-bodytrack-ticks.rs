@@ -43,7 +43,7 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
     let power=pw.get(&actor).cloned().unwrap_or_default();
     if let Some((c,w))=&m.failure{events.push(Ev{t,actor,pull:retract,moved:vec![],fail:Some(format!("FAIL {w}@({},{},{})",c.x,c.y,c.z)),carriers,power});}
     else if !m.sources.is_empty(){
-     let (mut vx,mut vy,mut vz)=dv(pb.direction()); if retract{vx=-vx;vy=-vy;vz=-vz;}
+     let (mut vx,mut vy,mut vz)=dv(pb.direction()); if retract{vx = -vx;vy = -vy;vz = -vz;}
      let mut moved=vec![];
      for s in &m.sources{if let Some(id)=ids.remove(s){moved.push((id,Coord::new(s.x+vx,s.y+vy,s.z+vz)));}}
      let mut mv=vec![];
@@ -56,7 +56,7 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
  }
  let x1=f.blocks().iter().map(|(p,_)|p.x).min().unwrap();
  let mut groups:BTreeMap<Vec<usize>,Vec<usize>>=BTreeMap::new();
- for id in 0..n{let key:Vec<usize>=moves[id].iter().filter(|&&t|t>=w0).cloned().collect();groups.entry(key).or_default().push(id);}
+ for (id, m) in moves.iter().enumerate().take(n){let key:Vec<usize>=m.iter().filter(|&&t|t>=w0).copied().collect();groups.entry(key).or_default().push(id);}
  let mut split:Vec<(Vec<usize>,Vec<usize>)>=vec![];
  for (k,members) in groups{
   let set:BTreeSet<Coord>=members.iter().map(|&i|init[i]).collect();
@@ -68,7 +68,7 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
    split.push((k.clone(),comp));}
  }
  let pos:BTreeMap<usize,Coord>=ids.iter().map(|(c,i)|(*i,*c)).collect();
- split.sort_by_key(|(_,m)|{let s:i64=m.iter().map(|i|pos.get(i).map(|c|c.x).unwrap_or(0)).sum();(s*1000/(m.len() as i64), m.iter().map(|&i|init[i]).min())});
+ split.sort_by_key(|(_,m)|{let s:i64=m.iter().map(|i|pos.get(i).map_or(0, |c|c.x)).sum();(s*1000/(m.len() as i64), m.iter().map(|&i|init[i]).min())});
  let mut body=vec![0usize;n];
  println!("distance {} over {} ticks; bodies (rear->front by mean x):",x1-x0,ticks);
  let names=["air","sl","ho","st","gl","gz","RB","ob","rod","P","arm"];
@@ -85,7 +85,7 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
   if std::env::var("BT_CELLS").is_ok()&&members.len()>1{let mut v:Vec<String>=members.iter().map(|&i|{let b=kinds[i];let k=match b.kind(){Kind::Piston=>format!("{}{}",if b.sticky(){"S"}else{"P"},["+x","-x","+y","-y","+z","-z"][b.direction() as usize]),k=>names[k as usize].to_string()};format!("({},{},{}){}",init[i].x,init[i].y,init[i].z,k)}).collect();v.sort();println!("      cells: {}",v.join(" "));}
  }
  let bl=|v:&Vec<usize>|{let s:BTreeSet<usize>=v.iter().map(|&i|body[i]).collect();s.iter().map(|b|format!("B{b}")).collect::<Vec<_>>().join("/")};
- println!("events in one period from tick {} (tick actor(carriers|power) action load -> moved):",w0);
+ println!("events in one period from tick {w0} (tick actor(carriers|power) action load -> moved):");
  for e in &events{
   if e.t<w0||e.t>=w0+period{continue}
   let ab=if e.actor==usize::MAX{"?".to_string()}else{format!("B{}",body[e.actor])};

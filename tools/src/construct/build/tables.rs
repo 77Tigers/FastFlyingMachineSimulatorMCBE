@@ -1,5 +1,5 @@
 //! What can be worked out once for a plan, for all its builders: which blocks clash at which offsets, and when a block takes a piston along.
-use super::*;
+use super::{Bits, Around, Symmetry, mates, MISSES, Atom, On, At, Plan, Memory, Role, middle, Job};
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -28,7 +28,7 @@ impl Hasher for Quick {
         unreachable!("only for numbers")
     }
     fn write_u64(&mut self, number: u64) {
-        self.0 = (number ^ number >> 32).wrapping_mul(0x9e3779b97f4a7c15);
+        self.0 = (number ^ number >> 32).wrapping_mul(0x9e37_79b9_7f4a_7c15);
     }
     fn finish(&self) -> u64 {
         self.0 ^ self.0 >> 29
@@ -201,6 +201,6 @@ impl Tables {
         let (s, f) = (one.segments, two.segments);
         // Two pistons of one kind may be carried by others, besides their source and victim.
         let shared = [s[0] == f[0], s[0] == f[1], s[1] == f[0], s[1] == f[1], one.column == two.column, one.carriers.has(f[0] as usize), two.carriers.has(s[0] as usize)];
-        (a, b, shared.into_iter().fold((one.kind + 1) << 28 | two.kind, |key, bit| key << 1 | bit as u64), apart)
+        (a, b, shared.into_iter().fold((one.kind + 1) << 28 | two.kind, |key, bit| key << 1 | u64::from(bit)), apart)
     }
 }

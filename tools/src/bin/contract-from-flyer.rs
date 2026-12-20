@@ -17,7 +17,7 @@
 // reference.flyer with reference.json, a contract that it passes by construction (checked here).
 use fastflyer::debug::TickTrace;
 use fastflyer::{Block, Coord, Flyer, Kind};
-use fastflyer_tools::contract::*;
+use fastflyer_tools::contract::{Cells, DIRS, nbr, jstr, load_ctx, Sample, evaluate, arm_of};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -56,7 +56,7 @@ fn track_log(f: &mut Flyer, start_tick: usize, ticks: usize, every: usize, snaps
         f.tick_traced(&mut tr, start_tick + t).map_err(|e| format!("tick {t}: {e}"))?;
         for step in &tr.steps {
             let Some(mv) = &step.info.movement else { continue };
-            if !matches!(step.info.action, Some("extend") | Some("retract")) || mv.failure.is_some() {
+            if !matches!(step.info.action, Some("extend" | "retract")) || mv.failure.is_some() {
                 continue;
             }
             let this: Vec<(usize, Coord)> = mv.sources.iter().zip(mv.destinations.iter()).filter_map(|(s, d)| at.get(s).map(|&id| (id, *d))).collect();
@@ -93,7 +93,7 @@ fn glue_components(cells: &Cells) -> Vec<Vec<Coord>> {
             comp.push(q);
             for d in DIRS {
                 let n = nbr(q, d);
-                if !seen.contains(&n) && cells.get(&n).map_or(false, |&x| x & 15 == k) {
+                if !seen.contains(&n) && cells.get(&n).is_some_and(|&x| x & 15 == k) {
                     seen.insert(n);
                     st.push(n);
                 }
@@ -175,8 +175,8 @@ fn run() -> Result<(), String> {
     let cands: Vec<(usize, i64)> = match (period, advance, speed) {
         (Some(p), Some(a), _) => vec![(p, a)],
         (_, _, Some(s)) => (1..=30).filter_map(|a| {
-            let p = (10.0 * a as f64 / s).round() as usize;
-            (p >= 2 && p % 2 == 0 && ((10.0 * a as f64 / p as f64) - s).abs() < 0.01).then_some((p, a as i64))
+            let p = (10.0 * f64::from(a) / s).round() as usize;
+            (p >= 2 && p.is_multiple_of(2) && ((10.0 * f64::from(a) / p as f64) - s).abs() < 0.01).then_some((p, i64::from(a)))
         }).collect(),
         _ => return Err(usage.into()),
     };
@@ -231,7 +231,7 @@ fn run() -> Result<(), String> {
             bodies.push((comp, w));
         }
     }
-    bodies.sort_by(|x, y| y.0.len().cmp(&x.0.len()));
+    bodies.sort_by_key(|x| std::cmp::Reverse(x.0.len()));
     let ports: Vec<(String, Coord, String)> = bodies.iter().enumerate().map(|(k, (c, w))| (format!("body{k}"), c[0], w.clone())).collect();
     if ports.is_empty() {
         return Err("no glue body with a uniform word".into());
@@ -244,7 +244,7 @@ fn run() -> Result<(), String> {
     }
     if mode == "bare" || mode == "both" {
         // pistons, arms and every power source (redstone block, observer, rod) removed: glue skeleton only
-        problems.push(("bare".into(), cells.iter().filter(|(_, &c)| is_piston_or_arm(c) || matches!(c & 15, 6 | 7 | 8)).map(|(q, _)| *q).collect()));
+        problems.push(("bare".into(), cells.iter().filter(|(_, &c)| is_piston_or_arm(c) || matches!(c & 15, 6..=8)).map(|(q, _)| *q).collect()));
     }
     if mode == "near" || mode == "both" {
         for (k, (comp, _)) in bodies.iter().enumerate().take(max_bodies) {
@@ -252,7 +252,7 @@ fn run() -> Result<(), String> {
             for q in comp {
                 for d in DIRS {
                     let n = nbr(*q, d);
-                    if cells.get(&n).map_or(false, |&c| c & 15 == 9) {
+                    if cells.get(&n).is_some_and(|&c| c & 15 == 9) {
                         strip.insert(n);
                         let c = cells[&n];
                         if (c >> 10) & 3 == 2 {
@@ -327,12 +327,12 @@ fn run() -> Result<(), String> {
         let ids0: Vec<Coord> = g.blocks().into_iter().filter(|(_, b)| b.kind() != Kind::PistonArm).map(|(q, _)| q).collect();
         track_log(&mut g, t0, 3 * p, p, &mut snaps, &mut alog)?;
         // slots are taken modulo the period (hopping hardware may have a longer cycle than the glue)
-        for e in alog.iter_mut() {
+        for e in &mut alog {
             e.0 %= p;
         }
         // a pull cannot be replaced by a supplied stroke (a stroke pushes; the puller's arm would block it):
         // actors that are sticky pistons stay as real hardware and the moves they make stay natural
-        let is_sticky = |id: usize| cells.get(&ids0[id]).map_or(false, |&c| c & 15 == 9 && c & 0x100 != 0);
+        let is_sticky = |id: usize| cells.get(&ids0[id]).is_some_and(|&c| c & 15 == 9 && c & 0x100 != 0);
         let actors_of = |comp: &Vec<Coord>| -> BTreeSet<Coord> {
             let ids: BTreeSet<usize> = comp.iter().filter_map(|q| ids0.iter().position(|o| o == q)).collect();
             alog.iter().filter(|(_, moved, _)| moved.iter().any(|m| ids.contains(m))).filter_map(|(_, _, a)| a.map(|a| ids0[a])).collect()
@@ -353,7 +353,7 @@ fn run() -> Result<(), String> {
             let mut others = BTreeSet::new();
             for (j, (cj, _)) in bodies.iter().enumerate() {
                 if j != k {
-                    others.extend(actors_of(cj).into_iter().filter(|q| !ids0.iter().position(|o| o == q).map_or(false, |id| is_sticky(id))));
+                    others.extend(actors_of(cj).into_iter().filter(|q| !ids0.iter().position(|o| o == q).is_some_and(is_sticky)));
                 }
             }
             let all_p: BTreeSet<Coord> = mine.union(&with_arms(&others)).copied().collect();
@@ -374,7 +374,7 @@ fn run() -> Result<(), String> {
             // any action by one of body k's actors (or that moves k) makes the moves it causes natural
             let my_actor_ids: BTreeSet<usize> = alog.iter().filter(|(_, moved, _)| moved.iter().any(|m| ids_k.contains(m))).filter_map(|(_, _, a)| *a).collect();
             for (t, moved, actor) in &alog {
-                if moved.iter().any(|m| ids_k.contains(m)) || actor.map_or(false, |a| my_actor_ids.contains(&a) || is_sticky(a)) {
+                if moved.iter().any(|m| ids_k.contains(m)) || actor.is_some_and(|a| my_actor_ids.contains(&a) || is_sticky(a)) {
                     for (j, (cj, _)) in bodies.iter().enumerate() {
                         if j != k && moved.iter().any(|m| ids_of(cj).contains(m)) {
                             merged.insert((j, t / 2));

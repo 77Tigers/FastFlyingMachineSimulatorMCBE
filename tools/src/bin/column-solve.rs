@@ -1,5 +1,5 @@
 //! Offline, reference-free column search on a single-body extension contract.
-use fastflyer_tools::{columns, contract::*, solve::*};
+use fastflyer_tools::{columns, contract::{load_ctx, Sample, jstr}, solve::{ORDERS, hash_cells, verify, write_solution}};
 use std::{path::PathBuf, time::{Duration, Instant}};
 
 fn main() -> Result<(), String> {
@@ -12,12 +12,12 @@ fn main() -> Result<(), String> {
     let target_port = a.iter().position(|s| s == "--target-port").map(|i| {
         a.get(i+1).ok_or("--target-port needs a zero-based port index")?.parse::<usize>().map_err(|_| "bad target port")
     }).transpose()?;
-    if target_port.map_or(false, |p| p >= ctx.ports.len()) { return Err("target port out of range".into()); }
+    if target_port.is_some_and(|p| p >= ctx.ports.len()) { return Err("target port out of range".into()); }
     let keep_natural = a.iter().position(|s| s == "--keep-natural-slot").map(|i| {
         a.get(i+1).ok_or("--keep-natural-slot needs slot")?.parse::<usize>().map_err(|_| "bad natural slot")
     }).transpose()?;
     if keep_natural.is_some() && target_port.is_none() { return Err("--keep-natural-slot requires --target-port".into()); }
-    if keep_natural.map_or(false, |s| s >= ctx.period/2) { return Err("natural slot out of range".into()); }
+    if keep_natural.is_some_and(|s| s >= ctx.period/2) { return Err("natural slot out of range".into()); }
     if !a.iter().any(|s| s == "--strict-search") { ctx.push_limit = ctx.push_limit.max(64); }
     let counterexample = a.iter().position(|s| s == "--counterexample").map(|i| -> Result<Sample, String> {
         let rng = a.get(i+1).ok_or("counterexample needs RNG PX PZ")?.parse::<u64>().map_err(|_| "bad counterexample RNG")?;
@@ -50,7 +50,7 @@ fn main() -> Result<(), String> {
     for (i, (cells, source)) in result.cands.iter().enumerate() {
         let (pass, total, fail, max_all, max_endo) = verify(&checked, cells, 8, Instant::now() + Duration::from_secs(30));
         records.push(format!("{{\"candidate\":{i},\"passed\":{pass},\"total\":{total},\"load\":{max_endo},\"failure\":{}}}",
-            fail.as_deref().map(jstr).unwrap_or("null".into())));
+            fail.as_deref().map_or("null".into(), jstr)));
         if pass == total && fail.is_none() {
             write_solution(&checked, &problem, &out, cells, max_all.max(1))?;
             println!("verified {pass}/{total}, load {max_endo}, {source}");
