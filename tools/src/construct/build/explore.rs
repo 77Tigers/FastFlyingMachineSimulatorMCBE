@@ -58,7 +58,7 @@ impl Site {
 const NOTHING: usize = 999;
 
 /// What can be changed, and how many turns it gets.
-pub(super) const EDITS: [(&str, usize); 6] = [("none", 4), ("word", 4), ("goes", 2), ("split", 3), ("join", 1), ("half", 2)];
+pub(super) const EDITS: [(&str, usize); 7] = [("none", 4), ("word", 4), ("goes", 2), ("split", 3), ("join", 1), ("half", 2), ("link", 2)];
 
 /// The number of one more: something else altogether.
 const ANEW: usize = EDITS.len();
@@ -186,6 +186,22 @@ impl Desk {
                     }
                 }
                 (!gone.is_empty()).then(|| (without(&gone), Bits::default()))
+            }
+            6 => {
+                // One more segment at the end of a chain: some ticks later than this one, which can push it and be pulled back by it. Its blocks are
+                // only a hint, beside those of this one, so that it is close.
+                let own: Vec<&Cell> = layout.cells.iter().filter(|cell| cell.segment == s && cell.kind == Kind::Glue).collect();
+                (!own.is_empty()).then_some(())?;
+                let mut new = words.clone();
+                new.push(Track::later(c, &words[s], 1 + self.mixer.below(c as usize - 1) as i32));
+                self.ways.work(&new).then_some(())?;
+                let side = self.mixer.below(4);
+                let wide = |of: fn(&Cell) -> i32| own.iter().map(|cell| of(cell)).max().unwrap() - own.iter().map(|cell| of(cell)).min().unwrap() + 1;
+                let by = match side { 0 => (wide(|c| c.lane.0), 0), 1 => (-wide(|c| c.lane.0), 0), 2 => (0, wide(|c| c.lane.1)), _ => (0, -wide(|c| c.lane.1)) };
+                next.cells.extend(own.iter().map(|cell| Cell { segment: n, lane: (cell.lane.0 + by.0, cell.lane.1 + by.1), ..**cell }));
+                next.world.segments.push(Track::new(c, new[n].clone()));
+                next.world.slime.push(self.without.glue().unwrap_or(!layout.world.slime[s]));
+                Some((next, Bits::one(n)))
             }
             _ => {
                 // Something else altogether: a few segments with words that are turns of one or two others.
