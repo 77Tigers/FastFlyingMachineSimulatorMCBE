@@ -145,19 +145,13 @@ impl Builder<'_> {
         for c in layout.cells.iter().filter(|c| !fixed(c) && c.kind == Kind::Glue) {
             let _ = self.glue(&mut state, &mut atoms, c.segment, place(c.lane, c.x));
         }
-        // Of those only one piece stays.
-        for glue in state.glue.iter_mut().enumerate().filter(|(s, glue)| loose.has(*s) && (1..=128).contains(&glue.len())).map(|g| g.1) {
-            let next_to = neighbours(glue);
-            let (mut left, mut most) = (u128::MAX >> (128 - glue.len()), 0u128);
-            while left != 0 {
-                let one = piece(&next_to, left);
-                left &= !one;
-                if one.count_ones() > most.count_ones() {
-                    most = one;
-                }
-            }
-            let mut i = 0;
-            glue.retain(|_| { i += 1; most >> (i - 1) & 1 == 1 });
+        // Of those only the largest piece stays.
+        for (_, glue) in state.glue.iter_mut().enumerate().filter(|(s, _)| loose.has(*s)) {
+            let pieces = glue::pieces(glue);
+            let count = |k: usize| pieces.iter().filter(|&&piece| piece == k).count();
+            let Some(largest) = pieces.iter().copied().max_by_key(|&k| (count(k), std::cmp::Reverse(k))) else { continue };
+            let mut of = pieces.iter();
+            glue.retain(|_| of.next() == Some(&largest));
         }
         let mut todo = vec![];
         for g in 0..plan.groups.len() {

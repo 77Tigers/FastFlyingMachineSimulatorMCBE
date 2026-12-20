@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 mod board;
 pub mod crew;
 pub mod explore;
+mod glue;
 mod known;
 mod mates;
 mod points;
@@ -36,8 +37,6 @@ const DEEP: u16 = 24;
 const SHORT: u16 = 6;
 /// Ways to choose the blocks around a piston, before its place is given up.
 const ATTEMPTS: usize = 8;
-/// So many times another path is looked for, if two materials are not enough for the first one.
-const AGAIN: usize = 3;
 /// So many clashes a builder keeps at hand, as a power of two: more would not fit in the cache of a processor.
 const AT_HAND: u32 = 14;
 
@@ -251,31 +250,6 @@ fn code(n: usize, atom: Atom) -> usize {
         Atom::Point(s, _) => 4 * n + s,
         Atom::Piston(q) => 5 * n + q,
     }
-}
-
-/// For every block: which blocks are next to it, as bits.
-fn neighbours(glue: &[At]) -> Vec<u128> {
-    let mut out = vec![0; glue.len()];
-    for i in 0..glue.len() {
-        for j in 0..i {
-            let (lanes, x) = (glue[i].0.abs_diff(glue[j].0), glue[i].1.abs_diff(glue[j].1));
-            if (lanes == 0 && x == 1) || (x == 0 && (lanes == 1 || lanes == ROW)) {
-                out[i] |= 1 << j;
-                out[j] |= 1 << i;
-            }
-        }
-    }
-    out
-}
-
-/// The piece that the first of these blocks is in.
-fn piece(next_to: &[u128], blocks: u128) -> u128 {
-    let (mut piece, mut todo) = (0, blocks & blocks.wrapping_neg());
-    while todo != 0 {
-        piece |= todo;
-        todo = next_to[todo.trailing_zeros() as usize] & blocks & !piece | todo & (todo - 1);
-    }
-    piece
 }
 
 impl Tables {
@@ -755,174 +729,9 @@ impl<'a> Builder<'a> {
         }
     }
 
-    /// Joins all pieces of segment s, its power blocks included, each time by the shortest path.
-    fn connect(&mut self, state: &mut State, s: usize) -> bool {
-        if state.glue[s].is_empty() {
-            // So far it is only a power block: start with glue beside that.
-            let Some(source) = state.sources.iter().flatten().find(|o| o.segment == s) else { return true };
-            let (atoms, mut beside) = (self.atoms(state), around(source.at));
-            self.mixer.shuffle(&mut beside);
-            if !beside.iter().any(|&at| self.put(state, &atoms, s, at)) {
-                return false;
-            }
-        }
-        let mut again = 0;
-        'next: loop {
-            let glue = &state.glue[s];
-            if glue.len() > 128 {
-                return false;
-            }
-            let piece = piece(&neighbours(glue), u128::MAX >> (128 - glue.len()));
-            let atoms = self.atoms(state);
-            let area = Area::new(&atoms);
-            let w = Window::new(&area);
-            let (mut goal, mut missing) = (w.board(), false);
-            for &at in glue.iter().enumerate().filter(|g| piece >> g.0 & 1 == 0).map(|g| g.1) {
-                w.set(&mut goal, at);
-                missing = true;
-            }
-            for source in state.sources.iter().flatten().filter(|o| o.segment == s) {
-                if !around(source.at).iter().any(|at| glue.contains(at)) {
-                    around(source.at).into_iter().for_each(|at| w.set(&mut goal, at));
-                    missing = true;
-                }
-            }
-            if !missing {
-                return true;
-            }
-            let mut free = std::mem::take(&mut self.free);
-            self.free(state, &atoms, &[Atom::Glue(s)], &area, &w, &mut free);
-            let mut front = w.board();
-            for (k, &at) in state.glue[s].iter().enumerate() {
-                w.set(&mut free, at);
-                if piece >> k & 1 == 1 {
-                    w.set(&mut front, at);
-                }
-            }
-            let mut seen = front.clone();
-            let mut layers = vec![front];
-            let end = loop {
-                if layers.len() > DEEP as usize {
-                    break None;
-                }
-                let mut next = w.board();
-                let (mut any, mut hits) = (false, vec![]);
-                spread(&w, layers.last().unwrap(), &area, |i, cells| {
-                    next[i] = cells & free[i] & !seen[i];
-                    any |= next[i] != 0;
-                    let mut hit = next[i] & goal[i];
-                    while hit != 0 {
-                        hits.push((i, hit.trailing_zeros()));
-                        hit &= hit - 1;
-                    }
-                });
-                if !hits.is_empty() {
-                    let (i, bit) = hits[self.mixer.below(hits.len())];
-                    break Some(w.at(i, bit));
-                }
-                if !any {
-                    break None;
-                }
-                area.each(&w, |i| seen[i] |= next[i]);
-                layers.push(next);
-            };
-            self.free = free;
-            let Some(end) = end else { return false };
-            // Walk back; any of the shortest paths will do.
-            let (mut at, before) = (end, state.glue[s].len());
-            for layer in layers.iter().rev() {
-                if !state.glue[s].contains(&at) && !self.put(state, &atoms, s, at) {
-                    // Every block could go there, but not all of them together. With what is known now another path may do.
-                    state.glue[s].truncate(before);
-                    again += 1;
-                    if again > AGAIN {
-                        return false;
-                    }
-                    continue 'next;
-                }
-                let back: Vec<At> = around(at).into_iter().filter(|&at| w.has(layer, at)).collect();
-                at = back[self.mixer.below(back.len())];
-            }
-        }
-    }
 
-    /// Joins the pieces of these segments, and adds the images of everything that is new compared with `before`.
-    fn join(&mut self, before: &State, next: &mut State, touched: &[usize]) -> Option<()> {
-        if self.loose {
-            return self.repeat(before, next);
-        }
-        touched.iter().all(|&s| self.connect(next, s)).then_some(())?;
-        self.repeat(before, next)?;
-        let whole = |next: &State, s: usize| {
-            let glue = &next.glue[s];
-            glue.is_empty() || piece(&neighbours(glue), u128::MAX >> (128 - glue.len())).count_ones() as usize == glue.len()
-        };
-        // The first glue of a segment that is its own image may lie apart from its image.
-        if next.symmetry.is_some() && !touched.iter().all(|&s| whole(next, s)) {
-            let half = next.clone();
-            touched.iter().all(|&s| self.connect(next, s)).then_some(())?;
-            self.repeat(&half, next)?;
-        }
-        Some(())
-    }
 
-    /// The glue of segment s that its pistons and observers need.
-    fn needed(&self, state: &State, s: usize) -> Vec<At> {
-        let pistons = state.pistons.iter().flat_map(|p| p.needs.iter().filter(|n| n.0 == s).map(|n| n.1));
-        pistons.chain(state.sources.iter().flatten().filter(|o| o.segment == s).filter_map(|o| o.through)).collect()
-    }
 
-    /// Takes away the glue of segment s and its images that nothing needs.
-    fn prune(&mut self, state: &mut State, s: usize) {
-        if self.loose {
-            for s in state.segments(s) {
-                let keep = self.needed(state, s);
-                state.glue[s].retain(|at| keep.contains(at));
-            }
-            return;
-        }
-        let keep = self.needed(state, s);
-        let hung: Vec<At> = state.sources.iter().flatten().filter(|o| o.segment == s).map(|o| o.at).collect();
-        let mut glue = std::mem::take(&mut state.glue[s]);
-        self.mixer.shuffle(&mut glue);
-        let next_to = neighbours(&glue);
-        let which = |test: &dyn Fn(&At) -> bool| glue.iter().enumerate().fold(0u128, |set, (i, at)| set | (test(at) as u128) << i);
-        let fixed = which(&|at| keep.contains(at));
-        let holds: Vec<u128> = hung.iter().map(|&o| around(o)).map(|near| which(&|at| near.contains(at))).collect();
-        // Blocks that are images of each other go together.
-        let together: Vec<u128> = glue.iter().enumerate().map(|(i, &at)| 1 << i | if state.symmetry.is_none() { 0 } else {
-            let images = state.blocks(s, at);
-            if images.len() == 1 { 0 } else { which(&|&at| images.contains(&(s, at))) }
-        }).collect();
-        let mut there = which(&|_| true);
-        loop {
-            let before = there;
-            for i in (0..glue.len()).filter(|&i| together[i] & fixed == 0) {
-                let rest = there & !together[i];
-                if rest != there && holds.iter().all(|h| h & there == 0 || h & rest != 0)
-                    && ((next_to[i] & rest).count_ones() < 2 && together[i] == 1 << i || piece(&next_to, rest) == rest) {
-                    there = rest;
-                }
-            }
-            if there == before {
-                break;
-            }
-        }
-        let mut i = 0;
-        glue.retain(|_| {
-            i += 1;
-            there >> (i - 1) & 1 == 1
-        });
-        for &other in &state.segments(s)[1..] {
-            state.glue[other].clear();
-        }
-        for (to, at) in glue.iter().flat_map(|&at| state.blocks(s, at)).filter(|b| b.0 != s).collect::<Vec<_>>() {
-            if !state.glue[to].contains(&at) {
-                state.glue[to].push(at);
-            }
-        }
-        state.glue[s] = glue;
-    }
 
     /// Takes pistons out, with the glue and power that only they need. False if two materials are not enough for what is left: only a new
     /// choice can do that.
