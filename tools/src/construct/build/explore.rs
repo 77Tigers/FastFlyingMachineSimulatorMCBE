@@ -150,7 +150,6 @@ impl Desk {
                 (n > 2 && self.ways(c).work(&left)).then(|| (without(&[s]), Bits::default()))
             }
             3 => {
-                (n < 40).then_some(())?;
                 let axis = self.mixer.below(3);
                 let of = |cell: &Cell| [cell.lane.0, cell.lane.1, cell.x][axis];
                 let mut places: Vec<i32> = layout.cells.iter().filter(|c| c.segment == s).map(of).collect();
@@ -206,7 +205,7 @@ impl Desk {
                 words.iter().all(|w| w.clone().and(&window).count() == share).then_some(())?;
                 let longer = self.mixer.below(2) == 1;
                 let new = if longer { c + part as i32 } else { c - part as i32 };
-                (2 * (m * new / c) < new && (4..=16).contains(&new) && m * new / c >= 1).then_some(())?;
+                (2 * (m * new / c) < new && m * new / c >= 1).then_some(())?;
                 let words: Vec<Bits> = words.into_iter().map(|w| {
                     if longer { w.iter().map(|t| t + part).collect::<Bits>().or(&w.and(&window)) } else { w.iter().filter_map(|t| t.checked_sub(part)).collect() }
                 }).collect();
@@ -221,7 +220,7 @@ impl Desk {
             }
             _ => {
                 // Something else altogether: a few segments with words that are turns of one or two others. Perhaps it takes twice the cycle.
-                let times = if 2 * c <= 16 { 1 + self.mixer.below(2) as i32 } else { 1 };
+                let times = 1 + self.mixer.below(2) as i32;
                 let (c, m) = (times * c, times * words[0].count() as i32);
                 for _ in 0..20 {
                     let some: Vec<Bits> = (0..1 + self.mixer.below(2)).map(|_| {
@@ -232,7 +231,7 @@ impl Desk {
                     }).collect();
                     let words: Vec<Bits> = (0..2 + self.mixer.below(5)).map(|_| Track::later(c, &some[self.mixer.below(some.len())], self.mixer.below(c as usize) as i32)).collect();
                     if self.ways(c).work(&words) {
-                        let world = World { c, segments: words.iter().map(|w| Track::new(c, w.clone())).collect(), slime: vec![true; words.len()], pistons: vec![] };
+                        let world = World { c, segments: words.iter().map(|w| Track::new(c, w.clone())).collect(), slime: vec![true; words.len()], pistons: vec![], together: vec![], relays: vec![] };
                         return Some((Layout { world, cells: vec![], pistons: vec![] }, Bits::default()));
                     }
                 }

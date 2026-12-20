@@ -115,7 +115,7 @@ impl Builder<'_> {
         for c in layout.cells.iter().filter(fixed) {
             let at = place(c.lane, c.x);
             let through = if let Kind::Observer(d) | Kind::Rod(d) = c.kind { Some(beyond(at, d)).filter(|g| state.glue[c.segment].contains(g)) } else { None };
-            if c.kind != Kind::Glue && !plan.without.bars(c.kind, true) {
+            if !matches!(c.kind, Kind::Glue | Kind::Stone | Kind::Glass | Kind::Terracotta) && !plan.without.bars(c.kind, true) {
                 state.sources.push(Some(Source { segment: c.segment, kind: c.kind, at, through }));
             }
         }
@@ -181,7 +181,7 @@ impl Builder<'_> {
                 return None;
             }
             let at = (hit.0, hit.1 - want.contact);
-            let mut placed = Placed { job: (0, 0, 0), orbit: 0, spot, at, needs: Few([(0, (0, 0)); 4], 0), source: 0, plate: Few([0; 3], 0) };
+            let mut placed = Placed { job: (0, 0, 0), orbit: 0, spot, at, needs: Few::default(), source: 0, plate: Few::default() };
             for k in 0..want.plate {
                 placed.plate.push(state.sources.iter().flatten().position(|o| o.at == (hit.0, hit.1 + k))?);
             }

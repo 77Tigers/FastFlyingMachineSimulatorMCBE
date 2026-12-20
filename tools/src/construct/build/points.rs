@@ -373,7 +373,7 @@ impl Builder<'_> {
             (MIDDLE as f64 - (low + high) / 2.0 - half).round() + half
         });
         let goals: Vec<Place> = lay.at.iter().map(|p| [p[0] + shift[0], p[1] + shift[1], p[2] + shift[2]]).collect();
-        let slope: Vec<f64> = lay.loads.iter().map(|&l| { let l = (l as usize).min(100); self.price.0[l + 1] - self.price.0[l] }).collect();
+        let slope: Vec<f64> = lay.loads.iter().map(|&l| self.price.of(l as usize + 1) - self.price.of(l as usize)).collect();
         let top = slope.iter().copied().fold(0.0, f64::max);
         // About where each segment will have blocks.
         let mut about: Vec<Vec<At>> = vec![vec![]; self.n];
@@ -445,7 +445,7 @@ impl Builder<'_> {
         let (mut next, mut atoms) = (state.clone(), atoms.to_vec());
         atoms.push((Atom::Piston(spot), at));
         next.orbits += 1;
-        let mut new = Placed { job, orbit: next.orbits, spot, at, needs: Few([(0, (0, 0)); 4], 0), source: 0, plate: Few([0; 3], 0) };
+        let mut new = Placed { job, orbit: next.orbits, spot, at, needs: Few::default(), source: 0, plate: Few::default() };
         self.glue(&mut next, &mut atoms, victim, front)?;
         new.needs.push((victim, front));
         for k in 0..want.plate {

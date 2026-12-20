@@ -31,9 +31,7 @@ use ties::Ties;
 
 /// So many lists of new atoms are kept with what clashes with them.
 const MOST_LISTS: usize = 300;
-/// The longest path of new glue.
-const DEEP: u16 = 24;
-/// What the longest path usually is: a piston is first looked a place for with this.
+/// A piston is first looked a place for with no longer path of new glue than this, which is nearly always enough, and then with any.
 const SHORT: u16 = 6;
 /// Ways to choose the blocks around a piston, before its place is given up.
 const ATTEMPTS: usize = 8;
@@ -72,10 +70,10 @@ struct Placed {
     spot: usize,
     at: At,
     /// Glue that it needs, with its segment.
-    needs: Few<(usize, At), 4>,
+    needs: Few<(usize, At)>,
     /// The sources that it needs: its power, and the redstone blocks that it pushes, if any.
     source: usize,
-    plate: Few<usize, 3>,
+    plate: Few<usize>,
 }
 
 #[derive(Clone)]
@@ -101,19 +99,37 @@ struct State {
     middle: Lane,
 }
 
-/// A short list without memory of its own, so that a state is quick to copy.
-#[derive(Clone, Copy)]
-struct Few<T, const N: usize>([T; N], usize);
-impl<T: Copy, const N: usize> Few<T, N> {
+/// A list that is nearly always short, and then has no memory of its own, so that a state is quick to copy.
+#[derive(Clone, Default)]
+struct Few<T> {
+    some: [T; 3],
+    count: usize,
+    /// All of them, when there are more.
+    all: Vec<T>,
+}
+impl<T: Copy> Few<T> {
     fn push(&mut self, new: T) {
-        self.0[self.1] = new;
-        self.1 += 1;
+        match self.some.get_mut(self.count) {
+            Some(one) => *one = new,
+            None => {
+                if self.all.is_empty() {
+                    self.all.extend(self.some);
+                }
+                self.all.push(new);
+            }
+        }
+        self.count += 1;
     }
 }
-impl<T, const N: usize> std::ops::Deref for Few<T, N> {
+impl<T> std::ops::Deref for Few<T> {
     type Target = [T];
     fn deref(&self) -> &[T] {
-        &self.0[..self.1]
+        if self.all.is_empty() { &self.some[..self.count] } else { &self.all }
+    }
+}
+impl<T> std::ops::DerefMut for Few<T> {
+    fn deref_mut(&mut self) -> &mut [T] {
+        if self.all.is_empty() { &mut self.some[..self.count] } else { &mut self.all }
     }
 }
 
@@ -188,14 +204,27 @@ pub(super) struct Tables {
 struct Price(Vec<f64>);
 impl Price {
     fn new(growth: f64) -> Arc<Self> {
-        Arc::new(Price((0..250).map(|weight| growth.powi(weight)).collect()))
+        Arc::new(Price((0..1200).map(|weight| growth.powi(weight)).collect()))
+    }
+    fn of(&self, load: usize) -> f64 {
+        // Beyond what a number can hold the last price counts for every block.
+        self.0.get(load).copied().unwrap_or_else(|| self.0[self.0.len() - 1] * (load + 2 - self.0.len()) as f64)
     }
     fn all(&self, loads: &[usize]) -> f64 {
-        loads.iter().map(|&l| self.0[l]).sum()
+        loads.iter().map(|&l| self.of(l)).sum()
     }
     /// What `c` more blocks on segment s cost.
     fn extra(&self, loads: &[usize], s: usize, c: u16) -> f64 {
-        if c == FAR { f64::INFINITY } else { self.0[loads[s] + c as usize] - self.0[loads[s]] }
+        if c == FAR { f64::INFINITY } else { self.of(loads[s] + c as usize) - self.of(loads[s]) }
+    }
+    /// How many more blocks on a segment cost at most this, up to `most`.
+    fn fit(&self, load: usize, room: f64, most: u16) -> u16 {
+        let (mut fits, mut high) = (0, most + 1);
+        while high - fits > 1 {
+            let middle = fits + (high - fits) / 2;
+            if self.of(load + middle as usize) - self.of(load) <= room { fits = middle } else { high = middle }
+        }
+        fits
     }
 }
 
@@ -248,9 +277,14 @@ fn code(n: usize, atom: Atom) -> usize {
         Atom::Power(s, On::Still) => 2 * n + s,
         Atom::Power(s, On::Pulse) => 3 * n + s,
         Atom::Point(s, _) => 4 * n + s,
-        Atom::Piston(q) => 5 * n + q,
+        Atom::Slick(s) => 5 * n + s,
+        Atom::Wire(s) => 6 * n + s,
+        Atom::Relay(_) => unreachable!("only in real flyers"),
+        Atom::Piston(q) => BLOCKS * n + q,
     }
 }
+/// Kinds of block in there.
+const BLOCKS: usize = 7;
 
 impl Tables {
     fn new(plan: &Plan) -> Self {
@@ -273,7 +307,7 @@ impl Tables {
         let rides = plan.world.pistons.iter().map(|q| q.roles.iter().map(&mut ride).collect()).collect();
         // Atoms in the order of `code`.
         // Even numbers are blocks, odd ones pistons.
-        let mut kinds: Vec<Sort> = (0..5 * n).map(|i| {
+        let mut kinds: Vec<Sort> = (0..BLOCKS * n).map(|i| {
             let next = memory.blocks.len();
             Sort { kind: 2 * *memory.blocks.entry((i / n, plan.world.segments[i % n].moves.clone())).or_insert(next) as u64, segments: [(i % n) as u32; 2], column: u32::MAX, carriers: Bits::default() }
         }).collect();
@@ -446,7 +480,7 @@ impl<'a> Builder<'a> {
             self.clashes.clear();
         }
         let Clashes { mut rows, mut sets } = self.clashes.remove(&codes).unwrap_or_default();
-        rows.resize(5 * self.n + self.plan.spots.len(), (0, false));
+        rows.resize(BLOCKS * self.n + self.plan.spots.len(), (0, false));
         // Half of a row of `sets`.
         let half = count * long;
         // Glue that must have the same material sticks together too: those rows are made anew every time.
@@ -644,7 +678,7 @@ impl<'a> Builder<'a> {
                     self.ticks(role, s, set.iter().chain([&contact]), |t| with[s * c + t] += 1);
                 }
             }
-            (0..self.n).map(|s| self.price.0[own[s] + self.riders(&with, s)] - self.price.0[own[s] + self.riders(ride, s)]).sum()
+            (0..self.n).map(|s| self.price.of(own[s] + self.riders(&with, s)) - self.price.of(own[s] + self.riders(ride, s))).sum()
         }).collect()
     }
 
@@ -759,7 +793,7 @@ impl<'a> Builder<'a> {
     fn insert(&mut self, state: &State, job: Job, tries: usize, most: f64) -> Option<State> {
         self.steps += 1;
         self.full = false;
-        self.insert_near(state, job, tries, SHORT, most).or_else(|| if self.full { None } else { self.insert_near(state, job, tries, DEEP, most) })
+        self.insert_near(state, job, tries, SHORT, most).or_else(|| if self.full { None } else { self.insert_near(state, job, tries, FAR - 2, most) })
     }
 
     /// The same, with no new glue further than `deep` from what is there.
@@ -777,7 +811,7 @@ impl<'a> Builder<'a> {
         let room = (most - before) / state.order() as f64;
         // So many blocks of a segment still fit in the energy that is left.
         let limit = deep;
-        let deep: Vec<u16> = (0..self.n).map(|s| (1..=limit).take_while(|&c| prices.extra(&loads, s, c) <= room).count() as u16).collect();
+        let deep: Vec<u16> = loads.iter().map(|&load| prices.fit(load, room, limit)).collect();
         self.full |= deep.iter().any(|&d| d < limit);
         // It touches both segments, so it is close to the glue that they have.
         let far = options.iter().map(|&s| plan.spots[s].far()).max()?;
@@ -944,7 +978,7 @@ impl<'a> Builder<'a> {
         let mut next = state.clone();
         let places = |n: &Near| places(at, n);
         next.orbits += 1;
-        next.pistons.push(Placed { job, orbit: next.orbits, spot, at, needs: Few([(0, (0, 0)); 4], 0), source: usize::MAX, plate: Few([0; 3], 0) });
+        next.pistons.push(Placed { job, orbit: next.orbits, spot, at, needs: Few::default(), source: usize::MAX, plate: Few::default() });
         for k in 0..want.plate {
             let block = Source { segment: victim, kind: Kind::Redstone, at: (at.0, at.1 + want.contact + k), through: None };
             let there = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| o.at == block.at));
@@ -1185,7 +1219,7 @@ impl<'a> Builder<'a> {
     fn somewhere(&mut self, state: &State) -> At {
         let loads = self.loads(state);
         let mut left = self.energy(&loads) * self.mixer.below(1 << 20) as f64 / f64::from(1 << 20);
-        let heavy = (0..self.n).find(|&s| { left -= self.price.0[loads[s]]; left < 0.0 }).unwrap_or(0);
+        let heavy = (0..self.n).find(|&s| { left -= self.price.of(loads[s]); left < 0.0 }).unwrap_or(0);
         let own: Vec<&Placed> = state.pistons.iter().filter(|p| self.plan.world.pistons[p.spot].victim == heavy || p.needs.iter().any(|n| n.0 == heavy)).collect();
         let mut any = || if own.is_empty() { state.pistons[self.mixer.below(state.pistons.len())].at } else { own[self.mixer.below(own.len())].at };
         (any().0, any().1)
@@ -1661,7 +1695,7 @@ impl Builder<'_> {
                 Some(Self::add(next, source.clone()))
             };
             let source = there(&mut next, &mut atoms, p.source)?;
-            let mut plate = Few([0; 3], 0);
+            let mut plate = Few::default();
             for &i in p.plate.iter() {
                 plate.push(there(&mut next, &mut atoms, i)?);
             }

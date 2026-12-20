@@ -202,9 +202,6 @@ impl Builder<'_> {
             let mut seen = front.clone();
             let mut layers = vec![front];
             let end = loop {
-                if layers.len() > DEEP as usize {
-                    break None;
-                }
                 let mut next = w.board();
                 let (mut any, mut hits) = (false, vec![]);
                 spread(&w, layers.last().unwrap(), &area, |i, cells| {

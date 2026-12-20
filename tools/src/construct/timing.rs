@@ -26,6 +26,7 @@ impl Without {
     /// Must this block stay out?
     pub fn bars(self, kind: Kind, slime: bool) -> bool {
         self.has(match kind {
+            Kind::Stone | Kind::Glass | Kind::Terracotta => return false,
             Kind::Glue => if slime { "slime" } else { "honey" },
             Kind::Redstone => "redstone",
             Kind::Observer(_) => "observer",

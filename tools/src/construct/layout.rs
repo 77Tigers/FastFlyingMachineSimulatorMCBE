@@ -1,6 +1,6 @@
 //! A flyer as segments and pistons, all placed as they are at tick 0 of the cycle.
 use super::bits::Bits;
-use super::physics::{middle, Atom, On, Piston, Track, World};
+use super::physics::{middle, Atom, Link, On, Piston, Track, World};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// (y, z): blocks never leave their lane.
@@ -17,6 +17,12 @@ pub enum Kind {
     Observer(u8),
     /// A lightning rod: a redstone block that also powers through the glue it faces.
     Rod(u8),
+    /// Smooth stone: does nothing itself, but passes on the power of what faces it, as glue does.
+    Stone,
+    /// Does nothing.
+    Glass,
+    /// Glazed terracotta: passes power on too, and glue does not stick to it, so only what is behind it takes it along.
+    Terracotta,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -43,12 +49,15 @@ pub struct Layout {
 impl Layout {
     /// Everything the blocks do to their surroundings.
     pub fn atoms(&self) -> Vec<(Atom, Lane, i32)> {
-        let glue: BTreeSet<_> = self.cells.iter().filter(|c| c.kind == Kind::Glue).map(|c| (c.segment, c.lane, c.x)).collect();
+        let wires: BTreeSet<_> = self.cells.iter().filter(|c| matches!(c.kind, Kind::Glue | Kind::Stone | Kind::Terracotta)).map(|c| (c.segment, c.lane, c.x)).collect();
         let mut out = Vec::new();
         for cell in &self.cells {
             let s = cell.segment;
             match cell.kind {
                 Kind::Glue => out.push((Atom::Glue(s), cell.lane, cell.x)),
+                Kind::Stone => out.extend([(Atom::Solid(s), cell.lane, cell.x), (Atom::Wire(s), cell.lane, cell.x)]),
+                Kind::Glass => out.push((Atom::Solid(s), cell.lane, cell.x)),
+                Kind::Terracotta => out.extend([(Atom::Slick(s), cell.lane, cell.x), (Atom::Wire(s), cell.lane, cell.x)]),
                 Kind::Redstone | Kind::Rod(_) | Kind::Observer(_) => {
                     out.push((Atom::Solid(s), cell.lane, cell.x));
                     if !matches!(cell.kind, Kind::Observer(_)) {
@@ -57,11 +66,15 @@ impl Layout {
                     if let Kind::Rod(direction) | Kind::Observer(direction) = cell.kind {
                         let on = if matches!(cell.kind, Kind::Rod(_)) { On::Still } else { On::Pulse };
                         let (lane, x) = step(cell.lane, cell.x, direction);
-                        out.push((if glue.contains(&(s, lane, x)) { Atom::Power(s, on) } else { Atom::Point(s, on) }, lane, x));
+                        out.push((if wires.contains(&(s, lane, x)) { Atom::Power(s, on) } else { Atom::Point(s, on) }, lane, x));
                     }
                 }
             }
         }
+        let faced = |r: &Link| out.iter().filter(|o| o.0 == Atom::Point(r.from, r.on)).copied().collect::<Vec<_>>();
+        let relays: Vec<_> = self.world.relays.iter().enumerate().flat_map(|(i, r)| faced(r).into_iter().map(move |(_, lane, x)| (i, r, lane, x - r.ahead)))
+            .filter(|&(_, r, lane, x)| wires.contains(&(r.to, lane, x))).map(|(i, _, lane, x)| (Atom::Relay(i), lane, x)).collect();
+        out.extend(relays);
         out.extend(self.pistons.iter().enumerate().map(|(q, &(lane, x))| (Atom::Piston(q), lane, x)));
         out.sort();
         out.dedup();
@@ -103,13 +116,16 @@ impl Layout {
             let near: Vec<_> = atoms.iter().filter(|(_, at, _)| (at.0 - lane.0).abs() + (at.1 - lane.1).abs() <= 1).collect();
             for role in &piston.roles {
                 let contact = x + self.world.contact(piston, role);
-                // Only glue takes the rest of its segment along. A power block does if glue is right in front of it.
+                // Only glue takes the rest of its segment along. Another block does if glue is right in front of it.
                 let mine = |x: i32| self.cells.iter().find(|c| c.segment == piston.victim && (c.lane, c.x) == (lane, x)).map(|c| c.kind);
                 let ahead = (contact..).map(mine).find(|k| *k == Some(Kind::Glue) || k.is_none());
                 if mine(contact).is_none() || ahead == Some(None) || (piston.sticky && mine(contact) != Some(Kind::Glue)) {
                     out.push(format!("piston {q} at {lane:?} x {x} fires at {} and misses segment {}", role.fire, piston.victim));
                 }
-                let carried = near.iter().fold(Bits::default(), |set, &&(a, at, ax)| set.or(&self.world.carried(a, role, at != lane, ax - x)));
+                let mut carried = near.iter().fold(Bits::default(), |set, &&(a, at, ax)| set.or(&self.world.carried(a, role, at != lane, ax - x)));
+                for (p, &(_, y)) in self.pistons.iter().enumerate().filter(|&(p, at)| p != q && at.0 == lane) {
+                    carried = self.world.pistons[p].roles.iter().fold(carried, |set, behind| set.or(&role.shoved(behind, y - x)));
+                }
                 if carried != role.track.moves {
                     out.push(format!("piston {q} at {lane:?} x {x}, fires at {}: nobody carries it at ticks {:?}", role.fire, role.track.moves.clone().minus(&carried)));
                 }
@@ -120,7 +136,8 @@ impl Layout {
         }
         for s in 0..self.world.segments.len() {
             let (made, moves) = (self.world.pistons.iter().filter(|q| q.victim == s).count(), self.world.segments[s].moves.count());
-            if made != moves {
+            let along = self.world.together.iter().filter(|j| j.with == s && j.blocks.is_none()).count();
+            if made > moves || made + along < moves {
                 out.push(format!("segment {s} has {made} pistons for {moves} moves"));
             }
             if self.pieces(s) != 1 {
@@ -133,7 +150,7 @@ impl Layout {
     /// The same flyer for other words: segment s becomes segment `new[s]`, and its blocks and pistons go along. The others go, and
     /// segments that nothing became have no blocks yet.
     pub fn onto(&self, words: &[Track], new: &[Option<usize>]) -> Layout {
-        let mut world = World { c: self.world.c, segments: words.to_vec(), slime: vec![true; words.len()], pistons: vec![] };
+        let mut world = World { c: self.world.c, segments: words.to_vec(), slime: vec![true; words.len()], pistons: vec![], together: vec![], relays: vec![] };
         (0..new.len()).for_each(|s| if let Some(to) = new[s] { world.slime[to] = self.world.slime[s] });
         let cells = self.cells.iter().filter_map(|c| Some(Cell { segment: new[c.segment]?, ..*c })).collect();
         let (pistons, places) = self.world.pistons.iter().zip(&self.pistons)
@@ -157,25 +174,35 @@ impl Layout {
                 r.carry.rotate_left(t as usize);
             }
         }
+        out.world.together.iter_mut().for_each(|j| j.tick = (j.tick as i32 - t).rem_euclid(c) as usize);
+        out.world.relays.iter_mut().for_each(|r| r.ahead += self.world.segments[r.from].made(t) - self.world.segments[r.to].made(t));
         out
     }
 
-    /// Pieces of glue of a segment, plus its other blocks that touch none of it.
+    /// Pieces of glue of a segment, plus its other blocks that none of it takes along.
     fn pieces(&self, s: usize) -> usize {
-        let mut glue: Vec<_> = self.cells.iter().filter(|c| c.segment == s && c.kind == Kind::Glue).map(|c| (c.lane, c.x)).collect();
-        let near = |a: &(Lane, i32), b: &(Lane, i32)| (a.0 .0 - b.0 .0).abs() + (a.0 .1 - b.0 .1).abs() + (a.1 - b.1).abs() == 1;
-        let loose = self.cells.iter().filter(|c| c.segment == s && c.kind != Kind::Glue && !glue.iter().any(|g| near(g, &(c.lane, c.x)))).count();
+        let mut glue: BTreeSet<_> = self.cells.iter().filter(|c| c.segment == s && c.kind == Kind::Glue).map(|c| (c.lane, c.x)).collect();
+        let near = |at: (Lane, i32)| (0..6).map(move |d| step(at.0, at.1, d));
+        // Glue holds what touches it, and every block pushes the one in front of it.
+        let mut held = glue.clone();
+        let mut loose: Vec<&Cell> = self.cells.iter().filter(|c| c.segment == s && c.kind != Kind::Glue).collect();
+        loose.sort_by_key(|c| c.x);
+        loose.retain(|c| {
+            let holds = held.contains(&(c.lane, c.x - 1)) || c.kind != Kind::Terracotta && near((c.lane, c.x)).any(|at| glue.contains(&at));
+            if holds {
+                held.insert((c.lane, c.x));
+            }
+            !holds
+        });
         let mut pieces = 0;
-        while let Some(first) = glue.pop() {
+        while let Some(first) = glue.pop_first() {
             pieces += 1;
             let mut front = vec![first];
             while let Some(at) = front.pop() {
-                let (touching, rest) = glue.into_iter().partition::<Vec<_>, _>(|g| near(g, &at));
-                front.extend(touching);
-                glue = rest;
+                front.extend(near(at).filter(|to| glue.remove(to)));
             }
         }
-        pieces + loose
+        pieces + loose.len()
     }
 
     /// The most blocks that each segment moves at once: itself and the pistons it carries.
@@ -184,22 +211,28 @@ impl Layout {
         for cell in &self.cells {
             own[cell.segment] += 1;
         }
-        own.iter().zip(self.riders()).map(|(cells, riders)| cells + riders.into_iter().max().unwrap_or(0)).collect()
+        (0..own.len()).map(|s| (0..self.world.c as usize).map(|t| {
+            let joints: Vec<_> = self.world.together.iter().filter(|j| (j.of, j.tick) == (s, t)).collect();
+            let all: Vec<usize> = [s].into_iter().chain(joints.iter().filter(|j| j.blocks.is_none()).map(|j| j.with)).collect();
+            all.iter().map(|&s| own[s]).sum::<usize>() + joints.iter().filter_map(|j| j.blocks).sum::<usize>() + self.riding(&all, t)
+        }).max().unwrap_or(own[s])).collect()
     }
 
     /// Per segment and tick: the most pistons that it carries then.
     pub fn riders(&self) -> Vec<Vec<usize>> {
-        let riders = |s: usize, t: usize| {
-            // Every role of a column is taken once, so it carries at most as many of them as it carries roles, and as it has pistons.
-            let mut columns: BTreeMap<usize, (BTreeSet<usize>, usize)> = BTreeMap::new();
-            for q in &self.world.pistons {
-                let roles: Vec<usize> = (0..q.roles.len()).filter(|&j| q.roles[j].track.moves.has(t) && q.roles[j].carry[t].has(s)).collect();
-                let (taken, pistons) = columns.entry(q.column).or_default();
-                *pistons += usize::from(!roles.is_empty());
-                taken.extend(roles);
-            }
-            columns.values().map(|(taken, pistons)| taken.len().min(*pistons)).sum::<usize>()
-        };
-        (0..self.world.segments.len()).map(|s| (0..self.world.c as usize).map(|t| riders(s, t)).collect()).collect()
+        (0..self.world.segments.len()).map(|s| (0..self.world.c as usize).map(|t| self.riding(&[s], t)).collect()).collect()
+    }
+
+    /// The most pistons that these segments carry together at tick t.
+    fn riding(&self, segments: &[usize], t: usize) -> usize {
+        // Every role of a column is taken once, so it carries at most as many of them as it carries roles, and as it has pistons.
+        let mut columns: BTreeMap<usize, (BTreeSet<usize>, usize)> = BTreeMap::new();
+        for q in &self.world.pistons {
+            let roles: Vec<usize> = (0..q.roles.len()).filter(|&j| q.roles[j].track.moves.has(t) && segments.iter().any(|&s| q.roles[j].carry[t].has(s))).collect();
+            let (taken, pistons) = columns.entry(q.column).or_default();
+            *pistons += usize::from(!roles.is_empty());
+            taken.extend(roles);
+        }
+        columns.values().map(|(taken, pistons)| taken.len().min(*pistons)).sum()
     }
 }

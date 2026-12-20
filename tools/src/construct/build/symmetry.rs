@@ -24,7 +24,7 @@ pub(super) struct Symmetry {
 
 parts! { Symmetry { order turn tick segment shift group arrow share spot c } }
 
-/// The most images, the first one included.
+/// The most images, the first one included: every turn gives itself again after so many.
 const MOST: usize = 4;
 /// All turns: 1 and 2 mirror, 4 swaps both directions.
 const ALL: [usize; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -323,11 +323,11 @@ impl Builder<'_> {
                 Some(Self::add(next, image))
             };
             let (power, mut plate) = (source(last.source)?, last.plate);
-            for i in &mut plate.0[..last.plate.1] {
+            for i in plate.iter_mut() {
                 *i = source(*i)?;
             }
             let mut needs = last.needs;
-            needs.0[..last.needs.1].iter_mut().for_each(|(s, at)| (*s, *at) = (y.segment[*s], next.place(&y, *s, *at)));
+            needs.iter_mut().for_each(|(s, at)| (*s, *at) = (y.segment[*s], next.place(&y, *s, *at)));
             let (group, share, i) = last.job;
             let job = (y.group[group], y.share[group][share]?, i);
             next.pistons.push(Placed { job, spot, at, needs, source: power, plate, ..last });

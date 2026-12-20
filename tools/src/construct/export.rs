@@ -36,6 +36,9 @@ impl Layout {
                 Kind::Redstone => Block::plain(Type::RedstoneBlock, going),
                 Kind::Observer(d) => Block::observer(d, word.goes(t - 2), going),
                 Kind::Rod(d) => Block::rod(d, going),
+                Kind::Stone => Block::plain(Type::SmoothStone, going),
+                Kind::Glass => Block::plain(Type::Glass, going),
+                Kind::Terracotta => Block::plain(Type::GlazedTerracotta, going),
             };
             f.set(at, block.unwrap());
             if going {
