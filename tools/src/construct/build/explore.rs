@@ -250,8 +250,6 @@ pub struct Explorer {
     memory: Memory,
     pool: Pool,
     best: Site,
-    met: usize,
-    new: Vec<Site>,
     /// Per edit: how often it was tried, kept, and gave the lightest one so far.
     pub used: [[usize; 3]; EDITS.len()],
 }
@@ -262,7 +260,7 @@ impl Explorer {
         let best = Site::new(start.clone());
         let mut pool = Pool(BTreeMap::new());
         pool.add(best.clone());
-        Explorer { desk: Desk { mixer: Mixer(seed * 1000 + me as u64), ways: BTreeMap::new() }, memory: Memory::default(), pool, best, met: 0, new: vec![], used: Default::default() }
+        Explorer { desk: Desk { mixer: Mixer(seed * 1000 + me as u64), ways: BTreeMap::new() }, memory: Memory::default(), pool, best, used: Default::default() }
     }
 
     /// The lightest flyer that any of the builders found.
@@ -274,7 +272,7 @@ impl Explorer {
     pub async fn go(&mut self, crew: &Crew<'_>, meetings: usize, watch: Watch<'_>) {
         for _ in 0..meetings {
             let mut work = 0;
-            let mut new = std::mem::take(&mut self.new);
+            let mut new: Vec<Site> = vec![];
             while work < WORK {
                 let (which, site) = self.change(&mut work);
                 self.used[which][0] += 1;
@@ -284,17 +282,11 @@ impl Explorer {
                     self.used[which][2] += 1;
                     watch(&self.best.loads, &|| self.best.layout.clone());
                 }
-                new.retain(|old: &Site| (old.size(), &old.words) != (site.size(), &site.words));
+                new.retain(|old| (old.size(), &old.words) != (site.size(), &site.words));
                 new.push(site);
             }
             let news = crew.share(0..crew.count, new.iter().map(|site| site.layout.clone()).collect::<Vec<_>>()).await;
-            self.met += 1;
-            if self.met % (knob("ISLAND", 1.0) as usize).pow(2) != 0 {
-                self.new = new;
-            }
-            let met = self.met;
-            let apart = |other: usize| (knob("ISLAND", 1.0) as usize).pow((other ^ crew.me).ilog2());
-            for site in news.into_iter().enumerate().filter(|n| n.0 != crew.me && met % apart(n.0) == 0).flat_map(|n| n.1).map(Site::new) {
+            for site in news.into_iter().enumerate().filter(|n| n.0 != crew.me).flat_map(|n| n.1).map(Site::new) {
                 self.better(&site);
                 self.pool.add(site);
             }
@@ -322,17 +314,19 @@ impl Explorer {
         let words: Vec<u64> = layout.world.segments.iter().map(|w| w.moves).collect();
         let pairs = pairs(&layout, &mut self.desk.mixer);
         let timing = self.desk.ways(layout.world.c, &words).timing(&words, &|s, v| pairs[v] >> s & 1 == 1);
+        if self.memory.full() {
+            self.memory = Memory::default();
+        }
         let Ok(plan) = Plan::with(&timing, &mut self.memory) else { return (which, None) };
         let tables = Tables::with(&plan, &mut self.memory);
         let mut b = Builder::new(&plan, &tables, &SQUEEZERS.map(|s| s.1), self.desk.mixer.below(1 << 30) as u64);
         let state = b.adopt(&layout, loose);
         let first = b.steps;
-        let trial = if which == 0 { (TRIAL as f64 * knob("LONG", 1.0)) as usize } else { TRIAL };
         let site = state.map(|state| {
             let loads = b.loads(&state);
             let mut found = Found { energy: b.energy(&loads), rank: ranked(&loads), best: state.clone(), state };
-            while b.steps < first + trial {
-                let heat = HEAT * (1.0 - (b.steps - first) as f64 / trial as f64);
+            while b.steps < first + TRIAL {
+                let heat = HEAT * (1.0 - (b.steps - first) as f64 / TRIAL as f64);
                 if let Some(next) = b.turn(&found, heat) {
                     b.accept(&mut found, next, f64::INFINITY);
                 }
