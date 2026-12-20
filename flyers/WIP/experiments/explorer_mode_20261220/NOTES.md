@@ -51,7 +51,7 @@ Cycles longer than 16 ticks are left out: a plan takes 2 s there, and they never
 
 A timing may have a line `without honey rod`. Power: those spots are never made. Glue: all segments get the same one. Pistons and sticky pistons: only explorer
 mode leaves them out (no pushes or no pulls), since elsewhere the arrows of the graph say which ones there are. If the flyer that explorer mode starts from
-has such blocks, any flyer without them is better. Until there is one, every second change is a new flyer altogether: a few segments whose words are turns
+has such blocks, any flyer without them is better. Until there is one, three of four changes are a new flyer altogether: a few segments whose words are turns
 of one or two random ones (the words of the old flyer may not work with pushes or pulls alone). Once there are flyers that will do, such new ones are too
 heavy to be kept (3 of 1000).
 2.5 bps from the hexagon in 4 s: PL 7 without slime or honey, 7 without rods, 8 without observers or redstone blocks, 9 without sticky pistons, 10 without

@@ -336,7 +336,7 @@ impl Explorer {
         let mut turn = self.desk.mixer.below(EDITS.iter().map(|e| e.1).sum());
         let mut which = EDITS.iter().position(|e| { let own = turn < e.1; turn = turn.wrapping_sub(e.1); own }).unwrap();
         // It may be impossible to make a flyer that will do out of this one.
-        if self.best.loads[0] == NOTHING && self.desk.mixer.below(2) == 1 {
+        if self.best.loads[0] == NOTHING && self.desk.mixer.below(4) > 0 {
             which = ANEW;
         }
         *work += 30;
@@ -347,7 +347,10 @@ impl Explorer {
         if self.memory.full() {
             self.memory = Memory::default();
         }
-        let Ok(plan) = Plan::with(&timing, &mut self.memory) else { return (which, None) };
+        let Ok(plan) = Plan::with(&timing, &mut self.memory) else {
+            *work += TRIAL * words.len();
+            return (which, None);
+        };
         let tables = Tables::with(&plan, &mut self.memory);
         let mut b = Builder::new(&plan, &tables, &SQUEEZERS.map(|s| s.1), self.desk.mixer.below(1 << 30) as u64);
         let state = if layout.cells.is_empty() { b.start(3) } else { b.adopt(&layout, loose) };
