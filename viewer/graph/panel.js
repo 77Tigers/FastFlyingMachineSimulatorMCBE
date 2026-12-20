@@ -116,13 +116,14 @@ function nameExplored({marks,text},old){
     return name;
   });
   const own=graphIn(text,names),there=own.nodes.filter(({name})=>nodeNamed(name));
-  if(there.length<2)arrange(own);
+  const anew=there.length<2||2*there.length<graph.nodes.length; // little is left of what was drawn
+  if(anew)arrange(own);
   else{
     for(const node of there){const {x,y}=nodeNamed(node.name);Object.assign(node,{x,y});}
     const placed=[...there];for(const node of own.nodes)if(!there.includes(node))putBeside(node,placed,own.arrows);
   }
   graph=copyOf(own);$('cycle').value=graph.cycle??'';wanted=shapeOf(own);
-  if(!view.moved&&graph.nodes.some(({x,y})=>[[x,board.clientWidth,view.x],[y,board.clientHeight,view.y]].some(([v,size,from])=>Math.abs(from+view.scale*v-size/2)>size/2-2*R)))fit();
+  if(!view.moved&&(anew||graph.nodes.some(({x,y})=>[[x,board.clientWidth,view.x],[y,board.clientHeight,view.y]].some(([v,size,from])=>Math.abs(from+view.scale*v-size/2)>size/2-2*R))))fit();
   nameBuilt({marks,names,graph:own});
 }
 /** The graph in the text of a timing. */
