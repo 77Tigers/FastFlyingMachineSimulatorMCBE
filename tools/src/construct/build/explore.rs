@@ -10,10 +10,6 @@ use crate::construct::physics::Track;
 use crate::construct::ways::Ways;
 use std::collections::BTreeMap;
 
-fn knob(name: &str, usual: f64) -> f64 {
-    std::env::var(name).ok().map_or(usual, |v| v.parse().unwrap())
-}
-
 /// So many flyers of every size are kept.
 const KEEP: usize = 6;
 /// Out of so many flyers, the lightest one is changed next.
@@ -122,13 +118,9 @@ impl Desk {
                 // Another word, if the others can make its moves and can do without its old ones.
                 for _ in 0..20 {
                     let mut new = words.clone();
-                    new[s] = match self.mixer.below(4 + knob("ROW", 0.0) as usize) {
+                    new[s] = match self.mixer.below(4) {
                         0 => words[self.mixer.below(n)],
                         1 => Track::later(c, words[self.mixer.below(n)], self.mixer.below(c as usize) as i32),
-                        4.. => {
-                            let m = words[0].count_ones() as i32;
-                            Track::later(c, (0..m).fold(0, |w, k| w | 1 << 2 * k), self.mixer.below(c as usize) as i32)
-                        }
                         _ => {
                             let t = self.mixer.below(c as usize) as i32;
                             let (a, b) = (1 << t, 1 << ((t + 1 + self.mixer.below(2) as i32) % c));

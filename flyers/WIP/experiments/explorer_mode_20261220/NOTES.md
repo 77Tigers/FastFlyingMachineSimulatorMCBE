@@ -1,0 +1,51 @@
+# Explorer mode (2026-12-20, branch explorer-mode)
+
+Goal of the user: a build that may change the graph too, a little at a time, to find the flyer with the lowest PL that is as fast as the one it starts
+from. Anything may change: arrows, when segments move, how many there are, the cycle.
+
+Use: the tick box "Explorer mode" on the page, or `graph-construct explore FLYER SECONDS [SEED] [OUT] [--without honey,rod]`.
+Code: `tools/src/construct/build/explore.rs`, `ways.rs` (what pistons can do between segments of which only the moves are known).
+
+## How it works
+
+1. **A graph is only its words** (when each segment moves). The arrows are free: the plan has every way in which any segment can move any other, so the
+   squeezers change the arrows on their own. With many segments a segment may only get pistons from the 4 closest ones and those that it has already.
+2. **A change** is one of: nothing (only squeezers), another word for a segment, a segment goes, is split in two, is joined to one with the same word,
+   only those around one place stay, or the cycle gets longer or shorter by a part in which every segment makes its share of the moves.
+3. What is left of the flyer stays where it is, the missing pistons are put in again, then come 300 steps of squeezers with a falling heat.
+4. **A pool** has the 6 lightest flyers of every size (cycle and number of segments), each with other words. A flyer with one more segment is heavier at
+   first, so sizes are not compared with each other. The next one to change is the lightest of 3 random ones; each time that it was the start makes it
+   less worth.
+5. Eight builders work in step and tell each other their new flyers. They are sent as layouts: reading them by simulation took 72% of the time.
+6. Plans: what pistons can do for two words is worked out once (`Memory`), so the plan for a changed graph takes 1 to 3 ms. That memory is thrown away
+   at about 100 MB.
+
+## What it finds (8 threads)
+
+| start | speed | PL at the start | in 10 to 20 s | in 60 s | best known |
+|---|---|---|---|---|---|
+| hexagon, 6 segments | 2.5 bps | 10 | 7 | 6 | 6 |
+| pentagon, 5 segments | 3 bps | 13 | 11 to 13 | 11 to 12 | 11 |
+| zigzag, 4 segments | 3.33 bps | 24 | 17 to 19 | 16 to 17 | 15 |
+| torus, 24 segments | 3.33 bps | 23 | 18 to 21 | | 15 |
+
+So from a small start it gets to the best known PL or 1 above in a minute. Those records took hours of background search before.
+
+## What made no difference
+
+Each measured against the version without it, on 3 to 5 starts (10 to 60 s, 1 to 3 seeds); all within luck, so the simple version stayed:
+
+- giving up early on changes that look bad; more or fewer steps after a change (600 instead of 300); longer trials when nothing is changed;
+- keeping 3 or 15 flyers of a size instead of 6; picking out of 6 instead of 3; other penalties for flyers that were tried often;
+- groups of builders that share less often with those far away;
+- words with all moves in a row proposed more often (they are the lightest from 3 bps on, but it finds them without help).
+
+Cycles longer than 16 ticks are left out: a plan takes 2 s there, and they never gave anything.
+
+## Without some blocks (branch allowed-blocks)
+
+A timing may have a line `without honey rod`. Power: those spots are never made. Glue: all segments get the same one. Pistons and sticky pistons: only explorer
+mode leaves them out (no pushes or no pulls), since elsewhere the arrows of the graph say which ones there are. If the flyer that explorer mode starts from
+has such blocks, any flyer without them is better.
+2.5 bps from the hexagon in 4 s: PL 7 without slime or honey, 7 without rods, 8 without observers or redstone blocks, 9 without sticky pistons, 10 without
+normal pistons.
