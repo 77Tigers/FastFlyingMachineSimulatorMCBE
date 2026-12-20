@@ -68,7 +68,7 @@ Tried for the starts, 4 seeds each, mean PL and weight (usual: 29.25 and 28.75, 
 - None is better by more than the noise. Even the places of the good flyer do not bring it back in the usual time, so knowing where the segments go is not enough: the pieces must be finished as well.
 - **Symmetry is never found in larger graphs.** Half of the builders look for a flyer that is its own image, but they guess the image of every segment at random. This graph is the same three columns further, and with
   8 segments per word the guess is never right. Following the arrows from one guess finds it at once (`SYM`). Most of the starts then fail at the first piston, because its image is put at a random distance; more tries help.
-  With both, 4 seeds: PL28 four times, weight 33.6. So less luck, but no lighter.
+  With both, 4 seeds: PL28 four times, weight 33.6. So less luck, but no lighter. (From a layout of points it is far better: point_layout/NOTES.md, section 7.)
 - **The page does worse than one long build**: it goes on from its first quick flyer and never starts anew. Its rounds, run natively: PL41 after 7 s, 32 after 13 s, 27 after 83 s and then nothing for two more rounds, with
   about 740,000 steps in all. One build of 400,000 steps: PL24 in 61 s, 3 seeds of 3. (One run of the rounds only.)
 

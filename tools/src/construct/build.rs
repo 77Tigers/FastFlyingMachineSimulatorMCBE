@@ -156,6 +156,8 @@ pub(super) struct Tables {
     found: Mutex<HashMap<(usize, usize, [bool; 7]), [Offsets; 2]>>,
     /// The ticks at which glue takes a piston along: per spot and role, see `ride`.
     rides: Vec<Vec<Arc<Vec<u64>>>>,
+    /// See `Symmetry::round`.
+    symmetries: OnceLock<Vec<Arc<Symmetry>>>,
 }
 
 /// What a segment costs, by its weight. The more a next block costs compared with the last one, the more it counts how heavy the
@@ -374,7 +376,7 @@ impl Tables {
         let mut kinds: Vec<_> = (0..5 * n).map(|i| (name(format!("{} {}", i / n, words[i % n])), [i % n; 2], usize::MAX)).collect();
         let blocks = names.len();
         kinds.extend(plan.world.pistons.iter().zip(&plan.spots).map(|(q, spot)| (blocks + spot.kind, [spot.source, q.victim], q.column)));
-        Tables { clash: (0..all).map(|_| OnceLock::new()).collect(), kinds, found: Mutex::default(), rides }
+        Tables { clash: (0..all).map(|_| OnceLock::new()).collect(), kinds, found: Mutex::default(), rides, symmetries: OnceLock::new() }
     }
 }
 
@@ -778,7 +780,7 @@ impl<'a> Builder<'a> {
     /// Joins the pieces of these segments, and adds the images of everything that is new compared with `before`.
     fn join(&mut self, before: &State, next: &mut State, touched: &[usize]) -> Option<()> {
         if self.loose {
-            return Some(());
+            return self.repeat(before, next);
         }
         touched.iter().all(|&s| self.connect(next, s)).then_some(())?;
         self.repeat(before, next)?;
@@ -803,10 +805,14 @@ impl<'a> Builder<'a> {
 
     /// Takes away the glue of segment s and its images that nothing needs.
     fn prune(&mut self, state: &mut State, s: usize) {
-        let keep = self.needed(state, s);
         if self.loose {
-            return state.glue[s].retain(|at| keep.contains(at));
+            for s in state.segments(s) {
+                let keep = self.needed(state, s);
+                state.glue[s].retain(|at| keep.contains(at));
+            }
+            return;
         }
+        let keep = self.needed(state, s);
         let hung: Vec<At> = state.sources.iter().flatten().filter(|o| o.segment == s).map(|o| o.at).collect();
         let mut glue = std::mem::take(&mut state.glue[s]);
         self.mixer.shuffle(&mut glue);
@@ -1597,6 +1603,10 @@ fn build_with(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
     let team = (segments / 4).max(1).next_power_of_two().min(4).min(count);
     let mut builders: Vec<Builder> = (0..count).map(|i| Builder::new(plan, tables, mix, seed * count as u64 + i as u64)).collect();
     builders.iter_mut().for_each(|b| b.watch = watch);
+    if known.is_some() {
+        // Some go on with a symmetry that the flyer has, others without.
+        builders.iter_mut().zip(0..).for_each(|(b, i)| b.symmetric = segments >= MANY && (seed * count as u64 + i) % 2 == 0);
+    }
     let planned = known.is_none() && segments >= MANY;
     let steps = if planned { steps.max((usual_steps(plan) as f64 * LEAST) as usize * count / BUILDERS) } else { steps };
     let energy = |f: &Option<Found>| f.as_ref().map_or(f64::INFINITY, |f| f.energy);
@@ -1629,6 +1639,7 @@ fn build_with(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
                 if flyers.iter().any(Option::is_some) {
                     break;
                 }
+                builders.iter_mut().for_each(|b| b.symmetric = false);
             }
         }
         if round == 0 && flyers.iter().all(Option::is_none) {
@@ -1741,7 +1752,7 @@ impl Builder<'_> {
                     if std::env::var("SHOW").is_ok() {
                         eprintln!("read: loads {:?}, {} pistons missing", self.loads(&state), todo.len());
                     }
-                    self.finish(state, todo, 3)
+                    if self.symmetric && todo.is_empty() { self.again(&state) } else { None }.or_else(|| self.finish(state, todo, 3))
                 }
             };
             let Some(state) = state else { continue };

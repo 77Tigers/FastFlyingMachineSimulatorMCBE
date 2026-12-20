@@ -78,8 +78,12 @@ impl Builder<'_> {
     /// the plan needs other materials.
     pub(super) fn read(&mut self, layout: &Layout) -> Option<(State, Vec<Job>)> {
         let plan = self.plan;
-        let low = |of: &dyn Fn(&Cell) -> i32| layout.cells.iter().map(of).min().unwrap_or(0);
-        let (y, z, x) = (low(&|c| c.lane.0) - 3, low(&|c| c.lane.1) - 3, low(&|c| c.x) - REACH - 3);
+        // It gets to the middle of the board, if it is not too large for that.
+        let middle = |of: &dyn Fn(&Cell) -> i32, size: usize| {
+            let (low, high) = layout.cells.iter().map(of).fold((i32::MAX, i32::MIN), |r, v| (r.0.min(v), r.1.max(v)));
+            (high - low < size as i32 - 2).then_some((low + high + 1).div_euclid(2) - size as i32 / 2)
+        };
+        let (y, z, x) = (middle(&|c| c.lane.0, SIZE)?, middle(&|c| c.lane.1, SIZE)?, middle(&|c| c.x, LONG)?);
         let place = |to: Lane, at: i32| (number((to.0 - y, to.1 - z)), at - x);
         // A segment without blocks may have any material that goes with the others.
         let bare = |s: usize| layout.cells.iter().all(|c| c.segment != s);
@@ -185,5 +189,18 @@ mod tests {
             let (state, todo) = builder.read(&fit(&plan, &turned).unwrap()).unwrap();
             assert_eq!((todo.len(), state.pistons.len()), (0, layout.pistons.len()));
         }
+    }
+
+    #[test]
+    fn a_flyer_keeps_its_symmetry() {
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../flyers/bank/pl18/nk_lat_n4.flyer");
+        let layout = import::layout(&fastflyer::Flyer::load(file).unwrap()).unwrap();
+        let plan = Plan::new(&Timing::of(&layout).unwrap()).unwrap();
+        let tables = Tables::new(&plan);
+        let mut builder = Builder::new(&plan, &tables, &[1], 0);
+        let (state, _) = builder.read(&fit(&plan, &layout).unwrap()).unwrap();
+        let again = builder.again(&state).unwrap();
+        assert_eq!((again.order(), again.pistons.len()), (4, state.pistons.len()));
+        assert_eq!(builder.layout(&again).problems(), Vec::<String>::new());
     }
 }

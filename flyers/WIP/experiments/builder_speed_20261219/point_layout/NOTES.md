@@ -57,7 +57,7 @@ In the browser, after a change of one arrow of torus24: PL 25 after 3.6 s, 24 af
 - Single builds of 1500 to 2000 steps on one core, mean weight before and after: light_screw_19 30.8 and 24.3, nineteen_segments 21.9 and 18.0, screw_12 26.8 and 23.4, human12 20.3 and 18.6, torus24 (3000 steps) 40.4 and 35.5.
 - **Small graphs do not need it**: with 3 to 8 segments the layout takes longer than the whole build (mean 0.22 s instead of 0.11 s over 22 graphs; eight_segments_30_11 0.73 and 0.40 s).
 - **The loose round is needed for full flyers**: torus24 got PL30 or less in 22 of 65 builds with one or three such rounds, in 3 of 36 without. The other graphs do not care.
-- Very heavy graphs (nk_lat_n8: 20 segments, PL 45 to 67): no layout could be connected. Then it starts the usual way, so there is always a flyer.
+- Very heavy graphs (nk_lat_n8: 20 segments, PL 45 to 67): no layout could be connected. Then it starts the usual way, so there is always a flyer. (With symmetry they can: section 7.)
 - A penalty for connections that run through other blocks did not help; nor did places up to 4 blocks from the point.
 
 ## 5. Layouts when stuck: no. Where the time of a large build really goes: yes
@@ -78,6 +78,35 @@ In the browser, after a change of one arrow of torus24: PL 25 after 3.6 s, 24 af
 were built against that: connections like on a circuit board (through those of others at a price that rises), and ghosts that find a real way around the blocks that are there. Then only 18 pistons had to be put in anew,
 and on the other graphs 1 or 2 instead of 8, and the connected flyers were lighter (light_screw_19 35.1 instead of 39.2). But after the eight rounds the weight was the same. **What a flyer weighs when it is
 connected hardly matters, how many steps come after that does.** Deleted.
+
+## 6. The order of building: no difference (user's question, 2026-12-20)
+
+Is it better to start at the back and work forwards? The order in which the pistons get their blocks: back first, front first, middle first or at random; and the order in which the segments are connected: back first, front first or
+heaviest first. 24 to 80 builds each on light_screw_19, nineteen_segments and screw_12: the mean weights differ by 0.4 at most (error 0.3), in no fixed direction, and the time is the same. The thousands of steps after that wash it out.
+(One segment at a time, finished before the next one starts, was no better either: ../NOTES.md, "The knot".)
+
+## 7. Symmetry: yes, the largest gain since the layouts
+
+Half of the builders look for a flyer that is its own image after half a turn or a quarter turn and a shift in time. The layout only moves one of two (or four) pistons, the others follow, and all later steps place the images too.
+
+| graph | segments | PL | section 5 | with symmetry |
+|---|---|---|---|---|
+| torus24 | 24 | 28 | 11.7 s, 21,700 steps | 2.2 to 3.0 s, 1300 to 2100 steps |
+| screw_12_segments_333_pl15 | 12 | 17 | 1.2 s, 10,300 steps | 0.41 s, 1400 steps |
+| nk_lat_n5 | 28 | 25 | PL 31 to 34 after 5 s | 4.9 s |
+| nk_lat_n8 | 20 | 37 | PL 45 to 67 | 5.5 s |
+
+- light_screw_19, nineteen_segments and human12 have no symmetry of the whole graph and take the same time as before. Graphs under 10 segments take exactly the same steps.
+- torus24 on 8 threads: PL 25 to 26 after 17 s in 8 of 8 searches. With the old builder the user got PL 23 after 10 minutes.
+- **Records on the way** (banked): N_4 with PL 17 instead of 18 in 1.2 s (pl17/nk_turn_n4), N_8 with PL 33 instead of 34 (pl33/nk_turn_n8). nk_lat_n5 gets the PL 23 of the bank in 12 s.
+- **Finding the images:** one segment gets any image, and the arrows give those of all others (`Symmetry::follow`). Guessing every image, as small graphs do, never works for 24 segments. The list is made once per graph, 2 to 9 ms.
+- **Mirrors hardly ever work for large flyers**, turns do. Symmetries where more than 2 moves come from pistons that are their own image are left out: all of those would have to be in the very middle.
+- If no symmetric layout can be connected, all builders go on without.
+- **Going on from the best flyer keeps its symmetry** in half of the builders (`Builder::again`): torus24 after 17 s PL 25.4 instead of 25.75 on average, after 8 s 26.9 instead of 27.25 (8 searches).
+- Going on from a flyer that was 23 or more lanes wide read it wrongly, as it did not fit the board any more. Fixed.
+
+**How much symmetry do graphs without one have?** The largest part that half a turn can map onto itself, found by a greedy search (so at least this much): light_screw_19 18 of 19 segments and 63% of the moves,
+nineteen_segments 16 of 19 and 74%, human12 10 of 13 and 36%, diamond_25 4 of 5 and 60%. And torus24 after a change of one arrow still has nearly all. Partial symmetry is not built; to be discussed with the user.
 
 ## Still open
 

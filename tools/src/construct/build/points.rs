@@ -8,6 +8,7 @@
 //!
 //! What was tried and measured: flyers/WIP/experiments/builder_speed_20261219/point_layout/NOTES.md.
 use super::*;
+use std::ops::Range;
 
 /// Layouts from random places, and changes to the best of them.
 const LAYOUTS: usize = 3;
@@ -40,6 +41,8 @@ struct Point {
 struct Lay {
     state: State,
     points: Vec<Point>,
+    /// Points that are images of each other, if the flyer has a symmetry.
+    orbits: Vec<Range<usize>>,
     at: Vec<Place>,
     /// Pistons that each segment carries.
     ride: Vec<f64>,
@@ -73,41 +76,80 @@ impl Builder<'_> {
         2.0 * self.part() - 1.0
     }
 
-    /// The pistons for these jobs as points, with the spots that are known and others at random, and how many pistons each segment carries.
-    fn points(&mut self, state: &State, jobs: &[Job], known: &HashMap<Job, usize>) -> (Vec<Point>, Vec<f64>) {
+    /// The pistons for these jobs and their images as points, with the spots that are known and others at random, and how many pistons each
+    /// segment carries. `at` still has to be filled in.
+    fn points(&mut self, state: State, jobs: &[Job], known: &HashMap<Job, usize>) -> Option<Lay> {
         let (plan, c) = (self.plan, self.plan.world.c as usize);
         let mut ride = vec![0u32; self.n * c];
         let mut columns: HashMap<(usize, Share), usize> = HashMap::new();
-        let mut points = vec![];
+        let (mut points, mut orbits) = (vec![], vec![]);
         for &job in jobs {
-            let column = columns.get(&(job.0, job.1)).copied();
-            let options = self.spots(state, job, column);
-            let spot = known.get(&job).copied().filter(|s| options.contains(s)).unwrap_or_else(|| options[self.mixer.below(options.len())]);
-            let want = &plan.spots[spot];
-            let contact = Near { segment: plan.world.pistons[spot].victim, side: false, dx: want.contact + want.plate };
-            let near: Vec<&Near> = [&contact].into_iter().chain(&want.covers[0]).collect();
-            if column.is_none() {
+            let options = self.spots(&state, job, columns.get(&(job.0, job.1)).copied());
+            let mut spot = known.get(&job).copied().filter(|s| options.contains(s)).or_else(|| options.get(self.mixer.below(options.len())).copied())?;
+            let first = points.len();
+            for (group, share) in state.shares(job.0, job.1) {
+                if points.len() > first {
+                    spot = state.symmetry.as_ref()?.spot(spot)?;
+                }
+                let want = &plan.spots[spot];
+                let contact = Near { segment: plan.world.pistons[spot].victim, side: false, dx: want.contact + want.plate };
+                let near: Vec<&Near> = [&contact].into_iter().chain(&want.covers[0]).collect();
                 // One piston of a column counts for all.
-                columns.insert((job.0, job.1), plan.world.pistons[spot].column);
-                for role in &self.tables.rides[spot] {
-                    for s in 0..self.n {
-                        let ticks = Self::ticks(role, s, near.iter().copied());
-                        (0..c).for_each(|t| ride[s * c + t] += (ticks >> t & 1) as u32);
+                if columns.insert((group, share), plan.world.pistons[spot].column).is_none() {
+                    for role in &self.tables.rides[spot] {
+                        for s in 0..self.n {
+                            let ticks = Self::ticks(role, s, near.iter().copied());
+                            (0..c).for_each(|t| ride[s * c + t] += (ticks >> t & 1) as u32);
+                        }
                     }
                 }
+                let mut feeds: Vec<(usize, f64)> = want.feeds.iter().map(|f| (f.near.segment, f.near.dx as f64)).collect();
+                feeds.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.abs().total_cmp(&b.1.abs())));
+                feeds.dedup_by_key(|f| f.0);
+                points.push(Point { job: (group, share, job.2), spot, ends: near.into_iter().map(|n| (n.segment, n.dx as f64)).collect(), feeds });
             }
-            let mut feeds: Vec<(usize, f64)> = want.feeds.iter().map(|f| (f.near.segment, f.near.dx as f64)).collect();
-            feeds.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.abs().total_cmp(&b.1.abs())));
-            feeds.dedup_by_key(|f| f.0);
-            points.push(Point { job, spot, ends: near.into_iter().map(|n| (n.segment, n.dx as f64)).collect(), feeds });
+            orbits.push(first..points.len());
         }
-        (points, (0..self.n).map(|s| *ride[s * c..(s + 1) * c].iter().max().unwrap() as f64).collect())
+        let ride = (0..self.n).map(|s| *ride[s * c..(s + 1) * c].iter().max().unwrap() as f64).collect();
+        Some(Lay { state, points, orbits, at: vec![], ride, score: 0.0, loads: vec![] })
+    }
+
+    /// Where the image of a point is, if that is point `to`.
+    fn image(&self, y: &Symmetry, from: &Point, to: &Point, at: &Place) -> Place {
+        let hit = |p: &Point| self.plan.spots[p.spot].contact as f64;
+        let (a, b) = y.turned((at[0], at[1]));
+        [a, b, at[2] + hit(from) + y.shift(self.plan.world.pistons[from.spot].victim) - hit(to)]
+    }
+
+    /// Puts all points of an orbit where point `k` of it says.
+    fn lead(&self, lay: &mut Lay, orbit: &Range<usize>, k: usize) {
+        let Some(y) = lay.state.symmetry.clone() else { return };
+        let of = |k: usize| orbit.start + k % orbit.len();
+        for k in k + 1..k + orbit.len() {
+            lay.at[of(k)] = self.image(&y, &lay.points[of(k - 1)], &lay.points[of(k)], &lay.at[of(k - 1)]);
+        }
+    }
+
+    /// Makes the points images of each other again: all of an orbit count alike.
+    fn follow(&self, lay: &mut Lay) {
+        let Some(y) = lay.state.symmetry.clone() else { return };
+        for orbit in &lay.orbits {
+            let of = |k: usize| orbit.start + k % orbit.len();
+            let mut mean = [0.0; 3];
+            for k in 0..lay.state.order() {
+                let at = (k..lay.state.order()).fold(lay.at[of(k)], |at, j| self.image(&y, &lay.points[of(j)], &lay.points[of(j + 1)], &at));
+                (0..3).for_each(|i| mean[i] += at[i] / lay.state.order() as f64);
+            }
+            for k in 0..orbit.len() {
+                lay.at[of(k)] = mean;
+                mean = self.image(&y, &lay.points[of(k)], &lay.points[of(k + 1)], &mean);
+            }
+        }
     }
 
     /// Moves all points at once, step by step, to where the heaviest segments get lighter. `warm`: they are about right already.
     fn ease(&self, lay: &mut Lay, steps: usize, warm: bool) {
         let n = lay.points.len();
-        let (at, ride) = (&mut lay.at, &lay.ride);
         let mut speed = vec![[0.0f64; 3]; n];
         let mut ends = vec![];
         let (mut pulls, mut loads, mut force) = (vec![], vec![0.0; self.n], vec![[0.0f64; 3]; n]);
@@ -116,12 +158,13 @@ impl Builder<'_> {
             let done = step as f64 / steps as f64;
             let done = if warm { 0.6 + 0.4 * done } else { done };
             if step % 10 == 0 || last {
-                ends = self.ends(&lay.points, at, ride);
+                ends = self.ends(&lay.points, &lay.at, &lay.ride);
                 pulls = ends.iter().map(|own| vec![[(0.0f64, 0.0f64); 3]; own.len()]).collect();
             }
             // At first all points of a segment feel how large its box is, later only the outer ones.
             let soft = 2.0 * (1.0 - done) + 0.3;
-            loads.copy_from_slice(ride);
+            loads.copy_from_slice(&lay.ride);
+            let at = &mut lay.at;
             for (s, own) in ends.iter().enumerate().filter(|e| !e.1.is_empty()) {
                 let (mut low, mut high) = ([f64::MAX; 3], [f64::MIN; 3]);
                 for &(i, dx) in own {
@@ -191,6 +234,7 @@ impl Builder<'_> {
                     at[i][k] += far * speed[i][k];
                 }
             }
+            self.follow(lay);
         }
     }
 
@@ -223,16 +267,16 @@ impl Builder<'_> {
     }
 
     /// A layout from random places.
-    fn lay(&mut self) -> Option<Lay> {
-        let mut state = self.empty(None);
+    fn lay(&mut self, symmetry: Option<Arc<Symmetry>>) -> Option<Lay> {
+        let mut state = self.empty(symmetry);
         let mut jobs = vec![];
         for g in 0..self.plan.groups.len() {
             jobs.extend(self.share(&mut state, g)?);
         }
-        let (points, ride) = self.points(&state, &jobs, &HashMap::new());
-        let wide = 0.6 * (points.len() as f64).sqrt();
-        let at = points.iter().map(|_| [wide * self.random(), wide * self.random(), 2.0 * self.random()]).collect();
-        let mut lay = Lay { state, points, at, ride, score: 0.0, loads: vec![] };
+        let mut lay = self.points(state, &jobs, &HashMap::new())?;
+        let wide = 0.6 * (lay.points.len() as f64).sqrt();
+        lay.at = lay.points.iter().map(|_| [wide * self.random(), wide * self.random(), 2.0 * self.random()]).collect();
+        self.follow(&mut lay);
         self.ease(&mut lay, STEPS, false);
         Some(lay)
     }
@@ -240,56 +284,70 @@ impl Builder<'_> {
     /// The layout with something changed near one segment, mostly a heavy one.
     fn hop(&mut self, lay: &Lay) -> Option<Lay> {
         let plan = self.plan;
-        let mut next = lay.clone();
         let top = lay.loads.iter().copied().fold(0.0, f64::max);
         let parts: Vec<f64> = lay.loads.iter().map(|l| 1.3f64.powf(l - top)).collect();
         let mut left = parts.iter().sum::<f64>() * self.part();
         let s = (0..self.n).find(|&s| { left -= parts[s]; left < 0.0 }).unwrap_or(0);
         let touches = |p: &Point| p.ends.iter().any(|e| e.0 == s);
-        match self.mixer.below(10) {
+        // The first point of every orbit stands for all of it.
+        let first = |orbit: &Range<usize>| (lay.points[orbit.start].job, lay.points[orbit.start].spot);
+        let mut next = match self.mixer.below(10) {
             // Another way to share out some moves. The new pistons start where those of the same segment were.
             0..5 => {
                 let groups: Vec<usize> = (0..plan.groups.len()).filter(|&g| plan.groups[g].victim == s || lay.points.iter().any(|p| p.job.0 == g && touches(p))).collect();
                 let g = groups[self.mixer.below(groups.len())];
-                let mut gone = next.state.choice[g].clone();
+                let mut state = lay.state.clone();
+                let mut gone = state.choice[g].clone();
                 self.mixer.shuffle(&mut gone);
                 gone.truncate(1 + self.mixer.below(gone.len()));
-                next.state.choice[g].retain(|c| !gone.contains(c));
-                let new = self.share(&mut next.state, g)?;
+                let gone: Vec<(usize, Share)> = gone.into_iter().flat_map(|share| state.shares(g, share)).collect();
+                state.choice.iter_mut().enumerate().for_each(|(g, shares)| shares.retain(|&share| !gone.contains(&(g, share))));
+                let new = self.share(&mut state, g)?;
+                let stay: Vec<&Range<usize>> = lay.orbits.iter().filter(|o| !gone.contains(&(first(o).0.0, first(o).0.1))).collect();
+                let jobs: Vec<Job> = stay.iter().map(|o| first(o).0).chain(new).collect();
+                let mut next = self.points(state, &jobs, &lay.orbits.iter().map(first).collect())?;
+                next.at = stay.iter().flat_map(|o| &lay.at[(*o).clone()]).copied().collect();
                 let old: Vec<Place> = lay.points.iter().zip(&lay.at).filter(|p| p.0.job.0 == g).map(|p| *p.1).collect();
-                let stay: Vec<_> = lay.points.iter().zip(&lay.at).filter(|p| p.0.job.0 != g || !gone.contains(&p.0.job.1)).collect();
-                let jobs: Vec<Job> = stay.iter().map(|p| p.0.job).chain(new.iter().copied()).collect();
-                next.at = stay.iter().map(|p| *p.1).collect();
-                for _ in new {
-                    let at = old[self.mixer.below(old.len())];
-                    next.at.push(at.map(|v| v + self.random()));
+                next.at.resize(next.points.len(), [0.0; 3]);
+                for orbit in next.orbits.clone().iter().skip(stay.len()) {
+                    next.at[orbit.start] = old[self.mixer.below(old.len())].map(|v| v + self.random());
+                    self.lead(&mut next, orbit, 0);
                 }
-                let spots = lay.points.iter().map(|p| (p.job, p.spot)).collect();
-                (next.points, next.ride) = self.points(&next.state, &jobs, &spots);
+                next
             }
             // Other distances between its pistons and the blocks around them.
             5 => {
-                let spots = lay.points.iter().filter(|p| !touches(p)).map(|p| (p.job, p.spot)).collect();
-                let jobs: Vec<Job> = lay.points.iter().map(|p| p.job).collect();
-                (next.points, next.ride) = self.points(&next.state, &jobs, &spots);
+                let jobs: Vec<Job> = lay.orbits.iter().map(|o| first(o).0).collect();
+                let known = lay.orbits.iter().filter(|o| !lay.points[(*o).clone()].iter().any(touches)).map(first).collect();
+                let mut next = self.points(lay.state.clone(), &jobs, &known)?;
+                next.at = lay.at.clone();
+                next
             }
             // Its pistons go somewhere else, together or each on its own.
             _ => {
+                let mut next = lay.clone();
                 let wide = 1.0 + self.mixer.below(6) as f64;
                 let (by, together) = ([0; 3].map(|_| self.random()), self.mixer.below(2) == 0);
-                for (_, at) in lay.points.iter().zip(&mut next.at).filter(|p| touches(p.0)) {
+                for orbit in &lay.orbits {
+                    let Some(k) = orbit.clone().position(|i| touches(&lay.points[i])) else { continue };
                     let by = if together { by } else { [0; 3].map(|_| self.random()) };
-                    (0..3).for_each(|k| at[k] += wide * by[k]);
+                    (0..3).for_each(|i| next.at[orbit.start + k][i] += wide * by[i]);
+                    self.lead(&mut next, orbit, k);
                 }
+                next
             }
-        }
+        };
         self.ease(&mut next, AGAIN, true);
         Some(next)
     }
 
     /// A loose flyer from a good layout, and the pistons that had no room.
     pub(super) fn planned(&mut self) -> Option<(State, Vec<Job>)> {
-        let mut best = (0..LAYOUTS).filter_map(|_| self.lay()).min_by(|a, b| a.score.total_cmp(&b.score))?;
+        let all = if self.symmetric { &self.tables.symmetries.get_or_init(|| Symmetry::round(self.plan))[..] } else { &[] };
+        let mut best = (0..LAYOUTS).filter_map(|_| {
+            let symmetry = all.get(self.mixer.below(all.len())).cloned();
+            self.lay(symmetry)
+        }).min_by(|a, b| a.score.total_cmp(&b.score))?;
         let mut now = best.clone();
         for k in 0..HOPS {
             let Some(next) = self.hop(&now) else { continue };
@@ -306,9 +364,14 @@ impl Builder<'_> {
 
     /// Puts every piston as close as possible to its point, with the blocks that it needs.
     fn settle(&mut self, lay: &Lay) -> (State, Vec<Job>) {
-        let shift = [(0, SIZE), (1, SIZE), (2, LONG)].map(|(k, size)| {
+        // The middle of a symmetry is in a lane or between two.
+        let mut half = [0; 2].map(|_| if lay.state.symmetry.is_some() { self.mixer.below(2) as f64 / 2.0 } else { 0.0 });
+        if lay.state.symmetry.as_ref().is_some_and(|y| y.swaps()) {
+            half[1] = half[0];
+        }
+        let shift = [(0, SIZE, half[0]), (1, SIZE, half[1]), (2, LONG, 0.0)].map(|(k, size, half)| {
             let (low, high) = lay.at.iter().fold((f64::MAX, f64::MIN), |r, p| (r.0.min(p[k]), r.1.max(p[k])));
-            ((size as f64 - low - high) / 2.0).round()
+            ((size as f64 - low - high) / 2.0 - half).round() + half
         });
         let goals: Vec<Place> = lay.at.iter().map(|p| [p[0] + shift[0], p[1] + shift[1], p[2] + shift[2]]).collect();
         let inside = |at: [i32; 3]| at.iter().zip([SIZE, SIZE, LONG]).all(|(v, size)| (2..size as i32 - 2).contains(v));
@@ -323,7 +386,11 @@ impl Builder<'_> {
             }
         }
         let (mut state, mut atoms, mut left) = (lay.state.clone(), vec![], vec![]);
-        let mut order: Vec<usize> = (0..goals.len()).collect();
+        if let Some(y) = &lay.state.symmetry {
+            let (a, b) = y.turned((shift[0], shift[1]));
+            state.middle = ((shift[0] - a).round() as i32, (shift[1] - b).round() as i32);
+        }
+        let mut order: Vec<usize> = lay.orbits.iter().map(|o| o.start).collect();
         self.mixer.shuffle(&mut order);
         for i in order {
             let (job, goal) = (lay.points[i].job, goals[i]);
@@ -363,7 +430,7 @@ impl Builder<'_> {
     fn drop_in(&mut self, state: &State, atoms: &[(Atom, At)], (job, spot, at): (Job, usize, At), slope: &[f64], about: &[Vec<At>], most: f64) -> Option<(f64, State, Vec<(Atom, At)>)> {
         let plan = self.plan;
         let (want, victim) = (&plan.spots[spot], plan.world.pistons[spot].victim);
-        if !self.allowed(state, atoms, Atom::Piston(spot), at) {
+        if !self.allowed(state, atoms, Atom::Piston(spot), at) || !self.repeats(state, job, spot, at) {
             return None;
         }
         // About how many blocks it takes to have glue there.
@@ -459,6 +526,10 @@ impl Builder<'_> {
             }
         };
         next.pistons.push(new);
+        if state.symmetry.is_some() {
+            self.repeat(state, &mut next)?;
+            atoms = self.atoms(&next);
+        }
         Some((cost, next, atoms))
     }
 
@@ -514,15 +585,19 @@ impl Builder<'_> {
         let loads = self.loads(loose);
         let (mut base, mut left, mut first) = (loose.clone(), vec![], vec![0; self.n]);
         for k in 1..=200 {
-            let mut order: Vec<usize> = (0..self.n).collect();
+            let mut order: Vec<usize> = (0..self.n).filter(|&s| base.leads(s)).collect();
             self.mixer.shuffle(&mut order);
             order.sort_by_key(|&s| std::cmp::Reverse((first[s], loads[s])));
             let mut next = base.clone();
-            let Some(&stuck) = order.iter().find(|&&s| !self.connect(&mut next, s)) else {
-                self.loose = false;
+            self.loose = false;
+            let Some(&stuck) = order.iter().find(|&&s| {
+                let before = next.clone();
+                self.join(&before, &mut next, &[s]).is_none()
+            }) else {
                 order.iter().for_each(|&s| self.prune(&mut next, s));
                 return self.finish(next, left, 3);
             };
+            self.loose = true;
             first[stuck] = k;
             if k % 4 == 0 {
                 let powers = |p: &Placed| [p.source].iter().chain(p.plate.iter()).any(|&i| base.sources[i].as_ref().is_some_and(|o| o.segment == stuck));

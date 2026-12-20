@@ -27,3 +27,5 @@ triangle_333 18 17
 two_body_3bps 17 17
 two_body_5slot_2bps 10 10
 zigzag_333 24 24
+nk_lat_n5 25 23
+nk_lat_n8 37 33

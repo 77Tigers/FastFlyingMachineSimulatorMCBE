@@ -252,6 +252,9 @@ const WAYS: usize = 6;
 
 impl Plan {
     pub fn new(timing: &Timing) -> Result<Self, String> {
+        if timing.words.is_empty() {
+            return Err("there are no segments".into());
+        }
         let mut arrows: BTreeMap<_, Vec<&Move>> = BTreeMap::new();
         timing.moves.iter().for_each(|m| arrows.entry((m.victim, m.source, m.pull)).or_default().push(m));
         // Arrows between segments that move alike have the same pistons, so every kind of arrow is planned once, by any of some
