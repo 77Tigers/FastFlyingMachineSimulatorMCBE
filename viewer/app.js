@@ -715,6 +715,14 @@ function frameCamera() {
   camera.position.set(center[0]+distance*.85,center[1]+distance*.65,center[2]+distance*.9);
   camera.lookAt(...center);
 }
+/** Is all of the flyer in view? */
+function wholeInView(){
+  camera.updateMatrixWorld();
+  return [0,1,2,3,4,5,6,7].every(i=>{
+    const at=new THREE.Vector3(...startBounds.min.map((low,k)=>i>>k&1?startBounds.max[k]-1:low+1)).project(camera);
+    return Math.abs(at.x)<1&&Math.abs(at.y)<1&&at.z<1;
+  });
+}
 function computeBounds(data) {
   const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
   const visit=row=>{for(let i=0;i<3;i++){min[i]=Math.min(min[i],row[i]);max[i]=Math.max(max[i],row[i]);}};
@@ -1330,8 +1338,10 @@ function installBuilt(bytes,how){
     const all=[...cells.keys()].map(id=>id.split(',').map(Number));
     return [0,1,2].map(i=>(all.reduce((m,p)=>Math.min(m,p[i]),Infinity)+all.reduce((m,p)=>Math.max(m,p[i]),-Infinity))/2);
   };
-  const from=middle(parseFlyer(bytes).cells),to=editFlyer?.cells.size?middle(editFlyer.cells):[0,0,0],wasPlaying=playing;
+  const from=middle(parseFlyer(bytes).cells),to=editFlyer?.cells.size?middle(editFlyer.cells):[0,0,0],wasPlaying=playing,whole=wholeInView();
   installFlyer(bytes,sourceTitle||'Untitled',from.map((v,i)=>Math.round(to[i]-v)),true,how);
+  // It may be larger than the one before: a few steps back then.
+  for(let i=0;whole&&i<60&&!wholeInView();i++)camera.translateZ(.5);
   if(wasPlaying)startPlayback();
   setFlyerLink(null);rememberFlyer();
 }
