@@ -32,7 +32,7 @@ const FAR: u8 = 255;
 /// Free room around the flyer where new blocks may go.
 const ROOM: usize = 2;
 /// So many lists of new atoms are kept with what clashes with them.
-const MOST_LISTS: usize = 30;
+const MOST_LISTS: usize = 300;
 /// The longest path of new glue.
 const DEEP: u8 = 24;
 /// What the longest path usually is: a piston is first looked a place for with this.
@@ -928,7 +928,7 @@ impl<'a> Builder<'a> {
         let mut area = Area::new(&atoms);
         let group = &plan.groups[job.0];
         let column = self.column(state, job);
-        let mut options = self.spots(state, job, column);
+        let options = self.spots(state, job, column);
         let weights = self.weights(state);
         let loads = self.heavy(&weights);
         let before = self.energy(&loads);
