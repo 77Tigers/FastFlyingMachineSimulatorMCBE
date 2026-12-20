@@ -56,3 +56,25 @@ of one or two random ones (the words of the old flyer may not work with pushes o
 heavy to be kept (3 of 1000).
 2.5 bps from the hexagon in 4 s: PL 7 without slime or honey, 7 without rods, 8 without observers or redstone blocks, 9 without sticky pistons, 10 without
 normal pistons.
+
+## Speeds between those in the bank
+
+75 s each from random words, one seed (a temporary switch gave explorer mode another speed to start from):
+
+| moves / cycle | bps | PL | lighter and faster in the bank |
+|---|---|---|---|
+| 2/11 | 1.82 | 7 | 2.5 bps at PL 6 |
+| 3/16 | 1.88 | 16 | same |
+| 1/5 | 2.0 | 7 | same |
+| 3/14 | 2.14 | 13 | same |
+| 2/9 | 2.22 | 8 | same |
+| 3/13 | 2.31 | 13 | same |
+| 4/15 | 2.67 | 23 | 3 bps at PL 11 |
+| 3/11 | 2.73 | 12 | same |
+| 2/7 | 2.86 | 16 | same |
+| 5/16 | 3.13 | 28 (only 28 s) | 3.33 bps at PL 15 |
+| 5/14 | 3.57 | 23 | 3.57 bps at PL 20 |
+| 4/11 | 3.64 | nothing found | 3.75 bps at PL 23 |
+
+So none of them is a record. The simple cycles 1/6, 1/4, 3/10 and 1/3 are the light ones; with more moves in a cycle that are not evenly spread, a flyer gets
+heavier at once. Nothing above 1.67 bps came below PL 6.
