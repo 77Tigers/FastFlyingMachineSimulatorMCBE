@@ -7,9 +7,9 @@ use super::*;
 #[derive(Clone)]
 pub(super) struct Ties {
     /// Per segment, as bits: those that must have the same material, itself included.
-    pub same: Vec<u64>,
+    pub same: Vec<Segments>,
     /// And those that must have the other one.
-    differ: Vec<u64>,
+    differ: Vec<Segments>,
 }
 
 parts! { Ties { same differ } }
@@ -17,7 +17,7 @@ parts! { Ties { same differ } }
 impl Ties {
     /// `one`: there is only one material.
     fn new(n: usize, one: bool) -> Self {
-        Ties { same: (0..n).map(|s| if one { u64::MAX >> (64 - n) } else { 1 << s }).collect(), differ: vec![0; n] }
+        Ties { same: (0..n).map(|s| if one { Segments::MAX >> (MOST - n) } else { 1 << s }).collect(), differ: vec![0; n] }
     }
 
     pub fn alike(&self, a: usize, b: usize) -> bool {
@@ -25,12 +25,12 @@ impl Ties {
     }
 
     /// Can segment s be of another material than all of `others`?
-    pub fn fits(&self, s: usize, others: u64) -> bool {
+    pub fn fits(&self, s: usize, others: Segments) -> bool {
         self.same[s] & others == 0 && bits(others).all(|t| self.differ[t] & others == 0)
     }
 
     /// From now on segment s and `others` are of different materials. False if that cannot be.
-    pub fn tie(&mut self, s: usize, others: u64) -> bool {
+    pub fn tie(&mut self, s: usize, others: Segments) -> bool {
         self.fits(s, others) && {
             for t in bits(others & !self.differ[s]) {
                 let (one, two) = (self.same[s] | self.differ[t], self.differ[s] | self.same[t]);
@@ -42,7 +42,7 @@ impl Ties {
     }
 }
 
-fn bits(mut set: u64) -> impl Iterator<Item = usize> {
+fn bits(mut set: Segments) -> impl Iterator<Item = usize> {
     std::iter::from_fn(move || (set != 0).then(|| {
         let first = set.trailing_zeros() as usize;
         set &= set - 1;
@@ -69,30 +69,13 @@ impl Builder<'_> {
     }
 
     /// Per segment, as bits: the others with glue that sticks to its own if it is the same.
-    pub(super) fn touching(&self, glue: &[Vec<At>]) -> Vec<u64> {
-        let mut out = vec![0u64; self.n];
-        // Lane by lane: that of lane i is from `starts[i]` up to the next one.
-        let mut starts = vec![0u16; LANES + 1];
-        glue.iter().flatten().for_each(|at| starts[at.0] += 1);
-        let mut sum = 0;
-        for start in &mut starts {
-            sum += *start;
-            *start = sum;
-        }
-        let mut list = vec![(0u8, 0i32); sum as usize];
-        for (s, own) in glue.iter().enumerate() {
-            for &(i, x) in own {
-                starts[i] -= 1;
-                list[starts[i] as usize] = (s as u8, x);
-            }
-        }
+    pub(super) fn touching(&self, glue: &[Vec<At>]) -> Vec<Segments> {
+        let mut out: Vec<Segments> = vec![0; self.n];
+        let lanes = Lanes::new(glue);
         for (s, own) in glue.iter().enumerate() {
             for &(i, x) in own {
                 for (j, apart) in [(i, 0), (i + 1, 1), (i + SIZE, 1)] {
-                    if j >= LANES {
-                        continue;
-                    }
-                    for &(t, y) in &list[starts[j] as usize..starts[j + 1] as usize] {
+                    for &(t, y) in lanes.at(j) {
                         let t = t as usize;
                         if t != s && out[s] >> t & 1 == 0 && (y - x).abs() <= REACH && self.tables.touch[s * self.n + t][apart] >> (y - x + REACH) & 1 == 1 {
                             out[s] |= 1 << t;
@@ -105,16 +88,18 @@ impl Builder<'_> {
         out
     }
 
-    /// Works out the ties of a state anew, after glue went. They cannot get worse by that.
-    pub(super) fn untie(&self, state: &mut State) {
-        let Some(mut ties) = self.ties(&state.choice) else { return };
-        if self.touching(&state.glue).into_iter().enumerate().all(|(s, others)| ties.tie(s, others >> s << s)) {
+    /// Works out the ties of a state anew, after glue went. False if two materials are not enough.
+    pub(super) fn untie(&self, state: &mut State) -> bool {
+        let Some(mut ties) = self.ties(&state.choice) else { return false };
+        let fits = self.touching(&state.glue).into_iter().enumerate().all(|(s, others)| ties.tie(s, others >> s << s));
+        if fits {
             state.ties = ties;
         }
+        fits
     }
 
     /// New glue for segment s: `touched` are the segments that it would stick to, from `room`.
-    pub(super) fn paste(state: &mut State, s: usize, at: At, touched: u64) {
+    pub(super) fn paste(state: &mut State, s: usize, at: At, touched: Segments) {
         let fits = state.ties.tie(s, touched);
         debug_assert!(fits);
         state.glue[s].push(at);
@@ -127,7 +112,7 @@ impl Builder<'_> {
 
     /// A material for every segment: slime, where there is a choice, for as much glue as possible.
     pub(super) fn materials(&self, state: &State) -> Vec<bool> {
-        let blocks = |set: u64| bits(set).map(|s| state.glue[s].len()).sum::<usize>();
+        let blocks = |set: Segments| bits(set).map(|s| state.glue[s].len()).sum::<usize>();
         (0..self.n).map(|s| self.plan.without.glue().unwrap_or_else(|| {
             let (own, other) = (state.ties.same[s], state.ties.differ[s]);
             // With as much on both sides: the side of the first segment.

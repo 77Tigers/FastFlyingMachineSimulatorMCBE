@@ -343,7 +343,7 @@ impl Builder<'_> {
             let middles = state.pistons.iter().filter(|q| q.spot == image).map(|q| (lane(q.at.0).0 - to.0, lane(q.at.0).1 - to.1));
             middles.into_iter().find_map(|middle| self.with(state, y, middle))
         })?;
-        self.remove(&mut next, |_| false);
+        self.remove(&mut next, |_| false).then_some(())?;
         let energy = |state: &State| self.energy(&self.loads(state));
         (energy(&next) <= energy(state) + 1e-9).then_some(next)
     }

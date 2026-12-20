@@ -11,6 +11,10 @@
 pub const REACH: i32 = 31;
 /// Bit `offset + REACH`: that offset is in the set.
 pub type Offsets = u64;
+/// Some of the segments, as bits.
+pub type Segments = u128;
+/// More than these do not fit in there.
+pub const MOST: usize = Segments::BITS as usize;
 
 /// When something moves: one step at each tick of `moves`, repeated every `c` ticks.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -71,7 +75,7 @@ pub struct Role {
     /// Where it is at tick 0, compared with the piston's own x.
     pub x: i32,
     /// For every tick: the segments that may carry it then, as bits.
-    pub carry: Vec<u64>,
+    pub carry: Vec<Segments>,
     /// Ticks where it may have power although another piston of its column fires.
     pub wait: u64,
     /// So many ticks before it fires its source brings it: the last move that the source carries it.

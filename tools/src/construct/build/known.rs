@@ -27,9 +27,9 @@ fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
     let (old, new) = (&layout.world, &plan.world);
     let arrows: HashSet<(usize, usize, bool)> = plan.spots.iter().zip(&new.pistons).map(|(spot, q)| (spot.source, q.victim, q.sticky)).collect();
     // Per segment that is pushed or pulled: the segments that do so.
-    let mut into = vec![[0u64; 2]; new.segments.len()];
+    let mut into = vec![[0 as Segments; 2]; new.segments.len()];
     arrows.iter().for_each(|&(from, to, sticky)| into[to][sticky as usize] |= 1 << from);
-    let carry: Vec<u64> = old.pistons.iter().map(|q| q.roles.iter().flat_map(|r| &r.carry).fold(0, |all, set| all | set)).collect();
+    let carry: Vec<Segments> = old.pistons.iter().map(|q| q.roles.iter().flat_map(|r| &r.carry).fold(0, |all, set| all | set)).collect();
     let loads = layout.loads();
     let heavy = |names: &[Option<usize>]| names.iter().zip(&loads).map(|(to, load)| to.map_or(0, |to| plan.extra[to] * load)).sum::<usize>();
     let good = |names: &[Option<usize>]| (old.pistons.iter().zip(&carry).filter(|(q, &carry)| names[q.victim].is_some_and(|to| {
@@ -81,7 +81,7 @@ impl Builder<'_> {
     }
 
     /// The same, but the glue of the segments `loose` (as bits) is only a hint: what is in the way of others goes, and their power too.
-    pub(super) fn read_part(&mut self, layout: &Layout, loose: u64) -> Option<(State, Vec<Job>)> {
+    pub(super) fn read_part(&mut self, layout: &Layout, loose: Segments) -> Option<(State, Vec<Job>)> {
         let plan = self.plan;
         // It gets to the middle of the board, if it is not too large for that.
         let middle = |of: &dyn Fn(&Cell) -> i32, size: usize| {
@@ -99,7 +99,7 @@ impl Builder<'_> {
         let mut order: Vec<usize> = (0..self.n).filter(|s| loose >> s & 1 == 0).collect();
         self.mixer.shuffle(&mut order);
         for (k, &s) in order.iter().enumerate() {
-            let before = order[..k].iter().fold(0, |set, &t| set | 1u64 << t) & !loose;
+            let before = order[..k].iter().fold(0, |set, &t| set | 1 << t) & !loose;
             if !state.ties.tie(s, touching[s] & before) {
                 loose |= 1 << s;
             }

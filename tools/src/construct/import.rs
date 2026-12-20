@@ -1,6 +1,6 @@
 //! Reads the layout and the timing of a real flyer by running it.
 use super::layout::{step, Cell, Kind, Lane, Layout};
-use super::physics::{Piston, Role, Track, World};
+use super::physics::{Piston, Role, Segments, Track, World, MOST};
 use fastflyer::{Coord, Flyer, Kind as Block};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -108,6 +108,9 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
         segments.push(Track::new(c as i32, word(&seen[i], c)));
         slime.push(seen[i].block.kind() == Block::Slime);
     }
+    if segments.len() > MOST {
+        return Err(format!("more than {MOST} segments"));
+    }
     let mut cells = vec![];
     for (i, s) in seen.iter().enumerate() {
         let kind = match s.block.kind() {
@@ -163,9 +166,34 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
         pistons.push(Piston { sticky, face, victim: victim.unwrap(), column: 0, roles });
         places.push((s.lane, x));
     }
+    complete(&mut pistons);
     let mut out = Layout { world: World { c: c as i32, segments, slime, pistons }, cells, pistons: places };
     out.settle();
     Ok(out)
+}
+
+/// Only one piston makes each move of a segment, so pistons with the same victim that were both seen to fire at some tick stand in for each
+/// other, and what one of them did the other may do too. With many of them it takes very long before each has done everything.
+fn complete(pistons: &mut [Piston]) {
+    loop {
+        let mut done = true;
+        for q in 0..pistons.len() {
+            for p in 0..pistons.len() {
+                let (one, two) = (&pistons[q], &pistons[p]);
+                if (one.victim, one.sticky, one.face) != (two.victim, two.sticky, two.face) || one.roles.len().min(two.roles.len()) < 2 {
+                    continue;
+                }
+                let pairs = one.roles.iter().flat_map(|r| two.roles.iter().map(move |o| (r, o)));
+                let Some(far) = pairs.into_iter().find(|(r, o)| r.fire == o.fire && r.track == o.track).map(|(r, o)| r.x - o.x) else { continue };
+                let new: Vec<Role> = two.roles.iter().filter(|o| one.roles.iter().all(|r| r.fire != o.fire)).map(|o| Role { x: o.x + far, ..o.clone() }).collect();
+                done &= new.is_empty();
+                pistons[q].roles.extend(new);
+            }
+        }
+        if done {
+            return;
+        }
+    }
 }
 
 impl Layout {
@@ -182,7 +210,7 @@ impl Layout {
             let (lane, x) = self.pistons[q];
             for r in 0..self.world.pistons[q].roles.len() {
                 let role = &self.world.pistons[q].roles[r];
-                let mut carry = vec![0u64; c as usize];
+                let mut carry: Vec<Segments> = vec![0; c as usize];
                 for &(a, at, ax) in &atoms {
                     let (super::physics::Atom::Glue(s) | super::physics::Atom::Solid(s)) = a else { continue };
                     if (at.0 - lane.0).abs() + (at.1 - lane.1).abs() <= 1 {

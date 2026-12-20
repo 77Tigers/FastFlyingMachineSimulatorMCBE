@@ -88,7 +88,7 @@ macro_rules! numbers {
         }
     })*};
 }
-numbers!(u8 i32 usize u64 f64);
+numbers!(u8 i32 usize u64 u128 f64);
 
 macro_rules! tuples {
     ($($($t:ident)*;)*) => {$(impl<$($t: Pack),*> Pack for ($($t,)*) {

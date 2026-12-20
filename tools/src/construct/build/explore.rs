@@ -109,7 +109,7 @@ impl Desk {
     }
 
     /// A flyer with another graph, and the segments whose blocks are only a hint, as bits.
-    fn edit(&mut self, which: usize, from: &Site) -> Option<(Layout, u64)> {
+    fn edit(&mut self, which: usize, from: &Site) -> Option<(Layout, Segments)> {
         let (layout, n, c) = (&from.layout, from.loads.len(), from.layout.world.c);
         let words: Vec<u64> = layout.world.segments.iter().map(|w| w.moves).collect();
         let s = self.mixer.below(n);
@@ -212,7 +212,7 @@ impl Desk {
                 // All pistons are other ones now.
                 next.pistons.clear();
                 next.world.pistons.clear();
-                Some((next, u64::MAX >> (64 - n)))
+                Some((next, Segments::MAX >> (MOST - n)))
             }
             _ => {
                 // Something else altogether: a few segments with words that are turns of one or two others. Perhaps it takes twice the cycle.
@@ -238,12 +238,12 @@ impl Desk {
 }
 
 /// Per segment, as bits: those that may bring pistons to it. The ones that do, and the closest others.
-fn pairs(layout: &Layout, mixer: &mut Mixer) -> Vec<u64> {
+fn pairs(layout: &Layout, mixer: &mut Mixer) -> Vec<Segments> {
     let n = layout.world.segments.len();
     let mut blocks = vec![vec![]; n];
     layout.cells.iter().filter(|c| c.kind == Kind::Glue).for_each(|c| blocks[c.segment].push((c.lane, c.x)));
     let apart = |a: &(Lane, i32), b: &(Lane, i32)| (a.0.0 - b.0.0).abs() + (a.0.1 - b.0.1).abs() + (a.1 - b.1).abs() / 2;
-    let mut out = vec![0u64; n];
+    let mut out: Vec<Segments> = vec![0; n];
     // Who holds each piston, besides its victim.
     for (q, at) in layout.world.pistons.iter().zip(&layout.pistons) {
         for (s, blocks) in blocks.iter().enumerate().filter(|b| b.0 != q.victim) {
@@ -395,7 +395,7 @@ pub fn explore(start: &Layout, without: Without, seconds: f64, seed: u64, watch:
 
 impl Builder<'_> {
     /// The flyer with the segments of this plan, as far as it fits, and the rest put in again.
-    fn adopt(&mut self, layout: &Layout, loose: u64) -> Option<State> {
+    fn adopt(&mut self, layout: &Layout, loose: Segments) -> Option<State> {
         self.points = true; // it gives up soon
         let (mut state, todo) = self.read_part(layout, loose)?;
         let before = state.clone();

@@ -4,13 +4,15 @@
 //! exact blocks around it. `physics` decides which spots work, so a timing that cannot be built gives no spots.
 use super::layout::{step, Kind, Lane, Layout};
 use super::side_by_side;
-use super::physics::{Atom, On, Piston, Role, Track, World, REACH};
+use super::physics::{Atom, On, Piston, Role, Segments, Track, World, MOST, REACH};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
+/// With more moves than this for one arrow, pistons only share moves that follow each other.
+const ALL: usize = 8;
 /// In a way, the letter of segment 0; a dot is nobody.
-const FIRST: u8 = b'0';
+const FIRST: usize = '0' as usize;
 
 /// Blocks that a new flyer is made without: bits, see `BLOCKS`. The arrows of a graph stay as they are, whatever pistons they need.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -80,7 +82,7 @@ impl Timing {
         let (mut words, mut moves, mut c, mut arrows, mut extra) = (vec![], Vec::<Move>::new(), 0, BTreeMap::new(), BTreeMap::new());
         let mut without = Without::default();
         for line in text.lines() {
-            let part: Vec<&str> = line.split_whitespace().collect();
+            let part: Vec<&str> = line.split_ascii_whitespace().collect();
             let number = |i: usize| part.get(i).and_then(|p| p.parse::<usize>().ok()).ok_or(format!("bad line: {line}"));
             match part.first() {
                 None => {}
@@ -94,7 +96,7 @@ impl Timing {
                 Some(&"move") => moves.push(Move { victim: number(1)?, tick: number(2)? as i32, pull: part[3] == "pull", source: number(4)?, ways: vec![] }),
                 Some(&"way") => {
                     let m = moves.last_mut().ok_or("way before move")?;
-                    let by = part[1].bytes().map(|b| b.checked_sub(FIRST).map(usize::from)).collect();
+                    let by = part[1].chars().map(|letter| (letter as usize).checked_sub(FIRST)).collect();
                     m.ways.push(Way { by, hold: number(2).unwrap_or(0) as i32 });
                 }
                 Some(&"extra") => {
@@ -124,7 +126,7 @@ impl Timing {
         for m in &self.moves {
             out += &format!("move {} {} {} {}\n", m.victim, m.tick, if m.pull { "pull" } else { "push" }, m.source);
             for way in &m.ways {
-                out += &format!("way {} {}\n", way.by.iter().map(|by| by.map_or('.', |s| (FIRST + s as u8) as char)).collect::<String>(), way.hold);
+                out += &format!("way {} {}\n", way.by.iter().map(|by| by.map_or('.', |s| char::from_u32((FIRST + s) as u32).unwrap())).collect::<String>(), way.hold);
             }
         }
         out
@@ -230,7 +232,7 @@ pub struct Spot {
 }
 
 /// Segments as bits, with their new numbers.
-fn renamed(set: u64, names: &[Vec<usize>]) -> u64 {
+fn renamed(set: Segments, names: &[Vec<usize>]) -> Segments {
     (0..names.len()).filter(|s| set >> s & 1 == 1).flat_map(|s| &names[s]).fold(0, |new, s| new | 1 << s)
 }
 
@@ -316,6 +318,9 @@ impl Plan {
         if timing.words.is_empty() {
             return Err("there are no segments".into());
         }
+        if timing.words.len() > MOST {
+            return Err(format!("more than {MOST} segments"));
+        }
         let mut arrows: BTreeMap<_, Vec<&Move>> = BTreeMap::new();
         timing.moves.iter().for_each(|m| arrows.entry((m.victim, m.source, m.pull)).or_default().push(m));
         if let Some(s) = (0..timing.words.len()).find(|&s| arrows.keys().all(|a| a.0 != s)) {
@@ -400,7 +405,13 @@ impl Plan {
     fn arrow(&mut self, moves: &[&Move], count: u32) {
         let all = moves.iter().fold(0, |set, m| set | 1u64 << m.tick);
         let mut sets = BTreeMap::new();
-        for part in 1u64..1 << moves.len() {
+        let many = moves.len();
+        // Of a long list of moves only those that follow each other: any of them would be far too many.
+        let parts: Vec<u64> = if many <= ALL { (1..1 << many).collect() } else {
+            let runs = (1..many).flat_map(|length| (0..many).map(move |from| (0..length).fold(0, |set, k| set | 1 << ((from + k) % many))));
+            runs.chain([u64::MAX >> (64 - many)]).collect()
+        };
+        for part in parts {
             if part.count_ones() > if moves[0].pull { 1 } else { count } {
                 continue; // sticky pistons cannot wait for each other
             }
@@ -414,18 +425,18 @@ impl Plan {
     }
 
     /// Does this spot work? `same`: per segment, as bits, those that have the same material.
-    pub fn suits(&self, spot: usize, same: &[u64]) -> bool {
+    pub fn suits(&self, spot: usize, same: &[Segments]) -> bool {
         let (a, b) = (self.spots[spot].source, self.world.pistons[spot].victim);
         self.spots[spot].same || same[a] >> b & 1 == 0
     }
 
     /// Can a group make these moves, so many per arrow? `same`: see `suits`.
-    pub fn covers(&self, group: &Group, moves: u64, counts: &[u32], same: Option<&[u64]>) -> bool {
+    pub fn covers(&self, group: &Group, moves: u64, counts: &[u32], same: Option<&[Segments]>) -> bool {
         moves == 0 || self.next(group, moves, counts, same).any(|(_, moves, counts)| self.covers(group, moves, &counts, same))
     }
 
     /// The shares that make the first of these moves, with what is left to do after each.
-    pub fn next<'a>(&'a self, group: &'a Group, moves: u64, counts: &'a [u32], same: Option<&'a [u64]>) -> impl Iterator<Item = (Share, u64, Vec<u32>)> + 'a {
+    pub fn next<'a>(&'a self, group: &'a Group, moves: u64, counts: &'a [u32], same: Option<&'a [Segments]>) -> impl Iterator<Item = (Share, u64, Vec<u32>)> + 'a {
         group.sets.iter().filter(move |(&(arrow, set), spots)| set & !moves == 0 && set >> moves.trailing_zeros() & 1 == 1
             && set.count_ones() <= counts[arrow] && same.is_none_or(|same| spots.iter().any(|&s| self.suits(s, same)))
         ).map(move |(&(arrow, set), _)| {
