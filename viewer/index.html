@@ -57,6 +57,7 @@
       </section>
     </div>
     <aside id="settings" class="settings" aria-label="Settings">
+      <section id="multiplayer-panel" hidden><h2>Together<output id="mp-count"></output></h2><label class="follow-host-toggle" title="Match the host's tick, direction and game speed" hidden><input id="follow-host" type="checkbox" checked>Follow host</label><p id="mp-status" class="mp-status"></p><div id="mp-invite-row" class="mp-invite-row"><input id="mp-invite" type="text" readonly aria-label="Invite link"><button id="mp-copy" type="button">Copy</button></div><ul id="mp-players" class="mp-players" aria-label="Players"></ul></section>
       <section id="build-settings"><h2>Build</h2>
         <select id="build" aria-label="Build" title="In Edit mode a change of the graph makes a flyer for it, which gets lighter while you watch. It stops by itself when it finds nothing lighter for a while, or goes on until you change something">
           <option value="off">Off, only estimates</option><option value="on" selected>After every change</option><option value="more">After every change, keep going</option></select>
@@ -100,7 +101,6 @@
         </div>
       </section>
       <section id="inspector-section"><h2>Block</h2><div id="inspector"></div></section>
-      <section id="multiplayer-panel" hidden><h2>Together<output id="mp-count"></output></h2><label class="follow-host-toggle" title="Match the host's tick, direction and game speed" hidden><input id="follow-host" type="checkbox" checked>Follow host</label><p id="mp-status" class="mp-status"></p><div id="mp-invite-row" class="mp-invite-row"><input id="mp-invite" type="text" readonly aria-label="Invite link"><button id="mp-copy" type="button">Copy</button></div><ul id="mp-players" class="mp-players" aria-label="Players"></ul></section>
     </aside>
   </main>
   <dialog id="bank-dialog" aria-labelledby="bank-title">
