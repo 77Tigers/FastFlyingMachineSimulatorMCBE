@@ -154,7 +154,6 @@ input[type=checkbox],input[type=range]{accent-color:var(--on);margin:0}
 .help-body p{margin:0;line-height:1.5;color:#c5d6d8}
 .help-body dl{display:grid;grid-template-columns:minmax(96px,max-content) 1fr;gap:4px 14px;margin:0;line-height:1.5}
 .help-body dt{color:#e3f8ef}.help-body dd{margin:0;color:#b3c5c8}
-.help-note{margin-top:8px!important;color:var(--dim)!important}
 @media(max-width:680px){.help-body dl{grid-template-columns:1fr;gap:0}.help-body dd{margin-bottom:6px}}
 /* A phone: one below the other. */
 @media(max-width:760px){.bar{flex-wrap:wrap;height:auto;padding:5px 8px}#status{flex-basis:100%;text-align:left}#status:empty{display:none}.page{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 170px}.settings{border-left:0;border-top:1px solid var(--line)}
