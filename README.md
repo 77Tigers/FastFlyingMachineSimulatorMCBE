@@ -166,7 +166,7 @@ from the others, then they have to become light too. Lines `extra SEGMENT BLOCKS
 The builder may use any arrow of the graph for a move as long as the numbers add up, and half of its attempts look for symmetric flyers
 (`tools/src/construct/build/symmetry.rs`). Any segment that moves at the right time may carry a piston for a part of the cycle, as long as
 the one that the arrow starts from is the one that brings it, and where the cycle is long enough a piston stays out for as long as it has power.
-Most graphs that have no timing otherwise get one that way. On large flyers up to four of its eight threads work on the same flyer, at different places.
+Most graphs that have no timing otherwise get one that way. On large flyers up to four of its eight builders (threads, or workers of the page) work on the same flyer, at different places.
 From 10 segments on, a new flyer starts from a layout (`tools/src/construct/build/points.rs`): all pistons are points that move to where a formula
 expects the lowest PL, and only then come the blocks. If the graph allows it, half of the builders make that layout its own image after half a turn or a quarter turn.
 In every second builder, segments that play the same part in the graph share out their moves the same way (`tools/src/construct/build/mates.rs`).

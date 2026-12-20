@@ -65,14 +65,14 @@ In the browser, after a change of one arrow of torus24: PL 25 after 3.6 s, 24 af
 - **A new build from the layout of the best flyer so far** (its points, then hops and all the rest) instead of from random places: better than anew from a PL17 flyer (weight 21.4 and 24.2 on
   light_screw_19, 33.8 and 35.4 on torus24), but going on from that flyer itself is better still (20.7 and 32.4). In whole searches it made no difference. Not built in.
 - **The first builds were far too small.** A layout takes 0.3 s of a core, and then there were only 60 steps per core to use it: PL 42 on torus24, worth nothing. Now a build with a layout gets at
-  least 1/8 of the usual steps. A quarter is a bit better for torus24 and slower for the others.
+  least 1/8 of the usual steps. A quarter is a bit better for torus24 and slower for the others. (Half since section 9.)
 - **Everybody waited for the unlucky one.** One of eight builders that cannot place its last pistons tried for 2 s, the others for 0.03 s. Now it gives up after 20 failures.
 - **Only two of eight builders connected flyers**, and if both failed, a start the old way took 3 to 4 s. Now all eight try, and after a failure there is a new layout, up to 4 times.
 - The points move 2.5 times as fast with the same result: a cheap function instead of `exp`, no new memory at every step. Looking for the closest place stops when it cannot get better.
 - The offsets that clash took a quarter of the time of a torus24 build, as the tables are too large for the processor's cache. The same lists of atoms come back again and again, so their clashes are kept.
 - Plans and tables are kept between the builds of one search (also in the browser).
-- Teams of 4 builders on one flyer are better than 8 flyers with a builder each (torus24 after 10 s: weight 33.1 and 35.6), 2 is in between and 8 is the same as 4. The browser has no teams, every worker builds its own flyer:
-  that costs it about half of its speed on large graphs.
+- Teams of 4 builders on one flyer are better than 8 flyers with a builder each (torus24 after 10 s: weight 33.1 and 35.6), 2 is in between and 8 is the same as 4. The browser had no teams, every worker built its own flyer:
+  that cost it about half of its speed on large graphs. (Teams there too since section 9.)
 
 **Better connections of loose flyers: no gain.** On torus24, 20 of 24 segments cannot be connected after the loose round, whatever the others do, and 40 of 96 pistons have to be put in anew. Two things
 were built against that: connections like on a circuit board (through those of others at a price that rises), and ghosts that find a real way around the blocks that are there. Then only 18 pistons had to be put in anew,
@@ -148,6 +148,45 @@ The race, before and after, seconds (steps) to the known PL:
 | torus_more9 | 8 | 10.0 (14192) | 16.6 (19596) |
 
 So it is worth it where the division of work is what makes a flyer heavy (the nk_lat graphs, all segments play the same part), and makes no clear difference elsewhere. The two edited torus graphs differ 2x from run to run with 8 seeds.
+
+## 9. Teams in the browser, and quick plans (2026-12-20)
+
+**Builders are a crew** (`build/crew.rs`): every builder runs the same program with its own random numbers, and at some points they tell each other what they have, as bytes. On the computer they are threads, on the page workers with a
+line (`MessageChannel`) to each other one. So both do the same now, and the same graph gives the same flyer in both. Messages cost 10 to 20% of the time in Edge. While a builder waits, `gc_go` returns 2 and is called again when
+something arrived.
+
+- **The smallest build with a layout: half of the usual steps** (`LEAST`, was an eighth). The mean PL after so many seconds, 6 seeds each:
+
+| graph | an eighth: 1, 2, 3, 5 s | half: 1, 2, 3, 5 s |
+|---|---|---|
+| torus24 | 36, 28.8, 28.7, 27.8 | 51, 27.2, 25.7, 25.7 |
+| light_screw_19 | 18, 17, 16.8, 16.5 | 16.7, 16.3, 16, 16 |
+| nineteen_segments | 12.7, 12.3, 12.2, 11.8 | 12.3, 12.2, 12.2, 12 |
+| screw_12 | 16.7, 16.3, 16, 16 | 16.3, 16, 16, 15.8 |
+| nk_lat_n5 | 34, 26.3, 25.2, 23.8 | 27.8, 25.5, 24.8, 23.8 |
+| nk_lat_n8 | 46, 36, 35, 33.8 | 38, 35, 34, 33 |
+| torus_flip5 | 41.8, 31.7, 31.2, 29.8 | 49.5, 30.2, 28.3, 28.2 |
+
+  The whole usual steps are better again for the nk graphs and worse for the others. One builder per flyer instead of teams of 4 is worse on torus24 and the nk graphs, also with these steps.
+- **A build could lose its lightest flyer** between two rounds, when the worse half goes on with the flyers of the better half. Now it is kept.
+- The page compiles the constructor once for all its builders, so it is fast from the start of the next build on.
+- **The plan took longer than the build.** nk_lat_n8: 24 s of one core, and on the page every builder made it in full, so there was no flyer for half a minute. `race` never counted that. Nearly all of it went into clashes of places
+  where a block does nothing for the piston. Now it first looks whether a block carries or powers it, and only then whether it clashes there: 0.5 s, with the same flyers (nk_lat_n5 1.5 s to 0.07 s, torus24 0.14 s to 0.05 s).
+
+The page in Edge, the mean PL after so many seconds (5 seeds, the last two rows 3; a dash: not every seed has a flyer yet):
+
+| graph | before: 1, 2, 3, 4, 5 s | now: 1, 2, 3, 4, 5 s |
+|---|---|---|
+| pentagon_3 | 13, 13, 13, 13, 13 | 13, 13, 13, 13, 13 |
+| triangle_333 | 18, 17, 17, 17, 17 | 17.2, 17, 17, 17, 17 |
+| pull_triangle_333 | 26, 25.2, 25.2, 25, 25 | 25.2, 25, 25, 25, 25 |
+| zigzag_333 | 25.2, 24.2, 24, 23.8, 23.8 | 25, 24.6, 24, 24, 24 |
+| human12 | 18.2, 13.2, 13, 13, 13 | 14.6, 13.4, 13, 13, 13 |
+| nineteen_segments | 16.6, 12, 12, 12, 12 | 15.8, 12.2, 12, 12, 12 |
+| light_screw_19 | 26.6, 16.8, 16.8, 16.6, 16.6 | 23.2, 16.4, 16.4, 16.4, 16.4 |
+| torus24 | -, -, 28.4, 26.6, 26 | -, -, 27, 26, 26 |
+| nk_lat_n5 | -, -, -, -, 33.4 | -, 33.3, 24.4, 24.4, 24.4 |
+| nk_lat_n8 | nothing for about 30 s | -, -, 44, 40.7, 35.3 |
 
 ## Still open
 

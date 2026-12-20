@@ -1,0 +1,184 @@
+//! Builders that work together. All of them run the same program in step, each with its own random numbers; at some points everyone tells the
+//! others what it has, and goes on when it has heard from all of them. So nobody needs the memory of another one: they can be threads, or
+//! workers of a web page, which can only send messages.
+use super::*;
+use std::future::{poll_fn, Future};
+use std::ops::Range;
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::task::{Context, Poll, Waker};
+
+/// How one builder reaches the others. What one sends to another arrives in the same order.
+pub trait Line {
+    fn tell(&self, to: usize, what: &[u8]);
+    /// The next thing that this one sent, or None if it is not there yet: then the program stops for a while.
+    fn hear(&self, from: usize) -> Option<Vec<u8>>;
+}
+
+/// The builders 0 to `count`, seen by number `me`. `count` is a power of two.
+pub struct Crew<'a> {
+    pub line: &'a dyn Line,
+    pub me: usize,
+    pub count: usize,
+}
+
+impl Crew<'_> {
+    /// Everyone in `all` gives something, and gets what each of them gave, in order.
+    pub(super) async fn share<T: Pack>(&self, all: Range<usize>, mine: T) -> Vec<T> {
+        let mut bytes = vec![];
+        if all.len() > 1 {
+            mine.pack(&mut bytes);
+        }
+        all.clone().filter(|&to| to != self.me).for_each(|to| self.line.tell(to, &bytes));
+        let (mut mine, mut out) = (Some(mine), vec![]);
+        for from in all {
+            out.push(if from == self.me { mine.take().unwrap() } else {
+                let heard = poll_fn(|_| self.line.hear(from).map_or(Poll::Pending, Poll::Ready)).await;
+                T::unpack(&mut &heard[..])
+            });
+        }
+        out
+    }
+}
+
+/// Runs the program of every builder on a thread of its own.
+pub(super) fn threads<T: Send>(count: usize, program: impl AsyncFn(Crew) -> T + Sync) -> Vec<T> {
+    struct Wires(Vec<Sender<Vec<u8>>>, Vec<Receiver<Vec<u8>>>);
+    impl Line for Wires {
+        fn tell(&self, to: usize, what: &[u8]) {
+            self.0[to].send(what.to_vec()).unwrap();
+        }
+        fn hear(&self, from: usize) -> Option<Vec<u8>> {
+            Some(self.1[from].recv().unwrap())
+        }
+    }
+    let mut wires: Vec<Wires> = (0..count).map(|_| Wires(vec![], vec![])).collect();
+    for from in 0..count {
+        for to in 0..count {
+            let (send, hear) = channel();
+            wires[from].0.push(send);
+            wires[to].1.push(hear);
+        }
+    }
+    let program = &program;
+    side_by_side(wires.into_iter().enumerate().map(|(me, wires)| move || {
+        let mut work = std::pin::pin!(program(Crew { line: &wires, me, count }));
+        match work.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+            Poll::Ready(out) => out,
+            Poll::Pending => unreachable!("a thread waits inside `hear`"),
+        }
+    }).collect())
+}
+
+/// Something that can be sent as bytes.
+pub(super) trait Pack: Sized {
+    fn pack(&self, to: &mut Vec<u8>);
+    fn unpack(from: &mut &[u8]) -> Self;
+}
+
+macro_rules! numbers {
+    ($($t:ty)*) => {$(impl Pack for $t {
+        fn pack(&self, to: &mut Vec<u8>) {
+            to.extend(self.to_le_bytes());
+        }
+        fn unpack(from: &mut &[u8]) -> Self {
+            let (first, rest) = from.split_at(size_of::<$t>());
+            *from = rest;
+            <$t>::from_le_bytes(first.try_into().unwrap())
+        }
+    })*};
+}
+numbers!(u8 i32 usize u64 f64);
+
+macro_rules! tuples {
+    ($($($t:ident)*;)*) => {$(impl<$($t: Pack),*> Pack for ($($t,)*) {
+        #[allow(non_snake_case)]
+        fn pack(&self, to: &mut Vec<u8>) {
+            let ($($t,)*) = self;
+            $($t.pack(to);)*
+        }
+        fn unpack(from: &mut &[u8]) -> Self {
+            ($($t::unpack(from),)*)
+        }
+    })*};
+}
+tuples!(A B; A B C;);
+
+macro_rules! parts {
+    ($($name:ident { $($part:ident)* })*) => {$(impl Pack for $name {
+        fn pack(&self, to: &mut Vec<u8>) {
+            $(self.$part.pack(to);)*
+        }
+        fn unpack(from: &mut &[u8]) -> Self {
+            $name { $($part: Pack::unpack(from)),* }
+        }
+    })*};
+}
+pub(super) use parts;
+parts! {
+    Placed { job orbit spot at needs source plate }
+    Source { segment kind at through }
+    State { choice slime glue sources pistons orbits symmetry middle }
+    Found { state energy best rank }
+}
+
+impl Pack for bool {
+    fn pack(&self, to: &mut Vec<u8>) {
+        (*self as u8).pack(to);
+    }
+    fn unpack(from: &mut &[u8]) -> Self {
+        u8::unpack(from) == 1
+    }
+}
+impl Pack for Kind {
+    fn pack(&self, to: &mut Vec<u8>) {
+        match *self {
+            Kind::Glue => (0u8, 0u8),
+            Kind::Redstone => (1, 0),
+            Kind::Observer(d) => (2, d),
+            Kind::Rod(d) => (3, d),
+        }.pack(to);
+    }
+    fn unpack(from: &mut &[u8]) -> Self {
+        match <(u8, u8)>::unpack(from) {
+            (0, _) => Kind::Glue,
+            (1, _) => Kind::Redstone,
+            (2, d) => Kind::Observer(d),
+            (_, d) => Kind::Rod(d),
+        }
+    }
+}
+impl<T: Pack> Pack for Option<T> {
+    fn pack(&self, to: &mut Vec<u8>) {
+        self.is_some().pack(to);
+        self.iter().for_each(|one| one.pack(to));
+    }
+    fn unpack(from: &mut &[u8]) -> Self {
+        bool::unpack(from).then(|| T::unpack(from))
+    }
+}
+impl<T: Pack> Pack for Vec<T> {
+    fn pack(&self, to: &mut Vec<u8>) {
+        self.len().pack(to);
+        self.iter().for_each(|one| one.pack(to));
+    }
+    fn unpack(from: &mut &[u8]) -> Self {
+        (0..usize::unpack(from)).map(|_| T::unpack(from)).collect()
+    }
+}
+impl<T: Pack, const N: usize> Pack for Few<T, N> {
+    fn pack(&self, to: &mut Vec<u8>) {
+        self.0.iter().for_each(|one| one.pack(to));
+        self.1.pack(to);
+    }
+    fn unpack(from: &mut &[u8]) -> Self {
+        Few(std::array::from_fn(|_| T::unpack(from)), usize::unpack(from))
+    }
+}
+impl<T: Pack> Pack for Arc<T> {
+    fn pack(&self, to: &mut Vec<u8>) {
+        (**self).pack(to);
+    }
+    fn unpack(from: &mut &[u8]) -> Self {
+        Arc::new(T::unpack(from))
+    }
+}

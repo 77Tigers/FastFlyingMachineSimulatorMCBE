@@ -1,6 +1,7 @@
 //! Flyers that look the same after a turn or a mirror and a shift in time: every segment becomes another one (or
 //! itself). The builder then only looks for a part of the flyer, the rest are its images.
 use super::super::timing::parity;
+use super::crew::{parts, Pack};
 use super::*;
 use std::collections::HashMap;
 
@@ -20,6 +21,8 @@ pub(super) struct Symmetry {
     pub knots: Vec<(usize, bool)>,
     c: i32,
 }
+
+parts! { Symmetry { order turn tick segment shift group arrow spot knots c } }
 
 /// The most images, the first one included.
 const MOST: usize = 4;

@@ -1,11 +1,9 @@
 //! The constructor for the graph editor: a timing in (see `Timing::read`) and maybe a flyer to go on from, a flyer or an error out. The page
-//! runs `SEEDS` of these side by side, each with its own seed and an equal part of the steps, and takes the lightest flyer.
+//! runs several of these, one per builder, that work together as in `build/crew.rs`: what one tells another goes through the page.
 //! Memory for the text comes from `ff_alloc` and goes back with `ff_free`, see `src/wasm.rs` of the engine.
-use super::{build, export::flies, import, layout::Layout, timing::{Plan, Timing}};
+use super::{build::{self, crew::{Crew, Line}}, export::flies, import, layout::Layout, timing::{Plan, Timing}};
 use fastflyer::Flyer;
-use std::{cell::RefCell, rc::Rc};
-
-const SEEDS: usize = 8;
+use std::{cell::RefCell, future::Future, pin::Pin, rc::Rc, task::{Context, Poll, Waker}};
 
 /// A flyer or a text, a number that is lower for lighter flyers, and where the segments are: see `Layout::marks`.
 #[derive(Default)]
@@ -15,7 +13,11 @@ thread_local! {
     static OUTPUT: RefCell<Output> = const { RefCell::new(Output(vec![], 0.0, vec![])) };
     /// The last timing and its plan: the next build is mostly for the same one.
     static PLAN: RefCell<Option<(Vec<u8>, Rc<Plan>)>> = const { RefCell::new(None) };
+    /// The build that goes on when `gc_go` is called.
+    static WORK: RefCell<Option<Work>> = const { RefCell::new(None) };
 }
+
+type Work = Pin<Box<dyn Future<Output = Result<Output, String>>>>;
 
 fn plan(text: &[u8]) -> Result<Rc<Plan>, String> {
     if let Some(plan) = PLAN.with(|last| last.borrow().as_ref().filter(|last| last.0 == text).map(|last| last.1.clone())) {
@@ -36,6 +38,24 @@ extern "C" {
     fn wants(weight: f64) -> u32;
     /// There is one in the output.
     fn show();
+    /// Sends this to another builder.
+    fn tell(to: usize, what: *const u8, length: usize);
+    /// How long the next thing is that this builder sent, or -1 if there is none yet.
+    fn next(from: usize) -> i32;
+    /// Puts it here.
+    fn take(from: usize, to: *mut u8);
+}
+
+struct Page;
+impl Line for Page {
+    fn tell(&self, to: usize, what: &[u8]) {
+        unsafe { tell(to, what.as_ptr(), what.len()) }
+    }
+    fn hear(&self, from: usize) -> Option<Vec<u8>> {
+        let mut out = vec![0; usize::try_from(unsafe { next(from) }).ok()?];
+        unsafe { take(from, out.as_mut_ptr()) }
+        Some(out)
+    }
 }
 
 /// A layout as the output, if its flyer flies.
@@ -50,12 +70,12 @@ fn output(layout: &Layout) -> Result<Output, String> {
     Ok(Output(flyer.to_bytes().map_err(|e| e.to_string())?, build::score(&loads), layout.marks()))
 }
 
-/// The flyer. `known`: one to go on from, if there is any and it can be read. `effort`: 1 for the usual steps. On the way the page gets to
-/// see lighter and lighter ones.
-fn construct(text: &[u8], known: &[u8], seed: u32, effort: f64) -> Result<Output, String> {
-    let plan = plan(text)?;
-    let known = if known.is_empty() { None } else { read(known).ok() };
-    let steps = (build::usual_steps(&plan) as f64 * effort) as usize / SEEDS;
+/// The flyer. `known`: one to go on from, if there is any and it can be read. `effort`: 1 for the usual steps, by all builders together. On the
+/// way the page gets to see lighter and lighter ones.
+async fn construct(text: Vec<u8>, known: Vec<u8>, seed: u32, effort: f64, (me, count): (usize, usize)) -> Result<Output, String> {
+    let plan = plan(&text)?;
+    let known = if known.is_empty() { None } else { read(&known).ok() };
+    let steps = (build::usual_steps(&plan) as f64 * effort) as usize;
     let watch = |loads: &[usize], layout: &dyn Fn() -> Layout| {
         if unsafe { wants(build::score(loads)) } == 1 {
             if let Ok(flyer) = output(&layout()) {
@@ -64,7 +84,8 @@ fn construct(text: &[u8], known: &[u8], seed: u32, effort: f64) -> Result<Output
             }
         }
     };
-    output(&build::build_alone(&plan, steps.max(1), seed as u64, known.as_ref(), &watch).ok_or("nothing found")?)
+    let crew = Crew { line: &Page, me, count };
+    output(&build::build_in(&crew, &plan, steps.max(1), seed as u64, known.as_ref(), &watch).await.ok_or("nothing found")?)
 }
 
 /// The timing of a flyer as text.
@@ -82,15 +103,29 @@ unsafe fn bytes<'a>(from: *const u8, count: usize) -> &'a [u8] {
     if count == 0 { &[] } else { std::slice::from_raw_parts(from, count) }
 }
 
-/// Returns 1 if the output is a flyer and 0 if it is an error.
+/// Starts a build as builder `me` of `count`, a power of two. Returns what `gc_go` does.
 ///
 /// # Safety
 /// `text` must point to `length` bytes, and `known` to `size` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn gc_build(text: *const u8, length: usize, known: *const u8, size: usize, seed: u32, effort: f64) -> u32 {
-    put(construct(bytes(text, length), bytes(known, size), seed, effort))
+pub unsafe extern "C" fn gc_build(text: *const u8, length: usize, known: *const u8, size: usize, seed: u32, effort: f64, me: usize, count: usize) -> u32 {
+    let work = construct(bytes(text, length).to_vec(), bytes(known, size).to_vec(), seed, effort, (me, count));
+    WORK.with(|w| *w.borrow_mut() = Some(Box::pin(work)));
+    gc_go()
 }
-/// The same for the timing of a flyer.
+/// Returns 1 if the output is a flyer, 0 if it is an error, and 2 if the build waits for another builder: to be called again when something came.
+#[no_mangle]
+pub extern "C" fn gc_go() -> u32 {
+    let Some(mut work) = WORK.with(|w| w.borrow_mut().take()) else { return put(Err("nothing to do".into())) };
+    match work.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(result) => put(result),
+        Poll::Pending => {
+            WORK.with(|w| *w.borrow_mut() = Some(work));
+            2
+        }
+    }
+}
+/// The timing of a flyer: 1, or 0 if it is an error.
 ///
 /// # Safety
 /// `flyer` must point to `length` bytes.
