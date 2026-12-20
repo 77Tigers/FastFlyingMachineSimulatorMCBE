@@ -58,9 +58,8 @@ impl Layout {
             if state == 1 || state == 2 {
                 f.set(place(lane, x + q.face), Block::plain(Type::PistonArm, false).unwrap());
             }
-            let carry = role.carry[(t - 1).rem_euclid(world.c) as usize];
-            if let Some(list) = taken.get_mut(carry.trailing_zeros() as usize).filter(|_| going) {
-                list.push(place(lane, x));
+            if let Some(s) = role.carry[(t - 1).rem_euclid(world.c) as usize].iter().min().filter(|_| going) {
+                taken[s].push(place(lane, x));
             }
             if state == if q.sticky { 3 } else { 1 } {
                 owners.push((place(lane, x), q.victim));

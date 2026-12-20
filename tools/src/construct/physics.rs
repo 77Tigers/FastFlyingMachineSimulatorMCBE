@@ -11,10 +11,49 @@
 pub fn middle(words: usize) -> i32 {
     32 * words as i32 - 1
 }
-/// Some of the segments, as bits.
-pub type Segments = u128;
-/// More than these do not fit in there.
-pub const MOST: usize = Segments::BITS as usize;
+/// The segments that may carry a piston at some tick.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub struct Carry {
+    /// All that move then may.
+    pub any: bool,
+    /// These may: at most one on every side of it.
+    by: [u32; 6],
+    count: u8,
+}
+
+impl Carry {
+    pub fn add(&mut self, s: usize) {
+        if !self.list().contains(&(s as u32)) {
+            self.by[self.count as usize] = s as u32;
+            self.count += 1;
+        }
+    }
+    fn list(&self) -> &[u32] {
+        &self.by[..self.count as usize]
+    }
+    /// The ones that it knows by number.
+    pub fn iter(&self) -> impl Iterator<Item = usize> + '_ {
+        self.list().iter().map(|&s| s as usize)
+    }
+    /// May this one, if it moves?
+    pub fn has(&self, s: usize) -> bool {
+        self.any || self.list().contains(&(s as u32))
+    }
+    /// The only one that may.
+    pub fn alone(&self) -> Option<usize> {
+        if self.any || self.count != 1 { None } else { Some(self.by[0] as usize) }
+    }
+    /// The same with other numbers for the segments.
+    pub fn renamed(self, names: impl Fn(usize) -> usize) -> Self {
+        Carry { by: self.by.map(|s| names(s as usize) as u32), ..self }
+    }
+}
+
+impl std::fmt::Debug for Carry {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        if self.any { write!(f, "any") } else { write!(f, "{:?}", self.list()) }
+    }
+}
 
 /// When something moves: one step at each tick of `moves`, repeated every `c` ticks.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -74,8 +113,8 @@ pub struct Role {
     pub hold: i32,
     /// Where it is at tick 0, compared with the piston's own x.
     pub x: i32,
-    /// For every tick: the segments that may carry it then, as bits.
-    pub carry: Vec<Segments>,
+    /// For every tick: the segments that may carry it then.
+    pub carry: Vec<Carry>,
     /// Ticks where it may have power although another piston of its column fires.
     pub wait: u64,
     /// So many ticks before it fires its source brings it: the last move that the source carries it.
@@ -222,7 +261,7 @@ impl World {
             }
             _ => {
                 let (go, own) = (self.segments[seg].goes(t), seg == q.victim);
-                let alone = role.carry[t as usize] == 1 << seg;
+                let alone = role.carry[t as usize].alone() == Some(seg);
                 if !side {
                     let pulls = q.sticky && since == 2;
                     let (arm, pushes) = (gap == q.face, !q.sticky && since == 0);
@@ -243,7 +282,7 @@ impl World {
                         0 => q.sticky || !own,
                         1 | 2 => false,
                         3 => true,
-                        _ => !goes || role.carry[t as usize] >> seg & 1 == 0,
+                        _ => !goes || !role.carry[t as usize].has(seg),
                     }
             }
         }
@@ -318,7 +357,7 @@ fn pistons_clash(q: &Piston, qr: &Role, p: &Piston, pr: &Role, d: i32, t: i32) -
         (since <= 2 && (gap == q.face || (pr.track.goes(t) && gap + 1 == q.face)))
             || (q.sticky && since == 2 && gap == 2 * q.face)
             || (qr.track.goes(t) && gap == 1
-                && !(pr.track.goes(t) && qr.carry[i] == pr.carry[i] && qr.carry[i].count_ones() == 1))
+                && !(pr.track.goes(t) && qr.carry[i].alone().is_some() && qr.carry[i].alone() == pr.carry[i].alone()))
     };
     let arms = qr.since(t) <= 2 && pr.since(t) <= 2 && gap + p.face == q.face;
     gap == 0 || arms || one(q, qr, pr, gap) || one(p, pr, qr, -gap)

@@ -192,7 +192,7 @@ impl Layout {
             // Every role of a column is taken once, so it carries at most as many of them as it carries roles, and as it has pistons.
             let mut columns: BTreeMap<usize, (BTreeSet<usize>, usize)> = BTreeMap::new();
             for q in &self.world.pistons {
-                let roles: Vec<usize> = (0..q.roles.len()).filter(|&j| q.roles[j].track.moves >> t & 1 == 1 && q.roles[j].carry[t] >> s & 1 == 1).collect();
+                let roles: Vec<usize> = (0..q.roles.len()).filter(|&j| q.roles[j].track.moves >> t & 1 == 1 && q.roles[j].carry[t].has(s)).collect();
                 let (taken, pistons) = columns.entry(q.column).or_default();
                 *pistons += usize::from(!roles.is_empty());
                 taken.extend(roles);

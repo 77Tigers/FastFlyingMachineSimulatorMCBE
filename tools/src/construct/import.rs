@@ -1,6 +1,6 @@
 //! Reads the layout and the timing of a real flyer by running it.
 use super::layout::{step, Cell, Kind, Lane, Layout};
-use super::physics::{Piston, Role, Segments, Track, World, MOST};
+use super::physics::{Carry, Piston, Role, Track, World};
 use fastflyer::{Coord, Flyer, Kind as Block};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -108,9 +108,6 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
         segments.push(Track::new(c as i32, word(&seen[i], c)));
         slime.push(seen[i].block.kind() == Block::Slime);
     }
-    if segments.len() > MOST {
-        return Err(format!("more than {MOST} segments"));
-    }
     let mut cells = vec![];
     for (i, s) in seen.iter().enumerate() {
         let kind = match s.block.kind() {
@@ -210,12 +207,12 @@ impl Layout {
             let (lane, x) = self.pistons[q];
             for r in 0..self.world.pistons[q].roles.len() {
                 let role = &self.world.pistons[q].roles[r];
-                let mut carry: Vec<Segments> = vec![0; c as usize];
+                let mut carry = vec![Carry::default(); c as usize];
                 for &(a, at, ax) in &atoms {
                     let (super::physics::Atom::Glue(s) | super::physics::Atom::Solid(s)) = a else { continue };
                     if (at.0 - lane.0).abs() + (at.1 - lane.1).abs() <= 1 {
                         let ticks = self.world.carried(a, role, at != lane, ax - x);
-                        (0..c).filter(|t| ticks >> t & 1 == 1).for_each(|t| carry[t as usize] |= 1 << s);
+                        (0..c).filter(|t| ticks >> t & 1 == 1).for_each(|t| carry[t as usize].add(s));
                     }
                 }
                 self.world.pistons[q].roles[r].carry = carry;
@@ -238,7 +235,7 @@ impl Layout {
             let piston = &self.world.pistons[q];
             let waits: Vec<u64> = piston.roles.iter().map(|role| {
                 let waiting = |t: i32| t >= 0 && t != role.fire && !piston.sticky && self.world.touches(piston, role, t)
-                    && role.track.goes(t) && role.carry[t as usize] == 1 << piston.victim;
+                    && role.track.goes(t) && role.carry[t as usize].alone() == Some(piston.victim);
                 keys[q].2.iter().filter(|&&t| waiting(t)).fold(0, |set, t| set | 1 << t)
             }).collect();
             for (role, wait) in self.world.pistons[q].roles.iter_mut().zip(waits) {

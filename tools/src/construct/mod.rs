@@ -1,6 +1,7 @@
 //! Builds a flyer from a carry graph and its timing. Plan: GRAPH_CONSTRUCTOR_PLAN.md.
 #[cfg(target_arch = "wasm32")]
 mod browser;
+pub mod bits;
 pub mod build;
 pub mod export;
 pub mod import;

@@ -108,8 +108,8 @@ impl Desk {
         self.ways.entry((c, m)).or_insert_with(|| Ways::new(c, m, self.without))
     }
 
-    /// A flyer with another graph, and the segments whose blocks are only a hint, as bits.
-    fn edit(&mut self, which: usize, from: &Site) -> Option<(Layout, Segments)> {
+    /// A flyer with another graph, and the segments whose blocks are only a hint.
+    fn edit(&mut self, which: usize, from: &Site) -> Option<(Layout, Bits)> {
         let (layout, n, c) = (&from.layout, from.loads.len(), from.layout.world.c);
         let words: Vec<u64> = layout.world.segments.iter().map(|w| w.moves).collect();
         let s = self.mixer.below(n);
@@ -120,7 +120,7 @@ impl Desk {
             layout.onto(&words, &names)
         };
         match which {
-            0 => Some((next, 0)),
+            0 => Some((next, Bits::default())),
             1 => {
                 // Another word, if the others can make its moves and can do without its old ones.
                 for _ in 0..20 {
@@ -136,14 +136,14 @@ impl Desk {
                     };
                     if new[s] != words[s] && self.ways(c, &words).work(&new) {
                         next.world.segments[s] = Track::new(c, new[s]);
-                        return Some((next, 1 << s));
+                        return Some((next, Bits::one(s)));
                     }
                 }
                 None
             }
             2 => {
                 let left: Vec<u64> = (0..n).filter(|&i| i != s).map(|i| words[i]).collect();
-                (n > 2 && self.ways(c, &words).work(&left)).then(|| (without(&[s]), 0))
+                (n > 2 && self.ways(c, &words).work(&left)).then(|| (without(&[s]), Bits::default()))
             }
             3 => {
                 (n < 40).then_some(())?;
@@ -157,7 +157,7 @@ impl Desk {
                 next.world.segments.push(layout.world.segments[s].clone());
                 next.world.slime.push(self.without.glue().unwrap_or(!layout.world.slime[s]));
                 next.cells.iter_mut().filter(|c| c.segment == s && (of(c) >= cut) == up).for_each(|c| c.segment = n);
-                Some((next, 1 << n))
+                Some((next, Bits::one(n)))
             }
             4 => {
                 let same: Vec<usize> = (0..n).filter(|&i| i != s && words[i] == words[s]).collect();
@@ -166,7 +166,7 @@ impl Desk {
                 next.cells.iter_mut().filter(|c| c.segment == s).for_each(|c| c.segment = to);
                 let names: Vec<Option<usize>> = (0..n).map(|i| (i != s).then_some(i - (i > s) as usize)).collect();
                 let words: Vec<Track> = (0..n).filter(|&i| i != s).map(|i| layout.world.segments[i].clone()).collect();
-                Some((next.onto(&words, &names), 1 << names[to].unwrap()))
+                Some((next.onto(&words, &names), Bits::one(names[to].unwrap())))
             }
             5 => {
                 // Only those close to one place stay.
@@ -187,7 +187,7 @@ impl Desk {
                         gone.push(i);
                     }
                 }
-                (!gone.is_empty()).then(|| (without(&gone), 0))
+                (!gone.is_empty()).then(|| (without(&gone), Bits::default()))
             }
             6 => {
                 // A part of the cycle in which every segment makes its share of the moves goes, or comes twice.
@@ -212,7 +212,7 @@ impl Desk {
                 // All pistons are other ones now.
                 next.pistons.clear();
                 next.world.pistons.clear();
-                Some((next, Segments::MAX >> (MOST - n)))
+                Some((next, Bits::all(n)))
             }
             _ => {
                 // Something else altogether: a few segments with words that are turns of one or two others. Perhaps it takes twice the cycle.
@@ -228,7 +228,7 @@ impl Desk {
                     let words: Vec<u64> = (0..2 + self.mixer.below(5)).map(|_| Track::later(c, some[self.mixer.below(some.len())], self.mixer.below(c as usize) as i32)).collect();
                     if self.ways(c, &words).work(&words) {
                         let world = World { c, segments: words.iter().map(|&w| Track::new(c, w)).collect(), slime: vec![true; words.len()], pistons: vec![] };
-                        return Some((Layout { world, cells: vec![], pistons: vec![] }, 0));
+                        return Some((Layout { world, cells: vec![], pistons: vec![] }, Bits::default()));
                     }
                 }
                 None
@@ -237,18 +237,18 @@ impl Desk {
     }
 }
 
-/// Per segment, as bits: those that may bring pistons to it. The ones that do, and the closest others.
-fn pairs(layout: &Layout, mixer: &mut Mixer) -> Vec<Segments> {
+/// Per segment: those that may bring pistons to it. The ones that do, and the closest others.
+fn pairs(layout: &Layout, mixer: &mut Mixer) -> Vec<Bits> {
     let n = layout.world.segments.len();
     let mut blocks = vec![vec![]; n];
     layout.cells.iter().filter(|c| c.kind == Kind::Glue).for_each(|c| blocks[c.segment].push((c.lane, c.x)));
     let apart = |a: &(Lane, i32), b: &(Lane, i32)| (a.0.0 - b.0.0).abs() + (a.0.1 - b.0.1).abs() + (a.1 - b.1).abs() / 2;
-    let mut out: Vec<Segments> = vec![0; n];
+    let mut out = vec![Bits::default(); n];
     // Who holds each piston, besides its victim.
     for (q, at) in layout.world.pistons.iter().zip(&layout.pistons) {
         for (s, blocks) in blocks.iter().enumerate().filter(|b| b.0 != q.victim) {
             if blocks.iter().any(|b| (b.0.0 - at.0.0).abs() + (b.0.1 - at.0.1).abs() <= 1 && (b.1 - at.1).abs() <= 3) {
-                out[q.victim] |= 1 << s;
+                out[q.victim].add(s);
             }
         }
     }
@@ -257,7 +257,7 @@ fn pairs(layout: &Layout, mixer: &mut Mixer) -> Vec<Segments> {
             (4 * blocks[s].iter().flat_map(|a| blocks[v].iter().map(move |b| apart(a, b))).min().unwrap_or(99) + mixer.below(6) as i32, s)
         }).collect();
         far.sort();
-        far.iter().take(CLOSE).for_each(|f| out[v] |= 1 << f.1);
+        far.iter().take(CLOSE).for_each(|f| out[v].add(f.1));
     }
     out
 }
@@ -344,7 +344,7 @@ impl Explorer {
         let Some((layout, loose)) = self.desk.edit(which, from) else { return (which, None) };
         let words: Vec<u64> = layout.world.segments.iter().map(|w| w.moves).collect();
         let pairs = pairs(&layout, &mut self.desk.mixer);
-        let timing = self.desk.ways(layout.world.c, &words).timing(&words, &|s, v| pairs[v] >> s & 1 == 1);
+        let timing = self.desk.ways(layout.world.c, &words).timing(&words, &|s, v| pairs[v].has(s));
         if self.memory.full() {
             self.memory = Memory::default();
         }
@@ -395,7 +395,7 @@ pub fn explore(start: &Layout, without: Without, seconds: f64, seed: u64, watch:
 
 impl Builder<'_> {
     /// The flyer with the segments of this plan, as far as it fits, and the rest put in again.
-    fn adopt(&mut self, layout: &Layout, loose: Segments) -> Option<State> {
+    fn adopt(&mut self, layout: &Layout, loose: Bits) -> Option<State> {
         self.points = true; // it gives up soon
         let (mut state, todo) = self.read_part(layout, loose)?;
         let before = state.clone();

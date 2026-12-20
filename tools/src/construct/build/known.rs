@@ -27,17 +27,18 @@ fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
     let (old, new) = (&layout.world, &plan.world);
     let arrows: HashSet<(usize, usize, bool)> = plan.spots.iter().zip(&new.pistons).map(|(spot, q)| (spot.source, q.victim, q.sticky)).collect();
     // Per segment that is pushed or pulled: the segments that do so.
-    let mut into = vec![[0 as Segments; 2]; new.segments.len()];
-    arrows.iter().for_each(|&(from, to, sticky)| into[to][sticky as usize] |= 1 << from);
-    let carry: Vec<Segments> = old.pistons.iter().map(|q| q.roles.iter().flat_map(|r| &r.carry).fold(0, |all, set| all | set)).collect();
+    let mut into: Vec<[Bits; 2]> = vec![Default::default(); new.segments.len()];
+    arrows.iter().for_each(|&(from, to, sticky)| into[to][sticky as usize].add(from));
+    let carry: Vec<Vec<usize>> = old.pistons.iter().map(|q| {
+        let mut all: Vec<usize> = q.roles.iter().flat_map(|r| &r.carry).flat_map(|c| c.iter()).collect();
+        all.sort();
+        all.dedup();
+        all
+    }).collect();
     let loads = layout.loads();
     let heavy = |names: &[Option<usize>]| names.iter().zip(&loads).map(|(to, load)| to.map_or(0, |to| plan.extra[to] * load)).sum::<usize>();
-    let good = |names: &[Option<usize>]| (old.pistons.iter().zip(&carry).filter(|(q, &carry)| names[q.victim].is_some_and(|to| {
-        let mut left = carry;
-        while left != 0 && names[left.trailing_zeros() as usize].is_none_or(|from| into[to][q.sticky as usize] >> from & 1 == 0) {
-            left &= left - 1;
-        }
-        left != 0
+    let good = |names: &[Option<usize>]| (old.pistons.iter().zip(&carry).filter(|(q, carry)| names[q.victim].is_some_and(|to| {
+        carry.iter().any(|&s| names[s].is_some_and(|from| into[to][q.sticky as usize].has(from)))
     })).count(), usize::MAX - heavy(names));
     let mut mixer = Mixer(0);
     let mut best: Option<((usize, usize), Vec<Option<usize>>)> = None;
@@ -77,11 +78,11 @@ impl Builder<'_> {
     /// The layout as a state of this plan, whose segments are the same, and the pistons that do not fit it: those still have to be placed. None if
     /// those cannot make all moves.
     pub(super) fn read(&mut self, layout: &Layout) -> Option<(State, Vec<Job>)> {
-        self.read_part(layout, 0)
+        self.read_part(layout, Bits::default())
     }
 
-    /// The same, but the glue of the segments `loose` (as bits) is only a hint: what is in the way of others goes, and their power too.
-    pub(super) fn read_part(&mut self, layout: &Layout, loose: Segments) -> Option<(State, Vec<Job>)> {
+    /// The same, but the glue of the segments `loose` is only a hint: what is in the way of others goes, and their power too.
+    pub(super) fn read_part(&mut self, layout: &Layout, loose: Bits) -> Option<(State, Vec<Job>)> {
         let plan = self.plan;
         // It gets to the middle.
         let middle = |of: &dyn Fn(&Cell) -> i32| {
@@ -96,15 +97,16 @@ impl Builder<'_> {
         let mut glue = vec![vec![]; self.n];
         layout.cells.iter().filter(|c| c.kind == Kind::Glue).for_each(|c| glue[c.segment].push(place(c.lane, c.x)));
         let touching = self.touching(&glue);
-        let mut order: Vec<usize> = (0..self.n).filter(|s| loose >> s & 1 == 0).collect();
+        let mut order: Vec<usize> = (0..self.n).filter(|&s| !loose.has(s)).collect();
         self.mixer.shuffle(&mut order);
         for (k, &s) in order.iter().enumerate() {
-            let before = order[..k].iter().fold(0, |set, &t| set | 1 << t) & !loose;
-            if !state.ties.tie(s, touching[s] & before) {
-                loose |= 1 << s;
+            let touch = |t: usize| touching[s.min(t)].contains(&(s.max(t) as u32));
+            let before: Vec<u32> = order[..k].iter().filter(|&&t| !loose.has(t) && touch(t)).map(|&t| t as u32).collect();
+            if !state.ties.tie(s, &before) {
+                loose.add(s);
             }
         }
-        let fixed = |c: &&Cell| loose >> c.segment & 1 == 0;
+        let fixed = |c: &&Cell| !loose.has(c.segment);
         for c in layout.cells.iter().filter(fixed) {
             if c.kind == Kind::Glue {
                 state.glue[c.segment].push(place(c.lane, c.x));
@@ -144,7 +146,7 @@ impl Builder<'_> {
             let _ = self.glue(&mut state, &mut atoms, c.segment, place(c.lane, c.x));
         }
         // Of those only one piece stays.
-        for glue in state.glue.iter_mut().enumerate().filter(|(s, glue)| loose >> s & 1 == 1 && (1..=128).contains(&glue.len())).map(|g| g.1) {
+        for glue in state.glue.iter_mut().enumerate().filter(|(s, glue)| loose.has(*s) && (1..=128).contains(&glue.len())).map(|g| g.1) {
             let next_to = neighbours(glue);
             let (mut left, mut most) = (u128::MAX >> (128 - glue.len()), 0u128);
             while left != 0 {

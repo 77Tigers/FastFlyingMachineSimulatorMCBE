@@ -2,7 +2,7 @@
 //! others what it has, and goes on when it has heard from all of them. So nobody needs the memory of another one: they can be threads, or
 //! workers of a web page, which can only send messages.
 use super::*;
-use crate::construct::physics::{Piston, Role, Track, World};
+use crate::construct::physics::{Carry, Piston, Role, Track, World};
 use std::future::{poll_fn, Future};
 use std::ops::Range;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -88,7 +88,7 @@ macro_rules! numbers {
         }
     })*};
 }
-numbers!(u8 i32 usize u64 u128 f64);
+numbers!(u8 u32 i32 usize u64 f64);
 
 macro_rules! tuples {
     ($($($t:ident)*;)*) => {$(impl<$($t: Pack),*> Pack for ($($t,)*) {
@@ -134,6 +134,19 @@ impl Pack for Track {
     fn unpack(from: &mut &[u8]) -> Self {
         let (c, moves) = Pack::unpack(from);
         Track::new(c, moves)
+    }
+}
+
+impl Pack for Carry {
+    fn pack(&self, to: &mut Vec<u8>) {
+        (self.any, self.iter().collect::<Vec<_>>()).pack(to);
+    }
+    fn unpack(from: &mut &[u8]) -> Self {
+        let (any, by): (bool, Vec<usize>) = Pack::unpack(from);
+        let mut carry = Carry::default();
+        carry.any = any;
+        by.into_iter().for_each(|s| carry.add(s));
+        carry
     }
 }
 

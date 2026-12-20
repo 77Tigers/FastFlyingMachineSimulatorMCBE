@@ -4,7 +4,7 @@
 //! exact blocks around it. `physics` decides which spots work, so a timing that cannot be built gives no spots.
 use super::layout::{step, Kind, Lane, Layout};
 use super::side_by_side;
-use super::physics::{Atom, On, Piston, Role, Segments, Track, World, MOST};
+use super::physics::{Atom, Carry, On, Piston, Role, Track, World};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -163,12 +163,11 @@ impl Timing {
             for role in &q.roles {
                 let tick = if q.sticky { role.back() } else { role.fire } % world.c;
                 // The last to carry it before it fired, other than the victim, brought it.
-                let by = |back: i32| role.carry[(role.fire - back).rem_euclid(world.c) as usize] & !(1 << q.victim);
-                let source = (1..world.c).map(by).find(|&c| c != 0).ok_or("a piston that nobody brings")?.trailing_zeros() as usize;
+                let by = |back: i32| role.carry[(role.fire - back).rem_euclid(world.c) as usize].iter().filter(|&s| s != q.victim).min();
+                let source = (1..world.c).find_map(by).ok_or("a piston that nobody brings")?;
                 let by = (0..world.c).map(|t| {
                     let carry = role.carry[t as usize];
-                    let one = if carry >> source & 1 == 1 && !(world.touches(q, role, t) && carry >> q.victim & 1 == 1) { 1 << source } else { carry };
-                    (one != 0).then_some(one.trailing_zeros() as usize)
+                    if carry.has(source) && !(world.touches(q, role, t) && carry.has(q.victim)) { Some(source) } else { carry.iter().min() }
                 }).collect();
                 let way = Way { by, hold: role.hold };
                 let at = moves.iter().position(|m| m.victim == q.victim && m.tick == tick).unwrap_or(moves.len());
@@ -231,10 +230,6 @@ pub struct Spot {
     pub kind: usize,
 }
 
-/// Segments as bits, with their new numbers.
-fn renamed(set: Segments, names: &[Vec<usize>]) -> Segments {
-    (0..names.len()).filter(|s| set >> s & 1 == 1).flat_map(|s| &names[s]).fold(0, |new, s| new | 1 << s)
-}
 
 impl Spot {
     /// The same with new numbers for the segments. Power and glue that can come from several segments now do.
@@ -318,9 +313,6 @@ impl Plan {
         if timing.words.is_empty() {
             return Err("there are no segments".into());
         }
-        if timing.words.len() > MOST {
-            return Err(format!("more than {MOST} segments"));
-        }
         let mut arrows: BTreeMap<_, Vec<&Move>> = BTreeMap::new();
         timing.moves.iter().for_each(|m| arrows.entry((m.victim, m.source, m.pull)).or_default().push(m));
         if let Some(s) = (0..timing.words.len()).find(|&s| arrows.keys().all(|a| a.0 != s)) {
@@ -357,7 +349,7 @@ impl Plan {
             plan.world.pistons.extend(part.world.pistons.iter().map(|p| Piston {
                 column: p.column + from,
                 victim: names[p.victim][0],
-                roles: p.roles.iter().map(|r| Role { carry: r.carry.iter().map(|&c| renamed(c, &names)).collect(), ..r.clone() }).collect(),
+                roles: p.roles.iter().map(|r| Role { carry: r.carry.iter().map(|c| c.renamed(|s| names[s][0])).collect(), ..r.clone() }).collect(),
                 ..*p
             }));
             let g = match plan.groups.iter().position(|g| g.victim == arrow.0) {
@@ -424,19 +416,19 @@ impl Plan {
         self.groups.push(Group { victim: moves[0].victim, moves: all, counts: vec![], arrows: vec![], sets });
     }
 
-    /// Does this spot work? `same`: per segment, as bits, those that have the same material.
-    pub fn suits(&self, spot: usize, same: &[Segments]) -> bool {
+    /// Does this spot work? `same`: per segment a number, those with the same number have the same material.
+    pub fn suits(&self, spot: usize, same: &[u32]) -> bool {
         let (a, b) = (self.spots[spot].source, self.world.pistons[spot].victim);
-        self.spots[spot].same || same[a] >> b & 1 == 0
+        self.spots[spot].same || same[a] != same[b]
     }
 
     /// Can a group make these moves, so many per arrow? `same`: see `suits`.
-    pub fn covers(&self, group: &Group, moves: u64, counts: &[u32], same: Option<&[Segments]>) -> bool {
+    pub fn covers(&self, group: &Group, moves: u64, counts: &[u32], same: Option<&[u32]>) -> bool {
         moves == 0 || self.next(group, moves, counts, same).any(|(_, moves, counts)| self.covers(group, moves, &counts, same))
     }
 
     /// The shares that make the first of these moves, with what is left to do after each.
-    pub fn next<'a>(&'a self, group: &'a Group, moves: u64, counts: &'a [u32], same: Option<&'a [Segments]>) -> impl Iterator<Item = (Share, u64, Vec<u32>)> + 'a {
+    pub fn next<'a>(&'a self, group: &'a Group, moves: u64, counts: &'a [u32], same: Option<&'a [u32]>) -> impl Iterator<Item = (Share, u64, Vec<u32>)> + 'a {
         group.sets.iter().filter(move |(&(arrow, set), spots)| set & !moves == 0 && set >> moves.trailing_zeros() & 1 == 1
             && set.count_ones() <= counts[arrow] && same.is_none_or(|same| spots.iter().any(|&s| self.suits(s, same)))
         ).map(move |(&(arrow, set), _)| {
@@ -464,8 +456,8 @@ impl Plan {
         // Pairs that cannot be of the same material, even if all others differ from them.
         let apart: Vec<(usize, usize)> = self.groups.iter().flat_map(|g| {
             let differ = move |&s: &usize| {
-                let mut same = vec![0; n];
-                (same[s], same[g.victim]) = (1 << g.victim, 1 << s);
+                let mut same: Vec<u32> = (0..n as u32).collect();
+                same[s] = same[g.victim];
                 !self.covers(g, g.moves, &g.counts, Some(&same))
             };
             self.bringers(g).into_iter().filter(differ).map(|s| (s, g.victim))
@@ -491,7 +483,7 @@ impl Plan {
                 let track = Track::new(self.world.c, way.by.iter().enumerate().fold(0, |w, (t, by)| w | (by.is_some() as u64) << t));
                 let fire = (m.tick - if m.pull { 2 + way.hold } else { 0 }).rem_euclid(self.world.c);
                 let ago = (1..self.world.c).find(|ago| way.by[(fire - ago).rem_euclid(self.world.c) as usize] == Some(m.source)).unwrap_or(0);
-                Role { track, fire, hold: way.hold, x: 0, carry: vec![0; self.world.c as usize], wait: 0, ago }
+                Role { track, fire, hold: way.hold, x: 0, carry: vec![Carry::default(); self.world.c as usize], wait: 0, ago }
             }).collect();
             let mut piston = Piston { sticky: first.pull, face, victim: first.victim, column, roles: vec![] };
             // Every role must act on the same block: shift the others to the contact of the first.
@@ -505,8 +497,12 @@ impl Plan {
                 for t in (0..self.world.c).filter(|&t| role.track.goes(t)) {
                     let touches = !first.pull && self.world.touches(&piston, role, t);
                     let brought = (role.fire - t).rem_euclid(self.world.c) <= role.ago;
-                    let all = (0..self.world.segments.len()).filter(|&s| !brought && self.world.segments[s].goes(t)).fold(1 << first.source, |set, s| set | 1 << s);
-                    role.carry[t as usize] = 1 << first.victim | if touches { 0 } else { all };
+                    let carry = &mut role.carry[t as usize];
+                    carry.add(first.victim);
+                    if !touches {
+                        carry.add(first.source);
+                        carry.any = !brought;
+                    }
                     if touches && role.fire != t && moves.iter().any(|m| m.tick == t) {
                         role.wait |= 1 << t;
                     }

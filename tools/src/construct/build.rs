@@ -4,7 +4,8 @@
 //! only they need, and put them back one by one where they cost least. An empty state with all pistons to be put in
 //! is the start.
 use super::layout::{step, Cell, Kind, Lane, Layout};
-use super::physics::{middle, Atom, On, Role, Segments, MOST};
+use super::bits::Bits;
+use super::physics::{middle, Atom, On, Role};
 use super::side_by_side;
 use super::timing::{Feed, Group, Memory, Near, Plan, Share, Spot};
 use std::cell;
@@ -152,10 +153,10 @@ impl Hasher for Quick {
 struct Sort {
     kind: u64,
     /// Those of a piston: the one that brings it, and the one that it moves.
-    segments: [u8; 2],
+    segments: [u32; 2],
     column: u32,
-    /// The segments that may carry a piston at some tick, as bits.
-    carriers: Segments,
+    /// The segments that may carry a piston at some tick.
+    carriers: Bits,
 }
 
 /// What all builders share.
@@ -297,11 +298,18 @@ impl Tables {
         // Even numbers are blocks, odd ones pistons.
         let mut kinds: Vec<Sort> = (0..5 * n).map(|i| {
             let next = memory.blocks.len();
-            Sort { kind: 2 * *memory.blocks.entry((i / n, words[i % n])).or_insert(next) as u64, segments: [(i % n) as u8; 2], column: u32::MAX, carriers: 0 }
+            Sort { kind: 2 * *memory.blocks.entry((i / n, words[i % n])).or_insert(next) as u64, segments: [(i % n) as u32; 2], column: u32::MAX, carriers: Bits::default() }
         }).collect();
-        kinds.extend(plan.world.pistons.iter().zip(&plan.spots).map(|(q, spot)| Sort {
-            kind: 2 * spot.kind as u64 + 1, segments: [spot.source as u8, q.victim as u8], column: q.column as u32,
-            carriers: q.roles.iter().flat_map(|r| &r.carry).fold(0, |all, c| all | c),
+        let going: Vec<Bits> = (0..plan.world.c).map(|t| (0..n).filter(|&s| plan.world.segments[s].goes(t)).collect()).collect();
+        kinds.extend(plan.world.pistons.iter().zip(&plan.spots).map(|(q, spot)| {
+            let mut carriers = Bits::default();
+            for (carry, going) in q.roles.iter().flat_map(|r| r.carry.iter().zip(&going)) {
+                carry.iter().for_each(|s| carriers.add(s));
+                if carry.any {
+                    carriers = carriers.or(going);
+                }
+            }
+            Sort { kind: 2 * spot.kind as u64 + 1, segments: [spot.source as u32, q.victim as u32], column: q.column as u32, carriers }
         }));
         let apart = plan.groups.iter().map(|g| g.sets.iter().filter_map(|(&share, spots)| {
             let source = plan.spots[*spots.first()?].source;
@@ -360,7 +368,7 @@ impl Tables {
         let [one, two] = [a, b].map(|atom| &self.kinds[code(self.n, atom)]);
         let (s, f) = (one.segments, two.segments);
         // Two pistons of one kind may be carried by others, besides their source and victim.
-        let shared = [s[0] == f[0], s[0] == f[1], s[1] == f[0], s[1] == f[1], one.column == two.column, one.carriers >> f[0] & 1 == 1, two.carriers >> s[0] & 1 == 1];
+        let shared = [s[0] == f[0], s[0] == f[1], s[1] == f[0], s[1] == f[1], one.column == two.column, one.carriers.has(f[0] as usize), two.carriers.has(s[0] as usize)];
         (a, b, shared.into_iter().fold((one.kind + 1) << 28 | two.kind, |key, bit| key << 1 | bit as u64), apart)
     }
 }
@@ -537,10 +545,10 @@ impl<'a> Builder<'a> {
         self.room(state, atoms, new, at).is_some()
     }
 
-    /// May it go there? For glue also says, as bits, which other segments it would stick to if they were of the same material.
-    fn room(&self, state: &State, atoms: &[(Atom, At)], new: Atom, at: At) -> Option<Segments> {
+    /// May it go there? For glue also says which other segments it would stick to if they were of the same material.
+    fn room(&self, state: &State, atoms: &[(Atom, At)], new: Atom, at: At) -> Option<Vec<u32>> {
         let (here, middle) = (lane(at.0), self.tables.middle);
-        let mut touched = 0;
+        let mut touched = vec![];
         for &(atom, (i, x)) in atoms {
             let to = lane(i);
             let apart = (here.0 - to.0).abs() + (here.1 - to.1).abs();
@@ -558,14 +566,16 @@ impl<'a> Builder<'a> {
                         return None;
                     }
                     let touch = self.tables.touch(t, s)[apart as usize * self.tables.words + bit / 64];
-                    touched |= ((touch >> (bit % 64) & 1) as Segments) << t;
+                    if touch >> (bit % 64) & 1 == 1 && !touched.contains(&(t as u32)) {
+                        touched.push(t as u32);
+                    }
                 }
                 _ if bad(true) => return None,
                 _ => (),
             }
         }
-        let Atom::Glue(s) = new else { return Some(0) };
-        state.ties.fits(s, touched).then_some(touched)
+        let Atom::Glue(s) = new else { return Some(touched) };
+        state.ties.fits(s, &touched).then_some(touched)
     }
 
     /// Blocks that each segment moves.
@@ -899,20 +909,20 @@ impl<'a> Builder<'a> {
     /// Takes pistons out, with the glue and power that only they need. False if two materials are not enough for what is left: only a new
     /// choice can do that.
     fn remove(&mut self, state: &mut State, gone: impl Fn(&Placed) -> bool) -> bool {
-        let mut touched: Segments = 0;
+        let mut touched = vec![false; self.n];
         state.pistons.retain(|p| {
             let gone = gone(p);
             if gone {
-                p.needs.iter().for_each(|n| touched |= 1 << n.0);
+                p.needs.iter().for_each(|n| touched[n.0] = true);
             }
             !gone
         });
         for i in 0..state.sources.len() {
             if !state.pistons.iter().any(|p| p.source == i || p.plate.contains(&i)) {
-                touched |= state.sources[i].take().map_or(0, |o| 1 << o.segment);
+                state.sources[i].take().iter().for_each(|o| touched[o.segment] = true);
             }
         }
-        for s in (0..self.n).filter(|&s| touched >> s & 1 == 1 && state.leads(s)).collect::<Vec<_>>() {
+        for s in (0..self.n).filter(|&s| touched[s] && state.leads(s)).collect::<Vec<_>>() {
             self.prune(state, s);
         }
         self.untie(state)
@@ -1083,7 +1093,7 @@ impl<'a> Builder<'a> {
     /// The spots that a piston can have with what is known about the materials. Pistons of one column have the same roles.
     fn spots(&self, state: &State, job: Job, column: Option<usize>) -> Vec<usize> {
         let plan = self.plan;
-        let fits = |s: &usize| plan.suits(*s, &state.ties.same) && state.symmetry.as_ref().is_none_or(|y| y.has(*s)) && column.is_none_or(|c| plan.world.pistons[*s].column == c);
+        let fits = |s: &usize| plan.suits(*s, &state.ties.0) && state.symmetry.as_ref().is_none_or(|y| y.has(*s)) && column.is_none_or(|c| plan.world.pistons[*s].column == c);
         plan.groups[job.0].sets[&job.1].iter().copied().filter(fits).collect()
     }
 
@@ -1215,7 +1225,7 @@ impl<'a> Builder<'a> {
         };
         let new = !state.glue[s].contains(&glue);
         let still = matches!(source.kind, Kind::Rod(_));
-        let touched = if new { self.room(state, &atoms, Atom::Glue(s), glue)? } else { 0 };
+        let touched = if new { self.room(state, &atoms, Atom::Glue(s), glue)? } else { vec![] };
         self.allowed(state, &atoms, Atom::Power(s, if still { On::Still } else { On::Pulse }), glue).then_some(())?;
         let mut faces: Vec<u8> = (0..6).collect();
         self.mixer.shuffle(&mut faces);
@@ -1225,7 +1235,7 @@ impl<'a> Builder<'a> {
         })?;
         (source.at, source.kind) = (beyond(glue, face), if still { Kind::Rod(face ^ 1) } else { Kind::Observer(face ^ 1) });
         if new {
-            Self::paste(state, s, glue, touched);
+            Self::paste(state, s, glue, &touched);
         }
         Some(source)
     }
@@ -1254,7 +1264,7 @@ impl<'a> Builder<'a> {
             if left == 0 {
                 return Some(jobs);
             }
-            let same = Some(&state.ties.same[..]);
+            let same = Some(&state.ties.0[..]);
             let mut options: Vec<Vec<(usize, Share)>> = plan.next(g, left, &counts, same).filter_map(|(share, ..)| {
                 let images = state.shares(group, share);
                 let here: Vec<Share> = images.iter().filter(|i| i.0 == group).map(|i| i.1).collect();
@@ -1271,7 +1281,7 @@ impl<'a> Builder<'a> {
             jobs.extend((0..images[0].1.1.count_ones() as usize).map(|i| (group, images[0].1, i)));
             for (group, share) in images {
                 if let Some(&source) = self.tables.apart[group].get(&share) {
-                    state.ties.tie(plan.groups[group].victim, 1 << source).then_some(())?;
+                    state.ties.tie(plan.groups[group].victim, &[source as u32]).then_some(())?;
                 }
                 state.choice[group].push(share);
             }
