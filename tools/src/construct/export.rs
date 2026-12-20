@@ -12,7 +12,7 @@ impl Layout {
 
     /// Per segment a block of its glue in `flyer()`, as x, y and z from the corner of the flyer.
     pub fn marks(&self) -> Vec<[i32; 3]> {
-        let (t, flyer) = (self.quiet(), self.flyer(0));
+        let (t, flyer) = (self.quiet(), self.flyer(self.cells.len() + self.pistons.len()));
         let low = |of: &dyn Fn(Coord) -> i64| flyer.blocks().into_iter().map(|(p, _)| of(p)).min().unwrap_or(0) as i32;
         let corner = [low(&|p| p.x), low(&|p| p.y), low(&|p| p.z)];
         (0..self.world.segments.len()).map(|s| {
