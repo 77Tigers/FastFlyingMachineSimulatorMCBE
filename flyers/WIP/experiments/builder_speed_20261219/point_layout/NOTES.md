@@ -153,6 +153,8 @@ So it is worth it where the division of work is what makes a flyer heavy (the nk
 
 - **Nearly symmetric graphs.** One arrow of torus24 changed (torus_flip5, torus_more9): no symmetry is left, and PL 28 takes 6 to 18 s instead of 2 to 3. Partial symmetry could help: every arrow has an image or has none. The largest part that
   half a turn maps onto itself is 18 of 19 segments and 63% of the moves in light_screw_19, 16 of 19 and 74% in nineteen_segments, 10 of 13 and 36% in human12.
+  **Hardly needed after an edit:** the page goes on from the flyer that was there. From pl23/torus_24_segments_333 both edited graphs get PL 25 to 27 in 0.3 to 3 s (3 seeds each), lighter than the PL 28 that takes so long from scratch
+  (3 seeds of torus_flip5, about 12 s: PL 28 to 30 from scratch, 25 from the old flyer). Partial symmetry would only help with a nearly symmetric graph that has no flyer yet.
 - torus24: a layout with the real flyer's choice of moves scores 31.6, hops get to 33.4 at best. Better choices would help most there. The user got PL23 after 10 minutes in the browser with the old builder
   (banked: pl23/torus_24_segments_333).
 - The formula says which segment is heavy, but not that a place is too full to connect.
