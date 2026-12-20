@@ -1,7 +1,7 @@
 //! The constructor for the graph editor: a timing in (see `Timing::read`) and maybe a flyer to go on from, a flyer or an error out. The page
 //! runs several of these, one per builder, that work together as in `build/crew.rs`: what one tells another goes through the page.
 //! Memory for the text comes from `ff_alloc` and goes back with `ff_free`, see `src/wasm.rs` of the engine.
-use super::{build::{self, crew::{Crew, Line}, explore::Explorer}, export::flies, import, layout::Layout, timing::{Plan, Timing, Without}};
+use super::{build::{self, crew::{Crew, Line}, explore::Explorer}, export::flies, import, layout::Layout, plan::Plan, timing::{Timing, Without}};
 use fastflyer::Flyer;
 use std::{cell::RefCell, future::Future, pin::Pin, rc::Rc, task::{Context, Poll, Waker}};
 

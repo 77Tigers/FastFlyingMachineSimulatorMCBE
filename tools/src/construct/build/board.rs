@@ -2,7 +2,7 @@
 //! places only looks at a box around the flyer (`Window`): its boards have 64 bits per number along x, and as many numbers per lane as the flyer is long.
 use super::{beyond, Atom};
 use crate::construct::layout::Lane;
-use crate::construct::timing::Near;
+use crate::construct::plan::Near;
 
 /// Lane number and x.
 pub(super) type At = (usize, i32);

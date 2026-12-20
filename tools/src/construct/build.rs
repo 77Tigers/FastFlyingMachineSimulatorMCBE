@@ -7,7 +7,7 @@ use super::layout::{step, Cell, Kind, Lane, Layout};
 use super::bits::Bits;
 use super::physics::{middle, Atom, On, Role};
 use super::side_by_side;
-use super::timing::{Feed, Group, Memory, Near, Plan, Spot};
+use super::plan::{Feed, Group, Memory, Near, Plan, Spot};
 use std::cell;
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};

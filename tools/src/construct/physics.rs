@@ -124,7 +124,7 @@ pub struct Role {
 }
 
 impl Role {
-    fn at(&self, t: i32) -> i32 {
+    pub fn at(&self, t: i32) -> i32 {
         self.x + self.track.made(t)
     }
     /// Ticks since it fired, 0..c, where it is still 1 for as long as power keeps it out.
@@ -223,7 +223,7 @@ impl World {
             (Piston(_), _) => self.bad(b, a, side, -d),
             (_, Piston(q)) => {
                 let q = &self.pistons[q];
-                q.roles.iter().any(|role| ticks.clone().any(|t| self.piston_clash(a, q, role, side, -d, t)))
+                self.trouble(a, q, side, -d).next().is_some()
             }
             (Glue(s) | Solid(s), Glue(f) | Solid(f)) => {
                 if s == f {
@@ -288,6 +288,11 @@ impl World {
                     }
             }
         }
+    }
+
+    /// The ticks at which block `a` or power from it gets in the way of a piston, `d` as in `piston_clash`.
+    pub fn trouble<'a>(&'a self, a: Atom, q: &'a Piston, side: bool, d: i32) -> impl Iterator<Item = usize> + 'a {
+        (0..self.c).filter(move |&t| q.roles.iter().any(|role| self.piston_clash(a, q, role, side, d, t))).map(|t| t as usize)
     }
 
     /// Is the piston ever where a block of segment s is? `d` as in `piston_clash`.

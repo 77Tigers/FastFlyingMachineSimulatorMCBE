@@ -3,10 +3,12 @@
 mod browser;
 pub mod bits;
 pub mod build;
+mod column;
 pub mod export;
 pub mod import;
 pub mod layout;
 pub mod physics;
+pub mod plan;
 pub mod timing;
 pub mod ways;
 
