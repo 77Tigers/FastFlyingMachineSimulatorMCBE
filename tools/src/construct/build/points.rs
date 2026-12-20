@@ -84,7 +84,7 @@ impl Builder<'_> {
         let mut columns: HashMap<(usize, usize), usize> = HashMap::new();
         let (mut points, mut orbits) = (vec![], vec![]);
         for &job in jobs {
-            let options = self.spots(&state, job, columns.get(&(job.0, job.1)).copied());
+            let options: Vec<usize> = self.spots(&state, job, columns.get(&(job.0, job.1)).copied()).map(|s| s.1).collect();
             let mut spot = known.get(&job).copied().filter(|s| options.contains(s)).or_else(|| options.get(self.mixer.below(options.len())).copied())?;
             let first = points.len();
             for (group, share) in state.shares(job.0, job.1)? {
@@ -389,7 +389,7 @@ impl Builder<'_> {
         self.mixer.shuffle(&mut order);
         for i in order {
             let (job, goal) = (lay.points[i].job, goals[i]);
-            let options = self.spots(&state, job, self.column(&state, job));
+            let options: Vec<usize> = self.spots(&state, job, self.column(&state, job)).map(|s| s.1).collect();
             // The places around it, the closest first, with what it costs to be off.
             let mut near: Vec<(f64, At)> = vec![];
             for (a, b, c) in (-OFF..=OFF).flat_map(|a| (-OFF..=OFF).flat_map(move |b| (-OFF..=OFF).map(move |c| (a, b, c)))) {

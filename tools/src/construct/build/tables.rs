@@ -65,6 +65,8 @@ pub(in crate::construct) struct Tables {
     touch: Vec<u64>,
     /// Per group and share: the segment that brings its pistons, if those only work when that is of another material.
     pub(super) apart: Vec<Vec<Option<usize>>>,
+    /// Per group and share: what its pistons need around them.
+    pub(super) around: Vec<Vec<OnceLock<Around>>>,
     /// See `Symmetry::round`.
     pub(super) symmetries: OnceLock<Vec<Arc<Symmetry>>>,
     pub(super) mates: OnceLock<mates::Mates>,
@@ -140,12 +142,13 @@ impl Tables {
             let source = plan.spots[*share.spots.first()?].source;
             share.spots.iter().all(|&s| !plan.spots[s].same && plan.spots[s].source == source).then_some(source)
         }).collect()).collect();
+        let around = plan.groups.iter().map(|g| g.shares.iter().map(|_| OnceLock::new()).collect()).collect();
         // What is known from a plan with shorter or longer sets does not help.
         let words = plan.world.words();
         if memory.clashes.lock().unwrap().words != words {
             memory.clashes = Arc::new(Mutex::new(Clashing { words, ..Clashing::default() }));
         }
-        let mut tables = Tables { n, kinds, found: memory.clashes.clone(), words, middle: middle(words), rides, clock, near, touch: vec![], apart, symmetries: OnceLock::new(), mates: OnceLock::new(), misses: Mutex::default() };
+        let mut tables = Tables { n, kinds, found: memory.clashes.clone(), words, middle: middle(words), rides, clock, near, touch: vec![], apart, around, symmetries: OnceLock::new(), mates: OnceLock::new(), misses: Mutex::default() };
         let (mut same, mut other) = (vec![0; 2 * words], vec![0; 2 * words]);
         for (s, t) in (0..n).flat_map(|s| (0..n).map(move |t| (s, t))) {
             for (set, alike) in [(&mut same, true), (&mut other, false)] {
@@ -175,6 +178,10 @@ impl Tables {
         let from = found.sets.len();
         found.sets.extend_from_slice(out);
         found.known.insert(key, from);
+    }
+
+    pub(super) fn around(&self, plan: &Plan, job: Job) -> &Around {
+        self.around[job.0][job.1].get_or_init(|| Around::new(plan, &plan.groups[job.0].shares[job.1].spots))
     }
 
     /// The offsets at which glue of these segments sticks together only if it is the same, in the same lane and beside it.

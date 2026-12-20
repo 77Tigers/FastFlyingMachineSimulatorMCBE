@@ -10,7 +10,7 @@ impl Spot {
         n.behind() && self.feeds.iter().any(|f| !f.direct && !f.glue && f.near == *n)
     }
     /// How far along x the blocks that it needs can be.
-    fn far(&self) -> i32 {
+    pub(super) fn far(&self) -> i32 {
         let blocks = self.covers.iter().flatten().chain(self.feeds.iter().map(|f| &f.near));
         blocks.map(|n| n.dx).chain([self.contact, self.contact + self.plate]).map(i32::abs).max().unwrap_or(0) + 1
     }
@@ -22,7 +22,7 @@ impl Spot {
 }
 
 impl Feed {
-    fn kind(&self) -> usize {
+    pub(super) fn kind(&self) -> usize {
         match (self.direct, self.on, self.glue) {
             (true, ..) => OBSERVER,
             (_, On::Still, false) => BLOCK,
@@ -70,7 +70,8 @@ impl Builder<'_> {
         let w = Window::new(&area);
         let group = &plan.groups[job.0];
         let column = self.column(state, job);
-        let options = self.spots(state, job, column);
+        let around = self.tables.around(plan, job);
+        let options: Vec<(usize, &Needs)> = self.spots(state, job, column).map(|(k, spot)| (spot, &around.needs[k])).collect();
         let weights = self.weights(state);
         let loads = self.heavy(&weights);
         let before = self.energy(&loads);
@@ -80,34 +81,26 @@ impl Builder<'_> {
         let deep: Vec<u16> = loads.iter().map(|&load| prices.fit(load, room, limit)).collect();
         self.full |= deep.iter().any(|&d| d < limit);
         // It touches both segments, so it is close to the glue that they have.
-        let far = options.iter().map(|&s| plan.spots[s].far()).max()?;
+        let far = options.iter().map(|o| o.1.far).max()?;
         let there: Vec<Vec<At>> = (0..self.n).map(|s| [&state.glue[s][..], &self.ghosts(state, s)].concat()).collect();
         let close = |area: &mut Area, s: usize| area.close(&there[s], deep[s] as i32 + 2, Some(deep[s] as i32 + far));
         if !close(&mut area, group.victim) {
             return None;
         }
-        let source = plan.spots[*options.first()?].source;
-        if options.iter().all(|&s| plan.spots[s].source == source) {
-            if !close(&mut area, source) {
-                return None;
-            }
+        let source = plan.spots[options.first()?.0].source;
+        if options.iter().all(|o| plan.spots[o.0].source == source) && !close(&mut area, source) {
+            return None;
         }
         // What the spots ask of every segment.
-        let mut wants = vec![[false; KINDS]; self.n];
-        for &spot in &options {
-            let want = &plan.spots[spot];
-            wants[plan.world.pistons[spot].victim][GLUE] = true;
-            wants[plan.world.pistons[spot].victim][BLOCK] |= want.plate > 0;
-            want.covers.iter().flatten().for_each(|n| wants[n.segment][if n.behind() { ANY } else { GLUE }] = true);
-        }
-        for f in options.iter().flat_map(|&spot| &plan.spots[spot].feeds) {
-            wants[f.near.segment][f.kind()] = true;
-        }
-        // All places where its pistons and the blocks around them may be.
-        let mut news: Vec<Atom> = options.iter().map(|&s| Atom::Piston(s)).collect();
-        let wanted: Vec<usize> = (0..self.n).filter(|&s| wants[s].contains(&true) && close(&mut area.clone(), s)).collect();
+        let mut asked = vec![[false; KINDS]; self.n];
+        let wants = around.used(options.iter().map(|o| o.1));
+        wants.iter().map(|&i| &around.wants[i]).for_each(|want| asked[want.near.segment][want.what] = true);
+        asked[group.victim][BLOCK] |= options.iter().any(|o| plan.spots[o.0].plate > 0);
+        // All places where the blocks around its pistons may be.
+        let mut news: Vec<Atom> = vec![];
+        let wanted: Vec<usize> = (0..self.n).filter(|&s| asked[s].contains(&true) && close(&mut area.clone(), s)).collect();
         for &s in &wanted {
-            let want = |of: &[usize]| of.iter().any(|&k| wants[s][k]);
+            let want = |of: &[usize]| of.iter().any(|&k| asked[s][k]);
             news.push(Atom::Glue(s));
             news.extend(want(&[BLOCK, OBSERVER]).then_some(Atom::Solid(s)));
             news.extend(want(&[BLOCK, ROD]).then_some(Atom::Power(s, On::Still)));
@@ -122,90 +115,23 @@ impl Builder<'_> {
         for &s in &wanted {
             let free = [Atom::Glue(s), Atom::Solid(s), Atom::Power(s, On::Still), Atom::Power(s, On::Pulse)]
                 .map(|atom| news.iter().position(|&new| new == atom).map_or(&none[..], |i| free[i]));
-            self.costs(state, s, &area, &w, free, wants[s], deep[s], &mut costs[s]);
+            self.costs(state, s, &area, &w, free, asked[s], deep[s], &mut costs[s]);
         }
         // Of a column the first piston pays for all.
-        let riding: Vec<Vec<f64>> = options.iter().map(|&s| if column.is_some() { vec![0.0; plan.spots[s].covers.len()] } else { self.riding(s, &weights) }).collect();
-        // `lane`: where the lane begins on a board, `x`: how far along it.
-        let near = |lane: usize, x: i32, n: &Near, what: usize| prices.extra(&loads, n.segment, costs[n.segment].least(what, lane, x + n.dx, n.side));
-        let (words, sides) = (w.words, w.sides());
-        let mut best: Vec<(f64, usize, At)> = vec![];
-        for (o, &spot) in options.iter().enumerate() {
-            let (want, victim) = (&plan.spots[spot], plan.world.pistons[spot].victim);
-            let contact = Near { segment: victim, side: false, dx: want.contact + want.plate };
-            let face = plan.world.pistons[spot].face;
-            let free = free[o];
-            let powered = self.powered(&atoms, spot, &w);
-            // A redstone block behind it can push it along and give it power.
-            let both: Vec<(usize, &Near)> = want.covers.iter().enumerate().filter_map(|(k, set)| Some((k, set.iter().find(|n| want.both(n))?))).collect();
-            let mut noise = Mixer(self.mixer.below(1 << 30) as u64);
-            // Where the glue that a piston at any x of a lane needs can be.
-            let there = |lane: usize, k: usize, n: &Near, any: bool| {
-                let glue = if any { &costs[n.segment].any } else { &costs[n.segment].glue };
-                moved(|k| if n.side { sides.iter().fold(0, |set, &d| set | glue[(lane + k).wrapping_add(d)]) } else { glue[lane + k] }, k, words, -n.dx)
-            };
-            area.lanes(&w, |lane, i| for k in 0..words {
-                let mut places = free[lane + k] & there(lane, k, &contact, false);
-                if places != 0 {
-                    places &= want.covers.iter().fold(0, |any, set| any | set.iter().fold(u64::MAX, |all, n| all & there(lane, k, n, n.behind())));
-                }
-                if atoms.is_empty() {
-                    places &= w.find((number((MIDDLE, MIDDLE)), MIDDLE)).filter(|f| f.0 == lane + k).map_or(0, |f| 1 << f.1);
-                }
-                while places != 0 {
-                    let x = (64 * k) as i32 + places.trailing_zeros() as i32;
-                    let at = (i, w.x(x));
-                    places &= places - 1;
-                    let limit = if best.len() == tries { best[tries - 1].0 } else { f64::MAX };
-                    let mut cost = near(lane, x, &contact, GLUE);
-                    for k in 0..want.plate {
-                        let block = costs[victim].least(BLOCK, lane, x + want.contact + k, false);
-                        // In a longer row the first ones hang on the last.
-                        cost += if block == 0 { 0.0 } else if block == FAR && want.plate == 1 { f64::INFINITY } else { prices.extra(&loads, victim, 1) };
-                    }
-                    if cost >= limit {
-                        continue;
-                    }
-                    let kind = |n: &Near| if n.behind() { ANY } else { GLUE };
-                    let alone = both.iter().map(|&(k, n)| riding[o][k] + want.covers[k].iter().map(|m| near(lane, x, m, if m == n { BLOCK } else { kind(m) })).sum::<f64>())
-                        .fold(f64::INFINITY, f64::min);
-                    let sets = want.covers.iter().zip(&riding[o]).map(|(set, ride)| ride + set.iter().map(|n| near(lane, x, n, kind(n))).sum::<f64>())
-                        .fold(f64::INFINITY, f64::min);
-                    if cost + sets.min(alone) >= limit {
-                        continue;
-                    }
-                    let mut power = 0.0;
-                    if powered[lane + k] >> (x % 64) & 1 == 0 {
-                        power = want.feeds.iter().map(|f| {
-                            if !f.direct {
-                                return near(lane, x, &f.near, f.kind());
-                            }
-                            let c = behind(at, f.near.dx, face).map(|(_, p)| costs[f.near.segment].at(OBSERVER, p)).min().unwrap();
-                            prices.extra(&loads, f.near.segment, c)
-                        }).fold(f64::INFINITY, f64::min);
-                    }
-                    cost += alone.min(sets + power);
-                    if cost > room {
-                        self.full = true;
-                        continue;
-                    }
-                    cost *= 1.0 + noise.below(64) as f64 / 256.0;
-                    if cost < limit && self.repeats(state, job, spot, at) {
-                        let place = best.partition_point(|b| b.0 <= cost);
-                        best.insert(place, (cost, o, at));
-                        best.truncate(tries);
-                    }
-                }
-            });
-        }
+        let riding: Vec<Vec<f64>> = options.iter().map(|&(spot, needs)| {
+            if column.is_some() { vec![0.0; plan.spots[spot].covers.len()] } else { self.riding(spot, around, needs, &weights, &loads) }
+        }).collect();
+        let market = Market { around, wants: &wants, options: &options, riding: &riding, costs: &costs, loads: &loads, room, tries };
+        let (best, filled) = self.cheapest(state, job, &atoms, &area, &w, &market);
         self.free = boards;
         let looked = best.len();
+        self.full |= looked == 0 && filled;
         let (mut found, mut heavy): (Option<(f64, State)>, bool) = (None, false);
         for (cost, o, at) in best {
             if found.as_ref().is_some_and(|f| f.0 - before <= cost * state.order() as f64) {
                 break; // it cannot get better
             }
-            if let Some(next) = self.place(state, job, options[o], at, &costs, &loads, &riding[o]) {
+            if let Some(next) = self.place(state, job, options[o].0, at, &costs, &loads, &riding[o]) {
                 let energy = self.energy(&self.loads(&next));
                 heavy |= energy > most;
                 if energy <= most && found.as_ref().is_none_or(|f| energy < f.0) {
@@ -226,24 +152,12 @@ impl Builder<'_> {
         state.pistons.iter().find(|p| (p.job.0, p.job.1) == (job.0, job.1)).map(|p| self.plan.world.pistons[p.spot].column)
     }
 
-    /// The spots that a piston can have with what is known about the materials. Pistons of one column have the same roles.
-    pub(super) fn spots(&self, state: &State, job: Job, column: Option<usize>) -> Vec<usize> {
+    /// The spots that a piston can have with what is known about the materials, with their numbers in the share. Pistons of one column have the
+    /// same roles.
+    pub(super) fn spots<'b>(&'b self, state: &'b State, job: Job, column: Option<usize>) -> impl Iterator<Item = (usize, usize)> + 'b {
         let plan = self.plan;
-        let fits = |s: &usize| plan.suits(*s, &state.ties.0) && state.symmetry.as_ref().is_none_or(|y| y.has(*s)) && column.is_none_or(|c| plan.world.pistons[*s].column == c);
-        plan.groups[job.0].shares[job.1].spots.iter().copied().filter(fits).collect()
-    }
-
-    /// Where the sources that are there would fire a piston.
-    fn powered(&self, atoms: &[(Atom, At)], spot: usize, w: &Window) -> Vec<u64> {
-        let mut out = w.board();
-        for feed in &self.plan.spots[spot].feeds {
-            for &(_, (i, x)) in atoms.iter().filter(|a| a.0 == feed.atom()) {
-                if let Some((i, bit)) = w.find((i, x - feed.near.dx)) {
-                    if feed.near.side { w.sides().iter().for_each(|&d| out[i.wrapping_add(d)] |= 1 << bit) } else { out[i] |= 1 << bit }
-                }
-            }
-        }
-        out
+        let fits = move |s: usize| plan.suits(s, &state.ties.0) && state.symmetry.as_ref().is_none_or(|y| y.has(s)) && column.is_none_or(|c| plan.world.pistons[s].column == c);
+        plan.groups[job.0].shares[job.1].spots.iter().copied().enumerate().filter(move |s| fits(s.1))
     }
 
     /// Puts a piston in this very place, with the cheapest glue and power around it.

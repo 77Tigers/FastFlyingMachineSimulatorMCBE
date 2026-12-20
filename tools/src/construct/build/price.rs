@@ -109,31 +109,19 @@ impl Builder<'_> {
         [front].into_iter().chain(set.iter().copied())
     }
 
-    /// Does this for all ticks at which segment s carries a piston that has these blocks.
-    pub(super) fn ticks(&self, role: &[u64], s: usize, near: impl Iterator<Item = Near> + Clone, mut each: impl FnMut(usize)) {
-        let (long, clock) = (2 * self.tables.near as usize + 1, self.tables.clock);
-        for w in 0..clock {
-            let ticks = near.clone().filter(|n| n.segment == s).fold(0, |ticks, n| {
-                let dx = (n.dx + self.tables.near) as usize;
-                ticks | if dx < long { role[((s * RIDES + if n.side { RIDE_BESIDE } else { RIDE_GLUE }) * long + dx) * clock + w] } else { 0 }
-            });
-            loads::each(ticks, |t| each(64 * w + t));
-        }
+    /// The ticks at which glue there takes a piston along that has this role, if it ever does.
+    pub(super) fn taken<'b>(&self, role: &'b [u64], n: &Near) -> Option<&'b [u64]> {
+        let (long, clock, dx) = (2 * self.tables.near as usize + 1, self.tables.clock, (n.dx + self.tables.near) as usize);
+        let from = ((n.segment * RIDES + if n.side { RIDE_BESIDE } else { RIDE_GLUE }) * long + dx) * clock;
+        (dx < long).then(|| &role[from..from + clock])
     }
 
-    /// What a piston costs as a rider, with each set of glue that can carry it.
-    pub(super) fn riding(&self, spot: usize, (own, ride): &(Vec<usize>, Vec<u16>)) -> Vec<f64> {
-        let c = self.plan.world.c as usize;
-        let want = &self.plan.spots[spot];
-        want.covers.iter().map(|set| {
-            let mut with = ride.clone();
-            for role in &self.tables.rides[spot] {
-                for s in 0..self.n {
-                    self.ticks(role, s, self.carriers(spot, set), |t| with[s * c + t] += 1);
-                }
-            }
-            (0..self.n).map(|s| self.price.of(own[s] + self.riders(&with, s)) - self.price.of(own[s] + self.riders(ride, s))).sum()
-        }).collect()
+    /// Does this for all ticks at which segment s carries a piston that has these blocks.
+    pub(super) fn ticks(&self, role: &[u64], s: usize, near: impl Iterator<Item = Near> + Clone, mut each: impl FnMut(usize)) {
+        for w in 0..self.tables.clock {
+            let ticks = near.clone().filter(|n| n.segment == s).fold(0, |ticks, n| ticks | self.taken(role, &n).map_or(0, |ticks| ticks[w]));
+            loads::each(ticks, |t| each(64 * w + t));
+        }
     }
 
     pub(super) fn energy(&self, loads: &[usize]) -> f64 {

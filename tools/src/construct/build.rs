@@ -14,6 +14,7 @@ use std::cell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+mod around;
 mod board;
 mod costs;
 pub mod crew;
@@ -32,6 +33,7 @@ mod symmetry;
 mod tables;
 mod ties;
 pub mod trial;
+use around::{Around, Market, Needs};
 use board::{around, behind, lane, moved, number, places, spread, stamp, Area, At, Costs, Lanes, Window, ANY, BLOCK, FAR, GLUE, KINDS, MIDDLE, OBSERVER, PULSE, ROD, ROW, SIDE};
 use crew::Crew;
 use free::{Clashes, AT_HAND};

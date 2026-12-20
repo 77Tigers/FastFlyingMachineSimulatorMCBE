@@ -254,10 +254,32 @@ impl World {
     /// Offsets `x of b - x of a` (at tick 0) that go wrong at some tick, when b is in the lane of `a` or beside it, as a set.
     pub fn clash(&self, a: Atom, b: Atom, side: bool, out: &mut [u64]) {
         out.fill(0);
-        let middle = middle(out.len());
-        for d in -self.reach()..=self.reach() {
-            let bit = (d + middle) as usize;
-            out[bit / 64] |= (self.bad(a, b, side, d) as u64) << (bit % 64);
+        let (middle, reach) = (middle(out.len()), self.reach());
+        for (i, j) in (0..self.roles(a)).flat_map(|i| (0..self.roles(b)).map(move |j| (i, j))) {
+            for t in 0..self.c {
+                // Things that are further apart than this do nothing to each other.
+                for gap in if side { 0..=0 } else { -2..=2 } {
+                    let d = gap + self.made(a, i, t) - self.made(b, j, t);
+                    let bit = (d + middle) as usize;
+                    if d.abs() <= reach && out[bit / 64] >> (bit % 64) & 1 == 0 && self.bad_then((a, i), (b, j), side, d, t) {
+                        out[bit / 64] |= 1 << (bit % 64);
+                    }
+                }
+            }
+        }
+    }
+
+    /// How many ways it has to spend a cycle.
+    fn roles(&self, a: Atom) -> usize {
+        if let Atom::Piston(q) = a { self.pistons[q].roles.len() } else { 1 }
+    }
+
+    /// How far it is at the start of tick t, in role i.
+    fn made(&self, a: Atom, i: usize, t: i32) -> i32 {
+        match a {
+            Atom::Piston(q) => self.pistons[q].roles[i].at(t),
+            Atom::Relay(r) => self.segments[self.relays[r].to].made(t),
+            Atom::Glue(s) | Atom::Solid(s) | Atom::Slick(s) | Atom::Wire(s) | Atom::Power(s, _) | Atom::Point(s, _) => self.segments[s].made(t),
         }
     }
 
@@ -267,8 +289,12 @@ impl World {
     }
 
     fn bad(&self, a: Atom, b: Atom, side: bool, d: i32) -> bool {
+        (0..self.roles(a)).any(|i| (0..self.roles(b)).any(|j| (0..self.c).any(|t| self.bad_then((a, i), (b, j), side, d, t))))
+    }
+
+    /// Does it go wrong at tick t, when a piston among them has this role?
+    fn bad_then(&self, (a, i): (Atom, usize), (b, j): (Atom, usize), side: bool, d: i32, t: i32) -> bool {
         use Atom::*;
-        let ticks = 0..self.c;
         match (a, b) {
             (Power(..) | Point(..) | Relay(_), Power(..) | Point(..) | Relay(_)) => false,
             (Relay(_), Glue(_) | Solid(_) | Slick(_) | Wire(_)) | (Glue(_) | Solid(_) | Slick(_) | Wire(_), Relay(_)) => false,
@@ -278,25 +304,15 @@ impl World {
             // Glue of another segment that the observer faces would pass the power on.
             (Point(z, on), Glue(s) | Wire(s)) => {
                 let (z_at, s_at) = (&self.segments[z], &self.segments[s]);
-                z != s && !side && !self.relays.contains(&Link { from: z, on, to: s, ahead: -d }) && ticks.into_iter().any(|t| self.powers(z, on, t) && d + s_at.made(t) == z_at.made(t))
+                z != s && !side && !self.relays.contains(&Link { from: z, on, to: s, ahead: -d }) && self.powers(z, on, t) && d + s_at.made(t) == z_at.made(t)
             }
-            (Glue(_) | Wire(_), Point(..)) => self.bad(b, a, side, -d),
+            (Glue(_) | Wire(_), Point(..)) => self.bad_then((b, j), (a, i), side, -d, t),
             (Piston(q), Piston(p)) => {
-                if side {
-                    return false;
-                }
                 let (q, p) = (&self.pistons[q], &self.pistons[p]);
-                q.roles.iter().enumerate().any(|(i, qr)| {
-                    p.roles.iter().enumerate().any(|(j, pr)| {
-                        !(q.column == p.column && i == j) && ticks.clone().any(|t| pistons_clash(q, qr, p, pr, d, t))
-                    })
-                })
+                !side && !(q.column == p.column && i == j) && pistons_clash(q, &q.roles[i], p, &p.roles[j], d, t)
             }
-            (Piston(_), _) => self.bad(b, a, side, -d),
-            (_, Piston(q)) => {
-                let q = &self.pistons[q];
-                self.trouble(a, q, side, -d).next().is_some()
-            }
+            (Piston(_), _) => self.bad_then((b, j), (a, i), side, -d, t),
+            (_, Piston(q)) => self.piston_clash(a, &self.pistons[q], &self.pistons[q].roles[j], side, -d, t),
             (Glue(s) | Solid(s) | Slick(s), Glue(f) | Solid(f) | Slick(f)) => {
                 if s == f {
                     return !side && d == 0;
@@ -307,12 +323,10 @@ impl World {
                     _ => false,
                 };
                 let (one, two) = (&self.segments[s], &self.segments[f]);
-                ticks.into_iter().any(|t| {
-                    let (gap, go, too) = (d + two.made(t) - one.made(t), one.goes(t), two.goes(t));
-                    let touch = if side { gap == 0 } else { gap.abs() == 1 };
-                    (!side && gap == 0) || !self.joined(s, f, t) && (!side && (go && gap == 1 || too && gap == -1)
-                        || touch && (go && sticks(a, b) || too && sticks(b, a)))
-                })
+                let (gap, go, too) = (d + two.made(t) - one.made(t), one.goes(t), two.goes(t));
+                let touch = if side { gap == 0 } else { gap.abs() == 1 };
+                (!side && gap == 0) || !self.joined(s, f, t) && (!side && (go && gap == 1 || too && gap == -1)
+                    || touch && (go && sticks(a, b) || too && sticks(b, a)))
             }
         }
     }
