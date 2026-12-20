@@ -37,8 +37,14 @@ function graphsOf(files,most){
     if(file.endsWith('.flyer')){
       let text;try{text=execFileSync(tool,['timing',file],{encoding:'utf8',stdio:['ignore','pipe','ignore']});}catch{continue;}
       const words=[...text.matchAll(/^word (\d+)/gm)].map(m=>[...m[1]].map(Number));
-      const arrows=[...text.matchAll(/^arrow (\d+) (\w+) (\d+) (\d+)/gm)].map(m=>({dst:+m[1],kind:m[2],src:+m[3],moves:+m[4]}));
-      if(words.length<2||words.length>16||arrows.some(a=>arrows.some(b=>b!==a&&b.src===a.src&&b.dst===a.dst&&b.kind===a.kind)))continue;
+      // A flyer's timing has its moves, one line each: an arrow counts those of a source, victim and kind. Two pistons for one move: left out.
+      const moves=[...text.matchAll(/^move (\d+) (\d+) (\w+) (\d+)/gm)],arrows=[],same=new Set();
+      for(const [,dst,tick,kind,src] of moves){
+        if(same.has(`${dst} ${tick}`))arrows.length=0;same.add(`${dst} ${tick}`);
+        const arrow=arrows.find(a=>a.dst===+dst&&a.src===+src&&a.kind===kind);
+        if(arrow)arrow.moves++;else arrows.push({dst:+dst,kind,src:+src,moves:1});
+      }
+      if(words.length<2||words.length>16||!arrows.length||same.size<moves.length)continue;
       out.push({name:file.replace(/\\/g,'/').split('/').slice(-2).join('/'),file,real:Math.max(...JSON.parse(/loads (\[.*\])/.exec(text)[1])),
         count:words.length,arrows,moves:words[0].reduce((a,b)=>a+b,0),cycle:words[0].length,prefer:words});
     }else{
@@ -77,7 +83,7 @@ if(!isMainThread){
   const {graph,way,all,budget,build,verify,id}=workerData;
   const t=Date.now(),prefer=graph.prefer??[],first=estimate(graph.count,graph.arrows,graph.moves,graph.cycle,{steps:20000,prefer});
   if(way==='unchanged')parentPort.postMessage({built:built(graph,first,graph.arrows,id)});
-  const search=suggest(graph,{start:first,changes:changesFor(way,all),budget,prefer}),pl=first.pl===null?null:Math.round(first.pl);
+  const search=suggest(graph,{estimate,start:first,changes:changesFor(way,all),budget,prefer}),pl=first.pl===null?null:Math.round(first.pl);
   const found=[];let next;
   while(way!=='unchanged'&&!(next=search.next()).done)found.push(next.value);
   found.sort((a,b)=>compare(a.score,b.score)||a.did.length-b.did.length);
@@ -119,6 +125,6 @@ if(!isMainThread){
   }else{
     const graph=parse(args);if(!graph.complete)throw Error('Every segment needs the same number of moves');
     graph.cycle=Number(cycleArg??usualCycle(graph.moves));
-    for(const found of suggest(graph,{budget}))console.log(`PL ${found.score.pl}: ${describe(found.did)}  (${found.by.join(', ')})\n   ${found.graph.arrows.map(textOf).join(' ')}`);
+    for(const found of suggest(graph,{estimate,budget}))console.log(`PL ${found.score.pl}: ${describe(found.did)}  (${found.by.join(', ')})\n   ${found.graph.arrows.map(textOf).join(' ')}`);
   }
 }

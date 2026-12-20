@@ -84,6 +84,18 @@ export const SUGGESTERS={
     }
     return out;
   },
+  /** A link at the end of a chain: a new segment pulls a segment that a heavy one pushes, once, so that the heavy one carries one piston less;
+   * the segment that it pulls pushes it. (+1 segment) */
+  link(graph,_,{heavy}){
+    const out=[],n=graph.count;
+    for(const h of heavy)graph.arrows.forEach((arrow,i)=>{
+      if(arrow.src!==h||arrow.kind!=='push')return;
+      const arrows=give(graph.arrows,i,n,'pull');
+      arrows.push({src:arrow.dst,dst:n,kind:'push',moves:graph.moves});
+      out.push({arrows,count:n+1,did:[{added:n},step(graph.arrows,i,n,'pull')]});
+    });
+    return out;
+  },
 };
 
 /** The steps of a suggestion in words, with `name(i)` for segment i. Moves to a new segment are told with it. */
