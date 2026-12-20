@@ -9,11 +9,25 @@ use super::*;
 use crate::construct::physics::Track;
 use crate::construct::ways::Ways;
 use std::collections::BTreeMap;
-use std::time::Instant;
 
 fn knob(name: &str, usual: f64) -> f64 {
     std::env::var(name).ok().map_or(usual, |v| v.parse().unwrap())
 }
+
+/// So many flyers of every size are kept.
+const KEEP: usize = 6;
+/// Out of so many flyers, the lightest one is changed next.
+const PICK: usize = 3;
+/// How much less a flyer is worth when it was the start twice as often, in PL.
+const TIRED: f64 = 0.5;
+/// The steps of the squeezers after a change, and how much heavier the flyer may get at first.
+const TRIAL: usize = 300;
+const HEAT: f64 = 0.2;
+/// A segment gets pistons from so many of those close to it, besides the ones that have brought some already.
+const CLOSE: usize = 4;
+/// The builders tell each other what they found after so much work: steps times segments. A plan is worth so many steps.
+const WORK: usize = 16000;
+const PLANNING: usize = 25;
 
 #[derive(Clone)]
 struct Site {
@@ -44,10 +58,11 @@ impl Site {
     }
 }
 
-const EDITS: [&str; 7] = ["none", "word", "goes", "split", "join", "half", "cycle"];
+/// What can be changed, and how many turns it gets.
+const EDITS: [(&str, usize); 7] = [("none", 4), ("word", 4), ("goes", 2), ("split", 3), ("join", 1), ("half", 2), ("cycle", 1)];
 
 /// The lightest flyers of every size, each with other words.
-struct Pool(BTreeMap<Size, Vec<Site>>, usize);
+struct Pool(BTreeMap<Size, Vec<Site>>);
 
 impl Pool {
     /// Is it light enough for its size?
@@ -61,20 +76,17 @@ impl Pool {
         }
         let at = list.partition_point(|old| old.energy <= site.energy);
         list.insert(at, site);
-        list.truncate(self.1);
-        at < self.1
+        list.truncate(KEEP);
+        at < KEEP
     }
-    /// What a flyer of this size has to beat.
-    fn least(&self, size: Size) -> f64 {
-        self.0.get(&size).filter(|l| l.len() == self.1).map_or(f64::INFINITY, |l| l.last().unwrap().energy)
-    }
-    fn pick(&mut self, mixer: &mut Mixer, count: usize, tired: f64) -> &mut Site {
+    /// The one to change next: light, and not the start too often.
+    fn pick(&mut self, mixer: &mut Mixer) -> &mut Site {
         let sizes: Vec<Size> = self.0.keys().copied().collect();
-        let (size, i) = (0..count).map(|_| {
+        let (size, i) = (0..PICK).map(|_| {
             let size = sizes[mixer.below(sizes.len())];
             (size, mixer.below(self.0[&size].len()))
         }).min_by(|a, b| {
-            let weight = |(size, i): &(Size, usize)| { let s = &self.0[size][*i]; score(&s.loads) + tired * (1.0 + s.tried as f64).log2() };
+            let weight = |(size, i): &(Size, usize)| { let s = &self.0[size][*i]; score(&s.loads) + TIRED * (1.0 + s.tried as f64).log2() };
             weight(a).total_cmp(&weight(b))
         }).unwrap();
         &mut self.0.get_mut(&size).unwrap()[i]
@@ -110,9 +122,13 @@ impl Desk {
                 // Another word, if the others can make its moves and can do without its old ones.
                 for _ in 0..20 {
                     let mut new = words.clone();
-                    new[s] = match self.mixer.below(4) {
+                    new[s] = match self.mixer.below(4 + knob("ROW", 0.0) as usize) {
                         0 => words[self.mixer.below(n)],
                         1 => Track::later(c, words[self.mixer.below(n)], self.mixer.below(c as usize) as i32),
+                        4.. => {
+                            let m = words[0].count_ones() as i32;
+                            Track::later(c, (0..m).fold(0, |w, k| w | 1 << 2 * k), self.mixer.below(c as usize) as i32)
+                        }
                         _ => {
                             let t = self.mixer.below(c as usize) as i32;
                             let (a, b) = (1 << t, 1 << ((t + 1 + self.mixer.below(2) as i32) % c));
@@ -204,7 +220,7 @@ impl Desk {
 }
 
 /// Per segment, as bits: those that may bring pistons to it. The ones that do, and the closest others.
-fn pairs(layout: &Layout, count: usize, mixer: &mut Mixer) -> Vec<u64> {
+fn pairs(layout: &Layout, mixer: &mut Mixer) -> Vec<u64> {
     let n = layout.world.segments.len();
     let mut blocks = vec![vec![]; n];
     layout.cells.iter().filter(|c| c.kind == Kind::Glue).for_each(|c| blocks[c.segment].push((c.lane, c.x)));
@@ -223,131 +239,130 @@ fn pairs(layout: &Layout, count: usize, mixer: &mut Mixer) -> Vec<u64> {
             (4 * blocks[s].iter().flat_map(|a| blocks[v].iter().map(move |b| apart(a, b))).min().unwrap_or(99) + mixer.below(6) as i32, s)
         }).collect();
         far.sort();
-        far.iter().take(count).for_each(|f| out[v] |= 1 << f.1);
+        far.iter().take(CLOSE).for_each(|f| out[v] |= 1 << f.1);
     }
     out
 }
 
-#[derive(Default, Clone)]
-struct Used {
-    tried: usize,
-    edited: usize,
-    planned: usize,
-    put: usize,
-    kept: usize,
-    best: usize,
-    seconds: [f64; 3],
-    steps: [usize; 2],
+/// One of the builders that explore together.
+pub struct Explorer {
+    desk: Desk,
+    memory: Memory,
+    pool: Pool,
+    best: Site,
+    met: usize,
+    new: Vec<Site>,
+    /// Per edit: how often it was tried, kept, and gave the lightest one so far.
+    pub used: [[usize; 3]; EDITS.len()],
 }
 
-/// Goes on from a flyer for so many seconds.
+impl Explorer {
+    /// Goes on from this flyer, as builder `me`.
+    pub fn new(start: &Layout, seed: u64, me: usize) -> Self {
+        let best = Site::new(start.clone());
+        let mut pool = Pool(BTreeMap::new());
+        pool.add(best.clone());
+        Explorer { desk: Desk { mixer: Mixer(seed * 1000 + me as u64), ways: BTreeMap::new() }, memory: Memory::default(), pool, best, met: 0, new: vec![], used: Default::default() }
+    }
+
+    /// The lightest flyer that any of the builders found.
+    pub fn best(&self) -> &Layout {
+        &self.best.layout
+    }
+
+    /// Changes flyers until it has met the others so many times.
+    pub async fn go(&mut self, crew: &Crew<'_>, meetings: usize, watch: Watch<'_>) {
+        for _ in 0..meetings {
+            let mut work = 0;
+            let mut new = std::mem::take(&mut self.new);
+            while work < WORK {
+                let (which, site) = self.change(&mut work);
+                self.used[which][0] += 1;
+                let Some(site) = site.filter(|site| self.pool.add(site.clone())) else { continue };
+                self.used[which][1] += 1;
+                if self.better(&site) {
+                    self.used[which][2] += 1;
+                    watch(&self.best.loads, &|| self.best.layout.clone());
+                }
+                new.retain(|old: &Site| (old.size(), &old.words) != (site.size(), &site.words));
+                new.push(site);
+            }
+            let news = crew.share(0..crew.count, new.iter().map(|site| site.layout.clone()).collect::<Vec<_>>()).await;
+            self.met += 1;
+            if self.met % (knob("ISLAND", 1.0) as usize).pow(2) != 0 {
+                self.new = new;
+            }
+            let met = self.met;
+            let apart = |other: usize| (knob("ISLAND", 1.0) as usize).pow((other ^ crew.me).ilog2());
+            for site in news.into_iter().enumerate().filter(|n| n.0 != crew.me && met % apart(n.0) == 0).flat_map(|n| n.1).map(Site::new) {
+                self.better(&site);
+                self.pool.add(site);
+            }
+        }
+    }
+
+    /// Is it the lightest so far?
+    fn better(&mut self, site: &Site) -> bool {
+        let better = site.loads < self.best.loads;
+        if better {
+            self.best = site.clone();
+        }
+        better
+    }
+
+    /// Makes one change to one of the flyers, and gives it some turns of squeezers. `work` counts what that costs: a step takes as long as the
+    /// flyer has segments. Also says which edit it was.
+    fn change(&mut self, work: &mut usize) -> (usize, Option<Site>) {
+        let from = self.pool.pick(&mut self.desk.mixer);
+        from.tried += 1;
+        let mut turn = self.desk.mixer.below(EDITS.iter().map(|e| e.1).sum());
+        let which = EDITS.iter().position(|e| { let own = turn < e.1; turn = turn.wrapping_sub(e.1); own }).unwrap();
+        *work += 30;
+        let Some((layout, loose)) = self.desk.edit(which, from) else { return (which, None) };
+        let words: Vec<u64> = layout.world.segments.iter().map(|w| w.moves).collect();
+        let pairs = pairs(&layout, &mut self.desk.mixer);
+        let timing = self.desk.ways(layout.world.c, &words).timing(&words, &|s, v| pairs[v] >> s & 1 == 1);
+        let Ok(plan) = Plan::with(&timing, &mut self.memory) else { return (which, None) };
+        let tables = Tables::with(&plan, &mut self.memory);
+        let mut b = Builder::new(&plan, &tables, &SQUEEZERS.map(|s| s.1), self.desk.mixer.below(1 << 30) as u64);
+        let state = b.adopt(&layout, loose);
+        let first = b.steps;
+        let trial = if which == 0 { (TRIAL as f64 * knob("LONG", 1.0)) as usize } else { TRIAL };
+        let site = state.map(|state| {
+            let loads = b.loads(&state);
+            let mut found = Found { energy: b.energy(&loads), rank: ranked(&loads), best: state.clone(), state };
+            while b.steps < first + trial {
+                let heat = HEAT * (1.0 - (b.steps - first) as f64 / trial as f64);
+                if let Some(next) = b.turn(&found, heat) {
+                    b.accept(&mut found, next, f64::INFINITY);
+                }
+            }
+            Site::new(b.layout(&found.best))
+        });
+        *work += (b.steps + PLANNING) * words.len();
+        (which, site)
+    }
+}
+
+/// Goes on from a flyer for so many seconds, with every builder on a thread of its own.
 pub fn explore(start: &Layout, seconds: f64, seed: u64, watch: Watch) -> Layout {
-    let began = Instant::now();
-    let (trial, gen, close) = (knob("TRIAL", 300.0) as usize, knob("GEN", 2000.0) as usize, knob("CLOSE", 4.0) as usize);
-    let (slack, pick) = (knob("SLACK", 4.0), knob("PICK", 3.0) as usize);
-    let tired = knob("TIRED", 0.5);
-    let turns: Vec<usize> = std::env::var("EDITS").unwrap_or("4,4,2,3,1,2,1".into()).split(',').map(|x| x.parse().unwrap()).collect();
+    let began = std::time::Instant::now();
     let all = crew::threads(BUILDERS, async |crew| {
-        let mut desk = Desk { mixer: Mixer(seed * 1000 + crew.me as u64), ways: BTreeMap::new() };
-        let first = Site::new(start.clone());
-        let mut memory = Memory::default();
-        let mut best = first.clone();
-        let mut pool = Pool(BTreeMap::new(), knob("KEEP", 6.0) as usize);
-        pool.add(first);
-        let mut used = vec![Used::default(); EDITS.len()];
-        let mut waited = (0.0, 0.0);
+        let mut explorer = Explorer::new(start, seed, crew.me);
         loop {
-            let mut steps = 0;
-            let mut new: Vec<Site> = vec![];
-            while steps < gen {
-                let from = pool.pick(&mut desk.mixer, pick, tired);
-                from.tried += 1;
-                let mut turn = desk.mixer.below(turns.iter().sum());
-                let which = turns.iter().position(|&t| { let own = turn < t; turn = turn.wrapping_sub(t); own }).unwrap();
-                let used = &mut used[which];
-                used.tried += 1;
-                steps += 10;
-                let time = Instant::now();
-                let Some((layout, loose)) = desk.edit(which, from) else { used.seconds[0] += time.elapsed().as_secs_f64(); continue };
-                used.edited += 1;
-                let words: Vec<u64> = layout.world.segments.iter().map(|w| w.moves).collect();
-                let pairs = pairs(&layout, close, &mut desk.mixer);
-                let timing = desk.ways(layout.world.c, &words).timing(&words, &|s, v| pairs[v] >> s & 1 == 1);
-                let Ok(plan) = Plan::with(&timing, &mut memory) else { used.seconds[0] += time.elapsed().as_secs_f64(); continue };
-                let tables = Tables::with(&plan, &mut memory);
-                let mut b = Builder::new(&plan, &tables, &SQUEEZERS.map(|s| s.1), desk.mixer.below(1 << 30) as u64);
-                used.planned += 1;
-                used.seconds[0] += time.elapsed().as_secs_f64();
-                let time = Instant::now();
-                let state = b.adopt(&layout, loose);
-                used.seconds[1] += time.elapsed().as_secs_f64();
-                used.steps[0] += b.steps;
-                steps += b.steps;
-                let Some(state) = state else { continue };
-                used.put += 1;
-                let time = Instant::now();
-                let (first, least) = (b.steps, pool.least((layout.world.c, words.len())));
-                let mut found = Found { energy: b.energy(&b.loads(&state)), rank: ranked(&b.loads(&state)), best: state.clone(), state };
-                let mut check = trial / 8;
-                while b.steps < first + trial {
-                    let done = b.steps - first;
-                    if done >= check {
-                        // Far too heavy for how far it is.
-                        if found.energy > least * (1.0 + slack * (trial - done) as f64 / trial as f64) {
-                            break;
-                        }
-                        check *= 2;
-                    }
-                    let heat = 0.2 * (1.0 - done as f64 / trial as f64);
-                    if let Some(next) = b.turn(&found, heat) {
-                        b.accept(&mut found, next, f64::INFINITY);
-                    }
-                }
-                used.steps[1] += b.steps - first;
-                steps += b.steps - first;
-                let next = Site::new(b.layout(&found.best));
-                used.seconds[2] += time.elapsed().as_secs_f64();
-                if pool.add(next.clone()) {
-                    used.kept += 1;
-                    if next.loads < best.loads {
-                        used.best += 1;
-                        best = next.clone();
-                        watch(&best.loads, &|| best.layout.clone());
-                    }
-                    new.retain(|old| (old.size(), &old.words) != (next.size(), &next.words));
-                    new.push(next);
-                }
-            }
-            let mine: Vec<Layout> = new.into_iter().map(|site| site.layout).collect();
-            let time = Instant::now();
-            let news = crew.share(0..crew.count, mine).await;
-            waited.0 += time.elapsed().as_secs_f64();
-            let time = Instant::now();
-            for layout in news.into_iter().enumerate().filter(|n| n.0 != crew.me).flat_map(|n| n.1) {
-                pool.add(Site::new(layout));
-            }
-            waited.1 += time.elapsed().as_secs_f64();
+            explorer.go(&crew, 1, watch).await;
             if crew.share(0..crew.count, began.elapsed().as_secs_f64() >= seconds).await.contains(&true) {
-                return (best, used, pool, waited);
+                return explorer;
             }
         }
     });
     if std::env::var("SHOW").is_ok() {
-        eprintln!("sizes {}", all[0].2.0.iter().map(|((c, n), s)| format!("{c}/{n}: {}", s.iter().map(|s| s.loads[0].to_string()).collect::<Vec<_>>().join(" "))).collect::<Vec<_>>().join(", "));
-        eprintln!("waited {:.1} s, put in pool {:.1} s", all.iter().map(|a| a.3.0).sum::<f64>(), all.iter().map(|a| a.3.1).sum::<f64>());
+        eprintln!("sizes {}", all[0].pool.0.iter().map(|((c, n), s)| format!("{c}/{n}: {}", s.iter().map(|s| s.loads[0].to_string()).collect::<Vec<_>>().join(" "))).collect::<Vec<_>>().join(", "));
         for (e, name) in EDITS.iter().enumerate() {
-            let mut sum = Used::default();
-            for u in all.iter().map(|a| &a.1[e]) {
-                (sum.tried, sum.edited, sum.planned, sum.put, sum.kept, sum.best) = (sum.tried + u.tried, sum.edited + u.edited, sum.planned + u.planned, sum.put + u.put, sum.kept + u.kept, sum.best + u.best);
-                (0..3).for_each(|i| sum.seconds[i] += u.seconds[i]);
-                (0..2).for_each(|i| sum.steps[i] += u.steps[i]);
-            }
-            let ms = |i: usize, n: usize| 1e3 * sum.seconds[i] / n.max(1) as f64;
-            eprintln!("{name:6} tried {:5} edited {:5} planned {:5} put {:5} kept {:5} best {:3}; ms: plan {:6.1} put {:6.1} squeeze {:6.1}; steps put {:3} squeeze {:3}; seconds {:.1}", sum.tried, sum.edited, sum.planned, sum.put, sum.kept, sum.best,
-                ms(0, sum.tried), ms(1, sum.planned), ms(2, sum.put), sum.steps[0] / sum.planned.max(1), sum.steps[1] / sum.put.max(1), sum.seconds.iter().sum::<f64>());
+            eprintln!("{:6} {:?}", name.0, (0..3).map(|i| all.iter().map(|a| a.used[e][i]).sum::<usize>()).collect::<Vec<_>>());
         }
     }
-    all.into_iter().map(|a| a.0).min_by(|a, b| a.loads.cmp(&b.loads)).unwrap().layout
+    all[0].best().clone()
 }
 
 impl Builder<'_> {

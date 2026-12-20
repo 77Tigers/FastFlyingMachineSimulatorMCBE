@@ -1,18 +1,26 @@
 //! The constructor for the graph editor: a timing in (see `Timing::read`) and maybe a flyer to go on from, a flyer or an error out. The page
 //! runs several of these, one per builder, that work together as in `build/crew.rs`: what one tells another goes through the page.
 //! Memory for the text comes from `ff_alloc` and goes back with `ff_free`, see `src/wasm.rs` of the engine.
-use super::{build::{self, crew::{Crew, Line}}, export::flies, import, layout::Layout, timing::{Plan, Timing}};
+use super::{build::{self, crew::{Crew, Line}, explore::Explorer}, export::flies, import, layout::Layout, timing::{Plan, Timing}};
 use fastflyer::Flyer;
 use std::{cell::RefCell, future::Future, pin::Pin, rc::Rc, task::{Context, Poll, Waker}};
 
-/// A flyer or a text, a number that is lower for lighter flyers, and where the segments are: see `Layout::marks`.
+/// A flyer or a text, a number that is lower for lighter flyers, where the segments are (see `Layout::marks`) and how heavy each is, and
+/// the timing as text if the graph may be another one now.
 #[derive(Default)]
-struct Output(Vec<u8>, f64, Vec<[i32; 3]>);
+struct Output {
+    bytes: Vec<u8>,
+    weight: f64,
+    marks: Vec<[i32; 4]>,
+    graph: Vec<u8>,
+}
 
 thread_local! {
-    static OUTPUT: RefCell<Output> = const { RefCell::new(Output(vec![], 0.0, vec![])) };
+    static OUTPUT: RefCell<Output> = const { RefCell::new(Output { bytes: vec![], weight: 0.0, marks: vec![], graph: vec![] }) };
     /// The last timing and its plan: the next build is mostly for the same one.
     static PLAN: RefCell<Option<(Vec<u8>, Rc<Plan>)>> = const { RefCell::new(None) };
+    /// What this builder knows, from one `gc_explore` to the next.
+    static EXPLORER: RefCell<Option<Explorer>> = const { RefCell::new(None) };
     /// The build that goes on when `gc_go` is called.
     static WORK: RefCell<Option<Work>> = const { RefCell::new(None) };
 }
@@ -58,6 +66,10 @@ impl Line for Page {
     }
 }
 
+fn marks(layout: &Layout) -> Vec<[i32; 4]> {
+    layout.marks().into_iter().zip(layout.loads()).map(|([x, y, z], load)| [x, y, z, load as i32]).collect()
+}
+
 /// A layout as the output, if its flyer flies.
 fn output(layout: &Layout) -> Result<Output, String> {
     let loads = layout.loads();
@@ -67,7 +79,17 @@ fn output(layout: &Layout) -> Result<Output, String> {
     if problem.is_some() || !(0..4).all(|s| flies(&flyer, c, per, 20, (s, (s * 5 % 16) as u8, (s * 3 % 16) as u8))) {
         return Err(format!("the flyer does not fly, please report this graph ({})", problem.unwrap_or("no reason found".into())));
     }
-    Ok(Output(flyer.to_bytes().map_err(|e| e.to_string())?, build::score(&loads), layout.marks()))
+    Ok(Output { bytes: flyer.to_bytes().map_err(|e| e.to_string())?, weight: build::score(&loads), marks: marks(layout), graph: vec![] })
+}
+
+/// Lets the page see a flyer on the way, if it wants to.
+fn offer(loads: &[usize], layout: &dyn Fn() -> Layout, output: fn(&Layout) -> Result<Output, String>) {
+    if unsafe { wants(build::score(loads)) } == 1 {
+        if let Ok(flyer) = output(&layout()) {
+            put(Ok(flyer));
+            unsafe { show() }
+        }
+    }
 }
 
 /// The flyer. `known`: one to go on from, if there is any and it can be read. `effort`: 1 for the usual steps, by all builders together. On the
@@ -76,27 +98,35 @@ async fn construct(text: Vec<u8>, known: Vec<u8>, seed: u32, effort: f64, (me, c
     let plan = plan(&text)?;
     let known = if known.is_empty() { None } else { read(&known).ok() };
     let steps = (build::usual_steps(&plan) as f64 * effort) as usize;
-    let watch = |loads: &[usize], layout: &dyn Fn() -> Layout| {
-        if unsafe { wants(build::score(loads)) } == 1 {
-            if let Ok(flyer) = output(&layout()) {
-                put(Ok(flyer));
-                unsafe { show() }
-            }
-        }
-    };
     let crew = Crew { line: &Page, me, count };
-    output(&build::build_in(&crew, &plan, steps.max(1), seed as u64, known.as_ref(), &watch).await.ok_or("nothing found")?)
+    output(&build::build_in(&crew, &plan, steps.max(1), seed as u64, known.as_ref(), &|loads, layout| offer(loads, layout, output)).await.ok_or("nothing found")?)
+}
+
+/// A flyer with its graph.
+fn explored(layout: &Layout) -> Result<Output, String> {
+    Ok(Output { graph: Timing::of(layout)?.write().into_bytes(), ..output(layout)? })
+}
+
+/// Small changes to a flyer and its graph, until the builders have met so many times. Without a flyer they go on from where they were.
+async fn explore(known: Vec<u8>, seed: u32, meetings: usize, (me, count): (usize, usize)) -> Result<Output, String> {
+    let last = EXPLORER.with(|e| e.borrow_mut().take());
+    let mut explorer = if known.is_empty() { last.ok_or("nothing to go on from")? } else { Explorer::new(&read(&known)?, seed as u64, me) };
+    let crew = Crew { line: &Page, me, count };
+    explorer.go(&crew, meetings, &|loads, layout| offer(loads, layout, explored)).await;
+    let best = explored(explorer.best());
+    EXPLORER.with(|e| *e.borrow_mut() = Some(explorer));
+    best
 }
 
 /// The timing of a flyer as text.
 fn timing(flyer: &[u8]) -> Result<Output, String> {
     let layout = read(flyer)?;
-    Ok(Output(Timing::of(&layout)?.write().into_bytes(), 0.0, layout.marks()))
+    Ok(Output { bytes: Timing::of(&layout)?.write().into_bytes(), marks: marks(&layout), ..Output::default() })
 }
 
 fn put(result: Result<Output, String>) -> u32 {
     let good = result.is_ok();
-    OUTPUT.with(|o| *o.borrow_mut() = result.unwrap_or_else(|error| Output(error.into_bytes(), 0.0, vec![])));
+    OUTPUT.with(|o| *o.borrow_mut() = result.unwrap_or_else(|error| Output { bytes: error.into_bytes(), ..Output::default() }));
     good as u32
 }
 unsafe fn bytes<'a>(from: *const u8, count: usize) -> &'a [u8] {
@@ -110,6 +140,16 @@ unsafe fn bytes<'a>(from: *const u8, count: usize) -> &'a [u8] {
 #[no_mangle]
 pub unsafe extern "C" fn gc_build(text: *const u8, length: usize, known: *const u8, size: usize, seed: u32, effort: f64, me: usize, count: usize) -> u32 {
     let work = construct(bytes(text, length).to_vec(), bytes(known, size).to_vec(), seed, effort, (me, count));
+    WORK.with(|w| *w.borrow_mut() = Some(Box::pin(work)));
+    gc_go()
+}
+/// The same for a flyer whose graph may change too, see `explore`.
+///
+/// # Safety
+/// `known` must point to `size` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn gc_explore(known: *const u8, size: usize, seed: u32, meetings: usize, me: usize, count: usize) -> u32 {
+    let work = explore(bytes(known, size).to_vec(), seed, meetings, (me, count));
     WORK.with(|w| *w.borrow_mut() = Some(Box::pin(work)));
     gc_go()
 }
@@ -135,22 +175,30 @@ pub unsafe extern "C" fn gc_timing(flyer: *const u8, length: usize) -> u32 {
 }
 #[no_mangle]
 pub extern "C" fn gc_ptr() -> *const u8 {
-    OUTPUT.with(|o| o.borrow().0.as_ptr())
+    OUTPUT.with(|o| o.borrow().bytes.as_ptr())
 }
 #[no_mangle]
 pub extern "C" fn gc_len() -> usize {
-    OUTPUT.with(|o| o.borrow().0.len())
+    OUTPUT.with(|o| o.borrow().bytes.len())
 }
 #[no_mangle]
 pub extern "C" fn gc_weight() -> f64 {
-    OUTPUT.with(|o| o.borrow().1)
+    OUTPUT.with(|o| o.borrow().weight)
 }
-/// Three numbers for every segment, and how many segments.
 #[no_mangle]
-pub extern "C" fn gc_marks() -> *const [i32; 3] {
-    OUTPUT.with(|o| o.borrow().2.as_ptr())
+pub extern "C" fn gc_graph_ptr() -> *const u8 {
+    OUTPUT.with(|o| o.borrow().graph.as_ptr())
+}
+#[no_mangle]
+pub extern "C" fn gc_graph_len() -> usize {
+    OUTPUT.with(|o| o.borrow().graph.len())
+}
+/// Four numbers for every segment, and how many segments.
+#[no_mangle]
+pub extern "C" fn gc_marks() -> *const [i32; 4] {
+    OUTPUT.with(|o| o.borrow().marks.as_ptr())
 }
 #[no_mangle]
 pub extern "C" fn gc_count() -> usize {
-    OUTPUT.with(|o| o.borrow().2.len())
+    OUTPUT.with(|o| o.borrow().marks.len())
 }

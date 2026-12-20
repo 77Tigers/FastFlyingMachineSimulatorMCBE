@@ -105,6 +105,7 @@
         <div class="panel-section"><div class="section-head"><span>EDITING</span></div>
           <label class="layout-pick" for="build" title="In Edit mode a change of the graph makes a flyer for it, which gets lighter while you watch. It stops by itself when it finds nothing lighter for a while, or it goes on until you change something.">Build<select id="build">
           <option value="off">Off, only estimates</option><option value="on" selected>After every change</option><option value="more">After every change, keep going</option></select></label>
+          <label class="toggle" title="A build may also change the graph, a little at a time: it looks for the flyer with the lowest PL that is as fast. Undo brings your graph back"><input id="explore" type="checkbox">Explorer mode</label>
           <label class="layout-pick" for="layout" title="How Tidy (T) and a new flyer arrange the graph">Layout<select id="layout">
           <option value="circle">Main ring on a circle</option><option value="front">As in the flyer, from the front</option><option value="isometric">As in the flyer, isometric</option></select></label>
         </div>
