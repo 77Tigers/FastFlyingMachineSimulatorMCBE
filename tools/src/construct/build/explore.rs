@@ -6,7 +6,7 @@
 //! Flyers of another size are hard to compare: a segment more makes a flyer heavier at first. So the lightest one of every size is kept, and all
 //! of them are changed on and on.
 use super::*;
-use crate::construct::{physics::Track, timing::Without};
+use crate::construct::{physics::{Track, World}, timing::Without};
 use crate::construct::ways::Ways;
 use std::collections::BTreeMap;
 
@@ -59,6 +59,9 @@ const NOTHING: usize = 999;
 
 /// What can be changed, and how many turns it gets.
 const EDITS: [(&str, usize); 7] = [("none", 4), ("word", 4), ("goes", 2), ("split", 3), ("join", 1), ("half", 2), ("cycle", 1)];
+
+/// The number of one more: something else altogether.
+const ANEW: usize = EDITS.len();
 
 /// The lightest flyers of every size, each with other words.
 struct Pool(BTreeMap<Size, Vec<Site>>);
@@ -186,7 +189,7 @@ impl Desk {
                 }
                 (!gone.is_empty()).then(|| (without(&gone), 0))
             }
-            _ => {
+            6 => {
                 // A part of the cycle in which every segment makes its share of the moves goes, or comes twice.
                 let m = words[0].count_ones() as i32;
                 let part = (1..=c).find(|p| c % p == 0 && m * p % c == 0)?;
@@ -210,6 +213,24 @@ impl Desk {
                 next.pistons.clear();
                 next.world.pistons.clear();
                 Some((next, u64::MAX >> (64 - n)))
+            }
+            _ => {
+                // Something else altogether: a few segments with words that are turns of one or two others.
+                let m = words[0].count_ones() as i32;
+                for _ in 0..20 {
+                    let some: Vec<u64> = (0..1 + self.mixer.below(2)).map(|_| {
+                        // Moves are at least 2 ticks apart: the free ticks that are left go between them at random.
+                        let mut gaps = vec![2; m as usize];
+                        (0..c - 2 * m).for_each(|_| gaps[self.mixer.below(m as usize)] += 1);
+                        gaps.iter().fold((0u64, 0), |(word, t), gap| (word | 1 << t, t + gap)).0
+                    }).collect();
+                    let words: Vec<u64> = (0..2 + self.mixer.below(5)).map(|_| Track::later(c, some[self.mixer.below(some.len())], self.mixer.below(c as usize) as i32)).collect();
+                    if self.ways(c, &words).work(&words) {
+                        let world = World { c, segments: words.iter().map(|&w| Track::new(c, w)).collect(), slime: vec![true; words.len()], pistons: vec![] };
+                        return Some((Layout { world, cells: vec![], pistons: vec![] }, 0));
+                    }
+                }
+                None
             }
         }
     }
@@ -247,7 +268,7 @@ pub struct Explorer {
     pool: Pool,
     best: Site,
     /// Per edit: how often it was tried, kept, and gave the lightest one so far.
-    pub used: [[usize; 3]; EDITS.len()],
+    pub used: [[usize; 3]; EDITS.len() + 1],
 }
 
 impl Explorer {
@@ -313,7 +334,11 @@ impl Explorer {
         let from = self.pool.pick(&mut self.desk.mixer);
         from.tried += 1;
         let mut turn = self.desk.mixer.below(EDITS.iter().map(|e| e.1).sum());
-        let which = EDITS.iter().position(|e| { let own = turn < e.1; turn = turn.wrapping_sub(e.1); own }).unwrap();
+        let mut which = EDITS.iter().position(|e| { let own = turn < e.1; turn = turn.wrapping_sub(e.1); own }).unwrap();
+        // It may be impossible to make a flyer that will do out of this one.
+        if self.best.loads[0] == NOTHING && self.desk.mixer.below(2) == 1 {
+            which = ANEW;
+        }
         *work += 30;
         let Some((layout, loose)) = self.desk.edit(which, from) else { return (which, None) };
         let words: Vec<u64> = layout.world.segments.iter().map(|w| w.moves).collect();
@@ -325,7 +350,7 @@ impl Explorer {
         let Ok(plan) = Plan::with(&timing, &mut self.memory) else { return (which, None) };
         let tables = Tables::with(&plan, &mut self.memory);
         let mut b = Builder::new(&plan, &tables, &SQUEEZERS.map(|s| s.1), self.desk.mixer.below(1 << 30) as u64);
-        let state = b.adopt(&layout, loose);
+        let state = if layout.cells.is_empty() { b.start(3) } else { b.adopt(&layout, loose) };
         let first = b.steps;
         let site = state.map(|state| {
             let loads = b.loads(&state);
@@ -357,7 +382,7 @@ pub fn explore(start: &Layout, without: Without, seconds: f64, seed: u64, watch:
     });
     if std::env::var("SHOW").is_ok() {
         eprintln!("sizes {}", all[0].pool.0.iter().map(|((c, n), s)| format!("{c}/{n}: {}", s.iter().map(|s| s.loads[0].to_string()).collect::<Vec<_>>().join(" "))).collect::<Vec<_>>().join(", "));
-        for (e, name) in EDITS.iter().enumerate() {
+        for (e, name) in EDITS.iter().chain([&("anew", 0)]).enumerate() {
             eprintln!("{:6} {:?}", name.0, (0..3).map(|i| all.iter().map(|a| a.used[e][i]).sum::<usize>()).collect::<Vec<_>>());
         }
     }
