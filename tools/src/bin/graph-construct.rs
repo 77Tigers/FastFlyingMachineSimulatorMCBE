@@ -2,6 +2,7 @@
 //!     changes a little at a time. The blocks to leave out: slime honey piston sticky redstone observer rod (a timing has a line "without rod sticky" for that)
 //! graph-construct free WORD...    the timing in which any segment may make the moves of any other
 //! graph-construct check FLYER...     does the constructor's physics accept these flyers?
+//! graph-construct read FLYER...    can the builder go on from these flyers? If not, what it would have to build anew, and why
 //! graph-construct parts TIMING FLYER...    per segment: glue that a piston or power block needs, other glue, power, pistons
 //! graph-construct squeeze DIR [--full] [--seeds N] [--ms N] [--only TEXT] [--mix NAME=N,NAME=N]...
 //!     compares squeezers: the usual mix and each other one (how many turns each squeezer gets) do a small build of every timing DIR/*.txt
@@ -303,6 +304,16 @@ fn main() {
             }
             println!("{good} accepted, {bad} rejected, {skipped} skipped");
         }
+        Some("read") => for file in &args[1..] {
+            match import::layout(&Flyer::load(file).expect(file)).and_then(|layout| build::known::missing(&layout)) {
+                Ok(missing) if missing.is_empty() => println!("whole {file}"),
+                Ok(missing) => {
+                    println!("PART  {file}: {} pistons", missing.len());
+                    missing.iter().for_each(|why| println!("      {why}"));
+                }
+                Err(reason) => println!("NOT   {file}: {reason}"),
+            }
+        },
         Some("build") => {
             let option = |name: &str| args.iter().position(|a| a == name).map(|i| args[i + 1].clone());
             // A known flyer: go on from its layout, with its timing or another one with the same words.

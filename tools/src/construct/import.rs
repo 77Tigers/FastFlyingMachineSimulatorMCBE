@@ -187,9 +187,6 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
             if roles.iter().any(|r| r.fire == fire && r.hold == hold && r.track == track && r.x == x) {
                 continue;
             }
-            if roles.iter().any(|r| r.fire == fire) {
-                return Err("a piston does not do the same every time that it fires".into());
-            }
             roles.push(Role { track, fire, hold, x, carry: vec![], wait: Bits::default(), ago: 0 });
         }
         let x = roles.first().ok_or("a piston does not fire")?.x;
@@ -220,8 +217,22 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
             }
         }
     }
-    let mut out = Layout { world: World { c: c as i32, segments, slime, pistons, together, relays: vec![] }, cells, pistons: places };
+    // Where pistons go along by chance, what a piston moves at most has to be counted.
+    let chance = |q: &Piston| q.roles.iter().enumerate().any(|(i, r)| q.roles[..i].iter().any(|o| o.fire == r.fire));
+    let some: Vec<usize> = (0..pistons.len()).filter(|&q| chance(&pistons[q])).collect();
+    let counted = (!some.is_empty()).then(|| {
+        let mut sizes: BTreeMap<(usize, usize), usize> = BTreeMap::new();
+        seen.iter().flat_map(|s| s.by.iter().enumerate().filter(|b| *b.1 != usize::MAX)).for_each(|(t, &by)| *sizes.entry((t, by)).or_default() += 1);
+        let mut most = vec![0; segments.len()];
+        for ((_, by), size) in sizes {
+            let victim = pistons[segment[by]].victim;
+            most[victim] = size.max(most[victim]);
+        }
+        most
+    });
+    let mut out = Layout { world: World { c: c as i32, segments, slime, pistons, together, relays: vec![] }, cells, pistons: places, counted };
     out.relays();
+    some.into_iter().for_each(|q| out.wander(q));
     out.settle();
     Ok(out)
 }
@@ -251,6 +262,41 @@ fn complete(pistons: &mut [Piston]) {
 }
 
 impl Layout {
+    /// Everything that a piston which goes along by chance may do: not all of that has to happen while it is watched.
+    fn wander(&mut self, q: usize) {
+        let (world, (lane, x), c) = (&self.world, self.pistons[q], self.world.c);
+        let near: Vec<(Atom, bool, i32)> = self.atoms().into_iter().filter(|(_, at, _)| (at.0 - lane.0).abs() + (at.1 - lane.1).abs() <= 1)
+            .map(|(a, at, y)| (a, at != lane, y - x)).collect();
+        let mut roles: Vec<Role> = vec![];
+        for first in &world.pistons[q].roles {
+            if roles.iter().any(|r| r.fire == first.fire) {
+                continue;
+            }
+            // Where it is, and the ticks at which it went along.
+            let mut ways = vec![(first.at(first.fire), Bits::default())];
+            for t in first.fire..first.fire + c {
+                ways = ways.into_iter().flat_map(|(at, moves)| {
+                    let taken = near.iter().any(|&(a, side, d)| {
+                        let (Atom::Glue(s) | Atom::Solid(s) | Atom::Slick(s)) = a else { return false };
+                        let (glue, gap) = (matches!(a, Atom::Glue(_)), d + world.segments[s].made(t) - at);
+                        world.segments[s].goes(t) && if side { glue && gap == 0 } else { gap == -1 || glue && gap == 1 }
+                    });
+                    let late = first.since(t) == 3 || t > first.fire && moves.has((t - 1).rem_euclid(c) as usize);
+                    let (goes, stays) = (taken && first.since(t) > 2, !taken || first.since(t) < 3 || late);
+                    let on = (at + 1, moves.clone().or(&Bits::one(t.rem_euclid(c) as usize)));
+                    goes.then_some(on).into_iter().chain(stays.then_some((at, moves)))
+                }).collect();
+            }
+            let back = first.at(first.fire + c);
+            roles.extend(ways.into_iter().map(|(at, moves)| {
+                let track = Track::new(c, moves);
+                // One that does not get back in time is wrong, and then it is where it should not be.
+                Role { x: first.at(first.fire) - track.made(first.fire) + at - back, track, ..first.clone() }
+            }));
+        }
+        self.world.pistons[q].roles = roles;
+    }
+
     /// Finds the blocks that pass on the power of another segment.
     fn relays(&mut self) {
         let (atoms, segments) = (self.atoms(), &self.world.segments);

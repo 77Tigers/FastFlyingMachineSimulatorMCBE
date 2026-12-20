@@ -120,7 +120,7 @@ parts! {
     Source { segment kind at through }
     State { choice ties glue sources pistons orbits symmetry middle }
     Found { state energy best rank }
-    Layout { world cells pistons }
+    Layout { world cells pistons counted }
     World { c segments slime pistons together relays }
     Link { from on to ahead }
     Joint { of with tick blocks }

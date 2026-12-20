@@ -138,6 +138,11 @@ impl Role {
     pub fn shoved(&self, behind: &Role, d: i32) -> Bits {
         (0..self.track.c).filter(|&t| self.track.goes(t) && behind.track.goes(t) && d + behind.at(t) == self.at(t) - 1).map(|t| t as usize).collect()
     }
+    /// The segment that brings it to its victim: the last one other than that to carry it before it fires.
+    pub fn source(&self, victim: usize) -> Option<usize> {
+        let by = |back: i32| self.carry[(self.fire - back).rem_euclid(self.track.c) as usize].iter().filter(|&s| s != victim).min();
+        (1..self.track.c).find_map(by)
+    }
     /// Ticks since it fired, 0..c, where it is still 1 for as long as power keeps it out.
     pub fn since(&self, t: i32) -> i32 {
         let since = (t - self.fire).rem_euclid(self.track.c);
@@ -157,7 +162,20 @@ pub struct Piston {
     pub victim: usize,
     /// Pistons of one column swap roles at random, so two of them never have the same one.
     pub column: usize,
+    /// In a real flyer there may be several for one tick at which it fires: then it depends on the order of updates where it goes along.
     pub roles: Vec<Role>,
+}
+
+impl Piston {
+    /// At the start of tick t it may still be on its way, or not be back in yet. If something takes it along then, it depends on the order of updates
+    /// whether it goes. Is that so for this role, and can it do the other thing as well?
+    pub fn either(&self, role: &Role, t: i32) -> bool {
+        let c = role.track.c;
+        let ago = (t - role.fire).rem_euclid(c);
+        let before = |o: &Role| (0..ago).all(|k| o.track.goes(role.fire + k) == role.track.goes(role.fire + k));
+        (role.since(t) == 3 || role.since(t) > 3 && role.track.goes(t - 1))
+            && self.roles.iter().any(|o| o.fire == role.fire && o.track.goes(t) != role.track.goes(t) && before(o))
+    }
 }
 
 #[derive(Clone)]
@@ -339,8 +357,8 @@ impl World {
                     && match since {
                         0 => q.sticky || !own,
                         1 | 2 => false,
-                        3 => true,
-                        _ => !goes || !role.carry[t as usize].has(seg),
+                        _ if goes && role.carry[t as usize].has(seg) => since == 3 && !q.either(role, t),
+                        _ => !q.either(role, t),
                     }
             }
         }

@@ -156,9 +156,7 @@ impl Timing {
         for q in &world.pistons {
             for role in &q.roles {
                 let tick = if q.sticky { role.back() } else { role.fire } % world.c;
-                // The last to carry it before it fired, other than the victim, brought it.
-                let by = |back: i32| role.carry[(role.fire - back).rem_euclid(world.c) as usize].iter().filter(|&s| s != q.victim).min();
-                let source = (1..world.c).find_map(by).ok_or("a piston that nobody brings")?;
+                let source = role.source(q.victim).ok_or("a piston that nobody brings")?;
                 let by = (0..world.c).map(|t| {
                     let carry = role.carry[t as usize];
                     if carry.has(source) && !(world.touches(q, role, t) && carry.has(q.victim)) { Some(source) } else { carry.iter().min() }

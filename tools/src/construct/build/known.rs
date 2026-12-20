@@ -1,8 +1,10 @@
 //! Reads a flyer that exists as a state, so that the builder can go on from there.
 use super::*;
+use crate::construct::{physics::{Piston, Track}, timing::Timing};
+use std::cmp::Reverse;
 
-/// How often to try to find out which segment is which. It stops when every piston has its arrow.
-const TRIES: usize = 500;
+/// How often to choose another one where several segments look the same, to find out which segment is which. It stops when every piston has its arrow.
+const TRIES: usize = 20;
 
 /// The layout with the segments of the plan, if it has any in common. Its clock may have to start later: a flyer is written as it is when
 /// the fewest blocks move.
@@ -21,8 +23,49 @@ pub(super) fn fit(plan: &Plan, layout: &Layout) -> Option<Layout> {
     Some(layout.onto(&plan.world.segments, &names))
 }
 
-/// Which segment of the plan each segment of a layout becomes: one that moves the same, chosen so that as many pistons as possible
-/// still go between segments that have such an arrow, and then so that the heavy ones count as little as possible. Also how many pistons those are.
+/// Arrows between segments that move in some way, and what each segment looks like from there.
+struct Graph<'a> {
+    words: Vec<&'a Bits>,
+    /// Per segment: the other end, and whether it is pushed, pulled, pushes or pulls.
+    ends: Vec<Vec<(usize, u64)>>,
+}
+
+impl<'a> Graph<'a> {
+    fn new(words: impl Iterator<Item = &'a Track>, arrows: impl Iterator<Item = (usize, usize, bool)>) -> Self {
+        let words: Vec<&Bits> = words.map(|w| &w.moves).collect();
+        let mut ends = vec![vec![]; words.len()];
+        for (from, to, sticky) in arrows {
+            ends[to].push((from, sticky as u64));
+            ends[from].push((to, 2 + sticky as u64));
+        }
+        ends.iter_mut().for_each(|e| { e.sort(); e.dedup(); });
+        Graph { words, ends }
+    }
+
+    /// Per segment a number for what it looks like from near by, then from further and further away. `named`: a number for those that are known.
+    fn looks(&self, named: &[Option<usize>]) -> Vec<Vec<u64>> {
+        let mix = |a: u64, b: u64| Mixer(a ^ b.rotate_left(32)).next();
+        let mut looks: Vec<Vec<u64>> = self.words.iter().zip(named).map(|(word, name)| {
+            let word = word.iter().fold(0, |all, t| mix(all, t as u64));
+            vec![name.map_or(word, |name| mix(1 << 40, name as u64))]
+        }).collect();
+        let mut kinds = 0;
+        for k in 0..self.words.len() {
+            let next: Vec<u64> = self.ends.iter().enumerate().map(|(s, ends)| ends.iter().fold(looks[s][k], |all, &(other, how)| all.wrapping_add(mix(looks[other][k], how)))).collect();
+            let seen = next.iter().collect::<HashSet<_>>().len();
+            if seen == kinds {
+                break;
+            }
+            kinds = seen;
+            looks.iter_mut().zip(next).for_each(|(look, new)| look.push(new));
+        }
+        looks
+    }
+}
+
+/// Which segment of the plan each segment of a layout becomes: one that moves the same and has the same arrows as far as possible, so that
+/// as many pistons as possible still go between segments that have such an arrow, and then so that the heavy ones count as little as possible.
+/// Also how many pistons those are.
 fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
     let (old, new) = (&layout.world, &plan.world);
     let arrows: HashSet<(usize, usize, bool)> = plan.spots.iter().zip(&new.pistons).map(|(spot, q)| (spot.source, q.victim, q.sticky)).collect();
@@ -40,23 +83,38 @@ fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
     let good = |names: &[Option<usize>]| (old.pistons.iter().zip(&carry).filter(|(q, carry)| names[q.victim].is_some_and(|to| {
         carry.iter().any(|&s| names[s].is_some_and(|from| into[to][q.sticky as usize].has(from)))
     })).count(), usize::MAX - heavy(names));
+    let from = Graph::new(old.segments.iter(), old.pistons.iter().filter_map(|q| Some((q.roles[0].source(q.victim)?, q.victim, q.sticky))));
+    let to = Graph::new(new.segments.iter(), arrows.into_iter());
     let mut mixer = Mixer(0);
     let mut best: Option<((usize, usize), Vec<Option<usize>>)> = None;
-    for _ in 0..TRIES {
-        if best.as_ref().is_some_and(|b| b.0.0 == old.pistons.len()) {
-            break;
-        }
-        let mut order: Vec<usize> = (0..old.segments.len()).collect();
-        mixer.shuffle(&mut order);
-        let mut names = vec![None; order.len()];
-        for (to, word) in new.segments.iter().enumerate() {
-            if let Some(&from) = order.iter().find(|&&s| names[s].is_none() && old.segments[s].moves == word.moves) {
-                names[from] = Some(to);
+    for k in 0..TRIES {
+        let mut names: Vec<Option<usize>> = vec![None; from.words.len()];
+        loop {
+            // The pair that looks the same from the furthest, of those one that can be mistaken for the fewest others.
+            let there: Vec<Option<usize>> = (0..to.words.len()).map(|b| names.iter().any(|&n| n == Some(b)).then_some(b)).collect();
+            let (here, there) = (from.looks(&names), (to.looks(&there), there));
+            let free: Vec<usize> = (0..to.words.len()).filter(|&b| there.1[b].is_none()).collect();
+            let same = |a: usize, b: usize| here[a].iter().zip(&there.0[b]).take_while(|(x, y)| x == y).count();
+            let pairs: Vec<(usize, usize, Vec<usize>)> = (0..names.len()).filter(|&a| names[a].is_none()).filter_map(|a| {
+                let far = free.iter().map(|&b| same(a, b)).max().filter(|&far| far > 0)?;
+                Some((far, a, free.iter().copied().filter(|&b| same(a, b) == far).collect()))
+            }).collect();
+            let Some((far, few)) = pairs.iter().map(|p| (p.0, Reverse(p.2.len()))).max().map(|m| (m.0, m.1.0)) else { break };
+            let first: Vec<_> = pairs.iter().filter(|p| (p.0, p.2.len()) == (far, few)).collect();
+            if few > 1 {
+                let (_, a, all) = first[if k == 0 { 0 } else { mixer.below(first.len()) }];
+                names[*a] = Some(if k == 0 && all.contains(a) { *a } else { all[mixer.below(all.len())] });
+                continue;
+            }
+            for (_, a, all) in first {
+                if !names.contains(&Some(all[0])) {
+                    names[*a] = Some(all[0]);
+                }
             }
         }
-        // Swap two that move the same for as long as that helps.
         let mut count = good(&names);
-        loop {
+        // Swap two that move the same for as long as that helps.
+        while count.0 < old.pistons.len() {
             let before = count;
             for (a, b) in (0..names.len()).flat_map(|a| (0..a).map(move |b| (a, b))).filter(|&(a, b)| old.segments[a].moves == old.segments[b].moves) {
                 names.swap(a, b);
@@ -70,8 +128,22 @@ fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
         if best.as_ref().is_none_or(|b| count > b.0) {
             best = Some((count, names));
         }
+        if best.as_ref().is_some_and(|b| b.0.0 == old.pistons.len()) {
+            break;
+        }
     }
     best.map(|((count, _), names)| (count, names)).unwrap_or_default()
+}
+
+/// What of a real flyer the builder cannot go on from: the reason why there is no plan for it, or one per piston that it would have to place anew.
+pub fn missing(layout: &Layout) -> Result<Vec<String>, String> {
+    let plan = Plan::new(&Timing::of(layout)?)?;
+    let tables = Tables::new(&plan);
+    let mut builder = Builder::new(&plan, &tables, &[1], 0);
+    let layout = fit(&plan, layout).ok_or("no segment fits")?;
+    let mut missing = vec![];
+    builder.read_with(&layout, Bits::default(), &mut |q, why| missing.push(format!("piston {q}: {why}"))).ok_or("the other pistons cannot make all moves")?;
+    Ok(missing)
 }
 
 impl Builder<'_> {
@@ -83,6 +155,11 @@ impl Builder<'_> {
 
     /// The same, but the glue of the segments `loose` is only a hint: what is in the way of others goes, and their power too.
     pub(super) fn read_part(&mut self, layout: &Layout, loose: Bits) -> Option<(State, Vec<Job>)> {
+        self.read_with(layout, loose, &mut |_, _| ())
+    }
+
+    /// `missed` gets every piston of the layout that has to be placed anew, and why.
+    fn read_with(&mut self, layout: &Layout, loose: Bits, missed: &mut dyn FnMut(usize, &str)) -> Option<(State, Vec<Job>)> {
         let plan = self.plan;
         // It gets to the middle.
         let middle = |of: &dyn Fn(&Cell) -> i32| {
@@ -123,7 +200,7 @@ impl Builder<'_> {
         for (g, group) in plan.groups.iter().enumerate() {
             for (k, share) in group.shares.iter().enumerate() {
                 let found: Vec<(usize, Placed)> = (0..taken.len()).filter(|&q| !taken[q])
-                    .filter_map(|q| Some((q, self.same(&state, layout, q, &share.spots, &place)?))).collect();
+                    .filter_map(|q| Some((q, self.same(&state, layout, q, &share.spots, &place).ok()?))).collect();
                 // Whole columns only.
                 let column = |p: &Placed| plan.world.pistons[p.spot].column;
                 let Some(first) = found.first().map(|f| column(&f.1)) else { continue };
@@ -141,6 +218,15 @@ impl Builder<'_> {
                 }
             }
         }
+        for q in (0..taken.len()).filter(|&q| !taken[q]) {
+            let groups = plan.groups.iter().filter(|g| g.victim == layout.world.pistons[q].victim);
+            let why = groups.flat_map(|g| &g.shares).map(|share| self.same(&state, layout, q, &share.spots, &place).err()).min();
+            missed(q, match why {
+                None => "its segment is not pushed or pulled",
+                Some(None) => "the others of its column are missing",
+                Some(Some(Reverse(far))) => far.1,
+            });
+        }
         let mut atoms = self.atoms(&state);
         for c in layout.cells.iter().filter(|c| !fixed(c) && c.kind == Kind::Glue) {
             let _ = self.glue(&mut state, &mut atoms, c.segment, place(c.lane, c.x));
@@ -149,7 +235,7 @@ impl Builder<'_> {
         for (_, glue) in state.glue.iter_mut().enumerate().filter(|(s, _)| loose.has(*s)) {
             let pieces = glue::pieces(glue);
             let count = |k: usize| pieces.iter().filter(|&&piece| piece == k).count();
-            let Some(largest) = pieces.iter().copied().max_by_key(|&k| (count(k), std::cmp::Reverse(k))) else { continue };
+            let Some(largest) = pieces.iter().copied().max_by_key(|&k| (count(k), Reverse(k))) else { continue };
             let mut of = pieces.iter();
             glue.retain(|_| of.next() == Some(&largest));
         }
@@ -166,39 +252,48 @@ impl Builder<'_> {
         Some((state, todo))
     }
 
-    /// Piston q of the layout, if it is one of these spots.
-    fn same(&self, state: &State, layout: &Layout, q: usize, spots: &[usize], place: &dyn Fn(Lane, i32) -> At) -> Option<Placed> {
+    /// Piston q of the layout, if it is one of these spots. Otherwise what is missing, with a number that is higher the more is there.
+    fn same(&self, state: &State, layout: &Layout, q: usize, spots: &[usize], place: &dyn Fn(Lane, i32) -> At) -> Result<Placed, Reverse<(usize, &'static str)>> {
         let (plan, real) = (self.plan, &layout.world.pistons[q]);
-        let lives = |p: &super::super::physics::Piston| {
+        let lives = |p: &Piston| {
             let mut all: Vec<_> = p.roles.iter().map(|r| (r.fire, r.track.moves.clone())).collect();
             all.sort();
             all
         };
         let hit = place(layout.pistons[q].0, layout.pistons[q].1 + layout.world.contact(real, &real.roles[0]));
-        spots.iter().find_map(|&spot| {
+        let source = |at: At, kind: Kind| state.sources.iter().flatten().position(|o| (o.at, o.kind) == (at, kind));
+        let one = |spot: usize| {
             let (want, piston) = (&plan.spots[spot], &plan.world.pistons[spot]);
             if (piston.victim, piston.sticky) != (real.victim, real.sticky) || lives(piston) != lives(real) {
-                return None;
+                return Err((0, "no piston of the plan spends the cycle like it"));
             }
             let at = (hit.0, hit.1 - want.contact);
             let mut placed = Placed { job: (0, 0, 0), orbit: 0, spot, at, needs: Few::default(), source: 0, plate: Few::default() };
             for k in 0..want.plate {
-                placed.plate.push(state.sources.iter().flatten().position(|o| o.at == (hit.0, hit.1 + k))?);
+                placed.plate.push(source((hit.0, hit.1 + k), Kind::Redstone).ok_or((1, "it pushes something else"))?);
             }
             let there = |n: &Near| places(at, n).into_iter().find(|p| state.glue[n.segment].contains(p)).map(|p| (n.segment, p));
-            placed.needs.push(there(&Near { segment: real.victim, side: false, dx: want.contact + want.plate })?);
-            let cover: Vec<_> = want.covers.iter().find_map(|set| set.iter().map(there).collect())?;
+            placed.needs.push(there(&Near { segment: real.victim, side: false, dx: want.contact + want.plate }).ok_or((1, "it pushes something else"))?);
+            let cover: Vec<_> = want.covers.iter().find_map(|set| set.iter().map(there).collect()).ok_or((2, "other glue carries it"))?;
             cover.into_iter().for_each(|n| placed.needs.push(n));
-            placed.source = state.sources.iter().flatten().position(|o| Self::source_atoms(o).any(|a| want.fed(at, a)))?;
-            Some(placed)
-        })
+            placed.source = state.sources.iter().flatten().position(|o| Self::source_atoms(o).any(|a| want.fed(at, a))).ok_or((3, "something else powers it"))?;
+            Ok(placed)
+        };
+        let mut far = (0, "no piston of the plan spends the cycle like it");
+        for &spot in spots {
+            match one(spot) {
+                Ok(placed) => return Ok(placed),
+                Err(why) => far = far.max(why),
+            }
+        }
+        Err(Reverse(far))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::construct::{import, timing::Timing};
+    use crate::construct::import;
 
     #[test]
     fn a_flyer_is_read_whole_whenever_its_clock_starts() {

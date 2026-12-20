@@ -44,6 +44,8 @@ pub struct Layout {
     pub cells: Vec<Cell>,
     /// Lane and x of every piston of the world.
     pub pistons: Vec<(Lane, i32)>,
+    /// What `loads` gives, if that had to be counted while it flew: for real flyers with pistons that go along by chance.
+    pub counted: Option<Vec<usize>>,
 }
 
 impl Layout {
@@ -129,6 +131,9 @@ impl Layout {
                 if carried != role.track.moves {
                     out.push(format!("piston {q} at {lane:?} x {x}, fires at {}: nobody carries it at ticks {:?}", role.fire, role.track.moves.clone().minus(&carried)));
                 }
+                if let Some(t) = (0..self.world.c).find(|&t| role.track.goes(t) && (role.track.goes(t - 1) || role.since(t) < 4) && !piston.either(role, t)) {
+                    out.push(format!("piston {q} at {lane:?} x {x}, fires at {}: it depends on the order of updates whether it goes along at tick {t}", role.fire));
+                }
                 if !near.iter().any(|&&(a, at, ax)| self.world.fires(a, piston, role, at != lane, ax - x)) {
                     out.push(format!("piston {q} at {lane:?} x {x} has no power at {}", role.fire));
                 }
@@ -156,7 +161,7 @@ impl Layout {
         let (pistons, places) = self.world.pistons.iter().zip(&self.pistons)
             .filter_map(|(p, &at)| Some((Piston { victim: new[p.victim]?, ..p.clone() }, at))).unzip();
         world.pistons = pistons;
-        Layout { world, cells, pistons: places }
+        Layout { world, cells, pistons: places, counted: None }
     }
 
     /// The same flyer on a clock that starts t ticks later.
@@ -207,6 +212,9 @@ impl Layout {
 
     /// The most blocks that each segment moves at once: itself and the pistons it carries.
     pub fn loads(&self) -> Vec<usize> {
+        if let Some(loads) = &self.counted {
+            return loads.clone();
+        }
         let mut own = vec![0; self.world.segments.len()];
         for cell in &self.cells {
             own[cell.segment] += 1;

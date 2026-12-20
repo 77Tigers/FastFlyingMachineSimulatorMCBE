@@ -18,7 +18,7 @@ mod board;
 pub mod crew;
 pub mod explore;
 mod glue;
-mod known;
+pub mod known;
 mod mates;
 mod points;
 mod symmetry;
@@ -49,11 +49,14 @@ fn beyond(at: At, direction: u8) -> At {
 /// Numbers that only look random: the same every time, so a graph always gives the same flyer.
 pub struct Mixer(pub u64);
 impl Mixer {
-    pub fn below(&mut self, n: usize) -> usize {
+    fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9e3779b97f4a7c15);
         let z = (self.0 ^ self.0 >> 30).wrapping_mul(0xbf58476d1ce4e5b9);
         let z = (z ^ z >> 27).wrapping_mul(0x94d049bb133111eb);
-        (((z ^ z >> 31) >> 32) * n as u64 >> 32) as usize
+        z ^ z >> 31
+    }
+    pub fn below(&mut self, n: usize) -> usize {
+        ((self.next() >> 32) * n as u64 >> 32) as usize
     }
     pub(super) fn shuffle<T>(&mut self, list: &mut [T]) {
         for i in (1..list.len()).rev() {
@@ -1315,7 +1318,7 @@ impl<'a> Builder<'a> {
         let mut cells: Vec<Cell> = state.glue.iter().enumerate()
             .flat_map(|(segment, glue)| glue.iter().map(move |&(i, x)| Cell { segment, kind: Kind::Glue, lane: lane(i), x })).collect();
         cells.extend(state.sources.iter().flatten().map(|o| Cell { segment: o.segment, kind: o.kind, lane: lane(o.at.0), x: o.at.1 }));
-        let mut layout = Layout { world, cells, pistons: state.pistons.iter().map(|p| (lane(p.at.0), p.at.1)).collect() };
+        let mut layout = Layout { world, cells, pistons: state.pistons.iter().map(|p| (lane(p.at.0), p.at.1)).collect(), counted: None };
         layout.carriers();
         layout
     }
