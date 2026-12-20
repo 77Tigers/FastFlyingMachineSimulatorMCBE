@@ -108,8 +108,51 @@ Half of the builders look for a flyer that is its own image after half a turn or
 **How much symmetry do graphs without one have?** The largest part that half a turn can map onto itself, found by a greedy search (so at least this much): light_screw_19 18 of 19 segments and 63% of the moves,
 nineteen_segments 16 of 19 and 74%, human12 10 of 13 and 36%, diamond_25 4 of 5 and 60%. And torus24 after a change of one arrow still has nearly all. Partial symmetry is not built; to be discussed with the user.
 
+## 8. Soulmates: segments that play the same part (user's idea, 2026-12-20)
+
+Soulmates have the same word, maybe later, and the same arrows towards them. They may be turned, mirrored and of the other material. The idea: what works for one works for all of them. How many there are: ../NOTES.md, last section.
+
+**Are they alike in good flyers?** 48 builds each of 6 graphs, without symmetry. Per pair of soulmates: how many pistons are at most 1 block off, with the best turn and shift. Light flyers are more alike than heavy ones in all
+6 graphs: correlation with the weight -0.25 to -0.74. The same division of the work (which piston makes which moves): -0.06 to -0.59. (Light flyers are also more compact, which alone makes them look more alike.)
+
+**What was built, and what it is worth.** Single builds without symmetry, 32 to 64 each, the middle weight (and the mean of the lightest quarter):
+
+| graph | before | same division of work | and the same shape |
+|---|---|---|---|
+| nk_lat_n8 | 78.8 (71.7) | 47.1 (43.7) | 46.7 (43.3) |
+| nk_lat_n5 | 44.5 (41.6) | 34.2 (32.4) | 34.0 (32.2) |
+| torus24 | 37.9 (35.9) | 37.3 (35.2) | 37.0 (35.1) |
+| screw_12 | 24.3 (23.1) | 24.3 (21.6) | 23.1 (22.0) |
+| light_screw_19 | 24.7 (23.6) | 26.1 (22.6) | 24.8 (21.6) |
+| nineteen_segments | 18.3 (17.7) | 18.0 (17.2) | 17.9 (17.1) |
+
+- **The same division of work: yes** (`mates.rs`). A segment shares out its moves like a soulmate that has done so already. It costs nothing, and the spread gets wider: one choice is good for all or bad for all, and only the good ones
+  survive. So **half of the builders** do it (the odd ones). With all of them human12 needs twice as long, as a bad choice for all is hard to leave.
+- **The same shape: no.** All soulmates start with one shape, each turned its own way and in its own place; after every step the points go 5% towards the mean of the shapes, with the turn that fits best; half of the changes to the division
+  of work are made for all soulmates at once. A bit lighter in single builds (1%), no difference in the race. 30% instead of 5% is worse on two of three graphs. Deleted.
+- **Copying the shape of a lighter soulmate in the finished flyer** (a squeezer: take the pistons of a segment out, put them in like those of the soulmate, with the turn that is closest): with random starts it helps a lot
+  (light_screw_19 25.5 to 23.2, screw_12 24.2 to 23.1; nothing on nineteen_segments, human12 and the largest). When soulmates start alike the more turns it gets the worse (28.8, 29.2 and 29.7 over 7 graphs). Deleted, and with it
+  the plan to keep good shapes from other flyers: that would have used the same squeezer.
+- More layouts (8) or hops (100, 200) with soulmates: no better, except light_screw_19 (22.6 instead of 24.8 with 100 hops).
+
+The race, before and after, seconds (steps) to the known PL:
+
+| graphs | seeds | before | after |
+|---|---|---|---|
+| 10 graphs of up to 6 segments | 16 | 0.172 (7897) | 0.170 (7699) |
+| human12, light_screw_19, nineteen_segments, screw_12 | 20 | 0.751 (1741) | 0.672 (1784) |
+| torus24 | 32 | 2.44 (1232) | 2.80 (1519) |
+| nk_lat_n5, 28 segments | 32 | 2.72 (2686) | 1.87 (1642) |
+| nk_lat_n8, 20 segments | 8 | 9.84 (13115), 1 missed in 25 s | 1.20 (371) |
+| torus_flip5 | 8 | 17.7 (14665) | 14.0 (11170) |
+| torus_more9 | 8 | 10.0 (14192) | 16.6 (19596) |
+
+So it is worth it where the division of work is what makes a flyer heavy (the nk_lat graphs, all segments play the same part), and makes no clear difference elsewhere. The two edited torus graphs differ 2x from run to run with 8 seeds.
+
 ## Still open
 
+- **Nearly symmetric graphs.** One arrow of torus24 changed (torus_flip5, torus_more9): no symmetry is left, and PL 28 takes 6 to 18 s instead of 2 to 3. Partial symmetry could help: every arrow has an image or has none. The largest part that
+  half a turn maps onto itself is 18 of 19 segments and 63% of the moves in light_screw_19, 16 of 19 and 74% in nineteen_segments, 10 of 13 and 36% in human12.
 - torus24: a layout with the real flyer's choice of moves scores 31.6, hops get to 33.4 at best. Better choices would help most there. The user got PL23 after 10 minutes in the browser with the old builder
   (banked: pl23/torus_24_segments_333).
 - The formula says which segment is heavy, but not that a place is too full to connect.

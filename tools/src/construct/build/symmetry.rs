@@ -42,7 +42,7 @@ fn order(test: impl Fn(usize) -> bool) -> Option<usize> {
     (1..=MOST).find(|&k| test(k))
 }
 
-fn later(set: u64, tick: i32, c: i32) -> u64 {
+pub(super) fn later(set: u64, tick: i32, c: i32) -> u64 {
     (set << tick | set >> (c - tick)) & ((1 << c) - 1)
 }
 

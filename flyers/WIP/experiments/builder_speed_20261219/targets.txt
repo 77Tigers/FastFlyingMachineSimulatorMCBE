@@ -29,3 +29,5 @@ two_body_5slot_2bps 10 10
 zigzag_333 24 24
 nk_lat_n5 25 23
 nk_lat_n8 37 33
+torus_flip5 28 25
+torus_more9 28 25

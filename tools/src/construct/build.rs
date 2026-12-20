@@ -12,6 +12,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Barrier, Mutex, OnceLock, RwLock};
 
 mod known;
+mod mates;
 mod points;
 mod symmetry;
 pub mod trial;
@@ -158,6 +159,7 @@ pub(super) struct Tables {
     rides: Vec<Vec<Arc<Vec<u64>>>>,
     /// See `Symmetry::round`.
     symmetries: OnceLock<Vec<Arc<Symmetry>>>,
+    mates: OnceLock<mates::Mates>,
 }
 
 /// What a segment costs, by its weight. The more a next block costs compared with the last one, the more it counts how heavy the
@@ -194,6 +196,8 @@ struct Builder<'a> {
     used: usize,
     /// Does it look for flyers that are their own image?
     symmetric: bool,
+    /// Do segments that play the same part share out their moves the same way?
+    alike: bool,
     /// Does it start from a layout of points?
     points: bool,
     /// Is the flyer loose: only the blocks that pistons need are there, and what connects them is an estimate?
@@ -376,7 +380,7 @@ impl Tables {
         let mut kinds: Vec<_> = (0..5 * n).map(|i| (name(format!("{} {}", i / n, words[i % n])), [i % n; 2], usize::MAX)).collect();
         let blocks = names.len();
         kinds.extend(plan.world.pistons.iter().zip(&plan.spots).map(|(q, spot)| (blocks + spot.kind, [spot.source, q.victim], q.column)));
-        Tables { clash: (0..all).map(|_| OnceLock::new()).collect(), kinds, found: Mutex::default(), rides, symmetries: OnceLock::new() }
+        Tables { clash: (0..all).map(|_| OnceLock::new()).collect(), kinds, found: Mutex::default(), rides, symmetries: OnceLock::new(), mates: OnceLock::new() }
     }
 }
 
@@ -406,7 +410,7 @@ impl Feed {
 
 impl<'a> Builder<'a> {
     fn new(plan: &'a Plan, tables: &'a Tables, mix: &[usize], seed: u64) -> Self {
-        Builder { plan, tables, price: Price::new(GROWTH.0), n: plan.world.segments.len(), free: vec![], clashes: HashMap::new(), slime: 0, costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, points: false, loose: false, full: false, why: "", watch: None }
+        Builder { plan, tables, price: Price::new(GROWTH.0), n: plan.world.segments.len(), free: vec![], clashes: HashMap::new(), slime: 0, costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, alike: seed % 2 == 1, points: false, loose: false, full: false, why: "", watch: None }
     }
 
     /// Bad offsets `x of b - x of a`, in the same lane and beside it. `same`: both stick to each other.
@@ -1240,6 +1244,7 @@ impl<'a> Builder<'a> {
     fn share(&mut self, state: &mut State, group: usize) -> Option<Vec<Job>> {
         let (plan, g, slime) = (self.plan, &self.plan.groups[group], Some(state.slime));
         let mut jobs = vec![];
+        let wish = if self.alike { self.wish(state, group) } else { vec![] };
         loop {
             let (left, counts) = Self::left(g, &state.choice[group])?;
             if left == 0 {
@@ -1253,6 +1258,9 @@ impl<'a> Builder<'a> {
             }).collect();
             if options.is_empty() {
                 return None;
+            }
+            if options.iter().any(|images| wish.contains(&images[0].1)) {
+                options.retain(|images| wish.contains(&images[0].1));
             }
             let images = options.swap_remove(self.mixer.below(options.len()));
             jobs.extend((0..images[0].1.1.count_ones() as usize).map(|i| (group, images[0].1, i)));
