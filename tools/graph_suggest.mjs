@@ -14,9 +14,9 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {suggest,smartChanges,randomChanges,compare,describe as describeSteps,SUGGESTERS} from '../viewer/graph/suggest.js';
-import {estimate,usualCycle} from '../viewer/graph/estimate.js';
+import {usualCycle} from '../viewer/graph/estimate.js';
+import {estimate} from './constructor.mjs';
 import {names} from './graph_build.mjs';
-import {timingText} from '../viewer/graph/plan.js';
 
 const tool=fileURLToPath(new URL('../target/release/graph-construct'+(process.platform==='win32'?'.exe':''),import.meta.url));
 const textOf=({src,dst,kind,moves})=>`${names[src]}${kind==='push'?'>':'<'}${names[dst]} ${moves}`;
@@ -60,7 +60,7 @@ const ways=(only,quick)=>{
 function built(graph,result,arrows,id){
   if(!result?.timing?.words)return null;
   const dir=fileURLToPath(new URL('../target/suggest_test/',import.meta.url)),file=`${dir}${id}.txt`;
-  mkdirSync(dir,{recursive:true});writeFileSync(file,timingText(result.timing,arrows));
+  mkdirSync(dir,{recursive:true});writeFileSync(file,result.timing.text);
   try{
     const got=execFileSync(tool,['build',...graph.file?['--from',graph.file]:[],'--timing',file],{encoding:'utf8',stdio:['ignore','pipe','ignore'],maxBuffer:1<<24});
     const found=/built: PL (\d+), .*flies/.exec(got);return found?Number(found[1]):null;

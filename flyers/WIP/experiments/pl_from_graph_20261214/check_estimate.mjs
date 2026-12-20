@@ -1,6 +1,6 @@
-// New estimate (viewer/graph/estimate.js) against every real flyer.  node .../check_estimate.mjs [-v]
+// The estimate (tools/src/construct/estimate.rs) against every real flyer.  node .../check_estimate.mjs [-v]
 import {readFileSync} from 'node:fs';
-import {estimate} from '../../../../viewer/graph/estimate.js';
+import {estimate} from '../../../../tools/constructor.mjs';
 const verbose=process.argv.includes('-v'),rows=[];
 for(const f of JSON.parse(readFileSync('target/pl_facts.json'))){
   const m=f.nodes[0].moves;if(f.nodes.some(q=>Math.abs(q.moves-m)>1e-6))continue;

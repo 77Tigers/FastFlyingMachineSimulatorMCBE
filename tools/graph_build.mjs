@@ -4,8 +4,8 @@
 //   node tools/graph_build.mjs --free < TIMING    keep the words of a timing only: any segment may make the moves of any other
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {estimate,flyersOf,usualCycle} from '../viewer/graph/estimate.js';
-import {timingText,freeText} from '../viewer/graph/plan.js';
+import {flyersOf,usualCycle} from '../viewer/graph/estimate.js';
+import {estimate,freeText} from './constructor.mjs';
 
 export const names=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
 /** The same text for the same graph, however its segments are named. Arrows: [from, '>' or '<', to, moves]. */
@@ -24,7 +24,7 @@ export function shape(n,arrows){
 export async function construct(count,arrows,moves,cycle,build){
   for(const avoid=[];;){
     const began=performance.now(),got=estimate(count,arrows,moves,cycle,{avoid}),ms=performance.now()-began;
-    const built=got.timing.words?await build(timingText(got.timing,arrows)):null;
+    const built=got.timing.words?await build(got.timing.text):null;
     if(!built?.why||avoid.length===5)return {...got,ms,built};
     avoid.push(got.timing.words);
   }
@@ -32,7 +32,7 @@ export async function construct(count,arrows,moves,cycle,build){
 
 if(process.argv[1]&&process.argv[1]===fileURLToPath(import.meta.url)&&process.argv[2]==='--free'){
   const {readFileSync}=await import('node:fs');
-  process.stdout.write(freeText([...readFileSync(0,'utf8').matchAll(/word ([01]+)/g)].map(([,word])=>Uint8Array.from(word,Number))));
+  process.stdout.write(freeText([...readFileSync(0,'utf8').matchAll(/word ([01]+)/g)].map(([,word])=>word)));
 }else if(process.argv[1]&&process.argv[1]===fileURLToPath(import.meta.url)){
   const {read}=await import('../viewer/graph/text.js');
   const args=process.argv.slice(2),option=(name,length)=>{const at=args.indexOf(name);return at<0?null:args.splice(at,length)[length-1];};

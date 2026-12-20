@@ -4,11 +4,14 @@ mod browser;
 pub mod bits;
 pub mod build;
 mod column;
+pub mod estimate;
 pub mod export;
 pub mod import;
 pub mod layout;
+mod loads;
 pub mod physics;
 pub mod plan;
+pub mod schedule;
 pub mod timing;
 pub mod ways;
 

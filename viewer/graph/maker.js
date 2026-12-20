@@ -4,17 +4,12 @@
 // in seconds: the same graph gives the same flyer on every computer. (`Search` in tools/src/construct/build.rs does the same.)
 // In explorer mode it goes on from the first flyer with small changes of the graph itself (tools/src/construct/build/explore.rs): the
 // builders keep what they found, so every round goes on where the last one stopped.
+import {load} from './constructor.js?v=__GRAPH_HASH__';
+
 const SEEDS=8,FIRST=1/64,PATIENCE=3,LEAST=.25; // builders, the size of the first round (1: the usual steps), and when to stop
 const LARGEST=16; // a round is never larger: the next one may have better luck
 const EXPLORE=8,ENOUGH=400; // how often the builders meet in a round of exploring, and after how many times it may stop at the earliest
 const EVERY=1000; // ms between two flyers on the screen
-
-let loading=null; // the constructor, compiled once for all builders: it gets faster while it runs, and the next ones profit from that
-const load=async()=>{
-  const response=await fetch(new URL('../constructor.wasm?v=__CONSTRUCTOR_HASH__',import.meta.url));
-  if(!response.ok)throw Error(`could not load the constructor (${response.status})`);
-  return WebAssembly.compile(await response.arrayBuffer());
-};
 
 /** `found({bytes,marks,weight})` gets lighter and lighter flyers, at most one per second. `ended(failed)` comes once at the end: null, or
  * {error, timing} if there is no flyer; timing: another timing may work. `seeds`: how many builders, a power of two, `most`: so much work in all. A flyer of another graph
@@ -91,12 +86,11 @@ export function maker({found,ended,went=()=>{},seeds=SEEDS,most=Infinity}){
         lines[a][b]=line.port1;lines[b][a]=line.port2;
       }
       const mine=workers;
-      (loading??=load()).then(module=>{
+      load().then(module=>{
         if(workers!==mine)return;
         workers.forEach((one,me)=>one.postMessage({module,lines:lines[me],me},lines[me].filter(Boolean)));
         ask();
       },error=>{
-        loading=null;
         if(workers===mine){stop();ended({error:error.message});}
       });
     },

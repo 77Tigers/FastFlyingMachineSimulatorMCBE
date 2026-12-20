@@ -92,8 +92,7 @@ impl Builder<'_> {
                     spot = state.symmetry.as_ref()?.spot(spot)?;
                 }
                 let want = &plan.spots[spot];
-                let contact = Near { segment: plan.world.pistons[spot].victim, side: false, dx: want.contact + want.plate };
-                let near: Vec<&Near> = [&contact].into_iter().chain(&want.covers[0]).collect();
+                let near: Vec<Near> = self.carriers(spot, &want.covers[0]).collect();
                 // One piston of a column counts for all.
                 if columns.insert((group, share), plan.world.pistons[spot].column).is_none() {
                     for role in &self.tables.rides[spot] {
@@ -445,13 +444,13 @@ impl Builder<'_> {
         let (mut next, mut atoms) = (state.clone(), atoms.to_vec());
         atoms.push((Atom::Piston(spot), at));
         next.orbits += 1;
-        let mut new = Placed { job, orbit: next.orbits, spot, at, needs: Few::default(), source: 0, plate: Few::default() };
+        let mut new = Placed { job, orbit: next.orbits, spot, at, needs: Few::default(), source: 0, blocks: Few::default() };
         self.glue(&mut next, &mut atoms, victim, front)?;
         new.needs.push((victim, front));
         for k in 0..want.plate {
             let place = (at.0, at.1 + want.contact + k);
             let there = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| o.at == place));
-            new.plate.push(match there {
+            new.blocks.push(match there {
                 Some(i) => i,
                 None => {
                     let block = self.source(&mut next, Source { segment: victim, kind: Kind::Redstone, at: place, through: None })?;
@@ -461,12 +460,23 @@ impl Builder<'_> {
                 }
             });
         }
-        // The glue that carries it.
-        let mut best: Option<(f64, Vec<(usize, At)>)> = None;
+        // The glue that carries it. A redstone block behind it can do that as well, which is one block less if nothing powers it yet.
+        let powered = next.sources.iter().flatten().any(|o| Self::source_atoms(o).any(|a| want.fed(at, a)));
+        let mut best: Option<(f64, Vec<(usize, At, bool)>)> = None;
         for set in &want.covers {
             let (mut sum, mut cells) = (0.0, vec![]);
             for n in set {
                 let s = n.segment;
+                let p = places(at, n)[0];
+                if n.behind() && self.block(&next, s, p).is_some() {
+                    cells.push((s, p, false));
+                    continue;
+                }
+                if !powered && want.both(n) && !next.glue[s].contains(&p) && [Atom::Solid(s), Atom::Power(s, On::Still)].into_iter().all(|a| self.allowed(&next, &atoms, a, p)) {
+                    sum += slope[s] * (far(&next, s, p).max(1.0) - 0.9);
+                    cells.push((s, p, false));
+                    continue;
+                }
                 let free: Vec<At> = places(at, n).into_iter().filter(|p| next.glue[s].contains(p) || self.allowed(&next, &atoms, Atom::Glue(s), *p)).collect();
                 let cheap = free.into_iter().map(|p| (far(&next, s, p) + self.mixer.below(64) as f64 / 256.0, p)).min_by(|a, b| a.0.total_cmp(&b.0));
                 let Some((blocks, p)) = cheap else {
@@ -474,7 +484,7 @@ impl Builder<'_> {
                     break;
                 };
                 sum += slope[s] * (blocks + 0.1);
-                cells.push((s, p));
+                cells.push((s, p, true));
             }
             if sum < best.as_ref().map_or(f64::INFINITY, |b| b.0) {
                 best = Some((sum, cells));
@@ -485,9 +495,20 @@ impl Builder<'_> {
         if cost >= most {
             return None;
         }
-        for (s, p) in cells {
-            self.glue(&mut next, &mut atoms, s, p)?;
-            new.needs.push((s, p));
+        for (s, p, glue) in cells {
+            if glue {
+                self.glue(&mut next, &mut atoms, s, p)?;
+                new.needs.push((s, p));
+                continue;
+            }
+            new.blocks.push(match self.block(&next, s, p) {
+                Some(i) => i,
+                None => {
+                    let block = self.source(&mut next, Source { segment: s, kind: Kind::Redstone, at: p, through: None })?;
+                    atoms.extend(Self::source_atoms(&block));
+                    Self::add(&mut next, block)
+                }
+            });
         }
         // Power: from what is there, else from the cheapest new block.
         let there = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).any(|a| want.fed(at, a))));
@@ -514,7 +535,7 @@ impl Builder<'_> {
                     }
                 }
                 options.sort_by(|a, b| a.0.total_cmp(&b.0));
-                let (more, source) = options.into_iter().take(12).find_map(|(more, o)| Some((more, self.source(&mut next, o)?)))?;
+                let (more, source) = options.into_iter().find_map(|(more, o)| Some((more, self.source(&mut next, o)?)))?;
                 cost += more;
                 atoms.extend(source.through.map(|g| (Atom::Glue(source.segment), g)).filter(|a| !atoms.contains(a)));
                 atoms.extend(Self::source_atoms(&source));
@@ -595,7 +616,7 @@ impl Builder<'_> {
             self.loose = true;
             first[stuck] = k;
             if k % 4 == 0 {
-                let powers = |p: &Placed| [p.source].iter().chain(p.plate.iter()).any(|&i| base.sources[i].as_ref().is_some_and(|o| o.segment == stuck));
+                let powers = |p: &Placed| [p.source].iter().chain(p.blocks.iter()).any(|&i| base.sources[i].as_ref().is_some_and(|o| o.segment == stuck));
                 let own: Vec<&Placed> = base.pistons.iter().filter(|p| p.needs.iter().any(|n| n.0 == stuck) || powers(p)).collect();
                 let (orbit, job) = own.get(self.mixer.below(own.len())).map(|p| (p.orbit, p.job))?;
                 self.remove(&mut base, |p| p.orbit == orbit);

@@ -4,7 +4,7 @@ import {el,R,curve,strokeWidth,arrowHeads,layout,rounded,distance} from './view.
 import {flyersOf,usualCycle} from './estimate.js?v=__GRAPH_HASH__';
 import {read,write} from './text.js?v=__GRAPH_HASH__';
 import {bodyName,identify} from './blocks.js?v=__GRAPH_HASH__';
-import {timingText} from './plan.js?v=__GRAPH_HASH__';
+import {load} from './constructor.js?v=__GRAPH_HASH__';
 import {maker} from './maker.js?v=__GRAPH_HASH__';
 import {describe} from './suggest.js?v=__GRAPH_HASH__';
 import {parseFlyer} from '../flyer-io.js?v=__IO_HASH__';
@@ -293,7 +293,8 @@ const known=new Map(); // by flyer, the most recently used last
 const avoid=new Map(); // per flyer the timings that could not be built
 let estimator=null,working=null,waiting=0;
 function startEstimator(){
-  estimator=new Worker(new URL('./estimator.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
+  const mine=estimator=new Worker(new URL('./estimator.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
+  load().then(module=>mine.postMessage({module}),()=>{});
   estimator.onmessage=({data:{key,result}})=>{
     if(!result){working=key;return;}
     working=null;known.set(key,result);
@@ -376,7 +377,7 @@ function arrowFacts(arrow){
   if(fresh()&&flyer.found){const edge=inFlyer({arrow})?.arrow;return edge?.ticks&&{ticks:edge.ticks};}
   const {flyer:one,at}=now.byArrow.get(nameOf(arrow))??{};
   if(!one?.timing?.words)return null;
-  return {ticks:[...new Set(one.timing.picks.filter(pick=>pick.arrow===at).map(({way})=>way.t))].sort((a,b)=>a-b)};
+  return {ticks:[...new Set(one.timing.fires.filter(([arrow])=>arrow===at).map(([,tick])=>tick))].sort((a,b)=>a-b)};
 }
 /** The arrows that make the heaviest segments long, by the estimate. */
 function stretching(heavy){
@@ -517,7 +518,7 @@ function start(on=false){
   const pl=!on||!fresh()||hasThem()?null:flyer.pl??plNow();
   if(pl!==null)making.pl=pl;
   if(pl===null)tell('Building…');else tellWork();
-  make.start(withoutText()+timingText(one.timing,one.arrows),flyer?.bytes,pl??Infinity,$('explore').checked?'on':'',withoutBits());
+  make.start(withoutText()+one.timing.text,flyer?.bytes,pl??Infinity,$('explore').checked?'on':'',withoutBits());
 }
 
 // ---- Suggestions: small changes that lower the PL (suggest.js), searched in a worker. Only the built PL counts,
@@ -582,7 +583,8 @@ function wantAdvice(){
       showAdvice();check();
     };
     adviser.onerror=()=>{advice.done=true;advice.why='failed';adviser=null;showAdvice();};
-    adviser.postMessage({key,graph:{count:one.nodes.length,arrows:one.arrows,moves:one.moves,cycle:one.cycle},prefer:one.job.prefer,budget:BUDGET,pl:Math.round(one.pl)});
+    const mine=adviser;
+    load().then(module=>mine.postMessage({module,key,graph:{count:one.nodes.length,arrows:one.arrows,moves:one.moves,cycle:one.cycle},prefer:one.job.prefer,budget:BUDGET,pl:Math.round(one.pl)}),()=>{});
   }
   showAdvice();
 }

@@ -9,14 +9,13 @@
 import {spawn,execFileSync} from 'node:child_process';
 import {readFileSync,appendFileSync,existsSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {wordsOf} from '../viewer/graph/timing.js';
-import {freeText} from '../viewer/graph/plan.js';
+import {wordsOf,freeText} from './constructor.mjs';
 
 const tool=process.env.GC??fileURLToPath(new URL('../target/release/graph-construct'+(process.platform==='win32'?'.exe':''),import.meta.url));
 const args=process.argv.slice(2),option=(name,other)=>{const at=args.indexOf(name);return at<0?other:args.splice(at,2)[1];},flag=name=>{const at=args.indexOf(name);if(at>=0)args.splice(at,1);return at>=0;};
 const [least,most]=option('--segments','6-14').split('-').map(Number),end=Date.now()+60000*Number(option('--minutes',5)),full=Number(option('--steps',60000)),any=flag('--any'),rows=flag('--rows'),every=flag('--every'),save=option('--save','target/words'),start=option('--start'),by=Number(option('--turn',0));
 const KEEP=150,[m,c,log]=args,moves=Number(m),cycle=Number(c);mkdirSync(save,{recursive:true});
-const all=wordsOf(cycle,moves).map(word=>word.join('')).filter(word=>any||[...word].every((on,t)=>on==='0'||t%2===0)).filter(word=>!rows||[...word].filter((on,t)=>on==='1'&&word[(t+2)%cycle]==='0').length===1);
+const all=wordsOf(cycle,moves).filter(word=>any||[...word].every((on,t)=>on==='0'||t%2===0)).filter(word=>!rows||[...word].filter((on,t)=>on==='1'&&word[(t+2)%cycle]==='0').length===1);
 const turn=(word,r)=>word.slice(r)+word.slice(0,r);
 /** The words that come with this one: itself T, 2T.. ticks later. */
 const orbit=word=>by?[...new Set(Array.from({length:cycle},(_,k)=>turn(word,k*by%cycle)))]:[word];
@@ -47,7 +46,7 @@ const queue=[];
 if(every){const seen=new Set(),more=(from,words,size)=>{if(words.length===size){const id=key(words);if(!seen.has(id)&&!pool.has(id)){seen.add(id);queue.push(words);}}else for(let i=from;i<all.length;i++)more(i,[...words,all[i]],size);};for(let size=least;size<=most;size++)more(0,[],size);console.log(`${queue.length} sets of words`);}
 let number=0,built=0;
 const build=(words,steps,from)=>new Promise(done=>{
-  const id=`${process.pid}_${number++}`,timing=`${save}/${id}.txt`,flyer=`${save}/${id}.flyer`;writeFileSync(timing,freeText(words.map(word=>Uint8Array.from(word,Number))));
+  const id=`${process.pid}_${number++}`,timing=`${save}/${id}.txt`,flyer=`${save}/${id}.flyer`;writeFileSync(timing,freeText(words));
   const child=spawn(tool,['build','--timing',timing,'--steps',String(steps),'--seed',String(1+random(1e6)),'-o',flyer,...from?['--from',from]:[]]);let got='';
   child.stdout.on('data',part=>{got+=part;});child.on('close',()=>{
     rmSync(timing);built++;const found=got.match(/loads \[(.*?)\], flies/);

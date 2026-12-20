@@ -2,7 +2,8 @@
 //   node tools/graph_pl.mjs [--cycle RT] "A>B 3" "B<A 1" ...   A pushes B 3 times per cycle, B pulls A once
 //   node tools/graph_pl.mjs FLYER.flyer ...                    the graph of a flyer (needs dist/: scripts/build_site.py)
 import {readFileSync} from 'node:fs';
-import {estimate,flyersOf,usualCycle} from '../viewer/graph/estimate.js';
+import {flyersOf,usualCycle} from '../viewer/graph/estimate.js';
+import {estimate} from './constructor.mjs';
 
 function show(title,names,arrows,moves,cycle,real){
   const {pl,loads,parts,extra,timing,open}=estimate(names.length,arrows,moves,cycle);

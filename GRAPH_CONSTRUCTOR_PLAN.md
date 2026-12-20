@@ -17,7 +17,7 @@
 
 ## Input and output
 
-- **In:** the graph, plus a timing from `viewer/graph/timing.js`: when each segment moves, and when each piston fires and who carries it. The timing code stays where it is; nothing is copied.
+- **In:** the graph, plus a timing from `tools/src/construct/schedule.rs` (Rust since 2026-12-20, `viewer/graph/timing.js` before that): when each segment moves, and when each piston fires and who carries it.
 - **Out:** a `.flyer`, its PL, and per segment the glue, redstone, power, pistons and connecting glue, so it can be compared with the estimate part by part.
 - **Code:** Rust in `tools/`, like the simulator, so it can run on the website later.
 
@@ -40,7 +40,7 @@ Only two rules need the whole segment: it is **connected** (a redstone block or 
 - Each segment gets its own flat **sheet**, far apart in x, with rods along x to its pistons.
 - Rods pass other sheets through holes. Nothing moves sideways, so a hole stays a hole.
 
-The only way to fail is a piston whose timing has no working spot even on its own. That is a timing bug: `timing.js` must stop offering it.
+The only way to fail is a piston whose timing has no working spot even on its own. That is a timing bug: `schedule.rs` must stop offering it.
 
 Note: you can explore alternatives if it helps! this is just a starter! could even propose a bunch and then pick your favourite dynamically. feel free to add some complexity to the starter.
 
@@ -67,7 +67,7 @@ repeat until no squeezer helps:
 5. CHECK      rebuild everything; keep the fix only if its score improves and no rule breaks
 ```
 
-**Construct.** Bank graphs are built twice: with the real flyer's own timing, and with the one from `timing.js`. If the first fails, the constructor is wrong. If only the second fails, look at `timing.js` first. (Testing only: the constructor itself just gets a graph and a timing.)
+**Construct.** Bank graphs are built twice: with the real flyer's own timing, and with the one from `schedule.rs`. If the first fails, the constructor is wrong. If only the second fails, look at `schedule.rs` first. (Testing only: the constructor itself just gets a graph and a timing.)
 
 **Propose.** The first round uses only the bank, where a flyer is known to exist. After that, a few new graphs per round, mostly with 3-5 segments, since the bank has few of those:
 
@@ -95,7 +95,7 @@ Accepted gaps are looked at again after every big improvement. Keep a few bank g
 ## Order
 
 1. **Tables.** They must accept the bank flyers and reject broken copies of them.
-2. **Starter.** Must fly on every bank graph with 2-5 segments, then the whole bank. (`timing.js` picks a timing that doesn't work for at least one of them, `two_body_3bps`; fix that first.)
+2. **Starter.** Must fly on every bank graph with 2-5 segments, then the whole bank. (The search picks a timing that doesn't work for at least one of them, `two_body_3bps`; fix that first.)
 3. **Squeezer and work loop.** Close the gaps to the PL target above, biggest first. Beating it is a bonus! The goal is accurate predictions and constructions: prediction ≤ best possible PL ≤ built, with the prediction slightly too low but still close.
 
 ## Might go wrong

@@ -2,7 +2,8 @@
 use super::bits::Bits;
 use super::layout::{Kind, Layout};
 use super::physics::Track;
-use std::collections::BTreeMap;
+use super::ways::Ways;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// In a way, the letter of segment 0; a dot is nobody.
 const FIRST: usize = '0' as usize;
@@ -39,8 +40,8 @@ impl Without {
     }
 }
 
-/// What `tools/graph_build.mjs` prints: a word per segment, the arrows, and the moves that each arrow could make with
-/// per move the ways that its piston can spend the cycle (tick by tick: the segment that carries it).
+/// What `tools/graph_build.mjs` prints: a word per segment and the arrows. The moves that each arrow could make, with per move the ways that its
+/// piston can spend the cycle (tick by tick: the segment that carries it), may follow; without any it is all that can be.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Timing {
     /// How many moves the arrow (victim, source, pull) makes. None: any segment may make the moves of any other.
@@ -100,7 +101,25 @@ impl Timing {
                 _ => return Err(format!("bad line: {line}")),
             }
         }
-        Ok(Timing { arrows, c, words, moves, extra, without })
+        let mut timing = Timing { arrows, c, words, moves, extra, without };
+        if timing.arrows.keys().any(|a| a.0.max(a.1) >= timing.words.len()) || timing.words.iter().any(|w| w.c != c) {
+            return Err("the arrows and words do not fit together".into());
+        }
+        if timing.moves.is_empty() {
+            timing.fill();
+        }
+        Ok(timing)
+    }
+
+    /// Works out what the pistons of every arrow can do. Without arrows any segment may make the moves of any other.
+    fn fill(&mut self) {
+        let words: Vec<Bits> = self.words.iter().map(|w| w.moves.clone()).collect();
+        let mut ways = Ways::new(self.c, self.without);
+        if self.arrows.is_empty() {
+            self.moves = ways.timing(&words, &|_, _| true).moves;
+        } else {
+            self.moves = ways.moves(&words, &self.arrows.keys().copied().collect::<Vec<_>>());
+        }
     }
 
     pub fn write(&self) -> String {
@@ -162,20 +181,20 @@ impl Timing {
                     if carry.has(source) && !(world.touches(q, role, t) && carry.has(q.victim)) { Some(source) } else { carry.iter().min() }
                 }).collect();
                 let way = Way { by, hold: role.hold };
-                let at = moves.iter().position(|m| m.victim == q.victim && m.tick == tick).unwrap_or(moves.len());
+                let new = Move { victim: q.victim, tick, pull: q.sticky, source, ways: vec![] };
+                let at = moves.iter().position(|m| new == Move { ways: vec![], ..m.clone() }).unwrap_or(moves.len());
                 if at == moves.len() {
-                    moves.push(Move { victim: q.victim, tick, pull: q.sticky, source, ways: vec![] });
-                }
-                if moves[at].source != source || moves[at].pull != q.sticky {
-                    return Err("pistons of different segments share a move".into());
+                    moves.push(new);
                 }
                 if !moves[at].ways.contains(&way) {
                     moves[at].ways.push(way);
                 }
             }
         }
+        // Where several segments bring the pistons that take turns, no arrow has moves of its own.
+        let shared: BTreeSet<usize> = moves.iter().filter(|m| moves.iter().any(|o| (o.victim, o.tick) == (m.victim, m.tick) && o != *m)).map(|m| m.victim).collect();
         let mut arrows = BTreeMap::new();
-        moves.iter().for_each(|m| *arrows.entry((m.victim, m.source, m.pull)).or_default() += 1);
+        moves.iter().filter(|m| !shared.contains(&m.victim)).for_each(|m| *arrows.entry((m.victim, m.source, m.pull)).or_default() += 1);
         Ok(Timing { arrows, c: world.c, words: world.segments.clone(), moves, extra: BTreeMap::new(), without: Without::default() })
     }
 }

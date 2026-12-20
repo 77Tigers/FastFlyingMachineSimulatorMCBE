@@ -16,6 +16,13 @@ pub struct Near {
     pub dx: i32,
 }
 
+impl Near {
+    /// Is it behind the piston? There any block pushes it along, not only glue.
+    pub fn behind(&self) -> bool {
+        !self.side && self.dx < 0
+    }
+}
+
 /// Power for a piston from beside it: from a redstone block, through glue that a lightning rod or an observer faces, or
 /// from an observer that faces the piston.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,7 +48,7 @@ pub struct Spot {
     pub contact: i32,
     /// Redstone blocks from there on, before the glue that they push: the piston does not stick to its victim then.
     pub plate: i32,
-    /// Sets of glue that carry it; one set is enough.
+    /// Sets of glue that carry it; one set is enough. Behind it any other block of that segment will do.
     pub covers: Vec<Vec<Near>>,
     pub feeds: Vec<Feed>,
     /// Also works if both segments are of the same material.
@@ -94,6 +101,9 @@ impl Group {
         self.shares.binary_search_by(|share| (share.arrow, &share.moves).cmp(&(arrow, moves))).ok()
     }
 }
+
+/// Moves that a group cannot make, with so many per arrow.
+pub type Never = HashSet<(Bits, Vec<usize>)>;
 
 pub struct Plan {
     pub world: World,
@@ -198,8 +208,15 @@ impl Plan {
         for group in &mut plan.groups {
             group.shares.sort_by(|a, b| (a.arrow, &a.moves).cmp(&(b.arrow, &b.moves)));
             group.shares.dedup_by(|b, a| (a.arrow, &a.moves) == (b.arrow, &b.moves) && { a.spots.append(&mut b.spots); true });
+            // Then pistons that different segments bring can take turns, if they move the same.
+            let mut columns = HashMap::new();
+            for spot in group.shares.iter().filter(|_| group.arrows.is_empty()).flat_map(|share| &share.spots) {
+                let q = &mut plan.world.pistons[*spot];
+                let roles: Vec<_> = q.roles.iter().map(|r| (r.fire, r.x, r.track.moves.clone(), r.wait.clone())).collect();
+                q.column = *columns.entry((q.sticky, q.face, roles)).or_insert(q.column);
+            }
         }
-        if let Some(g) = plan.groups.iter().find(|g| !plan.covers(g, &g.moves, &g.counts, None)) {
+        if let Some(g) = plan.groups.iter().find(|g| !plan.covers(g, &g.moves, &g.counts, None, &mut Never::new())) {
             return Err(format!("these pistons cannot make all moves of segment {}", g.victim));
         }
         plan.knots = plan.tie()?;
@@ -228,9 +245,19 @@ impl Plan {
         self.spots[spot].same || same[a] != same[b]
     }
 
-    /// Can a group make these moves, so many per arrow? `same`: see `suits`.
-    pub fn covers(&self, group: &Group, moves: &Bits, counts: &[usize], same: Option<&[u32]>) -> bool {
-        moves.is_empty() || self.next(group, moves, counts, same).any(|(_, moves, counts)| self.covers(group, &moves, &counts, same))
+    /// Can a group make these moves, so many per arrow? `same`: see `suits`. `never`: what is known to be impossible.
+    pub fn covers(&self, group: &Group, moves: &Bits, counts: &[usize], same: Option<&[u32]>, never: &mut Never) -> bool {
+        if moves.is_empty() {
+            return true;
+        }
+        if never.contains(&(moves.clone(), counts.to_vec())) {
+            return false;
+        }
+        let can = self.next(group, moves, counts, same).any(|(_, moves, counts)| self.covers(group, &moves, &counts, same, never));
+        if !can {
+            never.insert((moves.clone(), counts.to_vec()));
+        }
+        can
     }
 
     /// The shares that make the first of these moves, with what is left to do after each.
@@ -265,7 +292,7 @@ impl Plan {
             let differ = move |&s: &usize| {
                 let mut same: Vec<u32> = (0..n as u32).collect();
                 same[s] = same[g.victim];
-                !self.covers(g, &g.moves, &g.counts, Some(&same))
+                !self.covers(g, &g.moves, &g.counts, Some(&same), &mut Never::new())
             };
             self.bringers(g).into_iter().filter(differ).map(|s| (s, g.victim))
         }).collect();

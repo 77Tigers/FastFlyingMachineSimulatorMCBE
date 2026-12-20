@@ -1,0 +1,49 @@
+// The constructor: tools/src/construct (Rust), compiled for the browser. Everything that the page knows about the timing and the weight of a
+// graph and all that it builds comes from there. The page loads it once for all workers: it gets faster while it runs, and the next
+// ones profit from that. tools/constructor.mjs is the same for tools.
+let loading=null;
+export const load=()=>loading??=(async()=>{
+  const response=await fetch(new URL('../constructor.wasm?v=__CONSTRUCTOR_HASH__',import.meta.url));
+  if(!response.ok)throw Error(`could not load the constructor (${response.status})`);
+  return WebAssembly.compile(await response.arrayBuffer());
+})().catch(error=>{loading=null;throw error;});
+
+const alone={wants:()=>0,show(){},tell(){},next:()=>-1,take(){}}; // for who does not build together with others
+/** A constructor of its own, `page`: what it can ask of the page (see browser.rs). `call(name,...)` gives it numbers and lists of bytes,
+ * `bytes(at,count)` is a copy of its memory, `output()` what the last call put out. */
+export async function instance(module,page=alone){
+  const engine=(await WebAssembly.instantiate(module,{page})).exports;
+  const bytes=(at,count)=>new Uint8Array(engine.memory.buffer,at,count).slice();
+  return {engine,bytes,output:()=>bytes(engine.gc_ptr(),engine.gc_len()),
+    call(name,...args){
+      const used=[],plain=args.flatMap(arg=>{
+        if(typeof arg==='number')return [arg];
+        const at=engine.ff_alloc(arg.length);new Uint8Array(engine.memory.buffer,at,arg.length).set(arg);
+        used.push([at,arg.length]);return [at,arg.length];
+      });
+      const good=engine[name](...plain);
+      for(const one of used)engine.ff_free(...one);
+      return good;
+    }};
+}
+
+/** The function that estimates a graph, every segment of which should move `moves` times in a cycle of `cycle` rt (those that get fewer are
+ * unfinished). It returns {pl, loads, extra: lengths past 1, stretch: per segment the arrows that make it that long, parts: [{glue, redstone,
+ * pistons, power}] per segment, where `power` is for pistons that act elsewhere, open: arrows on loops that do not add up to whole blocks,
+ * timing}. `timing` is the one with the lowest push limit: {words: per segment 1 at the ticks where it starts a move, rounds, complete: no other
+ * is better, fires: [arrow, tick] for every piston, text: what the constructor builds from}, or {reason, complete: no timing works at all}.
+ * `avoid`: the words of timings that turned out impossible to build. `prefer`: words to try first, such as those of the flyer in view.
+ * `steps`: how much work the search for a timing does, if not as usual. */
+export function estimator({call,output}){
+  const text=new TextEncoder(),bits=word=>word?[...word].join(''):'-';
+  return (count,arrows,moves,cycle,{steps,avoid=[],prefer=[]}={})=>{
+    const lines=[`graph ${count} ${moves} ${cycle}`,...arrows.map(({src,dst,kind,moves})=>`arrow ${dst} ${kind} ${src} ${moves}`),
+      ...steps?[`steps ${steps}`]:[],...avoid.map(words=>`avoid ${words.map(bits).join(' ')}`),`prefer ${prefer.map(bits).join(' ')}`];
+    const good=call('gc_estimate',text.encode(lines.join('\n'))),out=new TextDecoder().decode(output());
+    if(!good)throw Error(out);
+    const got=JSON.parse(out);
+    got.open=new Set(got.open);
+    if(got.timing.words)got.timing.words=got.timing.words.map(word=>Uint8Array.from(word,Number));
+    return got;
+  };
+}

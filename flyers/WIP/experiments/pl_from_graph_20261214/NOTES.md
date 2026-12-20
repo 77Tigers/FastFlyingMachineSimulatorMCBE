@@ -1,7 +1,8 @@
 # PL from the carry graph alone (2026-12-14, branches pl-from-graph, graph-timing)
 
-Question (user): given only the graph of pushes and pulls, predict the PL.  The model now lives in `viewer/graph/timing.js` and
-`viewer/graph/estimate.js` (graph editor); on the command line `tools/graph_pl.mjs`.  The first model (averages, fitted
+Question (user): given only the graph of pushes and pulls, predict the PL.  The model now lives in `tools/src/construct/`: `ways.rs`, `schedule.rs`
+and `estimate.rs` (since 2026-12-20; before that in `viewer/graph/timing.js` and `estimate.js`); on the command line `tools/graph_pl.mjs`.
+`cases.mjs`, `check_schedule.mjs` and `check_ticks.mjs` below need the old JavaScript: they run at commit effd3f0.  The first model (averages, fitted
 weights) is below under "Old model" and in `old_model.py`.
 
 ## New model (2026-12-14 evening, all at 1 rt)

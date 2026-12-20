@@ -226,8 +226,10 @@ pub(super) const OBSERVER: usize = 2;
 pub(super) const PULSE: usize = 3;
 /// Glue that a lightning rod may power.
 pub(super) const ROD: usize = 4;
+/// Any block at all.
+pub(super) const ANY: usize = 5;
 /// How many there are of these.
-pub(super) const KINDS: usize = 5;
+pub(super) const KINDS: usize = 6;
 
 /// For one segment and each of these: how many new blocks it takes to have one at every place.
 pub(super) struct Costs {
@@ -236,13 +238,15 @@ pub(super) struct Costs {
     pub want: [bool; KINDS],
     /// Where its glue can be.
     pub glue: Vec<u64>,
+    /// Where any block can be, if that matters.
+    pub any: Vec<u64>,
     /// The numbers (of a board) that are not all FAR.
     pub used: Vec<usize>,
 }
 
 impl Costs {
     pub fn new() -> Self {
-        Costs { window: Window { y: 0, z: 0, high: 0, wide: 0, x: 0, words: 1 }, reach: Default::default(), want: [false; KINDS], glue: vec![], used: vec![] }
+        Costs { window: Window { y: 0, z: 0, high: 0, wide: 0, x: 0, words: 1 }, reach: Default::default(), want: [false; KINDS], glue: vec![], any: vec![], used: vec![] }
     }
     pub fn at(&self, what: usize, at: At) -> u16 {
         self.window.find(at).map_or(FAR, |(i, bit)| self.reach[what][64 * i + bit as usize])
@@ -276,17 +280,18 @@ impl Costs {
     pub fn clear(&mut self, w: &Window) {
         for i in self.used.drain(..) {
             self.reach.iter_mut().zip(self.want).filter(|r| r.1).for_each(|r| r.0[64 * i..64 * i + 64].fill(FAR));
-            self.glue[i] = 0;
+            (self.glue[i], self.any[i]) = (0, 0);
         }
         self.window = *w;
         if self.glue.len() < w.size() {
             self.glue.resize(w.size(), 0);
+            self.any.resize(w.size(), 0);
             self.reach.iter_mut().for_each(|r| r.resize(64 * w.size(), FAR));
         }
     }
 }
 
-/// The glue of all segments, lane by lane.
+/// Blocks of all segments, lane by lane.
 pub(super) struct Lanes {
     y: i32,
     z: i32,
@@ -297,8 +302,9 @@ pub(super) struct Lanes {
 }
 
 impl Lanes {
-    pub fn new(glue: &[Vec<At>]) -> Self {
-        let all = || glue.iter().flatten().map(|at| lane(at.0));
+    /// Of every block: its segment and where it is.
+    pub fn new(blocks: impl Iterator<Item = (usize, At)> + Clone) -> Self {
+        let all = || blocks.clone().map(|(_, at)| lane(at.0));
         let (low, high) = all().fold(((i32::MAX, i32::MAX), (i32::MIN, i32::MIN)), |(a, b), l| ((a.0.min(l.0), a.1.min(l.1)), (b.0.max(l.0), b.1.max(l.1))));
         if low.0 > high.0 {
             return Lanes { y: 0, z: 0, wide: 0, starts: vec![0], list: vec![] };
@@ -313,16 +319,14 @@ impl Lanes {
             *start = sum;
         }
         let mut list = vec![(0, 0); sum as usize];
-        for (s, own) in glue.iter().enumerate() {
-            for &(i, x) in own {
-                let start = &mut starts[spot(lane(i))];
-                *start -= 1;
-                list[*start as usize] = (s as u32, x);
-            }
+        for (s, (i, x)) in blocks {
+            let start = &mut starts[spot(lane(i))];
+            *start -= 1;
+            list[*start as usize] = (s as u32, x);
         }
         Lanes { y: low.0, z: low.1, wide, starts, list }
     }
-    /// The glue in lane i: its segment and x.
+    /// The blocks in lane i: their segments and x.
     pub fn at(&self, i: usize) -> &[(u32, i32)] {
         let (y, z) = lane(i);
         let (y, z) = ((y - self.y) as usize, (z - self.z) as usize);

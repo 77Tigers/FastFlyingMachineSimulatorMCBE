@@ -294,7 +294,7 @@ impl Builder<'_> {
         if (1..y.order).contains(&images.len()) {
             // The piston is its own image, so the blocks that power it must be too.
             let last = &next.pistons[first];
-            for &i in [last.source].iter().chain(last.plate.iter()) {
+            for &i in [last.source].iter().chain(last.blocks.iter()) {
                 let old = next.sources[i].as_ref()?;
                 let image = images.iter().fold(old.clone(), |image, _| y.source(next, &image));
                 if (image.segment, image.kind, image.at) != (old.segment, old.kind, old.at) {
@@ -322,15 +322,15 @@ impl Builder<'_> {
                 atoms.extend(parts);
                 Some(Self::add(next, image))
             };
-            let (power, mut plate) = (source(last.source)?, last.plate);
-            for i in plate.iter_mut() {
+            let (power, mut blocks) = (source(last.source)?, last.blocks);
+            for i in blocks.iter_mut() {
                 *i = source(*i)?;
             }
             let mut needs = last.needs;
             needs.iter_mut().for_each(|(s, at)| (*s, *at) = (y.segment[*s], next.place(&y, *s, *at)));
             let (group, share, i) = last.job;
             let job = (y.group[group], y.share[group][share]?, i);
-            next.pistons.push(Placed { job, spot, at, needs, source: power, plate, ..last });
+            next.pistons.push(Placed { job, spot, at, needs, source: power, blocks, ..last });
         }
         Some(())
     }

@@ -273,7 +273,7 @@ impl World {
             (Power(..) | Point(..) | Relay(_), Power(..) | Point(..) | Relay(_)) => false,
             (Relay(_), Glue(_) | Solid(_) | Slick(_) | Wire(_)) | (Glue(_) | Solid(_) | Slick(_) | Wire(_), Relay(_)) => false,
             (Power(..) | Wire(_), Glue(_) | Solid(_) | Slick(_) | Wire(_)) | (Glue(_) | Solid(_) | Slick(_), Power(..) | Wire(_)) => false,
-            (Power(..) | Piston(_), Wire(_)) | (Wire(_), Power(..) | Piston(_)) => false,
+            (Piston(_), Wire(_)) | (Wire(_), Power(..) | Piston(_)) => false,
             (Point(..), Solid(_) | Slick(_)) | (Solid(_) | Slick(_), Point(..)) => false,
             // Glue of another segment that the observer faces would pass the power on.
             (Point(z, on), Glue(s) | Wire(s)) => {

@@ -1,0 +1,384 @@
+//! How the builders work together: rounds, teams, and which flyers go on.
+use super::*;
+use std::ops::Range;
+use std::sync::Mutex;
+
+/// How many builders work together, each with its own random numbers.
+pub(super) const BUILDERS: usize = 8;
+const ROUNDS: usize = 8;
+/// Flyers with so many segments start from a layout of points, and are loose in the first round.
+const MANY: usize = 10;
+/// Such a build gets at least this part of the usual steps: the layout would take most of the time of a smaller one.
+const LEAST: f64 = 1.0 / 2.0;
+/// So many layouts are tried: some are too full to connect.
+const PLANS: usize = 4;
+/// How fast the price of a segment grows per block, in the first and in the last round.
+pub(super) const GROWTH: (f64, f64) = (1.4, 1.6);
+/// Placements that a builder of a team does before the others get to see them.
+const TURN: usize = 5;
+
+/// The lightest layout found in about `steps` placements. After every round the worst flyers are replaced by the
+/// best ones. With a `known` layout it starts from what that has of this plan: the segments that move the same.
+pub fn build(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>) -> Option<Layout> {
+    build_with(plan, steps, seed, known, &SQUEEZERS.map(|s| s.1), BUILDERS, None)
+}
+
+/// Steps that take a bit less than a second.
+pub fn usual_steps(plan: &Plan) -> usize {
+    let pistons: usize = plan.groups.iter().map(|g| g.moves.count()).sum();
+    4_000_000 / (40 + pistons)
+}
+
+/// When a search stops and how it goes on, as the page does it too (maker.js): pairs of builds, one anew and one from the lightest flyer,
+/// every pair with twice the steps of the one before, until all of it took `patience` times what it took to get to the lowest PL.
+pub struct Search {
+    pub patience: f64,
+    /// It never stops before so much work, as a part of the usual steps.
+    pub least: f64,
+    /// Steps of the first builds, as a part of the usual ones.
+    pub first: f64,
+    /// Done when a flyer has at most this PL, or after so many seconds.
+    pub target: usize,
+    pub cap: f64,
+}
+
+/// What came out of a search, and the steps and the seconds in all and until the lowest PL was there.
+pub struct Outcome {
+    pub layout: Layout,
+    pub steps: (usize, usize),
+    pub seconds: (f64, f64),
+}
+
+impl Default for Search {
+    fn default() -> Self {
+        Search { patience: 3.0, least: 0.25, first: 1.0 / 64.0, target: 0, cap: f64::INFINITY }
+    }
+}
+
+impl Search {
+    /// `watch` gets every flyer that is lighter than the ones before.
+    pub fn run(&self, plan: &Plan, seed: u64, known: Option<&Layout>, watch: Watch) -> Option<Outcome> {
+        let (began, usual) = (std::time::Instant::now(), usual_steps(plan) as f64);
+        let mut part = self.first;
+        let (mut done, mut best): (usize, Option<(f64, Outcome)>) = (0, None);
+        for k in 0.. {
+            let mut steps = (part * usual) as usize;
+            if let Some((_, best)) = &best {
+                let left = (self.patience * best.steps.1 as f64).max(self.least * usual) as usize;
+                if done >= left || best.layout.loads().into_iter().max()? <= self.target {
+                    break;
+                }
+                steps = steps.min(left - done);
+            } else if done > 20 * usual as usize {
+                return None;
+            }
+            if began.elapsed().as_secs_f64() > self.cap {
+                break;
+            }
+            let from = if k % 2 == 1 { best.as_ref().map(|b| &b.1.layout) } else { None }.or(known.filter(|_| best.is_none()));
+            let least = Mutex::new(best.as_ref().map_or((f64::INFINITY, 0.0), |b| (b.0, b.1.seconds.1)));
+            let see = |loads: &[usize], layout: &dyn Fn() -> Layout| {
+                let mut least = least.lock().unwrap();
+                if score(loads) < least.0 - 1e-9 {
+                    let time = if (score(loads) as usize) < least.0 as usize { began.elapsed().as_secs_f64() } else { least.1 };
+                    *least = (score(loads), time);
+                    watch(loads, layout);
+                }
+            };
+            let layout = build_with(plan, steps.max(1), seed * 1000 + k, from, &SQUEEZERS.map(|s| s.1), BUILDERS, Some(&see));
+            done += steps.max(1);
+            if let Some(layout) = layout {
+                let score = score(&layout.loads());
+                if best.as_ref().is_none_or(|b| score < b.0 - 1e-9) {
+                    let found = best.as_ref().filter(|b| score as usize == b.0 as usize).map_or(done, |b| b.1.steps.1);
+                    best = Some((score, Outcome { layout, steps: (done, found), seconds: (0.0, least.lock().unwrap().1) }));
+                }
+            }
+            part *= if k % 2 == 1 { 2.0 } else { 1.0 };
+        }
+        let mut best = best?.1;
+        (best.steps.0, best.seconds.0) = (done, began.elapsed().as_secs_f64());
+        Some(best)
+    }
+}
+
+/// Gets the loads of a flyer that is lighter than the ones before in the same build, and what makes its layout.
+pub type Watch<'a> = &'a (dyn Fn(&[usize], &dyn Fn() -> Layout) + Sync);
+
+/// The same, with other turns for the squeezers and another number of builders.
+pub(super) fn build_with(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix: &[usize], count: usize, watch: Option<Watch>) -> Option<Layout> {
+    let known = known.and_then(|layout| known::fit(plan, layout));
+    crew::threads(count, async |crew| work(plan, steps, seed, known.as_ref(), mix, &crew, watch).await).swap_remove(0)
+}
+
+/// What one builder of a crew does. All of them find the same layout in the end.
+pub async fn build_in(crew: &Crew<'_>, plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, watch: Watch<'_>) -> Option<Layout> {
+    let known = known.and_then(|layout| known::fit(plan, layout));
+    work(plan, steps, seed, known.as_ref(), &SQUEEZERS.map(|s| s.1), crew, Some(watch)).await
+}
+
+async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix: &[usize], crew: &Crew<'_>, watch: Option<Watch<'_>>) -> Option<Layout> {
+    let (me, count, segments) = (crew.me, crew.count, plan.world.segments.len());
+    // In a large flyer several builders can work at different places: a team has one flyer, and its first builder tells about it.
+    let size = (segments / 4).max(1).next_power_of_two().min(4).min(count);
+    let team = me / size * size..(me / size + 1) * size;
+    let number = seed * count as u64 + me as u64;
+    let mut b = Builder::new(plan, plan.tables.get_or_init(|| Tables::new(plan)), mix, number);
+    b.watch = watch.filter(|_| me == team.start);
+    if known.is_some() {
+        // Some go on with a symmetry that the flyer has, others without.
+        b.symmetric = segments >= MANY && number % 2 == 0;
+    }
+    b.points = known.is_none() && segments >= MANY;
+    let steps = if b.points { steps.max((usual_steps(plan) as f64 * LEAST) as usize * count / BUILDERS) } else { steps };
+    let energy = |f: &Option<Found>| f.as_ref().map_or(f64::INFINITY, |f| f.energy);
+    let sorted = |mut flyers: Vec<Option<Found>>| {
+        flyers.sort_by(|a, b| energy(a).total_cmp(&energy(b)));
+        flyers
+    };
+    // The flyers of all teams.
+    let all = async |found: Option<Found>| -> Vec<Option<Found>> {
+        crew.share(0..count, found.filter(|_| me == team.start)).await.into_iter().step_by(size).collect()
+    };
+    let better = async |b: &mut Builder, found: &mut Option<Found>, round: usize| {
+        let heat = |round: usize| b.heat(known.is_some()) * (1.0 - round as f64 / ROUNDS as f64);
+        let heat = (heat(round), heat(round + 1));
+        if let Some(found) = found {
+            found.energy = b.price.all(&b.loads(&found.state));
+            improve(b, found, steps / ROUNDS / (count / size), heat, crew, team.clone(), Mixer((seed * count as u64 + team.start as u64) << 32 | (1 + round) as u64)).await;
+        }
+    };
+    let (mut found, mut any) = (None, false);
+    // The lightest one so far: another flyer may go on in its place.
+    let mut best: Option<Found> = None;
+    for round in 0..ROUNDS {
+        b.price = Price::new(GROWTH.0 + (GROWTH.1 - GROWTH.0) * round as f64 / (ROUNDS - 1) as f64);
+        for _ in 0..if round == 0 && b.points { PLANS } else { 0 } {
+            b.loose = true;
+            found = sorted(crew.share(0..count, b.first(steps / count / ROUNDS, None)).await).swap_remove(me / size);
+            better(&mut b, &mut found, round).await;
+            // Every builder tries to connect one of the loose flyers, and of each the lightest result counts, if there is any.
+            let loose: Vec<State> = all(found).await.into_iter().flatten().map(|f| f.best).collect();
+            let tight = if loose.is_empty() { None } else { b.tighten(&loose[me % loose.len()]) };
+            let tight = crew.share(0..count, tight).await;
+            b.loose = false;
+            found = sorted(tight.into_iter().skip(me / size).step_by(loose.len().max(1)).filter(|_| me / size < loose.len()).collect()).into_iter().next().flatten();
+            found.iter().for_each(|found| b.tell(found));
+            any = crew.share(0..count, found.is_some()).await.contains(&true);
+            if any {
+                break;
+            }
+            b.symmetric = false;
+        }
+        if round == 0 && !any {
+            b.points = false;
+            found = sorted(crew.share(0..count, b.first(steps / count / ROUNDS, known)).await).swap_remove(me / size);
+            found.iter().for_each(|found| b.tell(found));
+        }
+        if round > 0 || !b.points {
+            better(&mut b, &mut found, round).await;
+        }
+        let mut flyers = sorted(all(found).await);
+        for one in flyers.iter().flatten() {
+            if best.as_ref().is_none_or(|best: &Found| one.rank < best.rank) {
+                best = Some(one.clone());
+            }
+        }
+        // The better half goes on in both halves.
+        let (mine, half) = (me / size, flyers.len() / 2);
+        found = flyers.swap_remove(if mine >= half && mine < 2 * half { mine - half } else { mine });
+    }
+    b.tables.misses.lock().unwrap().iter_mut().zip(&b.misses).for_each(|(all, own)| *all += own);
+    Some(b.layout(&best?.best))
+}
+
+/// Changes a flyer until its team has done `steps` placements; the heat says how much heavier it may get on the way.
+/// All of them start from the same state, and then everyone puts all changes together, always in the same order. `same`: numbers for that,
+/// the same for the whole team.
+async fn improve(b: &mut Builder<'_>, found: &mut Found, steps: usize, heat: (f64, f64), crew: &Crew<'_>, team: Range<usize>, mut same: Mixer) {
+    let mut done = 0;
+    while done < steps {
+        let (from, heat) = (b.steps, heat.0 + (heat.1 - heat.0) * done as f64 / steps as f64);
+        let mut new = b.turn(found, heat);
+        // It is long, and nobody changes it.
+        new.iter_mut().for_each(|new| new.symmetry = None);
+        let news = crew.share(team.clone(), (new, b.steps - from)).await;
+        std::mem::swap(&mut b.mixer, &mut same);
+        let base = found.state.clone();
+        let mut first = true;
+        for (new, steps) in news {
+            done += steps;
+            let Some(new) = new.map(|new| State { symmetry: base.symmetry.clone(), ..new }) else { continue };
+            let most = if team.len() > 1 { b.most(found.energy, heat) } else { f64::INFINITY };
+            let next = if first { Some(new) } else { b.graft(&found.state, &base, &new) };
+            b.misses[Miss::Graft as usize] += next.is_none() as usize;
+            first &= !next.is_some_and(|next| b.accept(found, next, most));
+        }
+        std::mem::swap(&mut b.mixer, &mut same);
+    }
+}
+
+/// Where a builder is, and the best that it had.
+#[derive(Clone)]
+pub(super) struct Found {
+    pub(super) state: State,
+    pub(super) energy: f64,
+    pub(super) best: State,
+    pub(super) rank: Vec<usize>,
+}
+
+impl Builder<'_> {
+    /// The best of a few starts.
+    pub(super) fn first(&mut self, end: usize, known: Option<&Layout>) -> Option<Found> {
+        let mut found: Option<Found> = None;
+        for k in 0.. {
+            // Not every graph has a symmetry that works.
+            self.symmetric &= k < 10;
+            if (found.is_some() && (k >= 5 || self.points)) || (found.is_none() && k >= 50 && (known.is_some() || self.steps >= end)) {
+                break;
+            }
+            let state = match known {
+                None if self.points && k < 3 => self.planned().and_then(|(state, left)| self.finish(state, left, 3)),
+                None => self.start(3),
+                Some(layout) => {
+                    let Some((state, todo)) = self.read(layout) else { continue };
+                    if self.symmetric && todo.is_empty() { self.again(&state) } else { None }.or_else(|| self.finish(state, todo, 3))
+                }
+            };
+            let Some(state) = state else {
+                self.misses[Miss::Start as usize] += 1;
+                continue;
+            };
+            let loads = self.loads(&state);
+            let energy = self.energy(&loads);
+            if found.as_ref().is_none_or(|f| energy < f.energy) {
+                found = Some(Found { best: state.clone(), state, energy, rank: ranked(&loads) });
+            }
+        }
+        found
+    }
+
+    /// Connects the blocks of a loose flyer.
+    fn tighten(&mut self, state: &State) -> Option<Found> {
+        let Some(state) = self.route(state) else {
+            self.misses[Miss::Tight as usize] += 1;
+            return None;
+        };
+        let loads = self.loads(&state);
+        Some(Found { best: state.clone(), energy: self.energy(&loads), rank: ranked(&loads), state })
+    }
+
+    fn tell(&self, found: &Found) {
+        if let Some(watch) = self.watch.filter(|_| !self.loose) {
+            watch(&found.rank, &|| self.layout(&found.best));
+        }
+    }
+
+    /// A few changes near one place; the heat says how much heavier it may get on the way. Nothing if none worked.
+    pub(super) fn turn(&mut self, found: &Found, heat: f64) -> Option<State> {
+        let (end, at) = (self.steps + TURN, self.somewhere(&found.state));
+        let (mut energy, mut now) = (found.energy, None);
+        while self.steps < end {
+            let most = self.most(energy, heat);
+            let Some(next) = self.change(now.as_ref().unwrap_or(&found.state), at, most) else { continue };
+            let new = self.energy(&self.loads(&next));
+            if new <= most {
+                (energy, now) = (new, Some(next));
+            }
+        }
+        now
+    }
+
+    /// How much heavier a flyer may get on the way, at first. What is there already should not fall apart, so there it counts how heavy one
+    /// segment is. Nor should a planned one.
+    pub(super) fn heat(&self, known: bool) -> f64 {
+        if known { (2.0 / self.n as f64).min(0.5) } else if self.points { 0.1 } else { 0.5 }
+    }
+
+    /// The energy that a flyer may get.
+    pub(super) fn most(&mut self, energy: f64, heat: f64) -> f64 {
+        energy * (1.0 + heat * self.mixer.below(1024) as f64 / 1024.0)
+    }
+
+    /// Goes on from here if it is not too heavy.
+    pub(super) fn accept(&self, found: &mut Found, next: State, most: f64) -> bool {
+        let loads = self.loads(&next);
+        let energy = self.energy(&loads);
+        if energy > most {
+            return false;
+        }
+        (found.state, found.energy) = (next, energy);
+        let rank = ranked(&loads);
+        if rank < found.rank {
+            (found.rank, found.best) = (rank, found.state.clone());
+            self.tell(found);
+        }
+        true
+    }
+
+    /// Does to `state` what was done to `base` to get `new`. Both come from `base`.
+    fn graft(&mut self, state: &State, base: &State, new: &State) -> Option<State> {
+        let other = |a: &State, b: &State| -> Vec<Placed> {
+            a.pistons.iter().filter(|p| !b.pistons.iter().any(|q| (q.job, q.spot, q.at) == (p.job, p.spot, p.at))).cloned().collect()
+        };
+        let (gone, come) = (other(base, new), other(new, base));
+        let mut next = state.clone();
+        for (g, shares) in new.choice.iter().enumerate().filter(|(g, shares)| **shares != base.choice[*g]) {
+            if state.choice[g] != base.choice[g] {
+                return None;
+            }
+            next.choice[g] = shares.clone();
+        }
+        self.remove(&mut next, |p| gone.iter().any(|g| g.job == p.job)).then_some(())?;
+        let mut atoms = self.atoms(&next);
+        let first = next.orbits + 1;
+        for p in come {
+            let column = |p: &Placed| self.plan.world.pistons[p.spot].column;
+            // Another builder may have shared out the moves of this segment in another way.
+            if !next.choice[p.job.0].contains(&p.job.1) || !self.allowed(&next, &atoms, Atom::Piston(p.spot), p.at)
+                || next.pistons.iter().any(|q| (q.job.0, q.job.1) == (p.job.0, p.job.1) && column(q) != column(&p)) {
+                return None;
+            }
+            atoms.push((Atom::Piston(p.spot), p.at));
+            let there = |next: &mut State, atoms: &mut Vec<(Atom, At)>, i: usize| -> Option<usize> {
+                let source = new.sources[i].as_ref().unwrap();
+                let same = |o: &Source| (o.segment, o.kind, o.at, o.through) == (source.segment, source.kind, source.at, source.through);
+                if let Some(i) = next.sources.iter().position(|o| o.as_ref().is_some_and(same)) {
+                    return Some(i);
+                }
+                if let Some(glue) = source.through.filter(|glue| !next.glue[source.segment].contains(glue)) {
+                    self.put(next, atoms, source.segment, glue).then_some(())?;
+                    atoms.push((Atom::Glue(source.segment), glue));
+                }
+                Self::source_atoms(source).all(|(a, at)| self.allowed(next, atoms, a, at)).then_some(())?;
+                atoms.extend(Self::source_atoms(source));
+                Some(Self::add(next, source.clone()))
+            };
+            let source = there(&mut next, &mut atoms, p.source)?;
+            let mut blocks = Few::default();
+            for &i in p.blocks.iter() {
+                blocks.push(there(&mut next, &mut atoms, i)?);
+            }
+            for &(s, at) in p.needs.iter() {
+                if !next.glue[s].contains(&at) {
+                    self.put(&mut next, &atoms, s, at).then_some(())?;
+                    atoms.push((Atom::Glue(s), at));
+                }
+            }
+            next.pistons.push(Placed { orbit: first + p.orbit, source, blocks, ..p });
+        }
+        next.orbits = first + new.orbits;
+        for s in (0..self.n).filter(|&s| new.glue[s] != base.glue[s]) {
+            for &at in &new.glue[s] {
+                if !next.glue[s].contains(&at) && self.put(&mut next, &atoms, s, at) {
+                    atoms.push((Atom::Glue(s), at));
+                }
+            }
+        }
+        let bare = next.clone();
+        let leads: Vec<usize> = (0..self.n).filter(|&s| next.leads(s)).collect();
+        self.join(&bare, &mut next, &leads)?;
+        leads.iter().for_each(|&s| self.prune(&mut next, s));
+        Some(next)
+    }
+}

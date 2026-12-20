@@ -18,36 +18,39 @@ const PICK: usize = 3;
 const TIRED: f64 = 0.5;
 /// The steps of the squeezers after a change, and how much heavier the flyer may get at first.
 const TRIAL: usize = 300;
-const HEAT: f64 = 0.2;
+pub(super) const HEAT: f64 = 0.2;
 /// A segment gets pistons from so many of those close to it, besides the ones that have brought some already.
 const CLOSE: usize = 4;
 /// The builders tell each other what they found after so much work: steps times segments. A plan is worth so many steps.
 const WORK: usize = 16000;
-const PLANNING: usize = 25;
+pub(super) const PLANNING: usize = 25;
 
 #[derive(Clone)]
-struct Site {
-    layout: Layout,
-    loads: Vec<usize>,
+pub(super) struct Site {
+    pub(super) layout: Layout,
+    pub(super) loads: Vec<usize>,
     energy: f64,
     /// The words, up to their order and a turn of the clock.
     words: Vec<Bits>,
     /// How often it was the start of something.
     tried: usize,
+    /// See `relief`.
+    pub(super) burdens: Vec<relief::Burden>,
+    pub(super) ease: f64,
 }
 
 /// Cycle and number of segments.
 type Size = (i32, usize);
 
 impl Site {
-    fn new(layout: Layout) -> Self {
+    pub(super) fn new(layout: Layout) -> Self {
         let (loads, c) = (ranked(&layout.loads()), layout.world.c);
         let words = (0..c).map(|t| {
             let mut words: Vec<Bits> = layout.world.segments.iter().map(|w| Track::later(c, &w.moves, t)).collect();
             words.sort();
             words
         }).min().unwrap();
-        Site { layout, energy: loads.iter().map(|&l| 1.6f64.powi(l as i32)).sum(), loads, words, tried: 0 }
+        Site { layout, energy: loads.iter().map(|&l| 1.6f64.powi(l as i32)).sum(), loads, words, tried: 0, burdens: vec![], ease: 0.0 }
     }
     fn size(&self) -> Size {
         (self.layout.world.c, self.loads.len())
@@ -58,7 +61,7 @@ impl Site {
 const NOTHING: usize = 999;
 
 /// What can be changed, and how many turns it gets.
-const EDITS: [(&str, usize); 7] = [("none", 4), ("word", 4), ("goes", 2), ("split", 3), ("join", 1), ("half", 2), ("cycle", 1)];
+pub(super) const EDITS: [(&str, usize); 7] = [("none", 4), ("word", 4), ("goes", 2), ("split", 3), ("join", 1), ("half", 2), ("cycle", 1)];
 
 /// The number of one more: something else altogether.
 const ANEW: usize = EDITS.len();
@@ -88,7 +91,7 @@ impl Pool {
             let size = sizes[mixer.below(sizes.len())];
             (size, mixer.below(self.0[&size].len()))
         }).min_by(|a, b| {
-            let weight = |(size, i): &(Size, usize)| { let s = &self.0[size][*i]; score(&s.loads) + TIRED * (1.0 + s.tried as f64).log2() };
+            let weight = |(size, i): &(Size, usize)| { let s = &self.0[size][*i]; score(&s.loads) + s.ease + TIRED * (1.0 + s.tried as f64).log2() };
             weight(a).total_cmp(&weight(b))
         }).unwrap();
         &mut self.0.get_mut(&size).unwrap()[i]
@@ -96,20 +99,20 @@ impl Pool {
 }
 
 /// What all edits need: random numbers, and what is known about words.
-struct Desk {
-    mixer: Mixer,
+pub(super) struct Desk {
+    pub(super) mixer: Mixer,
     /// Per cycle.
     ways: BTreeMap<i32, Ways>,
-    without: Without,
+    pub(super) without: Without,
 }
 
 impl Desk {
-    fn ways(&mut self, c: i32) -> &mut Ways {
+    pub(super) fn ways(&mut self, c: i32) -> &mut Ways {
         self.ways.entry(c).or_insert_with(|| Ways::new(c, self.without))
     }
 
     /// A flyer with another graph, and the segments whose blocks are only a hint.
-    fn edit(&mut self, which: usize, from: &Site) -> Option<(Layout, Bits)> {
+    pub(super) fn edit(&mut self, which: usize, from: &Site) -> Option<(Layout, Bits)> {
         let (layout, n, c) = (&from.layout, from.loads.len(), from.layout.world.c);
         let words: Vec<Bits> = layout.world.segments.iter().map(|w| w.moves.clone()).collect();
         let s = self.mixer.below(n);
@@ -242,7 +245,7 @@ impl Desk {
 }
 
 /// Per segment: those that may bring pistons to it. The ones that do, and the closest others.
-fn pairs(layout: &Layout, mixer: &mut Mixer) -> Vec<Bits> {
+pub(super) fn pairs(layout: &Layout, mixer: &mut Mixer) -> Vec<Bits> {
     let n = layout.world.segments.len();
     let mut blocks = vec![vec![]; n];
     layout.cells.iter().filter(|c| c.kind == Kind::Glue).for_each(|c| blocks[c.segment].push((c.lane, c.x)));
@@ -273,7 +276,8 @@ pub struct Explorer {
     pool: Pool,
     best: Site,
     /// Per edit: how often it was tried, kept, and gave the lightest one so far.
-    pub used: [[usize; 3]; EDITS.len() + 1],
+    pub used: [[usize; 3]; relief::CHANGES.len()],
+    relief: Option<relief::Numbers>,
 }
 
 impl Explorer {
@@ -286,7 +290,7 @@ impl Explorer {
         }
         let mut pool = Pool(BTreeMap::new());
         pool.add(best.clone());
-        Explorer { desk: Desk { mixer: Mixer(seed * 1000 + me as u64), ways: BTreeMap::new(), without }, memory: Memory::default(), pool, best, used: Default::default() }
+        Explorer { desk: Desk { mixer: Mixer(seed * 1000 + me as u64), ways: BTreeMap::new(), without }, memory: Memory::default(), pool, best, used: Default::default(), relief: None }
     }
 
     /// The lightest flyer that any of the builders found.
@@ -316,8 +320,8 @@ impl Explorer {
                 new.retain(|old| (old.size(), &old.words) != (site.size(), &site.words));
                 new.push(site);
             }
-            let news = crew.share(0..crew.count, new.iter().map(|site| site.layout.clone()).collect::<Vec<_>>()).await;
-            for site in news.into_iter().enumerate().filter(|n| n.0 != crew.me).flat_map(|n| n.1).map(Site::new) {
+            let news = crew.share(0..crew.count, new.iter().map(|site| (site.layout.clone(), site.burdens.clone(), site.ease)).collect::<Vec<_>>()).await;
+            for site in news.into_iter().enumerate().filter(|n| n.0 != crew.me).flat_map(|n| n.1).map(|(layout, burdens, ease)| Site { burdens, ease, ..Site::new(layout) }) {
                 self.better(&site);
                 self.pool.add(site);
             }
@@ -338,6 +342,12 @@ impl Explorer {
     fn change(&mut self, work: &mut usize) -> (usize, Option<Site>) {
         let from = self.pool.pick(&mut self.desk.mixer);
         from.tried += 1;
+        if let Some(numbers) = &self.relief {
+            if self.memory.full() {
+                self.memory = Memory::default();
+            }
+            return self.desk.relieved(from, &mut self.memory, numbers, work);
+        }
         let mut turn = self.desk.mixer.below(EDITS.iter().map(|e| e.1).sum());
         let mut which = EDITS.iter().position(|e| { let own = turn < e.1; turn = turn.wrapping_sub(e.1); own }).unwrap();
         // It may be impossible to make a flyer that will do out of this one.
@@ -376,11 +386,13 @@ impl Explorer {
     }
 }
 
-/// Goes on from a flyer for so many seconds, with every builder on a thread of its own.
-pub fn explore(start: &Layout, without: Without, seconds: f64, seed: u64, watch: Watch) -> Layout {
+/// Goes on from a flyer for so many seconds, with every builder on a thread of its own. Also says what it did: the flyers that it has, and
+/// how often it tried each edit, kept the flyer, and that was the lightest one so far.
+pub fn explore(start: &Layout, without: Without, seconds: f64, seed: u64, relief: bool, watch: Watch) -> (Layout, String) {
     let began = std::time::Instant::now();
     let all = crew::threads(BUILDERS, async |crew| {
         let mut explorer = Explorer::new(start, without, seed, crew.me);
+        explorer.relief = relief.then(relief::Numbers::read);
         loop {
             explorer.go(&crew, 1, watch).await;
             if crew.share(0..crew.count, began.elapsed().as_secs_f64() >= seconds).await.contains(&true) {
@@ -388,18 +400,17 @@ pub fn explore(start: &Layout, without: Without, seconds: f64, seed: u64, watch:
             }
         }
     });
-    if std::env::var("SHOW").is_ok() {
-        eprintln!("sizes {}", all[0].pool.0.iter().map(|((c, n), s)| format!("{c}/{n}: {}", s.iter().map(|s| s.loads[0].to_string()).collect::<Vec<_>>().join(" "))).collect::<Vec<_>>().join(", "));
-        for (e, name) in EDITS.iter().chain([&("anew", 0)]).enumerate() {
-            eprintln!("{:6} {:?}", name.0, (0..3).map(|i| all.iter().map(|a| a.used[e][i]).sum::<usize>()).collect::<Vec<_>>());
-        }
+    let pls = |sites: &[Site]| sites.iter().map(|s| s.loads[0].to_string()).collect::<Vec<_>>().join(" ");
+    let mut did: String = all[0].pool.0.iter().map(|((c, n), sites)| format!("cycle {c}, {n} segments: PL {}\n", pls(sites))).collect();
+    for (e, name) in if relief { relief::CHANGES.to_vec() } else { [&EDITS[..], &[("anew", 0)]].concat() }.iter().enumerate() {
+        did += &format!("{:6} {:?}\n", name.0, [0, 1, 2].map(|i| all.iter().map(|a| a.used[e][i]).sum::<usize>()));
     }
-    all[0].best().clone()
+    (all[0].best().clone(), did)
 }
 
 impl Builder<'_> {
     /// The flyer with the segments of this plan, as far as it fits, and the rest put in again.
-    fn adopt(&mut self, layout: &Layout, loose: Bits) -> Option<State> {
+    pub(super) fn adopt(&mut self, layout: &Layout, loose: Bits) -> Option<State> {
         self.points = true; // it gives up soon
         let (mut state, todo) = self.read_part(layout, loose)?;
         let before = state.clone();

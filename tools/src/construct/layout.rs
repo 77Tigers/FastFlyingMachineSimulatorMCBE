@@ -1,5 +1,6 @@
 //! A flyer as segments and pistons, all placed as they are at tick 0 of the cycle.
 use super::bits::Bits;
+use super::loads::Riders;
 use super::physics::{middle, Atom, Link, On, Piston, Track, World};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -219,28 +220,33 @@ impl Layout {
         for cell in &self.cells {
             own[cell.segment] += 1;
         }
-        (0..own.len()).map(|s| (0..self.world.c as usize).map(|t| {
-            let joints: Vec<_> = self.world.together.iter().filter(|j| (j.of, j.tick) == (s, t)).collect();
-            let all: Vec<usize> = [s].into_iter().chain(joints.iter().filter(|j| j.blocks.is_none()).map(|j| j.with)).collect();
-            all.iter().map(|&s| own[s]).sum::<usize>() + joints.iter().filter_map(|j| j.blocks).sum::<usize>() + self.riding(&all, t)
+        let (c, riders) = (self.world.c as usize, self.riders());
+        (0..own.len()).map(|s| (0..c).map(|t| {
+            let more = self.world.together.iter().filter(|j| (j.of, j.tick) == (s, t)).map(|j| j.blocks.unwrap_or(own[j.with]));
+            own[s] + more.sum::<usize>() + riders[s * c + t] as usize
         }).max().unwrap_or(own[s])).collect()
     }
 
-    /// Per segment and tick: the most pistons that it carries then.
-    pub fn riders(&self) -> Vec<Vec<usize>> {
-        (0..self.world.segments.len()).map(|s| (0..self.world.c as usize).map(|t| self.riding(&[s], t)).collect()).collect()
-    }
-
-    /// The most pistons that these segments carry together at tick t.
-    fn riding(&self, segments: &[usize], t: usize) -> usize {
-        // Every role of a column is taken once, so it carries at most as many of them as it carries roles, and as it has pistons.
-        let mut columns: BTreeMap<usize, (BTreeSet<usize>, usize)> = BTreeMap::new();
-        for q in &self.world.pistons {
-            let roles: Vec<usize> = (0..q.roles.len()).filter(|&j| q.roles[j].track.moves.has(t) && segments.iter().any(|&s| q.roles[j].carry[t].has(s))).collect();
-            let (taken, pistons) = columns.entry(q.column).or_default();
-            *pistons += usize::from(!roles.is_empty());
-            taken.extend(roles);
+    /// Per segment and tick: the most pistons that it carries then, with those of segments that the same stroke moves.
+    pub fn riders(&self) -> Vec<u16> {
+        let (n, c) = (self.world.segments.len(), self.world.c as usize);
+        let mut riders = Riders::new(n, c);
+        let mut columns: BTreeMap<usize, Vec<&Piston>> = BTreeMap::new();
+        self.world.pistons.iter().for_each(|q| columns.entry(q.column).or_default().push(q));
+        for column in columns.values() {
+            riders.column(column.iter().map(|q| q.roles.len()).max().unwrap_or(0), column.len(), 0);
+            for (k, q) in column.iter().enumerate() {
+                for (j, role) in q.roles.iter().enumerate() {
+                    for t in role.track.moves.iter() {
+                        for s in role.carry[t].iter() {
+                            let with = self.world.together.iter().filter(|o| (o.with, o.tick, o.blocks) == (s, t, None)).map(|o| o.of);
+                            with.chain([s]).for_each(|s| riders.add(k, j, s, t / 64, 1 << (t % 64)));
+                        }
+                    }
+                }
+            }
+            riders.done();
         }
-        columns.values().map(|(taken, pistons)| taken.len().min(*pistons)).sum()
+        riders.most()
     }
 }

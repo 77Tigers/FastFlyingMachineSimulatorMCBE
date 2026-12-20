@@ -1,0 +1,199 @@
+//! What can be worked out once for a plan, for all its builders: which blocks clash at which offsets, and when a block takes a piston along.
+use super::*;
+use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
+use std::sync::{Arc, Mutex, OnceLock};
+
+/// Per two kinds of atoms, and which segments they share, all in one number: the offsets that clash, in the same lane and beside it.
+#[derive(Default)]
+pub(in crate::construct) struct Clashing {
+    /// Numbers per set of offsets.
+    pub(super) words: usize,
+    /// Where in the list both sets are.
+    known: HashMap<u64, usize, BuildHasherDefault<Quick>>,
+    sets: Vec<u64>,
+}
+
+impl Clashing {
+    pub fn count(&self) -> usize {
+        self.known.len()
+    }
+}
+
+/// A quick hash for a number.
+#[derive(Default)]
+struct Quick(u64);
+impl Hasher for Quick {
+    fn write(&mut self, _: &[u8]) {
+        unreachable!("only for numbers")
+    }
+    fn write_u64(&mut self, number: u64) {
+        self.0 = (number ^ number >> 32).wrapping_mul(0x9e3779b97f4a7c15);
+    }
+    fn finish(&self) -> u64 {
+        self.0 ^ self.0 >> 29
+    }
+}
+
+/// What an atom does to others, whatever the numbers of its segments.
+struct Sort {
+    kind: u64,
+    /// Those of a piston: the one that brings it, and the one that it moves.
+    segments: [u32; 2],
+    column: u32,
+    /// The segments that may carry a piston at some tick.
+    carriers: Bits,
+}
+
+/// What all builders share.
+pub(in crate::construct) struct Tables {
+    /// How many segments there are.
+    n: usize,
+    /// Atoms in the order of `code`. The offsets that clash only have to be found once per two kinds and the segments that they share.
+    kinds: Vec<Sort>,
+    found: Arc<Mutex<Clashing>>,
+    /// Numbers per set of offsets, and the bit that stands for 0 there.
+    pub(super) words: usize,
+    pub(super) middle: i32,
+    /// The ticks at which glue takes a piston along, some numbers for each place: per spot and role, see `ticks`.
+    pub(super) rides: Vec<Vec<Arc<Vec<u64>>>>,
+    /// Numbers per set of ticks.
+    pub(super) clock: usize,
+    /// Glue that is further than this along x never does.
+    pub(super) near: i32,
+    /// Per two segments: the offsets at which their glue would stick together if it was the same, in the same lane and beside it.
+    touch: Vec<u64>,
+    /// Per group and share: the segment that brings its pistons, if those only work when that is of another material.
+    pub(super) apart: Vec<Vec<Option<usize>>>,
+    /// See `Symmetry::round`.
+    pub(super) symmetries: OnceLock<Vec<Arc<Symmetry>>>,
+    pub(super) mates: OnceLock<mates::Mates>,
+    /// See `Plan::misses`.
+    pub(super) misses: Mutex<[usize; MISSES.len()]>,
+}
+
+/// Number of an atom in the tables: the kinds of block per segment, then the pistons.
+pub(super) fn code(n: usize, atom: Atom) -> usize {
+    match atom {
+        Atom::Glue(s) => s,
+        Atom::Solid(s) => n + s,
+        Atom::Power(s, On::Still) => 2 * n + s,
+        Atom::Power(s, On::Pulse) => 3 * n + s,
+        Atom::Point(s, _) => 4 * n + s,
+        Atom::Slick(s) => 5 * n + s,
+        Atom::Wire(s) => 6 * n + s,
+        Atom::Relay(_) => unreachable!("only in real flyers"),
+        Atom::Piston(q) => BLOCKS * n + q,
+    }
+}
+/// Kinds of block in there.
+pub(super) const BLOCKS: usize = 7;
+
+/// How a block takes a piston along: glue in its lane, glue beside it, or any other block right behind it.
+pub(super) const RIDE_GLUE: usize = 0;
+pub(super) const RIDE_BESIDE: usize = 1;
+pub(super) const RIDE_OTHER: usize = 2;
+pub(super) const RIDES: usize = 3;
+
+/// All blocks of lists per segment.
+pub(super) fn every(glue: &[Vec<At>]) -> impl Iterator<Item = (usize, At)> + Clone + '_ {
+    glue.iter().enumerate().flat_map(|(s, own)| own.iter().map(move |&at| (s, at)))
+}
+
+impl Tables {
+    pub(super) fn new(plan: &Plan) -> Self {
+        Self::with(plan, &mut Memory::default())
+    }
+
+    /// With what is known from other plans that were made with this memory.
+    pub(super) fn with(plan: &Plan, memory: &mut Memory) -> Self {
+        let n = plan.world.segments.len();
+        let mut same = HashMap::new();
+        let roles = plan.world.pistons.iter().flat_map(|q| &q.roles);
+        let near = roles.map(|r| r.x.abs()).max().unwrap_or(0) + plan.world.steps() + 1;
+        let long = 2 * near as usize + 1;
+        let clock = (plan.world.c as usize).div_ceil(64);
+        let mut ride = |r: &Role| Arc::clone(same.entry((r.track.moves.clone(), r.x)).or_insert_with(|| Arc::new((0..n * RIDES * long).flat_map(|i| {
+            let (segment, kind, dx) = (i / RIDES / long, i / long % RIDES, (i % long) as i32 - near);
+            let ticks = plan.world.carried(if kind == RIDE_OTHER { Atom::Solid(segment) } else { Atom::Glue(segment) }, r, kind == RIDE_BESIDE, dx);
+            (0..clock).map(move |k| ticks.word(k))
+        }).collect())));
+        let rides = plan.world.pistons.iter().map(|q| q.roles.iter().map(&mut ride).collect()).collect();
+        // Atoms in the order of `code`.
+        // Even numbers are blocks, odd ones pistons.
+        let mut kinds: Vec<Sort> = (0..BLOCKS * n).map(|i| {
+            let next = memory.blocks.len();
+            Sort { kind: 2 * *memory.blocks.entry((i / n, plan.world.segments[i % n].moves.clone())).or_insert(next) as u64, segments: [(i % n) as u32; 2], column: u32::MAX, carriers: Bits::default() }
+        }).collect();
+        let going: Vec<Bits> = (0..plan.world.c).map(|t| (0..n).filter(|&s| plan.world.segments[s].goes(t)).collect()).collect();
+        kinds.extend(plan.world.pistons.iter().zip(&plan.spots).map(|(q, spot)| {
+            let mut carriers = Bits::default();
+            for (carry, going) in q.roles.iter().flat_map(|r| r.carry.iter().zip(&going)) {
+                carry.iter().for_each(|s| carriers.add(s));
+                if carry.any {
+                    carriers = carriers.or(going);
+                }
+            }
+            Sort { kind: 2 * spot.kind as u64 + 1, segments: [spot.source as u32, q.victim as u32], column: q.column as u32, carriers }
+        }));
+        let apart = plan.groups.iter().map(|g| g.shares.iter().map(|share| {
+            let source = plan.spots[*share.spots.first()?].source;
+            share.spots.iter().all(|&s| !plan.spots[s].same && plan.spots[s].source == source).then_some(source)
+        }).collect()).collect();
+        // What is known from a plan with shorter or longer sets does not help.
+        let words = plan.world.words();
+        if memory.clashes.lock().unwrap().words != words {
+            memory.clashes = Arc::new(Mutex::new(Clashing { words, ..Clashing::default() }));
+        }
+        let mut tables = Tables { n, kinds, found: memory.clashes.clone(), words, middle: middle(words), rides, clock, near, touch: vec![], apart, symmetries: OnceLock::new(), mates: OnceLock::new(), misses: Mutex::default() };
+        let (mut same, mut other) = (vec![0; 2 * words], vec![0; 2 * words]);
+        for (s, t) in (0..n).flat_map(|s| (0..n).map(move |t| (s, t))) {
+            for (set, alike) in [(&mut same, true), (&mut other, false)] {
+                let (a, b, key, apart) = tables.key(Atom::Glue(s), Atom::Glue(t), alike);
+                tables.clash(plan, (a, b), key, set);
+                if apart {
+                    set[words..].fill(0);
+                }
+            }
+            tables.touch.extend(same.iter().zip(&other).map(|(same, other)| if s == t { 0 } else { same & !other }));
+        }
+        tables
+    }
+
+    /// Bad offsets `x of b - x of a`, in the same lane and beside it, looked up or worked out. Both stick to each other. `key`: from `key`.
+    pub(super) fn clash(&self, plan: &Plan, (a, b): (Atom, Atom), key: u64, out: &mut [u64]) {
+        let found = self.found.lock().unwrap();
+        if let Some(&from) = found.known.get(&key) {
+            out.copy_from_slice(&found.sets[from..from + out.len()]);
+            return;
+        }
+        drop(found);
+        let (here, beside) = out.split_at_mut(self.words);
+        plan.world.clash(a, b, false, here);
+        plan.world.clash(a, b, true, beside);
+        let mut found = self.found.lock().unwrap();
+        let from = found.sets.len();
+        found.sets.extend_from_slice(out);
+        found.known.insert(key, from);
+    }
+
+    /// The offsets at which glue of these segments sticks together only if it is the same, in the same lane and beside it.
+    pub(super) fn touch(&self, s: usize, t: usize) -> &[u64] {
+        let from = (s * self.n + t) * 2 * self.words;
+        &self.touch[from..from + 2 * self.words]
+    }
+
+    /// The number that stands for two kinds of atoms and the segments that they share, never 0. Glue of other material is like any solid block,
+    /// but nothing beside it matters: then the last one is true. `same`: both stick to each other.
+    pub(super) fn key(&self, a: Atom, b: Atom, same: bool) -> (Atom, Atom, u64, bool) {
+        let (a, b, apart) = match (a, b) {
+            (Atom::Glue(s), Atom::Glue(f)) if s != f && !same => (Atom::Solid(s), Atom::Solid(f), true),
+            _ => (a, b, false),
+        };
+        let [one, two] = [a, b].map(|atom| &self.kinds[code(self.n, atom)]);
+        let (s, f) = (one.segments, two.segments);
+        // Two pistons of one kind may be carried by others, besides their source and victim.
+        let shared = [s[0] == f[0], s[0] == f[1], s[1] == f[0], s[1] == f[1], one.column == two.column, one.carriers.has(f[0] as usize), two.carriers.has(s[0] as usize)];
+        (a, b, shared.into_iter().fold((one.kind + 1) << 28 | two.kind, |key, bit| key << 1 | bit as u64), apart)
+    }
+}

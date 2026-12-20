@@ -4,8 +4,7 @@
 import {pathToFileURL} from 'node:url';import {execFile} from 'node:child_process';import {promisify} from 'node:util';
 import {readdirSync,writeFileSync,mkdirSync,appendFileSync} from 'node:fs';import {join} from 'node:path';
 const root=new URL('../../../../',import.meta.url).pathname.replace(/^\/(\w:)/,'$1'),run=promisify(execFile);
-const {estimate}=await import(pathToFileURL(join(root,'viewer/graph/estimate.js')));
-const {timingText}=await import(pathToFileURL(join(root,'viewer/graph/plan.js')));
+const {estimate}=await import(pathToFileURL(join(root,'tools/constructor.mjs')));
 const JOBS=+(process.argv[2]??7),PER=+(process.argv[3]??3),tool=join(root,'target/release/graph-construct'),out=join(root,'target/prefer_test');
 mkdirSync(out,{recursive:true});
 const log=join(out,'results.jsonl');writeFileSync(log,'');
@@ -33,7 +32,7 @@ console.log(files.length,'flyers,',cases.length,'changes to build');
 
 let next=0,done=0;
 async function build(file,timing,name){
-  const path=join(out,name);writeFileSync(path,timingText(timing.timing,timing.arrows));
+  const path=join(out,name);writeFileSync(path,timing.timing.text);
   try{
     const {stdout}=await run(tool,['build','--from',file,'--timing',path],{maxBuffer:1<<24});
     const m=/built: PL (\d+), loads (\[[^\]]*\]), (flies|DOES NOT FLY)/.exec(stdout);return m&&{pl:+m[1],loads:JSON.parse(m[2]),flies:m[3]==='flies'};

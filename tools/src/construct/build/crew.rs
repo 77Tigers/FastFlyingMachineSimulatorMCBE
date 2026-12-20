@@ -116,7 +116,7 @@ macro_rules! parts {
 }
 pub(super) use parts;
 parts! {
-    Placed { job orbit spot at needs source plate }
+    Placed { job orbit spot at needs source blocks }
     Source { segment kind at through }
     State { choice ties glue sources pistons orbits symmetry middle }
     Found { state energy best rank }

@@ -5,8 +5,7 @@
 import {pathToFileURL} from 'node:url';import {execFile} from 'node:child_process';import {promisify} from 'node:util';
 import {readdirSync,writeFileSync,mkdirSync,appendFileSync} from 'node:fs';import {join} from 'node:path';
 const root=new URL('../../../../',import.meta.url).pathname.replace(/^\/(\w:)/,'$1'),run=promisify(execFile);
-const {estimate}=await import(pathToFileURL(join(root,'viewer/graph/estimate.js')));
-const {timingText}=await import(pathToFileURL(join(root,'viewer/graph/plan.js')));
+const {estimate}=await import(pathToFileURL(join(root,'tools/constructor.mjs')));
 const JOBS=+(process.argv[2]??7),PER=+(process.argv[3]??3),tool=join(root,'target/release/graph-construct'),out=join(root,'target/numbers_test');
 mkdirSync(out,{recursive:true});
 const log=join(out,'results.jsonl');writeFileSync(log,'');
@@ -38,7 +37,7 @@ let next=0,done=0;
 async function worker(){
   for(;next<cases.length;){
     const c=cases[next],id=next++,timing=join(out,`${id}.txt`);
-    writeFileSync(timing,timingText(c.after.timing,c.changed));
+    writeFileSync(timing,c.after.timing.text);
     let built=null;
     try{
       const {stdout}=await run(tool,['build','--from',c.file,'--timing',timing],{maxBuffer:1<<24});

@@ -69,7 +69,7 @@ impl Builder<'_> {
     /// Per segment: the ones after it with glue that sticks to its own if it is the same.
     pub(super) fn touching(&self, glue: &[Vec<At>]) -> Vec<Vec<u32>> {
         let mut touch = vec![false; self.n * self.n];
-        let (lanes, middle) = (Lanes::new(glue), self.tables.middle);
+        let (lanes, middle) = (Lanes::new(every(glue)), self.tables.middle);
         for (s, own) in glue.iter().enumerate() {
             for &(i, x) in own {
                 for (j, apart) in [(i, 0), (i + 1, 1), (i + ROW, 1)] {

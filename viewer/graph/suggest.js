@@ -4,8 +4,6 @@
 // Random changes take part too: built from the flyer, they find lighter flyers that the suggesters miss. tools/graph_suggest.mjs and
 // flyers/WIP/experiments/one_page_20261217 (change_study.mjs, NOTES.md) compare the suggesters with random changes; two that did no
 // better than random (a light segment carries a heavy one's piston; a push becomes a pull) were taken out.
-import {estimate} from './estimate.js?v=__GRAPH_HASH__';
-
 const R=Math.round;
 /** How good a graph is: its push limit, then how many segments are that heavy, then all loads a bit. Null if it has no timing. */
 export function scoreOf(result){
@@ -124,9 +122,9 @@ export function smartChanges(names=Object.keys(SUGGESTERS),{random=true}={}){
 }
 
 /** Looks for changes, up to `depth` of them together, that lower the push limit of `graph` by the estimate. Yields every such suggestion
- * when found: {graph, result, score, did: the steps}; returns how many estimates it took. `start`: the estimate of `graph` if known.
+ * when found: {graph, result, score, did: the steps}; returns how many estimates it took. `estimate`: see `estimator` in constructor.js, `start`: that of `graph` if known.
  * `budget`: estimates at most, `width`: graphs kept per round, `per`: changes from each suggester and graph. Each estimate uses `steps`. */
-export function* suggest(graph,{start,changes=smartChanges(),budget=80,width=3,depth=3,per=4,steps=20000,prefer=[]}={}){
+export function* suggest(graph,{estimate,start,changes=smartChanges(),budget=80,width=3,depth=3,per=4,steps=20000,prefer=[]}={}){
   const first=start??estimate(graph.count,graph.arrows,graph.moves,graph.cycle,{steps,prefer}),score=scoreOf(first);
   if(!score)return 0;
   let used=start?0:1,beam=[{graph,result:first,score,did:[]}];

@@ -134,7 +134,7 @@ selected ones, dragging from a segment an arrow (left push, right pull or S held
 right-click for one less; right-click deletes a segment. Drag pans, Shift+drag selects; Ctrl+C and Ctrl+V copy the selected part as JSON
 (`text.js` has the format). Keys go to the side the mouse is on; one undo (Z, redo Y) covers blocks and graph. After a change the flyer is
 not up to date, and the numbers end in `?`: what was measured plus how much the estimate of the graph changed, but at most one more than the
-estimate (`estimate.js`, its timing from `timing.js`, which keeps the words of the flyer in view where it can). **Show** on the right
+estimate (in the constructor: `tools/src/construct/estimate.rs`, its timing from `schedule.rs`, which keeps the words of the flyer in view where it can). **Show** on the right
 switches what the graph shows: a bar for when each segment moves (blue pushed, red pulled; pointing at an arrow lights its moves),
 ring colour from cool to hot by load, a ring of glue, power, pistons and other blocks as far round as the load is of the PL, length,
 a small grey number where the graph alone needs another load, the heaviest segments with the arrows that make them long by the estimate
@@ -165,7 +165,7 @@ suggesters alone and random changes, by the estimate and by building the K best 
 
 **Graph constructor.** `node tools/graph_build.mjs [--cycle RT] [-o OUT.flyer] "A>B 3" "B<A 1" ..` builds a flyer from a carry graph,
 in about a second for small graphs. It needs `target/release/graph-construct` (build command under "Research tools"), which can also
-`check FLYER..` the rules on real flyers and `build --from FLYER [--timing FILE]` to go on from a flyer, also with other words: segments that
+`check FLYER..` the rules on real flyers, say with `read FLYER..` what it could not go on from, and `build --from FLYER [--timing FILE]` to go on from a flyer, also with other words: segments that
 still move the same keep their blocks, whatever their names. With `--free` `graph_build.mjs` keeps only when
 every segment moves, and `graph-construct build --timing FILE` then picks the arrows. `tools/graph_bench.mjs GRAPHS.json` compares
 built, estimated and best known PL, and `--rebuild FLYER..` builds real flyers again from scratch; `tools/graph_explore.mjs SEGMENTS MOVES CYCLE` goes through all graphs where every segment plays the
@@ -187,10 +187,12 @@ flyers; `--full` does the usual builds, about 90 s per mix. The test graphs are 
 `graph-construct race TARGETS FILE.. [--seeds N] [--cap SECONDS]` measures what a faster builder is for: the time until a known PL is there, per timing file and
 over all of them (the logarithms are averaged, so twice as fast counts the same for every graph). With `--patience 3` it lets the search stop by itself and shows the
 PLs that it ends with. The targets are in `flyers/WIP/experiments/builder_speed_20261219/targets.txt`. One graph differs a lot from seed to seed: compare sums of many.
+`--why` after `build`, `explore` or `fuzz` counts what the builder tried in vain, by reason.
 The same graph always gives the same flyer. Built flyers get a quick check only: run the 80 cases before banking.
 
 **Graph search.** `python tools/graph_search.py MOVES CYCLE PL` finds a carry graph of flat segments under a push limit, or says
-that none exists under the rules of `estimate.js` (needs OR-Tools; options in the file).
+that none exists under the rules of `estimate.rs` (needs OR-Tools and `graph-construct`; options in the file). `node tools/graph_pl.mjs "A>B 3" ..`
+prints the estimate and the timing of one graph. Tools in JavaScript get both from `tools/constructor.mjs`, which compiles the constructor to WebAssembly like the page has it.
 
 **Multiplayer.** *Host session* creates an invite link; guests connect
 browser-to-browser over WebRTC (signalled through public Nostr relays via

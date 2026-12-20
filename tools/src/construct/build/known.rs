@@ -192,7 +192,7 @@ impl Builder<'_> {
         for c in layout.cells.iter().filter(fixed) {
             let at = place(c.lane, c.x);
             let through = if let Kind::Observer(d) | Kind::Rod(d) = c.kind { Some(beyond(at, d)).filter(|g| state.glue[c.segment].contains(g)) } else { None };
-            if !matches!(c.kind, Kind::Glue | Kind::Stone | Kind::Glass | Kind::Terracotta) && !plan.without.bars(c.kind, true) {
+            if c.kind != Kind::Glue && !plan.without.bars(c.kind, true) {
                 state.sources.push(Some(Source { segment: c.segment, kind: c.kind, at, through }));
             }
         }
@@ -261,22 +261,29 @@ impl Builder<'_> {
             all
         };
         let hit = place(layout.pistons[q].0, layout.pistons[q].1 + layout.world.contact(real, &real.roles[0]));
-        let source = |at: At, kind: Kind| state.sources.iter().flatten().position(|o| (o.at, o.kind) == (at, kind));
         let one = |spot: usize| {
             let (want, piston) = (&plan.spots[spot], &plan.world.pistons[spot]);
             if (piston.victim, piston.sticky) != (real.victim, real.sticky) || lives(piston) != lives(real) {
                 return Err((0, "no piston of the plan spends the cycle like it"));
             }
             let at = (hit.0, hit.1 - want.contact);
-            let mut placed = Placed { job: (0, 0, 0), orbit: 0, spot, at, needs: Few::default(), source: 0, plate: Few::default() };
+            let mut placed = Placed { job: (0, 0, 0), orbit: 0, spot, at, needs: Few::default(), source: 0, blocks: Few::default() };
             for k in 0..want.plate {
-                placed.plate.push(source((hit.0, hit.1 + k), Kind::Redstone).ok_or((1, "it pushes something else"))?);
+                placed.blocks.push(self.block(state, real.victim, (hit.0, hit.1 + k)).ok_or((1, "it pushes something else"))?);
             }
             let there = |n: &Near| places(at, n).into_iter().find(|p| state.glue[n.segment].contains(p)).map(|p| (n.segment, p));
             placed.needs.push(there(&Near { segment: real.victim, side: false, dx: want.contact + want.plate }).ok_or((1, "it pushes something else"))?);
-            let cover: Vec<_> = want.covers.iter().find_map(|set| set.iter().map(there).collect()).ok_or((2, "other glue carries it"))?;
-            cover.into_iter().for_each(|n| placed.needs.push(n));
-            placed.source = state.sources.iter().flatten().position(|o| Self::source_atoms(o).any(|a| want.fed(at, a))).ok_or((3, "something else powers it"))?;
+            let cover = want.covers.iter().find_map(|set| set.iter().map(|n| match there(n) {
+                None if n.behind() => self.block(state, n.segment, places(at, n)[0]).map(Err),
+                glue => glue.map(Ok),
+            }).collect::<Option<Vec<_>>>());
+            for block in cover.ok_or((2, "other glue carries it"))? {
+                match block {
+                    Ok(glue) => placed.needs.push(glue),
+                    Err(other) => placed.blocks.push(other),
+                }
+            }
+            placed.source = state.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).any(|a| want.fed(at, a)))).ok_or((3, "something else powers it"))?;
             Ok(placed)
         };
         let mut far = (0, "no piston of the plan spends the cycle like it");
@@ -307,6 +314,24 @@ mod tests {
             let mut builder = Builder::new(&plan, &tables, &[1], 0);
             let (state, todo) = builder.read(&fit(&plan, &turned).unwrap()).unwrap();
             assert_eq!((todo.len(), state.pistons.len()), (0, layout.pistons.len()));
+        }
+    }
+
+    #[test]
+    fn unusual_flyers_are_accepted_and_the_builder_can_go_on_from_them() {
+        let read = |name: &str| {
+            let file = format!("{}/../flyers/bank/{name}.flyer", env!("CARGO_MANIFEST_DIR"));
+            let layout = import::layout(&fastflyer::Flyer::load(&file).unwrap()).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert_eq!(layout.problems(), Vec::<String>::new(), "{name}");
+            layout
+        };
+        // A stroke that moves two segments, power through terracotta of another segment, and pistons that go along by chance.
+        for name in ["pl7/tm_7pl_2.5bps", "pl34/ab_push_pull_7body", "pl43/mv4_symmetric_easy"] {
+            read(name);
+        }
+        // Blocks that the constructor does not use itself, and glue next to a piston that others carry.
+        for name in ["pl12/human_3bps_original", "pl17/mixed_screw_pl17"] {
+            assert_eq!(missing(&read(name)).unwrap(), Vec::<String>::new(), "{name}");
         }
     }
 
