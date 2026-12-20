@@ -82,7 +82,7 @@ impl Builder<'_> {
 
     /// The same, but the glue of the segments `loose` (as bits) is only a hint: what is in the way of others goes, and their power too.
     pub(super) fn read_part(&mut self, layout: &Layout, loose: u64) -> Option<(State, Vec<Job>)> {
-        let (plan, fixed) = (self.plan, |c: &&Cell| loose >> c.segment & 1 == 0);
+        let plan = self.plan;
         // It gets to the middle of the board, if it is not too large for that.
         let middle = |of: &dyn Fn(&Cell) -> i32, size: usize| {
             let (low, high) = layout.cells.iter().map(of).fold((i32::MAX, i32::MIN), |r, v| (r.0.min(v), r.1.max(v)));
@@ -98,9 +98,14 @@ impl Builder<'_> {
             let first = (0..self.n).find(|&s| of(s) && !bare(s)).map_or_else(|| self.mixer.below(2) == 1, |s| layout.world.slime[s] ^ plan.knots[s].1);
             (0..self.n).filter(|&s| of(s)).for_each(|s| slime |= ((if bare(s) { first ^ plan.knots[s].1 } else { layout.world.slime[s] }) as u64) << s);
         }
+        let mut loose = loose;
         if plan.without.glue().is_some() {
+            // Those that get the other glue may stick to their neighbours now.
+            let old = slime;
             slime = self.materials(&None);
+            loose |= old ^ slime;
         }
+        let fixed = |c: &&Cell| loose >> c.segment & 1 == 0;
         let mut state = State { choice: vec![vec![]; plan.groups.len()], slime, glue: vec![vec![]; self.n], sources: vec![], pistons: vec![], orbits: 0, symmetry: None, middle: (0, 0) };
         for c in layout.cells.iter().filter(fixed) {
             if c.kind == Kind::Glue {

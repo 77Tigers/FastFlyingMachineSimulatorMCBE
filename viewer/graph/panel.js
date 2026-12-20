@@ -476,6 +476,7 @@ const make=maker({
   },
   went(share,explores){Object.assign(making,{share,explores});if(making.pl!==undefined)tellWork();},
   ended(failed){
+    if(!failed&&making.explores&&!making.went&&hasThem())return tell('Found no flyer without the blocks that are left out',true);
     if(!failed)return settle();
     const {job,words}=making;
     if(failed.timing&&job&&job.avoid.length<5){ // try the next best timing
