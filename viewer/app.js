@@ -1429,6 +1429,10 @@ let pointFrame=0,sceneWaits=false;
 const graphs=graphPanel({
   engine:()=>wasmModule,
   install:installBuilt,
+  icon(label){
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=48;
+    drawPaletteIcon(canvas,paletteSlots.find(entry=>entry.label===label));return canvas;
+  },
   remember,forget:()=>undoStack.pop(),
   undo:()=>{if(editorMode==='edit')edits.undo();},redo:()=>{if(editorMode==='edit'&&!isGuest())redoEdit();},canUndo:()=>undoStack.length>0,
   editing:()=>editorMode==='edit'&&!isGuest(),

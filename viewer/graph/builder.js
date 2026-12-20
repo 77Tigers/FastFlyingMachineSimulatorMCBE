@@ -3,7 +3,7 @@
 // seed, effort, best: the weight of the lightest flyer so far}, and answers {bytes, weight, marks} (lower weights are lighter; marks: of every
 // segment where one of its blocks is, from the corner of the flyer, and its load) or {error}; with `timing` another timing may work. On the way it sends flyers that are
 // lighter than `best` with {live}, at most one per second. With {explore} the graph of `known` changes too, so the answers have
-// {text: the timing}, `effort`: how often the builders meet; without a flyer they go on from where they were. All builders run in step and tell each other what they found: see
+// {text: the timing}, `effort`: how often the builders meet, `without`: bits for blocks to leave out (`BLOCKS` in timing.rs); without a flyer they go on from where they were. All builders run in step and tell each other what they found: see
 // tools/src/construct/build/crew.rs. {flyer} alone asks for the timing of a flyer: {text, marks}.
 const EVERY=1000;
 let module=null,engine=null,now={best:Infinity,sent:-EVERY,show(){}}; // what is being built
@@ -19,7 +19,7 @@ const page={
   },
   take(from,at){new Uint8Array(engine.memory.buffer).set(heard[from].shift().bytes,at);},
 };
-onmessage=async({data:{module:code,lines:ports,me:number,text,known,seed,effort,explore,flyer,job,best=Infinity}})=>{
+onmessage=async({data:{module:code,lines:ports,me:number,text,known,seed,effort,explore,without=0,flyer,job,best=Infinity}})=>{
   if(code){
     [module,lines,me]=[code,ports,number];heard=lines.map(()=>[]);
     lines.forEach((line,from)=>{if(line)line.onmessage=({data})=>{heard[from].push(data);wake();};});
@@ -40,7 +40,7 @@ onmessage=async({data:{module:code,lines:ports,me:number,text,known,seed,effort,
       now.best=engine.gc_weight();now.sent=performance.now();
       postMessage({job,seed,live:true,...flyerOf()});
     }};
-    let good=flyer?engine.gc_timing(...put(flyer)):explore?engine.gc_explore(...put(known),seed,effort,me,lines.length):engine.gc_build(...put(new TextEncoder().encode(text)),...put(known),seed,effort,me,lines.length);
+    let good=flyer?engine.gc_timing(...put(flyer)):explore?engine.gc_explore(...put(known),without,seed,effort,me,lines.length):engine.gc_build(...put(new TextEncoder().encode(text)),...put(known),seed,effort,me,lines.length);
     for(const one of used)engine.ff_free(...one);
     while(good===2){
       await new Promise(resolve=>{wake=resolve;});

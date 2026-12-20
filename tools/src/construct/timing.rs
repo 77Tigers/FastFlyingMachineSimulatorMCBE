@@ -2,7 +2,7 @@
 //!
 //! A move of the timing (Y moves at tick t, by a piston that X brought) becomes one or more `Spot`s: a piston with
 //! exact blocks around it. `physics` decides which spots work, so a timing that cannot be built gives no spots.
-use super::layout::{step, Lane, Layout};
+use super::layout::{step, Kind, Lane, Layout};
 use super::side_by_side;
 use super::physics::{Atom, On, Piston, Role, Track, World, REACH};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -11,6 +11,37 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 /// In a way, the letter of segment 0; a dot is nobody.
 const FIRST: u8 = b'0';
+
+/// Blocks that a new flyer is made without: bits, see `BLOCKS`. The arrows of a graph stay as they are, whatever pistons they need.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Without(pub u8);
+
+/// What can be left out, as the timing writes it.
+pub const BLOCKS: [&str; 7] = ["slime", "honey", "piston", "sticky", "redstone", "observer", "rod"];
+
+impl Without {
+    pub fn read<'a>(names: impl IntoIterator<Item = &'a str>) -> Result<Self, String> {
+        names.into_iter().try_fold(Without(0), |all, name| {
+            Ok(Without(all.0 | 1 << BLOCKS.iter().position(|b| *b == name).ok_or(format!("no such block: {name}"))?))
+        })
+    }
+    pub fn has(self, name: &str) -> bool {
+        BLOCKS.iter().position(|b| *b == name).is_some_and(|i| self.0 >> i & 1 == 1)
+    }
+    /// Must this block stay out?
+    pub fn bars(self, kind: Kind, slime: bool) -> bool {
+        self.has(match kind {
+            Kind::Glue => if slime { "slime" } else { "honey" },
+            Kind::Redstone => "redstone",
+            Kind::Observer(_) => "observer",
+            Kind::Rod(_) => "rod",
+        })
+    }
+    /// If only one kind of glue is left: whether that is slime.
+    pub fn glue(self) -> Option<bool> {
+        (self.has("slime") != self.has("honey")).then(|| self.has("honey"))
+    }
+}
 
 /// What `tools/graph_build.mjs` prints: a word per segment, the arrows, and the moves that each arrow could make with
 /// per move the ways that its piston can spend the cycle (tick by tick: the segment that carries it).
@@ -23,6 +54,7 @@ pub struct Timing {
     pub moves: Vec<Move>,
     /// So much heavier does a segment count than it is. With this for all but some, those may become heavy to relieve the others.
     pub extra: BTreeMap<usize, usize>,
+    pub without: Without,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -46,6 +78,7 @@ pub struct Way {
 impl Timing {
     pub fn read(text: &str) -> Result<Self, String> {
         let (mut words, mut moves, mut c, mut arrows, mut extra) = (vec![], Vec::<Move>::new(), 0, BTreeMap::new(), BTreeMap::new());
+        let mut without = Without::default();
         for line in text.lines() {
             let part: Vec<&str> = line.split_whitespace().collect();
             let number = |i: usize| part.get(i).and_then(|p| p.parse::<usize>().ok()).ok_or(format!("bad line: {line}"));
@@ -67,10 +100,11 @@ impl Timing {
                 Some(&"extra") => {
                     extra.insert(number(1)?, number(2)?);
                 }
+                Some(&"without") => without = Without::read(part[1..].iter().copied())?,
                 _ => return Err(format!("bad line: {line}")),
             }
         }
-        Ok(Timing { arrows, c, words, moves, extra })
+        Ok(Timing { arrows, c, words, moves, extra, without })
     }
 
     pub fn write(&self) -> String {
@@ -83,6 +117,9 @@ impl Timing {
         }
         for (segment, blocks) in &self.extra {
             out += &format!("extra {segment} {blocks}\n");
+        }
+        if self.without != Without::default() {
+            out += &format!("without {}\n", BLOCKS.into_iter().filter(|b| self.without.has(b)).collect::<Vec<_>>().join(" "));
         }
         for m in &self.moves {
             out += &format!("move {} {} {} {}\n", m.victim, m.tick, if m.pull { "pull" } else { "push" }, m.source);
@@ -113,7 +150,7 @@ impl Timing {
         let moves = moves.iter().map(|m| Move {
             victim: 0, source: 1, ways: m.ways.iter().map(|w| Way { by: w.by.iter().map(|by| by.map(new)).collect(), ..*w }).collect(), ..**m
         }).collect();
-        (names.clone(), Timing { arrows: BTreeMap::new(), c: self.c, words: names.iter().map(|n| self.words[n[0]].clone()).collect(), moves, extra: BTreeMap::new() })
+        (names.clone(), Timing { arrows: BTreeMap::new(), c: self.c, words: names.iter().map(|n| self.words[n[0]].clone()).collect(), moves, extra: BTreeMap::new(), without: self.without })
     }
 
     /// The timing that a real flyer has.
@@ -146,7 +183,7 @@ impl Timing {
         }
         let mut arrows = BTreeMap::new();
         moves.iter().for_each(|m| *arrows.entry((m.victim, m.source, m.pull)).or_default() += 1);
-        Ok(Timing { arrows, c: world.c, words: world.segments.clone(), moves, extra: BTreeMap::new() })
+        Ok(Timing { arrows, c: world.c, words: world.segments.clone(), moves, extra: BTreeMap::new(), without: Without::default() })
     }
 }
 
@@ -238,6 +275,7 @@ pub struct Plan {
     pub knots: Vec<(usize, bool)>,
     /// Per segment: so much heavier does it count than it is.
     pub extra: Vec<usize>,
+    pub without: Without,
     /// Which pairs clash at an offset, of those that were asked for: of blocks, and of the piston at hand with blocks.
     known: [HashMap<(Atom, Atom, bool, i32), bool>; 2],
     /// What the builders share, when there are any.
@@ -348,7 +386,7 @@ impl Plan {
     fn empty(timing: &Timing) -> Self {
         let world = World { c: timing.c, segments: timing.words.clone(), slime: vec![true; timing.words.len()], pistons: vec![] };
         let extra = (0..timing.words.len()).map(|s| timing.extra.get(&s).copied().unwrap_or(0)).collect();
-        Plan { world, spots: vec![], groups: vec![], knots: vec![], extra, known: [HashMap::new(), HashMap::new()], tables: OnceLock::new() }
+        Plan { world, spots: vec![], groups: vec![], knots: vec![], extra, without: timing.without, known: [HashMap::new(), HashMap::new()], tables: OnceLock::new() }
     }
 
     /// Adds a group for one arrow: pistons of one segment, that make at most `count` of these moves.
@@ -515,7 +553,10 @@ impl Plan {
         }
         let mut feeds = vec![];
         for segment in 0..world.segments.len() {
-            for (on, glue, direct) in [(On::Still, false, false), (On::Still, true, false), (On::Pulse, true, false), (On::Pulse, false, true)] {
+            for (on, glue, direct, block) in [(On::Still, false, false, "redstone"), (On::Still, true, false, "rod"), (On::Pulse, true, false, "observer"), (On::Pulse, false, true, "observer")] {
+                if self.without.has(block) {
+                    continue;
+                }
                 for side in if direct { &[false][..] } else { &[true, false] }.iter().copied() {
                     let atom = if direct { Atom::Point(segment, on) } else { Atom::Power(segment, on) };
                     // Power through glue: that glue must not disturb the piston.
@@ -534,7 +575,7 @@ impl Plan {
         let feeds: Vec<_> = spot.feeds.iter().enumerate().filter(|f| pairs.iter().any(|p| p[f.0])).map(|f| *f.1).collect();
         (spot.covers, spot.feeds) = (covers, feeds);
         spot.same = spot.covers.iter().any(|c| spot.feeds.iter().any(|f| self.fit(id, &spot, c, f, true)));
-        (!spot.covers.is_empty()).then_some(spot)
+        (!spot.covers.is_empty() && (spot.same || self.without.glue().is_none())).then_some(spot)
     }
 
     /// Do this glue and this power fit around the piston at the same time, on some side of it?

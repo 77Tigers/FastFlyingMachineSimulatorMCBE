@@ -1249,6 +1249,9 @@ impl<'a> Builder<'a> {
 
     /// Slime or honey for every segment, mostly different for segments that share pistons.
     fn materials(&mut self, symmetry: &Option<Arc<Symmetry>>) -> u64 {
+        if let Some(slime) = self.plan.without.glue() {
+            return if slime { u64::MAX >> (64 - self.n) } else { 0 };
+        }
         let knots = symmetry.as_ref().map_or(&self.plan.knots, |y| &y.knots);
         let mut order: Vec<usize> = (0..self.n).filter(|&s| knots[s].0 == s).collect();
         self.mixer.shuffle(&mut order);

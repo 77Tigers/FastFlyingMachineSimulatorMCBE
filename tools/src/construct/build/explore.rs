@@ -6,7 +6,7 @@
 //! Flyers of another size are hard to compare: a segment more makes a flyer heavier at first. So the lightest one of every size is kept, and all
 //! of them are changed on and on.
 use super::*;
-use crate::construct::physics::Track;
+use crate::construct::{physics::Track, timing::Without};
 use crate::construct::ways::Ways;
 use std::collections::BTreeMap;
 
@@ -97,12 +97,13 @@ impl Pool {
 struct Desk {
     mixer: Mixer,
     ways: BTreeMap<(i32, i32), Ways>,
+    without: Without,
 }
 
 impl Desk {
     fn ways(&mut self, c: i32, words: &[u64]) -> &mut Ways {
         let m = words[0].count_ones() as i32;
-        self.ways.entry((c, m)).or_insert_with(|| Ways::new(c, m))
+        self.ways.entry((c, m)).or_insert_with(|| Ways::new(c, m, self.without))
     }
 
     /// A flyer with another graph, and the segments whose blocks are only a hint, as bits.
@@ -156,7 +157,7 @@ impl Desk {
                 (cut > places[0]).then_some(())?;
                 let up = self.mixer.below(2) == 1;
                 next.world.segments.push(layout.world.segments[s].clone());
-                next.world.slime.push(!layout.world.slime[s]);
+                next.world.slime.push(self.without.glue().unwrap_or(!layout.world.slime[s]));
                 next.cells.iter_mut().filter(|c| c.segment == s && (of(c) >= cut) == up).for_each(|c| c.segment = n);
                 Some((next, 1 << n))
             }
@@ -257,12 +258,16 @@ pub struct Explorer {
 }
 
 impl Explorer {
-    /// Goes on from this flyer, as builder `me`.
-    pub fn new(start: &Layout, seed: u64, me: usize) -> Self {
-        let best = Site::new(start.clone());
+    /// Goes on from this flyer, as builder `me`. If it has blocks that it should be `without`, any flyer without them is better.
+    pub fn new(start: &Layout, without: Without, seed: u64, me: usize) -> Self {
+        let mut best = Site::new(start.clone());
+        if start.cells.iter().any(|c| without.bars(c.kind, start.world.slime[c.segment])) || start.world.pistons.iter().any(|p| without.has(if p.sticky { "sticky" } else { "piston" })) {
+            best.loads.fill(999);
+            best.energy = f64::INFINITY;
+        }
         let mut pool = Pool(BTreeMap::new());
         pool.add(best.clone());
-        Explorer { desk: Desk { mixer: Mixer(seed * 1000 + me as u64), ways: BTreeMap::new() }, memory: Memory::default(), pool, best, met: 0, new: vec![], used: Default::default() }
+        Explorer { desk: Desk { mixer: Mixer(seed * 1000 + me as u64), ways: BTreeMap::new(), without }, memory: Memory::default(), pool, best, met: 0, new: vec![], used: Default::default() }
     }
 
     /// The lightest flyer that any of the builders found.
@@ -345,10 +350,10 @@ impl Explorer {
 }
 
 /// Goes on from a flyer for so many seconds, with every builder on a thread of its own.
-pub fn explore(start: &Layout, seconds: f64, seed: u64, watch: Watch) -> Layout {
+pub fn explore(start: &Layout, without: Without, seconds: f64, seed: u64, watch: Watch) -> Layout {
     let began = std::time::Instant::now();
     let all = crew::threads(BUILDERS, async |crew| {
-        let mut explorer = Explorer::new(start, seed, crew.me);
+        let mut explorer = Explorer::new(start, without, seed, crew.me);
         loop {
             explorer.go(&crew, 1, watch).await;
             if crew.share(0..crew.count, began.elapsed().as_secs_f64() >= seconds).await.contains(&true) {
@@ -376,5 +381,33 @@ impl Builder<'_> {
         let mut state = self.finish(state, todo, 3)?;
         all.iter().for_each(|&s| self.prune(&mut state, s));
         Some(state)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::construct::{export::flies, import};
+
+    #[test]
+    fn it_flies_as_fast_without_the_blocks_that_are_left_out() {
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../flyers/bank/pl6/ring8_2p5.flyer");
+        let start = import::layout(&fastflyer::Flyer::load(file).unwrap()).unwrap();
+        for blocks in ["honey rod", "slime observer", "piston", "sticky redstone"] {
+            let without = Without::read(blocks.split(' ')).unwrap();
+            let best = crew::threads(2, async |crew| {
+                let mut explorer = Explorer::new(&start, without, 1, crew.me);
+                explorer.go(&crew, 1, &|_, _| ()).await;
+                explorer
+            }).remove(0).best;
+            let (layout, loads) = (&best.layout, &best.loads);
+            assert!(loads[0] < 30, "nothing without {blocks}");
+            assert_eq!(layout.problems(), Vec::<String>::new());
+            assert!(layout.cells.iter().all(|c| !without.bars(c.kind, layout.world.slime[c.segment])));
+            assert!(layout.world.pistons.iter().all(|p| !without.has(if p.sticky { "sticky" } else { "piston" })));
+            let (c, moves) = (layout.world.c, layout.world.segments[0].made(layout.world.c));
+            assert!(flies(&layout.flyer(loads[0]), c, moves, 10, (0, 0, 0)));
+            assert_eq!(moves * start.world.c, start.world.segments[0].made(start.world.c) * c);
+        }
     }
 }

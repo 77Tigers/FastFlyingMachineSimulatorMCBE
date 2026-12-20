@@ -56,6 +56,13 @@
 .graph-menu .panel-section{padding:11px 14px}
 .graph-menu .section-head{margin-bottom:7px}
 .graph-menu .toggle{margin:4px 0;gap:8px}
+/* The blocks that a build may use: a click takes one away. */
+.blocks{display:flex;gap:3px}
+.blocks button{flex:1;min-width:0;padding:2px;border:1px solid #3d6460;border-radius:5px;background:#203b3a}
+.blocks button:hover{border-color:#8ae5d7}
+.blocks button[aria-pressed=false]{border-color:#34434a;background:linear-gradient(to top right,#0000 47%,#e5605a 47%,#e5605a 53%,#0000 53%),#10191d}
+.blocks button[aria-pressed=false] canvas{opacity:.28}
+.blocks canvas{display:block;width:100%;image-rendering:pixelated}
 .layout-pick{display:flex;align-items:center;gap:8px;margin-top:7px;color:#b8c6c9;font-size:12px}
 .layout-pick select{flex:1;min-width:0;padding:4px 6px;background:#10191d;border:1px solid #41545a;border-radius:5px;color:#e5f0ee;font:12px Inter,system-ui,sans-serif}
 

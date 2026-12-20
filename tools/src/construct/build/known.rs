@@ -98,6 +98,9 @@ impl Builder<'_> {
             let first = (0..self.n).find(|&s| of(s) && !bare(s)).map_or_else(|| self.mixer.below(2) == 1, |s| layout.world.slime[s] ^ plan.knots[s].1);
             (0..self.n).filter(|&s| of(s)).for_each(|s| slime |= ((if bare(s) { first ^ plan.knots[s].1 } else { layout.world.slime[s] }) as u64) << s);
         }
+        if plan.without.glue().is_some() {
+            slime = self.materials(&None);
+        }
         let mut state = State { choice: vec![vec![]; plan.groups.len()], slime, glue: vec![vec![]; self.n], sources: vec![], pistons: vec![], orbits: 0, symmetry: None, middle: (0, 0) };
         for c in layout.cells.iter().filter(fixed) {
             if c.kind == Kind::Glue {
@@ -107,7 +110,7 @@ impl Builder<'_> {
         for c in layout.cells.iter().filter(fixed) {
             let at = place(c.lane, c.x);
             let through = if let Kind::Observer(d) | Kind::Rod(d) = c.kind { Some(beyond(at, d)).filter(|g| state.glue[c.segment].contains(g)) } else { None };
-            if c.kind != Kind::Glue {
+            if c.kind != Kind::Glue && !plan.without.bars(c.kind, true) {
                 state.sources.push(Some(Source { segment: c.segment, kind: c.kind, at, through }));
             }
         }

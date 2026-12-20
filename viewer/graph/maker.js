@@ -21,7 +21,7 @@ const load=async()=>{
  * has `explored`. */
 export function maker({found,ended,seeds=SEEDS,most=Infinity}){
   let workers=[],job=0,got=[],best=null,text='',known=null,forever=false;
-  let explores=false,exploring=false; // whether the graph may change, and whether that has begun
+  let explores=false,exploring=false,without=0; // whether the graph may change, and whether that has begun; without: blocks to leave out then, as bits
   let done=0,enough=0,round=0,size=0; // work so far, work when the lowest PL was found, the number and the size of the round
   let seen=null,shown=0,timer=0; // the lightest one to show, and when the last one was shown
   const lighter=(a,b)=>!b||a.weight<b.weight-1e-9;
@@ -40,7 +40,7 @@ export function maker({found,ended,seeds=SEEDS,most=Infinity}){
       if(!forever&&done>=Math.max(PATIENCE*enough,ENOUGH))return end(null);
       size=EXPLORE;got=[];job++;
       const from=round?new Uint8Array():best.bytes;
-      return workers.forEach(one=>one.postMessage({job,explore:true,seed:0,effort:size,best:seen?.one.weight??Infinity,known:from}));
+      return workers.forEach(one=>one.postMessage({job,explore:true,without,seed:0,effort:size,best:seen?.one.weight??Infinity,known:from}));
     }
     size=Math.min(FIRST*2**(round>>1),LARGEST,most-done,best&&!forever?Math.max(PATIENCE*enough,LEAST)-done:Infinity);
     if(size<=1e-9)return end(null);
@@ -69,9 +69,9 @@ export function maker({found,ended,seeds=SEEDS,most=Infinity}){
     /** Goes on until it is told to stop, or not. */
     keepGoing(on){forever=on;},
     /** Builds `timing` (text). `from`: the bytes of a flyer to go on from, or null. `beat`: only lighter ones are worth showing.
-     * `explore`: 'on' to change the graph too once there is a flyer, 'now' if `from` is one already. */
-    start(timing,from=null,beat=Infinity,explore=''){
-      stop();text=timing;known=from;explores=!!explore;exploring=false;best=explore==='now'?{bytes:from,weight:beat}:null;seen=beat<Infinity?{one:{weight:beat},old:true}:null;done=enough=round=shown=0;
+     * `explore`: 'on' to change the graph too once there is a flyer, 'now' if `from` is one already; `leave`: without these blocks (bits). */
+    start(timing,from=null,beat=Infinity,explore='',leave=0){
+      stop();without=leave;text=timing;known=from;explores=!!explore;exploring=false;best=explore==='now'?{bytes:from,weight:beat}:null;seen=beat<Infinity?{one:{weight:beat},old:true}:null;done=enough=round=shown=0;
       workers=Array.from({length:seeds},()=>{
         const one=new Worker(new URL('./builder.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
         one.onerror=()=>{if(workers.length){stop();ended({error:'the constructor did not load'});}};

@@ -1,7 +1,7 @@
 //! What pistons can do between segments of which only the moves are known: the same as `freeText` in viewer/graph/plan.js, for when the
 //! builder itself changes a graph. See `ways` in viewer/graph/timing.js for the rules.
 use super::physics::Track;
-use super::timing::{Move, Timing, Way};
+use super::timing::{Move, Timing, Way, Without};
 use std::collections::{BTreeMap, HashMap};
 
 /// More tracks than this: pistons are only carried by the segments of their arrow.
@@ -111,13 +111,19 @@ struct Found {
 pub struct Ways {
     c: i32,
     choices: Vec<(Option<Vec<i32>>, i32)>,
+    without: Without,
     known: HashMap<(u64, u64, i32, bool), Vec<Found>>,
 }
 
 impl Ways {
-    /// For words of `m` moves in `c` ticks.
-    pub fn new(c: i32, m: i32) -> Self {
-        Ways { c, choices: choices(c, m), known: HashMap::new() }
+    /// For words of `m` moves in `c` ticks, without some blocks.
+    pub fn new(c: i32, m: i32, without: Without) -> Self {
+        Ways { c, choices: choices(c, m), without, known: HashMap::new() }
+    }
+
+    /// Whether to push, to pull or both.
+    fn kinds(&self) -> Vec<bool> {
+        [false, true].into_iter().filter(|&pull| !self.without.has(if pull { "sticky" } else { "piston" })).collect()
     }
 
     /// How a piston that x brings can make the move of y at this tick. `moving`: the ticks at which any segment moves.
@@ -136,19 +142,19 @@ impl Ways {
 
     /// Can the others together make all moves of every segment?
     pub fn work(&mut self, words: &[u64]) -> bool {
-        let moving = words.iter().fold(0, |all, w| all | w);
+        let (moving, kinds) = (words.iter().fold(0, |all, w| all | w), self.kinds());
         (0..words.len()).all(|v| (0..self.c).filter(|&t| words[v] >> t & 1 == 1).all(|t| {
-            (0..words.len()).any(|s| s != v && [false, true].iter().any(|&pull| self.of(words[s], words[v], t, pull, moving).next().is_some()))
+            (0..words.len()).any(|s| s != v && kinds.iter().any(|&pull| self.of(words[s], words[v], t, pull, moving).next().is_some()))
         }))
     }
 
     /// Any segment may make the moves of any other, in every way, as far as `pairs` says so for the one that brings the pistons and the other.
     pub fn timing(&mut self, words: &[u64], pairs: &dyn Fn(usize, usize) -> bool) -> Timing {
-        let moving = words.iter().fold(0, |all, w| all | w);
+        let (moving, kinds) = (words.iter().fold(0, |all, w| all | w), self.kinds());
         let mut moves = vec![];
         for victim in 0..words.len() {
             for source in (0..words.len()).filter(|&s| s != victim && pairs(s, victim)) {
-                for pull in [false, true] {
+                for &pull in &kinds {
                     for tick in (0..self.c).filter(|&t| words[victim] >> t & 1 == 1) {
                         let mut ways: Vec<Way> = vec![];
                         for found in self.of(words[source], words[victim], tick, pull, moving) {
@@ -169,6 +175,6 @@ impl Ways {
                 }
             }
         }
-        Timing { arrows: BTreeMap::new(), c: self.c, words: words.iter().map(|&w| Track::new(self.c, w)).collect(), moves, extra: BTreeMap::new() }
+        Timing { arrows: BTreeMap::new(), c: self.c, words: words.iter().map(|&w| Track::new(self.c, w)).collect(), moves, extra: BTreeMap::new(), without: self.without }
     }
 }

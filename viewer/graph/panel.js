@@ -13,6 +13,8 @@ const $=id=>document.getElementById(id);
 const SPACING=125,SETTINGS='fastflyer-graph',BUDGET=80,SHOWN=8; // BUDGET: estimates for suggestions, SHOWN: suggestions in the list
 const SHOWS=['moves','who','heat','parts','length','possible','limit','live']; // the switches of the menu, #show-NAME; 2: since the defaults changed
 const SHOWN_VERSION=2;
+/** The blocks that a build may be without, in the order of `BLOCKS` in tools/src/construct/timing.rs, and as the page calls them. */
+const BLOCKS=[['slime','Slime'],['honey','Honey'],['piston','Piston'],['sticky','Sticky piston'],['redstone','Redstone block'],['observer','Observer'],['rod','Rod']];
 const shown=name=>$(`show-${name}`).checked;
 const nameOf=({src,dst,kind})=>`${src} ${kind} ${dst}`;
 const sameArrow=a=>b=>a.src===b.src&&a.dst===b.dst&&a.kind===b.kind;
@@ -27,7 +29,7 @@ const shapeOf=graph=>JSON.stringify([graph.nodes.map(node=>node.name).sort(),gra
 const sameBytes=(a,b)=>a.length===b.length&&a.every((byte,i)=>byte===b[i]);
 
 /** The graph panel of the page. `port` is what the page does for it: engine(): the compiled simulator; install(bytes, how): puts a flyer in view,
- * which must come back as show(bytes, how); remember(): an undo step before a change, forget() drops it; undo(), redo(), canUndo(); editing():
+ * which must come back as show(bytes, how); icon(label): a drawing of a block; remember(): an undo step before a change, forget() drops it; undo(), redo(), canUndo(); editing():
  * whether the graph may be changed; point(item), pick(item): {body} or {arrow} as numbered in the flyer, or null; stale(is): whether the flyer in
  * view is from before the last change of the graph; over(is): whether the mouse is on the graph; save(): after a change. */
 export function graphPanel(port){
@@ -425,6 +427,29 @@ function note(message){
   clearTimeout(noteTimer);noteTimer=setTimeout(()=>{$('note').hidden=true;},3500);
 }
 
+// ---- The blocks that a build may use. What is there already may stay.
+const without=new Set();
+const blockButtons=BLOCKS.map(([name,label])=>{
+  const button=document.createElement('button');
+  button.type='button';button.append(port.icon(label));
+  button.onclick=()=>{
+    if(!without.delete(name))without.add(name);
+    button.blur();showBlocks();saveSettings();
+    if(make.busy){stopBuilding();start(true);}
+  };
+  return button;
+});
+function showBlocks(){
+  blockButtons.forEach((button,i)=>{
+    const [name,label]=BLOCKS[i],on=!without.has(name);
+    button.setAttribute('aria-pressed',String(on));button.setAttribute('aria-label',label);
+    button.title=`${label}: ${on?'a new flyer may use it. Click to do without':'not for new flyers. Click to allow it'}`;
+  });
+}
+const withoutBits=()=>BLOCKS.reduce((bits,[name],i)=>bits|without.has(name)<<i,0);
+/** The line of a timing for that. */
+const withoutText=()=>without.size?`without ${BLOCKS.map(([name])=>name).filter(name=>without.has(name)).join(' ')}\n`:'';
+
 // ---- Building. Only a change of the graph starts it.
 let soon=0,wish=false; // wish: start when the timing is known
 let wanted=''; // the shape of the graph that a flyer was last made or asked for
@@ -468,7 +493,7 @@ function start(on=false){
   if(!one)return why('Draw some arrows first');
   if($('explore').checked&&fresh()&&plNow()!==null){ // it needs no timing: the flyer in view has one
     making={pl:flyer.pl??plNow()};tell(`PL ${making.pl} · exploring…`);
-    return make.start('',flyer.bytes,making.pl,'now');
+    return make.start('',flyer.bytes,making.pl,'now',withoutBits());
   }
   if(one.pending||one.nodes.some(i=>now.byName.get(graph.nodes[i].name)?.waiting!==undefined)){wish=true;return tell('Looking for a timing…');}
   if(more.length)return why('These are separate flyers: connect them, or delete all but one');
@@ -481,7 +506,7 @@ function start(on=false){
   const pl=!on||!fresh()?null:flyer.pl??plNow();
   if(pl!==null)making.pl=pl;
   tell(pl===null?'Building…':`PL ${pl} · improving…`);
-  make.start(timingText(one.timing,one.arrows),flyer?.bytes,pl??Infinity,$('explore').checked?'on':'');
+  make.start(withoutText()+timingText(one.timing,one.arrows),flyer?.bytes,pl??Infinity,$('explore').checked?'on':'',withoutBits());
 }
 
 // ---- Suggestions: small changes that lower the PL (suggest.js), searched in a worker while the Graph tab is open. Only the built PL counts,
@@ -501,7 +526,7 @@ function check(){
   if(checking||make.busy||!fresh()||!flyer?.found||$('panel-graph').offsetParent===null)return;
   const one=ranked().find(one=>!one.check);if(!one)return;
   checking={one,best:null};one.check='busy';showAdvice();
-  checker.start(one.text,flyer.bytes);
+  checker.start(withoutText()+one.text,flyer.bytes);
 }
 function stopChecking(){
   if(!checking)return;
@@ -910,15 +935,17 @@ $('cycle').onkeydown=event=>{
   if(!$('cycle').value&&/^Arrow(Up|Down)$/.test(event.key))$('cycle').value=now.flyers[0]?.cycle??'';
 };
 function saveSettings(){
-  try{localStorage.setItem(SETTINGS,JSON.stringify({build:$('build').value,explore:$('explore').checked,layout:$('layout').value,version:SHOWN_VERSION,show:Object.fromEntries(SHOWS.map(name=>[name,shown(name)]))}));}
+  try{localStorage.setItem(SETTINGS,JSON.stringify({build:$('build').value,explore:$('explore').checked,without:[...without],layout:$('layout').value,version:SHOWN_VERSION,show:Object.fromEntries(SHOWS.map(name=>[name,shown(name)]))}));}
   catch{/* Storage is optional. */}
 }
 try{
-  const {build,circle,layout:how,version,explore=false,show={}}=JSON.parse(localStorage.getItem(SETTINGS));$('explore').checked=explore===true;$('build').value=typeof build==='boolean'?build?'on':'off':build;if(!$('build').value)$('build').value='on';
+  const {build,circle,layout:how,version,explore=false,without:off=[],show={}}=JSON.parse(localStorage.getItem(SETTINGS));$('explore').checked=explore===true;
+  for(const [name] of BLOCKS)if(off.includes(name))without.add(name);$('build').value=typeof build==='boolean'?build?'on':'off':build;if(!$('build').value)$('build').value='on';
   $('layout').value=how??(circle===false?'front':'circle');if(!$('layout').value)$('layout').value='circle';
   if(version===SHOWN_VERSION)for(const name of SHOWS)if(typeof show[name]==='boolean')$(`show-${name}`).checked=show[name];
 }catch{/* As in the page. */}
 make.keepGoing($('build').value==='more');
+$('blocks').append(...blockButtons);showBlocks();
 for(const name of SHOWS)$(`show-${name}`).onchange=()=>{saveSettings();$(`show-${name}`).blur();draw();};
 now=base=measure(graph,null);showFacts();
 let size=[board.clientWidth,board.clientHeight]; // the point in the middle stays there when the board changes size
