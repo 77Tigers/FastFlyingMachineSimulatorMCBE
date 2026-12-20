@@ -58,6 +58,11 @@ fn ahead(at: &Place, dx: f64) -> Place {
     [at[0], at[1], at[2] + dx]
 }
 
+/// About e^-v, for v from 0 on.
+fn quick(v: f64) -> f64 {
+    (1.0 - v / 16.0).max(0.0).powi(16)
+}
+
 impl Builder<'_> {
     /// A number between 0 and 1.
     fn part(&mut self) -> f64 {
@@ -105,55 +110,72 @@ impl Builder<'_> {
         let (at, ride) = (&mut lay.at, &lay.ride);
         let mut speed = vec![[0.0f64; 3]; n];
         let mut ends = vec![];
+        let (mut pulls, mut loads, mut force) = (vec![], vec![0.0; self.n], vec![[0.0f64; 3]; n]);
         for step in 0..=steps {
             let last = step == steps;
             let done = step as f64 / steps as f64;
             let done = if warm { 0.6 + 0.4 * done } else { done };
             if step % 10 == 0 || last {
                 ends = self.ends(&lay.points, at, ride);
+                pulls = ends.iter().map(|own| vec![[(0.0f64, 0.0f64); 3]; own.len()]).collect();
             }
             // At first all points of a segment feel how large its box is, later only the outer ones.
-            let soft = if last { 0.05 } else { 2.0 * (1.0 - done) + 0.3 };
-            let mut loads = ride.clone();
-            let mut pulls: Vec<Vec<Place>> = ends.iter().map(|own| vec![[0.0; 3]; own.len()]).collect();
+            let soft = 2.0 * (1.0 - done) + 0.3;
+            loads.copy_from_slice(ride);
             for (s, own) in ends.iter().enumerate().filter(|e| !e.1.is_empty()) {
-                for k in 0..3 {
-                    let v: Vec<f64> = own.iter().map(|&(i, dx)| ahead(&at[i], dx)[k]).collect();
-                    let (low, high) = v.iter().fold((f64::MAX, f64::MIN), |r, &v| (r.0.min(v), r.1.max(v)));
-                    let parts: Vec<(f64, f64)> = v.iter().map(|v| (((low - v) / soft).exp(), ((v - high) / soft).exp())).collect();
-                    let (mut a, mut b, mut from, mut to) = (0.0, 0.0, 0.0, 0.0);
-                    for (p, v) in parts.iter().zip(&v) {
-                        (a, b, from, to) = (a + p.0, b + p.1, from + p.0 * v, to + p.1 * v);
-                    }
-                    loads[s] += PER_BLOCK * if last { high - low } else { to / b - from / a };
-                    pulls[s].iter_mut().zip(&parts).for_each(|(pull, p)| pull[k] = p.1 / b - p.0 / a);
+                let (mut low, mut high) = ([f64::MAX; 3], [f64::MIN; 3]);
+                for &(i, dx) in own {
+                    let p = ahead(&at[i], dx);
+                    (0..3).for_each(|k| (low[k], high[k]) = (low[k].min(p[k]), high[k].max(p[k])));
                 }
+                if last {
+                    loads[s] += PER_BLOCK * (0..3).map(|k| high[k] - low[k]).sum::<f64>();
+                    continue;
+                }
+                let (mut a, mut b, mut from, mut to) = ([0.0; 3], [0.0; 3], [0.0; 3], [0.0; 3]);
+                for (&(i, dx), pull) in own.iter().zip(&mut pulls[s]) {
+                    let p = ahead(&at[i], dx);
+                    for k in 0..3 {
+                        let (q, r) = (quick((p[k] - low[k]) / soft), quick((high[k] - p[k]) / soft));
+                        pull[k] = (q, r);
+                        (a[k], b[k], from[k], to[k]) = (a[k] + q, b[k] + r, from[k] + q * p[k], to[k] + r * p[k]);
+                    }
+                }
+                for pull in &mut pulls[s] {
+                    (0..3).for_each(|k| pull[k].0 = pull[k].1 / b[k] - pull[k].0 / a[k]);
+                }
+                loads[s] += PER_BLOCK * (0..3).map(|k| to[k] / b[k] - from[k] / a[k]).sum::<f64>();
             }
             let top = loads.iter().copied().fold(0.0, f64::max);
             let total: f64 = loads.iter().map(|l| PRICE.powf(l - top)).sum();
-            let mut force = vec![[0.0f64; 3]; n];
-            for (s, own) in ends.iter().enumerate() {
+            force.fill([0.0; 3]);
+            for (s, own) in ends.iter().enumerate().filter(|_| !last) {
                 let part = PRICE.powf(loads[s] - top) / total * PER_BLOCK;
-                own.iter().zip(&pulls[s]).for_each(|(e, pull)| (0..3).for_each(|k| force[e.0][k] -= part * pull[k]));
+                own.iter().zip(&pulls[s]).for_each(|(e, pull)| (0..3).for_each(|k| force[e.0][k] -= part * pull[k].0));
             }
             // Weak at first, so that points can get past each other.
             let push = PUSH * if last { 1.0 } else { done };
             let mut close = 0.0;
             for i in 0..n {
+                let here = at[i];
+                let mut sum = force[i];
                 for j in 0..i {
-                    let d = [0, 1, 2].map(|k| at[i][k] - at[j][k]);
+                    let there = &at[j];
+                    let d = [here[0] - there[0], here[1] - there[1], here[2] - there[2]];
                     let far = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
                     if far > 9.0 {
                         continue;
                     }
-                    let near = (-far / 2.0).exp();
+                    let near = quick(far / 2.0);
                     close += near;
+                    let f = push * near;
                     for k in 0..3 {
-                        let f = push * near * if far < 1e-6 { 0.01 * (i - j) as f64 } else { d[k] };
-                        force[i][k] += f;
+                        let f = f * if far < 1e-6 { 0.01 * (i - j) as f64 } else { d[k] };
+                        sum[k] += f;
                         force[j][k] -= f;
                     }
                 }
+                force[i] = sum;
             }
             if last {
                 lay.score = top + total.ln() / PRICE.ln() + push * close / n as f64;
@@ -321,7 +343,7 @@ impl Builder<'_> {
                     if best.as_ref().is_some_and(|b| b.0 <= off) {
                         break;
                     }
-                    if let Some((cost, state, atoms)) = self.drop_in(&state, &atoms, (job, spot, at), &slope, &about) {
+                    if let Some((cost, state, atoms)) = self.drop_in(&state, &atoms, (job, spot, at), &slope, &about, best.as_ref().map_or(f64::INFINITY, |b| b.0 - off)) {
                         if best.as_ref().is_none_or(|b| cost + off < b.0) {
                             best = Some((cost + off, state, atoms));
                         }
@@ -338,7 +360,7 @@ impl Builder<'_> {
 
     /// Puts a piston in this very place with the cheapest blocks that it needs, connected to nothing. Returns what they cost, the state and its
     /// atoms. `slope`: what one more block costs, per segment; `about`: where it will have blocks.
-    fn drop_in(&mut self, state: &State, atoms: &[(Atom, At)], (job, spot, at): (Job, usize, At), slope: &[f64], about: &[Vec<At>]) -> Option<(f64, State, Vec<(Atom, At)>)> {
+    fn drop_in(&mut self, state: &State, atoms: &[(Atom, At)], (job, spot, at): (Job, usize, At), slope: &[f64], about: &[Vec<At>], most: f64) -> Option<(f64, State, Vec<(Atom, At)>)> {
         let plan = self.plan;
         let (want, victim) = (&plan.spots[spot], plan.world.pistons[spot].victim);
         if !self.allowed(state, atoms, Atom::Piston(spot), at) {
@@ -352,12 +374,15 @@ impl Builder<'_> {
                 there => (there.unwrap_or(9) as f64).min(least(&about[s]).map_or(3.0, |d| 1.0 + d as f64 / 2.0)),
             }
         };
+        let front = (at.0, at.1 + want.contact + want.plate);
+        let mut cost = slope[victim] * far(state, victim, front);
+        if cost >= most || !(state.glue[victim].contains(&front) || self.allowed(state, atoms, Atom::Glue(victim), front)) {
+            return None;
+        }
         let (mut next, mut atoms) = (state.clone(), atoms.to_vec());
         atoms.push((Atom::Piston(spot), at));
         next.orbits += 1;
         let mut new = Placed { job, orbit: next.orbits, spot, at, needs: Few([(0, (0, 0)); 4], 0), source: 0, plate: Few([0; 3], 0) };
-        let front = (at.0, at.1 + want.contact + want.plate);
-        let mut cost = slope[victim] * far(state, victim, front);
         self.glue(&mut next, &mut atoms, victim, front)?;
         new.needs.push((victim, front));
         for k in 0..want.plate {
@@ -394,6 +419,9 @@ impl Builder<'_> {
         }
         let (sum, cells) = best?;
         cost += sum;
+        if cost >= most {
+            return None;
+        }
         for (s, p) in cells {
             self.glue(&mut next, &mut atoms, s, p)?;
             new.needs.push((s, p));

@@ -25,6 +25,8 @@ const LONG: usize = 64;
 const FAR: u8 = 255;
 /// Free room around the flyer where new blocks may go.
 const ROOM: usize = 2;
+/// So many lists of new atoms are kept with what clashes with them.
+const MOST_LISTS: usize = 300;
 /// The longest path of new glue.
 const DEEP: u8 = 24;
 /// What the longest path usually is: a piston is first looked a place for with this.
@@ -144,7 +146,7 @@ impl<T, const N: usize> std::ops::Deref for Few<T, N> {
 }
 
 /// What all builders share.
-struct Tables {
+pub(super) struct Tables {
     /// Offsets that clash, per atom a row, with per other atom those in the same lane and those beside it. Filled in when
     /// first needed: `KNOWN` says that it is.
     clash: Vec<OnceLock<Vec<[AtomicU64; 2]>>>,
@@ -181,6 +183,9 @@ struct Builder<'a> {
     /// Kept, because making them takes time.
     free: Vec<u64>,
     costs: Vec<Costs>,
+    /// For lists of new atoms: what clashes with them. All of it is for the materials in `slime`.
+    clashes: HashMap<Vec<usize>, Clashes>,
+    slime: u64,
     steps: usize,
     /// How many of the turns each squeezer gets, and the one that had the last turn.
     mix: Vec<usize>,
@@ -195,6 +200,14 @@ struct Builder<'a> {
     full: bool,
     why: &'static str,
     watch: Option<Watch<'a>>,
+}
+
+/// For a list of new atoms: the offsets at which they clash with other atoms.
+#[derive(Default)]
+struct Clashes {
+    /// Per kind of atom: which row of `sets` it has, counted from 1, and whether anything beside it clashes.
+    rows: Vec<(u32, bool)>,
+    sets: Vec<[Offsets; 2]>,
 }
 
 /// Number of an atom in the tables: the kinds of block per segment, then the pistons.
@@ -391,7 +404,7 @@ impl Feed {
 
 impl<'a> Builder<'a> {
     fn new(plan: &'a Plan, tables: &'a Tables, mix: &[usize], seed: u64) -> Self {
-        Builder { plan, tables, price: Price::new(GROWTH.0), n: plan.world.segments.len(), free: vec![], costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, points: false, loose: false, full: false, why: "", watch: None }
+        Builder { plan, tables, price: Price::new(GROWTH.0), n: plan.world.segments.len(), free: vec![], clashes: HashMap::new(), slime: 0, costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, points: false, loose: false, full: false, why: "", watch: None }
     }
 
     /// Bad offsets `x of b - x of a`, in the same lane and beside it. `same`: both stick to each other.
@@ -451,7 +464,7 @@ impl<'a> Builder<'a> {
     }
 
     /// Where each of `news` may go within the area: a board each, in `out`. What it says outside of the area means nothing.
-    fn free(&self, state: &State, atoms: &[(Atom, At)], news: &[Atom], area: &Area, out: &mut Vec<u64>) {
+    fn free(&mut self, state: &State, atoms: &[(Atom, At)], news: &[Atom], area: &Area, out: &mut Vec<u64>) {
         // Per lane one number for each of `news`: what is wrong there.
         let count = news.len();
         let (high, wide) = (area.y.1 - area.y.0 + 3, area.z.1 - area.z.0 + 3);
@@ -459,10 +472,14 @@ impl<'a> Builder<'a> {
         // With room at both ends, so that what is beside a lane at the edge is in there too.
         let first = wide * count + count;
         let mut bad = vec![0u64; (high + 2) * wide * count + 2 * count];
-        // The offsets that clash, per kind of atom, when first needed, and whether there are any beside it.
-        let mut sets: Vec<[Offsets; 2]> = Vec::with_capacity(64 * count);
-        let mut rows = vec![(0u16, false); 5 * self.n + self.plan.spots.len()];
+        // The same lists of `news` come back again and again.
         let codes: Vec<usize> = news.iter().map(|&new| code(self.n, new)).collect();
+        if self.slime != state.slime || self.clashes.len() > MOST_LISTS {
+            self.clashes.clear();
+            self.slime = state.slime;
+        }
+        let Clashes { mut rows, mut sets } = self.clashes.remove(&codes).unwrap_or_default();
+        rows.resize(5 * self.n + self.plan.spots.len(), (0, false));
         for &(atom, (i, x)) in atoms {
             if (i / SIZE + 1).wrapping_sub(area.y.0) >= high || (i % SIZE + 1).wrapping_sub(area.z.0) >= wide {
                 continue;
@@ -476,7 +493,7 @@ impl<'a> Builder<'a> {
                     let set = known.filter(|_| !matches!((atom, new), (Atom::Glue(_), Atom::Glue(_)))).map_or([0; 2], |row| [row[code][0].load(Relaxed), row[code][1].load(Relaxed)]);
                     if set[0] & set[1] & KNOWN != 0 { set.map(|s| s & !KNOWN) } else { self.table(atom, new, Self::sticks(state, atom, new)) }
                 }));
-                *row = ((sets.len() / count) as u16, sets[from..].iter().any(|s| s[1] != 0));
+                *row = ((sets.len() / count) as u32, sets[from..].iter().any(|s| s[1] != 0));
             }
             let sets = &sets[(row.0 as usize - 1) * count..row.0 as usize * count];
             let (i, up, down) = (first + spot(i), (x - REACH).max(0), (REACH - x).max(0));
@@ -487,6 +504,7 @@ impl<'a> Builder<'a> {
                 }
             }
         }
+        self.clashes.insert(codes, Clashes { rows, sets });
         out.resize(out.len().max(count * LANES), 0);
         for a in area.y.0..=area.y.1 {
             let from = a * SIZE + area.z.0;
@@ -1273,7 +1291,9 @@ impl<'a> Builder<'a> {
             }
             // No room: take out some pistons that are in the way, and do those later.
             failed += 1;
-            if failed > 20 + 4 * state.pistons.len() || state.pistons.is_empty() {
+            // The next layout is there sooner than a place for all of them.
+            let most = if self.points { 0 } else { 4 * state.pistons.len() };
+            if failed > 20 + most || state.pistons.is_empty() {
                 return None;
             }
             let ends: Vec<usize> = sources(&job).chain([plan.groups[job.0].victim]).collect();
@@ -1465,6 +1485,10 @@ const BUILDERS: usize = if cfg!(target_family = "wasm") { 1 } else { 8 };
 const ROUNDS: usize = 8;
 /// Flyers with so many segments start from a layout of points, and are loose in the first round.
 const MANY: usize = 10;
+/// Such a build gets at least this part of the usual steps: the layout would take most of the time of a smaller one.
+const LEAST: f64 = 1.0 / 8.0;
+/// So many layouts are tried: some are too full to connect.
+const PLANS: usize = 4;
 /// How fast the price of a segment grows per block, in the first and in the last round.
 const GROWTH: (f64, f64) = (1.4, 1.6);
 /// Placements that a builder of a team does before the others get to see them.
@@ -1565,44 +1589,53 @@ pub fn build_alone(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>,
 
 /// The same, with other turns for the squeezers and another number of builders.
 fn build_with(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix: &[usize], count: usize, watch: Option<Watch>) -> Option<Layout> {
-    let tables = Tables::new(plan);
+    let tables = plan.tables.get_or_init(|| Tables::new(plan));
     let known = known.and_then(|layout| known::fit(plan, layout));
     let known = known.as_ref();
     let segments = plan.world.segments.len();
     // In a large flyer several builders can work at different places.
     let team = (segments / 4).max(1).next_power_of_two().min(4).min(count);
-    let mut builders: Vec<Builder> = (0..count).map(|i| Builder::new(plan, &tables, mix, seed * count as u64 + i as u64)).collect();
+    let mut builders: Vec<Builder> = (0..count).map(|i| Builder::new(plan, tables, mix, seed * count as u64 + i as u64)).collect();
     builders.iter_mut().for_each(|b| b.watch = watch);
     let planned = known.is_none() && segments >= MANY;
-    if planned {
-        builders.iter_mut().for_each(|b| (b.points, b.loose) = (true, true));
-    }
+    let steps = if planned { steps.max((usual_steps(plan) as f64 * LEAST) as usize * count / BUILDERS) } else { steps };
     let energy = |f: &Option<Found>| f.as_ref().map_or(f64::INFINITY, |f| f.energy);
-    let first = |builders: &mut [Builder]| {
+    let first = |builders: &mut [Builder], planned: bool| {
+        builders.iter_mut().for_each(|b| (b.points, b.loose) = (planned, planned));
         let mut flyers: Vec<Option<Found>> = side_by_side(builders.iter_mut().map(|b| move || b.first(steps / count / ROUNDS, known)).collect());
         flyers.sort_by(|a, b| energy(a).total_cmp(&energy(b)));
         flyers.truncate(count / team);
         flyers
     };
-    let mut flyers = first(&mut builders);
+    let mut flyers = vec![];
     for round in 0..ROUNDS {
-        let heat = |done: f64| builders[0].heat(known.is_some()) * (1.0 - done);
-        let heat = (heat(round as f64 / ROUNDS as f64), heat((round + 1) as f64 / ROUNDS as f64));
         let price = Price::new(GROWTH.0 + (GROWTH.1 - GROWTH.0) * round as f64 / (ROUNDS - 1) as f64);
         builders.iter_mut().for_each(|b| b.price = price.clone());
-        flyers.iter_mut().flatten().for_each(|f| f.energy = price.all(&builders[0].loads(&f.state)));
-        side_by_side(builders.chunks_mut(team).zip(&mut flyers).map(|(team, found)| move || {
-            if let Some(found) = found {
-                improve(team, found, steps / ROUNDS / (count / team.len()), heat);
+        let better = |builders: &mut [Builder], flyers: &mut [Option<Found>]| {
+            let heat = |round: usize| builders[0].heat(known.is_some()) * (1.0 - round as f64 / ROUNDS as f64);
+            let heat = (heat(round), heat(round + 1));
+            flyers.iter_mut().flatten().for_each(|f| f.energy = price.all(&builders[0].loads(&f.state)));
+            side_by_side(builders.chunks_mut(team).zip(flyers).map(|(team, found)| move || {
+                if let Some(found) = found {
+                    improve(team, found, steps / ROUNDS / (count / team.len()), heat);
+                }
+            }).collect());
+        };
+        if round == 0 && planned {
+            for _ in 0..PLANS {
+                flyers = first(&mut builders, true);
+                better(&mut builders, &mut flyers);
+                connect(&mut builders, &mut flyers);
+                if flyers.iter().any(Option::is_some) {
+                    break;
+                }
             }
-        }).collect());
-        if planned && round == 0 {
-            connect(&mut builders, &mut flyers);
-            if flyers.iter().all(Option::is_none) {
-                // Too full to connect any: then like a small graph.
-                builders.iter_mut().for_each(|b| b.points = false);
-                flyers = first(&mut builders);
-            }
+        }
+        if round == 0 && flyers.iter().all(Option::is_none) {
+            flyers = first(&mut builders, false);
+        }
+        if round > 0 || !builders[0].points {
+            better(&mut builders, &mut flyers);
         }
         flyers.sort_by(|a, b| energy(a).total_cmp(&energy(b)));
         if std::env::var("SHOW").is_ok() {
@@ -1618,17 +1651,22 @@ fn build_with(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
     Some(builders[0].layout(&best.best))
 }
 
-/// Connects all loose flyers, as far as that works out.
+/// Connects the loose flyers: every builder tries one of them, and of each the lightest result counts, if there is any.
 fn connect(builders: &mut [Builder], flyers: &mut [Option<Found>]) {
-    side_by_side(builders.iter_mut().zip(flyers).map(|(b, flyer)| move || if let Some(found) = flyer.take() {
-        *flyer = b.route(&found.best).map(|state| {
+    let loose: Vec<State> = flyers.iter_mut().filter_map(|f| Some(f.take()?.best)).collect();
+    if !loose.is_empty() {
+        let news = side_by_side(builders.iter_mut().zip(loose.iter().cycle()).map(|(b, state)| move || b.route(state).map(|state| {
             let loads = b.loads(&state);
-            let found = Found { best: state.clone(), energy: b.energy(&loads), rank: ranked(&loads), state };
-            b.tell(&found);
-            found
-        });
-    }).collect());
+            Found { best: state.clone(), energy: b.energy(&loads), rank: ranked(&loads), state }
+        })).collect());
+        for (i, new) in news.into_iter().enumerate().filter_map(|(i, new)| Some((i % loose.len(), new?))) {
+            if flyers[i].as_ref().is_none_or(|old| new.energy < old.energy) {
+                flyers[i] = Some(new);
+            }
+        }
+    }
     builders.iter_mut().for_each(|b| b.loose = false);
+    flyers.iter().flatten().for_each(|found| builders[0].tell(found));
 }
 
 /// Changes a flyer until its team has done `steps` placements; the heat says how much heavier it may get on the way.

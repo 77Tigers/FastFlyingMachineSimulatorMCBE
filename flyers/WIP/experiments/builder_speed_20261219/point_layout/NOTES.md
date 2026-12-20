@@ -43,21 +43,41 @@ For flyers with 10 segments or more that are built anew.
 
 Seconds until a flyer with the known PL is there (8 threads, geometric mean; see `race`). The laptop's clock varies by up to 1.7x:
 
-| graph | segments | known PL | before | now |
-|---|---|---|---|---|
-| torus24 | 24 | 28 | 67.8 | 12.3 and 22.2 (two runs) |
-| light_screw_19_segments_333 | 19 | 19 | 17.2 | 1.5 |
-| nineteen_segments_3bps | 19 | 13 | 9.0 | 1.4 |
-| screw_12_segments_333_pl15 | 12 | 17 | 8.5 | 2.4 |
-| human12 | 12 | 13 | 6.9 | 1.9 |
+| graph | segments | known PL | before | layouts | and section 5 |
+|---|---|---|---|---|---|
+| torus24 | 24 | 28 | 67.8 | 12.3 and 22.2 (two runs) | 11.8 |
+| light_screw_19_segments_333 | 19 | 19 | 17.2 | 1.5 | 0.41 |
+| nineteen_segments_3bps | 19 | 13 | 9.0 | 1.4 | 0.47 |
+| screw_12_segments_333_pl15 | 12 | 17 | 8.5 | 2.4 | 1.29 |
+| human12 | 12 | 13 | 6.9 | 1.9 | 0.65 |
 
-2 seeds each; the first four together 5.6 times as fast, torus24 3 to 5.5 times. In the browser, after a change of one arrow of torus24: PL 25 after 5 s, 24 after 13 s, 23 after 29 s.
+2 to 4 seeds each. The four graphs of 12 to 19 segments together: 5.6 times as fast with layouts, about 15 times with section 5. torus24: 6 times.
+In the browser, after a change of one arrow of torus24: PL 25 after 3.6 s, 24 after 7 s, 23 after 17 s (with layouts alone 5, 13 and 29 s).
 
 - Single builds of 1500 to 2000 steps on one core, mean weight before and after: light_screw_19 30.8 and 24.3, nineteen_segments 21.9 and 18.0, screw_12 26.8 and 23.4, human12 20.3 and 18.6, torus24 (3000 steps) 40.4 and 35.5.
 - **Small graphs do not need it**: with 3 to 8 segments the layout takes longer than the whole build (mean 0.22 s instead of 0.11 s over 22 graphs; eight_segments_30_11 0.73 and 0.40 s).
 - **The loose round is needed for full flyers**: torus24 got PL30 or less in 22 of 65 builds with one or three such rounds, in 3 of 36 without. The other graphs do not care.
 - Very heavy graphs (nk_lat_n8: 20 segments, PL 45 to 67): no layout could be connected. Then it starts the usual way, so there is always a flyer.
 - A penalty for connections that run through other blocks did not help; nor did places up to 4 blocks from the point.
+
+## 5. Layouts when stuck: no. Where the time of a large build really goes: yes
+
+- **A new build from the layout of the best flyer so far** (its points, then hops and all the rest) instead of from random places: better than anew from a PL17 flyer (weight 21.4 and 24.2 on
+  light_screw_19, 33.8 and 35.4 on torus24), but going on from that flyer itself is better still (20.7 and 32.4). In whole searches it made no difference. Not built in.
+- **The first builds were far too small.** A layout takes 0.3 s of a core, and then there were only 60 steps per core to use it: PL 42 on torus24, worth nothing. Now a build with a layout gets at
+  least 1/8 of the usual steps. A quarter is a bit better for torus24 and slower for the others.
+- **Everybody waited for the unlucky one.** One of eight builders that cannot place its last pistons tried for 2 s, the others for 0.03 s. Now it gives up after 20 failures.
+- **Only two of eight builders connected flyers**, and if both failed, a start the old way took 3 to 4 s. Now all eight try, and after a failure there is a new layout, up to 4 times.
+- The points move 2.5 times as fast with the same result: a cheap function instead of `exp`, no new memory at every step. Looking for the closest place stops when it cannot get better.
+- The offsets that clash took a quarter of the time of a torus24 build, as the tables are too large for the processor's cache. The same lists of atoms come back again and again, so their clashes are kept.
+- Plans and tables are kept between the builds of one search (also in the browser).
+- Teams of 4 builders on one flyer are better than 8 flyers with a builder each (torus24 after 10 s: weight 33.1 and 35.6), 2 is in between and 8 is the same as 4. The browser has no teams, every worker builds its own flyer:
+  that costs it about half of its speed on large graphs.
+
+**Better connections of loose flyers: no gain.** On torus24, 20 of 24 segments cannot be connected after the loose round, whatever the others do, and 40 of 96 pistons have to be put in anew. Two things
+were built against that: connections like on a circuit board (through those of others at a price that rises), and ghosts that find a real way around the blocks that are there. Then only 18 pistons had to be put in anew,
+and on the other graphs 1 or 2 instead of 8, and the connected flyers were lighter (light_screw_19 35.1 instead of 39.2). But after the eight rounds the weight was the same. **What a flyer weighs when it is
+connected hardly matters, how many steps come after that does.** Deleted.
 
 ## Still open
 

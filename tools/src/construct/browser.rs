@@ -3,7 +3,7 @@
 //! Memory for the text comes from `ff_alloc` and goes back with `ff_free`, see `src/wasm.rs` of the engine.
 use super::{build, export::flies, import, layout::Layout, timing::{Plan, Timing}};
 use fastflyer::Flyer;
-use std::cell::RefCell;
+use std::{cell::RefCell, rc::Rc};
 
 const SEEDS: usize = 8;
 
@@ -11,7 +11,20 @@ const SEEDS: usize = 8;
 #[derive(Default)]
 struct Output(Vec<u8>, f64, Vec<[i32; 3]>);
 
-thread_local! { static OUTPUT: RefCell<Output> = const { RefCell::new(Output(vec![], 0.0, vec![])) }; }
+thread_local! {
+    static OUTPUT: RefCell<Output> = const { RefCell::new(Output(vec![], 0.0, vec![])) };
+    /// The last timing and its plan: the next build is mostly for the same one.
+    static PLAN: RefCell<Option<(Vec<u8>, Rc<Plan>)>> = const { RefCell::new(None) };
+}
+
+fn plan(text: &[u8]) -> Result<Rc<Plan>, String> {
+    if let Some(plan) = PLAN.with(|last| last.borrow().as_ref().filter(|last| last.0 == text).map(|last| last.1.clone())) {
+        return Ok(plan);
+    }
+    let plan = Rc::new(Plan::new(&Timing::read(std::str::from_utf8(text).map_err(|e| e.to_string())?)?)?);
+    PLAN.with(|last| *last.borrow_mut() = Some((text.to_vec(), plan.clone())));
+    Ok(plan)
+}
 
 fn read(flyer: &[u8]) -> Result<Layout, String> {
     import::layout(&Flyer::from_bytes(flyer).map_err(|e| e.to_string())?)
@@ -40,7 +53,7 @@ fn output(layout: &Layout) -> Result<Output, String> {
 /// The flyer. `known`: one to go on from, if there is any and it can be read. `effort`: 1 for the usual steps. On the way the page gets to
 /// see lighter and lighter ones.
 fn construct(text: &[u8], known: &[u8], seed: u32, effort: f64) -> Result<Output, String> {
-    let plan = Plan::new(&Timing::read(std::str::from_utf8(text).map_err(|e| e.to_string())?)?)?;
+    let plan = plan(text)?;
     let known = if known.is_empty() { None } else { read(known).ok() };
     let steps = (build::usual_steps(&plan) as f64 * effort) as usize / SEEDS;
     let watch = |loads: &[usize], layout: &dyn Fn() -> Layout| {

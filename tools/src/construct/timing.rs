@@ -7,6 +7,7 @@ use super::side_by_side;
 use super::physics::{Atom, Offsets, On, Piston, Role, Track, World, REACH};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::OnceLock;
 
 /// In a way, the letter of segment 0; a dot is nobody.
 const FIRST: u8 = b'0';
@@ -239,6 +240,8 @@ pub struct Plan {
     pub extra: Vec<usize>,
     /// Offsets that clash, for pairs that were asked for: of blocks, and of the piston at hand with blocks.
     known: [HashMap<(Atom, Atom, bool), Offsets>; 2],
+    /// What the builders share, when there are any.
+    pub(super) tables: OnceLock<super::build::Tables>,
 }
 
 /// A block near a piston: its lane and x, from the piston at tick 0.
@@ -324,7 +327,7 @@ impl Plan {
     fn empty(timing: &Timing) -> Self {
         let world = World { c: timing.c, segments: timing.words.clone(), slime: vec![true; timing.words.len()], pistons: vec![] };
         let extra = (0..timing.words.len()).map(|s| timing.extra.get(&s).copied().unwrap_or(0)).collect();
-        Plan { world, spots: vec![], groups: vec![], knots: vec![], extra, known: [HashMap::new(), HashMap::new()] }
+        Plan { world, spots: vec![], groups: vec![], knots: vec![], extra, known: [HashMap::new(), HashMap::new()], tables: OnceLock::new() }
     }
 
     /// Adds a group for one arrow: pistons of one segment, that make at most `count` of these moves.
