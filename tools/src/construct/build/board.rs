@@ -83,7 +83,8 @@ impl Area {
 
     /// For every row of its lanes: the numbers on a board.
     pub fn rows<'a>(&self, w: &'a Window) -> impl Iterator<Item = std::ops::Range<usize>> + 'a {
-        let (z, wide) = (self.z.0, self.size().1 * w.words);
+        // An area that close() left empty has no rows (and its size would be below 0).
+        let (z, wide) = (self.z.0, (self.z.1 - self.z.0 + 1).max(0) as usize * w.words);
         (self.y.0..=self.y.1).map(move |y| w.lane(number((y, z)))).map(move |from| from..from + wide)
     }
 
