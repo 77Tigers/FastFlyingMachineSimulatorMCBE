@@ -156,3 +156,6 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 11,eight_segments_30_11,11,2738,2727,88,21822
 12,seven_segments_30_11,12,2739,2727,79,19093
 18,ring13_40_13,6,3083,3077,182,40000
+23,torus_24_segments_333,10,3343,3333,496,80000
+17,nk_turn_n4,13,3347,3334,212,40000
+33,nk_turn_n8,12,4012,4000,656,80000

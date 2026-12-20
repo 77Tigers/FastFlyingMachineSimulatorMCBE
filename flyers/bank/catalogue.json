@@ -525,6 +525,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl17/nk_turn_n4.flyer": {
+      "sha256": "7d8e9977dfc46346f7395faeb204e68f3f0f51e9ec57bc36913f7a3425efacf2",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
+      "extensions": 40000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl17/three_segments_3p33.flyer": {
       "sha256": "d61ff98561d1556b49b53502436679883d1697bc04889339c7891b86bde45922",
       "ticks": 10000,
@@ -795,6 +804,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl23/torus_24_segments_333.flyer": {
+      "sha256": "58cece8e6bb2804dde2fcdcd45a9263721736da08eb778445f98448e29a3ebf8",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 80000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl23/wave7_3p75.flyer": {
       "sha256": "68632028f03ada98dd377e1fe027b9dd5d54bd760c811237b67a0589303116fd",
       "ticks": 10000,
@@ -918,6 +936,15 @@
       "distance": 3888,
       "speed_bps": 3.888,
       "extensions": 140000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl33/nk_turn_n8.flyer": {
+      "sha256": "006f11dbd32a525180fb96eab74ef507b8446c94433df6b4381b16922e7c788d",
+      "ticks": 10000,
+      "distance": 4000,
+      "speed_bps": 4.0,
+      "extensions": 80000,
       "extension_failures": 0,
       "endpoint_conserved": true
     },

@@ -138,8 +138,10 @@ a small grey number where the graph alone needs another load, the heaviest segme
 (yellow glow), and what moves while the flyer plays. Pointing at a segment gives its numbers. The tab also has the
 layout that Tidy uses: the main ring on a circle, or the bodies as in the flyer, seen from the front or isometric (along (1,1,1) onto the
 plane x+y+z=0), then moved apart where they would overlap (`view.js`). An arrow that is the only one between two segments is straight.
-With **Build** ticked (Graph tab), every change of the graph makes a flyer for it (`panel.js`, `maker.js`): the constructor below as
-WebAssembly in eight workers, first a quick one, then rounds that go on from the lightest until a long round finds nothing lighter.
+**Build** (Graph tab) says whether a change of the graph makes a flyer for it: off, after every change, or after every change and then keep
+going. The constructor below runs as WebAssembly in eight workers (`panel.js`, `maker.js`), and the lightest flyer so far is shown about once a second.
+It builds in rounds: one anew, one from the lightest flyer so far, then both with twice the steps, and so on. It stops when it has done 3 times the
+work that it took to get to the lowest PL (and at least a quarter of `usual_steps`), counted in steps, so the same graph gives the same flyer on every computer.
 Half the first round starts from the flyer in view, so segments that still move the same keep their blocks. Opening a flyer never builds.
 The flyer and its graph are saved in the browser together.
 **Suggestions** (Graph tab) are small changes of the graph that should lower the PL and keep the speed: `suggest.js` searches up to three
@@ -164,10 +166,16 @@ from the others, then they have to become light too. Lines `extra SEGMENT BLOCKS
 The builder may use any arrow of the graph for a move as long as the numbers add up, and half of its attempts look for symmetric flyers
 (`tools/src/construct/build/symmetry.rs`). Any segment that moves at the right time may carry a piston for a part of the cycle, as long as
 the one that the arrow starts from is the one that brings it, and where the cycle is long enough a piston stays out for as long as it has power.
-Most graphs that have no timing otherwise get one that way. On large flyers up to four of its eight threads work on the same flyer, at different places.
+Most graphs that have no timing otherwise get one that way. On large flyers up to four of its eight builders (threads, or workers of the page) work on the same flyer, at different places.
+From 10 segments on, a new flyer starts from a layout (`tools/src/construct/build/points.rs`): all pistons are points that move to where a formula
+expects the lowest PL, and only then come the blocks. If the graph allows it, half of the builders make that layout its own image after half a turn or a quarter turn.
+In every second builder, segments that play the same part in the graph share out their moves the same way (`tools/src/construct/build/mates.rs`).
 What changes a flyer are the *squeezers* (the list `SQUEEZERS` in `tools/src/construct/build.rs`: a flyer in, a changed one out).
 `graph-construct squeeze DIR --mix NAME=TURNS,..` shows in about 5 s whether other turns for them are better, with small builds and by going on from saved
 flyers; `--full` does the usual builds, about 90 s per mix. The test graphs are in `flyers/WIP/experiments/graph_constructor_20261216/timings`.
+`graph-construct race TARGETS FILE.. [--seeds N] [--cap SECONDS]` measures what a faster builder is for: the time until a known PL is there, per timing file and
+over all of them (the logarithms are averaged, so twice as fast counts the same for every graph). With `--patience 3` it lets the search stop by itself and shows the
+PLs that it ends with. The targets are in `flyers/WIP/experiments/builder_speed_20261219/targets.txt`. One graph differs a lot from seed to seed: compare sums of many.
 The same graph always gives the same flyer. Built flyers get a quick check only: run the 80 cases before banking.
 
 **Graph search.** `python tools/graph_search.py MOVES CYCLE PL` finds a carry graph of flat segments under a push limit, or says

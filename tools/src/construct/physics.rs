@@ -123,9 +123,14 @@ impl World {
 
     /// Offsets `x of b - x of a` (at tick 0) that go wrong at some tick, when b is in the lane of `a` or beside it.
     pub fn clash(&self, a: Atom, b: Atom, side: bool) -> Offsets {
+        (-REACH..=REACH).filter(|&d| self.clashes(a, b, side, d)).fold(0, |set, d| set | 1 << (d + REACH))
+    }
+
+    /// The same for one offset.
+    pub fn clashes(&self, a: Atom, b: Atom, side: bool, d: i32) -> bool {
         // Beyond this they never meet.
         let far = self.segments.first().map_or(0, |s| 2 * s.made(self.c)) + 5;
-        (-far.min(REACH)..=far.min(REACH)).filter(|&d| self.bad(a, b, side, d)).fold(0, |set, d| set | 1 << (d + REACH))
+        d.abs() <= far && self.bad(a, b, side, d)
     }
 
     fn bad(&self, a: Atom, b: Atom, side: bool, d: i32) -> bool {
@@ -238,6 +243,20 @@ impl World {
         }).fold(0, |set, t| set | 1 << t)
     }
 
+    /// For every offset from -REACH on: the ticks at which glue of segment s there carries the piston in this role.
+    pub fn carriers(&self, s: usize, role: &Role, side: bool) -> [u64; 2 * REACH as usize + 1] {
+        let mut out = [0; 2 * REACH as usize + 1];
+        for t in (0..self.c).filter(|&t| self.segments[s].goes(t) && role.track.goes(t)) {
+            for gap in if side { &[0][..] } else { &[-1, 1] } {
+                let d = gap + role.at(t) - self.segments[s].made(t) + REACH;
+                if let Some(ticks) = usize::try_from(d).ok().and_then(|d| out.get_mut(d)) {
+                    *ticks |= 1 << t;
+                }
+            }
+        }
+        out
+    }
+
     /// Does source `a` power the piston when it fires in this role, and as long as it has to stay out?
     pub fn fires(&self, a: Atom, q: &Piston, role: &Role, side: bool, d: i32) -> bool {
         let (Atom::Power(z, on) | Atom::Point(z, on)) = a else { return false };
@@ -250,6 +269,11 @@ impl World {
             };
             hit && self.powers(z, on, t)
         })
+    }
+
+    /// The x, compared with the piston's, both at tick 0, of a block of segment z that is `gap` further than the piston when that fires.
+    pub fn beside(&self, z: usize, role: &Role, gap: i32) -> i32 {
+        gap + role.at(role.fire) - self.segments[z].made(role.fire)
     }
 
     /// Where its victim must have a block, compared with the piston's x: both at tick 0.

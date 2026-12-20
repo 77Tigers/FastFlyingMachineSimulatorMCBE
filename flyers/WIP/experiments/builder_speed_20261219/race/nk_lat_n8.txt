@@ -1,0 +1,360 @@
+word 00001010101010101010
+word 10101010101010100000
+word 10101010101000001010
+word 10101010000010101010
+word 10100000101010101010
+word 10100000101010101010
+word 10101010000010101010
+word 10101010101000001010
+word 10101010101010100000
+word 10100000101010101010
+word 10101010000010101010
+word 10101010101000001010
+word 00001010101010101010
+word 00001010101010101010
+word 10101010101010100000
+word 10101010101000001010
+word 10101010000010101010
+word 10100000101010101010
+word 00001010101010101010
+word 10101010101010100000
+arrow 0 push 5 8
+arrow 1 push 0 8
+arrow 2 push 1 8
+arrow 3 push 2 8
+arrow 4 push 3 8
+arrow 5 push 6 8
+arrow 6 push 7 8
+arrow 7 push 8 8
+arrow 8 push 12 8
+arrow 9 push 10 8
+arrow 10 push 11 8
+arrow 11 push 19 8
+arrow 12 push 9 8
+arrow 13 push 4 8
+arrow 14 push 13 8
+arrow 15 push 14 8
+arrow 16 push 15 8
+arrow 17 push 16 8
+arrow 18 push 17 8
+arrow 19 push 18 8
+move 4 0 push 3
+way ....3.3.4.4.4.4.4.4. 0
+move 4 2 push 3
+way 4.....3.4.4.4.4.4.4. 0
+move 4 8 push 3
+way 3.3.3.3.....3.3.3.3. 0
+move 4 10 push 3
+way 3.3.3.3.4.....3.3.3. 0
+move 4 12 push 3
+way 3.3.3.3.4.4.....3.3. 0
+move 4 14 push 3
+way 3.3.3.3.4.4.4.....3. 0
+move 4 16 push 3
+way 3.3.3.3.4.4.4.4..... 0
+move 4 18 push 3
+way ..3.3.3.4.4.4.4.4... 0
+move 3 0 push 2
+way ....2.2.2.2.3.3.3.3. 0
+move 3 2 push 2
+way 3.....2.2.2.3.3.3.3. 0
+move 3 4 push 2
+way 3.3.....2.2.3.3.3.3. 0
+move 3 6 push 2
+way 3.3.3.....2.3.3.3.3. 0
+move 3 12 push 2
+way 2.2.2.2.2.2.....2.2. 0
+move 3 14 push 2
+way 2.2.2.2.2.2.3.....2. 0
+move 3 16 push 2
+way 2.2.2.2.2.2.3.3..... 0
+move 3 18 push 2
+way ..2.2.2.2.2.3.3.3... 0
+move 2 0 push 1
+way ....1.1.1.1.1.1.2.2. 0
+move 2 2 push 1
+way 2.....1.1.1.1.1.2.2. 0
+move 2 4 push 1
+way 2.2.....1.1.1.1.2.2. 0
+move 2 6 push 1
+way 2.2.2.....1.1.1.2.2. 0
+move 2 8 push 1
+way 2.2.2.2.....1.1.2.2. 0
+move 2 10 push 1
+way 2.2.2.2.2.....1.2.2. 0
+move 2 16 push 1
+way 1.1.1.1.1.1.1.1..... 0
+move 2 18 push 1
+way ..1.1.1.1.1.1.1.2... 0
+move 0 4 push 5
+way 5.5.....5.5.5.5.5.5. 0
+move 0 6 push 5
+way 5.5.0.....5.5.5.5.5. 0
+move 0 8 push 5
+way 5.5.0.0.....5.5.5.5. 0
+move 0 10 push 5
+way 5.5.0.0.0.....5.5.5. 0
+move 0 12 push 5
+way 5.5.0.0.0.0.....5.5. 0
+move 0 14 push 5
+way 5.5.0.0.0.0.0.....5. 0
+move 0 16 push 5
+way 5.5.0.0.0.0.0.0..... 0
+move 0 18 push 5
+way ..5.0.0.0.0.0.0.0... 0
+move 5 0 push 6
+way ....6.6.5.5.5.5.5.5. 0
+move 5 2 push 6
+way 5.....6.5.5.5.5.5.5. 0
+move 5 8 push 6
+way 6.6.6.6.....6.6.6.6. 0
+move 5 10 push 6
+way 6.6.6.6.5.....6.6.6. 0
+move 5 12 push 6
+way 6.6.6.6.5.5.....6.6. 0
+move 5 14 push 6
+way 6.6.6.6.5.5.5.....6. 0
+move 5 16 push 6
+way 6.6.6.6.5.5.5.5..... 0
+move 5 18 push 6
+way ..6.6.6.5.5.5.5.5... 0
+move 6 0 push 7
+way ....7.7.7.7.6.6.6.6. 0
+move 6 2 push 7
+way 6.....7.7.7.6.6.6.6. 0
+move 6 4 push 7
+way 6.6.....7.7.6.6.6.6. 0
+move 6 6 push 7
+way 6.6.6.....7.6.6.6.6. 0
+move 6 12 push 7
+way 7.7.7.7.7.7.....7.7. 0
+move 6 14 push 7
+way 7.7.7.7.7.7.6.....7. 0
+move 6 16 push 7
+way 7.7.7.7.7.7.6.6..... 0
+move 6 18 push 7
+way ..7.7.7.7.7.6.6.6... 0
+move 7 0 push 8
+way ....8.8.8.8.8.8.7.7. 0
+move 7 2 push 8
+way 7.....8.8.8.8.8.7.7. 0
+move 7 4 push 8
+way 7.7.....8.8.8.8.7.7. 0
+move 7 6 push 8
+way 7.7.7.....8.8.8.7.7. 0
+move 7 8 push 8
+way 7.7.7.7.....8.8.7.7. 0
+move 7 10 push 8
+way 7.7.7.7.7.....8.7.7. 0
+move 7 16 push 8
+way 8.8.8.8.8.8.8.8..... 0
+move 7 18 push 8
+way ..8.8.8.8.8.8.8.7... 0
+move 12 4 push 9
+way 9.9.....9.9.9.9.9.9. 0
+move 12 6 push 9
+way 9.9.<.....9.9.9.9.9. 0
+move 12 8 push 9
+way 9.9.<.<.....9.9.9.9. 0
+move 12 10 push 9
+way 9.9.<.<.<.....9.9.9. 0
+move 12 12 push 9
+way 9.9.<.<.<.<.....9.9. 0
+move 12 14 push 9
+way 9.9.<.<.<.<.<.....9. 0
+move 12 16 push 9
+way 9.9.<.<.<.<.<.<..... 0
+move 12 18 push 9
+way ..9.<.<.<.<.<.<.<... 0
+move 10 0 push 11
+way ....;.;.;.;.:.:.:.:. 0
+move 10 2 push 11
+way :.....;.;.;.:.:.:.:. 0
+move 10 4 push 11
+way :.:.....;.;.:.:.:.:. 0
+move 10 6 push 11
+way :.:.:.....;.:.:.:.:. 0
+move 10 12 push 11
+way ;.;.;.;.;.;.....;.;. 0
+move 10 14 push 11
+way ;.;.;.;.;.;.:.....;. 0
+move 10 16 push 11
+way ;.;.;.;.;.;.:.:..... 0
+move 10 18 push 11
+way ..;.;.;.;.;.:.:.:... 0
+move 9 0 push 10
+way ....:.:.9.9.9.9.9.9. 0
+move 9 2 push 10
+way 9.....:.9.9.9.9.9.9. 0
+move 9 8 push 10
+way :.:.:.:.....:.:.:.:. 0
+move 9 10 push 10
+way :.:.:.:.9.....:.:.:. 0
+move 9 12 push 10
+way :.:.:.:.9.9.....:.:. 0
+move 9 14 push 10
+way :.:.:.:.9.9.9.....:. 0
+move 9 16 push 10
+way :.:.:.:.9.9.9.9..... 0
+move 9 18 push 10
+way ..:.:.:.9.9.9.9.9... 0
+move 13 4 push 4
+way 4.4.....4.4.4.4.4.4. 0
+move 13 6 push 4
+way 4.4.=.....4.4.4.4.4. 0
+move 13 8 push 4
+way 4.4.=.=.....4.4.4.4. 0
+move 13 10 push 4
+way 4.4.=.=.=.....4.4.4. 0
+move 13 12 push 4
+way 4.4.=.=.=.=.....4.4. 0
+move 13 14 push 4
+way 4.4.=.=.=.=.=.....4. 0
+move 13 16 push 4
+way 4.4.=.=.=.=.=.=..... 0
+move 13 18 push 4
+way ..4.=.=.=.=.=.=.=... 0
+move 15 0 push 14
+way ....>.>.>.>.>.>.?.?. 0
+move 15 2 push 14
+way ?.....>.>.>.>.>.?.?. 0
+move 15 4 push 14
+way ?.?.....>.>.>.>.?.?. 0
+move 15 6 push 14
+way ?.?.?.....>.>.>.?.?. 0
+move 15 8 push 14
+way ?.?.?.?.....>.>.?.?. 0
+move 15 10 push 14
+way ?.?.?.?.?.....>.?.?. 0
+move 15 16 push 14
+way >.>.>.>.>.>.>.>..... 0
+move 15 18 push 14
+way ..>.>.>.>.>.>.>.?... 0
+move 16 0 push 15
+way ....?.?.?.?.@.@.@.@. 0
+move 16 2 push 15
+way @.....?.?.?.@.@.@.@. 0
+move 16 4 push 15
+way @.@.....?.?.@.@.@.@. 0
+move 16 6 push 15
+way @.@.@.....?.@.@.@.@. 0
+move 16 12 push 15
+way ?.?.?.?.?.?.....?.?. 0
+move 16 14 push 15
+way ?.?.?.?.?.?.@.....?. 0
+move 16 16 push 15
+way ?.?.?.?.?.?.@.@..... 0
+move 16 18 push 15
+way ..?.?.?.?.?.@.@.@... 0
+move 17 0 push 16
+way ....@.@.A.A.A.A.A.A. 0
+move 17 2 push 16
+way A.....@.A.A.A.A.A.A. 0
+move 17 8 push 16
+way @.@.@.@.....@.@.@.@. 0
+move 17 10 push 16
+way @.@.@.@.A.....@.@.@. 0
+move 17 12 push 16
+way @.@.@.@.A.A.....@.@. 0
+move 17 14 push 16
+way @.@.@.@.A.A.A.....@. 0
+move 17 16 push 16
+way @.@.@.@.A.A.A.A..... 0
+move 17 18 push 16
+way ..@.@.@.A.A.A.A.A... 0
+move 18 4 push 17
+way A.A.....A.A.A.A.A.A. 0
+move 18 6 push 17
+way A.A.B.....A.A.A.A.A. 0
+move 18 8 push 17
+way A.A.B.B.....A.A.A.A. 0
+move 18 10 push 17
+way A.A.B.B.B.....A.A.A. 0
+move 18 12 push 17
+way A.A.B.B.B.B.....A.A. 0
+move 18 14 push 17
+way A.A.B.B.B.B.B.....A. 0
+move 18 16 push 17
+way A.A.B.B.B.B.B.B..... 0
+move 18 18 push 17
+way ..A.B.B.B.B.B.B.B... 0
+move 11 0 push 19
+way ....C.C.C.C.C.C.;.;. 0
+move 11 2 push 19
+way ;.....C.C.C.C.C.;.;. 0
+move 11 4 push 19
+way ;.;.....C.C.C.C.;.;. 0
+move 11 6 push 19
+way ;.;.;.....C.C.C.;.;. 0
+move 11 8 push 19
+way ;.;.;.;.....C.C.;.;. 0
+move 11 10 push 19
+way ;.;.;.;.;.....C.;.;. 0
+move 11 16 push 19
+way C.C.C.C.C.C.C.C..... 0
+move 11 18 push 19
+way ..C.C.C.C.C.C.C.;... 0
+move 1 0 push 0
+way ....0.0.0.0.0.0.0.0. 0
+move 1 2 push 0
+way 1.....0.0.0.0.0.0.0. 0
+move 1 4 push 0
+way 1.1.....0.0.0.0.0.0. 0
+move 1 6 push 0
+way 1.1.1.....0.0.0.0.0. 0
+move 1 8 push 0
+way 1.1.1.1.....0.0.0.0. 0
+move 1 10 push 0
+way 1.1.1.1.1.....0.0.0. 0
+move 1 12 push 0
+way 1.1.1.1.1.1.....0.0. 0
+move 1 14 push 0
+way 1.1.1.1.1.1.1.....0. 0
+move 8 0 push 12
+way ....<.<.<.<.<.<.<.<. 0
+move 8 2 push 12
+way 8.....<.<.<.<.<.<.<. 0
+move 8 4 push 12
+way 8.8.....<.<.<.<.<.<. 0
+move 8 6 push 12
+way 8.8.8.....<.<.<.<.<. 0
+move 8 8 push 12
+way 8.8.8.8.....<.<.<.<. 0
+move 8 10 push 12
+way 8.8.8.8.8.....<.<.<. 0
+move 8 12 push 12
+way 8.8.8.8.8.8.....<.<. 0
+move 8 14 push 12
+way 8.8.8.8.8.8.8.....<. 0
+move 14 0 push 13
+way ....=.=.=.=.=.=.=.=. 0
+move 14 2 push 13
+way >.....=.=.=.=.=.=.=. 0
+move 14 4 push 13
+way >.>.....=.=.=.=.=.=. 0
+move 14 6 push 13
+way >.>.>.....=.=.=.=.=. 0
+move 14 8 push 13
+way >.>.>.>.....=.=.=.=. 0
+move 14 10 push 13
+way >.>.>.>.>.....=.=.=. 0
+move 14 12 push 13
+way >.>.>.>.>.>.....=.=. 0
+move 14 14 push 13
+way >.>.>.>.>.>.>.....=. 0
+move 19 0 push 18
+way ....B.B.B.B.B.B.B.B. 0
+move 19 2 push 18
+way C.....B.B.B.B.B.B.B. 0
+move 19 4 push 18
+way C.C.....B.B.B.B.B.B. 0
+move 19 6 push 18
+way C.C.C.....B.B.B.B.B. 0
+move 19 8 push 18
+way C.C.C.C.....B.B.B.B. 0
+move 19 10 push 18
+way C.C.C.C.C.....B.B.B. 0
+move 19 12 push 18
+way C.C.C.C.C.C.....B.B. 0
+move 19 14 push 18
+way C.C.C.C.C.C.C.....B. 0

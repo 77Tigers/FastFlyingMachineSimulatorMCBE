@@ -4,9 +4,10 @@
 //! exact blocks around it. `physics` decides which spots work, so a timing that cannot be built gives no spots.
 use super::layout::{step, Lane, Layout};
 use super::side_by_side;
-use super::physics::{Atom, Offsets, On, Piston, Role, Track, World, REACH};
+use super::physics::{Atom, On, Piston, Role, Track, World, REACH};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::OnceLock;
 
 /// In a way, the letter of segment 0; a dot is nobody.
 const FIRST: u8 = b'0';
@@ -237,8 +238,10 @@ pub struct Plan {
     pub knots: Vec<(usize, bool)>,
     /// Per segment: so much heavier does it count than it is.
     pub extra: Vec<usize>,
-    /// Offsets that clash, for pairs that were asked for: of blocks, and of the piston at hand with blocks.
-    known: [HashMap<(Atom, Atom, bool), Offsets>; 2],
+    /// Which pairs clash at an offset, of those that were asked for: of blocks, and of the piston at hand with blocks.
+    known: [HashMap<(Atom, Atom, bool, i32), bool>; 2],
+    /// What the builders share, when there are any.
+    pub(super) tables: OnceLock<super::build::Tables>,
 }
 
 /// A block near a piston: its lane and x, from the piston at tick 0.
@@ -249,6 +252,9 @@ const WAYS: usize = 6;
 
 impl Plan {
     pub fn new(timing: &Timing) -> Result<Self, String> {
+        if timing.words.is_empty() {
+            return Err("there are no segments".into());
+        }
         let mut arrows: BTreeMap<_, Vec<&Move>> = BTreeMap::new();
         timing.moves.iter().for_each(|m| arrows.entry((m.victim, m.source, m.pull)).or_default().push(m));
         // Arrows between segments that move alike have the same pistons, so every kind of arrow is planned once, by any of some
@@ -324,7 +330,7 @@ impl Plan {
     fn empty(timing: &Timing) -> Self {
         let world = World { c: timing.c, segments: timing.words.clone(), slime: vec![true; timing.words.len()], pistons: vec![] };
         let extra = (0..timing.words.len()).map(|s| timing.extra.get(&s).copied().unwrap_or(0)).collect();
-        Plan { world, spots: vec![], groups: vec![], knots: vec![], extra, known: [HashMap::new(), HashMap::new()] }
+        Plan { world, spots: vec![], groups: vec![], knots: vec![], extra, known: [HashMap::new(), HashMap::new()], tables: OnceLock::new() }
     }
 
     /// Adds a group for one arrow: pistons of one segment, that make at most `count` of these moves.
@@ -456,12 +462,9 @@ impl Plan {
 
     fn surroundings(&mut self, id: usize, contact: i32, plate: i32, source: usize) -> Option<Spot> {
         let (world, q) = (&self.world, &self.world.pistons[id]);
-        let fits = |atom: Atom, side: bool| {
-            let bad = world.clash(Atom::Piston(id), atom, side);
-            move |dx: i32| dx.abs() <= REACH && bad >> (dx + REACH) & 1 == 0
-        };
+        let fits = |atom: Atom, side: bool, dx: i32| dx.abs() <= REACH && !world.clashes(Atom::Piston(id), atom, side, dx);
         let blocks = [Atom::Glue(q.victim), Atom::Solid(q.victim), Atom::Power(q.victim, On::Still)];
-        if !fits(blocks[0], false)(contact + plate) || !(0..plate).all(|k| blocks[1..].iter().all(|&a| fits(a, false)(contact + k))) {
+        if !fits(blocks[0], false, contact + plate) || !(0..plate).all(|k| blocks[1..].iter().all(|&a| fits(a, false, contact + k))) {
             return None;
         }
         // The ticks of each role at which nobody carries the piston yet, and the one at which its source brings it.
@@ -471,11 +474,11 @@ impl Plan {
         // The source first: it has to be in every set.
         for segment in [source].into_iter().chain((0..world.segments.len()).filter(|&s| s != source)) {
             for side in [true, false] {
-                let fits = fits(Atom::Glue(segment), side);
+                let carriers: Vec<_> = q.roles.iter().map(|r| world.carriers(segment, r, side)).collect();
                 for dx in -REACH..=REACH {
-                    let carried: Vec<u64> = q.roles.iter().zip(&open).map(|(r, o)| o & world.carried(Atom::Glue(segment), r, side, dx)).collect();
-                    if carried.iter().any(|&c| c != 0) && fits(dx) && (side || dx != contact) {
-                        cells.push((Near { segment, side, dx }, carried));
+                    let carried = || carriers.iter().zip(&open).map(|(ticks, o)| o & ticks[(dx + REACH) as usize]);
+                    if carried().any(|c| c != 0) && (side || dx != contact) && fits(Atom::Glue(segment), side, dx) {
+                        cells.push((Near { segment, side, dx }, carried().collect()));
                     }
                 }
             }
@@ -497,12 +500,13 @@ impl Plan {
             for (on, glue, direct) in [(On::Still, false, false), (On::Still, true, false), (On::Pulse, true, false), (On::Pulse, false, true)] {
                 for side in if direct { &[false][..] } else { &[true, false] }.iter().copied() {
                     let atom = if direct { Atom::Point(segment, on) } else { Atom::Power(segment, on) };
-                    let fits = fits(atom, side);
                     // Power through glue: that glue must not disturb the piston.
-                    let bad = if glue { world.clash(Atom::Piston(id), Atom::Glue(segment), side) } else { 0 };
-                    let fits = |dx: i32| fits(dx) && bad >> (dx + REACH) & 1 == 0;
-                    feeds.extend((-REACH..=REACH).filter(|&dx| fits(dx) && q.roles.iter().all(|r| world.fires(atom, q, r, side, dx)))
-                        .map(|dx| Feed { on, direct, glue, near: Near { segment, side, dx } }));
+                    let fits = |dx: i32| fits(atom, side, dx) && (!glue || fits(Atom::Glue(segment), side, dx));
+                    // It is beside the piston, behind it or (an observer) faces it when that fires: only one place is.
+                    let dx = world.beside(segment, &q.roles[0], if side || direct { 0 } else { -q.face });
+                    if q.roles.iter().all(|r| world.fires(atom, q, r, side, dx)) && fits(dx) {
+                        feeds.push(Feed { on, direct, glue, near: Near { segment, side, dx } });
+                    }
                 }
             }
         }
@@ -562,10 +566,8 @@ impl Plan {
             (Atom::Glue(s), Atom::Glue(f)) if s != f && !same => (Atom::Solid(s), Atom::Solid(f)),
             pair => pair,
         };
-        let world = &self.world;
-        let of_piston = matches!(one, Atom::Piston(_)) || matches!(two, Atom::Piston(_));
-        let bad = self.known[of_piston as usize].entry((one, two, apart == 1)).or_insert_with(|| world.clash(one, two, apart == 1));
-        *bad >> (b.2 - a.2 + REACH) & 1 == 1
+        let (world, known) = (&self.world, &mut self.known[matches!(one, Atom::Piston(_)) as usize]);
+        *known.entry((one, two, apart == 1, b.2 - a.2)).or_insert_with(|| world.clashes(one, two, apart == 1, b.2 - a.2))
     }
 }
 

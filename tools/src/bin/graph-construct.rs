@@ -3,6 +3,9 @@
 //! graph-construct squeeze DIR [--full] [--seeds N] [--ms N] [--only TEXT] [--mix NAME=N,NAME=N]...
 //!     compares squeezers: the usual mix and each other one (how many turns each squeezer gets) do a small build of every timing DIR/*.txt
 //!     and go on from saved flyers (target/squeeze, built when missing) for a short time, or with --full do the usual builds; then a mix that is clearly worse is dropped early
+//! graph-construct race TARGETS FILE... [--seeds N] [--cap SECONDS] [--only TEXT] [--hard] [--patience N]
+//!     how long it takes until a flyer for a timing FILE has a known PL. TARGETS has lines "name PL PL": what a usual build gets, and a long one (--hard).
+//!     With --patience it stops by itself instead, after N times the work that the lowest PL took, and shows the PLs. With --targets it measures those two instead (5 usual builds, the middle one; the best of 2 with 14 times the steps)
 //! graph-construct fuzz N FLYER...    change each flyer N times at random: does the physics agree with the simulator?
 use fastflyer::Flyer;
 use fastflyer_tools::construct::{build::{self, trial}, export::flies, import, layout::*, physics::Atom, timing::{Plan, Timing}};
@@ -227,6 +230,52 @@ fn squeeze(args: &[String]) {
     }
 }
 
+/// The time to known PLs.
+fn race(args: &[String]) {
+    let option = |name: &str| args.iter().position(|a| a == name).map(|i| args[i + 1].as_str());
+    let flag = |name: &str| args.iter().any(|a| a == name);
+    let (seeds, cap) = (option("--seeds").map_or(3, |n| n.parse().expect("N")), option("--cap").map_or(60.0, |n| n.parse().expect("SECONDS")));
+    let number = |name: &str, usual: f64| option(name).map_or(usual, |n| n.parse().expect(name));
+    // With --patience a search stops by itself, and the PL is what counts too.
+    let free = option("--patience").is_some();
+    let only = option("--only").unwrap_or("");
+    let files: Vec<&String> = args[1..].iter().filter(|a| a.ends_with(".txt") && a.contains(only)).collect();
+    let name = |file: &str| std::path::Path::new(file).file_stem().unwrap().to_str().unwrap().to_string();
+    let plan = |file: &str| Plan::new(&Timing::read(&std::fs::read_to_string(file).expect(file)).unwrap()).unwrap();
+    let pl = |layout: Option<Layout>| layout.map_or(usize::MAX, |l| l.loads().into_iter().max().unwrap());
+    if flag("--targets") {
+        for file in files {
+            let (plan, steps) = { let p = plan(file); let s = build::usual_steps(&p); (p, s) };
+            let mut usual: Vec<usize> = (1..=5).map(|seed| pl(build::build(&plan, steps, seed, None))).collect();
+            usual.sort();
+            let long = (1..=2).map(|seed| pl(build::build(&plan, steps * 14, seed, None))).min().unwrap();
+            println!("{} {} {}", name(file), usual[2], long.min(usual[0]));
+        }
+        return;
+    }
+    let targets: BTreeMap<String, usize> = std::fs::read_to_string(&args[0]).expect("TARGETS").lines().map(|line| {
+        let part: Vec<&str> = line.split_whitespace().collect();
+        (part[0].to_string(), part[if flag("--hard") { 2 } else { 1 }].parse().unwrap())
+    }).collect();
+    println!("{:34} {:>2}  {:>3}  {:>9} {:>9}  missed", "graph", "N", "PL", "seconds", "steps");
+    let (mut seconds, mut steps, mut missed) = (0.0, 0.0, 0);
+    for file in &files {
+        let (plan, target) = (plan(file), targets[&name(file)]);
+        let search = build::Search { patience: number("--patience", f64::INFINITY), target: if free { 0 } else { target }, cap, ..Default::default() };
+        let all: Vec<_> = (1..=seeds).map(|seed| search.run(&plan, seed, None, &|_, _| ()).map_or((usize::MAX, usize::MAX, f64::MAX), |o| {
+            let (steps, time) = if free { (o.steps.0, o.seconds.0) } else { (o.steps.1, o.seconds.1) };
+            (o.layout.loads().into_iter().max().unwrap(), steps, time)
+        })).collect();
+        // The mean of the logarithms: twice as fast counts the same for every graph.
+        let mean = |of: &dyn Fn(&(usize, usize, f64)) -> f64| all.iter().map(|r| of(r).ln()).sum::<f64>() / all.len() as f64;
+        let (time, work, late) = (mean(&|r| r.2), mean(&|r| r.1 as f64), all.iter().filter(|r| r.0 > target).count());
+        println!("{:34} {:2}  {target:3}  {:9.3} {:9.0}  {}", name(file), plan.world.segments.len(), time.exp(), work.exp(), if free { all.iter().map(|r| r.0.to_string()).collect::<Vec<_>>().join(" ") } else if late > 0 { format!("{late} of {seeds}") } else { String::new() });
+        (seconds, steps, missed) = (seconds + time, steps + work, missed + late);
+    }
+    let count = files.len() as f64;
+    println!("{:34}          {:9.3} {:9.0}  {missed}", "all (geometric mean)", (seconds / count).exp(), (steps / count).exp());
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
@@ -266,6 +315,8 @@ fn main() {
                 Err(reason) => return println!("this timing cannot be built: {reason}"),
             };
             let planned = began.elapsed();
+            // Without --steps it stops by itself, as the page does.
+            let free = option("--steps").is_none();
             let steps = option("--steps").map_or_else(|| build::usual_steps(&plan), |s| s.parse().unwrap());
             if let Some(seeds) = option("--seeds") {
                 // To compare versions of the builder: what other random numbers give.
@@ -282,7 +333,14 @@ fn main() {
                 return println!("mean {:.2} weight {:.3} {:?} {} ms each", mean(&|a| a.0 as f64), mean(&|a| a.1),
                     all.iter().map(|a| a.0).collect::<Vec<_>>(), began.elapsed().as_millis() as usize / all.len());
             }
-            let Some(layout) = build::build(&plan, steps, option("--seed").map_or(1, |s| s.parse().unwrap()), known.as_ref()) else { return println!("nothing found") };
+            let seed = option("--seed").map_or(1, |s| s.parse().unwrap());
+            let layout = if free {
+                let search = build::Search { patience: option("--patience").map_or(3.0, |p| p.parse().expect("--patience N")), ..Default::default() };
+                search.run(&plan, seed, known.as_ref(), &|_, _| ()).map(|o| o.layout)
+            } else {
+                build::build(&plan, steps, seed, known.as_ref())
+            };
+            let Some(layout) = layout else { return println!("nothing found") };
             let took = began.elapsed();
             let (loads, problems) = (layout.loads(), layout.problems());
             let limit = loads.iter().copied().max().unwrap();
@@ -345,7 +403,8 @@ fn main() {
             println!("{:?}", bench.parts(0).expect("a flyer that can be read"));
         },
         Some("squeeze") => squeeze(&args[1..]),
+        Some("race") => race(&args[1..]),
         Some("fuzz") => fuzz(args[1].parse().expect("N"), &args[2..]),
-        _ => eprintln!("usage: graph-construct build | timing FLYER | check FLYER... | parts TIMING FLYER... | squeeze DIR | fuzz N FLYER..."),
+        _ => eprintln!("usage: graph-construct build | timing FLYER | check FLYER... | parts TIMING FLYER... | squeeze DIR | race TARGETS FILE... | fuzz N FLYER..."),
     }
 }
