@@ -5,14 +5,13 @@
 // light with its helpers counted is built again without helpers (helpers: 0). --seeds: logs of word_evolve.mjs to begin with.
 import {spawn} from 'node:child_process';
 import {readFileSync,appendFileSync,existsSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
-import {wordsOf} from '../viewer/graph/timing.js';
-import {freeText} from '../viewer/graph/plan.js';
+import {wordsOf,freeText} from './constructor.mjs';
 
 const args=process.argv.slice(2),option=(name,other)=>{const at=args.indexOf(name);return at<0?other:args.splice(at,2)[1];};
 const any=args.includes('--any')&&!!args.splice(args.indexOf('--any'),1);
 const end=Date.now()+60000*Number(option('--minutes',60)),most=Number(option('--most',16)),free=Number(option('--free',5)),keep=Number(option('--keep',24)),steps=Number(option('--steps',60000)),seeds=option('--seeds','').split(',').filter(Boolean),save=option('--save','target/grow');
 const exe=option('--exe','target/release/graph-construct'+(process.platform==='win32'?'.exe':'')),[m,c,log]=args,moves=Number(m),cycle=Number(c);mkdirSync(save,{recursive:true});
-const all=wordsOf(cycle,moves).map(word=>word.join('')).filter(word=>any||[...word].every((on,t)=>on==='0'||t%2===0));
+const all=wordsOf(cycle,moves).filter(word=>any||[...word].every((on,t)=>on==='0'||t%2===0));
 const inRow=all.filter(word=>[...word].filter((on,t)=>on==='1'&&word[(t+2)%cycle]==='0').length===1);
 const random=n=>Math.floor(Math.random()*n),word=()=>random(4)?inRow[random(inRow.length)]:all[random(all.length)];
 const turn=(word,r)=>word.slice(r)+word.slice(0,r);
@@ -35,7 +34,7 @@ for(const file of [...seeds,log].filter(existsSync))for(const line of readFileSy
 }
 const build=(words,helpers,steps,from)=>new Promise(done=>{
   const id=`${process.pid}_${number++}`,timing=`${save}/${id}.txt`,flyer=`${save}/${id}.flyer`,count=words.length-helpers;
-  writeFileSync(timing,(helpers?words.slice(0,count).map((_,s)=>`extra ${s} ${free}\n`).join(''):'')+freeText(words.map(word=>Uint8Array.from(word,Number))));
+  writeFileSync(timing,(helpers?words.slice(0,count).map((_,s)=>`extra ${s} ${free}\n`).join(''):'')+freeText(words));
   const child=spawn(exe,['build','--timing',timing,'--steps',String(steps),'--seed',String(1+random(1e6)),'-o',flyer,...from?['--from',from]:[]]);let got='';
   child.stdout.on('data',part=>{got+=part;});child.on('close',()=>{
     rmSync(timing);built++;const found=got.match(/loads \[(.*?)\], flies/);

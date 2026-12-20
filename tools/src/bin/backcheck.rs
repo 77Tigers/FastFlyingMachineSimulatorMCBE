@@ -31,9 +31,9 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
     if t>=w0&&actor!=usize::MAX{maxload[actor]=maxload[actor].max(m.sources.len());}
     // direction of motion from the acting piston's facing (pistons never rotate)
     let pb=kinds.get(actor).copied();
-    let d=pb.map(|b|b.direction()).unwrap_or(0);
+    let d=pb.map_or(0, fastflyer::Block::direction);
     let (mut vx,mut vy,mut vz)=match d{0=>(1,0,0),1=>(-1,0,0),2=>(0,1,0),3=>(0,-1,0),4=>(0,0,1),_=>(0,0,-1)};
-    if retract{vx=-vx;vy=-vy;vz=-vz;}
+    if retract{vx = -vx;vy = -vy;vz = -vz;}
     let mut moved=vec![];
     for s in &m.sources{if let Some(id)=ids.remove(s){moved.push((id,Coord::new(s.x+vx,s.y+vy,s.z+vz)));}}
     for (id,q) in moved{ids.insert(q,id);}
@@ -49,6 +49,6 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
   println!("piston{} init({},{},{}) {} max_load={} min_dist_to_rear={}{}",i,init[i].x,init[i].y,init[i].z,
    if b.sticky(){"sticky"}else{"normal"},maxload[i],mind[i],if bad{"  <-- VIOLATION"}else{""});
  }
- println!("pass={} limit={} dist={} max_load_within_dist={} movement_failures={}",pass,limit,dist,worst_near,fails);
+ println!("pass={pass} limit={limit} dist={dist} max_load_within_dist={worst_near} movement_failures={fails}");
  Ok(())
 }

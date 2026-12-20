@@ -2,10 +2,10 @@
 
     python tools/graph_search.py MOVES CYCLE PL [--levels 8] [--max 16] [--rests 1] [--even] [--any] [--budget 5]
 
-A segment type is a word (when it moves) and a place along the flight; for every pair of types tools/graph_options.mjs
+A segment type is a word (when it moves) and a place along the flight; for every pair of types graph-construct options
 knows which pushes and pulls are possible.  The program picks how many segments of every type there are, whether each
 of their moves is a push or a pull, and who brings the piston, so that nobody weighs more than PL by the rules of
-viewer/graph/estimate.js (glue, redstone, pistons at each move, power for the others), with as few segments as possible.
+tools/src/construct/estimate.rs (glue, redstone, pistons at each move, power for the others), with as few segments as possible.
 'impossible' is a proof for flat segments (length 1) of these words and that many levels, not for longer ones.
 --any stops at the first answer, which helps when the smallest takes too long.
 The answer is printed as arrows for the graph editor; tools/graph_pl.mjs checks it."""
@@ -93,7 +93,7 @@ def search(data, pl, levels=8, most=16, budget=5.0, smallest=True):
 if __name__ == '__main__':
     a = sys.argv[1:]; opt = lambda k, d: type(d)(a[a.index(k) + 1]) if k in a else d
     m, C, pl = map(int, a[:3]); t = time.time()
-    data = json.loads(subprocess.run(['node', os.path.join(ROOT, 'tools', 'graph_options.mjs'), str(m), str(C), str(opt('--rests', 1)), 'even' if '--even' in a else 'all'], capture_output=True, check=True, text=True).stdout)
+    data = json.loads(subprocess.run([os.environ.get('GC', os.path.join(ROOT, 'target', 'release', 'graph-construct')), 'options', str(m), str(C), str(opt('--rests', 1)), 'even' if '--even' in a else 'all'], capture_output=True, check=True, text=True).stdout)
     status, got = search(data, pl, opt('--levels', 8), opt('--max', 16), opt('--budget', 5.0), '--any' not in a)
     print(f"{10 * m / C:.2f} bps, PL{pl}: {status}" + (f", {len(got['segments'])} segments" if got else '') + f"  ({len(data['words'])} words, {len(data['options'])} options, {time.time() - t:.1f} s)")
     if got:

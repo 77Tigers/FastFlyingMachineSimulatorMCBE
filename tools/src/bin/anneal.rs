@@ -30,7 +30,7 @@ struct Score { excess: u64, maxload: u64, glue: usize, sumload: u64 }
 fn prefilter(c: &Cells, high: u64, ticks: usize, period: usize, adv: i64, sample: &[(u64, u8, u8)]) -> bool {
     for &(rng, px, pz) in sample {
         let f = build(c, high, rng, px, pz);
-        let mut f = match f { Some(f) => f, None => return false };
+        let Some(mut f) = f else { return false };
         let x0 = minx(&f);
         for _ in 0..ticks {
             match f.tick() { Ok(r) => { if r.extension_failures > 0 { return false; } } Err(_) => return false }
@@ -42,7 +42,7 @@ fn prefilter(c: &Cells, high: u64, ticks: usize, period: usize, adv: i64, sample
 
 fn eval(c: &Cells, high: u64, target: u64, ticks: usize, period: usize, adv: i64, sample: &[(u64, u8, u8)]) -> Option<Score> {
     if !prefilter(c, high, 40, period, adv, sample) { return None; }
-    let glue = c.values().filter(|&&cell| matches!(Block::from_cell(cell).map(|b| b.kind()), Ok(Kind::Slime | Kind::Honey))).count();
+    let glue = c.values().filter(|&&cell| matches!(Block::from_cell(cell).map(fastflyer::Block::kind), Ok(Kind::Slime | Kind::Honey))).count();
     let mut out = None;
     for (i, &(rng, px, pz)) in sample.iter().enumerate() {
         let mut f = build(c, high, rng, px, pz)?;
@@ -80,19 +80,19 @@ fn eval(c: &Cells, high: u64, target: u64, ticks: usize, period: usize, adv: i64
     out
 }
 
-fn glue_kind(cell: u16) -> Option<Kind> { Block::from_cell(cell).ok().map(|b| b.kind()).filter(|k| matches!(k, Kind::Slime | Kind::Honey)) }
+fn glue_kind(cell: u16) -> Option<Kind> { Block::from_cell(cell).ok().map(fastflyer::Block::kind).filter(|k| matches!(k, Kind::Slime | Kind::Honey)) }
 
 fn hot_cells(c: &Cells, target: u64) -> Vec<Coord> {
     // glue components whose static load estimate (glue + non-glue neighbours excluding arms) exceeds target
-    let mut seen: std::collections::BTreeSet<Coord> = Default::default();
+    let mut seen: std::collections::BTreeSet<Coord> = std::collections::BTreeSet::default();
     let mut hot = vec![];
     for (&p, &cell) in c {
-        let k = match glue_kind(cell) { Some(k) => k, None => continue };
+        let Some(k) = glue_kind(cell) else { continue };
         if seen.contains(&p) { continue; }
         let mut st = vec![p];
         seen.insert(p);
         let mut comp = vec![];
-        let mut att: std::collections::BTreeSet<Coord> = Default::default();
+        let mut att: std::collections::BTreeSet<Coord> = std::collections::BTreeSet::default();
         while let Some(q) = st.pop() {
             comp.push(q);
             for d in DIRS {
@@ -101,7 +101,7 @@ fn hot_cells(c: &Cells, target: u64) -> Vec<Coord> {
                     match glue_kind(nc) {
                         Some(nk) if nk == k => { if seen.insert(n) { st.push(n); } }
                         Some(_) => {}
-                        None => { if Block::from_cell(nc).map(|b| b.kind() != Kind::PistonArm && b.kind() != Kind::GlazedTerracotta).unwrap_or(false) { att.insert(n); } }
+                        None => { if Block::from_cell(nc).is_ok_and(|b| b.kind() != Kind::PistonArm && b.kind() != Kind::GlazedTerracotta) { att.insert(n); } }
                     }
                 }
             }
@@ -112,12 +112,12 @@ fn hot_cells(c: &Cells, target: u64) -> Vec<Coord> {
 }
 
 fn mutate(c: &mut Cells, r: &mut Rng, hot: &[Coord]) {
-    let n = 1 + if r.chance(0.3) { 1 } else { 0 } + if r.chance(0.1) { 1 } else { 0 };
+    let n = 1 + i32::from(r.chance(0.3)) + i32::from(r.chance(0.1));
     for _ in 0..n {
         let keys: Vec<Coord> = c.keys().copied().collect();
         let op = r.range(100);
         let p = if !hot.is_empty() && r.chance(0.7) { hot[r.range(hot.len())] } else { keys[r.range(keys.len())] };
-        let cell = match c.get(&p) { Some(&x) => x, None => continue };
+        let Some(&cell) = c.get(&p) else { continue };
         let d = DIRS[r.range(6)];
         let q = Coord::new(p.x + d.0, p.y + d.1, p.z + d.2);
         if op < 25 {
@@ -125,10 +125,10 @@ fn mutate(c: &mut Cells, r: &mut Rng, hot: &[Coord]) {
         } else if op < 50 {
             if glue_kind(cell).is_some() && !c.contains_key(&q) { c.remove(&p); c.insert(q, cell); }
         } else if op < 65 {
-            if !c.contains_key(&q) {
+            c.entry(q).or_insert_with(|| {
                 let k = if let Some(k) = glue_kind(cell) { k } else if r.range(2) == 0 { Kind::Slime } else { Kind::Honey };
-                c.insert(q, Block::plain(k, false).unwrap().cell());
-            }
+                Block::plain(k, false).unwrap().cell()
+            });
         } else if op < 72 {
             if let Some(k) = glue_kind(cell) {
                 let nk = if k == Kind::Slime { Kind::Honey } else { Kind::Slime };
@@ -179,7 +179,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let sample = vec![(5u64, 0u8, 0u8), (1, 7, 8), (42, 15, 15), (2, 8, 7)];
     let ticks = 100;
     let s0 = eval(&cells, high, target, ticks, period, adv, &sample).ok_or("base fails screen")?;
-    println!("base score {:?}", s0);
+    println!("base score {s0:?}");
     let best: Arc<Mutex<(Score, Cells)>> = Arc::new(Mutex::new((s0, cells.clone())));
     let t_end = Instant::now() + Duration::from_secs(secs);
     let mut hs = vec![];
@@ -189,7 +189,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let sample = sample.clone();
         let prefix = prefix.clone();
         hs.push(std::thread::spawn(move || {
-            let mut r = Rng(0x9E3779B97F4A7C15u64 ^ ((th as u64 + 1) * 0xD1B54A32D192ED03));
+            let mut r = Rng(0x9E37_79B9_7F4A_7C15_u64 ^ ((th as u64 + 1) * 0xD1B5_4A32_D192_ED03));
             for _ in 0..10 { r.next(); }
             let mut cur = cells.clone();
             let mut cs = s0;
@@ -212,13 +212,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         let mut b = best.lock().unwrap();
                         if (cs.excess, cs.maxload, cs.glue) < (b.0.excess, b.0.maxload, b.0.glue) {
                             *b = (cs, cur.clone());
-                            println!("thread {} new best {:?} after {} evals", th, cs, evals);
-                            save(&cur, high, &format!("{}_best.flyer", prefix));
+                            println!("thread {th} new best {cs:?} after {evals} evals");
+                            save(&cur, high, &format!("{prefix}_best.flyer"));
                         }
                     }
                 }
-                if evals % 2000 == 0 { println!("thread {} evals {} accepted {} cur {:?}", th, evals, acc, cs); }
-                if evals % 15000 == 0 {
+                if evals.is_multiple_of(2000) { println!("thread {th} evals {evals} accepted {acc} cur {cs:?}"); }
+                if evals.is_multiple_of(15000) {
                     let b = best.lock().unwrap();
                     cur = b.1.clone();
                     cs = b.0;

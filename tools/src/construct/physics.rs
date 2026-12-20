@@ -7,33 +7,79 @@
 //! of e+1 and e+2, retracts (and pulls) in e+2 and can be moved again from e+4 on. If it still has power in e+2 it stays
 //! out until that is gone (`Role::hold` ticks), and all of that is so much later.
 
-/// Offsets further than this never matter.
-pub const REACH: i32 = 31;
-/// Bit `offset + REACH`: that offset is in the set.
-pub type Offsets = u64;
+/// A set of offsets is some numbers: the bit `offset + middle` says whether that one is in it.
+pub fn middle(words: usize) -> i32 {
+    32 * words as i32 - 1
+}
+/// The segments that may carry a piston at some tick.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub struct Carry {
+    /// All that move then may.
+    pub any: bool,
+    /// These may: at most one on every side of it.
+    by: [u32; 6],
+    count: u8,
+}
+
+impl Carry {
+    pub fn add(&mut self, s: usize) {
+        if !self.list().contains(&(s as u32)) {
+            self.by[self.count as usize] = s as u32;
+            self.count += 1;
+        }
+    }
+    fn list(&self) -> &[u32] {
+        &self.by[..self.count as usize]
+    }
+    /// The ones that it knows by number.
+    pub fn iter(&self) -> impl Iterator<Item = usize> + '_ {
+        self.list().iter().map(|&s| s as usize)
+    }
+    /// May this one, if it moves?
+    pub fn has(&self, s: usize) -> bool {
+        self.any || self.list().contains(&(s as u32))
+    }
+    /// The only one that may.
+    pub fn alone(&self) -> Option<usize> {
+        if self.any || self.count != 1 { None } else { Some(self.by[0] as usize) }
+    }
+    /// The same with other numbers for the segments.
+    #[must_use]
+    pub fn renamed(self, names: impl Fn(usize) -> usize) -> Self {
+        Carry { by: self.by.map(|s| names(s as usize) as u32), ..self }
+    }
+}
+
+impl std::fmt::Debug for Carry {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        if self.any { write!(f, "any") } else { write!(f, "{:?}", self.list()) }
+    }
+}
+
+use super::bits::Bits;
 
 /// When something moves: one step at each tick of `moves`, repeated every `c` ticks.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Track {
     pub c: i32,
-    pub moves: u64,
+    pub moves: Bits,
     made: Vec<i32>,
 }
 
 impl Track {
-    pub fn new(c: i32, moves: u64) -> Self {
+    pub fn new(c: i32, moves: Bits) -> Self {
         let mut made = vec![0; c as usize + 1];
         for t in 0..c as usize {
-            made[t + 1] = made[t] + (moves >> t & 1) as i32;
+            made[t + 1] = made[t] + i32::from(moves.has(t));
         }
         Track { c, moves, made }
     }
     pub fn goes(&self, t: i32) -> bool {
-        self.moves >> t.rem_euclid(self.c) & 1 == 1
+        self.moves.has(t.rem_euclid(self.c) as usize)
     }
-    /// These ticks (as bits) on a clock that starts t ticks later.
-    pub fn later(c: i32, ticks: u64, t: i32) -> u64 {
-        (0..c).filter(|&k| ticks >> ((k + t) % c) & 1 == 1).fold(0, |set, k| set | 1 << k)
+    /// These ticks on a clock that starts t ticks later.
+    pub fn later(c: i32, ticks: &Bits, t: i32) -> Bits {
+        ticks.iter().map(|k| (k as i32 - t).rem_euclid(c) as usize).collect()
     }
     /// Steps made from tick 0 to the start of tick t.
     pub fn made(&self, t: i32) -> i32 {
@@ -49,15 +95,22 @@ pub enum On {
 }
 
 /// What one block does to the blocks around it. A redstone block is Solid and Power, an observer is Solid and Point
-/// (at the cell it faces), and glue that an observer of its own segment faces is Glue and Power.
+/// (at the cell it faces), and glue that an observer of its own segment faces is Glue and Power. Smooth stone is Solid and Wire,
+/// and glazed terracotta Slick and Wire.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Atom {
     Glue(usize),
     Solid(usize),
+    /// Glue does not stick to this one, and it cannot be pulled.
+    Slick(usize),
+    /// What faces it would power everything around it. Glue does that as well.
+    Wire(usize),
     /// Powers every piston beside it.
     Power(usize, On),
     /// Powers a piston in this very cell.
     Point(usize, On),
+    /// A block that passes on the power of another segment whenever that faces it: its number in `World::relays`.
+    Relay(usize),
     Piston(usize),
 }
 
@@ -70,17 +123,26 @@ pub struct Role {
     pub hold: i32,
     /// Where it is at tick 0, compared with the piston's own x.
     pub x: i32,
-    /// For every tick: the segments that may carry it then, as bits.
-    pub carry: Vec<u64>,
+    /// For every tick: the segments that may carry it then.
+    pub carry: Vec<Carry>,
     /// Ticks where it may have power although another piston of its column fires.
-    pub wait: u64,
+    pub wait: Bits,
     /// So many ticks before it fires its source brings it: the last move that the source carries it.
     pub ago: i32,
 }
 
 impl Role {
-    fn at(&self, t: i32) -> i32 {
+    pub fn at(&self, t: i32) -> i32 {
         self.x + self.track.made(t)
+    }
+    /// The ticks at which another piston in this lane, right behind it, pushes this one along. `d`: x of the other minus its own.
+    pub fn shoved(&self, behind: &Role, d: i32) -> Bits {
+        (0..self.track.c).filter(|&t| self.track.goes(t) && behind.track.goes(t) && d + behind.at(t) == self.at(t) - 1).map(|t| t as usize).collect()
+    }
+    /// The segment that brings it to its victim: the last one other than that to carry it before it fires.
+    pub fn source(&self, victim: usize) -> Option<usize> {
+        let by = |back: i32| self.carry[(self.fire - back).rem_euclid(self.track.c) as usize].iter().filter(|&s| s != victim).min();
+        (1..self.track.c).find_map(by)
     }
     /// Ticks since it fired, 0..c, where it is still 1 for as long as power keeps it out.
     pub fn since(&self, t: i32) -> i32 {
@@ -101,7 +163,20 @@ pub struct Piston {
     pub victim: usize,
     /// Pistons of one column swap roles at random, so two of them never have the same one.
     pub column: usize,
+    /// In a real flyer there may be several for one tick at which it fires: then it depends on the order of updates where it goes along.
     pub roles: Vec<Role>,
+}
+
+impl Piston {
+    /// At the start of tick t it may still be on its way, or not be back in yet. If something takes it along then, it depends on the order of updates
+    /// whether it goes. Is that so for this role, and can it do the other thing as well?
+    pub fn either(&self, role: &Role, t: i32) -> bool {
+        let c = role.track.c;
+        let ago = (t - role.fire).rem_euclid(c);
+        let before = |o: &Role| (0..ago).all(|k| o.track.goes(role.fire + k) == role.track.goes(role.fire + k));
+        (role.since(t) == 3 || role.since(t) > 3 && role.track.goes(t - 1))
+            && self.roles.iter().any(|o| o.fire == role.fire && o.track.goes(t) != role.track.goes(t) && before(o))
+    }
 }
 
 #[derive(Clone)]
@@ -111,6 +186,30 @@ pub struct World {
     /// Segments with the same material stick together.
     pub slime: Vec<bool>,
     pub pistons: Vec<Piston>,
+    /// Only real flyers have these, the constructor makes none.
+    pub together: Vec<Joint>,
+    /// The same for these.
+    pub relays: Vec<Link>,
+}
+
+/// A move in which a piston takes more along than the segment `of` that it pushes or pulls.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Joint {
+    pub of: usize,
+    pub with: usize,
+    pub tick: usize,
+    /// Only so many blocks of the other one, none of them glue: that moves then too, and the first of both takes them. None: all of it.
+    pub blocks: Option<usize>,
+}
+
+/// What an observer or a lightning rod faces, when that belongs to another segment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Link {
+    pub from: usize,
+    pub on: On,
+    pub to: usize,
+    /// So much further than the block is the place that `from` faces, at tick 0.
+    pub ahead: i32,
 }
 
 impl World {
@@ -121,63 +220,114 @@ impl World {
         }
     }
 
-    /// Offsets `x of b - x of a` (at tick 0) that go wrong at some tick, when b is in the lane of `a` or beside it.
-    pub fn clash(&self, a: Atom, b: Atom, side: bool) -> Offsets {
-        (-REACH..=REACH).filter(|&d| self.clashes(a, b, side, d)).fold(0, |set, d| set | 1 << (d + REACH))
+    /// May a piston move blocks of both segments at tick t?
+    fn joined(&self, s: usize, f: usize, t: i32) -> bool {
+        s == f || self.together.iter().any(|j| j.tick == t as usize && (j.of, j.with) == (s, f) || (j.of, j.with) == (f, s))
+    }
+
+    /// When a source gives power, and the segment that it goes along with.
+    fn live(&self, a: Atom, t: i32) -> bool {
+        match a {
+            Atom::Power(z, on) | Atom::Point(z, on) => self.powers(z, on, t),
+            Atom::Relay(r) => {
+                let Link { from, on, to, ahead } = self.relays[r];
+                self.powers(from, on, t) && !self.segments[to].goes(t - 1) && ahead + self.segments[from].made(t) == self.segments[to].made(t)
+            }
+            _ => false,
+        }
+    }
+
+    /// The moves that a segment makes per cycle.
+    pub fn steps(&self) -> i32 {
+        self.segments.first().map_or(0, |s| s.made(self.c))
+    }
+
+    /// Things that are further apart than this along x never meet.
+    pub fn reach(&self) -> i32 {
+        2 * self.steps() + 5
+    }
+
+    /// How many numbers a set of offsets needs.
+    pub fn words(&self) -> usize {
+        (self.reach() as usize + 1).div_ceil(32)
+    }
+
+    /// Offsets `x of b - x of a` (at tick 0) that go wrong at some tick, when b is in the lane of `a` or beside it, as a set.
+    pub fn clash(&self, a: Atom, b: Atom, side: bool, out: &mut [u64]) {
+        out.fill(0);
+        let (middle, reach) = (middle(out.len()), self.reach());
+        for (i, j) in (0..self.roles(a)).flat_map(|i| (0..self.roles(b)).map(move |j| (i, j))) {
+            for t in 0..self.c {
+                // Things that are further apart than this do nothing to each other.
+                for gap in if side { 0..=0 } else { -2..=2 } {
+                    let d = gap + self.made(a, i, t) - self.made(b, j, t);
+                    let bit = (d + middle) as usize;
+                    if d.abs() <= reach && out[bit / 64] >> (bit % 64) & 1 == 0 && self.bad_then((a, i), (b, j), side, d, t) {
+                        out[bit / 64] |= 1 << (bit % 64);
+                    }
+                }
+            }
+        }
+    }
+
+    /// How many ways it has to spend a cycle.
+    fn roles(&self, a: Atom) -> usize {
+        if let Atom::Piston(q) = a { self.pistons[q].roles.len() } else { 1 }
+    }
+
+    /// How far it is at the start of tick t, in role i.
+    fn made(&self, a: Atom, i: usize, t: i32) -> i32 {
+        match a {
+            Atom::Piston(q) => self.pistons[q].roles[i].at(t),
+            Atom::Relay(r) => self.segments[self.relays[r].to].made(t),
+            Atom::Glue(s) | Atom::Solid(s) | Atom::Slick(s) | Atom::Wire(s) | Atom::Power(s, _) | Atom::Point(s, _) => self.segments[s].made(t),
+        }
     }
 
     /// The same for one offset.
     pub fn clashes(&self, a: Atom, b: Atom, side: bool, d: i32) -> bool {
-        // Beyond this they never meet.
-        let far = self.segments.first().map_or(0, |s| 2 * s.made(self.c)) + 5;
-        d.abs() <= far && self.bad(a, b, side, d)
+        d.abs() <= self.reach() && self.bad(a, b, side, d)
     }
 
     fn bad(&self, a: Atom, b: Atom, side: bool, d: i32) -> bool {
-        use Atom::*;
-        let ticks = 0..self.c;
+        (0..self.roles(a)).any(|i| (0..self.roles(b)).any(|j| (0..self.c).any(|t| self.bad_then((a, i), (b, j), side, d, t))))
+    }
+
+    /// Does it go wrong at tick t, when a piston among them has this role?
+    fn bad_then(&self, (a, i): (Atom, usize), (b, j): (Atom, usize), side: bool, d: i32, t: i32) -> bool {
+        use Atom::{Power, Point, Relay, Glue, Solid, Slick, Wire, Piston};
         match (a, b) {
-            (Power(..) | Point(..), Power(..) | Point(..)) => false,
-            (Power(..), Glue(_) | Solid(_)) | (Glue(_) | Solid(_), Power(..)) => false,
-            (Point(..), Solid(_)) | (Solid(_), Point(..)) => false,
+            (Power(..) | Point(..) | Relay(_), Power(..) | Point(..) | Relay(_)) => false,
+            (Relay(_), Glue(_) | Solid(_) | Slick(_) | Wire(_)) | (Glue(_) | Solid(_) | Slick(_) | Wire(_), Relay(_)) => false,
+            (Power(..) | Wire(_), Glue(_) | Solid(_) | Slick(_) | Wire(_)) | (Glue(_) | Solid(_) | Slick(_), Power(..) | Wire(_)) => false,
+            (Piston(_), Wire(_)) | (Wire(_), Power(..) | Piston(_)) => false,
+            (Point(..), Solid(_) | Slick(_)) | (Solid(_) | Slick(_), Point(..)) => false,
             // Glue of another segment that the observer faces would pass the power on.
-            (Point(z, on), Glue(s)) => {
+            (Point(z, on), Glue(s) | Wire(s)) => {
                 let (z_at, s_at) = (&self.segments[z], &self.segments[s]);
-                z != s && !side && ticks.into_iter().any(|t| self.powers(z, on, t) && d + s_at.made(t) == z_at.made(t))
+                z != s && !side && !self.relays.contains(&Link { from: z, on, to: s, ahead: -d }) && self.powers(z, on, t) && d + s_at.made(t) == z_at.made(t)
             }
-            (Glue(_), Point(..)) => self.bad(b, a, side, -d),
+            (Glue(_) | Wire(_), Point(..)) => self.bad_then((b, j), (a, i), side, -d, t),
             (Piston(q), Piston(p)) => {
-                if side {
-                    return false;
-                }
                 let (q, p) = (&self.pistons[q], &self.pistons[p]);
-                q.roles.iter().enumerate().any(|(i, qr)| {
-                    p.roles.iter().enumerate().any(|(j, pr)| {
-                        !(q.column == p.column && i == j) && ticks.clone().any(|t| pistons_clash(q, qr, p, pr, d, t))
-                    })
-                })
+                !(side || q.column == p.column && i == j) && pistons_clash(q, &q.roles[i], p, &p.roles[j], d, t)
             }
-            (Piston(_), _) => self.bad(b, a, side, -d),
-            (_, Piston(q)) => {
-                let q = &self.pistons[q];
-                q.roles.iter().any(|role| ticks.clone().any(|t| self.piston_clash(a, q, role, side, -d, t)))
-            }
-            (Glue(s) | Solid(s), Glue(f) | Solid(f)) => {
+            (Piston(_), _) => self.bad_then((b, j), (a, i), side, -d, t),
+            (_, Piston(q)) => self.piston_clash(a, &self.pistons[q], &self.pistons[q].roles[j], side, -d, t),
+            (Glue(s) | Solid(s) | Slick(s), Glue(f) | Solid(f) | Slick(f)) => {
                 if s == f {
                     return !side && d == 0;
                 }
                 let sticks = |own: Atom, other: Atom| match (own, other) {
                     (Glue(i), Glue(j)) => self.slime[i] == self.slime[j],
-                    (Glue(_), _) => true,
+                    (Glue(_), Solid(_)) => true,
                     _ => false,
                 };
                 let (one, two) = (&self.segments[s], &self.segments[f]);
-                ticks.into_iter().any(|t| {
-                    let (gap, go, too) = (d + two.made(t) - one.made(t), one.goes(t), two.goes(t));
-                    let touch = if side { gap == 0 } else { gap.abs() == 1 };
-                    (!side && (gap == 0 || (go && gap == 1) || (too && gap == -1)))
-                        || (touch && ((go && sticks(a, b)) || (too && sticks(b, a))))
-                })
+                let (gap, go, too) = (d + two.made(t) - one.made(t), one.goes(t), two.goes(t));
+                let touch = if side { gap == 0 } else { gap.abs() == 1 };
+                (!side && gap == 0) || !self.joined(s, f, t) && (!side && (go && gap == 1 || too && gap == -1)
+                    || touch && (go && sticks(a, b) || too && sticks(b, a)))
             }
         }
     }
@@ -186,28 +336,30 @@ impl World {
     fn piston_clash(&self, a: Atom, q: &Piston, role: &Role, side: bool, d: i32, t: i32) -> bool {
         let (since, goes) = (role.since(t), role.track.goes(t));
         let seg = match a {
-            Atom::Glue(s) | Atom::Solid(s) | Atom::Power(s, _) | Atom::Point(s, _) => s,
-            Atom::Piston(_) => unreachable!(),
+            Atom::Glue(s) | Atom::Solid(s) | Atom::Slick(s) | Atom::Power(s, _) | Atom::Point(s, _) => s,
+            Atom::Relay(r) => self.relays[r].to,
+            Atom::Wire(_) | Atom::Piston(_) => unreachable!(),
         };
         let gap = d + self.segments[seg].made(t) - role.at(t);
         let beside = if side { gap == 0 } else { gap.abs() == 1 };
         match a {
-            Atom::Power(z, on) | Atom::Point(z, on) => {
+            Atom::Power(..) | Atom::Point(..) | Atom::Relay(_) => {
                 let hit = if matches!(a, Atom::Point(..)) { !side && gap == 0 } else { beside && (side || gap != q.face) };
                 // Power matters when it starts to retract, and while it waits.
-                let matters = since == 2 || (since > 3 && role.wait >> t & 1 == 0);
-                hit && matters && !role.track.goes(t - 1) && self.powers(z, on, t)
+                let matters = since == 2 || (since > 3 && !role.wait.has(t as usize));
+                hit && matters && !role.track.goes(t - 1) && self.live(a, t)
             }
             _ => {
                 let (go, own) = (self.segments[seg].goes(t), seg == q.victim);
-                let alone = role.carry[t as usize] == 1 << seg;
+                let carry = &role.carry[t as usize];
+                let alone = !carry.any && carry.iter().next().is_some() && carry.iter().all(|s| self.joined(s, seg, t));
                 if !side {
                     let pulls = q.sticky && since == 2;
                     let (arm, pushes) = (gap == q.face, !q.sticky && since == 0);
                     if gap == 0
                         || (arm && since <= 2 && !(pushes && own))
                         || (go && gap + 1 == q.face && since <= 2 && !(pulls && own))
-                        || (pulls && gap == 2 * q.face && !own)
+                        || (pulls && gap == 2 * q.face && !own && !matches!(a, Atom::Slick(_)))
                         || (go && gap == -1 && since <= 3)
                         || (goes && gap == 1 && !(go && alone))
                     {
@@ -220,11 +372,16 @@ impl World {
                     && match since {
                         0 => q.sticky || !own,
                         1 | 2 => false,
-                        3 => true,
-                        _ => !goes || role.carry[t as usize] >> seg & 1 == 0,
+                        _ if goes && role.carry[t as usize].has(seg) => since == 3 && !q.either(role, t),
+                        _ => !q.either(role, t),
                     }
             }
         }
+    }
+
+    /// The ticks at which block `a` or power from it gets in the way of a piston, `d` as in `piston_clash`.
+    pub fn trouble<'a>(&'a self, a: Atom, q: &'a Piston, side: bool, d: i32) -> impl Iterator<Item = usize> + 'a {
+        (0..self.c).filter(move |&t| q.roles.iter().any(|role| self.piston_clash(a, q, role, side, d, t))).map(|t| t as usize)
     }
 
     /// Is the piston ever where a block of segment s is? `d` as in `piston_clash`.
@@ -233,24 +390,24 @@ impl World {
     }
 
     /// The ticks at which block `a` carries the piston in this role, `d` as in `piston_clash`.
-    pub fn carried(&self, a: Atom, role: &Role, side: bool, d: i32) -> u64 {
-        let (Atom::Glue(s) | Atom::Solid(s)) = a else { return 0 };
+    pub fn carried(&self, a: Atom, role: &Role, side: bool, d: i32) -> Bits {
+        let (Atom::Glue(s) | Atom::Solid(s) | Atom::Slick(s)) = a else { return Bits::default() };
         let glue = matches!(a, Atom::Glue(_));
         (0..self.c).filter(|&t| {
             let gap = d + self.segments[s].made(t) - role.at(t);
             self.segments[s].goes(t) && role.track.goes(t)
                 && if side { glue && gap == 0 } else { gap == -1 || (glue && gap == 1) }
-        }).fold(0, |set, t| set | 1 << t)
+        }).map(|t| t as usize).collect()
     }
 
-    /// For every offset from -REACH on: the ticks at which glue of segment s there carries the piston in this role.
-    pub fn carriers(&self, s: usize, role: &Role, side: bool) -> [u64; 2 * REACH as usize + 1] {
-        let mut out = [0; 2 * REACH as usize + 1];
+    /// For every offset from -reach on: the ticks at which glue of segment s there carries the piston in this role.
+    pub fn carriers(&self, s: usize, role: &Role, side: bool) -> Vec<Bits> {
+        let mut out = vec![Bits::default(); 2 * self.reach() as usize + 1];
         for t in (0..self.c).filter(|&t| self.segments[s].goes(t) && role.track.goes(t)) {
             for gap in if side { &[0][..] } else { &[-1, 1] } {
-                let d = gap + role.at(t) - self.segments[s].made(t) + REACH;
-                if let Some(ticks) = usize::try_from(d).ok().and_then(|d| out.get_mut(d)) {
-                    *ticks |= 1 << t;
+                let d = gap + role.at(t) - self.segments[s].made(t) + self.reach();
+                if let Some(ticks) = out.get_mut(d as usize) {
+                    ticks.add(t as usize);
                 }
             }
         }
@@ -259,7 +416,11 @@ impl World {
 
     /// Does source `a` power the piston when it fires in this role, and as long as it has to stay out?
     pub fn fires(&self, a: Atom, q: &Piston, role: &Role, side: bool, d: i32) -> bool {
-        let (Atom::Power(z, on) | Atom::Point(z, on)) = a else { return false };
+        let z = match a {
+            Atom::Power(z, _) | Atom::Point(z, _) => z,
+            Atom::Relay(r) => self.relays[r].to,
+            _ => return false,
+        };
         [role.fire].into_iter().chain(role.fire + 2..role.back()).all(|t| {
             let gap = d + self.segments[z].made(t) - role.at(t);
             let hit = match a {
@@ -267,7 +428,7 @@ impl World {
                 _ if side => gap == 0,
                 _ => gap.abs() == 1 && gap != q.face,
             };
-            hit && self.powers(z, on, t)
+            hit && self.live(a, t)
         })
     }
 
@@ -296,7 +457,7 @@ fn pistons_clash(q: &Piston, qr: &Role, p: &Piston, pr: &Role, d: i32, t: i32) -
         (since <= 2 && (gap == q.face || (pr.track.goes(t) && gap + 1 == q.face)))
             || (q.sticky && since == 2 && gap == 2 * q.face)
             || (qr.track.goes(t) && gap == 1
-                && !(pr.track.goes(t) && qr.carry[i] == pr.carry[i] && qr.carry[i].count_ones() == 1))
+                && !(pr.track.goes(t) && qr.carry[i].alone().is_some() && qr.carry[i].alone() == pr.carry[i].alone()))
     };
     let arms = qr.since(t) <= 2 && pr.since(t) <= 2 && gap + p.face == q.face;
     gap == 0 || arms || one(q, qr, pr, gap) || one(p, pr, qr, -gap)

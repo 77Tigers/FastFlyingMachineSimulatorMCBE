@@ -40,7 +40,7 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
  let x0=f.blocks().iter().map(|(p,_)|p.x).min().unwrap();
  let mut fails=0;
  for t in 0..ticks{
-  if t>=w0&&(t-w0)%sl==0{posh.push(ids.iter().map(|(c,i)|(*i,*c)).collect());}
+  if t>=w0&&(t - w0).is_multiple_of(sl){posh.push(ids.iter().map(|(c,i)|(*i,*c)).collect());}
   let mut world:BTreeMap<Coord,Block>=f.blocks().into_iter().collect();
   if t>=w0{ let s=(t-w0)/sl;
    let solid=|k:Kind|matches!(k,Kind::Slime|Kind::Honey|Kind::SmoothStone|Kind::GlazedTerracotta);
@@ -49,11 +49,12 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
      if bk.kind()==Kind::Rod||(bk.kind()==Kind::Observer&&bk.powered()){let q=add(*c,bk.direction());if let Some(o)=world.get(&q){if solid(o.kind()){hard.insert(q);}}}}
    for (c,bk) in &world{ if bk.kind()!=Kind::Piston||bk.moving(){continue}
      let front=add(*c,bk.direction()); let mut on=false;
-     for d in 0..6u8{let q=add(*c,d); if q==front{continue} if let Some(o)=world.get(&q){ if o.moving(){continue}
+     for d in 0..6u8{let q=add(*c,d); if q==front{continue}
+ if let Some(o)=world.get(&q){ if o.moving(){continue}
        if o.kind()==Kind::RedstoneBlock||o.kind()==Kind::Rod{on=true}
        if o.kind()==Kind::Observer&&o.powered()&&add(q,o.direction())==*c{on=true}
        if hard.contains(&q){on=true} }}
-     if on{ if let Some(&pid)=ids.get(c){ let cc=&mut pwr[pid][s]; *cc=if (t-w0)%sl==0{'P'}else if *cc=='P'{'B'}else{'p'}; } } } }
+     if on{ if let Some(&pid)=ids.get(c){ let cc=&mut pwr[pid][s]; *cc=if (t - w0).is_multiple_of(sl){'P'}else if *cc=='P'{'B'}else{'p'}; } } } }
   let mut tr=TickTrace::new(&f);f.tick_traced(&mut tr,t)?;
   for step in tr.steps{
    if let Some(m)=&step.info.movement{
@@ -62,13 +63,13 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
     let retract=step.info.title.contains("retract");
     let actor=*ids.get(&p).unwrap_or(&usize::MAX);
     if m.failure.is_some(){fails+=1;}
-    let (mut vx,mut vy,mut vz)=dv(pb.direction()); if retract{vx=-vx;vy=-vy;vz=-vz;}
+    let (mut vx,mut vy,mut vz)=dv(pb.direction()); if retract{vx = -vx;vy = -vy;vz = -vz;}
     let mut moved=vec![];
     for s in &m.sources{if let Some(id)=ids.remove(s){moved.push((id,Coord::new(s.x+vx,s.y+vy,s.z+vz)));}}
     let bs:BTreeSet<usize>=moved.iter().filter(|(i,_)|body[*i]!=usize::MAX).map(|(i,_)|body[*i]).collect();
     let bl:String=bs.iter().map(|b|lab[*b]).collect();
     if t>=w0{let s=(t-w0)/sl;
-     if actor!=usize::MAX{row[actor][s]=if retract{if bl.is_empty(){"R ".to_string()}else{format!("R{}",bl)}}else{format!("F{}",if bl.is_empty(){"-".to_string()}else{bl.clone()})};}
+     if actor!=usize::MAX{row[actor][s]=if retract{if bl.is_empty(){"R ".to_string()}else{format!("R{bl}")}}else{format!("F{}",if bl.is_empty(){"-".to_string()}else{bl.clone()})};}
      for (id,_) in &moved{if body[*id]==usize::MAX{row[*id][s]=format!("r{}",if bl.is_empty(){"?".to_string()}else{bl.clone()});}else{gw[body[*id]][s]='m';}}}
     for (id,q) in moved{ids.insert(q,id);}
    }
@@ -83,11 +84,12 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
   let b=kinds[i];let k=if b.kind()==Kind::Piston{format!("{}{}",if b.sticky(){"S"}else{"P"},["+x","-x","+y","-y","+z","-z"][b.direction() as usize])}else{names[b.kind() as usize].to_string()};
   println!("{:>3} {:<4} {}",i,k,row[i].chunks(period/sl).map(|c|c.join(" ")).collect::<Vec<_>>().join(" | "));
   if std::env::var("HOP_POS").is_ok(){let c=posh[0][&i];println!("    at   {} {} {}",c.x,c.y,c.z);}
-  if b.kind()==Kind::Piston{println!("    pow  {}",pwr[i][..slots].chunks(period/sl).map(|c|c.iter().map(|x|format!("{} ",x)).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join(" | "));}}
+  if b.kind()==Kind::Piston{println!("    pow  {}",pwr[i][..slots].chunks(period/sl).map(|c|c.iter().map(|x|format!("{x} ")).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join(" | "));}}
  if let Ok(rl)=std::env::var("HOP_REL"){ let rb=lab.iter().position(|&c|c.to_string()==rl).unwrap();
   let refid=(0..n).filter(|&i|body[i]==rb).min_by_key(|&i|(init[i].x,init[i].y,init[i].z)).unwrap();
-  println!("positions relative to body {} reference block (start of each slot), dx:y:z",rl);
-  for i in 0..n{ if body[i]==rb{continue} if body[i]!=usize::MAX && std::env::var("HOP_BODIES").is_err(){continue}
+  println!("positions relative to body {rl} reference block (start of each slot), dx:y:z");
+  for i in 0..n{ if body[i]==rb{continue}
+ if body[i]!=usize::MAX && std::env::var("HOP_BODIES").is_err(){continue}
    let v:Vec<String>=posh.iter().map(|m|{let c=m[&i];let r=m[&refid];format!("{}:{}:{}",c.x-r.x,c.y,c.z)}).collect();
    println!("{:>3} {}",i,v.chunks(period/sl).map(|c|c.join(" ")).collect::<Vec<_>>().join(" | "));}}
  Ok(())

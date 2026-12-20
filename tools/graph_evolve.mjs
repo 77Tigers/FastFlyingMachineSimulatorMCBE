@@ -8,9 +8,8 @@ import {Worker,isMainThread,parentPort} from 'node:worker_threads';
 import {execFileSync} from 'node:child_process';
 import {readFileSync,appendFileSync,existsSync,mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {estimate} from '../viewer/graph/estimate.js';
+import {estimate} from './constructor.mjs';
 import {shape,names} from './graph_build.mjs';
-import {timingText} from '../viewer/graph/plan.js';
 
 const tool=fileURLToPath(new URL('../target/release/graph-construct'+(process.platform==='win32'?'.exe':''),import.meta.url));
 const build=(text,steps,out)=>{
@@ -21,7 +20,7 @@ if(!isMainThread)parentPort.on('message',({into,moves,cycle,most,good,out})=>{
   // into[y]: the moves of y, each [source, 'push' or 'pull'].
   const arrows=toArrows(into),{pl,timing}=estimate(into.length,arrows,moves,cycle,{steps:20000}),done=(loads,note)=>parentPort.postMessage({into,estimate:pl===null?null:Math.round(pl),loads,note});
   if(!timing.words||pl>most)return done(null,timing.words?'estimate':'timing');
-  let text;try{text=timingText(timing,arrows);}catch{return done(null,'timing');}
+  const {text}=timing;
   let loads=build(text,4000);
   if(loads&&loads[0]<=good+1)loads=build(text,0,out)??loads;
   done(loads,loads?'':'no build');

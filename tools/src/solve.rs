@@ -1,6 +1,6 @@
 //! Shared solver infrastructure for contract-solve and the family solvers (moved from bin/contract-solve.rs).
 #![allow(dead_code, clippy::all)]
-use crate::contract::*;
+use crate::contract::{Cells, Eval, Ctx, Sample, evaluate, totals, permanent_blocks, DIRS, parse_json, J, parse_required_cells, ARM, arm_of, piston_dir, nbr, piston_state, cell_desc, samples_list, jstr, port_position_at, save_flyer};
 use fastflyer::{Block, Coord, Flyer, PrescribedOrder};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
@@ -46,11 +46,11 @@ pub struct Shared<'a> {
 }
 
 pub fn hash_cells(c: &Cells) -> u64 {
-    let mut h: u64 = 0xcbf29ce484222325;
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for (p, v) in c {
-        for x in [p.x as u64, p.y as u64, p.z as u64, *v as u64] {
+        for x in [p.x as u64, p.y as u64, p.z as u64, u64::from(*v)] {
             h ^= x;
-            h = h.wrapping_mul(0x100000001b3);
+            h = h.wrapping_mul(0x0100_0000_01b3);
         }
     }
     h
@@ -246,8 +246,8 @@ pub fn transplant_candidates(lib: &[LibEntry], pinned: &[(Coord, u16)], base: &C
             best.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
             let is_self = e.id == "self";
             for &(v, t) in best.iter().take(if is_self { 10 } else { 3 }) {
-                let frac_l = v as f64 / e.pinned.len().max(1) as f64;
-                let frac_p = v as f64 / pinned.len().max(1) as f64;
+                let frac_l = f64::from(v) / e.pinned.len().max(1) as f64;
+                let frac_p = f64::from(v) / pinned.len().max(1) as f64;
                 if is_self {
                     // repeated structure inside the problem itself: any non-identity map with a few matches
                     let identity = !s.swap && s.sy == 1 && s.sz == 1 && t == Coord::new(0, 0, 0);
@@ -271,7 +271,7 @@ pub fn transplant_candidates(lib: &[LibEntry], pinned: &[(Coord, u16)], base: &C
     let next = AtomicUsize::new(0);
     let acc: Mutex<Vec<(f64, usize, Sym, Coord)>> = Mutex::new(vec![]);
     std::thread::scope(|scope| {
-        for _ in 0..std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4) {
+        for _ in 0..std::thread::available_parallelism().map_or(4, std::num::NonZero::get) {
             scope.spawn(|| loop {
                 let i = next.fetch_add(1, Ordering::Relaxed);
                 if i >= lib.len() {
@@ -303,7 +303,7 @@ pub fn transplant_candidates(lib: &[LibEntry], pinned: &[(Coord, u16)], base: &C
         if added == 0 || !keys.insert(hash_cells(&c)) {
             continue;
         }
-        out.push((c, format!("transplant {} sym({},{},{}) t({},{},{}) match {:.2}", e.id, s.swap as u8, s.sy, s.sz, t.x, t.y, t.z, sc)));
+        out.push((c, format!("transplant {} sym({},{},{}) t({},{},{}) match {:.2}", e.id, u8::from(s.swap), s.sy, s.sz, t.x, t.y, t.z, sc)));
     }
     out
 }
@@ -318,7 +318,7 @@ pub fn neighbours_moves(ctx: &Ctx, cur: &Cells, pinned: &BTreeSet<Coord>, lo: Co
     let mut out = vec![];
     let inb = |q: Coord| q.x >= lo.x && q.y >= lo.y && q.z >= lo.z && q.x <= hi.x && q.y <= hi.y && q.z <= hi.z;
     // removals / toggles of non-pinned cells
-    for (&p, &cell) in cur.iter() {
+    for (&p, &cell) in cur {
         if pinned.contains(&p) || cell & 15 == ARM {
             continue;
         }
@@ -349,7 +349,7 @@ pub fn neighbours_moves(ctx: &Ctx, cur: &Cells, pinned: &BTreeSet<Coord>, lo: Co
     }
     // additions next to existing non-arm cells
     let mut spots: BTreeSet<Coord> = BTreeSet::new();
-    for (&p, &cell) in cur.iter() {
+    for (&p, &cell) in cur {
         if cell & 15 == ARM {
             continue;
         }
@@ -534,7 +534,7 @@ pub fn write_solution(ctx: &Ctx, problem: &Path, out: &Path, cells: &Cells, limi
     }
     // drive script
     let dir = problem.parent().unwrap_or(Path::new("."));
-    if let Some(script) = j.get("prescribed_script").and_then(J::str).map(|s| s.to_string()) {
+    if let Some(script) = j.get("prescribed_script").and_then(J::str).map(std::string::ToString::to_string) {
         let st = fs::read_to_string(dir.join(&script)).map_err(|e| e.to_string())?;
         let mut lines = vec![];
         for line in st.lines() {
@@ -681,7 +681,7 @@ pub fn actor_candidates(cur: &Cells, body: &[Coord], lo: Coord, hi: Coord) -> Ve
     let near = |q: Coord| body.iter().any(|b| (b.x - q.x).abs() <= 2 && (b.y - q.y).abs() <= 2 && (b.z - q.z).abs() <= 2);
     let touches_body = |q: Coord| DIRS.iter().any(|&d| body.contains(&nbr(q, d)));
     let mut spots: BTreeSet<Coord> = BTreeSet::new();
-    for (&p, &cell) in cur.iter() {
+    for (&p, &cell) in cur {
         if cell & 15 == ARM {
             continue;
         }
@@ -737,7 +737,7 @@ pub fn detect_natural(ctx: &Ctx, moves: &[Move], base: &Cells, s: Sample) -> Vec
     detect_natural_until(ctx, moves, base, s, None)
 }
 
-/// detect_natural with a deadline (large flyers: one evaluation per move adds up); stops refining when it passes.
+/// `detect_natural` with a deadline (large flyers: one evaluation per move adds up); stops refining when it passes.
 pub fn detect_natural_until(ctx: &Ctx, moves: &[Move], base: &Cells, s: Sample, deadline: Option<Instant>) -> Vec<bool> {
     // 1. start fully natural; supply exactly the moves that do not happen by themselves (strict first failure
     //    "expected move +X, actual did not move"), so moves made by pinned hardware stay natural
@@ -755,17 +755,14 @@ pub fn detect_natural_until(ctx: &Ctx, moves: &[Move], base: &Cells, s: Sample, 
                 let Some(tick) = e.msg.split("tick ").nth(1).and_then(|t| t.split(':').next()).and_then(|t| t.trim().parse::<usize>().ok()) else { break };
                 let slot = (tick % ctx.period) / 2;
                 let k = moves.iter().enumerate().position(|(k, &(pi, sl))| natural[k] && sl == slot && (missing && e.msg.contains(&format!("port {} ", ctx.ports[pi].name))));
-                match k {
-                    Some(k) => natural[k] = false,
-                    None => {
-                        // other failure (e.g. a wrong extra move): supply every move of that slot still natural
-                        let ks: Vec<usize> = moves.iter().enumerate().filter(|(k, m)| natural[*k] && m.1 == slot).map(|(k, _)| k).collect();
-                        if ks.is_empty() {
-                            break;
-                        }
-                        for k in ks {
-                            natural[k] = false;
-                        }
+                if let Some(k) = k { natural[k] = false } else {
+                    // other failure (e.g. a wrong extra move): supply every move of that slot still natural
+                    let ks: Vec<usize> = moves.iter().enumerate().filter(|(k, m)| natural[*k] && m.1 == slot).map(|(k, _)| k).collect();
+                    if ks.is_empty() {
+                        break;
+                    }
+                    for k in ks {
+                        natural[k] = false;
                     }
                 }
             }
@@ -822,7 +819,7 @@ pub fn par_eval(ctx: &Ctx, cands: &[Cells], s: Sample, threads: usize, deadline:
 
 /// Abstract schedule for decompose (contract-solve --schedule): (period, [(port, slot, kinds, carrier bodies)]).
 /// A move's candidates are restricted to actors of a listed kind ("push"/"pull") sitting on a listed carrier
-/// body (index into port_bodies; empty = any). Slots map modulo the schedule's period (doubled contracts reuse it).
+/// body (index into `port_bodies`; empty = any). Slots map modulo the schedule's period (doubled contracts reuse it).
 pub static SCHEDULE: Mutex<Option<(usize, Vec<(String, usize, Vec<String>, Vec<usize>)>)>> = Mutex::new(None);
 
 pub fn schedule_entry(port: &str, slot: usize, period: usize) -> Option<(Vec<String>, Vec<usize>)> {
@@ -1022,7 +1019,7 @@ pub fn decompose(ctx: &Ctx, base: &Cells, lo: Coord, hi: Coord, threads: usize, 
             }
             // top candidates per move (passing or not), cartesian product capped
             let per: Vec<Vec<&(f64, bool, Vec<(Coord, u16)>, String)>> = ois.iter().map(|&oi| options[oi].1.iter().filter(|o| !o.2.is_empty()).take(4).collect()).collect();
-            if per.iter().any(|v| v.is_empty()) {
+            if per.iter().any(std::vec::Vec::is_empty) {
                 continue;
             }
             let mut combos: Vec<Vec<usize>> = vec![vec![]];
@@ -1267,7 +1264,7 @@ pub fn decompose(ctx: &Ctx, base: &Cells, lo: Coord, hi: Coord, threads: usize, 
             let mut done_pairs: HashSet<(usize, usize)> = pairs.iter().take(tested.load(Ordering::Relaxed)).copied().collect();
             let tested = tested.load(Ordering::Relaxed);
             // forward-checking DFS over moves (fewest live options first); complete sets in `nogoods` are skipped
-            fn fc(m_order: &mut Vec<usize>, domains: Vec<Vec<usize>>, chosen: &mut Vec<usize>, ok: &dyn Fn(usize, usize) -> bool, found: &mut Vec<Vec<usize>>, nodes: &mut usize, deadline: Instant, nogoods: &HashSet<Vec<usize>>) {
+            fn fc(m_order: &mut Vec<usize>, domains: &[Vec<usize>], chosen: &mut Vec<usize>, ok: &dyn Fn(usize, usize) -> bool, found: &mut Vec<Vec<usize>>, nodes: &mut usize, deadline: Instant, nogoods: &HashSet<Vec<usize>>) {
                 if !found.is_empty() || *nodes > 200_000 || Instant::now() >= deadline {
                     return;
                 }
@@ -1275,7 +1272,7 @@ pub fn decompose(ctx: &Ctx, base: &Cells, lo: Coord, hi: Coord, threads: usize, 
                 // pick the unassigned move with the smallest domain
                 let Some((mi, _)) = domains.iter().enumerate().filter(|(m, _)| !m_order.contains(m)).min_by_key(|(_, d)| d.len()) else {
                     let mut key = chosen.clone();
-                    key.sort();
+                    key.sort_unstable();
                     if !nogoods.contains(&key) {
                         found.push(key);
                     }
@@ -1288,7 +1285,7 @@ pub fn decompose(ctx: &Ctx, base: &Cells, lo: Coord, hi: Coord, threads: usize, 
                     }
                     m_order.push(mi);
                     chosen.push(o);
-                    fc(m_order, nd, chosen, ok, found, nodes, deadline, nogoods);
+                    fc(m_order, &nd, chosen, ok, found, nodes, deadline, nogoods);
                     chosen.pop();
                     m_order.pop();
                 }
@@ -1316,7 +1313,7 @@ pub fn decompose(ctx: &Ctx, base: &Cells, lo: Coord, hi: Coord, threads: usize, 
                 {
                     let ok = |a: usize, b: usize| weak[idx[a].0] || weak[idx[b].0] || !bad.contains(&(a.min(b), a.max(b)));
                     let domains: Vec<Vec<usize>> = (0..opt.len()).map(|m| (0..opt[m].len()).map(|i| id_of(m, i)).collect()).collect();
-                    fc(&mut vec![], domains, &mut vec![], &ok, &mut found, &mut nodes, deadline, &nogoods);
+                    fc(&mut vec![], &domains, &mut vec![], &ok, &mut found, &mut nodes, deadline, &nogoods);
                 }
                 let Some(f) = found.pop() else { break };
                 sets += 1;
@@ -1456,7 +1453,7 @@ pub fn decompose(ctx: &Ctx, base: &Cells, lo: Coord, hi: Coord, threads: usize, 
                 }
                 if options.len() == 3 {
                     // third move: its best option
-                    for &(p, v) in options[2].1.first().map(|o| o.2.as_slice()).unwrap_or(&[]) {
+                    for &(p, v) in options[2].1.first().map_or(&[][..], |o| o.2.as_slice()) {
                         c.entry(p).or_insert(v);
                     }
                 }
@@ -1500,7 +1497,7 @@ pub fn port_bodies(ctx: &Ctx, base: &Cells) -> Vec<BodyT> {
         }
         let mut shift = vec![0i64];
         for &m in &p.word {
-            shift.push(shift.last().unwrap() + m as i64);
+            shift.push(shift.last().unwrap() + i64::from(m));
         }
         out.push(BodyT { port: pi, cells, word: p.word.clone(), shift });
     }
@@ -1527,7 +1524,7 @@ fn power_options(bodies: &[BodyT], base: &Cells, c: usize, q: Coord, dir: usize,
     // power stage). The observer may face a glue cell touching the piston at slot k, or the piston itself.
     // Allowed on the carrier too (a pulse switches itself off).
     let km1 = (k + s - 1) % s;
-    for (di, d) in bodies.iter().enumerate() {
+    for (_di, d) in bodies.iter().enumerate() {
         if !d.word[km1] {
             continue;
         }
@@ -1842,7 +1839,7 @@ fn src_track(bodies: &[BodyT], c: Coord) -> Option<Vec<i64>> {
     for t in 0..n {
         let pos = Coord::new(c.x + tr[t], c.y, c.z);
         let moved = bodies.iter().any(|e| e.word[t] && e.cells.iter().any(|g| adj6(Coord::new(g.x + e.shift[t], g.y, g.z), pos)));
-        tr.push(tr[t] + moved as i64);
+        tr.push(tr[t] + i64::from(moved));
     }
     (tr[n] == bodies[0].shift[n]).then_some(tr)
 }
@@ -2012,9 +2009,9 @@ pub fn power_combine(ctx: &Ctx, base: &Cells, moves: &[Move], options: &[(usize,
             for p in v {
                 let good = p.srcs.iter().filter(|sc| { let c = src_covers(bodies, &glue_at, sc, p); !wrong(&c, p) && c.iter().zip(&p.need).any(|(&a, &b)| a && b) }).count();
                 let covs: Vec<String> = p.srcs.iter().take(40).map(|sc| format!("{}@({},{},{}) b{:?} {:?}", cell_desc(sc.v), sc.cell.x, sc.cell.y, sc.cell.z, sc.track,
-                    src_covers(bodies, &glue_at, sc, p).iter().map(|&x| x as u8).collect::<Vec<_>>())).collect();
+                    src_covers(bodies, &glue_at, sc, p).iter().map(|&x| u8::from(x)).collect::<Vec<_>>())).collect();
                 let fx = fixed.iter().any(|f| wrong(&src_covers(bodies, &glue_at, f, p), p));
-                eprintln!("POWERDBG {} @({},{},{}) {} need {:?}: {} srcs, {good} good, fixed-wrong {fx}; {}", p.desc.trim(), p.q.x, p.q.y, p.q.z, cell_desc(p.v), p.need.iter().map(|&x| x as u8).collect::<Vec<_>>(), p.srcs.len(), covs.join("; "));
+                eprintln!("POWERDBG {} @({},{},{}) {} need {:?}: {} srcs, {good} good, fixed-wrong {fx}; {}", p.desc.trim(), p.q.x, p.q.y, p.q.z, cell_desc(p.v), p.need.iter().map(|&x| u8::from(x)).collect::<Vec<_>>(), p.srcs.len(), covs.join("; "));
             }
         }
     }
@@ -2181,7 +2178,7 @@ pub fn power_combine(ctx: &Ctx, base: &Cells, moves: &[Move], options: &[(usize,
             }
         }
         let pass = r.is_ok();
-        npass += pass as usize;
+        npass += usize::from(pass);
         let d = format!("decompose powercomb | {} | {}{} power", chosen.iter().map(|p| p.desc.trim().to_string()).collect::<Vec<_>>().join(" | "),
             weak_desc.iter().map(|w| format!("{w} | ")).collect::<String>(), used.len());
         let fail_tick = r.as_ref().err().and_then(|e| e.msg.split("tick ").nth(1).and_then(|t| t.split(':').next()).and_then(|t| t.trim().parse::<usize>().ok()));
@@ -2220,7 +2217,7 @@ pub fn power_combine(ctx: &Ctx, base: &Cells, moves: &[Move], options: &[(usize,
     rec(0, &order, &per, &mut chosen, &mut occupied, base, bodies, &glue_at, &fixed, &wrong, &mut leaf, &mut nodes, deadline, &nog);
     out.sort_by_key(|x| !x.2);
     let msg = format!("decompose powercomb: {} moves, {} pistons, {nodes} nodes, {leaves} leaves, {sims} simulated ({jumps} backjumps, {learned} conflicts learned), {npass} pass natural",
-        per.len(), per.iter().map(|v| v.len()).sum::<usize>());
+        per.len(), per.iter().map(std::vec::Vec::len).sum::<usize>());
     (out, msg)
 }
 

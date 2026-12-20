@@ -1,10 +1,10 @@
-// Estimates flyers for the graph editor off the main thread: the search for the best timing
-// can take a second. Every message is the whole list of flyers still wanted, in order.
-import {estimate} from './estimate.js?v=__GRAPH_HASH__';
+// Estimates flyers for the graph editor off the main thread: the search for the best timing can take a second. First it gets {module: the
+// constructor}; every message after that is the whole list of flyers still wanted, in order.
+import {instance,estimator} from './constructor.js?v=__GRAPH_HASH__';
 
-let queue=[],running=false;
+let queue=[],running=false,estimate=null;
 function next(){
-  if(running)return;
+  if(running||!estimate)return;
   running=true;
   setTimeout(()=>{ // let a newer list come in first
     running=false;
@@ -14,4 +14,7 @@ function next(){
     next();
   });
 }
-onmessage=({data})=>{queue=data;next();};
+onmessage=async({data})=>{
+  if(data.module)estimate=estimator(await instance(data.module));else queue=data;
+  next();
+};

@@ -20,8 +20,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         Some(Kind::Slime) => 'S', Some(Kind::Honey) => 'H', Some(Kind::Piston) => 'P', Some(Kind::Observer) => 'O', Some(Kind::RedstoneBlock)=>'R', _ => '?' };
                         s += &format!(" {}:{}:{}:{}", k, c.x, c.y, c.z); }
                     let mut w = String::new();
-                    for (c,b) in world.iter() { match b.kind() { Kind::Piston|Kind::Observer|Kind::RedstoneBlock|Kind::PistonArm => { w += &format!(" {}:{}:{}:{}", match b.kind(){Kind::Piston=>'p',Kind::Observer=>'o',Kind::RedstoneBlock=>'r',_=>'a'}, c.x,c.y,c.z); } _=>{} } }
-                    println!("{} |{}", s, w);
+                    for (c,b) in &world { match b.kind() { Kind::Piston|Kind::Observer|Kind::RedstoneBlock|Kind::PistonArm => { w += &format!(" {}:{}:{}:{}", match b.kind(){Kind::Piston=>'p',Kind::Observer=>'o',Kind::RedstoneBlock=>'r',_=>'a'}, c.x,c.y,c.z); } _=>{} } }
+                    println!("{s} |{w}");
                 }
             }
             for ch in step.changes { match ch.cell { Some(c) => { world.insert(ch.pos, Block::from_cell(c)?); } None => { world.remove(&ch.pos); } } }

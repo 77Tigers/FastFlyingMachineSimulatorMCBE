@@ -19,12 +19,12 @@
 //   verify     80 samples x 3 orders on the best distinct passing candidates
 //
 // --holdout skips library entries whose pinned cells match the problem exactly (benchmark mode: no lookup).
-use fastflyer::{Block, Coord, Flyer, Kind, PrescribedOrder};
-use fastflyer_tools::contract::*;
-use fastflyer_tools::solve::*;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use fastflyer::{Coord, PrescribedOrder};
+use fastflyer_tools::contract::{load_ctx, Sample, evaluate, totals, multiplied, MutCtx, Rng, mutate, jstr, diff_cells, input_loads_json};
+use fastflyer_tools::solve::{load_schedule, ORDERS, Shared, Scored, eval_all, load_library_file, load_library, load_flyer_library, load_ext_library, save_library_file, self_entry, transplant_candidates, Decomp, decompose, SELF_CARRIER, neighbours_moves, cost_of, hash_cells, verify, write_solution};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -43,7 +43,7 @@ fn run() -> Result<(), String> {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let usage = "usage: contract-solve PROBLEM.json OUT_DIR [--budget SECS] [--threads N] [--library INDEX.json] [--holdout] [--seed N] [--quiet] [--library-dir DIR]... [--ext-library-dir DIR]... [--exclude-source SUBSTR]... [--exclude-id ID,ID]... [--schedule SCHED.json] [--library-file F] [--build-library F]";
     let mut pos = vec![];
-    let (mut budget, mut threads, mut seed) = (5.0f64, std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).min(8), 1u64);
+    let (mut budget, mut threads, mut seed) = (5.0f64, std::thread::available_parallelism().map_or(4, std::num::NonZero::get).min(8), 1u64);
     let mut library = PathBuf::from("flyers/extension_bank/index.json");
     let (mut holdout, mut quiet) = (false, false);
     let (mut lib_dirs, mut exclude): (Vec<PathBuf>, Vec<String>) = (vec![], vec![]);
@@ -115,7 +115,7 @@ fn run() -> Result<(), String> {
     let mut pool: Vec<Scored> = vec![];
     let mut stage_best: BTreeMap<String, f64> = BTreeMap::new();
     let mut note = |name: &str, v: &[Scored], log: &mut Vec<String>| {
-        let b = v.first().map(|s| s.cost).unwrap_or(f64::INFINITY);
+        let b = v.first().map_or(f64::INFINITY, |s| s.cost);
         stage_best.insert(name.to_string(), b);
         log.push(format!("{name}: {} evaluated, best cost {:.1} at {:.2}s", v.len(), b, t0.elapsed().as_secs_f64()));
     };
@@ -142,18 +142,15 @@ fn run() -> Result<(), String> {
     // transplant
     // a compact library file (--library-file, built with --build-library) loads in milliseconds; otherwise the
     // bank index and library directories are parsed (slow: ~1.5 s for 600 entries)
-    let mut lib = match &lib_file {
-        Some(f) => load_library_file(f),
-        None => {
-            let mut l = load_library(&library);
-            for d in &lib_dirs {
-                l.extend(load_flyer_library(d));
-            }
-            for d in &ext_dirs {
-                l.extend(load_ext_library(d));
-            }
-            l
+    let mut lib = if let Some(f) = &lib_file { load_library_file(f) } else {
+        let mut l = load_library(&library);
+        for d in &lib_dirs {
+            l.extend(load_flyer_library(d));
         }
+        for d in &ext_dirs {
+            l.extend(load_ext_library(d));
+        }
+        l
     };
     if let Some(out_lib) = &build_lib {
         save_library_file(&lib, out_lib)?;
@@ -256,7 +253,7 @@ fn run() -> Result<(), String> {
         for (ti, st) in starts.iter().enumerate() {
             let (sh, mctx, annealed) = (&sh, &mctx, &annealed);
             scope.spawn(move || {
-                let mut r = Rng(0x9E3779B97F4A7C15 ^ (seed.wrapping_mul(0x2545F4914F6CDD1D)) ^ (ti as u64 + 1).wrapping_mul(0xD1B54A32D192ED03));
+                let mut r = Rng(0x9E37_79B9_7F4A_7C15 ^ (seed.wrapping_mul(0x2545_F491_4F6C_DD1D)) ^ (ti as u64 + 1).wrapping_mul(0xD1B5_4A32_D192_ED03));
                 for _ in 0..8 {
                     r.next();
                 }
@@ -266,7 +263,7 @@ fn run() -> Result<(), String> {
                 let temp = 2000.0;
                 while Instant::now() < search_end {
                     let mut cand = cur.cells.clone();
-                    let hot = cur.ev.as_ref().map(|e| e.hot.clone()).unwrap_or_else(|| hot0.clone());
+                    let hot = cur.ev.as_ref().map_or_else(|| hot0.clone(), |e| e.hot.clone());
                     mutate(&mut cand, &mut r, &hot, mctx);
                     if cand == cur.cells {
                         continue;
@@ -323,7 +320,7 @@ fn run() -> Result<(), String> {
     if let Some(s) = &pick {
         // the saved push limit must cover every sample's heaviest action (verification ran with a raised limit)
         let sample_max = chosen.as_ref().map_or(0, |c| c.3);
-        let limit = s.ev.as_ref().map(|e| e.all_max.max(sample_max).max(1)).unwrap_or(ctx.file_limit);
+        let limit = s.ev.as_ref().map_or(ctx.file_limit, |e| e.all_max.max(sample_max).max(1));
         write_solution(&ctx, &problem, &out, &s.cells, limit)?;
         let added: Vec<String> = diff_cells(&base, &s.cells).iter().map(|d| jstr(d)).collect();
         report += &format!(",\"source\":{},\"progress\":{:.4},\"first_failure\":{}", jstr(&s.src), s.progress, if s.msg.is_empty() { "null".into() } else { jstr(&s.msg) });
@@ -355,6 +352,6 @@ fn run() -> Result<(), String> {
         p.and_then(|s| s.ev.as_ref()).map_or("-".into(), |e| e.max_load.to_string()),
         p.and_then(|s| s.ev.as_ref()).map_or("-".into(), |e| e.count_max.to_string()),
         p.and_then(|s| s.ev.as_ref()).map_or("-".into(), |e| e.blocks.to_string()),
-        p.map_or("".into(), |s| s.src.chars().take(90).collect::<String>()), elapsed, evals);
+        p.map_or(String::new(), |s| s.src.chars().take(90).collect::<String>()), elapsed, evals);
     Ok(())
 }

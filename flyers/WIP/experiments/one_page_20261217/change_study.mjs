@@ -6,7 +6,7 @@
 import {pathToFileURL} from 'node:url';import {execFileSync} from 'node:child_process';import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
 import {readdirSync,readFileSync,writeFileSync,mkdirSync,appendFileSync,existsSync} from 'node:fs';import {join} from 'node:path';
 const root=new URL('../../../../',import.meta.url).pathname.replace(/^\/(\w:)/,'$1'),imp=p=>import(pathToFileURL(join(root,p)));
-const {estimate}=await imp('viewer/graph/estimate.js'),{timingText}=await imp('viewer/graph/plan.js');
+const {estimate}=await imp('tools/constructor.mjs');
 const {SUGGESTERS,factsOf,randomChanges,keyOf}=await imp('viewer/graph/suggest.js');
 const [OUT,JOBS='7',LOGGED='30',RANDOM='30']=process.argv.slice(2),tool=join(root,'target/release/graph-construct'),dir=join(root,'target/change_study');
 mkdirSync(dir,{recursive:true});
@@ -27,7 +27,7 @@ if(!isMainThread){
   if(!flyer){ // the lightest of three builds from nothing
     const e=estimate(graph.count,graph.arrows,graph.moves,graph.cycle);
     if(e.timing.words){
-      const t=join(dir,`g${g}.txt`);writeFileSync(t,timingText(e.timing,graph.arrows));
+      const t=join(dir,`g${g}.txt`);writeFileSync(t,e.timing.text);
       const best=[1,2,3].map(seed=>({seed,loads:builtOf(run(['build','--timing',t,'--seed',String(seed),'-o',join(dir,`g${g}_${seed}.flyer`)]))}))
         .filter(o=>o.loads).sort((a,b)=>Math.max(...a.loads)-Math.max(...b.loads))[0];
       if(best)flyer=join(dir,`g${g}_${best.seed}.flyer`);
@@ -44,12 +44,12 @@ if(!isMainThread){
         for(const [name,suggester] of Object.entries(SUGGESTERS))for(const change of suggester(graph,before,facts).slice(0,PER))add(change,`${name}/${how}`);
       randomChanges(graph,before,null,g+1).slice(0,+RANDOM).forEach(change=>add(change,'random'));
       // The flyer itself, built again the same way: how far a build goes without any change.
-      const again=join(dir,`g${g}_same.txt`);writeFileSync(again,timingText(before.timing,graph.arrows));
+      const again=join(dir,`g${g}_same.txt`);writeFileSync(again,before.timing.text);
       const same=builtOf(run(['build','--from',flyer,'--timing',again]));
       let n=0;
       for(const {change,tags} of by.values()){
         const after=estimate(change.count,change.arrows,graph.moves,graph.cycle,{prefer:words});if(!after.timing.words)continue;
-        const file=join(dir,`g${g}_${n++}.txt`);writeFileSync(file,timingText(after.timing,change.arrows));
+        const file=join(dir,`g${g}_${n++}.txt`);writeFileSync(file,after.timing.text);
         const built=builtOf(run(['build','--from',flyer,'--timing',file]));
         say(JSON.stringify({graph:entry.name,count:graph.count,real:t.loads,same,before:before.loads,after:after.loads,tags:[...tags],did:change.did,grown:change.count-graph.count,built}));
       }

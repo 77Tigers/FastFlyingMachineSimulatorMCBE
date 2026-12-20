@@ -1,8 +1,8 @@
 //! Builders that work together. All of them run the same program in step, each with its own random numbers; at some points everyone tells the
 //! others what it has, and goes on when it has heard from all of them. So nobody needs the memory of another one: they can be threads, or
 //! workers of a web page, which can only send messages.
-use super::*;
-use crate::construct::physics::{Piston, Role, Track, World};
+use super::{side_by_side, Placed, Source, State, Found, Layout, Cell, Bits, Kind, Few, Arc};
+use crate::construct::physics::{Carry, Joint, Link, On, Piston, Role, Track, World};
 use std::future::{poll_fn, Future};
 use std::ops::Range;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -88,7 +88,7 @@ macro_rules! numbers {
         }
     })*};
 }
-numbers!(u8 i32 usize u64 f64);
+numbers!(u8 u32 i32 usize u64 f64);
 
 macro_rules! tuples {
     ($($($t:ident)*;)*) => {$(impl<$($t: Pack),*> Pack for ($($t,)*) {
@@ -116,12 +116,14 @@ macro_rules! parts {
 }
 pub(super) use parts;
 parts! {
-    Placed { job orbit spot at needs source plate }
+    Placed { job orbit spot at needs source blocks }
     Source { segment kind at through }
-    State { choice slime glue sources pistons orbits symmetry middle }
+    State { choice ties glue sources pistons orbits symmetry middle }
     Found { state energy best rank }
-    Layout { world cells pistons }
-    World { c segments slime pistons }
+    Layout { world cells pistons counted }
+    World { c segments slime pistons together relays }
+    Link { from on to ahead }
+    Joint { of with tick blocks }
     Piston { sticky face victim column roles }
     Role { track fire hold x carry wait ago }
     Cell { segment kind lane x }
@@ -129,7 +131,7 @@ parts! {
 
 impl Pack for Track {
     fn pack(&self, to: &mut Vec<u8>) {
-        (self.c, self.moves).pack(to);
+        (self.c, self.moves.clone()).pack(to);
     }
     fn unpack(from: &mut &[u8]) -> Self {
         let (c, moves) = Pack::unpack(from);
@@ -137,12 +139,42 @@ impl Pack for Track {
     }
 }
 
+impl Pack for Bits {
+    fn pack(&self, to: &mut Vec<u8>) {
+        self.iter().collect::<Vec<_>>().pack(to);
+    }
+    fn unpack(from: &mut &[u8]) -> Self {
+        Vec::unpack(from).into_iter().collect()
+    }
+}
+
+impl Pack for Carry {
+    fn pack(&self, to: &mut Vec<u8>) {
+        (self.any, self.iter().collect::<Vec<_>>()).pack(to);
+    }
+    fn unpack(from: &mut &[u8]) -> Self {
+        let (any, by): (bool, Vec<usize>) = Pack::unpack(from);
+        let mut carry = Carry::default();
+        carry.any = any;
+        for s in by { carry.add(s); }
+        carry
+    }
+}
+
 impl Pack for bool {
     fn pack(&self, to: &mut Vec<u8>) {
-        (*self as u8).pack(to);
+        u8::from(*self).pack(to);
     }
     fn unpack(from: &mut &[u8]) -> Self {
         u8::unpack(from) == 1
+    }
+}
+impl Pack for On {
+    fn pack(&self, to: &mut Vec<u8>) {
+        (*self == On::Pulse).pack(to);
+    }
+    fn unpack(from: &mut &[u8]) -> Self {
+        if bool::unpack(from) { On::Pulse } else { On::Still }
     }
 }
 impl Pack for Kind {
@@ -152,6 +184,9 @@ impl Pack for Kind {
             Kind::Redstone => (1, 0),
             Kind::Observer(d) => (2, d),
             Kind::Rod(d) => (3, d),
+            Kind::Stone => (4, 0),
+            Kind::Glass => (5, 0),
+            Kind::Terracotta => (6, 0),
         }.pack(to);
     }
     fn unpack(from: &mut &[u8]) -> Self {
@@ -159,14 +194,17 @@ impl Pack for Kind {
             (0, _) => Kind::Glue,
             (1, _) => Kind::Redstone,
             (2, d) => Kind::Observer(d),
-            (_, d) => Kind::Rod(d),
+            (3, d) => Kind::Rod(d),
+            (4, _) => Kind::Stone,
+            (5, _) => Kind::Glass,
+            _ => Kind::Terracotta,
         }
     }
 }
 impl<T: Pack> Pack for Option<T> {
     fn pack(&self, to: &mut Vec<u8>) {
         self.is_some().pack(to);
-        self.iter().for_each(|one| one.pack(to));
+        if let Some(one) = self { one.pack(to); }
     }
     fn unpack(from: &mut &[u8]) -> Self {
         bool::unpack(from).then(|| T::unpack(from))
@@ -175,19 +213,21 @@ impl<T: Pack> Pack for Option<T> {
 impl<T: Pack> Pack for Vec<T> {
     fn pack(&self, to: &mut Vec<u8>) {
         self.len().pack(to);
-        self.iter().for_each(|one| one.pack(to));
+        for one in self { one.pack(to); }
     }
     fn unpack(from: &mut &[u8]) -> Self {
         (0..usize::unpack(from)).map(|_| T::unpack(from)).collect()
     }
 }
-impl<T: Pack, const N: usize> Pack for Few<T, N> {
+impl<T: Pack + Copy + Default> Pack for Few<T> {
     fn pack(&self, to: &mut Vec<u8>) {
-        self.0.iter().for_each(|one| one.pack(to));
-        self.1.pack(to);
+        self.len().pack(to);
+        self.iter().for_each(|one| one.pack(to));
     }
     fn unpack(from: &mut &[u8]) -> Self {
-        Few(std::array::from_fn(|_| T::unpack(from)), usize::unpack(from))
+        let mut few = Few::default();
+        (0..usize::unpack(from)).for_each(|_| few.push(T::unpack(from)));
+        few
     }
 }
 impl<T: Pack> Pack for Arc<T> {

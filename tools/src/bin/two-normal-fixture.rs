@@ -18,7 +18,7 @@ fn run(file:&str,r:Coord,ys:i64,zs:i64,kind:Kind,contact:usize,cycles:usize,rng:
     f.set(base,Block::piston(1,true,false,0,false).unwrap());f.set(source,Block::plain(Kind::RedstoneBlock,false).unwrap());
    }
    if slot==2{
-    if f.get(source).map(|b|b.kind())!=Some(Kind::RedstoneBlock){return Err("fixture_source_stolen".into());}
+    if f.get(source).map(fastflyer::Block::kind)!=Some(Kind::RedstoneBlock){return Err("fixture_source_stolen".into());}
     f.remove(source);
    }
    for half in 0..2{
@@ -34,17 +34,17 @@ fn run(file:&str,r:Coord,ys:i64,zs:i64,kind:Kind,contact:usize,cycles:usize,rng:
    }
    let advance=(slot+1).min(3)as i64;
    if glue.iter().any(|&a|f.get(sh(a,dx+advance)).map(|b|(b.kind(),b.moving()))!=Some((kind,false))){return Err(format!("helper_motion:{cycle}:{slot}"));}
-   if f.get(sh(r,dx+advance)).map(|b|b.kind())!=Some(Kind::RedstoneBlock){return Err(format!("helper_source:{cycle}:{slot}"));}
+   if f.get(sh(r,dx+advance)).map(fastflyer::Block::kind)!=Some(Kind::RedstoneBlock){return Err(format!("helper_source:{cycle}:{slot}"));}
    let mut expected=initial;if slot==1{expected[Kind::Piston as usize]+=1;expected[Kind::RedstoneBlock as usize]+=1;}
    if counts(&f)!=expected{return Err(format!("conservation:{cycle}:{slot}"));}
   }
-  if fixed.iter().any(|&(a,b)|f.get(sh(a,dx+3)).map(|x|x.kind())!=Some(b.kind())){return Err(format!("driver_translation:{cycle}"));}
+  if fixed.iter().any(|&(a,b)|f.get(sh(a,dx+3)).map(fastflyer::Block::kind)!=Some(b.kind())){return Err(format!("driver_translation:{cycle}"));}
  }
  Ok((maxload,pullmax))
 }
 fn main()->Result<(),Box<dyn std::error::Error>>{
  let a:Vec<_>=env::args().collect();let text=fs::read_to_string(&a[1])?;let mut out=fs::File::create(&a[2])?;
- let full=a.get(3).map(|s|s=="full").unwrap_or(false);writeln!(out,"file,contact,cases,passed,max_load,max_fixture_pull,first_failure")?;
+ let full=a.get(3).is_some_and(|s|s=="full");writeln!(out,"file,contact,cases,passed,max_load,max_fixture_pull,first_failure")?;
  for line in text.lines(){let v:Vec<_>=line.split(',').collect();let file=v[0];let r=p(v[1].parse()?,v[2].parse()?,v[3].parse()?);let ys=v[4].parse()?;let zs=v[5].parse()?;let kind=if v[6]=="1"{Kind::Slime}else{Kind::Honey};
   for contact in 0..3{
    let(mut cases,mut passed,mut maxload,mut pullmax,mut failure)=(0,0,0,0,String::new());

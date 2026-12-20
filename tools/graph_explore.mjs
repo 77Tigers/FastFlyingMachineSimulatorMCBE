@@ -8,9 +8,8 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync,appendFileSync,mkdirSync,existsSync} from 'node:fs';
 import {availableParallelism} from 'node:os';
 import {fileURLToPath} from 'node:url';
-import {estimate} from '../viewer/graph/estimate.js';
+import {estimate} from './constructor.mjs';
 import {names} from './graph_build.mjs';
-import {timingText} from '../viewer/graph/plan.js';
 
 /** `share[2*(d-1)+k]`: how many of its moves a segment gets from the one d further, as pushes (k=0) or pulls (1). */
 const ring=(n,share)=>share.flatMap((moves,j)=>moves?Array.from({length:n},(_,dst)=>
@@ -21,7 +20,7 @@ if(!isMainThread){
   parentPort.on('message',share=>{
     if(Date.now()>end)return parentPort.postMessage({share,late:true});
     const arrows=ring(n,share),{pl,timing}=estimate(n,arrows,moves,cycle,{steps:20000});
-    let text=null;try{if(timing.words)text=timingText(timing,arrows);}catch{/* not supported */}
+    const text=timing.text??null;
     parentPort.postMessage({share,pl:text&&pl!==null?Math.round(pl):null,text});
   });
 }else{

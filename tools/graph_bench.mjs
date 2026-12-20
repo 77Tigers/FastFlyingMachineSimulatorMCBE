@@ -13,7 +13,7 @@ import {fileURLToPath} from 'node:url';
 import {flyersOf,usualCycle} from '../viewer/graph/estimate.js';
 import {read} from '../viewer/graph/text.js';
 import {shape,construct} from './graph_build.mjs';
-import {freeText} from '../viewer/graph/plan.js';
+import {freeText} from './constructor.mjs';
 
 const tool=process.env.GC??fileURLToPath(new URL('../target/release/graph-construct'+(process.platform==='win32'?'.exe':''),import.meta.url));
 const args=process.argv.slice(2),option=(name,other)=>{const at=args.indexOf(name);return at<0?other:args.splice(at,2)[1];};
@@ -49,7 +49,7 @@ if(args[0]==='--rebuild'){
     try{text=own(file);}catch(error){console.log(`${name.padEnd(44)} ${String(error.stderr).trim().split('\n')[0].slice(0,90)}`);return;}
     const words=[...text.matchAll(/word ([01]+)/g)].map(found=>found[1]),real=Math.max(...JSON.parse(text.split('\n')[0].slice(6)));
     const out=kind=>save&&`${save}/${name.replace('/','_')}_${kind}.flyer`;
-    const same=plOf(await build(text.split('\n').slice(1).join('\n'),out('timing'))),free=plOf(await build(freeText(words.map(word=>Uint8Array.from(word,Number))),out('words')));
+    const same=plOf(await build(text.split('\n').slice(1).join('\n'),out('timing'))),free=plOf(await build(freeText(words),out('words')));
     const show=got=>got.pl?`${got.pl} ${got.pl<real?'!':' '} ${(got.ms/1000).toFixed(1)}s`:`- ${got.why.slice(0,40)}`;
     console.log(`${name.padEnd(44)} ${String(words.length).padEnd(3)} ${(10*words[0].replaceAll('0','').length/words[0].length).toFixed(2)} ${String(real).padStart(5)}  ${show(same).padEnd(12)} ${show(free)}`);
   }));

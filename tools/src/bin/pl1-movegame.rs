@@ -78,7 +78,7 @@ impl Game {
     fn decode(&self, code: u64) -> Vec<(i32, i32, i32)> {
         (0..self.kinds.len()).map(|i| self.xyz((code >> (8 * i)) & 0xff)).collect()
     }
-    /// Moves: (new code, shift, drop, piston index, moved index, is_push)
+    /// Moves: (new code, shift, drop, piston index, moved index, `is_push`)
     fn moves(&self, code: u64, out: &mut Vec<(u64, i8, bool, usize, usize, bool)>) {
         out.clear();
         let pos = self.decode(code);
@@ -122,7 +122,7 @@ impl Game {
         if mxx - mx >= self.w {
             return;
         }
-        for p in np.iter_mut() {
+        for p in &mut np {
             p.0 -= mx;
         }
         out.push((self.encode(&np), mx as i8, drop, i, j, push));
@@ -299,9 +299,7 @@ fn main() {
     drop(onst);
     // potential check per SCC; collect SCCs with an inconsistent cycle
     let mut pot = index; // reuse
-    for p in pot.iter_mut() {
-        *p = UN;
-    }
+    pot.fill(UN);
     let mut bad_comps: Vec<(u32, u32)> = Vec::new(); // (comp, a state)
     let mut q = Vec::new();
     for v in 0..ns {
@@ -318,7 +316,7 @@ fn main() {
                 if comp[wv] != comp[au] {
                     continue;
                 }
-                let want = (pot[au] as i64 + sh[e as usize] as i64) as u32;
+                let want = (i64::from(pot[au]) + i64::from(sh[e as usize])) as u32;
                 if pot[wv] == UN {
                     pot[wv] = want;
                     q.push(wv as u32);
@@ -370,11 +368,11 @@ fn main() {
                     if !(-3..=3).contains(&ns2) {
                         continue;
                     }
-                    let nd = (dd + if mindrops && dr[e as usize] { 1 } else { 0 }, mm + 1);
+                    let nd = (dd + u32::from(mindrops && dr[e as usize]), mm + 1);
                     let key = (wv, ns2);
-                    if dist.get(&key).map_or(true, |&o| nd < o) {
+                    if dist.get(&key).is_none_or(|&o| nd < o) {
                         dist.insert(key, nd);
-                        prev.insert(key, ((v, s), e as u32));
+                        prev.insert(key, ((v, s), e));
                         pq.push(Reverse((nd.0, nd.1, wv, ns2)));
                     }
                 }
@@ -396,8 +394,8 @@ fn main() {
         }
         if let Some(((_, mm), s0, path)) = best {
             found_any = true;
-            let drops: u32 = path.iter().map(|&e| dr[e as usize] as u32).sum();
-            let net: i32 = path.iter().map(|&e| sh[e as usize] as i32).sum();
+            let drops: u32 = path.iter().map(|&e| u32::from(dr[e as usize])).sum();
+            let net: i32 = path.iter().map(|&e| i32::from(sh[e as usize])).sum();
             println!(
                 "ADVANCING CYCLE (SCC {}): net +{} in {} moves, {} drops{}",
                 cid, net, mm, drops,
@@ -412,7 +410,7 @@ fn main() {
                 let e0 = off[v as usize];
                 let (_, s, dp, i, j, push) = buf[(e - e0) as usize];
                 let pv = g.decode(states[v as usize]);
-                tot += s as i32;
+                tot += i32::from(s);
                 println!(
                     "  {}{:?} {} {}{:?}{}  -> shift {}",
                     g.kinds[i].ch as char, pv[i], if push { "push" } else { "pull" },

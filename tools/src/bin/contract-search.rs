@@ -51,7 +51,7 @@ struct Parser<'a> {
     s: &'a [u8],
     i: usize,
 }
-impl<'a> Parser<'a> {
+impl Parser<'_> {
     fn ws(&mut self) {
         while self.i < self.s.len() && (self.s[self.i] as char).is_whitespace() {
             self.i += 1;
@@ -80,10 +80,7 @@ impl<'a> Parser<'a> {
                 }
                 loop {
                     self.ws();
-                    let k = match self.value()? {
-                        J::Str(s) => s,
-                        _ => return Err("json: object key must be string".into()),
-                    };
+                    let J::Str(k) = self.value()? else { return Err("json: object key must be string".into()) };
                     self.expect(b':')?;
                     let v = self.value()?;
                     out.push((k, v));
@@ -175,7 +172,7 @@ impl<'a> Parser<'a> {
                 while self.i < self.s.len() && self.s[self.i].is_ascii_digit() {
                     self.i += 1;
                 }
-                if matches!(self.s.get(self.i), Some(b'.') | Some(b'e') | Some(b'E')) {
+                if matches!(self.s.get(self.i), Some(b'.' | b'e' | b'E')) {
                     return Err("json: non-integer numbers are not supported".into());
                 }
                 std::str::from_utf8(&self.s[st..self.i])
@@ -333,7 +330,7 @@ fn parse_contacts(j: Option<&J>, ports: &[Port], slots: usize) -> Result<Vec<Con
     let mut out = vec![];
     for (i, c) in a.iter().enumerate() {
         let where_ = format!("contacts[{i}]");
-        let obj = match c { J::Obj(v) => v, _ => return Err(format!("{where_}: expected object")) };
+        let J::Obj(obj) = c else { return Err(format!("{where_}: expected object")) };
         for (key, _) in obj {
             if !["name", "a", "b", "relation", "offset", "slots", "required"].contains(&key.as_str()) {
                 return Err(format!("{where_}: unknown field {key}"));
@@ -382,12 +379,12 @@ fn parse_required_cells(j: Option<&J>) -> Result<Vec<(Coord, u16)>, String> {
     let mut out = vec![];
     for (i, item) in a.iter().enumerate() {
         let where_ = format!("required_cells[{i}]");
-        let obj = match item { J::Obj(v) => v, _ => return Err(format!("{where_}: expected object")) };
+        let J::Obj(obj) = item else { return Err(format!("{where_}: expected object")) };
         if obj.iter().any(|(k, _)| k != "at" && k != "cell") || item.get("at").is_none() || item.get("cell").is_none() {
             return Err(format!("{where_}: expected only at and cell"));
         }
         let at = coord_arr(item.get("at").unwrap(), &format!("{where_}.at"))?;
-        let cell = item.get("cell").and_then(J::int).filter(|n| *n > 0 && *n <= u16::MAX as i64).ok_or(format!("{where_}.cell: expected positive encoded integer"))? as u16;
+        let cell = item.get("cell").and_then(J::int).filter(|n| *n > 0 && *n <= i64::from(u16::MAX)).ok_or(format!("{where_}.cell: expected positive encoded integer"))? as u16;
         if !seen.insert(at) { return Err(format!("{where_}: duplicate coordinate")); }
         out.push((at, cell));
     }
@@ -422,7 +419,7 @@ fn load_ctx(path: &Path, recurrence_override: Option<&str>) -> Result<Ctx, Strin
     let dir = path.parent().unwrap_or(Path::new("."));
     let flyer_path = dir.join(raw.get("flyer").and_then(J::str).ok_or("contract.flyer missing")?);
     let period = raw.get("period_ticks").and_then(J::int).ok_or("period_ticks missing")? as usize;
-    if period < 2 || period % 2 != 0 {
+    if period < 2 || !period.is_multiple_of(2) {
         return Err("period_ticks must be even".into());
     }
     let advance = raw.get("advance").and_then(J::int).ok_or("advance missing")?;
@@ -457,7 +454,7 @@ fn load_ctx(path: &Path, recurrence_override: Option<&str>) -> Result<Ctx, Strin
         }
         let mut prefix = vec![0usize];
         for &m in &word {
-            prefix.push(prefix.last().unwrap() + m as usize);
+            prefix.push(prefix.last().unwrap() + usize::from(m));
         }
         let input = match p.get("role").and_then(J::str) {
             Some("input") => true,
@@ -469,10 +466,10 @@ fn load_ctx(path: &Path, recurrence_override: Option<&str>) -> Result<Ctx, Strin
         let provenance = provenance(p.get("provenance"), slots, &word, &format!("{where_}.provenance"))?;
         if baseline.is_some() || spare.is_some() {
             for s in 0..slots {
-                if word[s] && baseline.as_ref().map_or(true, |b| b[s].is_none()) {
+                if word[s] && baseline.as_ref().is_none_or(|b| b[s].is_none()) {
                     return Err(format!("{where_}: baseline_load must be nonnull for moving slot {s}"));
                 }
-                if word[s] && spare.as_ref().map_or(false, |b| b[s].is_none()) {
+                if word[s] && spare.as_ref().is_some_and(|b| b[s].is_none()) {
                     return Err(format!("{where_}: spare_load must be nonnull for moving slot {s}"));
                 }
             }
@@ -508,7 +505,7 @@ fn load_ctx(path: &Path, recurrence_override: Option<&str>) -> Result<Ctx, Strin
         let tick = n(0)? as usize;
         let c = Coord::new(n(1)?, n(2)?, n(3)?);
         let limit = n(4)? as u64;
-        if tick % 2 != 0 || tick + 1 >= period * cycles || tick % period + 2 > period {
+        if !tick.is_multiple_of(2) || tick + 1 >= period * cycles || tick % period + 2 > period {
             return Err(format!("script line {}: bad tick {tick}", ln + 1));
         }
         if !event_keys.insert((tick, c.x, c.y, c.z)) {
@@ -524,7 +521,7 @@ fn load_ctx(path: &Path, recurrence_override: Option<&str>) -> Result<Ctx, Strin
         let slot = (tick % period) / 2;
         let m = ports.iter().filter(|p| p.input && p.word[slot] && port_position_at(p, tick, period) == c).count();
         if m != 1 {
-            return Err(format!("script tick {tick}: target {:?} does not identify exactly one declared moving input", c));
+            return Err(format!("script tick {tick}: target {c:?} does not identify exactly one declared moving input"));
         }
     }
     let flyer = Flyer::load(&flyer_path).map_err(|e| format!("failed to load {}: {e}", flyer_path.display()))?;
@@ -678,7 +675,7 @@ fn run_order(ctx: &Ctx, cells: &Cells, order: PrescribedOrder, sample: Sample, w
                 }
             }
         }
-        let moves: &[PrescribedMove] = ctx.schedule.get(&tick).map(|v| v.as_slice()).unwrap_or(&[]);
+        let moves: &[PrescribedMove] = ctx.schedule.get(&tick).map_or(&[], std::vec::Vec::as_slice);
         let mut trace: TickTrace = session.new_trace();
         let report = session.tick_traced(moves, order, &mut trace, tick).map_err(|e| format!("tick {tick}: simulation error: {e}"))?;
         if order == PrescribedOrder::Interleaved {
@@ -718,7 +715,7 @@ fn run_order(ctx: &Ctx, cells: &Cells, order: PrescribedOrder, sample: Sample, w
                     if mapping.len() != mv.sources.len() {
                         return Err(format!("tick {tick}: repeated movement source"));
                     }
-                    if matches!(action, Some("extend") | Some("retract") | Some("prescribed move")) {
+                    if matches!(action, Some("extend" | "retract" | "prescribed move")) {
                         let load = mv.sources.len() as u64;
                         if load > st.max_load {
                             st.max_load = load;
@@ -859,7 +856,7 @@ fn run_order(ctx: &Ctx, cells: &Cells, order: PrescribedOrder, sample: Sample, w
                     if observed_provenance[pi] != Some(expected) {
                         ok = false;
                         let label = |v| match v { Provenance::Internal => "internal", Provenance::Supplied => "supplied" };
-                        port_err.get_or_insert_with(|| format!("tick {tick}: port {} expected provenance {}, observed {}", port.name, label(expected), observed_provenance[pi].map(label).unwrap_or("none")));
+                        port_err.get_or_insert_with(|| format!("tick {tick}: port {} expected provenance {}, observed {}", port.name, label(expected), observed_provenance[pi].map_or("none", label)));
                     }
                 }
             }
@@ -872,12 +869,12 @@ fn run_order(ctx: &Ctx, cells: &Cells, order: PrescribedOrder, sample: Sample, w
                 ok = false;
                 port_err.get_or_insert_with(|| format!("tick {tick}: port {} expected position ({},{},{}), actual ({},{},{})", port.name, expect.x, expect.y, expect.z, id_pos[id].x, id_pos[id].y, id_pos[id].z));
             }
-            let moving = cur.get(&id_pos[id]).map_or(false, |c| c & 16 != 0);
+            let moving = cur.get(&id_pos[id]).is_some_and(|c| c & 16 != 0);
             if moving != should {
                 ok = false;
                 port_err.get_or_insert_with(|| format!("tick {tick}: port {} expected moving={should}, actual moving={moving}", port.name));
             }
-            prog.checks_ok += ok as usize;
+            prog.checks_ok += usize::from(ok);
         }
         if let Some(e) = port_err {
             return Err(e);
@@ -977,7 +974,7 @@ fn evaluate(ctx: &Ctx, cells: &Cells, sample: Sample, want_hot: bool) -> Result<
     }
     let all_max = runs.iter().map(|r| r.max_load).max().unwrap_or(0);
     if ctx.rank_end {
-        for r in runs.iter_mut() {
+        for r in &mut runs {
             r.max_load = r.end_max;
             r.count_max = r.end_count;
             r.sum = r.end_sum;
@@ -1027,10 +1024,10 @@ struct MutCtx {
     owner_members: BTreeSet<Coord>,
 }
 fn glue_kind(cell: u16) -> Option<Kind> {
-    Block::from_cell(cell).ok().map(|b| b.kind()).filter(|k| matches!(k, Kind::Slime | Kind::Honey))
+    Block::from_cell(cell).ok().map(fastflyer::Block::kind).filter(|k| matches!(k, Kind::Slime | Kind::Honey))
 }
 fn kind_of(cell: u16) -> Option<Kind> {
-    Block::from_cell(cell).ok().map(|b| b.kind())
+    Block::from_cell(cell).ok().map(fastflyer::Block::kind)
 }
 fn in_box(m: &MutCtx, q: Coord) -> bool {
     q.x >= m.lo.x && q.y >= m.lo.y && q.z >= m.lo.z && q.x <= m.hi.x && q.y <= m.hi.y && q.z <= m.hi.z
@@ -1070,7 +1067,7 @@ fn mutable(m: &MutCtx, c: &Cells, p: Coord, cell: u16) -> bool {
             }
             match piston_state(cell) {
                 0 => true,
-                2 => arm_of(c, p, cell).map_or(false, |a| !untouchable(m, a)),
+                2 => arm_of(c, p, cell).is_some_and(|a| !untouchable(m, a)),
                 _ => false,
             }
         }
@@ -1185,7 +1182,7 @@ fn mutate_once(c: &mut Cells, r: &mut Rng, hot: &[Coord], m: &MutCtx) {
                     c.remove(&a);
                 }
                 let qa = arm.map(|a| nbr(a, d));
-                let ok = free(m, c, q) && qa.map_or(true, |qa| free(m, c, qa) && qa != q);
+                let ok = free(m, c, q) && qa.is_none_or(|qa| free(m, c, qa) && qa != q);
                 if ok {
                     c.insert(q, cell);
                     if let Some(qa) = qa {
@@ -1282,7 +1279,7 @@ struct Pareto {
 impl Pareto {
     // returns true if inserted
     fn offer(&mut self, cells: &Cells, ev: &Eval) -> bool {
-        if self.best.as_ref().map_or(true, |b| ev.score() < b.0) {
+        if self.best.as_ref().is_none_or(|b| ev.score() < b.0) {
             self.best = Some((ev.score(), cells.clone(), ev.clone()));
         }
         let key = (ev.max_load, ev.presc_max, ev.blocks);
@@ -1368,7 +1365,9 @@ fn write_outputs(ctx: &Ctx, out_dir: &Path, par: &Pareto, extra: &str) -> Result
     if let Ok(rd) = fs::read_dir(out_dir) {
         for e in rd.flatten() {
             let n = e.file_name().to_string_lossy().to_string();
-            if n.starts_with("pareto_") && n.ends_with(".flyer") {
+            if n.starts_with("pareto_") && std::path::Path::new(&n)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("flyer")) {
                 let _ = fs::remove_file(e.path());
             }
         }
@@ -1429,65 +1428,6 @@ fn set_cycles(ctx: &mut Ctx, n: usize) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(test)]
-mod assertion_tests {
-    use super::*;
-
-    fn fixture() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../flyers/WIP/experiments/shared_design_20261013/before/contract.json")
-    }
-
-    fn contact_json(offset: &str) -> J {
-        parse_json(&format!(r#"{{"contacts":[{{"name":"c","a":"k0_output","b":"redstone_input","relation":"offset","offset":{offset},"slots":[0,1,2,3]}}]}}"#)).unwrap()
-    }
-
-    #[test]
-    fn malformed_optional_assertions_are_rejected() {
-        assert!(provenance(Some(&parse_json(r#"["internal"]"#).unwrap()), 2, &[true, false], "provenance").is_err());
-        assert!(provenance(Some(&parse_json(r#"[null,null]"#).unwrap()), 2, &[true, false], "provenance").is_err());
-        assert!(provenance(Some(&parse_json(r#"["internal","internal"]"#).unwrap()), 2, &[true, false], "provenance").is_err());
-
-        let mut ctx = load_ctx(&fixture(), None).unwrap();
-        assert!(parse_contacts(Some(&parse_json("[]").unwrap()), &ctx.ports, 4).unwrap().is_empty());
-        assert!(parse_contacts(Some(&parse_json(r#"[{"name":"c","a":"k0_output","b":"redstone_input","relation":"offset","offset":[1,0,0],"slots":[0,0]}]"#).unwrap()), &ctx.ports, 4).is_err());
-        assert!(parse_contacts(Some(&parse_json(r#"[{"name":"c","a":"k0_output","b":"redstone_input","relation":"same","offset":[0,0,0],"slots":[0]}]"#).unwrap()), &ctx.ports, 4).is_err());
-        assert!(parse_required_cells(Some(&parse_json(r#"[{"at":[0,0,0],"cell":1},{"at":[0,0,0],"cell":1}]"#).unwrap())).is_err());
-        assert!(parse_required_cells(Some(&parse_json(r#"[{"at":[0,0,0],"cell":0}]"#).unwrap())).is_err());
-        ctx.required_cells = parse_required_cells(Some(&parse_json(r#"[{"at":[0,0,15],"cell":9}]"#).unwrap())).unwrap();
-    }
-
-    #[test]
-    fn legacy_and_asserted_rear_cap_contracts_evaluate() {
-        let mut ctx = load_ctx(&fixture(), None).unwrap();
-        ctx.orders = vec![PrescribedOrder::BeforeNatural];
-        let sample = Sample { rng: ctx.rng, px: ctx.px, pz: ctx.pz };
-        assert!(evaluate(&ctx, &ctx.base_cells, sample, false).is_ok(), "legacy contract must remain valid");
-
-        let provenance_value = parse_json(r#"{
-          "redstone_input":["supplied","supplied",null,null],
-          "k1_input":[null,null,"internal","supplied"],
-          "k0_output":["internal","internal",null,null],
-          "n_output":[null,"internal","internal",null]
-        }"#).unwrap();
-        for p in &mut ctx.ports {
-            p.provenance = Some(provenance(provenance_value.get(&p.name), 4, &p.word, &p.name).unwrap().unwrap());
-        }
-        ctx.contacts = parse_contacts(Some(&contact_json("[3,1,1]").get("contacts").unwrap()), &ctx.ports, 4).unwrap();
-        ctx.required_cells = vec![(Coord::new(0, 0, 15), 9)];
-        assert!(evaluate(&ctx, &ctx.base_cells, sample, false).is_ok(), "valid provenance/contact/required cell assertions must pass");
-
-        ctx.ports.iter_mut().find(|p| p.name == "k1_input").unwrap().provenance.as_mut().unwrap()[2] = Some(Provenance::Supplied);
-        assert!(evaluate(&ctx, &ctx.base_cells, sample, false).err().unwrap().msg.contains("provenance"));
-        ctx.ports.iter_mut().find(|p| p.name == "k1_input").unwrap().provenance.as_mut().unwrap()[2] = Some(Provenance::Internal);
-        ctx.contacts[0].offset = Some(Coord::new(1, 1, 1));
-        assert!(evaluate(&ctx, &ctx.base_cells, sample, false).err().unwrap().msg.contains("contact"));
-        ctx.contacts[0].offset = Some(Coord::new(3, 1, 1));
-        let mut altered = ctx.base_cells.clone();
-        altered.insert(Coord::new(0, 0, 15), 1);
-        assert!(run_order(&ctx, &altered, PrescribedOrder::BeforeNatural, sample, false, &mut Progress::default()).err().unwrap().contains("required cell"));
-    }
-}
-
 fn main() {
     if let Err(e) = run() {
         eprintln!("error: {e}");
@@ -1498,7 +1438,7 @@ fn main() {
 fn run() -> Result<(), String> {
     let a: Vec<String> = env::args().skip(1).collect();
     let usage = "usage: contract-search CONTRACT.json SECONDS THREADS OUT_DIR [--seed N] [--margin M] [--order before|after|both|interleaved] [--recurrence exact|bounded|advance] [--target T] [--rank endogenous|all] [--freeze-bodies] [--high H] [--cycles N] [--strict] [--no-pistons] [--temp X] [--fail-pen X] [--restart N] [--eval-only] [--samples] [--rng N --phase-x N --phase-z N] [--dump-fails] [--neighborhood]";
-    if a.len() < 1 {
+    if a.is_empty() {
         return Err(usage.into());
     }
     let mut pos: Vec<&String> = vec![];
@@ -1544,7 +1484,7 @@ fn run() -> Result<(), String> {
         }
         i += 1;
     }
-    let contract_path = PathBuf::from(pos.get(0).ok_or(usage)?.as_str());
+    let contract_path = PathBuf::from(pos.first().ok_or(usage)?.as_str());
     // search defaults to the `advance` recurrence (displacement of every permanent block); eval-only follows the contract
     let rec_eff: Option<String> = rec.clone().or_else(|| if eval_only { None } else { Some("advance".to_string()) });
     let mut ctx = load_ctx(&contract_path, rec_eff.as_deref())?;
@@ -1691,7 +1631,7 @@ fn run() -> Result<(), String> {
                     for k in [Kind::Slime, Kind::Honey] {
                         let mut c = c0.clone();
                         c.insert(q, Block::plain(k, false).unwrap().cell());
-                        cands.push((format!("add {:?} at ({x},{y},{z})", k), c));
+                        cands.push((format!("add {k:?} at ({x},{y},{z})"), c));
                     }
                 }
             }
@@ -1772,7 +1712,7 @@ fn run() -> Result<(), String> {
         let base_canon = canon_key(&ctx.base_cells);
         let out_dir_t = out_dir.clone();
         hs.push(std::thread::spawn(move || {
-            let mut r = Rng(0x9E3779B97F4A7C15u64 ^ ((seed.wrapping_mul(0x2545F4914F6CDD1D)) ^ (th as u64 + 1).wrapping_mul(0xD1B54A32D192ED03)));
+            let mut r = Rng(0x9E37_79B9_7F4A_7C15_u64 ^ ((seed.wrapping_mul(0x2545_F491_4F6C_DD1D)) ^ (th as u64 + 1).wrapping_mul(0xD1B5_4A32_D192_ED03)));
             for _ in 0..10 {
                 r.next();
             }
@@ -1817,7 +1757,7 @@ fn run() -> Result<(), String> {
                     cur = cand;
                     cur_cost = cost;
                     if let Some(ev) = ev_opt {
-                        cur_hot = ev.hot.clone();
+                        cur_hot.clone_from(&ev.hot);
                         if ev.score() < best.0 {
                             println!("thread {th} new best score {:?} presc_max {} after {} evals", ev.score(), ev.presc_max, evals.load(Ordering::Relaxed));
                             best_cost = pass_cost(&ev);
@@ -1829,7 +1769,7 @@ fn run() -> Result<(), String> {
                 if since >= restart_n {
                     cur = best.1.clone();
                     cur_cost = best_cost;
-                    cur_hot = best.2.hot.clone();
+                    cur_hot.clone_from(&best.2.hot);
                     since = 0;
                 }
                 if th == 0 && last_write.elapsed() > Duration::from_secs(30) {
@@ -1864,10 +1804,10 @@ fn run() -> Result<(), String> {
         jstr(rec_name(&ctx)), if ctx.target == u64::MAX { -1 } else { ctx.target as i64 }, ctx.push_limit, ctx.file_limit, margin,
         n_eval, passes.load(Ordering::Relaxed), n_eval as f64 / elapsed,
         seed_eval.excess, seed_eval.max_load, seed_eval.count_max, seed_eval.blocks, seed_eval.sum, seed_eval.presc_max,
-        ver.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(","), best_ver
+        ver.iter().map(std::string::ToString::to_string).collect::<Vec<_>>().join(","), best_ver
     );
     let mut hv: Vec<(String, u64)> = hist.lock().unwrap().iter().map(|(k, v)| (k.clone(), *v)).collect();
-    hv.sort_by(|a, b| b.1.cmp(&a.1));
+    hv.sort_by_key(|a| std::cmp::Reverse(a.1));
     hv.truncate(12);
     let extra = format!("{extra},\"failure_histogram\":[{}]", hv.iter().map(|(k, v)| format!("[{},{}]", jstr(k), v)).collect::<Vec<_>>().join(","));
     write_outputs(&ctx, &out_dir, &par, &extra)?;
@@ -1893,4 +1833,63 @@ fn run() -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod assertion_tests {
+    use super::*;
+
+    fn fixture() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../flyers/WIP/experiments/shared_design_20261013/before/contract.json")
+    }
+
+    fn contact_json(offset: &str) -> J {
+        parse_json(&format!(r#"{{"contacts":[{{"name":"c","a":"k0_output","b":"redstone_input","relation":"offset","offset":{offset},"slots":[0,1,2,3]}}]}}"#)).unwrap()
+    }
+
+    #[test]
+    fn malformed_optional_assertions_are_rejected() {
+        assert!(provenance(Some(&parse_json(r#"["internal"]"#).unwrap()), 2, &[true, false], "provenance").is_err());
+        assert!(provenance(Some(&parse_json(r"[null,null]").unwrap()), 2, &[true, false], "provenance").is_err());
+        assert!(provenance(Some(&parse_json(r#"["internal","internal"]"#).unwrap()), 2, &[true, false], "provenance").is_err());
+
+        let mut ctx = load_ctx(&fixture(), None).unwrap();
+        assert!(parse_contacts(Some(&parse_json("[]").unwrap()), &ctx.ports, 4).unwrap().is_empty());
+        assert!(parse_contacts(Some(&parse_json(r#"[{"name":"c","a":"k0_output","b":"redstone_input","relation":"offset","offset":[1,0,0],"slots":[0,0]}]"#).unwrap()), &ctx.ports, 4).is_err());
+        assert!(parse_contacts(Some(&parse_json(r#"[{"name":"c","a":"k0_output","b":"redstone_input","relation":"same","offset":[0,0,0],"slots":[0]}]"#).unwrap()), &ctx.ports, 4).is_err());
+        assert!(parse_required_cells(Some(&parse_json(r#"[{"at":[0,0,0],"cell":1},{"at":[0,0,0],"cell":1}]"#).unwrap())).is_err());
+        assert!(parse_required_cells(Some(&parse_json(r#"[{"at":[0,0,0],"cell":0}]"#).unwrap())).is_err());
+        ctx.required_cells = parse_required_cells(Some(&parse_json(r#"[{"at":[0,0,15],"cell":9}]"#).unwrap())).unwrap();
+    }
+
+    #[test]
+    fn legacy_and_asserted_rear_cap_contracts_evaluate() {
+        let mut ctx = load_ctx(&fixture(), None).unwrap();
+        ctx.orders = vec![PrescribedOrder::BeforeNatural];
+        let sample = Sample { rng: ctx.rng, px: ctx.px, pz: ctx.pz };
+        assert!(evaluate(&ctx, &ctx.base_cells, sample, false).is_ok(), "legacy contract must remain valid");
+
+        let provenance_value = parse_json(r#"{
+          "redstone_input":["supplied","supplied",null,null],
+          "k1_input":[null,null,"internal","supplied"],
+          "k0_output":["internal","internal",null,null],
+          "n_output":[null,"internal","internal",null]
+        }"#).unwrap();
+        for p in &mut ctx.ports {
+            p.provenance = Some(provenance(provenance_value.get(&p.name), 4, &p.word, &p.name).unwrap().unwrap());
+        }
+        ctx.contacts = parse_contacts(Some(contact_json("[3,1,1]").get("contacts").unwrap()), &ctx.ports, 4).unwrap();
+        ctx.required_cells = vec![(Coord::new(0, 0, 15), 9)];
+        assert!(evaluate(&ctx, &ctx.base_cells, sample, false).is_ok(), "valid provenance/contact/required cell assertions must pass");
+
+        ctx.ports.iter_mut().find(|p| p.name == "k1_input").unwrap().provenance.as_mut().unwrap()[2] = Some(Provenance::Supplied);
+        assert!(evaluate(&ctx, &ctx.base_cells, sample, false).err().unwrap().msg.contains("provenance"));
+        ctx.ports.iter_mut().find(|p| p.name == "k1_input").unwrap().provenance.as_mut().unwrap()[2] = Some(Provenance::Internal);
+        ctx.contacts[0].offset = Some(Coord::new(1, 1, 1));
+        assert!(evaluate(&ctx, &ctx.base_cells, sample, false).err().unwrap().msg.contains("contact"));
+        ctx.contacts[0].offset = Some(Coord::new(3, 1, 1));
+        let mut altered = ctx.base_cells.clone();
+        altered.insert(Coord::new(0, 0, 15), 1);
+        assert!(run_order(&ctx, &altered, PrescribedOrder::BeforeNatural, sample, false, &mut Progress::default()).err().unwrap().contains("required cell"));
+    }
 }

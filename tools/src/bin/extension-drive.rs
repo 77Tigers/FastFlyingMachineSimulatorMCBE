@@ -42,7 +42,7 @@ fn parse_script(contents: &str, ticks: usize) -> Result<Vec<Drive>, String> {
         let tick: usize = fields[0]
             .parse()
             .map_err(|_| format!("drive script line {line_no}: invalid nonnegative tick"))?;
-        if tick % 2 != 0 {
+        if !tick.is_multiple_of(2) {
             return Err(format!("drive script line {line_no}: tick must be even"));
         }
         if tick.checked_add(3).is_none_or(|cleanup_tick| cleanup_tick >= ticks) {
@@ -263,8 +263,7 @@ fn run() -> Result<(), String> {
                 {
                     let detail = movement
                         .failure
-                        .map(|(_, reason)| reason)
-                        .unwrap_or("extension did not succeed with a nonempty source set");
+                        .map_or("extension did not succeed with a nonempty source set", |(_, reason)| reason);
                     failure = Some(format!(
                         "tick {tick}: fixture actor at {} failed to move target {}: {detail}",
                         coord_json(drive.piston),

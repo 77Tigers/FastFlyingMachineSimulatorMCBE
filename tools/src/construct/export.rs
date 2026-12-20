@@ -36,6 +36,9 @@ impl Layout {
                 Kind::Redstone => Block::plain(Type::RedstoneBlock, going),
                 Kind::Observer(d) => Block::observer(d, word.goes(t - 2), going),
                 Kind::Rod(d) => Block::rod(d, going),
+                Kind::Stone => Block::plain(Type::SmoothStone, going),
+                Kind::Glass => Block::plain(Type::Glass, going),
+                Kind::Terracotta => Block::plain(Type::GlazedTerracotta, going),
             };
             f.set(at, block.unwrap());
             if going {
@@ -54,13 +57,12 @@ impl Layout {
                 0..4 => since as u8,
                 _ => 0,
             };
-            f.set(place(lane, x), Block::piston(if q.face == 1 { 0 } else { 1 }, q.sticky, false, state, going).unwrap());
+            f.set(place(lane, x), Block::piston(u8::from(q.face != 1), q.sticky, false, state, going).unwrap());
             if state == 1 || state == 2 {
                 f.set(place(lane, x + q.face), Block::plain(Type::PistonArm, false).unwrap());
             }
-            let carry = role.carry[(t - 1).rem_euclid(world.c) as usize];
-            if let Some(list) = taken.get_mut(carry.trailing_zeros() as usize).filter(|_| going) {
-                list.push(place(lane, x));
+            if let Some(s) = role.carry[(t - 1).rem_euclid(world.c) as usize].iter().min().filter(|_| going) {
+                taken[s].push(place(lane, x));
             }
             if state == if q.sticky { 3 } else { 1 } {
                 owners.push((place(lane, x), q.victim));
@@ -82,6 +84,6 @@ pub fn flies(flyer: &Flyer, c: i32, step: i32, cycles: i64, sample: (u64, u8, u8
     let mut seen = fastsim::Diagnostics::default();
     (1..=cycles).all(|k| {
         (0..c).all(|_| f.tick_diagnosed(&mut seen).is_ok_and(|r| r.extension_failures == 0) && seen.failures.is_empty())
-            && (f.minimum_x() - start - k * step as i64).abs() <= step as i64 && f.occupied_count() == blocks
+            && (f.minimum_x() - start - k * i64::from(step)).abs() <= i64::from(step) && f.occupied_count() == blocks
     })
 }

@@ -1,13 +1,13 @@
 //! Bounded sequential compaction of glue, retaining every hardware cell.
 //! Optional --rewire replaces two old glue cells with one vacant neighboring cell.
 use fastflyer::Coord;
-use fastflyer_tools::{contract::*, solve::*};
+use fastflyer_tools::{contract::{load_ctx, Sample, evaluate, DIRS, nbr, jstr}, solve::{ORDERS, port_bodies, verify, write_solution}};
 use std::{collections::BTreeSet, path::PathBuf, time::{Duration, Instant}};
 
 fn main() -> Result<(), String> {
     let a: Vec<String> = std::env::args().skip(1).collect();
     if a.len() < 2 { return Err("glue-subset-solve NATURAL.json OUT [SECONDS] [--rewire]".into()); }
-    let rewire = a.get(3).map(|s| s == "--rewire").unwrap_or(false);
+    let rewire = a.get(3).is_some_and(|s| s == "--rewire");
     if a.len() > 4 || (a.len() == 4 && !rewire) { return Err("unknown option".into()); }
     let source = PathBuf::from(&a[0]);
     let out = PathBuf::from(&a[1]);
@@ -111,6 +111,6 @@ fn main() -> Result<(), String> {
         p == t && f.is_none()
     };
     if verified { write_solution(&tightened, &source, &out, &cells, tightened.push_limit)?; }
-    std::fs::write(out.join("report.json"), format!("{{\"verified_short\":{verified},\"limit\":{},\"bodies_processed\":{},\"failure\":{}}}\n", tightened.push_limit, reports.len(), fail.as_deref().map(jstr).unwrap_or("null".into()))).map_err(|e| e.to_string())?;
+    std::fs::write(out.join("report.json"), format!("{{\"verified_short\":{verified},\"limit\":{},\"bodies_processed\":{},\"failure\":{}}}\n", tightened.push_limit, reports.len(), fail.as_deref().map_or("null".into(), jstr))).map_err(|e| e.to_string())?;
     Ok(())
 }

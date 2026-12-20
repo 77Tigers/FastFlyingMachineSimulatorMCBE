@@ -3,10 +3,10 @@
 //! Usage: lean-replay-export FLYER TICKS OUT [EVERY]
 //!
 //! The state is written after every EVERY-th tick (default 1) and after the last.
-//! Environment variable PUSH_LIMIT overrides the flyer's push limit.
+//! Environment variable `PUSH_LIMIT` overrides the flyer's push limit.
 //!
 //! Text format, one record per line:
-//!   P phase_x phase_z push_limit          header
+//!   P `phase_x` `phase_z` `push_limit`          header
 //!   B x y z cell                          a block (16-bit cell encoding, FORMAT.md)
 //!   L x y z n x1 y1 z1 ... xn yn zn       a piston list (owner, then members)
 //!   T tick                                start of a tick

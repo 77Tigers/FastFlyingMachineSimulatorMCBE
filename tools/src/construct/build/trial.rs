@@ -1,6 +1,6 @@
 //! Tests of the squeezers, with other numbers of turns for each: a quick one that goes on from flyers that are there already, for a short
 //! time, and the real thing.
-use super::*;
+use super::{SQUEEZERS, Plan, Tables, Layout, known, weight, Builder, HashSet, BUILDERS, build_with, usual_steps, Price, GROWTH};
 use std::time::Instant;
 
 /// The names of the squeezers and how many of the turns each gets.
@@ -66,7 +66,7 @@ impl Bench {
     /// The weight that flyer `i` gets in `seconds` with one builder, and what each squeezer did. None if it cannot be read.
     pub fn trial(&self, i: usize, mix: &[usize], seconds: f64, seed: u64) -> Option<(f64, Vec<Used>)> {
         let mut b = Builder::new(&self.plan, &self.tables, mix, seed);
-        b.price = Price::new((GROWTH.0 + GROWTH.1) / 2.0);
+        b.price = Price::new(f64::midpoint(GROWTH.0, GROWTH.1));
         let mut found = b.first(0, Some(&self.flyers[i]))?;
         let mut used = vec![Used::default(); mix.len()];
         let (heat, began) = (b.heat(true), Instant::now());
@@ -75,15 +75,14 @@ impl Bench {
             if done >= 1.0 {
                 return Some((weight(&found.rank), used));
             }
-            b.centre(&mut found.state);
             let at = b.somewhere(&found.state);
             let most = b.most(found.energy, heat * (1.0 - done));
             let turn = Instant::now();
             let next = b.change(&found.state, at, most);
             let (before, used) = (found.energy, &mut used[b.used]);
-            used.kept += next.is_some_and(|next| b.accept(&mut found, next, most)) as usize;
+            used.kept += usize::from(next.is_some_and(|next| b.accept(&mut found, next, most)));
             used.turns += 1;
-            used.lighter += (found.energy < before) as usize;
+            used.lighter += usize::from(found.energy < before);
             used.seconds += turn.elapsed().as_secs_f64();
         }
     }

@@ -12,3 +12,40 @@ publish = false
 [dependencies]
 fastflyer = { path = ".." }
 fastsim = { path = "../fastsim" }
+
+# Clippy: everything in `all` and `pedantic`. Allowed below, each for a reason:
+# - casts: the code works with small grids, ticks and counts (far below 2^31), where `as` is exact; `try_from` everywhere would hide the logic.
+# - must_use_candidate, missing_errors_doc, missing_panics_doc: research code that is not a public library.
+# - too_many_lines, many_single_char_names, similar_names: long search loops and formulas read best as they are (x, y, z, dx, dy...).
+# - format_push_string, format_collect: text for printouts, where `s += &format!(..)` reads better than `write!(..).unwrap()`.
+# - inline_always: on the hottest paths of the builder, where it was measured to help.
+# - items_after_statements: small helper functions sit right before their only use.
+# - type_complexity, too_many_arguments, struct_excessive_bools, fn_params_excessive_bools: search states and options of research tools.
+# - float_cmp: exact comparisons that the estimate makes on purpose; changing them would change its results.
+# - match_same_arms, unused_self, struct_field_names, field_reassign_with_default: one arm per case, methods that belong with the others.
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+cast_possible_truncation = "allow"
+cast_possible_wrap = "allow"
+cast_sign_loss = "allow"
+cast_precision_loss = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+too_many_lines = "allow"
+many_single_char_names = "allow"
+similar_names = "allow"
+format_push_string = "allow"
+format_collect = "allow"
+inline_always = "allow"
+items_after_statements = "allow"
+type_complexity = "allow"
+too_many_arguments = "allow"
+struct_excessive_bools = "allow"
+fn_params_excessive_bools = "allow"
+float_cmp = "allow"
+match_same_arms = "allow"
+unused_self = "allow"
+struct_field_names = "allow"
+field_reassign_with_default = "allow"

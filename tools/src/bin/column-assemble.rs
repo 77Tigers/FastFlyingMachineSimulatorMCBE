@@ -1,11 +1,11 @@
 //! Backtracking assembly of generated body hardware; no reference/library input.
-use fastflyer_tools::{contract::*, solve::*};
+use fastflyer_tools::{contract::{Cells, Ctx, Rng, Sample, evaluate, load_ctx, parse_json, jstr}, solve::{Move, par_eval, write_solution, verify, scaffold_ctx, ORDERS, internal_moves, port_bodies}};
 use fastflyer::Coord;
 use std::collections::{HashMap, HashSet};
 use std::{path::PathBuf, time::{Duration, Instant}};
 
 fn merge(a: &Cells, b: &Cells) -> Option<Cells> {
-    if b.iter().any(|(p, v)| a.get(p).map_or(false, |w| w != v)) { return None; }
+    if b.iter().any(|(p, v)| a.get(p).is_some_and(|w| w != v)) { return None; }
     let mut c = a.clone(); c.extend(b.iter().map(|(p, v)| (*p, *v))); Some(c)
 }
 
@@ -83,7 +83,7 @@ impl Search<'_> {
             let scores = par_eval(&soft, &cells, Sample { rng: 0, px: 0, pz: 0 }, 8, self.end);
             self.nodes += scores.iter().filter(|r| r.0.is_finite()).count();
             let mut rank: Vec<usize> = (0..states.len()).filter(|&i| scores[i].0.is_finite()).collect();
-            let cost = |i: usize| scores[i].0 + clashes[i] as f64 * 1.0e9;
+            let cost = |i: usize| scores[i].0 + f64::from(clashes[i]) * 1.0e9;
             rank.sort_by(|&a, &b| cost(a).total_cmp(&cost(b)));
             let Some(&first) = rank.first() else { break; };
             if cost(first) < best {
@@ -149,7 +149,7 @@ impl Search<'_> {
             let mut sc = scaffold_ctx(self.ctx, &self.moves, &natural);
             sc.cycles = self.ctx.cycles; sc.orders = ORDERS.to_vec(); sc.allow_ext_fail = false;
             self.nodes += 1;
-            let same = evaluate(&sc, &cells, sample, false).err().map_or(false, |e| e.msg == message);
+            let same = evaluate(&sc, &cells, sample, false).err().is_some_and(|e| e.msg == message);
             if !same { keep[body] = old; }
         }
         let bad: Vec<(usize, usize)> = keep.iter().enumerate().filter_map(|(b, o)| o.map(|i| (b, i))).collect();
@@ -169,7 +169,7 @@ impl Search<'_> {
         if let Some(&ok) = cache.get(&key) { return ok; }
         let result = merge(&self.ctx.base_cells, &self.pools[a].1[ai])
             .and_then(|c| merge(&c, &self.pools[b].1[bi]));
-        let ok = result.map_or(false, |c| {
+        let ok = result.is_some_and(|c| {
             let nat: Vec<bool> = self.moves.iter().map(|m| m.0 == self.pools[a].0 || m.0 == self.pools[b].0).collect();
             let mut sc = scaffold_ctx(self.ctx, &self.moves, &nat);
             sc.cycles = self.ctx.cycles; sc.orders = ORDERS.to_vec(); sc.allow_ext_fail = false;
@@ -180,7 +180,7 @@ impl Search<'_> {
         ok
     }
 
-    fn pair_dfs(&mut self, depth: usize, domains: Vec<Vec<usize>>, cells: &Cells, selected: Vec<Option<usize>>,
+    fn pair_dfs(&mut self, depth: usize, domains: &[Vec<usize>], cells: &Cells, selected: &[Option<usize>],
                 cache: &mut HashMap<(usize, usize, usize, usize), bool>) -> Option<Cells> {
         if Instant::now() >= self.end { return None; }
         if depth > self.best {
@@ -199,10 +199,10 @@ impl Search<'_> {
         };
         for &choice in &domains[body] {
             if Instant::now() >= self.end { break; }
-            let mut chosen = selected.clone(); chosen[body] = Some(choice);
+            let mut chosen = selected.to_owned(); chosen[body] = Some(choice);
             if self.violates_conflict(&chosen) { continue; }
             let Some(c) = merge(cells, &self.pools[body].1[choice]) else { continue; };
-            let mut remaining = domains.clone();
+            let mut remaining = domains.to_owned();
             remaining[body].clear();
             if self.pair_scaffold {
                 let natural: Vec<bool> = self.moves.iter().map(|m|
@@ -234,7 +234,7 @@ impl Search<'_> {
                 remaining[other] = kept;
             }
             if viable {
-                if let Some(answer) = self.pair_dfs(depth + 1, remaining, &c, chosen, cache) { return Some(answer); }
+                if let Some(answer) = self.pair_dfs(depth + 1, &remaining, &c, &chosen, cache) { return Some(answer); }
             }
         }
         None
@@ -257,7 +257,7 @@ impl Search<'_> {
         let next = if self.dynamic_order {
             (depth..self.pools.len()).min_by_key(|&i| {
                 self.pools[i].1.iter().filter(|hw|
-                    !hw.iter().any(|(p, v)| cells.get(p).map_or(false, |w| w != v))
+                    !hw.iter().any(|(p, v)| cells.get(p).is_some_and(|w| w != v))
                 ).count()
             }).unwrap()
         } else { depth };
@@ -372,7 +372,7 @@ fn main() -> Result<(), String> {
     let search_limit: Option<u64> = a.iter().position(|s| s == "--search-limit").map(|i|
         a.get(i + 1).ok_or("missing search limit")?.parse::<u64>().map_err(|_| "bad search limit")
     ).transpose()?;
-    if search_limit.map_or(false, |limit| limit < ctx.push_limit) { return Err("search limit must be at least the encoded acceptance limit".into()); }
+    if search_limit.is_some_and(|limit| limit < ctx.push_limit) { return Err("search limit must be at least the encoded acceptance limit".into()); }
     let seed_choices = if let Some(i) = a.iter().position(|s| s == "--seed-choices") {
         let path = a.get(i + 1).ok_or("missing seed choices")?;
         let json = parse_json(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)?;
@@ -401,8 +401,8 @@ fn main() -> Result<(), String> {
         search.repair(&problem, &out)
     } else if pair_mode {
         let domains: Vec<Vec<usize>> = search.pools.iter().map(|(_, p)| (0..p.len()).collect()).collect();
-        if domains.iter().any(|d| d.is_empty()) { None }
-        else { let selected = vec![None; search.pools.len()]; search.pair_dfs(0, domains, &ctx.base_cells, selected, &mut HashMap::new()) }
+        if domains.iter().any(std::vec::Vec::is_empty) { None }
+        else { let selected = vec![None; search.pools.len()]; search.pair_dfs(0, &domains, &ctx.base_cells, &selected, &mut HashMap::new()) }
     } else { search.dfs(0, &ctx.base_cells, &mut vec![false; moves.len()]) };
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     if let Some(c) = result.as_ref() {

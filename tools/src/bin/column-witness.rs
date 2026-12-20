@@ -1,6 +1,6 @@
 //! Export one deterministic column proposal with its actual partial scaffold.
 //! Diagnostic only; no search or design acceptance.
-use fastflyer_tools::{columns, contract::*, solve::*};
+use fastflyer_tools::{columns, contract::{load_ctx, Sample, evaluate, parse_json, J, jstr}, solve::{Move, internal_moves, port_bodies, scaffold_ctx, ser, write_solution}};
 use std::{fs, path::PathBuf};
 
 fn main() -> Result<(), String> {
@@ -13,7 +13,7 @@ fn main() -> Result<(), String> {
     let limit: u64 = a[6].parse().map_err(|_| "limit")?;
     let mut ctx = load_ctx(&problem, None)?; ctx.push_limit = limit;
     let target_port: Option<usize> = a.get(8).map(|s| s.parse()).transpose().map_err(|_| "target port")?;
-    let moves: Vec<Move> = internal_moves(&ctx).into_iter().filter(|m| target_port.map_or(true, |p| m.0 == p)).collect();
+    let moves: Vec<Move> = internal_moves(&ctx).into_iter().filter(|m| target_port.is_none_or(|p| m.0 == p)).collect();
     if moves.len() != 3 || moves.iter().any(|m| m.0 != moves[0].0) {
         return Err("requires one three-move body extension".into());
     }

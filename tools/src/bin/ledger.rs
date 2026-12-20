@@ -1,7 +1,7 @@
 // Compact per-tick action ledger. Usage: ledger FILE START END [LIMIT_OVERRIDE]
 // One line per piston action: tick, piston kind/dir/pos, extend/retract, load (sources moved),
 // moved-set x-range, material counts, and failures. Does not change simulator or format.
-use fastflyer::{debug::TickTrace,Block,Coord,Flyer,Kind};
+use fastflyer::{debug::TickTrace,Block,Coord,Flyer};
 use std::collections::BTreeMap;
 fn d(dir:u8)->&'static str{match dir{0=>"+x",1=>"-x",2=>"+y",3=>"-y",4=>"+z",_=>"-z"}}
 fn main()->Result<(),Box<dyn std::error::Error>>{

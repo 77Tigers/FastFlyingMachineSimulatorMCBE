@@ -1,8 +1,8 @@
 //! Research diagnostics: measure, audit, trace, screen, verify, samples.
-//! Successor of flyers/WIP/experiments/research_runner.rs with identical output
+//! Successor of `flyers/WIP/experiments/research_runner.rs` with identical output
 //! formats; `screen` and `samples` now run cases in parallel (`--jobs N`).
 use fastflyer::{debug::TickTrace, Block, Coord, Flyer};
-use fastflyer_tools::*;
+use fastflyer_tools::{Result, min_x, kind_counts, Shape, signature, fast_kind_counts, label, power, Check, flyers_in, par_map_ordered, checked_run, sample_cases, default_jobs};
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::Write;

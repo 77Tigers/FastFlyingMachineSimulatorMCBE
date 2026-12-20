@@ -42,7 +42,7 @@ fn main() {
             comp.push(x);
             for d in DIRS {
                 let n = nbr(x, d);
-                if !comp_of.contains_key(&n) && cells.get(&n).map_or(false, |&y| y & 15 == k) {
+                if !comp_of.contains_key(&n) && cells.get(&n).is_some_and(|&y| y & 15 == k) {
                     comp_of.insert(n, usize::MAX);
                     st.push(n);
                 }
@@ -83,7 +83,7 @@ fn main() {
         f.tick_traced(&mut tr, t0 + t).unwrap();
         for step in &tr.steps {
             let Some(mv) = &step.info.movement else { continue };
-            if !matches!(step.info.action, Some("extend") | Some("retract")) || mv.failure.is_some() {
+            if !matches!(step.info.action, Some("extend" | "retract")) || mv.failure.is_some() {
                 continue;
             }
             let ids: Vec<usize> = mv.sources.iter().filter_map(|s| at.get(s).copied()).collect();
@@ -93,7 +93,7 @@ fn main() {
             let actor = match step.info.active_piston {
                 Some(qn) => {
                     let id = at.get(&qn).copied();
-                    let c0 = id.map(|i| cells[&origins[i]]).unwrap_or(0);
+                    let c0 = id.map_or(0, |i| cells[&origins[i]]);
                     let dir = ((c0 >> 5) & 7).min(5) as usize;
                     let front = nbr(qn, DIRS[dir]);
                     let now: BTreeSet<usize> = DIRS.iter().filter(|&&d| nbr(qn, d) != front)

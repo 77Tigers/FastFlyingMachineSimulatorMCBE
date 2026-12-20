@@ -14,8 +14,8 @@ fn kinds(f:&Flyer)->BTreeMap<u8,usize>{
  let mut c=BTreeMap::new();for (_,b) in f.blocks(){if b.kind()!=Kind::PistonArm{*c.entry(b.kind() as u8).or_default()+=1;}}c
 }
 fn main()->Result<(),Box<dyn std::error::Error>>{
- let args:Vec<_>=env::args().collect();let file=&args[1];let period:usize=args.get(3).map(|s|s.parse().unwrap()).unwrap_or(6);
- let ticks:usize=args.get(2).map(|s|s.parse().unwrap()).unwrap_or(10000);
+ let args:Vec<_>=env::args().collect();let file=&args[1];let period:usize=args.get(3).map_or(6, |s|s.parse().unwrap());
+ let ticks:usize=args.get(2).map_or(10000, |s|s.parse().unwrap());
  println!("rng,phase_x,phase_z,push_limit,ticks,distance,extensions,end_blocks,conserved,repeat_period,repeat_all_periods,failures");
  for seed in [0,1,2,5,42] {for px in [0,7,8,15] {for pz in [0,7,8,15]{
   let mut f=Flyer::load(file)?;assert!(f.blocks().iter().all(|(_,b)| b.kind()!=Kind::Piston || (b.sticky() && b.direction()==1)));f.rng_state=seed;f.phase_x=px;f.phase_z=pz;

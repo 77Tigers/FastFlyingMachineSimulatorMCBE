@@ -171,3 +171,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 19,observer_only_3p33,12,3345,3333,55,10000
 14,observer_only_3bps,11,3011,3000,69,15000
 7,six_segments_2bps,13,2013,2000,42,12000
+6,seven_segments_2p5,14,2514,2500,44,17500

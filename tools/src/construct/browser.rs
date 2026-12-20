@@ -1,7 +1,7 @@
 //! The constructor for the graph editor: a timing in (see `Timing::read`) and maybe a flyer to go on from, a flyer or an error out. The page
 //! runs several of these, one per builder, that work together as in `build/crew.rs`: what one tells another goes through the page.
 //! Memory for the text comes from `ff_alloc` and goes back with `ff_free`, see `src/wasm.rs` of the engine.
-use super::{build::{self, crew::{Crew, Line}, explore::Explorer}, export::flies, import, layout::Layout, timing::{Plan, Timing, Without}};
+use super::{bits::Bits, build::{self, crew::{Crew, Line}, explore::Explorer}, estimate::{estimate, Graph}, export::flies, import, layout::Layout, plan::Plan, schedule::words, timing::{Timing, Without}};
 use fastflyer::Flyer;
 use std::{cell::RefCell, future::Future, pin::Pin, rc::Rc, task::{Context, Poll, Waker}};
 
@@ -172,6 +172,21 @@ pub extern "C" fn gc_go() -> u32 {
 #[no_mangle]
 pub unsafe extern "C" fn gc_timing(flyer: *const u8, length: usize) -> u32 {
     put(timing(bytes(flyer, length)))
+}
+/// The estimate of a graph that is given as text (see `Graph::read`), as JSON: 1, or 0 if it is an error.
+///
+/// # Safety
+/// `text` must point to `length` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn gc_estimate(text: *const u8, length: usize) -> u32 {
+    let read = std::str::from_utf8(bytes(text, length)).map_err(|e| e.to_string()).and_then(Graph::read);
+    put(read.map(|(graph, wish)| Output { bytes: estimate(&graph, &wish).json(&graph).into_bytes(), ..Output::default() }))
+}
+/// The words with so many moves in a cycle, see `schedule::words`, with spaces between them.
+#[no_mangle]
+pub extern "C" fn gc_words(cycle: usize, moves: usize, limit: usize) -> u32 {
+    let text = |word: &Bits| (0..cycle).map(|t| if word.has(t) { '1' } else { '0' }).collect::<String>();
+    put(Ok(Output { bytes: words(cycle, moves, limit).iter().map(text).collect::<Vec<_>>().join(" ").into_bytes(), ..Output::default() }))
 }
 #[no_mangle]
 pub extern "C" fn gc_ptr() -> *const u8 {

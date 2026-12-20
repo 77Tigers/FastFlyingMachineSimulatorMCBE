@@ -1,7 +1,13 @@
+//! graph-construct build [--from FLYER] [--timing TIMING] [--steps N] [--seed N] [-o OUT] [--patience N] [--seeds N]    makes a flyer for a timing
+//!     (from standard input if there is no --timing). With --why, here and for explore and fuzz, it also says what came to nothing, and why
 //! graph-construct explore FLYER SECONDS [SEED] [OUT] [--without BLOCK,BLOCK]    looks for a lighter flyer of the same speed, whose graph
 //!     changes a little at a time. The blocks to leave out: slime honey piston sticky redstone observer rod (a timing has a line "without rod sticky" for that)
 //! graph-construct free WORD...    the timing in which any segment may make the moves of any other
+//! graph-construct estimate    the push limit that a graph should need and a timing for it, as JSON (the graph on standard input: see construct/estimate.rs)
+//! graph-construct options MOVES CYCLE RESTS [even]    all words, and the pushes and pulls that are possible between any two of them, as JSON
+//! graph-construct timing FLYER    the timing of a flyer, as `build` reads it
 //! graph-construct check FLYER...     does the constructor's physics accept these flyers?
+//! graph-construct read FLYER...    can the builder go on from these flyers? If not, what it would have to build anew, and why
 //! graph-construct parts TIMING FLYER...    per segment: glue that a piston or power block needs, other glue, power, pistons
 //! graph-construct squeeze DIR [--full] [--seeds N] [--ms N] [--only TEXT] [--mix NAME=N,NAME=N]...
 //!     compares squeezers: the usual mix and each other one (how many turns each squeezer gets) do a small build of every timing DIR/*.txt
@@ -11,7 +17,7 @@
 //!     With --patience it stops by itself instead, after N times the work that the lowest PL took, and shows the PLs. With --targets it measures those two instead (5 usual builds, the middle one; the best of 2 with 14 times the steps)
 //! graph-construct fuzz N FLYER...    change each flyer N times at random: does the physics agree with the simulator?
 use fastflyer::Flyer;
-use fastflyer_tools::construct::{build::{self, trial}, export::flies, import, layout::*, physics::Atom, timing::{Plan, Timing, Without}, ways::Ways};
+use fastflyer_tools::construct::{build::{self, trial}, estimate::{estimate, Graph}, export::flies, import, layout::{Layout, step, Cell, Kind, Lane}, physics::Atom, plan::Plan, schedule::options, timing::{word, Timing, Without}, ways::Ways};
 use std::collections::BTreeMap;
 use std::sync::{atomic::{AtomicUsize, Ordering::Relaxed}, Mutex};
 
@@ -19,9 +25,9 @@ use std::sync::{atomic::{AtomicUsize, Ordering::Relaxed}, Mutex};
 struct Random(u64);
 impl Random {
     fn below(&mut self, n: usize) -> usize {
-        self.0 = self.0.wrapping_add(0x9e3779b97f4a7c15);
-        let z = (self.0 ^ self.0 >> 30).wrapping_mul(0xbf58476d1ce4e5b9);
-        let z = (z ^ z >> 27).wrapping_mul(0x94d049bb133111eb);
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let z = (self.0 ^ self.0 >> 30).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        let z = (z ^ z >> 27).wrapping_mul(0x94d0_49bb_1331_11eb);
         ((z ^ z >> 31) % n as u64) as usize
     }
 }
@@ -62,7 +68,7 @@ fn change(l: &mut Layout, random: &mut Random) -> &'static str {
     name
 }
 
-fn fuzz(n: usize, files: &[String]) {
+fn fuzz(n: usize, files: &[String], why: bool) {
     let mut table: BTreeMap<(&str, bool, bool), usize> = BTreeMap::new();
     let mut reasons: BTreeMap<String, usize> = BTreeMap::new();
     for file in files {
@@ -92,10 +98,10 @@ fn fuzz(n: usize, files: &[String]) {
             *table.entry((name, problems.is_empty(), real)).or_default() += 1;
             if problems.is_empty() && !real {
                 println!("{file}: {name}: accepted but does not fly, loads {:?}, {:?}", l.loads(), l.cells.last());
-                if std::env::var("SHOW").is_ok() {
+                if why {
                     let &Cell { lane, x, .. } = l.cells.last().unwrap();
                     let close = |at: Lane, y: i32| (at.0 - lane.0).abs() + (at.1 - lane.1).abs() <= 1 && (y - x).abs() < 6;
-                    l.world.segments.iter().enumerate().for_each(|(s, w)| println!("   {s}: {:b} {}", w.moves, l.world.slime[s]));
+                    l.world.segments.iter().enumerate().for_each(|(s, w)| println!("   {s}: {:?} {}", w.moves, l.world.slime[s]));
                     l.cells.iter().filter(|c| close(c.lane, c.x)).for_each(|c| println!("   {c:?}"));
                     for (q, &(at, y)) in l.pistons.iter().enumerate().filter(|(_, p)| close(p.0, p.1)) {
                         println!("   piston {at:?} {y} {:?}", l.world.pistons[q]);
@@ -103,7 +109,7 @@ fn fuzz(n: usize, files: &[String]) {
                 }
                 l.flyer(1000).save("target/fuzz.flyer").unwrap();
             }
-            if problems.len() == 1 && real && name == "add glue" && std::env::var("SHOW").is_ok() {
+            if problems.len() == 1 && real && name == "add glue" && why {
                 println!("{file} {}", problems[0]);
             }
             if problems.len() == 1 && real {
@@ -242,7 +248,9 @@ fn race(args: &[String]) {
     // With --patience a search stops by itself, and the PL is what counts too.
     let free = option("--patience").is_some();
     let only = option("--only").unwrap_or("");
-    let files: Vec<&String> = args[1..].iter().filter(|a| a.ends_with(".txt") && a.contains(only)).collect();
+    let files: Vec<&String> = args[1..].iter().filter(|a| std::path::Path::new(a)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("txt")) && a.contains(only)).collect();
     let name = |file: &str| std::path::Path::new(file).file_stem().unwrap().to_str().unwrap().to_string();
     let plan = |file: &str| Plan::new(&Timing::read(&std::fs::read_to_string(file).expect(file)).unwrap()).unwrap();
     let pl = |layout: Option<Layout>| layout.map_or(usize::MAX, |l| l.loads().into_iter().max().unwrap());
@@ -250,7 +258,7 @@ fn race(args: &[String]) {
         for file in files {
             let (plan, steps) = { let p = plan(file); let s = build::usual_steps(&p); (p, s) };
             let mut usual: Vec<usize> = (1..=5).map(|seed| pl(build::build(&plan, steps, seed, None))).collect();
-            usual.sort();
+            usual.sort_unstable();
             let long = (1..=2).map(|seed| pl(build::build(&plan, steps * 14, seed, None))).min().unwrap();
             println!("{} {} {}", name(file), usual[2], long.min(usual[0]));
         }
@@ -281,6 +289,9 @@ fn race(args: &[String]) {
 
 fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
+    // More about what went on.
+    let why = args.iter().any(|a| a == "--why");
+    args.retain(|a| a != "--why");
     match args.first().map(String::as_str) {
         Some("check") => {
             let (mut good, mut bad, mut skipped) = (0, 0, 0);
@@ -303,6 +314,16 @@ fn main() {
             }
             println!("{good} accepted, {bad} rejected, {skipped} skipped");
         }
+        Some("read") => for file in &args[1..] {
+            match import::layout(&Flyer::load(file).expect(file)).and_then(|layout| build::known::missing(&layout)) {
+                Ok(missing) if missing.is_empty() => println!("whole {file}"),
+                Ok(missing) => {
+                    println!("PART  {file}: {} pistons", missing.len());
+                    for why in &missing { println!("      {why}"); }
+                }
+                Err(reason) => println!("NOT   {file}: {reason}"),
+            }
+        },
         Some("build") => {
             let option = |name: &str| args.iter().position(|a| a == name).map(|i| args[i + 1].clone());
             // A known flyer: go on from its layout, with its timing or another one with the same words.
@@ -329,7 +350,7 @@ fn main() {
                 });
                 let mut all: Vec<(usize, f64)> = (1..=seeds.parse().unwrap()).map(one).collect();
                 all.sort_by(|a, b| a.1.total_cmp(&b.1));
-                if std::env::var("SHOW").is_ok() {
+                if why {
                     println!("{:?}", all.iter().map(|a| format!("{:.2}", a.1)).collect::<Vec<_>>());
                 }
                 let mean = |of: &dyn Fn(&(usize, f64)) -> f64| all.iter().map(of).sum::<f64>() / all.len() as f64;
@@ -343,8 +364,11 @@ fn main() {
             } else {
                 build::build(&plan, steps, seed, known.as_ref())
             };
-            let Some(layout) = layout else { return println!("nothing found") };
             let took = began.elapsed();
+            if why {
+                plan.misses().into_iter().for_each(|(why, count)| println!("{count:8} {why}"));
+            }
+            let Some(layout) = layout else { return println!("nothing found") };
             let (loads, problems) = (layout.loads(), layout.problems());
             let limit = loads.iter().copied().max().unwrap();
             let flyer = layout.flyer(limit);
@@ -358,6 +382,17 @@ fn main() {
                 flyer.save(out).unwrap();
             }
         }
+        Some("options") => {
+            let number = |i: usize| args.get(i).and_then(|n| n.parse().ok()).expect("MOVES CYCLE RESTS");
+            println!("{}", options(number(1), number(2) as i32, number(3), args.get(4).is_some_and(|a| a == "even")));
+        }
+        Some("estimate") => match Graph::read(&std::io::read_to_string(std::io::stdin()).expect("a graph")) {
+            Ok((graph, wish)) => println!("{}", estimate(&graph, &wish).json(&graph)),
+            Err(reason) => {
+                eprintln!("{reason}");
+                std::process::exit(1)
+            }
+        },
         Some("timing") => match import::layout(&Flyer::load(&args[1]).expect("FLYER")).and_then(|l| Ok((Timing::of(&l)?, l.loads()))) {
             Ok((timing, loads)) => print!("loads {loads:?}\n{}", timing.write()),
             Err(reason) => {
@@ -370,16 +405,16 @@ fn main() {
             let riders = l.riders();
             for (s, load) in l.loads().into_iter().enumerate() {
                 let own = |glue: bool| l.cells.iter().filter(|c| c.segment == s && (c.kind == Kind::Glue) == glue).count();
-                println!("segment {s}: load {load} = {} glue + {} power + {} pistons, per move {:?}", own(true), own(false), load - own(true) - own(false), (0..l.world.c).filter(|&t| l.world.segments[s].goes(t)).map(|t| riders[s][t as usize]).collect::<Vec<_>>());
+                println!("segment {s}: load {load} = {} glue + {} power + {} pistons, per move {:?}", own(true), own(false), load - own(true) - own(false), (0..l.world.c).filter(|&t| l.world.segments[s].goes(t)).map(|t| riders[s * l.world.c as usize + t as usize]).collect::<Vec<_>>());
             }
             for (q, &(lane, x)) in l.world.pistons.iter().zip(&l.pistons) {
                 println!("{} {} at {lane:?} x {x}", if q.sticky { "pull" } else { "push" }, q.victim);
                 for r in &q.roles {
-                    println!("   fire {} contact {} carry {:?} wait {:b}", r.fire, l.world.contact(q, r), r.carry, r.wait);
+                    println!("   fire {} contact {} carry {:?} wait {:?}", r.fire, l.world.contact(q, r), r.carry, r.wait);
                 }
                 for (a, at, y) in l.atoms() {
                     if (at.0 - lane.0).abs() + (at.1 - lane.1).abs() <= 1 && (y - x).abs() < 4 && !matches!(a, Atom::Piston(_)) {
-                        println!("      {a:?} {} {} carries {:b} fires {}", at == lane, y - x, l.world.carried(a, &q.roles[0], at != lane, y - x), l.world.fires(a, q, &q.roles[0], at != lane, y - x));
+                        println!("      {a:?} {} {} carries {:?} fires {}", at == lane, y - x, l.world.carried(a, &q.roles[0], at != lane, y - x), l.world.fires(a, q, &q.roles[0], at != lane, y - x));
                     }
                 }
             }
@@ -388,9 +423,9 @@ fn main() {
             let text = std::io::read_to_string(std::io::stdin()).unwrap();
             let plan = Plan::new(&Timing::read(&text).unwrap()).unwrap();
             for group in &plan.groups {
-                println!("segment {}, moves {:b}", group.victim, group.moves);
-                for (set, spots) in &group.sets {
-                    println!("  {} {:b}: {spots:?}", set.0, set.1);
+                println!("segment {}, moves {:?}", group.victim, group.moves);
+                for share in &group.shares {
+                    println!("  {} {:?}: {:?}", share.arrow, share.moves, share.spots);
                 }
             }
             for (i, spot) in plan.spots.iter().enumerate() {
@@ -406,21 +441,25 @@ fn main() {
             println!("{:?}", bench.parts(0).expect("a flyer that can be read"));
         },
         Some("free") => {
-            let words: Vec<u64> = args[1..].iter().map(|w| w.bytes().enumerate().fold(0, |set, (t, b)| set | ((b == b'1') as u64) << t)).collect();
-            print!("{}", Ways::new(args[1].len() as i32, words[0].count_ones() as i32, Without::default()).timing(&words, &|_, _| true).write());
+            let words: Vec<_> = args[1..].iter().map(|w| word(w)).collect();
+            print!("{}", Ways::new(args[1].len() as i32, Without::default()).timing(&words, &|_, _| true).write());
         }
         Some("explore") => {
+            let relief = args.iter().position(|a| a == "--relief").map(|i| args.remove(i)).is_some();
             let layout = import::layout(&Flyer::load(&args[1]).expect("FLYER")).unwrap();
-            let without = args.iter().position(|a| a == "--without").map_or(Ok(Without::default()), |i| Without::read(args.remove(i + 1).split(',')).map(|w| { args.remove(i); w })).unwrap();
+            let without = args.iter().position(|a| a == "--without").map_or(Ok(Without::default()), |i| Without::read(args.remove(i + 1).split(',')).inspect(|_w| { args.remove(i); })).unwrap();
             let (began, seconds, seed) = (std::time::Instant::now(), args[2].parse().expect("SECONDS"), args.get(3).map_or(1, |s| s.parse().expect("SEED")));
             let least = Mutex::new(vec![usize::MAX]);
-            let best = build::explore::explore(&layout, without, seconds, seed, &|loads, _| {
+            let (best, did) = build::explore::explore(&layout, without, seconds, seed, relief, &|loads, _| {
                 let mut least = least.lock().unwrap();
                 if loads < &least[..] {
                     if loads[0] < least[0] { println!("{:6.2} s: PL {}, {} segments", began.elapsed().as_secs_f64(), loads[0], loads.len()); }
                     *least = loads.to_vec();
                 }
             });
+            if why {
+                print!("{did}");
+            }
             let mut loads = best.loads();
             loads.sort_by(|a, b| b.cmp(a));
             let flyer = best.flyer(loads[0]);
@@ -431,7 +470,7 @@ fn main() {
         }
         Some("squeeze") => squeeze(&args[1..]),
         Some("race") => race(&args[1..]),
-        Some("fuzz") => fuzz(args[1].parse().expect("N"), &args[2..]),
+        Some("fuzz") => fuzz(args[1].parse().expect("N"), &args[2..], why),
         _ => eprintln!("usage: graph-construct build | timing FLYER | check FLYER... | parts TIMING FLYER... | squeeze DIR | race TARGETS FILE... | fuzz N FLYER..."),
     }
 }

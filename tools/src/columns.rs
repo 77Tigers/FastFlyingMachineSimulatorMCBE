@@ -1,7 +1,7 @@
 //! Coupled self-powered columns. Propose the whole burst before scoring any piston.
 //! No reference hardware or fixed assignment of piston identities to slots is used.
-use crate::contract::*;
-use crate::solve::*;
+use crate::contract::{Cells, DIRS, nbr, ARM, Ctx, Sample, evaluate};
+use crate::solve::{BodyT, hash_cells, ORDERS, Decomp, internal_moves, Move, port_bodies, scaffold_ctx, par_eval, timed_actors, timed_actors_r, rider_actors};
 use fastflyer::{Block, Coord, Kind};
 use std::collections::BTreeSet;
 use std::time::Instant;
@@ -94,7 +94,7 @@ pub fn search(ctx: &Ctx, threads: usize, deadline: Instant, wide: bool, bootstra
     let all_moves = internal_moves(ctx);
     // Keep other bodies' natural actions in ctx. Only this body's missing
     // actions may be replaced by a partial proposal's supplied scaffold.
-    let moves: Vec<Move> = all_moves.iter().copied().filter(|m| target_port.map_or(true, |p| m.0 == p) && keep_natural != Some(m.1)).collect();
+    let moves: Vec<Move> = all_moves.iter().copied().filter(|m| target_port.is_none_or(|p| m.0 == p) && keep_natural != Some(m.1)).collect();
     let bodies = port_bodies(ctx, base);
     let mut out = Decomp { cands: vec![], log: vec![] };
     if let Some(p) = target_port {
@@ -106,7 +106,7 @@ pub fn search(ctx: &Ctx, threads: usize, deadline: Instant, wide: bool, bootstra
     let n = b.word.len();
     let sample = Sample { rng: ctx.rng, px: ctx.px, pz: ctx.pz };
     let strict = completion_context(ctx);
-    let survives_counterexample = |cx: &Ctx, cells: &Cells| counterexample.map_or(true, |s| evaluate(cx, cells, s, false).is_ok());
+    let survives_counterexample = |cx: &Ctx, cells: &Cells| counterexample.is_none_or(|s| evaluate(cx, cells, s, false).is_ok());
     for (count, dual) in [(3, false), (2, false), (3, true), (2, true)] {
         if count > moves.len() { continue; }
         if Instant::now() >= deadline { break; }
@@ -167,7 +167,7 @@ pub fn search(ctx: &Ctx, threads: usize, deadline: Instant, wide: bool, bootstra
                 }
                 let mut unique = BTreeSet::new();
                 let completed: Vec<Cells> = actors.into_iter().filter_map(|(a, _)| {
-                    if a.iter().any(|(p, v)| c.get(p).map_or(false, |old| old != v)) { return None; }
+                    if a.iter().any(|(p, v)| c.get(p).is_some_and(|old| old != v)) { return None; }
                     let mut cc = c.clone(); cc.extend(a);
                     if unique.insert(hash_cells(&cc)) { Some(cc) } else { None }
                 }).collect();
@@ -175,7 +175,7 @@ pub fn search(ctx: &Ctx, threads: usize, deadline: Instant, wide: bool, bootstra
                 completed_tested += scores.iter().filter(|r| r.0.is_finite()).count();
                 if let Some((j, r)) = scores.iter().enumerate().filter(|(_, r)| r.0.is_finite() && !r.1)
                     .min_by(|a, b| a.1.0.total_cmp(&b.1.0)) {
-                    if best_completion.as_ref().map_or(true, |(score, _, _)| r.0 < *score) {
+                    if best_completion.as_ref().is_none_or(|(score, _, _)| r.0 < *score) {
                         if let Err(error) = evaluate(&strict, &completed[j], sample, false) {
                             let hardware = completed[j].iter().filter(|(p, _)| !base.contains_key(p))
                                 .map(|(p, v)| format!("[{},{},{},{}]", p.x, p.y, p.z, v)).collect::<Vec<_>>().join(",");
@@ -206,6 +206,7 @@ pub fn search(ctx: &Ctx, threads: usize, deadline: Instant, wide: bool, bootstra
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::contract::load_ctx;
 
     #[test]
     fn completed_column_checks_reject_a_body_with_no_actuator() {
@@ -218,7 +219,7 @@ mod tests {
         flyer.save(dir.join("input.flyer")).unwrap();
         fs::write(dir.join("problem.json"), r#"{"version":1,"flyer":"input.flyer","period_ticks":6,"advance":1,"cycles":1,"recurrence":"advance","ports":[{"name":"body","role":"output","at":[1,0,0],"word":"mww"}]}"#).unwrap();
         let ctx = load_ctx(&dir.join("problem.json"), None).unwrap();
-        assert!(ctx.orders.is_empty());
+        assert_eq!(ctx.orders, [] as [fastflyer::PrescribedOrder; 0]);
         let strict = completion_context(&ctx);
         let failure = evaluate(&strict, &strict.base_cells, Sample { rng: 0, px: 0, pz: 0 }, false).err().expect("a missing actuator must never pass completion checking");
         assert!(failure.msg.contains("expected move"));
