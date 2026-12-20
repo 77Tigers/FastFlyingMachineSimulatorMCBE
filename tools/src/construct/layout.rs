@@ -1,5 +1,5 @@
 //! A flyer as segments and pistons, all placed as they are at tick 0 of the cycle.
-use super::physics::{Atom, On, Piston, Track, World, REACH};
+use super::physics::{middle, Atom, On, Piston, Track, World};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// (y, z): blocks never leave their lane.
@@ -73,7 +73,8 @@ impl Layout {
         let mut places: Vec<_> = self.cells.iter().map(|c| (c.lane, c.x)).collect();
         places.sort();
         out.extend(places.windows(2).filter(|w| w[0] == w[1]).map(|w| format!("two blocks at {:?}", w[0])));
-        let mut known: BTreeMap<(Atom, Atom, bool), u64> = BTreeMap::new();
+        let (reach, words) = (self.world.reach(), self.world.words());
+        let mut known: BTreeMap<(Atom, Atom, bool), Vec<u64>> = BTreeMap::new();
         let mut lanes: BTreeMap<Lane, Vec<(Atom, i32)>> = BTreeMap::new();
         atoms.iter().for_each(|&(a, at, x)| lanes.entry(at).or_default().push((a, x)));
         for &(a, at, x) in &atoms {
@@ -81,11 +82,16 @@ impl Layout {
                 let (to, apart) = ((at.0 + side.0, at.1 + side.1), side != (0, 0));
                 for &(b, y) in lanes.get(&to).into_iter().flatten() {
                     let d = y - x;
-                    if d.abs() > REACH || (!apart && (b, y) <= (a, x)) {
+                    if d.abs() > reach || (!apart && (b, y) <= (a, x)) {
                         continue;
                     }
-                    let bad = *known.entry((a, b, apart)).or_insert_with(|| self.world.clash(a, b, apart));
-                    if bad >> (d + REACH) & 1 == 1 {
+                    let bad = known.entry((a, b, apart)).or_insert_with(|| {
+                        let mut bad = vec![0; words];
+                        self.world.clash(a, b, apart, &mut bad);
+                        bad
+                    });
+                    let bit = (d + middle(words)) as usize;
+                    if bad[bit / 64] >> (bit % 64) & 1 == 1 {
                         out.push(format!("{a:?} at {at:?} x {x} and {b:?} at {to:?} x {y}"));
                     }
                 }

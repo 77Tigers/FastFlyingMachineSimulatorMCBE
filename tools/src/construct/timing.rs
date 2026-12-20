@@ -4,7 +4,7 @@
 //! exact blocks around it. `physics` decides which spots work, so a timing that cannot be built gives no spots.
 use super::layout::{step, Kind, Lane, Layout};
 use super::side_by_side;
-use super::physics::{Atom, On, Piston, Role, Segments, Track, World, MOST, REACH};
+use super::physics::{Atom, On, Piston, Role, Segments, Track, World, MOST};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -299,7 +299,7 @@ pub struct Memory {
 impl Memory {
     /// Time to start over: it takes about 100 MB.
     pub fn full(&self) -> bool {
-        self.clashes.lock().unwrap().len() > 500_000
+        self.clashes.lock().unwrap().count() > 500_000
     }
 }
 
@@ -540,7 +540,8 @@ impl Plan {
 
     fn surroundings(&mut self, id: usize, contact: i32, plate: i32, source: usize) -> Option<Spot> {
         let (world, q) = (&self.world, &self.world.pistons[id]);
-        let fits = |atom: Atom, side: bool, dx: i32| dx.abs() <= REACH && !world.clashes(Atom::Piston(id), atom, side, dx);
+        let reach = world.reach();
+        let fits = |atom: Atom, side: bool, dx: i32| dx.abs() <= reach && !world.clashes(Atom::Piston(id), atom, side, dx);
         let blocks = [Atom::Glue(q.victim), Atom::Solid(q.victim), Atom::Power(q.victim, On::Still)];
         if !fits(blocks[0], false, contact + plate) || !(0..plate).all(|k| blocks[1..].iter().all(|&a| fits(a, false, contact + k))) {
             return None;
@@ -553,8 +554,8 @@ impl Plan {
         for segment in [source].into_iter().chain((0..world.segments.len()).filter(|&s| s != source)) {
             for side in [true, false] {
                 let carriers: Vec<_> = q.roles.iter().map(|r| world.carriers(segment, r, side)).collect();
-                for dx in -REACH..=REACH {
-                    let carried = || carriers.iter().zip(&open).map(|(ticks, o)| o & ticks[(dx + REACH) as usize]);
+                for dx in -reach..=reach {
+                    let carried = || carriers.iter().zip(&open).map(|(ticks, o)| o & ticks[(dx + reach) as usize]);
                     if carried().any(|c| c != 0) && (side || dx != contact) && fits(Atom::Glue(segment), side, dx) {
                         cells.push((Near { segment, side, dx }, carried().collect()));
                     }
@@ -640,7 +641,7 @@ impl Plan {
     /// Do these two get in each other's way? `same`: all segments are of the same material.
     fn clash(&mut self, a: Block, b: Block, same: bool) -> bool {
         let apart = (a.1.0 - b.1.0).abs() + (a.1.1 - b.1.1).abs();
-        if a == b || apart > 1 || (a.2 - b.2).abs() > REACH {
+        if a == b || apart > 1 {
             return false;
         }
         let (one, two) = match (a.0, b.0) {

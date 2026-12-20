@@ -211,16 +211,7 @@ impl State {
     }
     fn place(&self, y: &Symmetry, s: usize, at: At) -> At {
         let (a, b) = turned(y.turn, lane(at.0));
-        let (a, b, board) = (a + self.middle.0, b + self.middle.1, 0..SIZE as i32);
-        // Off the board: a lane where nothing is allowed.
-        (if board.contains(&a) && board.contains(&b) { number((a, b)) } else { 0 }, at.1 + y.shift[s])
-    }
-    /// Everything moves by this many lanes.
-    pub(super) fn slide(&mut self, by: Lane) {
-        if let Some(y) = &self.symmetry {
-            let turned = turned(y.turn, by);
-            self.middle = (self.middle.0 + by.0 - turned.0, self.middle.1 + by.1 - turned.1);
-        }
+        (number((a + self.middle.0, b + self.middle.1)), at.1 + y.shift[s])
     }
     /// Puts the middle near this lane.
     pub(super) fn around(&mut self, at: Lane, mixer: &mut Mixer) {

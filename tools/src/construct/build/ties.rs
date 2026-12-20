@@ -71,13 +71,14 @@ impl Builder<'_> {
     /// Per segment, as bits: the others with glue that sticks to its own if it is the same.
     pub(super) fn touching(&self, glue: &[Vec<At>]) -> Vec<Segments> {
         let mut out: Vec<Segments> = vec![0; self.n];
-        let lanes = Lanes::new(glue);
+        let (lanes, middle) = (Lanes::new(glue), self.tables.middle);
         for (s, own) in glue.iter().enumerate() {
             for &(i, x) in own {
-                for (j, apart) in [(i, 0), (i + 1, 1), (i + SIZE, 1)] {
+                for (j, apart) in [(i, 0), (i + 1, 1), (i + ROW, 1)] {
                     for &(t, y) in lanes.at(j) {
                         let t = t as usize;
-                        if t != s && out[s] >> t & 1 == 0 && (y - x).abs() <= REACH && self.tables.touch[s * self.n + t][apart] >> (y - x + REACH) & 1 == 1 {
+                        let bit = (y - x + middle) as usize;
+                        if t != s && out[s] >> t & 1 == 0 && (y - x).abs() <= middle && self.tables.touch(s, t)[apart * self.tables.words + bit / 64] >> (bit % 64) & 1 == 1 {
                             out[s] |= 1 << t;
                             out[t] |= 1 << s;
                         }

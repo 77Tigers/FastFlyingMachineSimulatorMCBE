@@ -75,7 +75,6 @@ impl Bench {
             if done >= 1.0 {
                 return Some((weight(&found.rank), used));
             }
-            b.centre(&mut found.state);
             let at = b.somewhere(&found.state);
             let most = b.most(found.energy, heat * (1.0 - done));
             let turn = Instant::now();

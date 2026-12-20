@@ -98,7 +98,7 @@ impl Builder<'_> {
                 if columns.insert((group, share), plan.world.pistons[spot].column).is_none() {
                     for role in &self.tables.rides[spot] {
                         for s in 0..self.n {
-                            let ticks = Self::ticks(role, s, near.iter().copied());
+                            let ticks = self.ticks(role, s, near.iter().copied());
                             (0..c).for_each(|t| ride[s * c + t] += (ticks >> t & 1) as u32);
                         }
                     }
@@ -369,21 +369,18 @@ impl Builder<'_> {
         if lay.state.symmetry.as_ref().is_some_and(|y| y.swaps()) {
             half[1] = half[0];
         }
-        let shift = [(0, SIZE, half[0]), (1, SIZE, half[1]), (2, LONG, 0.0)].map(|(k, size, half)| {
+        let shift = [(0, half[0]), (1, half[1]), (2, 0.0)].map(|(k, half)| {
             let (low, high) = lay.at.iter().fold((f64::MAX, f64::MIN), |r, p| (r.0.min(p[k]), r.1.max(p[k])));
-            ((size as f64 - low - high) / 2.0 - half).round() + half
+            (MIDDLE as f64 - (low + high) / 2.0 - half).round() + half
         });
         let goals: Vec<Place> = lay.at.iter().map(|p| [p[0] + shift[0], p[1] + shift[1], p[2] + shift[2]]).collect();
-        let inside = |at: [i32; 3]| at.iter().zip([SIZE, SIZE, LONG]).all(|(v, size)| (2..size as i32 - 2).contains(v));
         let slope: Vec<f64> = lay.loads.iter().map(|&l| { let l = (l as usize).min(100); self.price.0[l + 1] - self.price.0[l] }).collect();
         let top = slope.iter().copied().fold(0.0, f64::max);
         // About where each segment will have blocks.
         let mut about: Vec<Vec<At>> = vec![vec![]; self.n];
         for (p, goal) in lay.points.iter().zip(&goals) {
             let at = goal.map(|v| v.round() as i32);
-            if inside(at) {
-                p.ends.iter().for_each(|e| about[e.0].push((number((at[0], at[1])), at[2] + e.1 as i32)));
-            }
+            p.ends.iter().for_each(|e| about[e.0].push((number((at[0], at[1])), at[2] + e.1 as i32)));
         }
         let (mut state, mut atoms, mut left) = (lay.state.clone(), vec![], vec![]);
         if let Some(y) = &lay.state.symmetry {
@@ -399,7 +396,7 @@ impl Builder<'_> {
             let mut near: Vec<(f64, At)> = vec![];
             for (a, b, c) in (-OFF..=OFF).flat_map(|a| (-OFF..=OFF).flat_map(move |b| (-OFF..=OFF).map(move |c| (a, b, c)))) {
                 let at = [goal[0].round() as i32 + a, goal[1].round() as i32 + b, goal[2].round() as i32 + c];
-                if a.abs() + b.abs() + c.abs() <= OFF && inside(at) {
+                if a.abs() + b.abs() + c.abs() <= OFF {
                     near.push((top * (0..3).map(|k| (at[k] as f64 - goal[k]).abs()).sum::<f64>(), (number((at[0], at[1])), at[2])));
                 }
             }

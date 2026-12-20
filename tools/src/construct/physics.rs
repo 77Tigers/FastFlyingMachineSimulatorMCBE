@@ -7,10 +7,10 @@
 //! of e+1 and e+2, retracts (and pulls) in e+2 and can be moved again from e+4 on. If it still has power in e+2 it stays
 //! out until that is gone (`Role::hold` ticks), and all of that is so much later.
 
-/// Offsets further than this never matter.
-pub const REACH: i32 = 31;
-/// Bit `offset + REACH`: that offset is in the set.
-pub type Offsets = u64;
+/// A set of offsets is some numbers: the bit `offset + middle` says whether that one is in it.
+pub fn middle(words: usize) -> i32 {
+    32 * words as i32 - 1
+}
 /// Some of the segments, as bits.
 pub type Segments = u128;
 /// More than these do not fit in there.
@@ -125,16 +125,34 @@ impl World {
         }
     }
 
-    /// Offsets `x of b - x of a` (at tick 0) that go wrong at some tick, when b is in the lane of `a` or beside it.
-    pub fn clash(&self, a: Atom, b: Atom, side: bool) -> Offsets {
-        (-REACH..=REACH).filter(|&d| self.clashes(a, b, side, d)).fold(0, |set, d| set | 1 << (d + REACH))
+    /// The moves that a segment makes per cycle.
+    pub fn steps(&self) -> i32 {
+        self.segments.first().map_or(0, |s| s.made(self.c))
+    }
+
+    /// Things that are further apart than this along x never meet.
+    pub fn reach(&self) -> i32 {
+        2 * self.steps() + 5
+    }
+
+    /// How many numbers a set of offsets needs.
+    pub fn words(&self) -> usize {
+        (self.reach() as usize + 1).div_ceil(32)
+    }
+
+    /// Offsets `x of b - x of a` (at tick 0) that go wrong at some tick, when b is in the lane of `a` or beside it, as a set.
+    pub fn clash(&self, a: Atom, b: Atom, side: bool, out: &mut [u64]) {
+        out.fill(0);
+        let middle = middle(out.len());
+        for d in -self.reach()..=self.reach() {
+            let bit = (d + middle) as usize;
+            out[bit / 64] |= (self.bad(a, b, side, d) as u64) << (bit % 64);
+        }
     }
 
     /// The same for one offset.
     pub fn clashes(&self, a: Atom, b: Atom, side: bool, d: i32) -> bool {
-        // Beyond this they never meet.
-        let far = self.segments.first().map_or(0, |s| 2 * s.made(self.c)) + 5;
-        d.abs() <= far && self.bad(a, b, side, d)
+        d.abs() <= self.reach() && self.bad(a, b, side, d)
     }
 
     fn bad(&self, a: Atom, b: Atom, side: bool, d: i32) -> bool {
@@ -247,13 +265,13 @@ impl World {
         }).fold(0, |set, t| set | 1 << t)
     }
 
-    /// For every offset from -REACH on: the ticks at which glue of segment s there carries the piston in this role.
-    pub fn carriers(&self, s: usize, role: &Role, side: bool) -> [u64; 2 * REACH as usize + 1] {
-        let mut out = [0; 2 * REACH as usize + 1];
+    /// For every offset from -reach on: the ticks at which glue of segment s there carries the piston in this role.
+    pub fn carriers(&self, s: usize, role: &Role, side: bool) -> Vec<u64> {
+        let mut out = vec![0; 2 * self.reach() as usize + 1];
         for t in (0..self.c).filter(|&t| self.segments[s].goes(t) && role.track.goes(t)) {
             for gap in if side { &[0][..] } else { &[-1, 1] } {
-                let d = gap + role.at(t) - self.segments[s].made(t) + REACH;
-                if let Some(ticks) = usize::try_from(d).ok().and_then(|d| out.get_mut(d)) {
+                let d = gap + role.at(t) - self.segments[s].made(t) + self.reach();
+                if let Some(ticks) = out.get_mut(d as usize) {
                     *ticks |= 1 << t;
                 }
             }

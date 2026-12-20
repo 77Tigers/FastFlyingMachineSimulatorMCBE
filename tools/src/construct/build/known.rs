@@ -83,13 +83,13 @@ impl Builder<'_> {
     /// The same, but the glue of the segments `loose` (as bits) is only a hint: what is in the way of others goes, and their power too.
     pub(super) fn read_part(&mut self, layout: &Layout, loose: Segments) -> Option<(State, Vec<Job>)> {
         let plan = self.plan;
-        // It gets to the middle of the board, if it is not too large for that.
-        let middle = |of: &dyn Fn(&Cell) -> i32, size: usize| {
+        // It gets to the middle.
+        let middle = |of: &dyn Fn(&Cell) -> i32| {
             let (low, high) = layout.cells.iter().map(of).fold((i32::MAX, i32::MIN), |r, v| (r.0.min(v), r.1.max(v)));
-            (high - low < size as i32 - 2).then_some((low + high + 1).div_euclid(2) - size as i32 / 2)
+            low + (high - low) / 2
         };
-        let (y, z, x) = (middle(&|c| c.lane.0, SIZE)?, middle(&|c| c.lane.1, SIZE)?, middle(&|c| c.x, LONG)?);
-        let place = |to: Lane, at: i32| (number((to.0 - y, to.1 - z)), at - x);
+        let (y, z, x) = if layout.cells.is_empty() { (0, 0, 0) } else { (middle(&|c| c.lane.0), middle(&|c| c.lane.1), middle(&|c| c.x)) };
+        let place = |to: Lane, at: i32| (number((to.0 - y + MIDDLE, to.1 - z + MIDDLE)), at - x + MIDDLE);
         // Where two materials are not enough for all segments, the glue of some is put in again.
         let mut loose = loose;
         let mut state = self.empty(None);
@@ -166,7 +166,6 @@ impl Builder<'_> {
             })?;
             todo.extend(new);
         }
-        self.centre(&mut state);
         self.remove(&mut state, |_| false);
         Some((state, todo))
     }
