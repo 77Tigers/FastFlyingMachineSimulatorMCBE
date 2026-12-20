@@ -21,8 +21,8 @@ parts! {
 }
 
 /// What can be changed, and how many turns it gets. The last ones are those of the usual explorer mode.
-pub(super) const CHANGES: [(&str, usize); 9] =
-    [("none", 2), ("helper", 5), ("split", 3), ("give", 3), ("goes", 2), ("word", 1), ("join", 1), ("half", 1), ("cycle", 1)];
+pub(super) const CHANGES: [(&str, usize); 8] =
+    [("none", 2), ("helper", 5), ("split", 3), ("give", 3), ("goes", 2), ("word", 1), ("join", 1), ("half", 1)];
 
 /// Numbers to try out, from the environment: `RELIEF=steps,random,drop`.
 pub(super) struct Numbers {
@@ -150,7 +150,7 @@ impl Desk {
     /// that can work.
     fn aim(&mut self, which: &str, from: &Site) -> Option<(Layout, Bits)> {
         let usual = |name: &str| super::explore::EDITS.iter().position(|e| e.0 == name).unwrap();
-        if let "none" | "word" | "join" | "half" | "cycle" = which {
+        if let "none" | "word" | "join" | "half" = which {
             return self.edit(usual(which), from);
         }
         let (layout, c) = (&from.layout, from.layout.world.c);
@@ -195,7 +195,7 @@ impl Desk {
                     new[s] = word;
                     let able = |ways: &mut Ways, word: &Bits| ways.able(word, &words[burden.victim], &burden.ticks, &new);
                     // What it can do already was tried.
-                    if !able(self.ways(c), &words[s]) && able(self.ways(c), &new[s]) && self.ways(c).work(&new) {
+                    if !able(&mut self.ways, &words[s]) && able(&mut self.ways, &new[s]) && self.ways.work(&new) {
                         next.world.segments[s] = Track::new(c, new[s].clone());
                         return Some((next, Bits::one(s)));
                     }
@@ -234,7 +234,7 @@ impl Desk {
                 for (_, s) in order {
                     let left: usize = (0..n).filter(|&o| o != s).map(|o| (most - 1).saturating_sub(loads[o])).sum();
                     let words: Vec<Bits> = (0..n).filter(|&i| i != s).map(|i| words[i].clone()).collect();
-                    if left + 2 * moves >= 2 * does[s].len() && self.ways(c).work(&words) {
+                    if left + 2 * moves >= 2 * does[s].len() && self.ways.work(&words) {
                         let names: Vec<Option<usize>> = (0..n).map(|i| (i != s).then_some(i - (i > s) as usize)).collect();
                         let words: Vec<Track> = (0..n).filter(|&i| i != s).map(|i| layout.world.segments[i].clone()).collect();
                         return Some((layout.onto(&words, &names), Bits::default()));
@@ -254,7 +254,7 @@ impl Desk {
         let Some((layout, loose)) = self.aim(CHANGES[which].0, from) else { return (which, None) };
         let words: Vec<Bits> = layout.world.segments.iter().map(|w| w.moves.clone()).collect();
         let pairs = pairs(&layout, &mut self.mixer);
-        let timing = self.ways(layout.world.c).timing(&words, &|s, v| pairs[v].has(s));
+        let timing = self.ways.timing(&words, &|s, v| pairs[v].has(s));
         *work += PLANNING * words.len();
         let Ok(plan) = Plan::with(&timing, memory) else { return (which, None) };
         let tables = Tables::with(&plan, memory);

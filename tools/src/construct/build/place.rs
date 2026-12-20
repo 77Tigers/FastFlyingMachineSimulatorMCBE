@@ -71,7 +71,7 @@ impl Builder<'_> {
         let group = &plan.groups[job.0];
         let column = self.column(state, job);
         let around = self.tables.around(plan, job);
-        let options: Vec<(usize, &Needs)> = self.spots(state, job, column).map(|(k, spot)| (spot, &around.needs[k])).collect();
+        let options: Vec<(usize, usize)> = self.spots(state, job, column).map(|(k, spot)| (spot, around.of[k])).collect();
         let weights = self.weights(state);
         let loads = self.heavy(&weights);
         let before = self.energy(&loads);
@@ -81,7 +81,7 @@ impl Builder<'_> {
         let deep: Vec<u16> = loads.iter().map(|&load| prices.fit(load, room, limit)).collect();
         self.full |= deep.iter().any(|&d| d < limit);
         // It touches both segments, so it is close to the glue that they have.
-        let far = options.iter().map(|o| o.1.far).max()?;
+        let far = options.iter().map(|o| around.needs[o.1].far).max()?;
         let there: Vec<Vec<At>> = (0..self.n).map(|s| [&state.glue[s][..], &self.ghosts(state, s)].concat()).collect();
         let close = |area: &mut Area, s: usize| area.close(&there[s], deep[s] as i32 + 2, Some(deep[s] as i32 + far));
         if !close(&mut area, group.victim) {
@@ -119,7 +119,7 @@ impl Builder<'_> {
         }
         // Of a column the first piston pays for all.
         let riding: Vec<Vec<f64>> = options.iter().map(|&(spot, needs)| {
-            if column.is_some() { vec![0.0; plan.spots[spot].covers.len()] } else { self.riding(spot, around, needs, &weights, &loads) }
+            if column.is_some() { vec![0.0; plan.spots[spot].covers.len()] } else { self.riding(spot, around, &around.needs[needs], &weights, &loads) }
         }).collect();
         let market = Market { around, wants: &wants, options: &options, riding: &riding, costs: &costs, loads: &loads, room, tries };
         let (best, filled) = self.cheapest(state, job, &atoms, &area, &w, &market);

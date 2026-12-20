@@ -19,8 +19,8 @@ const TIRED: f64 = 0.5;
 /// The steps of the squeezers after a change, and how much heavier the flyer may get at first.
 const TRIAL: usize = 300;
 pub(super) const HEAT: f64 = 0.2;
-/// A segment gets pistons from so many of those close to it, besides the ones that have brought some already.
-const CLOSE: usize = 4;
+/// In a try a segment may get pistons from so many others, besides the ones that bring some already. Mostly close ones, but it can be any.
+const OTHERS: usize = 4;
 /// The builders tell each other what they found after so much work: steps times segments. A plan is worth so many steps.
 const WORK: usize = 16000;
 pub(super) const PLANNING: usize = 25;
@@ -39,9 +39,6 @@ pub(super) struct Site {
     pub(super) ease: f64,
 }
 
-/// Cycle and number of segments.
-type Size = (i32, usize);
-
 impl Site {
     pub(super) fn new(layout: Layout) -> Self {
         let (loads, c) = (ranked(&layout.loads()), layout.world.c);
@@ -52,8 +49,8 @@ impl Site {
         }).min().unwrap();
         Site { layout, energy: loads.iter().map(|&l| 1.6f64.powi(l as i32)).sum(), loads, words, tried: 0, burdens: vec![], ease: 0.0 }
     }
-    fn size(&self) -> Size {
-        (self.layout.world.c, self.loads.len())
+    fn size(&self) -> usize {
+        self.loads.len()
     }
 }
 
@@ -61,13 +58,13 @@ impl Site {
 const NOTHING: usize = 999;
 
 /// What can be changed, and how many turns it gets.
-pub(super) const EDITS: [(&str, usize); 7] = [("none", 4), ("word", 4), ("goes", 2), ("split", 3), ("join", 1), ("half", 2), ("cycle", 1)];
+pub(super) const EDITS: [(&str, usize); 6] = [("none", 4), ("word", 4), ("goes", 2), ("split", 3), ("join", 1), ("half", 2)];
 
 /// The number of one more: something else altogether.
 const ANEW: usize = EDITS.len();
 
-/// The lightest flyers of every size, each with other words.
-struct Pool(BTreeMap<Size, Vec<Site>>);
+/// The lightest flyers per number of segments, each with other words.
+struct Pool(BTreeMap<usize, Vec<Site>>);
 
 impl Pool {
     /// Is it light enough for its size?
@@ -86,12 +83,12 @@ impl Pool {
     }
     /// The one to change next: light, and not the start too often.
     fn pick(&mut self, mixer: &mut Mixer) -> &mut Site {
-        let sizes: Vec<Size> = self.0.keys().copied().collect();
+        let sizes: Vec<usize> = self.0.keys().copied().collect();
         let (size, i) = (0..PICK).map(|_| {
             let size = sizes[mixer.below(sizes.len())];
             (size, mixer.below(self.0[&size].len()))
         }).min_by(|a, b| {
-            let weight = |(size, i): &(Size, usize)| { let s = &self.0[size][*i]; score(&s.loads) + s.ease + TIRED * (1.0 + s.tried as f64).log2() };
+            let weight = |(size, i): &(usize, usize)| { let s = &self.0[size][*i]; score(&s.loads) + s.ease + TIRED * (1.0 + s.tried as f64).log2() };
             weight(a).total_cmp(&weight(b))
         }).unwrap();
         &mut self.0.get_mut(&size).unwrap()[i]
@@ -101,16 +98,11 @@ impl Pool {
 /// What all edits need: random numbers, and what is known about words.
 pub(super) struct Desk {
     pub(super) mixer: Mixer,
-    /// Per cycle.
-    ways: BTreeMap<i32, Ways>,
+    pub(super) ways: Ways,
     pub(super) without: Without,
 }
 
 impl Desk {
-    pub(super) fn ways(&mut self, c: i32) -> &mut Ways {
-        self.ways.entry(c).or_insert_with(|| Ways::new(c, self.without))
-    }
-
     /// A flyer with another graph, and the segments whose blocks are only a hint.
     pub(super) fn edit(&mut self, which: usize, from: &Site) -> Option<(Layout, Bits)> {
         let (layout, n, c) = (&from.layout, from.loads.len(), from.layout.world.c);
@@ -141,7 +133,7 @@ impl Desk {
                             word
                         }
                     };
-                    if new[s] != words[s] && self.ways(c).work(&new) {
+                    if new[s] != words[s] && self.ways.work(&new) {
                         next.world.segments[s] = Track::new(c, new[s].clone());
                         return Some((next, Bits::one(s)));
                     }
@@ -150,7 +142,7 @@ impl Desk {
             }
             2 => {
                 let left: Vec<Bits> = (0..n).filter(|&i| i != s).map(|i| words[i].clone()).collect();
-                (n > 2 && self.ways(c).work(&left)).then(|| (without(&[s]), Bits::default()))
+                (n > 2 && self.ways.work(&left)).then(|| (without(&[s]), Bits::default()))
             }
             3 => {
                 let axis = self.mixer.below(3);
@@ -189,42 +181,15 @@ impl Desk {
                 let keep = 3 + self.mixer.below(n - 3);
                 for (_, i) in far {
                     let left: Vec<Bits> = (0..n).filter(|j| *j != i && !gone.contains(j)).map(|j| words[j].clone()).collect();
-                    if left.len() >= keep && self.ways(c).work(&left) {
+                    if left.len() >= keep && self.ways.work(&left) {
                         gone.push(i);
                     }
                 }
                 (!gone.is_empty()).then(|| (without(&gone), Bits::default()))
             }
-            6 => {
-                // A part of the cycle in which every segment makes its share of the moves goes, or comes twice.
-                let m = words[0].count() as i32;
-                let part = (1..=c).find(|p| c % p == 0 && m * p % c == 0)?;
-                let part = part * (1 + self.mixer.below((c / part) as usize) as i32);
-                let share = (m * part / c) as usize;
-                let t = self.mixer.below(c as usize) as i32;
-                let turned = layout.later(t);
-                let words: Vec<Bits> = turned.world.segments.iter().map(|w| w.moves.clone()).collect();
-                let (window, part) = (Bits::all(part as usize), part as usize);
-                words.iter().all(|w| w.clone().and(&window).count() == share).then_some(())?;
-                let longer = self.mixer.below(2) == 1;
-                let new = if longer { c + part as i32 } else { c - part as i32 };
-                (2 * (m * new / c) < new && m * new / c >= 1).then_some(())?;
-                let words: Vec<Bits> = words.into_iter().map(|w| {
-                    if longer { w.iter().map(|t| t + part).collect::<Bits>().or(&w.and(&window)) } else { w.iter().filter_map(|t| t.checked_sub(part)).collect() }
-                }).collect();
-                self.ways(new).work(&words).then_some(())?;
-                let mut next = turned;
-                next.world.c = new;
-                next.world.segments = words.iter().map(|w| Track::new(new, w.clone())).collect();
-                // All pistons are other ones now.
-                next.pistons.clear();
-                next.world.pistons.clear();
-                Some((next, Bits::all(n)))
-            }
             _ => {
-                // Something else altogether: a few segments with words that are turns of one or two others. Perhaps it takes twice the cycle.
-                let times = 1 + self.mixer.below(2) as i32;
-                let (c, m) = (times * c, times * words[0].count() as i32);
+                // Something else altogether: a few segments with words that are turns of one or two others.
+                let m = words[0].count() as i32;
                 for _ in 0..20 {
                     let some: Vec<Bits> = (0..1 + self.mixer.below(2)).map(|_| {
                         // Moves are at least 2 ticks apart: the free ticks that are left go between them at random.
@@ -233,7 +198,7 @@ impl Desk {
                         gaps.iter().scan(0, |t, gap| { *t += gap; Some(*t - gap) }).collect()
                     }).collect();
                     let words: Vec<Bits> = (0..2 + self.mixer.below(5)).map(|_| Track::later(c, &some[self.mixer.below(some.len())], self.mixer.below(c as usize) as i32)).collect();
-                    if self.ways(c).work(&words) {
+                    if self.ways.work(&words) {
                         let world = World { c, segments: words.iter().map(|w| Track::new(c, w.clone())).collect(), slime: vec![true; words.len()], pistons: vec![], together: vec![], relays: vec![] };
                         return Some((Layout { world, cells: vec![], pistons: vec![], counted: None }, Bits::default()));
                     }
@@ -244,7 +209,7 @@ impl Desk {
     }
 }
 
-/// Per segment: those that may bring pistons to it. The ones that do, and the closest others.
+/// Per segment: those that may bring pistons to it. The ones that do, and some others.
 pub(super) fn pairs(layout: &Layout, mixer: &mut Mixer) -> Vec<Bits> {
     let n = layout.world.segments.len();
     let mut blocks = vec![vec![]; n];
@@ -260,11 +225,14 @@ pub(super) fn pairs(layout: &Layout, mixer: &mut Mixer) -> Vec<Bits> {
         }
     }
     for v in 0..n {
-        let mut far: Vec<(i32, usize)> = (0..n).filter(|&s| s != v).map(|s| {
-            (4 * blocks[s].iter().flat_map(|a| blocks[v].iter().map(move |b| apart(a, b))).min().unwrap_or(99) + mixer.below(6) as i32, s)
+        // Where one is so many times closer, it is so much more likely to be taken.
+        let mut turn: Vec<(f64, usize)> = (0..n).filter(|&s| s != v).map(|s| {
+            let far = blocks[s].iter().flat_map(|a| blocks[v].iter().map(move |b| apart(a, b))).min().unwrap_or(99);
+            let chance = (mixer.below(1 << 20) + 1) as f64 / f64::from(1 << 20);
+            (-chance.ln() * f64::from(1 + far).powi(3), s)
         }).collect();
-        far.sort();
-        far.iter().take(CLOSE).for_each(|f| out[v].add(f.1));
+        turn.sort_by(|a, b| a.0.total_cmp(&b.0));
+        turn.iter().take(OTHERS).for_each(|t| out[v].add(t.1));
     }
     out
 }
@@ -290,7 +258,7 @@ impl Explorer {
         }
         let mut pool = Pool(BTreeMap::new());
         pool.add(best.clone());
-        Explorer { desk: Desk { mixer: Mixer(seed * 1000 + me as u64), ways: BTreeMap::new(), without }, memory: Memory::default(), pool, best, used: Default::default(), relief: None }
+        Explorer { desk: Desk { mixer: Mixer(seed * 1000 + me as u64), ways: Ways::new(start.world.c, without), without }, memory: Memory::default(), pool, best, used: Default::default(), relief: None }
     }
 
     /// The lightest flyer that any of the builders found.
@@ -358,7 +326,7 @@ impl Explorer {
         let Some((layout, loose)) = self.desk.edit(which, from) else { return (which, None) };
         let words: Vec<Bits> = layout.world.segments.iter().map(|w| w.moves.clone()).collect();
         let pairs = pairs(&layout, &mut self.desk.mixer);
-        let timing = self.desk.ways(layout.world.c).timing(&words, &|s, v| pairs[v].has(s));
+        let timing = self.desk.ways.timing(&words, &|s, v| pairs[v].has(s));
         if self.memory.full() {
             self.memory = Memory::default();
         }
@@ -401,7 +369,7 @@ pub fn explore(start: &Layout, without: Without, seconds: f64, seed: u64, relief
         }
     });
     let pls = |sites: &[Site]| sites.iter().map(|s| s.loads[0].to_string()).collect::<Vec<_>>().join(" ");
-    let mut did: String = all[0].pool.0.iter().map(|((c, n), sites)| format!("cycle {c}, {n} segments: PL {}\n", pls(sites))).collect();
+    let mut did: String = all[0].pool.0.iter().map(|(n, sites)| format!("{n} segments: PL {}\n", pls(sites))).collect();
     for (e, name) in if relief { relief::CHANGES.to_vec() } else { [&EDITS[..], &[("anew", 0)]].concat() }.iter().enumerate() {
         did += &format!("{:6} {:?}\n", name.0, [0, 1, 2].map(|i| all.iter().map(|a| a.used[e][i]).sum::<usize>()));
     }
