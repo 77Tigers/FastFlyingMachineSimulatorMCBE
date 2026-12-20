@@ -13,6 +13,9 @@ const $=id=>document.getElementById(id);
 const SPACING=125,SETTINGS='fastflyer-graph',BUDGET=80,SHOWN=8; // BUDGET: estimates for suggestions, SHOWN: suggestions in the list
 const SHOWS=['moves','who','heat','parts','length','possible','limit','live']; // the switches of the menu, #show-NAME; 2: since the defaults changed
 const SHOWN_VERSION=2;
+/** The blocks that a build may be without, in the order of `BLOCKS` in tools/src/construct/timing.rs: what the page calls them, and the kind of their
+ * cells (256: the bit of a sticky piston). */
+const BLOCKS=[['slime','Slime',1],['honey','Honey',2],['piston','Piston',9],['sticky','Sticky piston',9|256],['redstone','Redstone block',6],['observer','Observer',7],['rod','Rod',8]];
 const shown=name=>$(`show-${name}`).checked;
 const nameOf=({src,dst,kind})=>`${src} ${kind} ${dst}`;
 const sameArrow=a=>b=>a.src===b.src&&a.dst===b.dst&&a.kind===b.kind;
@@ -27,9 +30,8 @@ const shapeOf=graph=>JSON.stringify([graph.nodes.map(node=>node.name).sort(),gra
 const sameBytes=(a,b)=>a.length===b.length&&a.every((byte,i)=>byte===b[i]);
 
 /** The graph panel of the page. `port` is what the page does for it: engine(): the compiled simulator; install(bytes, how): puts a flyer in view,
- * which must come back as show(bytes, how); remember(): an undo step before a change, forget() drops it; undo(), redo(), canUndo(); editing():
- * whether the graph may be changed; point(item), pick(item): {body} or {arrow} as numbered in the flyer, or null; stale(is): whether the flyer in
- * view is from before the last change of the graph; over(is): whether the mouse is on the graph; save(): after a change. */
+ * which must come back as show(bytes, how); icon(label): a drawing of a block; remember(): an undo step before a change, forget() drops it; undo(), redo(), canUndo(); editing():
+ * whether the graph may be changed; point(item), pick(item): {body} or {arrow} as numbered in the flyer, or null; over(is): whether the mouse is on the graph; save(): after a change. */
 export function graphPanel(port){
 const board=$('board');
 let graph={nodes:[],arrows:[],cycle:null};
@@ -73,10 +75,11 @@ function flyerOf(bytes,origin=[0,0,0]){
   return {bytes,places,world,names:bodies.map(body=>body.name),found:null,graph:null,shape:'',built:false,follow:true};
 }
 /** Another flyer is in view. `how`: {origin} and nothing more for one that was opened, {again:true} for the same one, {edited:true} after a change of its blocks,
- * {built:{marks,names,graph}} for one that was made for this graph, {saved,undone} for a snapshot. */
+ * {built:{marks,names,graph}} for one that was made for this graph, {explored:{marks,text}} for one whose graph the explorer mode changed too,
+ * {saved,undone} for a snapshot. */
 function show(bytes,how={}){
   if(how.again||(flyer&&!how.saved&&!how.built&&sameBytes(bytes,flyer.bytes)&&(fresh()||!flyer.graph)))return;
-  if(!how.built)stopBuilding();
+  if(!how.built&&!how.explored)stopBuilding();
   const old=flyer;
   if(how.saved){
     graph=copyOf(how.saved.graph);flyer=how.saved.flyer;flyer.asked=!!flyer.found;$('cycle').value=graph.cycle??'';wanted=shapeOf(graph);
@@ -85,20 +88,56 @@ function show(bytes,how={}){
     if(how.undone&&!fresh())wantFlyer();
     return;
   }
-  // While a lighter flyer for the same graph is measured, the numbers of the one before stay: a build shows a new one every second.
-  const same=how.built&&old?.shape===shapeOf(how.built.graph),last=!same?null:old.found?new Map(old.graph.nodes.map(({name})=>[name,realOf(name)])):old.last;
-  flyer=flyerOf(bytes,how.origin);flyer.last=last;
-  if(how.built)nameBuilt(how.built);
+  // Until it is measured it has the numbers of the one before if the graph is the same, and the loads that the builder says.
+  const same=how.built&&old?.shape===shapeOf(how.built.graph),last=!same?new Map():old.found?new Map(old.graph.nodes.map(({name})=>[name,realOf(name)])):old.last;
+  flyer=flyerOf(bytes,how.origin);
+  if(how.built)nameBuilt(how.built,last);
+  else if(how.explored)nameExplored(how.explored,old);
   else if(how.edited&&old)flyer.names=keptNames(old,flyer);
   else{graph={nodes:[],arrows:[],cycle:null};selection=new Set();view.moved=false;$('cycle').value='';}
   refresh();examine();
 }
-function nameBuilt({marks,names,graph:own}){
+/** The body of every segment, by one of its blocks. */
+function markedBodies(marks){
   const corner=[Infinity,Infinity,Infinity],at=new Map();
   for(const id of parseFlyer(flyer.bytes).cells.keys())id.split(',').forEach((v,k)=>{corner[k]=Math.min(corner[k],Number(v));});
   flyer.places.forEach((list,body)=>list.forEach(id=>at.set(id,body)));
-  marks.forEach((mark,i)=>{const body=at.get(mark.map((v,k)=>v+corner[k]).join());if(body!==undefined)flyer.names[body]=names[i];});
-  Object.assign(flyer,{graph:own,shape:shapeOf(own),built:true,follow:false});
+  return marks.map(mark=>at.get(corner.map((v,k)=>v+mark[k]).join()));
+}
+function nameBuilt({marks,names,graph:own},last=new Map()){
+  markedBodies(marks).forEach((body,i)=>{if(body!==undefined)flyer.names[body]=names[i];});
+  Object.assign(flyer,{graph:own,shape:shapeOf(own),built:true,follow:false,last:new Map(names.map((name,i)=>[name,{...last.get(name),load:marks[i][3],sure:true}]))});
+}
+/** Segments that stay where they were keep their names and their places in the graph. `text`: the timing. */
+function nameExplored({marks,text},old){
+  const all=old?keptNames(old,flyer):flyer.names,used=new Set(all),names=markedBodies(marks).map(body=>{
+    let name=all[body];
+    for(let i=0;!name;i++)if(!used.has(bodyName(i)))used.add(name=bodyName(i));
+    return name;
+  });
+  const own=graphIn(text,names),there=own.nodes.filter(({name})=>nodeNamed(name));
+  const anew=there.length<2||2*there.length<graph.nodes.length; // little is left of what was drawn
+  if(anew)arrange(own);
+  else{
+    for(const node of there){const {x,y}=nodeNamed(node.name);Object.assign(node,{x,y});}
+    const placed=[...there];for(const node of own.nodes)if(!there.includes(node))putBeside(node,placed,own.arrows);
+  }
+  graph=copyOf(own);$('cycle').value=graph.cycle??'';wanted=shapeOf(own);
+  if(!view.moved&&(anew||graph.nodes.some(({x,y})=>[[x,board.clientWidth,view.x],[y,board.clientHeight,view.y]].some(([v,size,from])=>Math.abs(from+view.scale*v-size/2)>size/2-2*R))))fit();
+  nameBuilt({marks,names,graph:own});
+}
+/** The graph in the text of a timing. */
+function graphIn(text,names){
+  const words=[...text.matchAll(/^word (\d+)/gm)].map(found=>found[1]);
+  const arrows=[...text.matchAll(/^arrow (\d+) (\w+) (\d+) (\d+)/gm)].map(([,dst,kind,src,moves])=>({src:names[src],dst:names[dst],kind,moves:Number(moves)}));
+  let cycle=words[0].length;
+  // It may be the same a few times over.
+  for(let k=cycle>>2;k>1;k--)if(cycle%k===0&&words.every(word=>word===word.slice(0,cycle/k).repeat(k))&&arrows.every(arrow=>arrow.moves%k===0)){
+    cycle/=k;for(const arrow of arrows)arrow.moves/=k;
+    break;
+  }
+  const moves=words[0].slice(0,cycle).replaceAll('0','').length;
+  return {nodes:names.map(name=>({name,x:0,y:0})),arrows,cycle:cycle===usualCycle(moves)?null:cycle};
 }
 /** After a change of the blocks a body keeps the name of the one that most of its blocks were in. */
 function keptNames(old,flyer){
@@ -167,7 +206,6 @@ function changed(){
 /** After anything that may change what is shown. */
 function refresh(){
   aim();update();showFacts();draw();wantAdvice();
-  port.stale(!!flyer?.graph&&!fresh());
 }
 function freeName(){
   const used=new Set(graph.nodes.map(node=>node.name));
@@ -276,6 +314,7 @@ function update(){
   const all=()=>{const next=measure(graph,now);return [next,flyer?.graph&&!fresh()?measure(flyer.graph,base):next];},[next,under]=all();
   const jobs=[...new Map([...next.flyers,...under.flyers].filter(one=>one.pending).map(({job})=>[job.key,job])).values()];
   clearTimeout(waiting);
+  if(exploring()&&fresh()){[now,base]=[next,under];return;} // the next graph comes soon
   if(!jobs.length||!now)[now,base]=[next,under];
   ask(jobs);
   if(jobs.length)waiting=setTimeout(()=>{[now,base]=all();showFacts();draw();},150);
@@ -370,50 +409,86 @@ function showFacts(){
   if(wrong)warnings.add(`${wrong} segment${wrong>1?'s':''} short of moves`);
   if(real&&real.nodes.length&&!real.edges.length)warnings.add('nothing moves');
   else if(real&&!real.exact&&real.nodes.length)warnings.add(!real.cycle?'no cycle: moves per second':flyer.done?'random order: moves on average':'measuring averages…');
-  $('pl').textContent=list(limits);
-  $('speed').textContent=now.flyers.length?`${list(now.flyers.map(({moves,cycle})=>Number((10*moves/cycle).toFixed(2))))} bps`:'—';
+  const needs=list(limits);
+  $('pl').textContent=needs===$('push-limit').value||!now.flyers.length?'':needs.endsWith('?')?needs:`needs ${needs}`;
+  $('speed').textContent=now.flyers.length?`${list(now.flyers.map(({moves,cycle})=>Number((10*moves/cycle).toFixed(2))))} bps`:'';
   $('cycle').placeholder=now.flyers.map(({moves})=>usualCycle(moves)).join(' · ')||'auto';
-  $('graph-size').textContent=graph.nodes.length||'—';
-  $('warning-box').hidden=!warnings.size;$('warning').textContent=[...warnings].join(' · ');
+  wrongs=[...warnings];showState();
   const editing=port.editing();
   $('cycle').disabled=!editing;$('undo').disabled=!editing||!port.canUndo();$('tidy').disabled=!editing||graph.nodes.length<2;
   if(graph.nodes.length||!flyer)say('');
-  $('empty').hidden=!!graph.nodes.length||!editing||!!$('graph-note').textContent;
   if(advice.list.length)showAdvice();
 }
 /** A message in place of the graph. */
-function say(text){$('graph-note').textContent=text;}
-let noteTimer=0;
-function note(message){
-  $('note').textContent=message;$('note').hidden=false;
-  clearTimeout(noteTimer);noteTimer=setTimeout(()=>{$('note').hidden=true;},3500);
+function say(text){$('graph-note').textContent=text||(!graph.nodes.length&&port.editing()?'Click anywhere to add a segment':'');}
+// The line below the graph: a message for a moment, else what the build is at (in Edit mode only: in View mode nothing is built) and what is wrong.
+let message='',messageTimer=0,wrongs=[],state={text:'',bad:false};
+function showState(){
+  const building=port.editing()?state.text:'',parts=[...building?[building]:[],...wrongs],count=graph.nodes.length;
+  $('graph-state').textContent=message||parts.join(' · ')||(flyer?.graph&&!fresh()?'The flyer has another graph':count?`${count} segment${count>1?'s':''}`:'');
+  $('graph-state').title=$('graph-state').textContent;
+  $('graph-state').classList.toggle('warning',!!message||!!wrongs.length||!!building&&state.bad);
+  $('graph-state').classList.toggle('idle',!message&&!parts.length);
 }
+function note(text){
+  message=text;showState();
+  clearTimeout(messageTimer);messageTimer=setTimeout(()=>{message='';showState();},3500);
+}
+
+// ---- The blocks that a build may use. What is there already may stay.
+const without=new Set();
+const blockButtons=BLOCKS.map(([name,label])=>{
+  const button=document.createElement('button');
+  button.type='button';button.append(port.icon(label));
+  button.onclick=()=>{
+    if(!without.delete(name))without.add(name);
+    button.blur();showBlocks();saveSettings();
+    if(make.busy){stopBuilding();start(true);}
+  };
+  return button;
+});
+function showBlocks(){
+  blockButtons.forEach((button,i)=>{
+    const [name,label]=BLOCKS[i],on=!without.has(name);
+    button.setAttribute('aria-pressed',String(on));button.setAttribute('aria-label',label);
+    button.title=`${label}: ${on?'a new flyer may use it. Click to do without':'not for new flyers. Click to allow it'}`;
+  });
+}
+const withoutBits=()=>BLOCKS.reduce((bits,[name],i)=>bits|without.has(name)<<i,0);
+/** Does the flyer in view have any of them? */
+const hasThem=()=>[...parseFlyer(flyer.bytes).cells.values()].some(cell=>BLOCKS.some(([name,,kind])=>without.has(name)&&kind===((cell&15)===9?cell&(15|256):cell&15)));
+/** The line of a timing for that. */
+const withoutText=()=>without.size?`without ${BLOCKS.map(([name])=>name).filter(name=>without.has(name)).join(' ')}\n`:'';
 
 // ---- Building. Only a change of the graph starts it.
 let soon=0,wish=false; // wish: start when the timing is known
 let wanted=''; // the shape of the graph that a flyer was last made or asked for
 let making=null; // what the maker is at
-const tell=(text,bad=false)=>{$('build-state').textContent=text;$('build-state').classList.toggle('warning',bad);showBuild();};
-/** What the build is at, in the bar above the graph, in Edit mode only: in View mode nothing is built. */
-const showBuild=()=>{$('build-box').hidden=!port.editing()||!$('build-state').textContent;};
+const tell=(text,bad=false)=>{state={text,bad};showState();};
+const tellWork=()=>tell(`PL ${making.pl} · ${making.explores?'exploring':'improving'}${making.share===null?'…':` ${Math.round(100*making.share)}%`}`);
 const make=maker({
-  found({bytes,marks,weight}){
+  found({bytes,marks,weight,explored,text}){
     making.pl=Math.floor(weight);
-    port.install(bytes,{built:{marks,names:making.names,graph:making.graph}});
-    flyer.pl=making.pl;
-    tell(`PL ${making.pl} · improving…`);
+    if(explored){
+      if(!making.went)port.remember(); // undo goes back to the graph as it was
+      making.went=true;port.install(bytes,{explored:{marks,text}});
+    }else port.install(bytes,{built:{marks,names:making.names,graph:making.graph}});
+    flyer.pl=making.pl;tellWork();
     if(!port.editing())settle(); // a flyer that is being watched stays as it is
   },
+  went(share,explores){Object.assign(making,{share,explores});if(making.pl!==undefined)tellWork();},
   ended(failed){
+    if(!failed&&making.explores&&!making.went&&hasThem())return tell('Found no flyer without the blocks that are left out',true);
     if(!failed)return settle();
     const {job,words}=making;
-    if(failed.timing&&job.avoid.length<5){ // try the next best timing
+    if(failed.timing&&job&&job.avoid.length<5){ // try the next best timing
       avoid.set(job.key,[...job.avoid,words]);known.delete(job.key);wish=true;return update();
     }
-    tell(`Cannot build this: ${failed.error}`,true);
+    tell(`Cannot ${job?'build this':'explore from this flyer'}: ${failed.error}`,true);
   },
 });
-function settle(){make.finish();tell(`Built at PL ${making.pl}`);check();}
+const exploring=()=>make.busy&&!!making?.went;
+function settle(){make.finish();tell(`${making.went?'Explored to':'Built at'} PL ${making.pl}`);if(making.went)refresh();else check();}
 function stopBuilding(){clearTimeout(soon);wish=false;make.stop();tell('');}
 /** The graph was changed: make a flyer for it, if that is switched on. */
 function wantFlyer(){
@@ -426,22 +501,27 @@ function start(on=false){
   const why=text=>tell(text,true),[one,...more]=now.flyers;
   if(fresh()&&!on)return tell('');
   if(!one)return why('Draw some arrows first');
+  if($('explore').checked&&fresh()&&plNow()!==null){ // it needs no timing: the flyer in view has one
+    making={pl:flyer.pl??plNow(),explores:true,share:null};tellWork();
+    // Any flyer without the blocks that are left out is better than one that has them: the builder says 999 for those.
+    return make.start('',flyer.bytes,hasThem()?999:making.pl,'now',withoutBits());
+  }
   if(one.pending||one.nodes.some(i=>now.byName.get(graph.nodes[i].name)?.waiting!==undefined)){wish=true;return tell('Looking for a timing…');}
   if(more.length)return why('These are separate flyers: connect them, or delete all but one');
   if(one.nodes.length<graph.nodes.length)return why('Some segments have no arrows');
   if(one.got.some(value=>Math.abs(value-one.moves)>1e-6))return why('Every segment needs the same number of moves');
   if(one.arrows.some(arrow=>arrow.moves%1))return why('Arrows need whole numbers of moves');
   if(!one.timing.words)return why(one.timing.complete?'No timing works for this graph':'Found no timing for this graph');
-  making={job:one.job,words:one.timing.words,names:one.nodes.map(i=>graph.nodes[i].name),graph:copyOf(graph)};
+  making={job:one.job,words:one.timing.words,names:one.nodes.map(i=>graph.nodes[i].name),graph:copyOf(graph),share:null};
   // Only what is lighter than the flyer in view may take its place.
-  const pl=!on||!fresh()?null:flyer.pl??plNow();
+  const pl=!on||!fresh()||hasThem()?null:flyer.pl??plNow();
   if(pl!==null)making.pl=pl;
-  tell(pl===null?'Building…':`PL ${pl} · improving…`);
-  make.start(timingText(one.timing,one.arrows),flyer?.bytes,pl??Infinity);
+  if(pl===null)tell('Building…');else tellWork();
+  make.start(withoutText()+timingText(one.timing,one.arrows),flyer?.bytes,pl??Infinity,$('explore').checked?'on':'',withoutBits());
 }
 
-// ---- Suggestions: small changes that lower the PL (suggest.js), searched in a worker while the Graph tab is open. Only the built PL counts,
-// so while nothing else is built, the best ones are built from the flyer in view, a short build each (`check` of a suggestion: 'busy', or
+// ---- Suggestions: small changes that lower the PL (suggest.js), searched in a worker. Only the built PL counts,
+// so in Edit mode, while nothing else is built, the best ones are built from the flyer in view, a short build each (`check` of a suggestion: 'busy', or
 // {pl, bytes, marks} of the lightest flyer, or {failed}). Those that build lighter come first; taking one puts its flyer in view at once.
 let advice={key:'',list:[],done:true},adviser=null,preview=null,checking=null;
 const checker=maker({seeds:4,most:1.25,
@@ -454,10 +534,10 @@ const checker=maker({seeds:4,most:1.25,
 });
 /** Builds the next suggestion that is not built yet, if the flyer in view is that of the graph and nothing else is being built. */
 function check(){
-  if(checking||make.busy||!fresh()||!flyer?.found||$('panel-graph').offsetParent===null)return;
+  if(checking||make.busy||!fresh()||!flyer?.found||!port.editing())return;
   const one=ranked().find(one=>!one.check);if(!one)return;
   checking={one,best:null};one.check='busy';showAdvice();
-  checker.start(one.text,flyer.bytes);
+  checker.start(withoutText()+one.text,flyer.bytes);
 }
 function stopChecking(){
   if(!checking)return;
@@ -483,14 +563,14 @@ function plAfter(one){
   }));
 }
 function wantAdvice(){
-  const [one,...more]=now.flyers,open=$('panel-graph').offsetParent!==null;
+  const [one,...more]=now.flyers,open=port.editing()&&!exploring();
   const whole=open&&one&&!more.length&&one.nodes.length===graph.nodes.length&&one.got.every(value=>Math.abs(value-one.moves)<1e-6)
     &&one.arrows.every(arrow=>arrow.moves%1===0)&&Number.isInteger(one.cycle)&&2*one.moves<one.cycle;
   const ready=whole&&!one.pending&&one.timing?.words,key=ready?JSON.stringify([one.arrows,one.cycle,one.job.prefer.map(word=>word?.join('')??'')]):'';
   if(key===advice.key)return check();
   adviser?.terminate();adviser=null;stopChecking();
-  advice={key,list:[],done:!key,why:!open?'':!one?'Draw a graph first':more.length?'Only for one flyer':!whole?'Only when every segment has the same whole number of moves'
-    :one.pending?'waiting for the estimate':ready?'':'Only for a graph with a timing'};
+  advice={key,list:[],done:!key,why:exploring()?'not while exploring':!open?'in Edit mode':!one?'draw a graph first':more.length?'only for one flyer':!whole?'not for these moves'
+    :one.pending?'waiting…':ready?'':'no timing'};
   if(preview){preview=null;draw();}
   if(key){
     const names=one.nodes.map(i=>graph.nodes[i].name);
@@ -501,7 +581,7 @@ function wantAdvice(){
       if(data.done){advice.done=true;adviser.terminate();adviser=null;}
       showAdvice();check();
     };
-    adviser.onerror=()=>{advice.done=true;advice.why='Could not look for suggestions';adviser=null;showAdvice();};
+    adviser.onerror=()=>{advice.done=true;advice.why='failed';adviser=null;showAdvice();};
     adviser.postMessage({key,graph:{count:one.nodes.length,arrows:one.arrows,moves:one.moves,cycle:one.cycle},prefer:one.job.prefer,budget:BUDGET,pl:Math.round(one.pl)});
   }
   showAdvice();
@@ -518,15 +598,18 @@ function afterAdvice(one){
   for(const node of added)putBeside(node,nodes,arrows);
   return {nodes,arrows,added:new Set(added.map(node=>node.name))};
 }
+let listed=[];
 function showAdvice(){
-  const box=$('suggestions'),editing=port.editing(),shown=plNow(),list=ranked();
+  // While the mouse is on the list nothing in it moves.
+  const box=$('suggestions'),editing=port.editing(),shown=plNow(),stay=box.matches(':hover')?listed.filter(one=>advice.list.includes(one)):[];
+  const list=listed=[...stay,...ranked().filter(one=>!stay.includes(one))];
   box.replaceChildren(...list.map(one=>{
     const button=document.createElement('button'),after=afterAdvice(one),grown=after.added.size,built=one.check?.pl;
     button.type='button';button.className=`suggestion${editing?'':' off'}${built?' built':''}`;
     const name=i=>i<one.names.length?one.names[i]:[...after.added][i-one.names.length];
     button.append(Object.assign(document.createElement('strong'),{textContent:`${shown??'?'} → ${built??`${plAfter(one)}?`}${one.check==='busy'?' …':''}`}),
       Object.assign(document.createElement('span'),{textContent:describe(one.did,name)}));
-    button.title=built?'Built: taking it puts that flyer in view':one.check==='busy'?'Being built…':'Estimated, not built yet';
+    button.title=built?'Built: taking it puts that flyer in view':one.check==='busy'?'Being built…':one.check?.failed?'Did not get lighter':'Estimated, not built yet';
     if(grown)button.append(Object.assign(document.createElement('em'),{textContent:`+${grown} segment${grown>1?'s':''}`}));
     if(!editing)button.title+=' · Switch to Edit mode to make this change';
     button.onmouseenter=()=>{preview=one;draw();};
@@ -550,7 +633,7 @@ function take(one){
   changed();
   if(built)tell(`Built at PL ${built.pl}`);
 }
-for(const id of ['panel-graph','right-panel'])new MutationObserver(wantAdvice).observe($(id),{attributes:true,attributeFilter:['hidden']});
+$('suggestions').onmouseleave=()=>showAdvice();
 
 // ---- Where things are
 const toGraph=([x,y])=>[(x-view.x)/view.scale,(y-view.y)/view.scale];
@@ -591,9 +674,9 @@ function arrangeAll(){arrange(graph,fresh()&&flyer.found?graph.nodes.map(({name}
 function fit(){
   view.moved=false;
   if(!graph.nodes.length||!board.clientWidth)return;
-  const [left,top,right,bottom]=bounds(graph.nodes),w=board.clientWidth,h=board.clientHeight-40; // above the hint
-  const scale=Math.max(.1,Math.min(1.25,(w-30)/(right-left+4*R),(h-20)/(bottom-top+5*R)));
-  Object.assign(view,{scale,x:w/2-scale*(left+right)/2,y:h/2+4-scale*(top+bottom)/2});draw();
+  const [left,top,right,bottom]=bounds(graph.nodes),w=board.clientWidth,h=board.clientHeight;
+  const scale=Math.max(.1,Math.min(1.25,(w-30)/(right-left+4*R),(h-30)/(bottom-top+5*R)));
+  Object.assign(view,{scale,x:w/2-scale*(left+right)/2,y:h/2-4-scale*(top+bottom)/2});draw();
 }
 function tidy(){
   if(graph.nodes.length<2)return;
@@ -845,6 +928,12 @@ $('build').onchange=()=>{
   if(make.busy)return;
   if(how==='more'&&port.editing()&&graph.arrows.length){stopBuilding();stopChecking();start(fresh());}else wantFlyer();
 };
+$('explore').onchange=()=>{
+  saveSettings();$('explore').blur();
+  if($('build').value==='off'||!port.editing())return;
+  if(!$('explore').checked){if(making?.went&&make.busy)settle();}
+  else if(graph.arrows.length){stopBuilding();stopChecking();start(fresh());}
+};
 $('layout').onchange=()=>{saveSettings();$('layout').blur();arrangeAll();fit();};
 let cycleChanged=false; // one undo step per visit to the field
 $('cycle').onfocus=()=>{cycleChanged=false;};
@@ -860,15 +949,17 @@ $('cycle').onkeydown=event=>{
   if(!$('cycle').value&&/^Arrow(Up|Down)$/.test(event.key))$('cycle').value=now.flyers[0]?.cycle??'';
 };
 function saveSettings(){
-  try{localStorage.setItem(SETTINGS,JSON.stringify({build:$('build').value,layout:$('layout').value,version:SHOWN_VERSION,show:Object.fromEntries(SHOWS.map(name=>[name,shown(name)]))}));}
+  try{localStorage.setItem(SETTINGS,JSON.stringify({build:$('build').value,explore:$('explore').checked,without:[...without],layout:$('layout').value,version:SHOWN_VERSION,show:Object.fromEntries(SHOWS.map(name=>[name,shown(name)]))}));}
   catch{/* Storage is optional. */}
 }
 try{
-  const {build,circle,layout:how,version,show={}}=JSON.parse(localStorage.getItem(SETTINGS));$('build').value=typeof build==='boolean'?build?'on':'off':build;if(!$('build').value)$('build').value='on';
+  const {build,circle,layout:how,version,explore=false,without:off=[],show={}}=JSON.parse(localStorage.getItem(SETTINGS));$('explore').checked=explore===true;
+  for(const [name] of BLOCKS)if(off.includes(name))without.add(name);$('build').value=typeof build==='boolean'?build?'on':'off':build;if(!$('build').value)$('build').value='on';
   $('layout').value=how??(circle===false?'front':'circle');if(!$('layout').value)$('layout').value='circle';
   if(version===SHOWN_VERSION)for(const name of SHOWS)if(typeof show[name]==='boolean')$(`show-${name}`).checked=show[name];
 }catch{/* As in the page. */}
 make.keepGoing($('build').value==='more');
+$('blocks').append(...blockButtons);showBlocks();
 for(const name of SHOWS)$(`show-${name}`).onchange=()=>{saveSettings();$(`show-${name}`).blur();draw();};
 now=base=measure(graph,null);showFacts();
 let size=[board.clientWidth,board.clientHeight]; // the point in the middle stays there when the board changes size
@@ -896,6 +987,6 @@ return {
     return {graph:read(graph),flyer};
   },
   /** Edit mode began or ended. */
-  mode(){selection=new Set();if(!port.editing()&&make.busy&&make.hasFlyer)settle();aim();showFacts();draw();showAdvice();showBuild();},
+  mode(){selection=new Set();if(!port.editing()&&make.busy&&make.hasFlyer)settle();aim();showFacts();draw();wantAdvice();showAdvice();},
 };
 }

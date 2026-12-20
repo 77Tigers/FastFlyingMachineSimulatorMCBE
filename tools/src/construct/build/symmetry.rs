@@ -166,7 +166,7 @@ impl Symmetry {
             }).collect::<Option<Vec<_>>>()
         }).collect::<Option<Vec<_>>>()?;
         let edges = plan.knots.iter().enumerate().map(|(s, k)| (s, k.0, k.1));
-        let flip = mixer.below(2) == 1;
+        let flip = mixer.below(2) == 1 && plan.without.glue().is_none();
         let knots = parity(n, &edges.chain((0..n).map(|s| (s, segment[s], flip))).collect::<Vec<_>>())?;
         // The image of a spot does the same with the other segments.
         let key = |i: usize, map: &dyn Fn(usize) -> usize, tick: i32| {

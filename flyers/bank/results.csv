@@ -159,3 +159,15 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 23,torus_24_segments_333,10,3343,3333,496,80000
 17,nk_turn_n4,13,3347,3334,212,40000
 33,nk_turn_n8,12,4012,4000,656,80000
+14,pushing_only_3bps,13,3013,3000,70,15000
+39,pulling_only_3p75,10,3760,3750,139,15000
+32,pulling_only_3p57,12,3583,3571,176,21428
+24,pulling_only_3p33,12,3345,3333,67,10000
+17,pulling_only_3bps,13,3013,3000,96,18000
+22,no_observers_3p57,4,3575,3571,174,35714
+7,no_observers_2p5,10,2510,2500,62,25000
+30,observer_only_3p75,11,3761,3750,116,15000
+25,observer_only_3p57,13,3584,3571,97,14285
+19,observer_only_3p33,12,3345,3333,55,10000
+14,observer_only_3bps,11,3011,3000,69,15000
+7,six_segments_2bps,13,2013,2000,42,12000

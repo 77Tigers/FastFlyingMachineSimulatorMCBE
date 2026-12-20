@@ -1,3 +1,6 @@
+//! graph-construct explore FLYER SECONDS [SEED] [OUT] [--without BLOCK,BLOCK]    looks for a lighter flyer of the same speed, whose graph
+//!     changes a little at a time. The blocks to leave out: slime honey piston sticky redstone observer rod (a timing has a line "without rod sticky" for that)
+//! graph-construct free WORD...    the timing in which any segment may make the moves of any other
 //! graph-construct check FLYER...     does the constructor's physics accept these flyers?
 //! graph-construct parts TIMING FLYER...    per segment: glue that a piston or power block needs, other glue, power, pistons
 //! graph-construct squeeze DIR [--full] [--seeds N] [--ms N] [--only TEXT] [--mix NAME=N,NAME=N]...
@@ -8,7 +11,7 @@
 //!     With --patience it stops by itself instead, after N times the work that the lowest PL took, and shows the PLs. With --targets it measures those two instead (5 usual builds, the middle one; the best of 2 with 14 times the steps)
 //! graph-construct fuzz N FLYER...    change each flyer N times at random: does the physics agree with the simulator?
 use fastflyer::Flyer;
-use fastflyer_tools::construct::{build::{self, trial}, export::flies, import, layout::*, physics::Atom, timing::{Plan, Timing}};
+use fastflyer_tools::construct::{build::{self, trial}, export::flies, import, layout::*, physics::Atom, timing::{Plan, Timing, Without}, ways::Ways};
 use std::collections::BTreeMap;
 use std::sync::{atomic::{AtomicUsize, Ordering::Relaxed}, Mutex};
 
@@ -277,7 +280,7 @@ fn race(args: &[String]) {
 }
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("check") => {
             let (mut good, mut bad, mut skipped) = (0, 0, 0);
@@ -402,6 +405,30 @@ fn main() {
             let bench = trial::Bench::new(plan, &[import::layout(&Flyer::load(file).expect(file)).unwrap()]).expect("a flyer with this timing");
             println!("{:?}", bench.parts(0).expect("a flyer that can be read"));
         },
+        Some("free") => {
+            let words: Vec<u64> = args[1..].iter().map(|w| w.bytes().enumerate().fold(0, |set, (t, b)| set | ((b == b'1') as u64) << t)).collect();
+            print!("{}", Ways::new(args[1].len() as i32, words[0].count_ones() as i32, Without::default()).timing(&words, &|_, _| true).write());
+        }
+        Some("explore") => {
+            let layout = import::layout(&Flyer::load(&args[1]).expect("FLYER")).unwrap();
+            let without = args.iter().position(|a| a == "--without").map_or(Ok(Without::default()), |i| Without::read(args.remove(i + 1).split(',')).map(|w| { args.remove(i); w })).unwrap();
+            let (began, seconds, seed) = (std::time::Instant::now(), args[2].parse().expect("SECONDS"), args.get(3).map_or(1, |s| s.parse().expect("SEED")));
+            let least = Mutex::new(vec![usize::MAX]);
+            let best = build::explore::explore(&layout, without, seconds, seed, &|loads, _| {
+                let mut least = least.lock().unwrap();
+                if loads < &least[..] {
+                    if loads[0] < least[0] { println!("{:6.2} s: PL {}, {} segments", began.elapsed().as_secs_f64(), loads[0], loads.len()); }
+                    *least = loads.to_vec();
+                }
+            });
+            let mut loads = best.loads();
+            loads.sort_by(|a, b| b.cmp(a));
+            let flyer = best.flyer(loads[0]);
+            let per = best.world.segments[0].made(best.world.c);
+            let good = (0..8).all(|s| flies(&flyer, best.world.c, per, 30, (s, (s * 5 % 16) as u8, (s * 3 % 16) as u8)));
+            println!("PL {} {} loads {loads:?} {} problems {:?}", loads[0], if good { "flies" } else { "DOES NOT FLY" }, best.problems().len(), best.world.segments.iter().map(|w| (0..w.c).map(|t| if w.goes(t) { '1' } else { '0' }).collect::<String>()).collect::<Vec<_>>());
+            if let Some(out) = args.get(4) { flyer.save(out).unwrap(); }
+        }
         Some("squeeze") => squeeze(&args[1..]),
         Some("race") => race(&args[1..]),
         Some("fuzz") => fuzz(args[1].parse().expect("N"), &args[2..]),

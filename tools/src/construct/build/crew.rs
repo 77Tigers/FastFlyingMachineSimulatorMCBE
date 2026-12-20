@@ -2,6 +2,7 @@
 //! others what it has, and goes on when it has heard from all of them. So nobody needs the memory of another one: they can be threads, or
 //! workers of a web page, which can only send messages.
 use super::*;
+use crate::construct::physics::{Piston, Role, Track, World};
 use std::future::{poll_fn, Future};
 use std::ops::Range;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -119,6 +120,21 @@ parts! {
     Source { segment kind at through }
     State { choice slime glue sources pistons orbits symmetry middle }
     Found { state energy best rank }
+    Layout { world cells pistons }
+    World { c segments slime pistons }
+    Piston { sticky face victim column roles }
+    Role { track fire hold x carry wait ago }
+    Cell { segment kind lane x }
+}
+
+impl Pack for Track {
+    fn pack(&self, to: &mut Vec<u8>) {
+        (self.c, self.moves).pack(to);
+    }
+    fn unpack(from: &mut &[u8]) -> Self {
+        let (c, moves) = Pack::unpack(from);
+        Track::new(c, moves)
+    }
 }
 
 impl Pack for bool {

@@ -448,7 +448,7 @@ function upcomingPistonOrder(cells){
 }
 function refreshPistonInfo(cells){
   const choice=$('piston-info').value,highest=$('highest-load').checked;
-  $('highest-load-label').hidden=choice!=='max-load';
+  $('highest-load').disabled=choice!=='max-load';
   if(choice==='none'||(editorMode==='edit'&&choice==='update-order')){
     if(pistonInfoKey!=='none'){pistonInfoKey='none';pistonLabels=[];$('piston-label-layer').replaceChildren();}
     return;
@@ -714,6 +714,14 @@ function frameCamera() {
   const distance=Math.max(7,span*1.5);
   camera.position.set(center[0]+distance*.85,center[1]+distance*.65,center[2]+distance*.9);
   camera.lookAt(...center);
+}
+/** Is all of the flyer in view? */
+function wholeInView(){
+  camera.updateMatrixWorld();
+  return [0,1,2,3,4,5,6,7].every(i=>{
+    const at=new THREE.Vector3(...startBounds.min.map((low,k)=>i>>k&1?startBounds.max[k]-1:low+1)).project(camera);
+    return Math.abs(at.x)<1&&Math.abs(at.y)<1&&at.z<1;
+  });
 }
 function computeBounds(data) {
   const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
@@ -1031,36 +1039,22 @@ function drawMarks(){
   }
   updateMovingVisuals(performance.now());
 }
-function property(name,value) {return `<div class="property"><span>${name}</span><span>${value}</span></div>`;}
 function updatePanels(cells,owners,arms,info,minimumX) {
-  const step=info;
-  $('step-badge').textContent=playbackMode==='ticks'?(tickIndex?'TICK':'INITIAL'):(step?step.stage.toUpperCase():'INITIAL');
-  $('step-title').textContent=playbackMode==='ticks'?(tickIndex?`Tick ${tickIndex} complete`:'Initial configuration'):(step?step.title:'Initial configuration');
-  const progress=playbackMode==='ticks'?(tickIndex?`Tick ${tickIndex}`:'Initial state'):
-    (detailTrace?`Tick ${detailBase+1} · action ${stepIndex}/${trace.steps.length}`:'Initial state');
   const travelled=Math.abs(minimumX-travelOriginX);
-  $('step-counter').textContent=`${progress} · ${travelled} ${travelled===1?'block':'blocks'} travelled`;
+  $('step-counter').textContent=detailTrace&&playbackMode!=='ticks'?`tick ${detailBase+1} · ${stepIndex} of ${trace.steps.length}`:`tick ${tickIndex} · ${travelled} blocks`;
+  if(playbackMode!=='ticks')$('status').textContent=info?.title??'';
   const cell=selected&&cells.get(key(selected));
-  if(selected===null||cell===undefined) $('inspector').innerHTML='<div class="empty-inspector">Select a block to see its state, owner, and coordinates.</div>';
-  else {
-    const b=decode(cell);
-    const ownersHere=owners.filter(([,member])=>key(member)===key(selected));
-    let html=`<div class="inspector-title">${names[b.kind]}</div><div class="inspector-sub">${short(selected)}</div>`;
-    html+=property('Moving',b.moving?'yes':'no');
-    if([7,8,9,10].includes(b.kind)) {
-      const facing=b.kind===10?arms.get(key(selected)):b.direction;
-      html+=property('Facing',facing===undefined?'unknown':dirNames[facing]);
-    }
-    if(b.kind===7)html+=property('Powered',b.powered?'yes':'no');
-    if(b.kind===9){
-      html+=property('Sticky',b.sticky?'yes':'no');
-      html+=property('Angry',b.angry?'yes':'no');
-      html+=property('State',`${b.state} / 3`);
-    }
-    if(b.moving)html+=property('Owner',ownersHere.length===1?short(ownersHere[0][0]):`invalid: ${ownersHere.length} owners`);
-    html+=property('Chunk',short([(selected[0]+trace.phase_x)>>4,(selected[2]+trace.phase_z)>>4]));
-    $('inspector').innerHTML=html;
+  if(selected===null||cell===undefined){$('inspector').textContent='Click a block';return;}
+  const b=decode(cell),ownersHere=owners.filter(([,member])=>key(member)===key(selected)),facts=[[`<b>${names[b.kind]}</b>`,short(selected)]];
+  if([7,8,9,10].includes(b.kind)){
+    const facing=b.kind===10?arms.get(key(selected)):b.direction;
+    facts.push(['Facing',facing===undefined?'unknown':dirNames[facing]]);
   }
+  if(b.kind===7)facts.push(['Powered',b.powered?'yes':'no']);
+  if(b.kind===9)facts.push(['Sticky',b.sticky?'yes':'no'],['Angry',b.angry?'yes':'no'],['State',`${b.state} of 3`]);
+  facts.push(['Moving',!b.moving?'no':ownersHere.length===1?`by ${short(ownersHere[0][0])}`:`${ownersHere.length} owners`],
+    ['Chunk',short([(selected[0]+trace.phase_x)>>4,(selected[2]+trace.phase_z)>>4])]);
+  $('inspector').innerHTML=facts.flat().map(text=>`<span>${text}</span>`).join('');
 }
 function entry(tick) {return history.find(item=>item.tick===tick);}
 function showBoundary(tick,paint=true) {
@@ -1136,7 +1130,6 @@ function setMode(mode) {
   $('mode-detailed').classList.toggle('active',mode==='detailed');
   $('mode-ticks').setAttribute('aria-pressed',String(mode==='ticks'));
   $('mode-detailed').setAttribute('aria-pressed',String(mode==='detailed'));
-  $('viewport-label').hidden=mode!=='detailed';
   if(trace)showBoundary(tickIndex);
 }
 // Following a multiplayer host: jump to its tick. Short jumps happen at once;
@@ -1157,7 +1150,7 @@ function processSeek(){
   try{while(tickIndex<seekTarget&&performance.now()<deadline)advanceTick(1,false);}
   catch(error){seekTarget=null;showError(error);stopPlayback();return false;}
   if(tickIndex>=seekTarget){const target=seekTarget;seekTarget=null;playbackAccumulator=0;showBoundary(target);}
-  else $('step-counter').textContent=`Syncing with host… tick ${tickIndex} of ${seekTarget}`;
+  else $('step-counter').textContent=`tick ${tickIndex} of ${seekTarget}`;
   return true;
 }
 function followPlayback(state){
@@ -1222,7 +1215,7 @@ function installFlyer(bytes,title,origin=[0,0,0],preserveCamera=false,how={}) {
     editFlyer.pistonLists=new Map([...editFlyer.pistonLists].map(([owner,members])=>[world(owner),members.map(world)]));
   }
   allBounds=computeBounds(trace);startBounds=allBounds;
-  $('run-title').textContent=sourceTitle;$('flyer-meta').textContent=`Push limit ${trace.push_limit} · ${trace.initial.length} blocks`;
+  $('run-title').textContent=sourceTitle;$('run-title').title=`${trace.initial.length} blocks · click to rename`;
   $('push-limit').value=String(trace.push_limit);
   $('status').textContent='';$('status').classList.remove('error');
   $('export').disabled=false;
@@ -1283,7 +1276,7 @@ for(const entry of paletteSlots){
   const number=document.createElement('kbd');number.textContent=entry.slot;
   const icon=document.createElement('canvas');icon.className='block-icon';icon.width=48;icon.height=48;
   drawPaletteIcon(icon,entry);
-  button.append(number,icon);button.onclick=()=>selectSlot(entry.slot);
+  button.append(number,icon);button.disabled=true;button.onclick=()=>selectSlot(entry.slot);
   $('edit-hotbar').appendChild(button);
 }
 function selectSlot(slot){
@@ -1311,11 +1304,8 @@ function setEditorMode(mode,{remote=false}={}){
     $('mode-'+choice).classList.toggle('active',active);
     $('mode-'+choice).setAttribute('aria-pressed',String(active));
   }
-  $('edit-hotbar').hidden=mode!=='edit';
+  for(const slot of $('edit-hotbar').children)slot.disabled=mode!=='edit';
   $('push-limit').disabled=mode!=='edit'||isGuest();
-  if(mode==='edit')$('push-limit').removeAttribute('aria-description');
-  else $('push-limit').setAttribute('aria-description','Enter Edit mode to change the push limit');
-  $('inspector-section').hidden=mode==='edit';
   for(const id of ['reset','direction','step','play','game-speed','mode-ticks','mode-detailed'])$(id).disabled=mode==='edit';
   $('viewport').classList.toggle('editing',mode==='edit');
   editGesture=null;clearPlacementPreview();
@@ -1348,8 +1338,10 @@ function installBuilt(bytes,how){
     const all=[...cells.keys()].map(id=>id.split(',').map(Number));
     return [0,1,2].map(i=>(all.reduce((m,p)=>Math.min(m,p[i]),Infinity)+all.reduce((m,p)=>Math.max(m,p[i]),-Infinity))/2);
   };
-  const from=middle(parseFlyer(bytes).cells),to=editFlyer?.cells.size?middle(editFlyer.cells):[0,0,0],wasPlaying=playing;
+  const from=middle(parseFlyer(bytes).cells),to=editFlyer?.cells.size?middle(editFlyer.cells):[0,0,0],wasPlaying=playing,whole=wholeInView();
   installFlyer(bytes,sourceTitle||'Untitled',from.map((v,i)=>Math.round(to[i]-v)),true,how);
+  // It may be larger than the one before: a few steps back then.
+  for(let i=0;whole&&i<60&&!wholeInView();i++)camera.translateZ(.5);
   if(wasPlaying)startPlayback();
   setFlyerLink(null);rememberFlyer();
 }
@@ -1384,26 +1376,18 @@ $('push-limit').addEventListener('change',commitPushLimit);
 $('push-limit').addEventListener('keydown',event=>{
   if(event.key==='Enter'){event.preventDefault();commitPushLimit();$('push-limit').blur();}
 });
-// What the page shows: the flyer, its graph or both, and the side panel with one of its tabs (a click on the open tab closes it).
-const panelTabs=['general','debug','graph'],parts=['flyer','both','graph'],LAYOUT='fastflyer-layout';
-let look={tab:'general',shows:'both',share:50}; // share: how much of the width the graph gets, in percent
+// What the page shows: the flyer, its graph or both.
+const parts=['flyer','both','graph'],LAYOUT='fastflyer-layout';
+let look={shows:'both',share:50}; // share: how much of the width the graph gets, in percent
 try{look={...look,...JSON.parse(localStorage.getItem(LAYOUT))};}catch{/* Storage is optional. */}
 function applyLook(){
-  for(const name of panelTabs){
-    const active=name===look.tab;
-    $('tab-'+name).classList.toggle('active',active);
-    $('tab-'+name).setAttribute('aria-selected',String(active));
-    $('panel-'+name).hidden=!active;
-  }
   for(const name of parts){
     $('shows-'+name).classList.toggle('active',name===look.shows);
     $('shows-'+name).setAttribute('aria-pressed',String(name===look.shows));
   }
-  $('right-panel').hidden=!look.tab;
   $('stage').dataset.shows=look.shows;$('stage').style.setProperty('--share',`${look.share}%`);
   try{localStorage.setItem(LAYOUT,JSON.stringify(look));}catch{/* Storage is optional. */}
 }
-for(const name of panelTabs)$('tab-'+name).onclick=()=>{look.tab=look.tab===name?null:name;applyLook();};
 for(const name of parts)$('shows-'+name).onclick=()=>{look.shows=name;applyLook();};
 {
   const splitter=$('splitter');let grab=null;
@@ -1429,6 +1413,10 @@ let pointFrame=0,sceneWaits=false;
 const graphs=graphPanel({
   engine:()=>wasmModule,
   install:installBuilt,
+  icon(label){
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=48;
+    drawPaletteIcon(canvas,paletteSlots.find(entry=>entry.label===label));return canvas;
+  },
   remember,forget:()=>undoStack.pop(),
   undo:()=>{if(editorMode==='edit')edits.undo();},redo:()=>{if(editorMode==='edit'&&!isGuest())redoEdit();},canUndo:()=>undoStack.length>0,
   editing:()=>editorMode==='edit'&&!isGuest(),
@@ -1438,7 +1426,6 @@ const graphs=graphPanel({
     pointFrame||=requestAnimationFrame(()=>{pointFrame=0;if(trace)drawMarks();});
   },
   pick(item){selected=null;selectedId=null;highlight=item;showSelection();render();},
-  stale:is=>{$('stale').hidden=!is;},
   over(is){ // keys go to the side that the mouse is on
     if(is){sceneWaits=displayFocused&&!drag;if(sceneWaits)setDisplayFocused(false);}
     else if(sceneWaits){sceneWaits=false;setDisplayFocused(true);}
@@ -1663,7 +1650,6 @@ $('open-bank').onclick=()=>{setDisplayFocused(false);$('bank-dialog').showModal(
 $('close-bank').onclick=()=>$('bank-dialog').close();
 $('open-help').onclick=()=>{setDisplayFocused(false);$('help-dialog').showModal();};
 $('close-help').onclick=()=>$('help-dialog').close();
-$('help-got-it').onclick=()=>$('help-dialog').close();
 $('help-dialog').addEventListener('click',event=>{
   if(event.target!==$('help-dialog'))return;
   const rect=$('help-dialog').getBoundingClientRect();
@@ -1988,8 +1974,7 @@ const movementKeys=['w','a','s','d','space','shift'];
 let sprintMultiplier=1,lastWPress=-Infinity;
 function setSprintMultiplier(value){
   sprintMultiplier=value;
-  $('sprint-indicator').hidden=value<=1;
-  $('sprint-indicator').textContent=`SPRINTING · ${multiplier(value)}`;
+  $('sprint-indicator').textContent=value>1?`sprinting ${multiplier(value)}`:'';
 }
 function setDisplayFocused(value){
   displayFocused=value;renderer.domElement.classList.toggle('display-focused',value);
@@ -2146,7 +2131,7 @@ renderer.domElement.addEventListener('wheel',event=>{
 },{passive:false});
 const playbackControls=new Set(['reset','direction','step','play','game-speed','player-speed','sensitivity','follow-flyer','follow-host','mode-ticks','mode-detailed','mode-view','mode-edit']);
 document.addEventListener('pointerdown',event=>{
-  if(event.target===renderer.domElement||playbackControls.has(event.target.id)||event.target.closest('.navigation-panel, .edit-hotbar'))return;
+  if(event.target===renderer.domElement||playbackControls.has(event.target.id)||event.target.closest('.navigation-panel, .strip'))return;
   setDisplayFocused(false);renderer.domElement.blur();
 },true);
 window.addEventListener('keydown',event=>{
@@ -2315,7 +2300,7 @@ function setMultiplayerRole(role){
   for(const id of hostOnlyControls)$(id).disabled=role==='guest'||(id==='open-bank'&&!bankLoaded);
   $('file').closest('label').classList.toggle('disabled',role==='guest');
   $('push-limit').disabled=editorMode!=='edit'||role==='guest';
-  $('run-title').title=role==='guest'?'Only the host can rename the flyer':'Click to rename flyer';
+  $('run-title').title=role==='guest'?'Only the host can rename the flyer':'Click to rename';
   if(role==='guest'&&$('rename-input').hidden===false)finishRename(false);
 }
 function projectToScreen(position){
@@ -2401,7 +2386,6 @@ async function loadInitialFlyer(){
         if(!loadedBaseline)captureBaseline();
         if(saved.mode==='edit')setEditorMode('edit');
         if(Number.isInteger(saved.slot)&&saved.slot>=0&&saved.slot<=9)selectSlot(saved.slot);
-        $('status').textContent='Restored your last flyer from this browser.';
         restored=true;
       }finally{restoringRecent=false;}
     }

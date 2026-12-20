@@ -7,6 +7,7 @@ pub mod import;
 pub mod layout;
 pub mod physics;
 pub mod timing;
+pub mod ways;
 
 /// Does each piece of work on a thread of its own. A browser has no threads: there one after the other.
 pub fn side_by_side<T: Send>(work: Vec<impl FnOnce() -> T + Send>) -> Vec<T> {

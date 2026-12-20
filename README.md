@@ -112,12 +112,15 @@ browser and the bank is bundled into the published site.
 
 Open `http://127.0.0.1:8765/` to browse, simulate, edit, and export flyers.
 The viewer computes ticks on demand, keeps a bounded rewind history, and offers
-optional per-action inspection. See the in-app **Need help?** panel for controls.
+optional per-action inspection. **?** in the bar explains the controls.
 Simulation runs locally in the browser; the viewer does not write trajectory
 files or change the `.flyer` format. The optional server binds only to
 `127.0.0.1`.
 The last opened flyer and its time-zero edits are autosaved in the browser's
 IndexedDB and restored on reload. Local preview and GitHub Pages have separate caches.
+
+**The page** has one thin bar, the flyer and its graph side by side with a strip below each (the blocks to place, and what the graph is at), and one
+narrow column with all settings. Nothing lies on top of the flyer or the graph, and nothing that can be clicked moves while something is built.
 
 **The graph.** Beside the flyer stands its carry graph: slime and honey segments are nodes,
 and an arrow X → Y counts how often per cycle a piston brought by X pushes (blue) or pulls (red) Y. Flyer, Both and Graph in the bar
@@ -131,20 +134,28 @@ selected ones, dragging from a segment an arrow (left push, right pull or S held
 right-click for one less; right-click deletes a segment. Drag pans, Shift+drag selects; Ctrl+C and Ctrl+V copy the selected part as JSON
 (`text.js` has the format). Keys go to the side the mouse is on; one undo (Z, redo Y) covers blocks and graph. After a change the flyer is
 not up to date, and the numbers end in `?`: what was measured plus how much the estimate of the graph changed, but at most one more than the
-estimate (`estimate.js`, its timing from `timing.js`, which keeps the words of the flyer in view where it can). The Graph tab of the side panel
+estimate (`estimate.js`, its timing from `timing.js`, which keeps the words of the flyer in view where it can). **Show** on the right
 switches what the graph shows: a bar for when each segment moves (blue pushed, red pulled; pointing at an arrow lights its moves),
 ring colour from cool to hot by load, a ring of glue, power, pistons and other blocks as far round as the load is of the PL, length,
 a small grey number where the graph alone needs another load, the heaviest segments with the arrows that make them long by the estimate
-(yellow glow), and what moves while the flyer plays. Pointing at a segment gives its numbers. The tab also has the
+(yellow glow), and what moves while the flyer plays. Pointing at a segment gives its numbers. There is also the
 layout that Tidy uses: the main ring on a circle, or the bodies as in the flyer, seen from the front or isometric (along (1,1,1) onto the
 plane x+y+z=0), then moved apart where they would overlap (`view.js`). An arrow that is the only one between two segments is straight.
-**Build** (Graph tab) says whether a change of the graph makes a flyer for it: off, after every change, or after every change and then keep
+**Build** says whether a change of the graph makes a flyer for it: off, after every change, or after every change and then keep
 going. The constructor below runs as WebAssembly in eight workers (`panel.js`, `maker.js`), and the lightest flyer so far is shown about once a second.
 It builds in rounds: one anew, one from the lightest flyer so far, then both with twice the steps, and so on. It stops when it has done 3 times the
 work that it took to get to the lowest PL (and at least a quarter of `usual_steps`), counted in steps, so the same graph gives the same flyer on every computer.
 Half the first round starts from the flyer in view, so segments that still move the same keep their blocks. Opening a flyer never builds.
 The flyer and its graph are saved in the browser together.
-**Suggestions** (Graph tab) are small changes of the graph that should lower the PL and keep the speed: `suggest.js` searches up to three
+**Explorer mode** (under Build) lets a build change the graph too: it looks for the lowest PL at the same speed by small changes of the flyer, and Undo brings the
+graph back. A segment gets other moves, goes, is split or joined to another one, all but a part of the flyer goes, or the cycle gets longer or shorter; the arrows are
+free. Every builder keeps the lightest few flyers of every size and changes one of them at a time, and they share what they find
+(`tools/src/construct/build/explore.rs`, what pistons can do for such words is in `ways.rs`). It stops when three times the work that the lowest PL took
+brought nothing lower. `graph-construct explore FLYER SECONDS [SEED] [OUT]` does the same.
+The **blocks** below it are what a new flyer may be made of: a click leaves one out. A timing file has a line `without honey rod` for that, `explore` takes
+`--without honey,rod`. With explorer mode that goes for pistons and sticky pistons as well; otherwise the arrows say which pistons there are.
+
+**Suggestions** are small changes of the graph that should lower the PL and keep the speed: `suggest.js` searches up to three
 changes together by the estimate, from four suggesters (shorten a long heavy segment, give the second pusher the power, fewer partners,
 a new helper segment) and random changes in turn, in a worker (`suggester.js`), and while nothing else is built the best are built from the flyer in view
 with four workers, a short build each. Built ones show their real PL (no `?`) and come first; those that build no lighter go away.

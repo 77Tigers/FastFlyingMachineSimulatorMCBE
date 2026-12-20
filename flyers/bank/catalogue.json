@@ -336,6 +336,24 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl14/observer_only_3bps.flyer": {
+      "sha256": "435078c2bf1a51435833ea4fa1f188de4c29641d9adce5983b4a8b54145b49ca",
+      "ticks": 10000,
+      "distance": 3000,
+      "speed_bps": 3.0,
+      "extensions": 15000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl14/pushing_only_3bps.flyer": {
+      "sha256": "f9a16632667849a30fbbcd8e6b5539a1f175f4fa9ea69c92cce9f94fea9d70dd",
+      "ticks": 10000,
+      "distance": 3000,
+      "speed_bps": 3.0,
+      "extensions": 15000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl14/shared_redstone.flyer": {
       "sha256": "b446188c0c73cf68b5ffc4b4e4a6f4e2bb4c183147ff650fafb039db48da5453",
       "ticks": 10000,
@@ -534,6 +552,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl17/pulling_only_3bps.flyer": {
+      "sha256": "6a4ed292b38b7b295f207b841bd70b2d7cb9933c7866054ba8b02ce22fbbbe1d",
+      "ticks": 10000,
+      "distance": 3000,
+      "speed_bps": 3.0,
+      "extensions": 18000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl17/three_segments_3p33.flyer": {
       "sha256": "d61ff98561d1556b49b53502436679883d1697bc04889339c7891b86bde45922",
       "ticks": 10000,
@@ -630,6 +657,15 @@
       "distance": 3333,
       "speed_bps": 3.333,
       "extensions": 160000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl19/observer_only_3p33.flyer": {
+      "sha256": "cf787844f88ef439ba638dd335d539277f8f4f6530a974d5a4aafc48777e8a98",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 10000,
       "extension_failures": 0,
       "endpoint_conserved": true
     },
@@ -741,6 +777,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl22/no_observers_3p57.flyer": {
+      "sha256": "d325dafa9a5e2ed405d91487150ae37efdba45590a2664f4df077abce1f35ec8",
+      "ticks": 10000,
+      "distance": 3571,
+      "speed_bps": 3.571,
+      "extensions": 35714,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl22/pull_twice_mmwmmw.flyer": {
       "sha256": "3b881be218ed3bc48a2281b1956bba2ebde0aaaaa34597a85095abefb99dc108",
       "ticks": 10000,
@@ -840,12 +885,30 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl24/pulling_only_3p33.flyer": {
+      "sha256": "3df54fe90b5df43f7309eb1ab1b58774b2215d60f223263bbef05a170bc29a92",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 10000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl24/ring4_3p75.flyer": {
       "sha256": "8edd8a7f83d751fd9024c36d38063e3249b7f5195ad04af68f9d6e9b8bed8f06",
       "ticks": 10000,
       "distance": 3750,
       "speed_bps": 3.75,
       "extensions": 15000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl25/observer_only_3p57.flyer": {
+      "sha256": "636f17be8b0a195319b9260fd3c66467219de61de554db58831e483aed60d318",
+      "ticks": 10000,
+      "distance": 3571,
+      "speed_bps": 3.571,
+      "extensions": 14285,
       "extension_failures": 0,
       "endpoint_conserved": true
     },
@@ -927,6 +990,24 @@
       "distance": 3888,
       "speed_bps": 3.888,
       "extensions": 140000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl30/observer_only_3p75.flyer": {
+      "sha256": "8b1108b73f5931e9d81bb5876eac4a093b253ee57fe4560b1ae622d2993e82ce",
+      "ticks": 10000,
+      "distance": 3750,
+      "speed_bps": 3.75,
+      "extensions": 15000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl32/pulling_only_3p57.flyer": {
+      "sha256": "24b51738345bcc544e426e405adf4d39661d30ba1e710f836b6b2b19df854581",
+      "ticks": 10000,
+      "distance": 3571,
+      "speed_bps": 3.571,
+      "extensions": 21428,
       "extension_failures": 0,
       "endpoint_conserved": true
     },
@@ -1017,6 +1098,15 @@
       "distance": 4090,
       "speed_bps": 4.09,
       "extensions": 180000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl39/pulling_only_3p75.flyer": {
+      "sha256": "49e2daf4a914c35357218ed475164f65fa91d0bd5f3fb7e6bde2b378c327da82",
+      "ticks": 10000,
+      "distance": 3750,
+      "speed_bps": 3.75,
+      "extensions": 15000,
       "extension_failures": 0,
       "endpoint_conserved": true
     },
@@ -1233,6 +1323,24 @@
       "distance": 2500,
       "speed_bps": 2.5,
       "extensions": 10000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl7/no_observers_2p5.flyer": {
+      "sha256": "4e0aa54f26408c85deec463ba748e7b1aa2ccfa88d0358326ee8c7984727689c",
+      "ticks": 10000,
+      "distance": 2500,
+      "speed_bps": 2.5,
+      "extensions": 25000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl7/six_segments_2bps.flyer": {
+      "sha256": "8fc4d557a2c78b0b258fca0dfa0efca7d06c1362cb4daaf0a4f162c9cf863094",
+      "ticks": 10000,
+      "distance": 2000,
+      "speed_bps": 2.0,
+      "extensions": 12000,
       "extension_failures": 0,
       "endpoint_conserved": true
     },
