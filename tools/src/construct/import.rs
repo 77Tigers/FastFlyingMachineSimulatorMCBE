@@ -314,6 +314,19 @@ impl Layout {
         self.world.relays = relays;
     }
 
+    /// The segment of this layout, read from `flyer`, that has the glue at `place` in it: x, y and z from the corner of all glue. Blocks of a
+    /// lane never pass each other, so it is the one with as many behind it, whenever that is.
+    pub fn segment_at(&self, flyer: &Flyer, place: [i32; 3]) -> Option<usize> {
+        let glue: Vec<Coord> = flyer.blocks().into_iter().filter(|(_, b)| matches!(b.kind(), Block::Slime | Block::Honey)).map(|b| b.0).collect();
+        let corner = [glue.iter().map(|p| p.x).min()?, glue.iter().map(|p| p.y).min()?, glue.iter().map(|p| p.z).min()?];
+        let [x, y, z] = [0, 1, 2].map(|k| corner[k] + i64::from(place[k]));
+        glue.iter().any(|p| (p.x, p.y, p.z) == (x, y, z)).then_some(())?;
+        let behind = glue.iter().filter(|p| (p.y, p.z) == (y, z) && p.x < x).count();
+        let mut lane: Vec<&Cell> = self.cells.iter().filter(|c| c.kind == Kind::Glue && c.lane == (y as i32, z as i32)).collect();
+        lane.sort_by_key(|c| c.x);
+        lane.get(behind).map(|c| c.segment)
+    }
+
     /// Work out again who carries which piston, after blocks were placed or moved.
     pub fn settle(&mut self) {
         self.carriers();

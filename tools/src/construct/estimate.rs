@@ -60,6 +60,8 @@ pub struct Sizes {
     pub extra: Vec<usize>,
     /// Per segment the arrows that make it that long.
     pub stretch: Vec<Vec<usize>>,
+    /// Per segment [arrow, blocks]: so much shorter could it be without that arrow, if the others stay as long as they are.
+    pub longer: Vec<Vec<(usize, usize)>>,
     /// Where their ends are.
     back: Vec<f64>,
     front: Vec<f64>,
@@ -94,6 +96,7 @@ struct Reach {
 }
 
 /// Node b is at most w past node a.
+#[derive(Clone, Copy)]
 struct Limit {
     a: usize,
     b: usize,
@@ -124,17 +127,33 @@ fn settle(size: usize, limits: &[Limit], source: Option<usize>) -> Option<(Vec<f
     None
 }
 
+/// What the arrows ask of the ends: segment i has its back end at node i and its front end at node `count` + i.
+fn limits(links: &[Reach], count: usize) -> Vec<Limit> {
+    let limit = |a, b, w, arrow| Limit { a, b, w, arrow: Some(arrow) };
+    links.iter().flat_map(|l| [
+        limit(count + l.src, l.dst, (l.ahead + l.slack).floor(), l.arrow),
+        limit(count + l.dst, l.src, (l.slack - l.ahead).floor(), l.arrow),
+    ]).collect()
+}
+
+/// `Sizes::longer`. Only the arrows of `Sizes::stretch` can count.
+fn longer(links: &[Reach], sizes: &Sizes) -> Vec<Vec<(usize, usize)>> {
+    let count = sizes.extra.len();
+    let mut all = limits(links, count);
+    all.extend(sizes.extra.iter().enumerate().flat_map(|(i, &n)| [(i, count + i, n as f64), (count + i, i, 0.0)]).map(|(a, b, w)| Limit { a, b, w, arrow: None }));
+    sizes.stretch.iter().enumerate().map(|(i, arrows)| arrows.iter().filter_map(|&arrow| {
+        let rest: Vec<Limit> = all.iter().filter(|l| l.arrow != Some(arrow)).copied().collect();
+        let needs = (-settle(2 * count, &rest, Some(count + i))?.0[i]).max(0.0) as usize;
+        (needs < sizes.extra[i]).then(|| (arrow, sizes.extra[i] - needs))
+    }).collect()).collect()
+}
+
 /// The lightest segments whose ends are far enough apart. Segment i weighs `base[i]`, and `bridge(i, n)` more if it is n blocks longer.
 fn solve(links: &[Reach], base: &[f64], bridge: impl Fn(usize, usize) -> f64) -> Sizes {
     let count = base.len();
-    // Segment i has its back end at node i and its front end at node count + i.
-    let limit = |a, b, w, arrow| Limit { a, b, w, arrow };
-    let mut limits: Vec<Limit> = links.iter().flat_map(|l| [
-        limit(count + l.src, l.dst, (l.ahead + l.slack).floor(), Some(l.arrow)),
-        limit(count + l.dst, l.src, (l.slack - l.ahead).floor(), Some(l.arrow)),
-    ]).collect();
+    let mut limits = limits(links, count);
     let ends = limits.len();
-    limits.extend((0..count).flat_map(|i| [limit(i, count + i, 0.0, None), limit(count + i, i, 0.0, None)]));
+    limits.extend((0..count).flat_map(|i| [(i, count + i), (count + i, i)]).map(|(a, b)| Limit { a, b, w: 0.0, arrow: None }));
     // The longest that every segment can be with this load.
     let fits = |limits: &mut Vec<Limit>, load: f64, most: usize| {
         (0..count).all(|i| {
@@ -189,7 +208,7 @@ fn solve(links: &[Reach], base: &[f64], bridge: impl Fn(usize, usize) -> f64) ->
         arrows
     }).collect();
     let loads = (0..count).map(|i| base[i] + bridge(i, extra[i])).collect();
-    Sizes { loads, extra, stretch, back: at[..count].to_vec(), front: at[count..].to_vec() }
+    Sizes { loads, extra, stretch, longer: vec![], back: at[..count].to_vec(), front: at[count..].to_vec() }
 }
 
 /// An order of the segments that depends on the shape of the graph only, not on how it was numbered: the same graph gets the same estimate however
@@ -531,7 +550,8 @@ impl<'a> Measure<'a> {
             }
             words *= 4;
         }
-        let (sizes, parts, open) = self.weigh(timing.as_ref().ok());
+        let (mut sizes, parts, open) = self.weigh(timing.as_ref().ok());
+        sizes.longer = longer(&timing.as_ref().map_or_else(|_| self.places().0, Self::reaches), &sizes);
         Estimate { sizes, parts, open, timing }
     }
 }
@@ -592,6 +612,7 @@ pub fn estimate(graph: &Graph, wish: &Wish) -> Estimate {
             loads: back(&place, &got.sizes.loads),
             extra: back(&place, &got.sizes.extra),
             stretch: back(&place, &got.sizes.stretch).into_iter().map(|list| list.into_iter().map(|a| from[a]).collect()).collect(),
+            longer: back(&place, &got.sizes.longer).into_iter().map(|list| list.into_iter().map(|(a, n)| (from[a], n)).collect()).collect(),
             back: back(&place, &got.sizes.back),
             front: back(&place, &got.sizes.front),
         },
@@ -645,7 +666,7 @@ fn list<T>(of: &[T], each: impl Fn(&T) -> String) -> String {
 }
 
 impl Estimate {
-    /// For the page and the tools: {pl, loads, extra, stretch, parts: [{glue, redstone, pistons, power}], open, timing}, where `timing` is
+    /// For the page and the tools: {pl, loads, extra, stretch, longer, parts: [{glue, redstone, pistons, power}], open, timing}, where `timing` is
     /// {words, rounds, complete, fires: [arrow, tick] for every piston, text: what `Timing::read` reads} or {reason, complete}.
     pub fn json(&self, graph: &Graph) -> String {
         let number = |n: &f64| n.to_string();
@@ -664,9 +685,10 @@ impl Estimate {
             }, failed.complete),
         };
         format!(
-            r#"{{"pl":{},"loads":{},"extra":{},"stretch":{},"parts":{parts},"open":{},"timing":{timing}}}"#,
+            r#"{{"pl":{},"loads":{},"extra":{},"stretch":{},"longer":{},"parts":{parts},"open":{},"timing":{timing}}}"#,
             self.sizes.pl(), list(&self.sizes.loads, number), list(&self.sizes.extra, usize::to_string),
-            list(&self.sizes.stretch, |arrows| list(arrows, usize::to_string)), list(&self.open, usize::to_string),
+            list(&self.sizes.stretch, |arrows| list(arrows, usize::to_string)),
+            list(&self.sizes.longer, |arrows| list(arrows, |(arrow, n)| format!("[{arrow},{n}]"))), list(&self.open, usize::to_string),
         )
     }
 }
@@ -720,6 +742,22 @@ mod tests {
         assert!(loads[4] == 6.0 && complete && loads == sorted(&other).0);
         other.arrows.truncate(7);
         assert!(pl(&other).unwrap() <= 6.0);
+    }
+
+    #[test]
+    fn an_arrow_makes_a_segment_so_much_longer() {
+        let link = |arrow, src, dst, ahead| Reach { arrow, src, dst, pull: false, ahead, slack: 0.0, count: 1 };
+        let of = |links: &[Reach], extra: usize, arrows: Vec<usize>| {
+            longer(links, &Sizes { extra: vec![0, extra], stretch: vec![vec![], arrows], ..Sizes::default() })[1].clone()
+        };
+        // Segment 1 is reached by 0 at three places: without the furthest it only has to get to the one before, on either side.
+        assert_eq!(of(&[link(0, 0, 1, 1.0), link(1, 0, 1, 2.0), link(2, 0, 1, 5.0)], 4, vec![0, 2]), [(0, 1), (2, 3)]);
+        // Two that ask for the same: neither helps alone.
+        assert_eq!(of(&[link(0, 0, 1, 1.0), link(1, 0, 1, 5.0), link(2, 0, 1, 5.0)], 4, vec![0, 1]), [(0, 4)]);
+        // In a whole graph: only arrows that stretch it, and never more than it is long.
+        let sizes = estimate(&graph(3, "2<0 3, 0>1 1, 0<1 2, 1<2 2, 0>2 1", 3, 14), &Wish::default()).sizes;
+        assert!(sizes.longer.iter().any(|list| !list.is_empty()));
+        assert!((0..3).all(|i| sizes.longer[i].iter().all(|&(arrow, n)| sizes.stretch[i].contains(&arrow) && (1..=sizes.extra[i]).contains(&n))));
     }
 
     #[test]

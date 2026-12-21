@@ -3,7 +3,8 @@
 // seed, effort, best: the weight of the lightest flyer so far}, and answers {bytes, weight, marks} (lower weights are lighter; marks: of every
 // segment where one of its blocks is, from the corner of the flyer, and its load) or {error}; with `timing` another timing may work. On the way it sends flyers that are
 // lighter than `best` with {live}, at most one per second. With {explore} the graph of `known` changes too, so the answers have
-// {text: the timing}, `effort`: how often the builders meet, `without`: bits for blocks to leave out (`BLOCKS` in timing.rs), `keep`: no fewer segments; without a flyer they go on from where they were. All builders run in step and tell each other what they found: see
+// {text: the timing}, `effort`: how often the builders meet, `without`: bits for blocks to leave out (`BLOCKS` in timing.rs), `may`: what may change (0: nothing but the blocks, 1: no segment may go, 2: anything), `locked`:
+// for every segment that stays as it is x, y and z of one block of its glue, from the corner of all glue (those segments come first in the answers); without a flyer they go on from where they were. All builders run in step and tell each other what they found: see
 // tools/src/construct/build/crew.rs. {flyer} alone asks for the timing of a flyer: {text, marks}.
 import {instance} from './constructor.js?v=__GRAPH_HASH__';
 
@@ -21,7 +22,7 @@ const page={
   },
   take(from,at){new Uint8Array(running.engine.memory.buffer).set(heard[from].shift().bytes,at);},
 };
-onmessage=async({data:{module:code,lines:ports,me:number,text,known,seed,effort,explore,without=0,keep=false,flyer,job,best=Infinity}})=>{
+onmessage=async({data:{module:code,lines:ports,me:number,text,known,seed,effort,explore,without=0,may=2,locked=[],flyer,job,best=Infinity}})=>{
   if(code){
     [module,lines,me]=[code,ports,number];heard=lines.map(()=>[]);
     lines.forEach((line,from)=>{if(line)line.onmessage=({data})=>{heard[from].push(data);wake();};});
@@ -40,7 +41,7 @@ onmessage=async({data:{module:code,lines:ports,me:number,text,known,seed,effort,
       now.best=engine.gc_weight();now.sent=performance.now();
       postMessage({job,seed,live:true,...flyerOf()});
     }};
-    let good=flyer?call('gc_timing',flyer):explore?call('gc_explore',known,without,keep?1:0,seed,effort,me,lines.length):call('gc_build',new TextEncoder().encode(text),known,seed,effort,me,lines.length);
+    let good=flyer?call('gc_timing',flyer):explore?call('gc_explore',known,new Uint8Array(Int32Array.from(locked.flat()).buffer),without,may,seed,effort,me,lines.length):call('gc_build',new TextEncoder().encode(text),known,seed,effort,me,lines.length);
     while(good===2){
       await new Promise(resolve=>{wake=resolve;});
       good=engine.gc_go();

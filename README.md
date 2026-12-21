@@ -127,20 +127,21 @@ and an arrow X → Y counts how often per cycle a piston brought by X pushes (bl
 choose what is shown; the line between them moves. A worker runs the flyer 600 ticks, or up to 6,200 when the random update order makes a
 number fractional (a piston that fires once in a few cycles makes the cycle that much longer instead). A number in a node is measured on the
 flyer in view: the size of the segment's heaviest move. Point at a node or arrow to see it in the flyer, click to keep it.
-A click on a segment also shows what it sets going: the arrows light up as they fire, for one cycle from when a segment is reached. The bar under a
+The bar under a
 segment shows when it moves during a cycle; point at it to see what its heaviest move takes along.
 
-In **Edit** mode (shared with the flyer, X) the graph can be changed: click adds a segment, Shift+click a segment with an arrow from the
-selected ones, dragging from a segment an arrow to another one or to a new one (left push, right pull or S held; again for one more per cycle). Click an arrow for one more,
+In **Edit** mode (shared with the flyer, X) the graph can be changed: double-click adds a segment, Shift+click a segment with an arrow from the
+selected ones, dragging from a segment an arrow to another one or to a new one (left push, right pull or S held; again for one more per cycle). Click an arrow for one more, Shift+click for all that its segment misses,
 right-click for one less; right-click deletes a segment. Drag pans, Shift+drag selects; Ctrl+C and Ctrl+V copy the selected part as JSON
-(`text.js` has the format). Keys go to the side the mouse is on; one undo (Z, redo Y) covers blocks and graph. After a change the flyer is
+(`text.js` has the format). Several selected segments have a handle: dragging it turns and scales them, a click flips them (moving segments by hand in the Camera layout locks it). Keys go to the half that was clicked last, which has a bright border; the click that chooses it changes nothing; one undo (Z, redo Y) covers blocks and graph. After a change the flyer is
 not up to date, and the numbers end in `?`: what was measured plus how much the estimate of the graph changed, but at most one more than the
 estimate (in the constructor: `tools/src/construct/estimate.rs`, its timing from `schedule.rs`, which keeps the words of the flyer in view where it can). **Graph** on the right
 switches what the graph shows: a bar for when each segment moves (blue pushed, red pulled; pointing at an arrow lights its moves), length,
 a small grey number where the graph alone needs another load, the heaviest segments with the arrows that make them long by the estimate
-(white glow), and what moves while the flyer plays (under Display). Pointing at a segment gives its numbers. There is also the
-layout that Tidy uses: back to front (from bottom to top or from left to right, about; a graph that is only a ring is a circle), the main ring on a circle with all that hangs on it
-wound around it, or the bodies as the camera sees them: they follow it while it turns, and are arranged when it has been still for half a second, which is the default (`view.js`, in a worker: `arranger.js`). From back to front, a new segment
+(white glow), and what moves while the flyer plays (under Display). Pointing at a segment gives its length, and on the arrows how many blocks longer they
+make it (it could be that much shorter without that arrow, by the estimate, if the others stay as they are); pointing at an arrow shows the same under the segments. There is also the
+layout, used when a flyer is opened or another one is chosen: back to front (from bottom to top or from left to right, about; a graph that is only a ring is a circle), the main ring on a circle with all that hangs on it
+wound around it, or the bodies as the camera sees them: they follow it while it turns, which is the default. With **Auto tidy** (under Display, off at first) they are arranged when it has been still for half a second; **Lock** next to it keeps the graph as it is. **Tidy** untangles what is drawn and keeps its orientation. Moving segments is never an undo step, and undo leaves them where they are (`view.js`, in a worker: `arranger.js`). From back to front, a new segment
 goes in front of the one that pushes it, or behind the one that pulls it. An arrow that is the only one between two segments is straight.
 **Build** says whether a change of the graph makes a flyer for it. The constructor below runs as WebAssembly in eight workers (`panel.js`, `maker.js`), and the lightest flyer so far is shown about once a second.
 It builds in rounds: one anew, one from the lightest flyer so far, then both with twice the steps, and so on. It stops when it has done 3 times the
@@ -148,8 +149,9 @@ work that it took to get to the lowest PL (and at least a quarter of `usual_step
 Half the first round starts from the flyer in view, so segments that still move the same keep their blocks. Opening a flyer never builds.
 The flyer and its graph are saved in the browser together.
 **Make lighter** is one list of lighter flyers of the same speed: the suggestions below, and what **Explore** finds. It first builds this graph as light as it gets,
-then it makes small changes of the graph; the flyer in view stays until one is clicked. **Auto** puts every lighter one in view until it is stopped (one undo step). With
-**Keep all segments** no flyer may have fewer segments (`--keep`). A segment gets other moves, goes, is split or joined to another one, all but a part of the flyer goes, or the cycle gets longer or shorter; the arrows are
+then it makes small changes of the graph; the flyer in view stays until one is clicked. **Auto** puts every lighter one in view until it is stopped (one undo step). **May change**
+says what they may do to the graph: nothing (`--same`; with Auto it improves the blocks of this graph until it is stopped), moves and arrows (no flyer may have fewer segments, `--keep`), or anything.
+Segments that are locked (P) keep their blocks, their moves and the pistons that move them (`--lock 0,3`). A segment gets other moves, goes, is split or joined to another one, all but a part of the flyer goes, or the cycle gets longer or shorter; the arrows are
 free. Every builder keeps the lightest few flyers of every size and changes one of them at a time, and they share what they find
 (`tools/src/construct/build/explore.rs`, what pistons can do for such words is in `ways.rs`). It stops when three times the work that the lowest PL took
 brought nothing lower. `graph-construct explore FLYER SECONDS [SEED] [OUT]` does the same.

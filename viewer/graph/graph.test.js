@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {identify,movesOf,applyMoves} from './blocks.js';
 import {recorder} from './cycle.js';
-import {layout,distance,pureRing,placeFor,waveFrom} from './view.js';
+import {layout,distance,pureRing,placeFor} from './view.js';
 import {mainRing,bodiesOf} from './view.js';
 import {flyersOf,usualCycle} from './estimate.js';
 import {read,write} from './text.js';
@@ -192,14 +192,6 @@ test('a new segment goes in front of what pushes it and behind what pulls it',()
   assert.deepEqual(put([20,50],'push','circle'),[20,50]);
   const [x,y]=put([0,50],'push','up',[[0,0],[0,-90],[45,-90]]);
   assert.ok(y===-90&&Math.hypot(x,y+90)>=72&&Math.hypot(x-45,y+90)>=72);
-});
-test('a wave starts at a segment, and passes after one cycle everywhere',()=>{
-  const arrows=[{src:'A',dst:'B',ticks:[2]},{src:'B',dst:'C',ticks:[4]},{src:'C',dst:'A',ticks:[0]},{src:'C',dst:'B',ticks:[3]}];
-  const steps=waveFrom('A',arrows,6);
-  assert.deepEqual(steps.map(({tick})=>tick),[0,1,2,3,4,5,0,1,2,3,4]);
-  assert.deepEqual(steps.map(({arrows})=>[...arrows].map(({src,dst})=>src+dst).join()),['','','AB','','BC','','CA','','','CB','']); // C has not moved yet at the first 3
-  assert.deepEqual(steps.map(({nodes})=>[...nodes].join('')),['A','A','B','B','C','C','A','A','','B','B']);
-  assert.deepEqual(waveFrom('D',arrows,6),[]);
 });
 test('as the camera sees it: what is to the right or above stays there',()=>{
   const spots=[[0,0],[4,.3],[8,0],[12,.2],[0,5],[4,5.2],[8,5]],pairs=[[0,1],[1,2],[2,3],[0,4],[4,5],[5,6]];

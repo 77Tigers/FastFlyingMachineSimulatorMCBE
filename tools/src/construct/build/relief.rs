@@ -260,7 +260,7 @@ impl Desk {
         let tables = Tables::with(&plan, memory);
         let mut b = Builder::new(&plan, &tables, &SQUEEZERS.map(|s| s.1), self.mixer.below(1 << 30) as u64);
         let first = b.steps;
-        let site = b.adopt(&layout, loose).and_then(|state| {
+        let site = b.adopt(&layout, loose, 0).and_then(|state| {
             let loads = b.loads(&state);
             let mut found = Found { energy: b.energy(&loads), rank: ranked(&loads), best: state.clone(), state };
             b.relieve(&mut found, first + numbers.relieve);

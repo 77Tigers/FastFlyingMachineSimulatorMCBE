@@ -6,9 +6,34 @@
 //! Flyers of another size are hard to compare: a segment more makes a flyer heavier at first. So the lightest one of every size is kept, and all
 //! of them are changed on and on.
 use super::{Layout, Bits, relief, ranked, Mixer, score, Cell, Kind, Lane, Memory, Crew, Watch, Plan, Tables, Builder, SQUEEZERS, Found, crew, BUILDERS, State};
-use crate::construct::{physics::{Track, World}, timing::Without};
+use crate::construct::{physics::{Track, World}, timing::{Timing, Without}};
 use crate::construct::ways::Ways;
 use std::collections::BTreeMap;
+
+/// What exploring may change of the graph, and the segments that stay as they are: their blocks, their moves, and the pistons that move them.
+#[derive(Clone, Debug, Default)]
+pub struct Rules {
+    /// No flyer may have fewer segments.
+    pub keep: bool,
+    /// Nothing at all may change but the blocks.
+    pub same: bool,
+    /// Their numbers.
+    pub locked: Vec<usize>,
+}
+
+/// The blocks and the pistons of the first segments, wherever the flyer is.
+type Look = (Vec<(usize, Kind, [i32; 3])>, Vec<(usize, bool, i32, [i32; 3])>);
+fn look(layout: &Layout, locked: usize) -> Look {
+    let own = || layout.cells.iter().filter(|c| c.segment < locked);
+    let least = |of: fn(&Cell) -> i32| own().map(of).min().unwrap_or(0);
+    let corner = [least(|c| c.lane.0), least(|c| c.lane.1), least(|c| c.x)];
+    let from = |lane: Lane, x: i32| [lane.0 - corner[0], lane.1 - corner[1], x - corner[2]];
+    let mut cells: Vec<_> = own().map(|c| (c.segment, c.kind, from(c.lane, c.x))).collect();
+    let mut pistons: Vec<_> = layout.world.pistons.iter().zip(&layout.pistons).filter(|(p, _)| p.victim < locked).map(|(p, at)| (p.victim, p.sticky, p.face, from(at.0, at.1))).collect();
+    cells.sort_unstable();
+    pistons.sort_unstable();
+    (cells, pistons)
+}
 
 /// So many flyers of every size are kept.
 const KEEP: usize = 6;
@@ -100,6 +125,8 @@ pub(super) struct Desk {
     pub(super) mixer: Mixer,
     pub(super) ways: Ways,
     pub(super) without: Without,
+    /// So many segments, the first ones, stay as they are.
+    pub(super) locked: usize,
 }
 
 impl Desk {
@@ -107,7 +134,10 @@ impl Desk {
     pub(super) fn edit(&mut self, which: usize, from: &Site) -> Option<(Layout, Bits)> {
         let (layout, n, c) = (&from.layout, from.loads.len(), from.layout.world.c);
         let words: Vec<Bits> = layout.world.segments.iter().map(|w| w.moves.clone()).collect();
-        let s = self.mixer.below(n);
+        // Those that are locked can only get more to do.
+        let free = if matches!(which, 1..=4) { self.locked } else { 0 };
+        (free < n).then_some(())?;
+        let s = free + self.mixer.below(n - free);
         let mut next = layout.clone();
         let without = |gone: &[usize]| {
             let names: Vec<Option<usize>> = (0..n).map(|i| (!gone.contains(&i)).then(|| i - gone.iter().filter(|&&g| g < i).count())).collect();
@@ -179,7 +209,7 @@ impl Desk {
                 far.sort_by(|a, b| b.0.total_cmp(&a.0));
                 let mut gone: Vec<usize> = vec![];
                 let keep = 3 + self.mixer.below(n - 3);
-                for (_, i) in far {
+                for (_, i) in far.into_iter().filter(|f| f.1 >= self.locked) {
                     let left: Vec<Bits> = (0..n).filter(|j| *j != i && !gone.contains(j)).map(|j| words[j].clone()).collect();
                     if left.len() >= keep && self.ways.work(&left) {
                         gone.push(i);
@@ -253,6 +283,12 @@ pub(super) fn pairs(layout: &Layout, mixer: &mut Mixer) -> Vec<Bits> {
     out
 }
 
+/// Who moves whom, how, and how often.
+type Arrows = BTreeMap<(usize, usize, bool), usize>;
+fn arrows(layout: &Layout) -> Option<Arrows> {
+    Timing::of(layout).ok().map(|timing| timing.arrows)
+}
+
 /// One of the builders that explore together.
 pub struct Explorer {
     desk: Desk,
@@ -261,6 +297,8 @@ pub struct Explorer {
     best: Site,
     /// Flyers with fewer segments are left out.
     least: usize,
+    /// The arrows, if they have to stay.
+    same: Option<Arrows>,
     /// Per edit: how often it was tried, kept, and gave the lightest one so far.
     pub used: [[usize; 3]; relief::CHANGES.len()],
     relief: Option<relief::Numbers>,
@@ -268,8 +306,16 @@ pub struct Explorer {
 
 impl Explorer {
     /// Goes on from this flyer, as builder `me`. If it has blocks that it should be `without`, any flyer without them is better.
-    /// `keep`: no flyer may have fewer segments than this one.
-    pub fn new(start: &Layout, without: Without, keep: bool, seed: u64, me: usize) -> Self {
+    pub fn new(start: &Layout, without: Without, rules: &Rules, seed: u64, me: usize) -> Self {
+        // The locked segments come first: no edit changes the order.
+        let n = start.world.segments.len();
+        let mut order = rules.locked.clone();
+        order.extend((0..n).filter(|s| !rules.locked.contains(s)));
+        let first = (!rules.locked.is_empty()).then(|| {
+            let words: Vec<Track> = order.iter().map(|&s| start.world.segments[s].clone()).collect();
+            start.onto(&words, &(0..n).map(|s| order.iter().position(|&o| o == s)).collect::<Vec<_>>())
+        });
+        let start = first.as_ref().unwrap_or(start);
         let mut best = Site::new(start.clone());
         if start.cells.iter().any(|c| without.bars(c.kind, start.world.slime[c.segment])) || start.world.pistons.iter().any(|p| without.has(if p.sticky { "sticky" } else { "piston" })) {
             best.loads.fill(NOTHING);
@@ -277,7 +323,7 @@ impl Explorer {
         }
         let mut pool = Pool(BTreeMap::new());
         pool.add(best.clone());
-        Explorer { desk: Desk { mixer: Mixer(seed * 1000 + me as u64), ways: Ways::new(start.world.c, without), without }, memory: Memory::default(), pool, best, least: if keep { start.world.segments.len() } else { 0 }, used: Default::default(), relief: None }
+        Explorer { desk: Desk { mixer: Mixer(seed * 1000 + me as u64), ways: Ways::new(start.world.c, without), without, locked: rules.locked.len() }, memory: Memory::default(), pool, best, least: if rules.keep || rules.same { n } else { 0 }, same: rules.same.then(|| arrows(start)).flatten(), used: Default::default(), relief: None }
     }
 
     /// The lightest flyer that any of the builders found.
@@ -335,10 +381,13 @@ impl Explorer {
             }
             return self.desk.relieved(from, &mut self.memory, numbers, work);
         }
+        let was = look(&from.layout, self.desk.locked);
         let mut turn = self.desk.mixer.below(EDITS.iter().map(|e| e.1).sum());
         let mut which = EDITS.iter().position(|e| { let own = turn < e.1; turn = turn.wrapping_sub(e.1); own }).unwrap();
         // It may be impossible to make a flyer that will do out of this one.
-        if self.best.loads[0] == NOTHING && self.least == 0 && self.desk.mixer.below(4) > 0 {
+        if self.same.is_some() {
+            which = 0;
+        } else if self.best.loads[0] == NOTHING && self.least == 0 && self.desk.locked == 0 && self.desk.mixer.below(4) > 0 {
             which = ANEW;
         }
         *work += 30;
@@ -358,19 +407,22 @@ impl Explorer {
         };
         let tables = Tables::with(&plan, &mut self.memory);
         let mut b = Builder::new(&plan, &tables, &SQUEEZERS.map(|s| s.1), self.desk.mixer.below(1 << 30) as u64);
-        let state = if layout.cells.is_empty() { b.start(3) } else { b.adopt(&layout, loose) };
+        let state = if layout.cells.is_empty() { b.start(3) } else { b.adopt(&layout, loose, self.desk.locked) };
         let first = b.steps;
+        let locked = self.desk.locked;
+        let state = state.filter(|state| locked == 0 || look(&b.layout(state), locked) == was);
         let site = state.map(|state| {
+            let was = b.held(&state, locked);
             let loads = b.loads(&state);
             let mut found = Found { energy: b.energy(&loads), rank: ranked(&loads), best: state.clone(), state };
             while b.steps < first + TRIAL {
                 let heat = HEAT * (1.0 - (b.steps - first) as f64 / TRIAL as f64);
-                if let Some(next) = b.turn(&found, heat) {
+                if let Some(next) = b.turn(&found, heat).filter(|next| locked == 0 || b.held(next, locked) == was) {
                     b.accept(&mut found, next, f64::INFINITY);
                 }
             }
             Site::new(b.layout(&found.best))
-        });
+        }).filter(|site| self.same.is_none() || arrows(&site.layout) == self.same);
         *work += (b.steps + PLANNING) * words.len();
         (which, site)
     }
@@ -378,10 +430,10 @@ impl Explorer {
 
 /// Goes on from a flyer for so many seconds, with every builder on a thread of its own. Also says what it did: the flyers that it has, and
 /// how often it tried each edit, kept the flyer, and that was the lightest one so far.
-pub fn explore(start: &Layout, without: Without, keep: bool, seconds: f64, seed: u64, relief: bool, watch: Watch) -> (Layout, String) {
+pub fn explore(start: &Layout, without: Without, rules: &Rules, seconds: f64, seed: u64, relief: bool, watch: Watch) -> (Layout, String) {
     let began = std::time::Instant::now();
     let all = crew::threads(BUILDERS, async |crew| {
-        let mut explorer = Explorer::new(start, without, keep, seed, crew.me);
+        let mut explorer = Explorer::new(start, without, rules, seed, crew.me);
         explorer.relief = relief.then(relief::Numbers::read);
         loop {
             explorer.go(&crew, 1, watch).await;
@@ -399,15 +451,27 @@ pub fn explore(start: &Layout, without: Without, keep: bool, seconds: f64, seed:
 }
 
 impl Builder<'_> {
-    /// The flyer with the segments of this plan, as far as it fits, and the rest put in again.
-    pub(super) fn adopt(&mut self, layout: &Layout, loose: Bits) -> Option<State> {
+    /// The blocks of the first segments and the pistons that move them.
+    fn held(&self, state: &State, locked: usize) -> Look {
+        let place = |at: &super::At| [at.0 as i32, at.1, 0];
+        let mut cells: Vec<_> = state.glue[..locked].iter().enumerate().flat_map(|(s, glue)| glue.iter().map(move |at| (s, Kind::Glue, place(at)))).collect();
+        cells.extend(state.sources.iter().flatten().filter(|o| o.segment < locked).map(|o| (o.segment, o.kind, place(&o.at))));
+        let world = |p: &super::Placed| &self.plan.world.pistons[p.spot];
+        let mut pistons: Vec<_> = state.pistons.iter().filter(|p| world(p).victim < locked).map(|p| (world(p).victim, world(p).sticky, world(p).face, place(&p.at))).collect();
+        cells.sort_unstable();
+        pistons.sort_unstable();
+        (cells, pistons)
+    }
+
+    /// The flyer with the segments of this plan, as far as it fits, and the rest put in again. The first segments keep all their blocks.
+    pub(super) fn adopt(&mut self, layout: &Layout, loose: Bits, locked: usize) -> Option<State> {
         self.points = true; // it gives up soon
         let (mut state, todo) = self.read_part(layout, loose)?;
         let before = state.clone();
         let all: Vec<usize> = (0..self.n).collect();
         self.join(&before, &mut state, &all)?;
         let mut state = self.finish(state, todo, 3)?;
-        for &s in &all { self.prune(&mut state, s); }
+        for &s in &all[locked..] { self.prune(&mut state, s); }
         Some(state)
     }
 }
@@ -433,12 +497,43 @@ mod tests {
         let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../flyers/bank/pl6/ring8_2p5.flyer");
         let start = import::layout(&fastflyer::Flyer::load(file).unwrap()).unwrap();
         let explorer = crew::threads(2, async |crew| {
-            let mut explorer = Explorer::new(&start, Without::default(), true, 1, crew.me);
+            let mut explorer = Explorer::new(&start, Without::default(), &Rules { keep: true, ..Rules::default() }, 1, crew.me);
             explorer.go(&crew, 2, &|_, _| ()).await;
             explorer
         }).remove(0);
         assert!(explorer.pool.0.keys().all(|&size| size >= start.world.segments.len()));
         assert!(explorer.pool.0.values().map(Vec::len).sum::<usize>() > 1, "it found nothing at all");
+    }
+
+    #[test]
+    fn locked_segments_and_the_graph_stay_as_they_are() {
+        for (file, locked, same) in [("pl11/nineteen_segments_3bps", vec![1, 0, 2], false), ("pl6/ring8_2p5", vec![2], false), ("pl6/ring8_2p5", vec![], true)] {
+            let file = format!("{}/../flyers/bank/{file}.flyer", env!("CARGO_MANIFEST_DIR"));
+            let start = import::layout(&fastflyer::Flyer::load(&file).unwrap()).unwrap();
+            let rules = Rules { same, locked: locked.clone(), ..Rules::default() };
+            // The glue of every segment is found again in the file.
+            let flyer = fastflyer::Flyer::load(&file).unwrap();
+            let glue: Vec<_> = flyer.blocks().into_iter().filter(|(_, b)| matches!(b.kind(), fastflyer::Kind::Slime | fastflyer::Kind::Honey)).map(|b| [b.0.x, b.0.y, b.0.z]).collect();
+            let corner = [0, 1, 2].map(|k| glue.iter().map(|p| p[k]).min().unwrap());
+            let mut sizes = vec![0; start.world.segments.len()];
+            for p in &glue { sizes[start.segment_at(&flyer, [0, 1, 2].map(|k| (p[k] - corner[k]) as i32)).unwrap()] += 1; }
+            assert!((0..sizes.len()).all(|s| sizes[s] == start.cells.iter().filter(|c| c.segment == s && c.kind == Kind::Glue).count()));
+            let explorer = crew::threads(2, async |crew| {
+                let mut explorer = Explorer::new(&start, Without::default(), &rules, 1, crew.me);
+                explorer.go(&crew, 3, &|_, _| ()).await;
+                explorer
+            }).remove(0);
+            let first = Explorer::new(&start, Without::default(), &rules, 1, 0).best.layout;
+            let sites: Vec<&Site> = explorer.pool.0.values().flatten().collect();
+            println!("{file} {locked:?}: {} sites, edits {:?}", sites.len(), explorer.used);
+            assert!(same || sites.len() > 1, "it found nothing at all");
+            assert!(explorer.used[0][0] > 0);
+            for site in sites {
+                assert_eq!(look(&site.layout, locked.len()), look(&first, locked.len()));
+                assert!((0..locked.len()).all(|s| site.layout.world.segments[s].moves == first.world.segments[s].moves));
+                assert!(!same || arrows(&site.layout) == arrows(&first));
+            }
+        }
     }
 
     #[test]
@@ -448,7 +543,7 @@ mod tests {
         for blocks in ["honey rod", "slime observer", "piston", "sticky redstone"] {
             let without = Without::read(blocks.split(' ')).unwrap();
             let best = crew::threads(2, async |crew| {
-                let mut explorer = Explorer::new(&start, without, false, 1, crew.me);
+                let mut explorer = Explorer::new(&start, without, &Rules::default(), 1, crew.me);
                 explorer.go(&crew, 1, &|_, _| ()).await;
                 explorer
             }).remove(0).best;

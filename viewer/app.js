@@ -1315,7 +1315,7 @@ function applyLook(){
   $('stage').dataset.shows=look.shows;$('stage').style.setProperty('--share',`${look.share}%`);
   try{localStorage.setItem(LAYOUT,JSON.stringify(look));}catch{/* Storage is optional. */}
 }
-for(const name of parts)$('shows-'+name).onclick=()=>{look.shows=name;applyLook();};
+for(const name of parts)$('shows-'+name).onclick=()=>{look.shows=name;applyLook();keepHalf();};
 {
   const splitter=$('splitter');let grab=null;
   const setShare=pixels=>{const total=$('stage').clientWidth;look.share=Math.round(1e4*Math.max(.15,Math.min(.85,pixels/total)))/100;applyLook();};
@@ -1336,7 +1336,7 @@ for(const name of parts)$('shows-'+name).onclick=()=>{look.shows=name;applyLook(
 }
 applyLook();
 // The flyer follows what the graph points at on the next frame, once, however many segments the mouse crosses.
-let pointFrame=0,sceneWaits=false;
+let pointFrame=0;
 const graphs=graphPanel({
   engine:()=>wasmModule,
   install:installBuilt,origin:builtOrigin,
@@ -1344,7 +1344,7 @@ const graphs=graphPanel({
     const canvas=document.createElement('canvas');canvas.width=canvas.height=48;
     drawPaletteIcon(canvas,paletteSlots.find(entry=>entry.label===label));return canvas;
   },
-  remember,forget:()=>undoStack.pop(),
+  remember,
   undo:()=>{if(editorMode==='edit')edits.undo();},redo:()=>{if(editorMode==='edit'&&!isGuest())redoEdit();},canUndo:()=>undoStack.length>0,
   editing:()=>editorMode==='edit'&&!isGuest(),
   point(item){
@@ -1359,9 +1359,13 @@ const graphs=graphPanel({
     return bodies.map(({x,y,z})=>{const at=new THREE.Vector3(x,y,z);return {z:at.dot(right),y:at.dot(up)};});
   },
   dragging:()=>!!drag,
-  over(is){ // keys go to the side that the mouse is on
-    if(is){sceneWaits=displayFocused&&!drag;if(sceneWaits)setDisplayFocused(false);}
-    else if(sceneWaits){sceneWaits=false;setDisplayFocused(true);}
+  bankPl(bps){
+    const limits=bankItems.filter(item=>item.speed_bps>=bps-.005).map(item=>item.push_limit);
+    return limits.length?Math.min(...limits):null;
+  },
+  choose(){
+    if(!chooseHalf('graph'))return null;
+    return {pulls:heldKeys.delete('s')};
   },
   save:rememberFlyer,measured:renewPistonInfo,
 });
@@ -1456,10 +1460,12 @@ function drawPreview(canvas,rows){
     ctx.closePath();ctx.fillStyle=color;ctx.fill();if(edges){ctx.strokeStyle='#1b2a2d';ctx.lineWidth=.5;ctx.stroke();}
   }
 }
+let bankItems=[];
 async function loadBank() {
   const response=await fetch('./bank.json?v=__BANK_HASH__');
   if(!response.ok)throw Error(`Could not load flyer bank (${response.status})`);
   const items=await response.json();
+  bankItems=items;graphs.facts();
   for(const item of items)bankVersions.set(item.path,item.version);
   // Push-limit range comes from the manifest (each flyer's own push_limit, regenerated on every build),
   // so adding a flyer at a new limit extends the filters and chart without editing this file.
@@ -1586,9 +1592,9 @@ async function loadBank() {
   return items;
 }
 $('open-bank').disabled=true;
-$('open-bank').onclick=()=>{setDisplayFocused(false);$('bank-dialog').showModal();$('bank-search').dispatchEvent(new Event('input'));}; // the chart fits its width
+$('open-bank').onclick=()=>{releaseKeys();$('bank-dialog').showModal();$('bank-search').dispatchEvent(new Event('input'));}; // the chart fits its width
 $('close-bank').onclick=()=>$('bank-dialog').close();
-$('open-help').onclick=()=>{setDisplayFocused(false);$('help-dialog').showModal();};
+$('open-help').onclick=()=>{releaseKeys();$('help-dialog').showModal();};
 $('close-help').onclick=()=>$('help-dialog').close();
 $('help-dialog').addEventListener('click',event=>{
   if(event.target!==$('help-dialog'))return;
@@ -1905,7 +1911,8 @@ function applyRemoteEdit(op){
   else if(op.op==='cycle')cycleState(op.pos);
   else if(op.op==='undo')undoEdit();
 }
-let displayFocused=false;
+// The half that was clicked last has the keys. Keys that are held go on when that changes.
+let half='flyer';
 const heldKeys=new Set();
 const movementKeys=['w','a','s','d','space','shift'];
 let sprintMultiplier=1,lastWPress=-Infinity;
@@ -1913,10 +1920,16 @@ function setSprintMultiplier(value){
   sprintMultiplier=value;
   $('sprint-indicator').textContent=value>1?`sprinting ${multiplier(value)}`:'';
 }
-function setDisplayFocused(value){
-  displayFocused=value;renderer.domElement.classList.toggle('display-focused',value);
-  if(!value){heldKeys.clear();cameraVelocity.set(0,0,0);setSprintMultiplier(1);lastWPress=-Infinity;}
+function releaseKeys(){heldKeys.clear();cameraVelocity.set(0,0,0);setSprintMultiplier(1);lastWPress=-Infinity;}
+/** Whether that is another one than before. */
+function chooseHalf(name){
+  const other=half!==name;half=name;
+  $('viewport').classList.toggle('chosen',name==='flyer');$('board').closest('.side').classList.toggle('chosen',name==='graph');
+  graphs.focus(name==='graph');return other;
 }
+/** The only one in view has the keys. */
+function keepHalf(){chooseHalf(look.shows==='both'?half:look.shows);}
+keepHalf();
 function breakAtAim(event){
   if(!editGesture?.fullscreenBreak)return;
   const now=performance.now();
@@ -1930,7 +1943,7 @@ function breakAtAim(event){
 }
 renderer.domElement.addEventListener('pointerdown',event=>{
   if(![0,1,2].includes(event.button))return;
-  setDisplayFocused(true);
+  const other=chooseHalf('flyer');
   renderer.domElement.focus();
   lastPointer={clientX:event.clientX,clientY:event.clientY};
   if(document.fullscreenElement===$('viewport')&&document.pointerLockElement!==renderer.domElement){
@@ -1940,6 +1953,11 @@ renderer.domElement.addEventListener('pointerdown',event=>{
     recaptureButton=event.button;
     capturePointer().catch(()=>{});
     event.preventDefault();return;
+  }
+  if(editorMode==='edit'&&other){ // the click that chooses this half changes no blocks
+    editGesture=null;event.preventDefault();if(event.button===1)return;
+    drag={x:event.clientX,y:event.clientY,startX:event.clientX,startY:event.clientY};
+    renderer.domElement.setPointerCapture(event.pointerId);return;
   }
   if(editorMode==='edit'){
     if(event.button===1){event.preventDefault();pickBlockAtAim(event);return;}
@@ -1998,6 +2016,7 @@ renderer.domElement.addEventListener('pointermove',event=>{
 renderer.domElement.addEventListener('pointerup',event=>{
   if(recaptureButton===event.button){recaptureButton=null;event.preventDefault();return;}
   if(editorMode==='edit'){
+    if(!editGesture)drag=null;
     if(!editGesture||editGesture.button!==event.button)return;
     const {button,target,dx,dy,fullscreenBreak}=editGesture;
     const plan=button===2?placementPlan(editGesture):null;
@@ -2040,14 +2059,14 @@ document.addEventListener('fullscreenchange',()=>{
   const active=document.fullscreenElement===$('viewport');
   $('fullscreen').setAttribute('aria-label',active?'Exit fullscreen':'Enter fullscreen');
   if(active){
-    setDisplayFocused(true);renderer.domElement.focus({preventScroll:true});
+    chooseHalf('flyer');renderer.domElement.focus({preventScroll:true});
   }
   else{
     navigator.keyboard?.unlock?.();
     recaptureButton=null;
     editGesture=null;clearPlacementPreview();
     if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();
-    setDisplayFocused(false);
+    releaseKeys();
   }
   resize();
 });
@@ -2055,28 +2074,25 @@ document.addEventListener('pointerlockchange',()=>{
   const locked=document.pointerLockElement===renderer.domElement;
   $('viewport').classList.toggle('pointer-locked',locked);
   if(locked){
-    setDisplayFocused(true);renderer.domElement.focus({preventScroll:true});
+    chooseHalf('flyer');renderer.domElement.focus({preventScroll:true});
   }
 });
 renderer.domElement.addEventListener('wheel',event=>{
-  if(!displayFocused)return;
   event.preventDefault();
   const forward=new THREE.Vector3();camera.getWorldDirection(forward);
   const distance=camera.position.distanceTo(flyerMiddle);
   const step=Math.max(.8,distance*.08);
   camera.position.addScaledVector(forward,-Math.sign(event.deltaY)*step);
 },{passive:false});
-const playbackControls=new Set(['reset','step-back','step','play','game-speed','player-speed','sensitivity','follow-flyer','follow-host','mode-ticks','mode-detailed','mode-view','mode-edit']);
-document.addEventListener('pointerdown',event=>{
-  if(event.target===renderer.domElement||playbackControls.has(event.target.id)||event.target.closest('.navigation-panel, .strip'))return;
-  setDisplayFocused(false);renderer.domElement.blur();
-},true);
 window.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&document.fullscreenElement===$('viewport')){
     event.preventDefault();document.exitFullscreen();return;
   }
   if($('bank-dialog').open||$('help-dialog').open)return;
   if(event.target instanceof HTMLElement&&(event.target.matches('input, textarea, select')||event.target.isContentEditable))return;
+  const keyName=event.key.toLowerCase();
+  const moveKey=event.code==='Space'?'space':event.code==='ShiftLeft'||event.code==='ShiftRight'?'shift':keyName;
+  if(event.repeat&&heldKeys.has(moveKey)){event.preventDefault();return;} // held since before the other half was chosen
   if(graphs.key(event))return;
   if(event.key==='Enter'){if(!event.repeat&&openChat?.())event.preventDefault();return;}
   if(event.key.toLowerCase()==='x'){event.preventDefault();if(!event.repeat){
@@ -2094,17 +2110,15 @@ window.addEventListener('keydown',event=>{
     event.preventDefault();if(editorMode==='edit')return;
     userPlayback();advance(event.key==='ArrowRight'?1:-1);return;
   }
-  const keyName=event.key.toLowerCase();
   if(keyName==='k'){event.preventDefault();if(!event.repeat&&editorMode==='view'){userPlayback();togglePlayback();}return;}
   if(keyName==='j'||keyName==='l'){
     event.preventDefault();stepOnce(keyName==='j'?-1:1);return;
   }
-  const moveKey=event.code==='Space'?'space':event.code==='ShiftLeft'||event.code==='ShiftRight'?'shift':keyName;
-  if(displayFocused&&moveKey==='f'){
+  if(half==='flyer'&&moveKey==='f'){
     if(!event.repeat)setSprintMultiplier(Math.min(16,sprintMultiplier*2));
     event.preventDefault();return;
   }
-  if(displayFocused&&[...movementKeys,'q','e'].includes(moveKey)){
+  if(half==='flyer'&&[...movementKeys,'q','e'].includes(moveKey)){
     if(moveKey==='w'&&!event.repeat&&!heldKeys.has('w')){
       const now=performance.now();
       if(now-lastWPress<=300)setSprintMultiplier(Math.max(2,sprintMultiplier));
@@ -2128,7 +2142,7 @@ window.addEventListener('keyup',event=>{
   if(movementKeys.includes(released)&&!movementKeys.some(key=>heldKeys.has(key))){cameraVelocity.set(0,0,0);setSprintMultiplier(1);}
 });
 window.addEventListener('blur',()=>{
-  heldKeys.clear();cameraVelocity.set(0,0,0);setSprintMultiplier(1);lastWPress=-Infinity;
+  releaseKeys();
   drag=null;editGesture=null;recaptureButton=null;
   clearPlacementPreview();
 });
@@ -2167,7 +2181,7 @@ function followCamera(deltaSeconds){
 const orbitAxis=new THREE.Vector3(0,1,0),orbitQuaternion=new THREE.Quaternion();
 function orbitCamera(deltaSeconds){
   const turn=Number(heldKeys.has('q'))-Number(heldKeys.has('e'));
-  if(!displayFocused||!turn||!trace)return;
+  if(!turn||!trace)return;
   const angle=-turn*deltaSeconds*1.3*rotateSpeed();
   const offset=camera.position.clone().sub(flyerMiddle);
   orbitQuaternion.setFromAxisAngle(orbitAxis,angle);
@@ -2265,9 +2279,9 @@ const multiplayerPort={
   onFrame:hook=>{frameHooks.add(hook);return ()=>frameHooks.delete(hook);},
   cameraPosition:()=>camera.position.toArray(),
   projectToScreen,
-  sceneFocused:()=>displayFocused,
-  releaseMovementKeys:()=>{heldKeys.clear();cameraVelocity.set(0,0,0);setSprintMultiplier(1);},
-  focusScene:()=>{setDisplayFocused(true);renderer.domElement.focus({preventScroll:true});},
+  sceneFocused:()=>half==='flyer',
+  releaseMovementKeys:releaseKeys,
+  focusScene:()=>{chooseHalf('flyer');renderer.domElement.focus({preventScroll:true});},
   setStatus:(text,error=false)=>{$('status').textContent=text;$('status').classList.toggle('error',error);},
   loadInitialFlyer:()=>loadInitialFlyer().catch(showError),
 };

@@ -1,6 +1,6 @@
 // The graph beside the flyer: shows the carry graph of the flyer in view, changes it, and has flyers built for it.
 // A graph is {nodes:[{name,x,y}],arrows:[{src,dst,kind,moves}],cycle}: arrows name their segments, cycle null is the usual one.
-import {el,R,curve,strokeWidth,arrowHeads,layout,pureRing,placeFor,waveFrom,rounded,distance} from './view.js?v=__GRAPH_HASH__';
+import {el,R,curve,strokeWidth,arrowHeads,layout,pureRing,placeFor,rounded,distance} from './view.js?v=__GRAPH_HASH__';
 import {flyersOf,usualCycle} from './estimate.js?v=__GRAPH_HASH__';
 import {read,write} from './text.js?v=__GRAPH_HASH__';
 import {bodyName,identify} from './blocks.js?v=__GRAPH_HASH__';
@@ -10,7 +10,7 @@ import {describe} from './suggest.js?v=__GRAPH_HASH__';
 import {parseFlyer} from '../flyer-io.js?v=__IO_HASH__';
 
 const $=id=>document.getElementById(id);
-const SPACING=125,WAVE=200,SETTINGS='fastflyer-graph',BUDGET=80,SHOWN=9; // WAVE: ms per tick, BUDGET: estimates for suggestions, SHOWN: suggestions in the list
+const SPACING=125,SETTINGS='fastflyer-graph',BUDGET=80,TRIED=15; // BUDGET: estimates for suggestions, TRIED: so many of the best are built
 const SHOWS=['moves','length','possible','limit','live']; // the switches of the menu, #show-NAME; 2: since the defaults changed
 const SHOWN_VERSION=2;
 /** The blocks that a build may be without, in the order of `BLOCKS` in tools/src/construct/timing.rs: what the page calls them, and the kind of their
@@ -32,8 +32,8 @@ const shapeOf=graph=>JSON.stringify([graph.nodes.map(node=>node.name).sort(),gra
 const sameBytes=(a,b)=>a.length===b.length&&a.every((byte,i)=>byte===b[i]);
 
 /** The graph panel of the page. `port` is what the page does for it: engine(): the compiled simulator; install(bytes, how): puts a flyer in view,
- * which must come back as show(bytes, how); origin(bytes): where it would put that one; icon(label): a drawing of a block; remember(): an undo step before a change, forget() drops it; undo(), redo(), canUndo(); seen(bodies): how far
- * right (z) and up (y) the camera sees them; dragging(): whether the mouse holds the flyer; editing(): whether the graph may be changed; point(item), pick(item): {body} or {arrow} as numbered in the flyer, or null; over(is): whether the mouse is on the graph; save(): after a change;
+ * which must come back as show(bytes, how); origin(bytes): where it would put that one; icon(label): a drawing of a block; remember(): an undo step before a change (moving segments is none); undo(), redo(), canUndo(); seen(bodies): how far
+ * right (z) and up (y) the camera sees them; dragging(): whether the mouse holds the flyer; editing(): whether the graph may be changed; point(item), pick(item): {body} or {arrow} as numbered in the flyer, or null; choose(): the graph gets the keys, null if it had them, else {pulls: S is held}; bankPl(bps): the lowest PL in the bank for that speed, or null; save(): after a change;
  * measured(): the flyer in view has been run. */
 export function graphPanel(port){
 const board=$('board');
@@ -43,15 +43,18 @@ let graph={nodes:[],arrows:[],cycle:null};
  * glue of every body is, in the file and in the page}. */
 let flyer=null;
 let selection=new Set(),hover=null,marked=null;
+let locked=new Set(); // segments that Explore and Auto leave as they are
 let now=null,base=null; // the estimates of the graph on the board, and of the graph that the flyer has
 const view={x:0,y:0,scale:1,moved:false};
 let mouse=null,press=null,over=false; // mouse: where it is on the board, null when away
+let focused=false,grip=false; // whether the graph has the keys; grip: whether the mouse is on the handle of the selection
 let tick=0; // of the flyer in view as it plays
-let wave=null; // what the clicked segment sets going: {steps, at: the one shown, timer}
+let drawing={}; // another one for every flyer that is opened: undo leaves the segments of one drawing where they are
 
 const nodeNamed=name=>graph.nodes.find(node=>node.name===name);
 /** Whether the flyer in view has the graph on the board. */
-const fresh=()=>!!flyer?.graph&&flyer.shape===shapeOf(graph);
+const fresh=()=>painting?.fresh??(!!flyer?.graph&&flyer.shape===shapeOf(graph));
+let painting=null; // {fresh} during a paint, which asks for it many times
 
 // ---- The flyer in view
 let worker=null,job=0;
@@ -84,9 +87,12 @@ function flyerOf(bytes,origin=[0,0,0]){
 function show(bytes,how={}){
   if(how.again||(flyer&&!how.saved&&!how.built&&sameBytes(bytes,flyer.bytes)&&(fresh()||!flyer.graph)))return;
   if(!how.built&&!how.explored){stopBuilding();if(!how.saved)finds=[];}
-  const old=flyer;stopWave();
+  const old=flyer;
   if(how.saved){
-    graph=copyOf(how.saved.graph);flyer=how.saved.flyer;flyer.asked=!!flyer.found;$('cycle').value=graph.cycle??'';wanted=shapeOf(graph);
+    const was=graph;graph=copyOf(how.saved.graph);
+    if(how.undone&&how.saved.drawing===drawing)stayPut(was);else drawing=how.saved.drawing??{};
+    flyer=how.saved.flyer;flyer.asked=!!flyer.found;$('cycle').value=graph.cycle??'';wanted=shapeOf(graph);
+    if(how.saved.locked)locked=new Set(how.saved.locked);
     refresh();examine();
     if(!view.moved)fit();
     if(how.undone&&!fresh())wantFlyer();
@@ -98,8 +104,17 @@ function show(bytes,how={}){
   if(how.built)nameBuilt(how.built,last);
   else if(how.explored)nameExplored(how.explored,old);
   else if(how.edited&&old)flyer.names=keptNames(old,flyer);
-  else{graph={nodes:[],arrows:[],cycle:null};selection=new Set();view.moved=false;$('cycle').value='';}
+  else{graph={nodes:[],arrows:[],cycle:null};selection=new Set();locked=new Set();drawing={};view.moved=false;$('cycle').value='';}
   refresh();examine();
+}
+/** After an undo the segments that were there are where they were just now, unless most of them are new. */
+function stayPut(was){
+  const at=new Map(was.nodes.map(node=>[node.name,node])),there=graph.nodes.filter(({name})=>at.has(name));
+  if(2*there.length<graph.nodes.length)return;
+  let moved=false;
+  for(const node of there){const {x,y}=at.get(node.name);moved||=Math.hypot(x-node.x,y-node.y)>1;Object.assign(node,{x,y});}
+  if(!moved)return;
+  const placed=[...there];for(const node of graph.nodes)if(!there.includes(node))putBeside(node,placed,graph.arrows);
 }
 /** The body of every segment, by one of its blocks. */
 function markedBodies(marks,flyer){
@@ -113,10 +128,10 @@ function nameBuilt({marks,names,graph:own},last=new Map()){
   Object.assign(flyer,{graph:own,shape:shapeOf(own),built:true,follow:false,last:new Map(names.map((name,i)=>[name,{...last.get(name),load:marks[i][3],sure:true}]))});
 }
 /** The graph of a flyer that was found by exploring, {own, names, anew}: segments that stay where they were keep their names and their places. `text`: the
- * timing; `anew`: little is left of what was drawn, so it is arranged as a new one (not to be `still`). */
-function graphOfFind({marks,text},next,old,still=false){
-  const all=old?keptNames(old,next):next.names,used=new Set(all),names=markedBodies(marks,next).map(body=>{
-    let name=all[body];
+ * timing; `kept`: the names of the segments that were locked, which come first in it; `anew`: little is left of what was drawn, so it is arranged as a new one (not to be `still`). */
+function graphOfFind({marks,text,kept=[]},next,old,still=false){
+  const all=(old?keptNames(old,next):next.names).map(name=>kept.includes(name)?null:name),used=new Set([...all,...kept]),names=markedBodies(marks,next).map((body,i)=>{
+    let name=kept[i]??all[body];
     for(let i=0;!name;i++)if(!used.has(bodyName(i)))used.add(name=bodyName(i));
     return name;
   });
@@ -206,13 +221,14 @@ const inGraph=item=>!item||!flyer?null:item.arrow?{arrow:{...item.arrow,src:flye
 
 // ---- Changing the graph. Every function here calls changed() once, and port.remember() before it.
 function changed(){
-  stopWave();
   const names=new Set(graph.nodes.map(node=>node.name));
-  selection=new Set([...selection].filter(name=>names.has(name)));
+  [selection,locked]=[selection,locked].map(set=>new Set([...set].filter(name=>names.has(name))));
   refresh();
   if(shapeOf(graph)!==wanted)wantFlyer();
   port.save();
 }
+/** Segments were moved: no undo step, and nothing to build. */
+function placed(){refresh();port.save();}
 /** After anything that may change what is shown. */
 function refresh(){
   aim();update();showFacts();draw();wantAdvice();
@@ -255,6 +271,12 @@ function remove(names,arrow){
   graph.arrows=graph.arrows.filter(other=>other!==arrow&&!names.has(other.src)&&!names.has(other.dst));
   changed();
 }
+/** Gives an arrow all the moves that its segment still misses. */
+function fillMoves(arrow){
+  const {flyer:one}=now.byArrow.get(nameOf(arrow))??{},at=one?.nodes.findIndex(i=>graph.nodes[i].name===arrow.dst);
+  const missing=one?.got?one.moves-one.got[at]:0;
+  if(missing>.05)setMoves(arrow,arrow.moves+missing);
+}
 function setMoves(arrow,moves){
   if(moves<=0)return remove(new Set(),arrow);
   port.remember();arrow.moves=moves;changed();
@@ -287,8 +309,8 @@ function paste(text,at){
   selection=new Set(names.values());changed();
   if(first)fit();
 }
-/** Keys and the clipboard are for the graph while the mouse is on it. */
-const active=()=>over&&!document.activeElement?.matches('input:not([type=checkbox]), textarea, select');
+/** Keys and the clipboard are for the half that was clicked last. */
+const active=()=>focused&&!document.activeElement?.matches('input:not([type=checkbox]), textarea, select');
 function copySelected(event){
   if(!active()||!graph.nodes.length)return false;
   event.preventDefault();
@@ -336,7 +358,7 @@ function update(){
   ask(jobs);
   if(jobs.length)waiting=setTimeout(()=>{[now,base]=all();showFacts();draw();},150);
 }
-/** {flyers: left to right, byName, byArrow: the flyer of every segment and arrow, and its
+/** {flyers: left to right, with the `names` of their segments, as the graph may have changed since; byName, byArrow: the flyer of every segment and arrow, and its
  * place in that flyer, or the last known one while it waits}. */
 function measure(graph,last){
   const byName=new Map(),byArrow=new Map();
@@ -345,7 +367,7 @@ function measure(graph,last){
     const key=JSON.stringify([one.nodes.length,one.arrows,cycle,prefer.map(word=>word?.join('')??'')]),got=known.get(key);
     if(got){known.delete(key);known.set(key,got);}
     const job={key,count:one.nodes.length,arrows:one.arrows,moves:one.moves,cycle,avoid:avoid.get(key)??[],prefer};
-    const result={...one,cycle,job,...got??{pending:true}};
+    const result={...one,names:one.nodes.map(i=>graph.nodes[i].name),cycle,job,...got??{pending:true}};
     result.x=Math.min(...one.nodes.map(i=>graph.nodes[i].x));
     const name=i=>graph.nodes[i].name,before=(map,key)=>({...last?.[map].get(key),waiting:true});
     one.nodes.forEach((i,at)=>byName.set(name(i),got?{flyer:result,at}:before('byName',name(i))));
@@ -364,18 +386,17 @@ function wordsIn(graph,one,cycle){
 }
 
 // ---- The numbers to show: measured, or what was measured plus the change of the estimate, marked by a question mark
-/** A segment as estimated: {load, parts, length, word, missing: moves, waiting}, without load if there is no estimate; or null. */
+/** A segment as estimated: {load, length, word, missing: moves, waiting}, without load if there is no estimate; or null. */
 function guessOf(from,name){
   const {flyer:one,at,waiting}=from?.byName.get(name)??{};if(!one)return null;
-  const {loads,parts,extra,timing,got,moves}=one,missing=moves-got[at]>.05?`${rounded(got[at])} of ${rounded(moves)} moves`:'';
+  const {loads,extra,timing,got,moves}=one,missing=moves-got[at]>.05?`${rounded(got[at])} of ${rounded(moves)} moves`:'';
   if(!loads)return {waiting,missing};
-  const {glue,redstone,power,pistons}=parts[at],bridge=loads[at]-glue-redstone-power-pistons;
-  return {waiting,missing,load:loads[at],parts:{glue:glue+bridge,power:redstone+power,pistons},length:extra[at]+1,word:timing.words?.[at]};
+  return {waiting,missing,load:loads[at],length:extra[at]+1,word:timing.words?.[at]};
 }
 /** The same for a segment of the flyer in view. */
 function realOf(name){
   const node=flyer?.found?.nodes[flyer.names.indexOf(name)];
-  return node&&{load:node.load,parts:node.parts,length:node.length,word:node.word,sure:true};
+  return node&&{load:node.load,length:node.length,word:node.word,sure:true};
 }
 /** What to show for a segment. `sure`: measured; `possible`: the load that the graph alone should need. After a change: what was measured
  * plus the change of the estimate, but at most 1 more than the estimate, as a build may as well start afresh
@@ -404,6 +425,21 @@ function stretching(heavy){
   }
   return found;
 }
+/** How many blocks longer arrows make segments, by the estimate, for what the mouse points at: {arrows: by name, for a segment; nodes: by name, for an arrow}. */
+function lengthening(item){
+  const arrows=new Map(),nodes=new Map();
+  for(const {name} of item?graph.nodes:[]){
+    const {flyer:one,at}=now.byName.get(name)??{};
+    if(!item.arrow&&name!==item.node)continue;
+    for(const [i,most] of one?.longer?.[at]??[]){
+      // The flyer in view can have it shorter than the estimate: then the arrow costs less.
+      const arrow=graph.arrows[one.from[i]],blocks=Math.min(most,(factsOf(name).length??0)-(one.extra[at]+1-most));
+      if(blocks<=0)continue;
+      if(!item.arrow)arrows.set(nameOf(arrow),blocks);else if(sameArrow(item.arrow)(arrow))nodes.set(name,blocks);
+    }
+  }
+  return {arrows,nodes};
+}
 /** The tick of the cycle that the flyer in view has just played, or null if that cannot be shown. */
 function played(){
   const cycle=fresh()&&shown('live')&&flyer.found?.exact&&flyer.found.cycle;
@@ -412,8 +448,8 @@ function played(){
 
 function showFacts(){
   const warnings=new Set(),list=values=>values.join(' · ')||'—',real=fresh()&&flyer.found;let wrong=0;
-  const limits=now.flyers.map(({nodes,moves,cycle,got,loads,timing,open,pending})=>{
-    const most=Math.max(...nodes.map(i=>factsOf(graph.nodes[i].name)?.load??0));
+  const limits=now.flyers.map(({names,moves,cycle,got,loads,timing,open,pending})=>{
+    const most=Math.max(...names.map(name=>factsOf(name)?.load??0));
     if(real)return Math.max(most,now.flyers.length>1?0:real.heaviest); // the start may take a heavier move than the cycle
     if(fresh()&&flyer.last)return most;
     wrong+=got.filter(value=>moves-value>.05).length;
@@ -430,15 +466,18 @@ function showFacts(){
   const needs=list(limits);
   $('pl').textContent=needs===$('push-limit').value||!now.flyers.length||real&&!real.edges.length?'':needs.endsWith('?')?needs:`needs ${needs}`;
   $('speed').textContent=now.flyers.length?`${list(now.flyers.map(({moves,cycle})=>Number((10*moves/cycle).toFixed(2))))} bps`:'';
+  // The lowest PL in the bank for a flyer that is as fast.
+  const [one,...more]=now.flyers,best=one&&!more.length?port.bankPl(10*one.moves/one.cycle):null;
+  $('bank-pl').textContent=best===null?'':`bank ${best}`;$('bank-pl').classList.toggle('beaten',best!==null&&plNow()<best);
   $('cycle').placeholder=now.flyers.map(({moves})=>usualCycle(moves)).join(' · ')||'auto';
   wrongs=[...warnings];showState();
   const editing=port.editing();
-  $('cycle').disabled=!editing;$('undo').disabled=!editing||!port.canUndo();$('tidy').disabled=!editing||graph.nodes.length<2;
+  $('cycle').disabled=!editing;$('undo').disabled=!editing||!port.canUndo();$('tidy').disabled=graph.nodes.length<2;
   if(graph.nodes.length||!flyer)say('');
   if(advice.list.length)showAdvice();
 }
 /** A message in place of the graph. */
-function say(text){$('graph-note').textContent=text||(!graph.nodes.length&&port.editing()?'Click anywhere to add a segment':'');}
+function say(text){$('graph-note').textContent=text||(!graph.nodes.length&&port.editing()?'Double-click to add a segment':'');}
 // The line below the graph: a message for a moment, else what the build is at (in Edit mode only: in View mode nothing is built) and what is wrong.
 let message='',messageTimer=0,wrongs=[],state={text:'',bad:false};
 function showState(){
@@ -544,10 +583,10 @@ function start(on=false){
 // ---- Explore: first the lightest flyer of this graph, then small changes of the graph (explore.rs). What it finds goes into the list of suggestions;
 // with `auto` it is put in view at once, as one undo step in all, and it goes on until it is told to stop.
 let seeking=null,later=null; // seeking: what it is at; later: {auto} when there is no flyer of this graph yet to start from
-let finds=[]; // {find:true, pl, bytes, marks, text: the timing if the graph is another one, names and graph if not, free: without blocks that the flyer in view has}
+let finds=[]; // {find:true, pl, bytes, marks, text: the timing if the graph is another one, names and graph if not, free: without blocks that the flyer in view has, kept: see graphOfFind}
 const scout=maker({
   found({bytes,marks,weight,explored,text}){
-    const pl=Math.floor(weight),{names,graph,free}=seeking,one={find:true,pl,bytes,marks,text:explored?text:null,names,graph,free};
+    const pl=Math.floor(weight),{names,graph,free,kept}=seeking,one={find:true,pl,bytes,marks,text:explored?text:null,names,graph,free,kept};
     finds=[one,...finds.filter(old=>old.pl!==pl)];
     if(seeking.auto)takeFind(one);
     showAdvice();
@@ -573,19 +612,26 @@ function seek(auto){
   const pl=flyer.pl??plNow(),free=hasThem(),[one]=now.flyers;
   if(pl===null)return note('The flyer is still being measured');
   stopChecking();tell('');
-  const text=!one||one.pending||problem()?'':withoutText()+one.timing.text;
-  seeking={auto,free,share:null,explores:!text,names:text&&one.nodes.map(i=>graph.nodes[i].name),graph:copyOf(graph)};
+  const kept=[...locked],may=['same','keep','any'].indexOf($('may').value);
+  // A build of this graph would make the locked ones anew.
+  const text=kept.length||!one||one.pending||problem()?'':withoutText()+one.timing.text;
+  seeking={auto,free,share:null,explores:!text,names:text&&one.nodes.map(i=>graph.nodes[i].name),graph:copyOf(graph),kept};
   scout.keepGoing(auto);
   // Any flyer without the blocks that are left out is better than one that has them: the builder says 999 for those.
-  scout.start(text,flyer.bytes,free?999:pl,text?'on':'now',withoutBits(),$('keep-all').checked);
+  scout.start(text,flyer.bytes,free?999:pl,!text?'now':may?'on':'',withoutBits(),{may,locked:kept.map(blockOf)});
   showAdvice();
+}
+/** Where a block of a segment is, from the corner of all glue. */
+function blockOf(name){
+  const at=id=>id.split(',').map(Number),all=flyer.places.flat().map(at),corner=[0,1,2].map(k=>all.reduce((least,p)=>Math.min(least,p[k]),Infinity));
+  return at(flyer.places[flyer.names.indexOf(name)][0]).map((v,k)=>v-corner[k]);
 }
 function stopSeeking(){scout.finish();doneSeeking();}
 function doneSeeking(failed){
   const {auto,went}=seeking;seeking=null;
   tell(failed?`Cannot explore from this flyer: ${failed.error}`:went?`Now at PL ${flyer.pl}`:auto||!finds.length?'Found nothing lighter':'',!!failed);
   refresh();showAdvice();
-  if(auto&&went)tidy(false); // it stayed as it was drawn meanwhile
+  if(auto&&went&&!held()&&$('auto-tidy').checked)tidy(); // it stayed as it was drawn meanwhile
 }
 /** Puts a find in view: one undo step, or one for all that `auto` takes. */
 function takeFind(one){
@@ -601,7 +647,7 @@ function showSeeking(){
     $(id).textContent=on?'Stop':name;$(id).setAttribute('aria-pressed',String(on));$(id).disabled=!port.editing();
   }
   const {share,explores}=seeking??{};
-  $('suggest-state').textContent=seeking?`${explores?'other graphs':'this graph'}${share===null?'…':` ${Math.round(100*share)}%`}`:advice.why||(!advice.done?'looking…':listed.length?'':'none found');
+  $('suggest-state').textContent=seeking?`${explores&&$('may').value!=='same'?'other graphs':'this graph'}${share===null?'…':` ${Math.round(100*share)}%`}`:advice.why||(!advice.done?'looking…':listed.length?'':'none found');
 }
 
 // ---- Suggestions: small changes that lower the PL (suggest.js), searched in a worker. Only the built PL counts,
@@ -619,7 +665,7 @@ const checker=maker({seeds:4,most:1.25,
 /** Builds the next suggestion that is not built yet, if the flyer in view is that of the graph and nothing else is being built. */
 function check(){
   if(checking||make.busy||scout.busy||!fresh()||!flyer?.found||!port.editing())return;
-  const one=ranked().find(one=>!one.find&&!one.check);if(!one)return;
+  const one=ranked().slice(0,TRIED).find(one=>!one.find&&!one.check);if(!one)return;
   checking={one,best:null};one.check='busy';showAdvice();
   checker.start(withoutText()+one.text,flyer.bytes);
 }
@@ -631,13 +677,13 @@ function stopChecking(){
 function ranked(){
   const shown=plNow(),pl=one=>one.find?one.pl:one.check?.pl??plAfter(one),changes=one=>one.did?.length??0;
   return [...finds,...advice.list].filter(one=>!one.check?.failed&&(shown===null||pl(one)<shown||one.free&&hasThem()))
-    .sort((a,b)=>isBuilt(b)-isBuilt(a)||pl(a)-pl(b)||a.pl-b.pl||changes(a)-changes(b)).slice(0,SHOWN);
+    .sort((a,b)=>isBuilt(b)-isBuilt(a)||pl(a)-pl(b)||a.pl-b.pl||changes(a)-changes(b));
 }
 const isBuilt=one=>!!(one.find||one.check?.pl);
 /** The PL shown for the graph on the board, if it is one flyer. */
 function plNow(){
   const [one,...more]=now.flyers;if(!one||more.length)return null;
-  const loads=one.nodes.map(i=>factsOf(graph.nodes[i].name)?.load);
+  const loads=one.names.map(name=>factsOf(name)?.load);
   return loads.every(load=>load!==undefined)?Math.max(...loads.map(Math.round)):null;
 }
 /** What the PL should be after a suggestion: the most of the numbers that its segments will show (as in factsOf). */
@@ -648,13 +694,13 @@ function plAfter(one){
   }));
 }
 function wantAdvice(){
-  const [one,...more]=now.flyers,open=port.editing()&&!exploring();
+  const [one,...more]=now.flyers,fixed=$('may').value==='same'||locked.size>0,open=port.editing()&&!exploring()&&!fixed;
   const whole=open&&one&&!more.length&&one.nodes.length===graph.nodes.length&&one.got.every(value=>Math.abs(value-one.moves)<1e-6)
     &&one.arrows.every(arrow=>arrow.moves%1===0)&&Number.isInteger(one.cycle)&&2*one.moves<one.cycle;
   const ready=whole&&!one.pending&&one.timing?.words,key=ready?JSON.stringify([one.arrows,one.cycle,one.job.prefer.map(word=>word?.join('')??'')]):'';
   if(key===advice.key)return check();
   adviser?.terminate();adviser=null;stopChecking();
-  advice={key,list:[],done:!key,why:exploring()?'':!open?'in Edit mode':!one?'draw a graph first':more.length?'only for one flyer':!whole?'not for these moves'
+  advice={key,list:[],done:!key,why:exploring()?'':fixed&&port.editing()?finds.length?'':'press Explore':!open?'in Edit mode':!one?'draw a graph first':more.length?'only for one flyer':!whole?'not for these moves'
     :one.pending?'waiting…':ready?'':'no timing'};
   if(preview){preview=null;draw();}
   if(key){
@@ -753,14 +799,50 @@ function under(point){
 }
 /** Finds out what the mouse points at, and whether that is something else than before. */
 function aim(){
-  const old=hover;hover=mouse&&!press?.mode?under(mouse):null;
+  const old=hover,held=grip;grip=mouse&&!press?onGrip(mouse):!!press?.grip;hover=mouse&&!grip&&!press?.mode?under(mouse):null;
+  board.style.cursor=grip?'grab':'';
+  if(grip!==held)draw();
   if(old?.node===hover?.node&&old?.arrow===hover?.arrow)return false;
   port.point(inFlyer(hover));return true;
 }
+// Around several selected segments is a frame with one handle: dragged, it turns and scales them around their middle, clicked it flips them.
+const chosen=()=>graph.nodes.filter(({name})=>selection.has(name));
+const middleOf=nodes=>{const [left,top,right,bottom]=bounds(nodes);return [(left+right)/2,(top+bottom)/2];};
+/** The frame on the board, [left, top, right, bottom], or null. */
+function frameAround(){
+  if(!port.editing()||preview||press?.mode)return null;
+  const nodes=chosen();if(nodes.length<2)return null;
+  const [left,top,right,bottom]=bounds(nodes),{x,y,scale}=view,room=R*scale+10;
+  return [x+scale*left-room,y+scale*top-room,x+scale*right+room,y+scale*bottom+room+8*scale];
+}
+/** Its handle: at the upper right corner, but always on the board. */
+const gripOf=([,top,right])=>[Math.max(14,Math.min(board.clientWidth-14,right)),Math.max(14,Math.min(board.clientHeight-14,top))];
+function onGrip(point){const frame=frameAround();return !!frame&&distance(point,gripOf(frame))<13;}
+/** Turns and scales the segments that are held, as the mouse went around and away from their middle. Near a quarter turn it is exactly that. */
+function reshape(){
+  const {moving,from}=press,[a,b]=middleOf(moving),[x,y]=[view.x+view.scale*a,view.y+view.scale*b],quarter=Math.PI/2;
+  let turn=Math.atan2(mouse[1]-y,mouse[0]-x)-Math.atan2(from[1]-y,from[0]-x);const near=Math.round(turn/quarter)*quarter;
+  if(Math.abs(turn-near)<.08)turn=near;
+  const size=Math.max(.1,distance(mouse,[x,y])/distance(from,[x,y])),[c,s]=[size*Math.cos(turn),size*Math.sin(turn)];
+  for(const {node,x,y} of moving)[node.x,node.y]=[a+c*(x-a)-s*(y-b),b+s*(x-a)+c*(y-b)];
+}
+/** Left becomes right. */
+function mirror(){
+  const nodes=chosen(),[middle]=middleOf(nodes);
+  for(const node of nodes)node.x=2*middle-node.x;
+  arranged();
+}
+/** Segments were put somewhere by hand: the camera does not take them away again. */
+function arranged(){
+  if($('layout').value==='seen'&&!held()){turning=null;$('hold').setAttribute('aria-pressed','true');saveSettings();note('Locked: the graph no longer follows the camera');}
+  placed();
+}
+/** Whether segments are moved by hand right now. */
+const byHand=()=>press?.mode==='move'||press?.mode==='shape';
 /** Places the segments of `target`, near where `bodies` are in the flyer, or near where they are now. */
-function arrange(target,bodies){
+function arrange(target,bodies,how=$('layout').value){
   if(!target.nodes.length)return;
-  const how=$('layout').value;if(how==='seen'&&bodies)bodies=port.seen(bodies);
+  if(how==='seen'&&bodies)bodies=port.seen(bodies);
   const points=layout(bodies??target.nodes.map(({x,y})=>({z:x,y:-y})),numbered(target),how,(board.clientWidth||1)/(board.clientHeight||1));
   target.nodes.forEach((node,i)=>{[node.x,node.y]=points[i].map(value=>value*SPACING);});
 }
@@ -778,12 +860,14 @@ function fit(){
 }
 
 // ---- As the camera sees it: while it turns, the segments follow it; once it has been still for a while, they are arranged so that arrows do not cross, in a worker.
-const STILL=500,EASE=70; // ms
+const STILL=500,EASE=70,CLOSE=35; // ms; CLOSE: how closely they follow while the camera turns
 /** {nodes, goal: where they go, settled: that is for good, at: the time of the last frame or 0, still: since when the camera is, timer} */
 let turning=null;
+/** Whether the graph stays as it is while the camera turns. */
+const held=()=>$('layout').value==='seen'&&$('hold').getAttribute('aria-pressed')==='true';
 let arranger=null,arrangement=0;
 function turned(){
-  if($('layout').value!=='seen'||press?.mode==='move'||!board.clientWidth||!fresh()||graph.nodes.length<2)return;
+  if($('layout').value!=='seen'||held()||byHand()||!board.clientWidth||!fresh()||graph.nodes.length<2)return;
   const bodies=bodiesHere(),seen=port.seen(bodies),n=bodies.length,mean=(list,axis)=>list.reduce((sum,one)=>sum+one[axis],0)/n;
   const [x,y,z]=['x','y','z'].map(axis=>mean(bodies,axis)),wide=Math.sqrt(bodies.reduce((sum,b)=>sum+(b.x-x)**2+(b.y-y)**2+(b.z-z)**2,0)/n)||1;
   const scale=.6*Math.sqrt(n)*SPACING/wide,right=mean(seen,'z'),up=mean(seen,'y');
@@ -795,7 +879,9 @@ function turned(){
 function waitForStill(mine,seen){
   mine.timer=setTimeout(()=>{
     if(port.dragging())mine.still=performance.now();
-    if(performance.now()-mine.still<STILL)waitForStill(mine,seen);else arrangeSeen(seen);
+    if(performance.now()-mine.still<STILL)waitForStill(mine,seen);
+    else if($('auto-tidy').checked)arrangeSeen(seen);
+    else if(turning===mine){mine.settled=true;follow();}
   },100);
 }
 function arrangeSeen(seen){
@@ -815,36 +901,27 @@ function follow(){
   const mine=turning;mine.at=performance.now();
   requestAnimationFrame(function step(){
     if(turning!==mine)return;
-    if(graph.nodes!==mine.nodes||press?.mode==='move'){turning=null;clearTimeout(mine.timer);turned();return;}
-    const time=performance.now(),part=1-Math.exp((mine.at-time)/EASE);mine.at=time;let far=0;
+    if(graph.nodes!==mine.nodes||byHand()){turning=null;clearTimeout(mine.timer);turned();return;}
+    const time=performance.now(),part=1-Math.exp((mine.at-time)/(mine.settled?EASE:CLOSE));mine.at=time;let far=0;
     const go=(one,axis,to)=>{far=Math.max(far,Math.abs(to-one[axis]));one[axis]+=(to-one[axis])*part;};
     mine.nodes.forEach((node,i)=>{go(node,'x',mine.goal[i][0]);go(node,'y',mine.goal[i][1]);});
     if(!view.moved){const to=whole();for(const axis of ['x','y'])go(view,axis,to[axis]);view.scale+=(to.scale-view.scale)*part;}
-    aim();draw();
+    if(aim()||!shift())draw();
     if(far>.3)requestAnimationFrame(step);
     else{mine.at=0;if(mine.settled){turning=null;port.save();}}
   });
 }
-// ---- What a segment sets going
-function stopWave(){if(wave){clearTimeout(wave.timer);wave=null;draw();}}
-function startWave(name){
-  stopWave();
-  const cycle=factsOf(name)?.word?.length;if(!cycle)return;
-  const steps=waveFrom(name,graph.arrows.map(arrow=>({...arrow,ticks:arrowFacts(arrow)?.ticks??[]})),cycle).map(step=>({...step,arrows:new Set([...step.arrows].map(nameOf))}));
-  if(!steps.length)return;
-  wave={steps,at:0,timer:0};
-  (function next(){wave.timer=setTimeout(()=>{if(++wave.at<steps.length){draw();next();}else stopWave();},WAVE);})();
-  draw();
-}
-
-/** `step`: as an undo step of its own. */
-function tidy(step=true){
+let tidied=''; // what the last Tidy made: once more would only shuffle it
+/** Untangles the graph as it is drawn: what is left or above stays there, whatever the layout or the camera, and so does its middle. */
+function tidy(){
   if(graph.nodes.length<2)return;
+  if(tidied===write(graph)){fit();return;}
   const from=copyOf(graph).nodes;
-  if(step)port.remember();
-  arrangeAll();
-  const to=copyOf(graph).nodes,nodes=graph.nodes;
-  changed();fit();
+  turning=null;arrange(graph,null,'seen');
+  const nodes=graph.nodes,middle=(list,axis)=>list.reduce((sum,node)=>sum+node[axis],0)/list.length;
+  for(const axis of ['x','y']){const off=middle(from,axis)-middle(nodes,axis);for(const node of nodes)node[axis]+=off;}
+  const to=copyOf(graph).nodes;tidied=write(graph);
+  placed();if(!view.moved)fit();
   const start=performance.now();
   (function glide(){ // unless something else happens first
     if(graph.nodes!==nodes||press)return place(1);
@@ -859,7 +936,20 @@ function tidy(step=true){
 
 // ---- Drawing, at most once per frame
 let frame=0;
-function draw(){frame||=requestAnimationFrame(()=>{frame=0;paint();});}
+function draw(){frame||=requestAnimationFrame(()=>{frame=0;painting={fresh:fresh()};try{paint();}finally{painting=null;}});}
+/** What the last paint drew, if it can be moved: {layer, nodes, arrows: per arrow its line and its number, bodies: per node its elements and where it was}. */
+let painted=null;
+/** Only moves what is drawn to where the segments are now, which is much faster than to draw it anew. False if that is not enough. */
+function shift(){
+  if(frame||press||painted?.nodes!==graph.nodes||painted.arrows.length!==graph.arrows.length)return false;
+  painted.layer.setAttribute('transform',`translate(${view.x} ${view.y}) scale(${view.scale})`);
+  lines().forEach(({line},i)=>{
+    const [path,count]=painted.arrows[i],[x,y]=line.at(.5);
+    path.setAttribute('d',line.d);count.setAttribute('x',x);count.setAttribute('y',y+4);
+  });
+  for(const {node,x,y,parts} of painted.bodies)for(const part of parts)part.setAttribute('transform',`translate(${node.x-x} ${node.y-y})`);
+  return true;
+}
 /** The cycle from left to right: a move fills the tick it starts at and the next. With `by` (tick → arrows), a move is blue if pushed,
  * red if pulled, both if both; with `mine`, the moves of that arrow stand out and the others fade. */
 function bar(parent,x,y,word,by,mine){
@@ -884,7 +974,7 @@ function paint(){
   const lit=arrow=>!!mark&&(mark.arrow?sameArrow(mark.arrow)(arrow):arrow.src===mark.node||arrow.dst===mark.node);
   const facts=new Map(graph.nodes.map(({name})=>[name,factsOf(name)??{}])),heaviest=Math.max(...[...facts.values()].map(one=>Math.round(one.load??0)));
   const heavy=shown('limit')?graph.nodes.map(({name})=>name).filter(name=>facts.get(name).load!==undefined&&Math.round(facts.get(name).load)===heaviest):[];
-  const long=new Set(heavy.filter(name=>facts.get(name).length>1)),stretched=stretching(long),step=wave?.steps[wave.at],live=step?step.tick:played();
+  const long=new Set(heavy.filter(name=>facts.get(name).length>1)),stretched=stretching(long),live=played();
   const who=new Map(); // segment → tick → the arrows that start a move of it then
   if(shown('moves'))for(const arrow of graph.arrows)for(const t of arrowFacts(arrow)?.ticks??[]){
     if(!who.has(arrow.dst))who.set(arrow.dst,new Map());
@@ -900,12 +990,16 @@ function paint(){
       return {arrow:is??arrow,line,status:!was?'added':!is?'gone':is.moves!==was.moves?'changed':''};
     });
   }
+  const longer=lengthening(after?null:hover);
+  painted=after?null:{layer,nodes,arrows:[],bodies:[]};
   drawn.forEach(({arrow,line,status})=>{
-    const {flyer:one,at,waiting}=now.byArrow.get(nameOf(arrow))??{},[a,b]=line.at(.5),on=lit(arrow)&&'on',more=!after&&live!==null&&arrowFacts(arrow);
-    el('path',{d:line.d,class:classes('arrow',arrow.kind,on,!fresh()&&(one?.open?.has(at)&&'open'),!fresh()&&waiting&&'waiting',editing&&hover?.arrow===arrow&&'hover',
-      !after&&stretched.has(arrow)&&'stretch',(step?step.arrows.has(nameOf(arrow)):live!==null&&more?.ticks.includes(live))&&'firing',status),
+    const extra=longer.arrows.get(nameOf(arrow));
+    const {flyer:one,at,waiting}=now.byArrow.get(nameOf(arrow))??{},[a,b]=line.at(.5),on=(lit(arrow)||extra)&&'on',more=!after&&live!==null&&arrowFacts(arrow);
+    const path=el('path',{d:line.d,class:classes('arrow',arrow.kind,on,!fresh()&&(one?.open?.has(at)&&'open'),!fresh()&&waiting&&'waiting',editing&&hover?.arrow===arrow&&'hover',
+      !after&&stretched.has(arrow)&&'stretch',live!==null&&more?.ticks.includes(live)&&'firing',status),
       'stroke-width':strokeWidth(arrow.moves),'marker-end':`url(#arrow-${arrow.kind})`},layer);
-    el('text',{x:a,y:b+4,class:classes('count',on,(status==='added'||status==='changed')&&'changed')},labels).textContent=rounded(arrow.moves);
+    const count=el('text',{x:a,y:b+4,class:classes('count',on,(status==='added'||status==='changed')&&'changed',extra&&'longer')},labels);
+    count.textContent=extra?`+${extra}`:rounded(arrow.moves);painted?.arrows.push([path,count]);
   });
   if(press?.mode==='arrow'){
     const from=nodeNamed(press.item.node),to=target&&nodeNamed(target),end=to?[to.x,to.y]:press.fresh?newPlace([from.name],press.kind):toGraph(mouse);
@@ -916,15 +1010,17 @@ function paint(){
     }
   }
   nodes.forEach(node=>{
-    const {load,sure,parts,length,word,missing,waiting,possible}=facts.get(node.name)??{},here=hover?.node===node.name,on=purple.has(node.name)&&'on';
-    const limits=heavy.includes(node.name),moving=step?step.nodes.has(node.name):live!==null&&word?.[live],known=load!==undefined;
+    const {load,sure,length,word,missing,waiting,possible}=facts.get(node.name)??{},here=hover?.node===node.name,on=purple.has(node.name)&&'on';
+    const limits=heavy.includes(node.name),moving=live!==null&&word?.[live],known=load!==undefined;
     const group=el('g',{class:classes('body',on,editing&&selection.has(node.name)&&'selected',(on||target===node.name)&&'picked',limits&&'heaviest',waiting&&'waiting',moving&&'moving',
       after?.added.has(node.name)&&'added',after?.gone?.has(node.name)&&'gone')},layer);
+    const beside=el('g',{},labels);painted?.bodies.push({node,x:node.x,y:node.y,parts:[group,beside]});
     el('circle',{cx:node.x,cy:node.y,r:R},group);
     el('text',{x:node.x,y:node.y+(known?-1:5),class:'name'},group).textContent=node.name;
     if(known)el('text',{x:node.x,y:node.y+12,class:'load'},group).textContent=`${Math.round(load)}${sure?'':'?'}`;
     if(known&&possible!==undefined&&shown('possible')&&Math.round(possible)!==Math.round(load))
-      el('text',{x:node.x+R+3,y:node.y-R+6,class:'possible'},labels).textContent=`${Math.round(possible)}?`;
+      el('text',{x:node.x+R+3,y:node.y-R+6,class:'possible'},beside).textContent=`${Math.round(possible)}?`;
+    if(locked.has(node.name))el('path',{d:`M${node.x-R-6},${node.y-R+3} h10 v8 h-10 z m2,0 v-3 a3,3 0 0 1 6,0 v3`,class:'lock'},beside);
     const bars=word&&shown('moves');
     if(bars){
       const by=who.get(node.name),mine=mark?.arrow&&mark.arrow.dst===node.name?mark.arrow:null;
@@ -933,20 +1029,26 @@ function paint(){
       bar(group,node.x,top,word,by,mine);
       if(live!==null)el('rect',{x:node.x-R+live*2*R/word.length-.5,y:top-2,width:1.5,height:7,class:'now'},group);
     }
-    const text=[missing,...here&&parts?[`${parts.glue} glue`,`${parts.power} power`,`${parts.pistons} pistons`,parts.other&&`${parts.other} other`]:[],
-      (here||shown('length'))&&length>1&&`length ${length}`,
-      here&&possible!==undefined&&(sure||Math.round(possible)!==Math.round(load))&&`graph alone ${Math.round(possible)}?`].filter(Boolean).join(' · ');
-    if(text)el('text',{x:node.x,y:node.y+R+(bars?21:15),class:classes('below',on,missing&&'warning')},labels).textContent=text;
+    const blocks=longer.nodes.get(node.name),text=[missing,blocks?`+${blocks}`:(here||shown('length'))&&length>1&&`length ${length}`].filter(Boolean).join(' · ');
+    if(text)el('text',{x:node.x,y:node.y+R+(bars?21:15),class:classes('below',on,missing?'warning':blocks&&'longer')},beside).textContent=text;
   });
   layer.append(labels);
   const sides={back:[['← back',14,22,'start'],['front →',board.clientWidth-14,22,'end']],up:[['↑ front',14,22,'start'],['↓ back',14,board.clientHeight-14,'start']]}[$('layout').value];
   if(sides&&graph.nodes.length>1&&!pureRing(graph.nodes.length,numbered(graph)))for(const [text,x,y,anchor] of sides)
     el('text',{x,y,class:'side-name',style:`text-anchor:${anchor}`},board).textContent=text;
+  const frame=frameAround(),handle=press?.mode==='shape'?mouse:frame&&gripOf(frame);
+  if(frame)el('rect',{x:frame[0],y:frame[1],width:frame[2]-frame[0],height:frame[3]-frame[1],class:'frame'},board);
+  if(handle){
+    const here=grip&&'here',[x,y]=handle;
+    if(!frame){const [a,b]=middleOf(press.moving);el('path',{d:`M${view.x+view.scale*a},${view.y+view.scale*b} L${x},${y}`,class:'frame'},board);}
+    el('title',{},el('circle',{cx:x,cy:y,r:10,class:classes('grip',here)},board)).textContent='Drag: turn and scale · Click: flip';
+    el('path',{d:'M-4,2.5 A4.5,4.5 0 1 1 4,2.5 M1,3 L4.4,3 L4.6,-.4',transform:`translate(${x} ${y})`,class:classes('sign',here)},board);
+  }
   if(press?.mode==='box'){
     const [a,b]=press.from,[c,d]=mouse;
     el('rect',{x:Math.min(a,c),y:Math.min(b,d),width:Math.abs(c-a),height:Math.abs(d-b),class:'box'},board);
   }
-  board.setAttribute('class',classes(mark&&!editing&&!wave&&'focused',hover&&'aim',press?.mode==='pan'&&'panning',press?.mode==='move'&&'moving'));
+  board.setAttribute('class',classes(mark&&!editing&&'focused',hover&&'aim',press?.mode==='pan'&&'panning',press?.mode==='move'&&'moving'));
 }
 
 // ---- Mouse. Arrows pull with the right button, or while S (sticky) is held.
@@ -956,17 +1058,20 @@ const place=event=>{const box=board.getBoundingClientRect();return [event.client
 board.addEventListener('pointerdown',event=>{
   if(press)return;
   mouse=place(event);
-  press={button:event.button,id:event.pointerId,from:mouse,item:under(mouse)||{},shift:event.shiftKey,add:event.ctrlKey||event.metaKey,mode:null};
+  const took=port.choose(),held=onGrip(mouse);
+  if(took?.pulls)holdSticky(true);
+  press={button:event.button,id:event.pointerId,from:mouse,took:!!took,grip:held,item:!held&&under(mouse)||{},shift:event.shiftKey,add:event.ctrlKey||event.metaKey,mode:null};
   board.setPointerCapture(event.pointerId);
 });
 board.addEventListener('mousedown',event=>{if(event.button===1)event.preventDefault();}); // no autoscroll
 board.addEventListener('contextmenu',event=>event.preventDefault());
 function startDrag(){
-  const {button,item,shift,add}=press;
+  const {button,item,shift,add,grip}=press;
+  if(grip&&button===0){press.moving=chosen().map(node=>({node,x:node.x,y:node.y}));press.mode='shape';return;}
   if(!port.editing()||button===1||(!item.node&&(button===2||!(shift||add)))){press.mode='pan';press.view={...view};}
   else if(!item.node){press.mode='box';press.before=add?new Set(selection):new Set();}
   else if(button===0&&(shift||(selection.size>1&&selection.has(item.node)))){
-    press.mode='move';port.remember();
+    press.mode='move';
     const names=selection.has(item.node)?selection:new Set([item.node]);
     press.moving=graph.nodes.filter(node=>names.has(node.name)).map(node=>({node,x:node.x,y:node.y}));
   }else{press.mode='arrow';press.kind=kindOf(button);}
@@ -981,7 +1086,8 @@ board.addEventListener('pointermove',event=>{
   else if(press.mode==='box'){
     const [a,b]=toGraph(press.from),[c,d]=toGraph(mouse),inside=(value,from,to)=>value>=Math.min(from,to)&&value<=Math.max(from,to);
     selection=new Set([...press.before,...graph.nodes.filter(({x,y})=>inside(x,a,c)&&inside(y,b,d)).map(node=>node.name)]);
-  }else if(press.mode==='move'){
+  }else if(press.mode==='shape')reshape();
+  else if(press.mode==='move'){
     for(const {node,x,y} of press.moving){node.x=x+dx/view.scale;node.y=y+dy/view.scale;}
   }else{const to=under(mouse)?.node;press.over=to===press.item.node?null:to;press.fresh=dropsNew();}
   draw();
@@ -991,20 +1097,20 @@ function dropsNew(){
   const {x,y}=nodeNamed(press.item.node);
   return !press.over&&mouse[0]>=0&&mouse[1]>=0&&mouse[0]<=board.clientWidth&&mouse[1]<=board.clientHeight&&distance([x,y],toGraph(mouse))>2.5*R;
 }
-function click({button,item,shift,add}){
+function click({button,item,shift,add,grip,took}){
   if(button===1)return;
-  stopWave();
-  if(!shift&&!add&&button===0&&!sticky&&item.node)startWave(item.node);
+  if(grip)return button===0&&mirror();
   if(!port.editing()){if(button===0)port.pick(inFlyer(item.node||item.arrow?item:null));return;}
+  if(took&&(item.arrow||shift||button===2))return; // the click that chooses this half changes nothing
   const kind=kindOf(button);
-  if(item.arrow&&!add&&!shift)return setMoves(item.arrow,item.arrow.moves+(button===2?-1:1));
-  if(shift)return extend(item.node,kind);
+  if(item.arrow&&shift)return button===0&&fillMoves(item.arrow);
+  if(item.arrow&&!add)return setMoves(item.arrow,item.arrow.moves+(button===2?-1:1));
+  if(shift&&(item.node||selection.size))return extend(item.node,kind);
   if(button===2)return item.node&&remove(new Set([item.node]));
   if(item.node){
     if(!add)selection=new Set([item.node]);
     else if(!selection.delete(item.node))selection.add(item.node);
-  }else if(selection.size>1||add)selection=new Set(); // first let go of the group
-  else{port.remember();selection=new Set([addNode(toGraph(mouse))]);return changed();}
+  }else selection=new Set();
   draw();
 }
 board.addEventListener('pointerup',event=>{
@@ -1018,22 +1124,25 @@ board.addEventListener('pointerup',event=>{
     connect([ended.item.node],to,ended.kind);if(!ended.over)selection=new Set([to]);
     changed();
   }
-  else if(ended.mode==='move')changed();
+  else if(ended.mode==='move'||ended.mode==='shape')arranged();
   if(!over)mouse=null;
   aim();draw();
 });
 function cancel(){
   if(!press)return false;
   const {mode,moving,before}=press;press=null;
-  if(mode==='move'){for(const {node,x,y} of moving){node.x=x;node.y=y;}port.forget();}
+  if(mode==='move'||mode==='shape'){for(const {node,x,y} of moving){node.x=x;node.y=y;}}
   if(mode==='box')selection=before;
   aim();draw();return true;
 }
 board.addEventListener('pointercancel',cancel);
-const enter=is=>{over=is;port.over(is);};
-board.addEventListener('pointerenter',()=>enter(true));
-board.addEventListener('pointerleave',()=>{enter(false);holdSticky(false);if(!press){mouse=null;aim();draw();}});
-board.addEventListener('dblclick',()=>{if(!port.editing())fit();});
+board.addEventListener('pointerenter',()=>{over=true;});
+board.addEventListener('pointerleave',()=>{over=false;if(!press){mouse=null;aim();draw();}});
+board.addEventListener('dblclick',event=>{
+  if(!port.editing())return fit();
+  mouse=place(event);if(event.shiftKey||event.ctrlKey||event.metaKey||onGrip(mouse)||under(mouse))return;
+  port.remember();selection=new Set([addNode(toGraph(mouse))]);changed();
+});
 board.addEventListener('wheel',event=>{
   event.preventDefault();
   mouse=place(event);
@@ -1048,6 +1157,13 @@ function dropHovered(){
   else if(hover?.node&&!selection.has(hover.node))remove(new Set([hover.node]));
   else remove(new Set(selection));
 }
+/** Locks what the mouse points at or what is selected, or lets go of it. */
+function lockHovered(){
+  const names=hover?.node&&!selection.has(hover.node)?[hover.node]:[...selection],on=names.some(name=>!locked.has(name));
+  if(!names.length)return;
+  for(const name of names)if(on)locked.add(name);else locked.delete(name);
+  finds=[];again();refresh();port.save();
+}
 function holdSticky(held){
   if(sticky===held)return;
   sticky=held;
@@ -1056,12 +1172,16 @@ function holdSticky(held){
 document.addEventListener('keyup',event=>{if(event.key.toLowerCase()==='s')holdSticky(false);});
 window.addEventListener('blur',()=>holdSticky(false));
 const keys={q:dropHovered,delete:dropHovered,backspace:dropHovered,f:()=>{if(hover?.arrow)flip(hover.arrow);},
-  z:()=>port.undo(),y:()=>port.redo(),t:()=>tidy(),escape:()=>{if(!cancel()){stopWave();selection=new Set();draw();}}};
+  z:()=>port.undo(),y:()=>port.redo(),t:()=>tidy(),p:lockHovered,escape:()=>{if(!cancel()){selection=new Set();draw();}}};
 /** Whether the key was for the graph. */
 function key(event){
   if(!active())return false;
   const name=event.key.toLowerCase(),control=event.ctrlKey||event.metaKey;
-  if(!port.editing()){if(name!=='escape')return false;stopWave();port.pick(null);return true;}
+  if(!port.editing()){
+    if(name==='t'&&!control&&!event.altKey){tidy();return true;}
+    if(name!=='escape')return false;
+    port.pick(null);return true;
+  }
   if(name==='s'&&!control&&!event.altKey){holdSticky(true);return true;}
   if(press&&name!=='escape')return false;
   if(control&&name==='a'){event.preventDefault();selection=new Set(graph.nodes.map(node=>node.name));draw();return true;}
@@ -1077,10 +1197,12 @@ $('build').onchange=()=>{
   saveSettings();$('build').blur();
   if($('build').checked)wantFlyer();else if(make.busy||wish)stopBuilding();
 };
-$('keep-all').onchange=()=>{saveSettings();$('keep-all').blur();finds=[];again();};
+$('may').onchange=()=>{saveSettings();$('may').blur();finds=[];again();wantAdvice();};
 $('explore').onclick=()=>{$('explore').blur();seek(false);};
 $('auto').onclick=()=>{$('auto').blur();seek(true);};
-$('layout').onchange=()=>{saveSettings();$('layout').blur();arrangeAll();fit();};
+$('layout').onchange=()=>{saveSettings();$('layout').blur();$('hold').disabled=$('layout').value!=='seen';arrangeAll();fit();};
+$('auto-tidy').onchange=()=>{saveSettings();$('auto-tidy').blur();turned();};
+$('hold').onclick=()=>{$('hold').setAttribute('aria-pressed',String(!held()));$('hold').blur();saveSettings();turned();};
 let cycleChanged=false; // one undo step per visit to the field
 $('cycle').onfocus=()=>{cycleChanged=false;};
 $('cycle').oninput=()=>{
@@ -1095,15 +1217,17 @@ $('cycle').onkeydown=event=>{
   if(!$('cycle').value&&/^Arrow(Up|Down)$/.test(event.key))$('cycle').value=now.flyers[0]?.cycle??'';
 };
 function saveSettings(){
-  try{localStorage.setItem(SETTINGS,JSON.stringify({build:$('build').checked,keep:$('keep-all').checked,without:[...without],arranged:$('layout').value,version:SHOWN_VERSION,show:Object.fromEntries(SHOWS.map(name=>[name,shown(name)]))}));}
+  try{localStorage.setItem(SETTINGS,JSON.stringify({build:$('build').checked,may:$('may').value,autoTidy:$('auto-tidy').checked,held:$('hold').getAttribute('aria-pressed')==='true',without:[...without],arranged:$('layout').value,version:SHOWN_VERSION,show:Object.fromEntries(SHOWS.map(name=>[name,shown(name)]))}));}
   catch{/* Storage is optional. */}
 }
 try{
-  const {build,arranged:how,version,keep=true,without:off=[],show={}}=JSON.parse(localStorage.getItem(SETTINGS));$('keep-all').checked=keep!==false;
+  const {build,arranged:how,version,keep,may=keep===false?'any':'keep',held=false,autoTidy=false,without:off=[],show={}}=JSON.parse(localStorage.getItem(SETTINGS));
+  $('may').value=may;if(!$('may').value)$('may').value='keep';$('hold').setAttribute('aria-pressed',String(held===true));$('auto-tidy').checked=autoTidy===true;
   for(const [name] of BLOCKS)if(off.includes(name))without.add(name);$('build').checked=build!==false&&build!=='off';
   if(how)$('layout').value=how;if(!$('layout').value)$('layout').value='seen';
   if(version===SHOWN_VERSION)for(const name of SHOWS)if(typeof show[name]==='boolean')$(`show-${name}`).checked=show[name];
 }catch{/* As in the page. */}
+$('hold').disabled=$('layout').value!=='seen';
 $('blocks').append(...blockButtons);showBlocks();
 for(const name of SHOWS)$(`show-${name}`).onchange=()=>{saveSettings();$(`show-${name}`).blur();draw();};
 now=base=measure(graph,null);showFacts();
@@ -1116,6 +1240,9 @@ new ResizeObserver(()=>{
 
 return {
   show,key,examine,turned,
+  /** Whether the graph has the keys. */
+  focus(is){focused=is;if(!is)holdSticky(false);},
+  facts:showFacts,
   /** The most blocks that every piston of the flyer in these bytes moves, by its number, or null: that is not known yet. */
   loads(bytes){
     if(!flyer||!sameBytes(bytes,flyer.bytes))return null;
@@ -1126,15 +1253,15 @@ return {
   /** Marks a body or arrow of the flyer, or nothing. */
   mark(item){marked=inGraph(item);draw();},
   /** The graph and the flyer in view as they are, for show(bytes,{saved}). */
-  snapshot:()=>({graph:copyOf(graph),flyer}),
+  snapshot:()=>({graph:copyOf(graph),flyer,drawing}),
   /** The same as plain data, and back. */
-  save:()=>flyer&&{graph:write(graph),names:flyer.names,own:flyer.built?write(flyer.graph):null,follow:flyer.graph?!flyer.built&&fresh():flyer.follow},
-  load(bytes,origin,{graph,names,own,follow}){
+  save:()=>flyer&&{graph:write(graph),names:flyer.names,own:flyer.built?write(flyer.graph):null,follow:flyer.graph?!flyer.built&&fresh():flyer.follow,locked:[...locked]},
+  load(bytes,origin,{graph,names,own,follow,locked=[]}){
     const flyer=flyerOf(bytes,origin);
     if(names.length!==flyer.names.length)throw Error('A graph of another flyer');
     Object.assign(flyer,{names,follow},own?{graph:read(own),built:true}:{});
     if(own)flyer.shape=shapeOf(flyer.graph);
-    return {graph:read(graph),flyer};
+    return {graph:read(graph),flyer,locked};
   },
   /** Edit mode began or ended. */
   mode(){selection=new Set();later=null;if(!port.editing()&&make.busy&&make.hasFlyer)settle();if(!port.editing()&&scout.busy)stopSeeking();aim();showFacts();draw();wantAdvice();showAdvice();},

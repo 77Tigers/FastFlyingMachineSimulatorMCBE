@@ -36,6 +36,7 @@ input[type=checkbox],input[type=range]{accent-color:var(--on);margin:0}
 .fact input:disabled{border-color:transparent;background:none;opacity:1}
 #pl{width:56px;margin-left:-8px;color:#f2c063;overflow:hidden}
 #speed{width:62px;font-weight:600}
+#bank-pl{width:52px;margin-left:-6px;color:var(--dim)}#bank-pl.beaten{color:var(--lit);font-weight:700}
 .player{display:flex;gap:3px}
 .bar .player button{width:28px;padding:0;font-size:15px;line-height:1}
 #step-counter{width:116px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -45,7 +46,7 @@ input[type=checkbox],input[type=range]{accent-color:var(--on);margin:0}
 .actions label{display:flex;align-items:center;cursor:pointer}
 .actions input{display:none}
 .actions button.danger{border-color:#8a4b4b;background:#3a2023;color:#ffd9d4}
-@media(max-width:1240px){.bar{gap:8px}#status{min-width:0}#step-counter{width:60px}}
+@media(max-width:1240px){.bar{gap:8px}#status{min-width:0}#step-counter{width:54px}}
 @media(max-width:1020px){.shows,#step-counter{display:none}.title{flex-basis:110px}}
 
 /* The flyer, its graph and the settings. */
@@ -60,7 +61,13 @@ input[type=checkbox],input[type=range]{accent-color:var(--on);margin:0}
 .strip{flex:none;display:flex;align-items:center;gap:8px;height:var(--strip);padding:0 8px;border-top:1px solid var(--line);background:var(--panel)}
 #viewport .view{background:#050c19}
 #canvas{position:absolute;inset:0}
-#canvas canvas:focus-visible,#canvas canvas.display-focused{outline:1px solid #59dccc;outline-offset:-1px}
+#canvas canvas:focus-visible{outline:none}
+/* The half that has the keys. */
+.side{position:relative}
+.stage[data-shows=both]>.side::after{content:"";position:absolute;z-index:7;inset:0 0 var(--strip);border:2px solid transparent;pointer-events:none}
+.stage[data-shows=both]>.side.chosen::after{border-color:var(--on)}
+.stage[data-shows=both]>.side:not(.chosen)>.view{opacity:.8}
+#viewport:fullscreen::after{display:none}
 .edit-hotbar{flex:1;min-width:0;display:flex;gap:3px}
 .edit-slot{position:relative;flex:0 1 40px;min-width:0;height:38px;padding:0;border:1px solid var(--edge);border-radius:4px;background:#1b272c;overflow:hidden}
 .edit-slot:hover{border-color:#8ae5d7}
@@ -71,7 +78,6 @@ input[type=checkbox],input[type=range]{accent-color:var(--on);margin:0}
 .strip #fullscreen{width:30px;padding:4px}
 #fullscreen svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2}
 #viewport:fullscreen,#viewport:fullscreen canvas{cursor:none}
-#viewport:fullscreen canvas.display-focused{outline:none}
 #viewport:fullscreen:not(.pointer-locked),#viewport:fullscreen:not(.pointer-locked) canvas{cursor:default}
 #viewport:fullscreen:not(.editing) .strip,#viewport:fullscreen #fullscreen{display:none}
 #viewport:fullscreen .edit-hotbar{justify-content:center}
@@ -90,6 +96,7 @@ input[type=checkbox],input[type=range]{accent-color:var(--on);margin:0}
 .settings label:has(input:disabled){opacity:.45}
 .settings select{width:100%;height:24px;padding:0 3px}
 .head{display:grid;grid-template-columns:64px 1fr;align-items:center}
+.settings .choice{display:grid;grid-template-columns:auto 1fr;gap:8px}
 .pairs{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
 .range{display:grid!important;grid-template-columns:48px 1fr 38px}
 .range input{width:100%;height:14px}
@@ -98,7 +105,7 @@ input[type=checkbox],input[type=range]{accent-color:var(--on);margin:0}
 .settings .two button{height:26px;border:1px solid var(--edge);border-radius:5px;background:#1b272c}
 .settings .two button:hover{background:#2a3b40}
 .settings .two button[aria-pressed=true]{border-color:var(--on);background:#28504d;color:#c9fff5}
-.suggestions{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:28px;gap:4px;height:92px}
+.suggestions{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:28px;align-content:start;gap:4px;height:124px;overflow-y:auto}
 .suggestion{padding:0;border:1px dashed var(--edge);border-radius:4px;background:none;color:#b8c6c9;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
 .suggestion:hover{border-color:#6fe6d4}
 .suggestion.off{cursor:default}.suggestion.off:hover{border-color:var(--edge)}

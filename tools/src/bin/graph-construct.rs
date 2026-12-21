@@ -1,7 +1,7 @@
 //! graph-construct build [--from FLYER] [--timing TIMING] [--steps N] [--seed N] [-o OUT] [--patience N] [--seeds N]    makes a flyer for a timing
 //!     (from standard input if there is no --timing). With --why, here and for explore and fuzz, it also says what came to nothing, and why
-//! graph-construct explore FLYER SECONDS [SEED] [OUT] [--without BLOCK,BLOCK]    looks for a lighter flyer of the same speed, whose graph
-//!     changes a little at a time. The blocks to leave out: slime honey piston sticky redstone observer rod (a timing has a line "without rod sticky" for that)
+//! graph-construct explore FLYER SECONDS [SEED] [OUT] [--without BLOCK,BLOCK] [--same | --keep] [--lock SEGMENT,SEGMENT]    looks for a lighter flyer of the same
+//!     speed, whose graph changes a little at a time: not at all with --same, no segment goes with --keep, and the segments that --lock names (as `timing` numbers them) stay as they are. The blocks to leave out: slime honey piston sticky redstone observer rod (a timing has a line "without rod sticky" for that)
 //! graph-construct free WORD...    the timing in which any segment may make the moves of any other
 //! graph-construct estimate    the push limit that a graph should need and a timing for it, as JSON (the graph on standard input: see construct/estimate.rs)
 //! graph-construct options MOVES CYCLE RESTS [even]    all words, and the pushes and pulls that are possible between any two of them, as JSON
@@ -447,11 +447,16 @@ fn main() {
         Some("explore") => {
             let relief = args.iter().position(|a| a == "--relief").map(|i| args.remove(i)).is_some();
             let layout = import::layout(&Flyer::load(&args[1]).expect("FLYER")).unwrap();
-            let keep = args.iter().position(|a| a == "--keep").map(|i| args.remove(i)).is_some();
+            let mut has = |name: &str| args.iter().position(|a| a == name).map(|i| args.remove(i)).is_some();
+            let mut rules = build::explore::Rules { keep: has("--keep"), same: has("--same"), locked: vec![] };
+            if let Some(i) = args.iter().position(|a| a == "--lock") {
+                rules.locked = args.remove(i + 1).split(',').map(|s| s.parse().expect("SEGMENT,..")).collect();
+                args.remove(i);
+            }
             let without = args.iter().position(|a| a == "--without").map_or(Ok(Without::default()), |i| Without::read(args.remove(i + 1).split(',')).inspect(|_w| { args.remove(i); })).unwrap();
             let (began, seconds, seed) = (std::time::Instant::now(), args[2].parse().expect("SECONDS"), args.get(3).map_or(1, |s| s.parse().expect("SEED")));
             let least = Mutex::new(vec![usize::MAX]);
-            let (best, did) = build::explore::explore(&layout, without, keep, seconds, seed, relief, &|loads, _| {
+            let (best, did) = build::explore::explore(&layout, without, &rules, seconds, seed, relief, &|loads, _| {
                 let mut least = least.lock().unwrap();
                 if loads < &least[..] {
                     if loads[0] < least[0] { println!("{:6.2} s: PL {}, {} segments", began.elapsed().as_secs_f64(), loads[0], loads.len()); }

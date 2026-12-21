@@ -15,7 +15,7 @@ export function bodyName(i){
 }
 
 /** Number the blocks of a parsed flyer (piston arms excluded) in file order and find
- * the bodies, named back to front as in tools/carry_graph.py. `kinds`: what every block is. */
+ * the bodies, named back to front as in tools/carry_graph.py. */
 export function identify({cells},origin=[0,0,0]){
   const blocks=[...cells].filter(([,cell])=>(cell&15)!==ARM).map(([id,cell])=>[shifted(coord(id),origin,1),cell&15]);
   const at=new Map(blocks.map(([pos],i)=>[key(pos),i]));
@@ -34,7 +34,7 @@ export function identify({cells},origin=[0,0,0]){
   found.sort((a,b)=>a.x-b.x);
   const bodyOf=new Array(blocks.length).fill(-1);
   found.forEach((body,b)=>{body.name=bodyName(b);for(const i of body.members)bodyOf[i]=b;});
-  return {at,bodyOf,bodies:found,kinds:blocks.map(([,kind])=>kind)};
+  return {at,bodyOf,bodies:found};
 }
 
 /** Every push and pull that started in the tick that produced `flyer`. Such a piston

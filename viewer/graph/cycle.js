@@ -4,7 +4,6 @@ import {parseFlyer} from '../flyer-io.js?v=__IO_HASH__';
 import {identify,movesOf,applyMoves} from './blocks.js?v=__GRAPH_HASH__';
 
 const WARM=200,SHORT=600,LONG=6200,MOST=6;
-const GLUE=new Set([1,2]),POWER=new Set([6,7,8]),PISTON=9;
 
 /** Smallest number of ticks (1 rt each) after which every body repeats its moves, or null. */
 function cycleOf(history,from,to){
@@ -16,19 +15,14 @@ function cycleOf(history,from,to){
 
 /** Records who moved what, tick by tick; `graph()` turns the record into arrows. */
 export function recorder(bytes){
-  const start=parseFlyer(bytes),{at,bodyOf,bodies,kinds}=identify(start);
+  const start=parseFlyer(bytes),{at,bodyOf,bodies}=identify(start);
   let origin=[0,0,0],tick=0;
   let heaviest=0;                      // the most blocks in any move, also while it starts and without glue
   const moved=bodies.map(()=>[]);      // moved[body][tick] = 1 when it moved
-  const loads=bodies.map(()=>[]);      // [tick, blocks moved with it, what they are]
+  const loads=bodies.map(()=>[]);      // [tick, blocks moved with it]
   const most=new Map();                // piston -> the most blocks that it moved, also while the flyer starts
   const acts=new Map(),rides=new Map();// piston -> [[tick, bodies, pull]] / [[tick, bodies]]
   const add=(map,id,value)=>map.has(id)?map.get(id).push(value):map.set(id,[value]);
-  const partsOf=ids=>{
-    const parts={glue:0,power:0,pistons:0,other:0};
-    for(const id of ids)parts[GLUE.has(kinds[id])?'glue':POWER.has(kinds[id])?'power':kinds[id]===PISTON?'pistons':'other']++;
-    return parts;
-  };
   return {
     get tick(){return tick;},
     record(bytes,shift){
@@ -42,7 +36,7 @@ export function recorder(bytes){
         const ids=from.map(pos=>at.get(pos)).filter(id=>id!==undefined);
         const hit=[...new Set(ids.map(id=>bodyOf[id]).filter(b=>b>=0))].sort((a,b)=>a-b);
         if(!hit.length)continue;
-        for(const b of hit){moved[b][tick]=1;loads[b].push([tick,from.length,ids]);}
+        for(const b of hit){moved[b][tick]=1;loads[b].push([tick,from.length]);}
         if(actor!==undefined)add(acts,actor,[tick,hit,pull]);
         for(const id of ids)if(bodyOf[id]<0)add(rides,id,[tick,hit]);
       }
@@ -84,9 +78,9 @@ export function recorder(bytes){
           pistons:[...new Set(now.map(([,piston])=>piston))],ticks:cycle?[...new Set(now.map(([t])=>t%cycle))].sort((a,b)=>a-b):[]};
       }).filter(edge=>edge.moves);
       const nodes=bodies.map((body,b)=>{
-        const [,load,ids]=loads[b].reduce((most,now)=>now[0]>=from&&now[1]>most[1]?now:most,[0,0,[]]);
+        const [,load]=loads[b].reduce((most,now)=>now[0]>=from&&now[1]>most[1]?now:most,[0,0]);
         return {name:body.name,material:body.material,cells:body.members.length,length:body.length,x:body.x,y:body.y,z:body.z,
-          moves:moved[b].slice(from).reduce((sum,value)=>sum+value,0)/cycles,load,parts:partsOf(ids),
+          moves:moved[b].slice(from).reduce((sum,value)=>sum+value,0)/cycles,load,
           word:cycle?Array.from({length:cycle},(_,t)=>moved[b][from+(t-from%cycle+cycle)%cycle]):null};
       });
       return {cycle,cycles,exact:!!rounds,heaviest,pistons:acts.size,pistonLoads:most,nodes,edges};

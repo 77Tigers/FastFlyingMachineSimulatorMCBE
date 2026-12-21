@@ -289,23 +289,6 @@ export function placeFor(point,sources,kind,others,how,gap){
     if(others.every(p=>distance(p,at)>=.8*gap))return at;
   }
 }
-/** What a segment sets going: for every tick {tick, arrows, nodes}, the arrows that fire then and the nodes that move. Starts when `start` moves
- * after its longest rest. What a segment does counts for one cycle from when the wave gets there, so the wave passes. `arrows`: {src,dst,ticks}. */
-export function waveFrom(start,arrows,cycle){
-  const of=end=>[...new Set(arrows.filter(arrow=>arrow[end]===start).flatMap(({ticks})=>ticks))],own=of('dst'),begins=own.length?own:of('src');
-  if(!begins.length)return [];
-  const rest=t=>Math.min(...begins.map(other=>(t-other+cycle-1)%cycle+1)),first=begins.reduce((a,b)=>rest(b)>rest(a)?b:a);
-  const reached=new Map([[start,0]]),steps=[];let last=[],end=cycle;
-  for(let k=0;k<end;k++){
-    const tick=(first+k)%cycle,lit=arrows.filter(({src,ticks})=>k<reached.get(src)+cycle&&ticks.includes(tick)),moved=lit.map(({dst})=>dst);
-    if(k<cycle&&own.includes(tick))moved.push(start);
-    steps.push({tick,arrows:new Set(lit),nodes:new Set([...last,...moved])}); // a move takes two ticks
-    for(const node of moved)if(!reached.has(node)){reached.set(node,k+1);end=k+1+cycle;}
-    last=moved;
-  }
-  while(steps.length&&!steps.at(-1).nodes.size)steps.pop();
-  return steps;
-}
 /** The line of an arrow between nodes at a and b: straight if it is the only one between them (`alone`), else curved. Opposite arrows bend
  * away from each other; `nth` arrows before it already run the same way. Returns the path and its point at 0..1. */
 export function curve(a,b,nth=0,alone=false){
