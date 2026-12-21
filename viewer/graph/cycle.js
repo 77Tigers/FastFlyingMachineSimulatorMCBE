@@ -18,8 +18,10 @@ function cycleOf(history,from,to){
 export function recorder(bytes){
   const start=parseFlyer(bytes),{at,bodyOf,bodies,kinds}=identify(start);
   let origin=[0,0,0],tick=0;
+  let heaviest=0;                      // the most blocks in any move, also while it starts and without glue
   const moved=bodies.map(()=>[]);      // moved[body][tick] = 1 when it moved
   const loads=bodies.map(()=>[]);      // [tick, blocks moved with it, what they are]
+  const most=new Map();                // piston -> the most blocks that it moved, also while the flyer starts
   const acts=new Map(),rides=new Map();// piston -> [[tick, bodies, pull]] / [[tick, bodies]]
   const add=(map,id,value)=>map.has(id)?map.get(id).push(value):map.set(id,[value]);
   const partsOf=ids=>{
@@ -34,11 +36,13 @@ export function recorder(bytes){
       for(const list of moved)list.push(0);
       const flyer=parseFlyer(bytes),moves=movesOf(flyer,origin);
       for(const {piston,pull,from} of moves){
+        heaviest=Math.max(heaviest,from.length);
+        const actor=at.get(piston);
+        if(actor!==undefined)most.set(actor,Math.max(most.get(actor)||0,from.length));
         const ids=from.map(pos=>at.get(pos)).filter(id=>id!==undefined);
         const hit=[...new Set(ids.map(id=>bodyOf[id]).filter(b=>b>=0))].sort((a,b)=>a-b);
         if(!hit.length)continue;
         for(const b of hit){moved[b][tick]=1;loads[b].push([tick,from.length,ids]);}
-        const actor=at.get(piston);
         if(actor!==undefined)add(acts,actor,[tick,hit,pull]);
         for(const id of ids)if(bodyOf[id]<0)add(rides,id,[tick,hit]);
       }
@@ -85,7 +89,7 @@ export function recorder(bytes){
           moves:moved[b].slice(from).reduce((sum,value)=>sum+value,0)/cycles,load,parts:partsOf(ids),
           word:cycle?Array.from({length:cycle},(_,t)=>moved[b][from+(t-from%cycle+cycle)%cycle]):null};
       });
-      return {cycle,cycles,exact:!!rounds,pistons:acts.size,nodes,edges};
+      return {cycle,cycles,exact:!!rounds,heaviest,pistons:acts.size,pistonLoads:most,nodes,edges};
     },
   };
 }

@@ -1,7 +1,11 @@
+import {readFileSync,readdirSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {identify,movesOf,applyMoves} from './blocks.js';
 import {recorder} from './cycle.js';
+import {layout,distance,pureRing,placeFor,waveFrom} from './view.js';
 import {mainRing,bodiesOf} from './view.js';
 import {flyersOf,usualCycle} from './estimate.js';
 import {read,write} from './text.js';
@@ -48,9 +52,24 @@ for(const cycle of [4,5])test(`a push counts for the body that brought the pisto
   }
   const graph=record.graph();
   assert.equal(graph.cycle,cycle);
+  assert.equal(graph.heaviest,2);
   const names=graph.edges.map(({src,dst,kind,moves})=>[graph.nodes[src].material,graph.nodes[dst].material,kind,moves]);
   assert.deepEqual(names,[['slime','honey','push',1]]);
   assert.deepEqual(graph.nodes.map(node=>node.load),[0,2,1]);
+});
+
+test('the heaviest move counts too when only the start makes it',()=>{
+  const at=(x,cells={},lists={})=>serializeFlyer(flyer({'0,0,0':SLIME,'1000,3,0':piston(),'0,5,5':piston(),[`${x},1,0`]:SLIME,...cells},lists)).bytes;
+  const record=recorder(at(5));
+  let x=5;
+  for(let tick=0;tick<600;tick++){
+    const move=tick%4===0;if(move)x++;
+    const more=tick===0?{'20,1,0':(3|MOVING),'21,1,0':(3|MOVING)}:{};
+    record.record(at(x,move?{'0,5,5':piston({state:1}),...more}:{},move?{'0,5,5':[`${x},1,0`,...Object.keys(more)]}:{}),[0,0,0]);
+  }
+  const graph=record.graph();
+  assert.deepEqual([Math.max(...graph.nodes.map(node=>node.load)),graph.heaviest],[1,3]);
+  assert.equal(Math.max(...graph.pistonLoads.values()),3);
 });
 
 test('one pull that moves two bodies gives an arrow to each',()=>{
@@ -129,4 +148,71 @@ test('suggestions keep every segment at its moves, lower the estimate, and say w
   assert.equal(describe([{move:[0,1,'push'],to:[0,'pull']}],i=>'ABC'[i]),'B: pulled, not pushed, by A');
   assert.equal(describe([{added:3},{move:[1,2,'push'],to:[3,'push']},{added:4},{move:[0,2,'pull'],to:[4,'pull']},{move:[0,1,'push'],to:[2,'push']}],i=>'ABCDE'[i]),
     'new segment D takes 1 move from B · new segment E takes 1 move from A · B: pushed by C, not pushed by A');
+});
+
+test('a long tail is wound around the ring and nothing overlaps',()=>{
+  const count=20,edges=[[0,1],[1,2],[2,3],[3,0],...Array.from({length:count-4},(_,i)=>[i+3,i+4])].map(([src,dst])=>({src,dst,kind:'push',moves:2}));
+  const points=layout(Array.from({length:count},(_,i)=>({z:Math.cos(i),y:Math.sin(i)})),edges,'circle',1.4);
+  for(const k of [0,1]){const values=points.map(point=>point[k]);assert.ok(Math.max(...values)-Math.min(...values)<8);}
+  for(let a=0;a<count;a++)for(let b=0;b<a;b++)assert.ok(distance(points[a],points[b])>.8,`${a} and ${b}`);
+});
+
+test('no lines cross where that is possible, and the back stays on the left or at the bottom',()=>{
+  // Three rings of eight inside each other.
+  const at=(k,i)=>8*k+(i+8)%8,edges=[0,1,2].flatMap(k=>Array.from({length:8},(_,i)=>[[at(k,i),at(k,i+1)],...k<2?[[at(k,i),at(k+1,i)]]:[]]).flat()).map(([src,dst])=>({src,dst,kind:'push',moves:1}));
+  const nodes=Array.from({length:24},(_,i)=>({x:3*Math.cos(i%8),y:i%5,z:i%3})),side=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  for(const how of ['circle','back','up']){
+    const p=layout(nodes,edges,how);let crossings=0;
+    edges.forEach(({src:a,dst:b},k)=>edges.slice(0,k).forEach(({src:c,dst:d})=>{
+      if(new Set([a,b,c,d]).size===4&&side(p[a],p[b],p[c])*side(p[a],p[b],p[d])<0&&side(p[c],p[d],p[a])*side(p[c],p[d],p[b])<0)crossings++;}));
+    assert.equal(crossings,0,how);
+  }
+  for(const [how,along] of [['back',([x])=>x],['up',([,y])=>-y]]){
+    const at=layout([5,0,9,14].map(x=>({x,y:0,z:0})),[[0,1],[1,0],[0,2],[2,3]].map(([src,dst])=>({src,dst,kind:'push',moves:1})),how).map(along);
+    assert.ok(at[1]<at[0]&&at[0]<at[2]&&at[2]<at[3],how);
+    // Without a flyer: as drawn.
+    const drawn=layout([{z:0,y:0},{z:3,y:3}],[{src:0,dst:1,kind:'push',moves:1}],how).map(along);
+    assert.ok(drawn[0]<drawn[1],how);
+  }
+});
+
+test('a pure ring is a circle from back to front too',()=>{
+  const ring=Array.from({length:8},(_,i)=>({src:i,dst:(i+1)%8,kind:'push',moves:1})),nodes=ring.map((_,i)=>({x:i,y:i%3,z:i%2}));
+  assert.ok(pureRing(8,ring));
+  assert.ok(!pureRing(9,[...ring,{src:0,dst:8,kind:'push',moves:1}])&&!pureRing(8,[...ring,{src:0,dst:4,kind:'push',moves:1}]));
+  for(const how of ['up','back']){
+    const at=layout(nodes,ring,how),far=at.map(([x,y])=>Math.hypot(x,y));
+    assert.ok(Math.max(...far)-Math.min(...far)<1e-6,how);
+  }
+});
+test('a new segment goes in front of what pushes it and behind what pulls it',()=>{
+  const from=[[0,0]],put=(point,kind,how,others=from)=>placeFor(point,from,kind,others,how,90);
+  assert.deepEqual(put([20,-200],'push','up'),[20,-200]);
+  assert.equal(put([20,50],'push','up')[1],-90);assert.equal(put([20,50],'pull','back')[0],-90);
+  assert.deepEqual(put([20,50],'push','circle'),[20,50]);
+  const [x,y]=put([0,50],'push','up',[[0,0],[0,-90],[45,-90]]);
+  assert.ok(y===-90&&Math.hypot(x,y+90)>=72&&Math.hypot(x-45,y+90)>=72);
+});
+test('a wave starts at a segment, and passes after one cycle everywhere',()=>{
+  const arrows=[{src:'A',dst:'B',ticks:[2]},{src:'B',dst:'C',ticks:[4]},{src:'C',dst:'A',ticks:[0]},{src:'C',dst:'B',ticks:[3]}];
+  const steps=waveFrom('A',arrows,6);
+  assert.deepEqual(steps.map(({tick})=>tick),[0,1,2,3,4,5,0,1,2,3,4]);
+  assert.deepEqual(steps.map(({arrows})=>[...arrows].map(({src,dst})=>src+dst).join()),['','','AB','','BC','','CA','','','CB','']); // C has not moved yet at the first 3
+  assert.deepEqual(steps.map(({nodes})=>[...nodes].join('')),['A','A','B','B','C','C','A','A','','B','B']);
+  assert.deepEqual(waveFrom('D',arrows,6),[]);
+});
+test('as the camera sees it: what is to the right or above stays there',()=>{
+  const spots=[[0,0],[4,.3],[8,0],[12,.2],[0,5],[4,5.2],[8,5]],pairs=[[0,1],[1,2],[2,3],[0,4],[4,5],[5,6]];
+  const at=layout(spots.map(([z,y])=>({z,y})),pairs.map(([src,dst])=>({src,dst,kind:'push',moves:1})),'seen');
+  spots.forEach(([z,y],i)=>spots.forEach(([w,v],j)=>{if(z-w>2)assert.ok(at[i][0]>at[j][0],`${i} right of ${j}`);if(y-v>2)assert.ok(at[i][1]<at[j][1],`${i} above ${j}`);}));
+});
+
+test('every file of the page can be read, and has no function twice',()=>{
+  const files=['../app.js',...readdirSync(new URL('.',import.meta.url)).filter(name=>name.endsWith('.js'))];
+  for(const name of files){
+    const url=new URL(name,import.meta.url),check=spawnSync(process.execPath,['--check',fileURLToPath(url)],{encoding:'utf8'});
+    assert.equal(check.status,0,check.stderr);
+    const names=[...readFileSync(url,'utf8').matchAll(/^(?:export )?(?:async )?function (\w+)/gm)].map(found=>found[1]);
+    assert.deepEqual(names.filter((one,i)=>names.indexOf(one)!==i),[],name); // the last one would take the place of the first
+  }
 });

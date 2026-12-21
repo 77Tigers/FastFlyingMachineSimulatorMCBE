@@ -14,17 +14,18 @@
     <label class="fact" title="The push limit. Edit mode can change it">PL <input id="push-limit" type="number" min="0" step="1" value="12" disabled aria-label="Push limit"></label>
     <output id="pl" class="fact" title="The push limit that it needs, if that is another one. With ?: estimated, the flyer is not built yet"></output>
     <output id="speed" class="fact"></output>
-    <div class="player"><button id="reset" aria-label="Reset to start" title="Reset to start">↺</button><button id="direction" aria-label="Direction: forward" title="Playback direction">→</button><button id="step" aria-label="Step forward" title="Step once">›</button><button id="play" aria-label="Play" title="Play / pause (K)">▶</button></div>
+    <div class="player"><button id="reset" aria-label="Reset to start" title="Reset to start">↺</button><button id="step-back" aria-label="Step back" title="Step back (J). Play then goes backward">‹</button><button id="play" aria-label="Play" title="Play / pause (K)">▶</button><button id="step" aria-label="Step forward" title="Step forward (L). Play then goes forward">›</button></div>
     <div id="step-counter"></div>
     <div class="segmented mode-switch" role="group" aria-label="Edit or view" title="View or edit the flyer and its graph (X)"><button id="mode-view" class="active" aria-pressed="true">View</button><button id="mode-edit" aria-pressed="false">Edit</button></div>
-    <div class="segmented shows" role="group" aria-label="What to show"><button id="shows-flyer" type="button" aria-pressed="false" title="Only the flyer">Flyer</button><button id="shows-both" type="button" class="active" aria-pressed="true" title="The flyer and its graph">Both</button><button id="shows-graph" type="button" aria-pressed="false" title="Only the graph">Graph</button></div>
     <div id="status" role="status" aria-live="polite">Loading…</div>
+    <div class="segmented shows" role="group" aria-label="What to show"><button id="shows-flyer" type="button" aria-pressed="false" title="Only the flyer">Flyer</button><button id="shows-both" type="button" class="active" aria-pressed="true" title="The flyer and its graph">Both</button><button id="shows-graph" type="button" aria-pressed="false" title="Only the graph">Graph</button></div>
     <div class="actions">
       <button id="new-flyer" type="button" title="Start a new flyer">New</button>
       <button id="open-bank" type="button" title="Flyer bank">Bank</button>
       <label title="Open a .flyer file" tabindex="-1">Open<input id="file" type="file" accept=".flyer,application/octet-stream"></label>
       <button id="export" type="button" disabled title="Download the flyer as it is at the start">Save</button>
       <button id="host-session" type="button" title="Play together: invite others to this flyer">Host</button>
+      <button id="open-display" type="button" popovertarget="display-menu" title="How things look, and how fast the camera moves">Display</button>
       <button id="open-help" type="button" aria-label="Help" title="Help">?</button>
     </div>
   </header>
@@ -51,58 +52,57 @@
         <div class="strip">
           <button id="undo" type="button" title="Undo (Z) · redo (Y)" disabled>Undo</button>
           <button id="tidy" type="button" title="Arrange the graph (T)" disabled>Tidy</button>
+          <select id="layout" title="How the graph is arranged" aria-label="How the graph is arranged"><option value="seen" selected>Camera</option><option value="up">Back to front ↑</option><option value="back">Back to front →</option><option value="circle">Main ring</option></select>
           <label title="In redstone ticks. Empty: the usual cycle for this many moves">Cycle <input id="cycle" type="number" min="1" step="1" autocomplete="off" disabled></label>
-          <div class="say"><p id="graph-state" role="status"></p><p id="hint"></p></div>
+          <p id="graph-state" role="status"></p>
         </div>
       </section>
     </div>
     <aside id="settings" class="settings" aria-label="Settings">
       <section id="multiplayer-panel" hidden><h2>Together<output id="mp-count"></output></h2><label class="follow-host-toggle" title="Match the host's tick, direction and game speed" hidden><input id="follow-host" type="checkbox" checked>Follow host</label><p id="mp-status" class="mp-status"></p><div id="mp-invite-row" class="mp-invite-row"><input id="mp-invite" type="text" readonly aria-label="Invite link"><button id="mp-copy" type="button">Copy</button></div><ul id="mp-players" class="mp-players" aria-label="Players"></ul></section>
       <section id="build-settings"><h2>Build</h2>
-        <select id="build" aria-label="Build" title="In Edit mode a change of the graph makes a flyer for it, which gets lighter while you watch. It stops by itself when it finds nothing lighter for a while, or goes on until you change something">
-          <option value="off">Off, only estimates</option><option value="on" selected>After every change</option><option value="more">After every change, keep going</option></select>
-        <label title="A build may also change the graph, a little at a time: it looks for the flyer with the lowest PL that is as fast. Undo brings your graph back"><input id="explore" type="checkbox">Explorer mode</label>
+        <label title="In Edit mode a change of the graph makes a flyer for it, which gets lighter while you watch"><input id="build" type="checkbox" checked>After every change</label>
         <div id="blocks" class="blocks" role="group" aria-label="Blocks that a new flyer may be made of"></div>
       </section>
-      <section><h2>Suggestions<output id="suggest-state"></output></h2>
-        <div id="suggestions" class="suggestions" title="Small changes of the graph that should lower the PL. Point at one to see it on the graph, click to make it (Edit mode)"></div>
+      <section><h2>Make lighter<output id="suggest-state"></output></h2>
+        <div class="two">
+          <button id="explore" type="button" disabled title="Looks for lighter flyers as fast as this one: first with this graph, then with small changes of it. They come in the list below, your flyer stays as it is">Explore</button>
+          <button id="auto" type="button" disabled title="Explores until you stop it, and puts every lighter flyer in view at once. One undo brings yours back">Auto</button>
+        </div>
+        <label title="No flyers with fewer segments than this one"><input id="keep-all" type="checkbox" checked>Keep all segments</label>
+        <div id="suggestions" class="suggestions" title="Lighter flyers as fast as this one. Point at one to see the change on the graph, click to take it (Edit mode)"></div>
       </section>
-      <section><h2>Show</h2>
+      <section><h2>Graph</h2>
         <div class="pairs">
-          <label title="A bar under each segment: when in the cycle it moves"><input id="show-moves" type="checkbox" checked>Moves</label>
-          <label title="The moves in the bar in blue for pushes, red for pulls. Point at an arrow to light up its moves"><input id="show-who" type="checkbox">Push or pull</label>
-          <label title="The ring of a segment from cool to hot: hot ones are at the PL"><input id="show-heat" type="checkbox">Load colours</label>
-          <label title="Around each segment: glue (green), power (red), pistons (grey) and other blocks, going as far round as its load is of the PL"><input id="show-parts" type="checkbox">Made of</label>
+          <label title="A bar at each segment: when in the cycle it moves, blue for pushes, red for pulls. Point at an arrow to light up its moves"><input id="show-moves" type="checkbox" checked>Moves</label>
+          <label title="A thick white ring around the segments with the highest load, and a glow on the arrows that make them long"><input id="show-limit" type="checkbox">Heaviest</label>
           <label title="Blocks from back to front, when more than 1"><input id="show-length" type="checkbox">Length</label>
           <label title="A small grey number where the estimate from the graph alone differs from what is shown"><input id="show-possible" type="checkbox">Graph alone</label>
-          <label title="The heaviest segments get a thick ring, the arrows that make them long a yellow glow"><input id="show-limit" type="checkbox">PL limits</label>
-          <label title="While the flyer plays: segments light up when they move, arrows when their pistons move them"><input id="show-live" type="checkbox" checked>Live</label>
-          <label title="The grid under the flyer"><input id="show-floor" type="checkbox" checked>Floor</label>
-          <label title="The camera moves along with the flyer"><input id="follow-flyer" type="checkbox" checked>Follow flyer</label>
         </div>
-        <label class="pick" title="How Tidy (T) and a new flyer arrange the graph">Graph<select id="layout">
-          <option value="circle">Main ring on a circle</option><option value="front">From the front</option><option value="isometric">Isometric</option></select></label>
-        <label class="pick" title="Numbers on the pistons">Pistons<select id="piston-info"><option value="none">No numbers</option><option value="max-load">Max load</option><option value="update-order">Update order</option></select></label>
-        <label id="highest-load-label" title="Only for max load"><input id="highest-load" type="checkbox">Only the highest load</label>
-        <div class="segmented" role="group" aria-label="Moving blocks"><button id="moving-real" aria-pressed="false" title="Moving blocks where the game stores them">Real</button><button id="moving-halfway" aria-pressed="false" title="Moving blocks and piston heads halfway">Halfway</button><button id="moving-smooth" class="active" aria-pressed="true" title="Moving blocks and piston heads move">Smooth</button></div>
       </section>
-      <section class="navigation-panel"><h2>Speed<output id="sprint-indicator"></output></h2>
-        <label class="range"><span>Game</span><input id="game-speed" type="range" min="0" max="100" step="1" value="50" autocomplete="off" aria-valuetext="1×"><output id="speed-label" for="game-speed">1×</output></label>
-        <label class="range"><span>Moving</span><input id="player-speed" type="range" min="0" max="100" step="1" value="50" autocomplete="off" aria-valuetext="1×"><output id="player-speed-label" for="player-speed">1×</output></label>
-        <label class="range"><span>Mouse</span><input id="sensitivity" type="range" min="0" max="100" step="1" value="50" autocomplete="off" aria-valuetext="1×"><output id="sensitivity-label" for="sensitivity">1×</output></label>
-        <label class="range"><span>Q / E</span><input id="rotate-speed" type="range" min="0" max="100" step="1" value="50" autocomplete="off" aria-valuetext="1×"><output id="rotate-speed-label" for="rotate-speed">1×</output></label>
+      <section><div class="head" title="Max load: the most blocks that a piston moves, over the whole run"><h2>Pistons</h2><select id="piston-info" aria-label="Numbers on the pistons"><option value="none">No numbers</option><option value="max-load">Max load</option><option value="highest-load">Highest max load</option><option value="update-order">Update order</option></select></div>
+      </section>
+      <section class="navigation-panel"><h2>Playing</h2>
+        <label class="range"><span>Speed</span><input id="game-speed" type="range" min="0" max="100" step="1" value="50" autocomplete="off" aria-valuetext="1×"><output id="speed-label" for="game-speed">1×</output></label>
         <div class="segmented" role="group" aria-label="Size of a step"><button id="mode-ticks" class="active" aria-pressed="true" title="A step is a whole tick">Ticks</button><button id="mode-detailed" aria-pressed="false" title="A step is one piston that does something">Single pistons</button></div>
       </section>
-      <section><h2>Slice</h2>
-        <div class="slices" title="Only show blocks at this x, y or z">
-          <label><input id="slice-x-on" type="checkbox">X</label><input id="slice-x" type="number" value="0" aria-label="x">
-          <label><input id="slice-y-on" type="checkbox">Y</label><input id="slice-y" type="number" value="1" aria-label="y">
-          <label><input id="slice-z-on" type="checkbox">Z</label><input id="slice-z" type="number" value="0" aria-label="z">
-        </div>
-      </section>
-      <section id="inspector-section"><h2>Block</h2><div id="inspector"></div></section>
     </aside>
   </main>
+  <div id="display-menu" class="settings menu navigation-panel" popover aria-label="Display and controls">
+    <section><h2>Display</h2>
+      <div class="pairs">
+        <label title="The grid under the flyer"><input id="show-floor" type="checkbox" checked>Floor</label>
+        <label title="The camera moves along with the flyer"><input id="follow-flyer" type="checkbox" checked>Follow flyer</label>
+        <label title="While the flyer plays: segments light up when they move, arrows when their pistons move them"><input id="show-live" type="checkbox" checked>Live</label>
+      </div>
+      <div class="segmented" role="group" aria-label="Moving blocks"><button id="moving-real" aria-pressed="false" title="Moving blocks where the game stores them">Real</button><button id="moving-halfway" aria-pressed="false" title="Moving blocks and piston heads halfway">Halfway</button><button id="moving-smooth" class="active" aria-pressed="true" title="Moving blocks and piston heads move">Smooth</button></div>
+    </section>
+    <section><h2>Controls<output id="sprint-indicator"></output></h2>
+      <label class="range"><span>Moving</span><input id="player-speed" type="range" min="0" max="100" step="1" value="50" autocomplete="off" aria-valuetext="1×"><output id="player-speed-label" for="player-speed">1×</output></label>
+      <label class="range"><span>Mouse</span><input id="sensitivity" type="range" min="0" max="100" step="1" value="50" autocomplete="off" aria-valuetext="1×"><output id="sensitivity-label" for="sensitivity">1×</output></label>
+      <label class="range"><span>Q / E</span><input id="rotate-speed" type="range" min="0" max="100" step="1" value="50" autocomplete="off" aria-valuetext="1×"><output id="rotate-speed-label" for="rotate-speed">1×</output></label>
+    </section>
+  </div>
   <dialog id="bank-dialog" aria-labelledby="bank-title">
     <div class="bank-modal">
       <header class="bank-header"><h1 id="bank-title">Flyer bank</h1><span id="bank-summary" class="bank-summary"></span><button id="close-bank" class="bank-close" aria-label="Close flyer bank">✕</button></header>
@@ -134,50 +134,57 @@
       <div class="help-body">
         <section><h2>Camera</h2>
           <dl>
-            <dt>Drag</dt><dd>Look around. Click the flyer first, so that the keys go there.</dd>
-            <dt>Scroll wheel</dt><dd>Forward or backward. Far from the flyer the steps are larger.</dd>
-            <dt>W A S D, Space, Shift</dt><dd>Move. Double-W or F doubles the speed, up to 16×, until you stop.</dd>
-            <dt>Q / E</dt><dd>Hold to turn around the flyer.</dd>
-            <dt>Fullscreen</dt><dd>The button below the flyer. Esc goes back.</dd>
+            <dt><kbd>Drag</kbd></dt><dd>Look around</dd>
+            <dt><kbd>Scroll</kbd></dt><dd>Closer or further</dd>
+            <dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>Space</kbd> <kbd>Shift</kbd></dt><dd>Move</dd>
+            <dt><kbd>W</kbd> <kbd>W</kbd> or <kbd>F</kbd></dt><dd>Faster, up to 16×, until you stop</dd>
+            <dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Turn around the flyer</dd>
           </dl>
         </section>
-        <section><h2>Playing a flyer</h2>
+        <section><h2>Play</h2>
           <dl>
-            <dt>K</dt><dd>Play or pause.</dd>
-            <dt>← / →, J / L</dt><dd>A step back or forward. J and L also set the direction.</dd>
-            <dt>↺</dt><dd>Back to the start.</dd>
-            <dt>Ticks / Single pistons</dt><dd>How much a step is. With Single pistons every piston that does something is a step; the next one and the blocks that it moves are outlined.</dd>
-            <dt>Game speed</dt><dd>At 1× it runs 10 ticks per second.</dd>
-            <dt>Click a block</dt><dd>In View mode: shows what it is, on the right. Slime or honey: marks the whole segment, in the graph too.</dd>
+            <dt><kbd>K</kbd></dt><dd>Play or pause</dd>
+            <dt><kbd>J</kbd> <kbd>L</kbd></dt><dd>Step back or forward, and play that way</dd>
+            <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Step back or forward</dd>
+            <dt><kbd>Click</kbd></dt><dd>Mark a segment, in the graph too</dd>
           </dl>
         </section>
-        <section><h2>Changing a flyer</h2>
+        <section><h2>Edit the flyer</h2>
           <dl>
-            <dt>X</dt><dd>Edit or View, for the flyer and its graph. Edit goes back to the start.</dd>
-            <dt>1 to 0</dt><dd>Choose a block, or click it below the flyer. C or the middle mouse button takes the one you look at.</dd>
-            <dt>Right-click</dt><dd>Place a block. Hold and move to place a row. Pistons face forward, sticky ones backward; while you hold the button, the last key you moved with sets the direction.</dd>
-            <dt>Left-click</dt><dd>Remove a block.</dd>
-            <dt>T</dt><dd>Next state of a piston, or the power of an observer.</dd>
-            <dt>Z / Y</dt><dd>Undo and redo, also for the graph.</dd>
-            <dt>PL</dt><dd>The push limit. Next to it: what the flyer needs, if that is something else.</dd>
+            <dt><kbd>X</kbd></dt><dd>Edit or View</dd>
+            <dt><kbd>1</kbd> to <kbd>0</kbd></dt><dd>Choose a block</dd>
+            <dt><kbd>C</kbd> or <kbd>Middle-click</kbd></dt><dd>Take the block you look at</dd>
+            <dt><kbd>Right-click</kbd></dt><dd>Place. Hold and move for a row; the last key you moved with sets the direction</dd>
+            <dt><kbd>Left-click</kbd></dt><dd>Remove</dd>
+            <dt><kbd>T</kbd></dt><dd>Next state of a piston or observer</dd>
+            <dt><kbd>Z</kbd> <kbd>Y</kbd></dt><dd>Undo, redo (the graph too)</dd>
           </dl>
         </section>
-        <section><h2>The graph</h2>
-          <p>Which segments (pieces of slime or honey) bring the pistons that move others. Blue arrows push, red arrows pull, with the moves per cycle. The number in a segment is its load, the bar below it shows when it moves. Numbers with a ? are estimates.</p>
+        <section><h2>Edit the graph</h2>
+          <p>A circle is a segment: a piece of slime or honey, with its load. Blue arrows push, red arrows pull. Numbers with a ? are estimates.</p>
           <dl>
-            <dt>Mouse</dt><dd>Point at something to see it in the flyer. Scroll to zoom, drag to pan, double-click to fit (View mode).</dd>
-            <dt>In Edit mode</dt><dd>The line below the graph says what the mouse can do where it is. Click for a new segment, drag from one to another for an arrow (with S or the right button: a pull).</dd>
-            <dt>Build</dt><dd>Makes a flyer after every change of the graph. It gets lighter for a while, and stops when nothing lighter comes.</dd>
-            <dt>Explorer mode</dt><dd>The graph may change too: it looks for the flyer with the lowest PL that is as fast, with small changes of the graph. Undo goes back to your own graph.</dd>
-            <dt>The blocks under it</dt><dd>What a build may use. Click one to leave it out.</dd>
-            <dt>Suggestions</dt><dd>Small changes that should lower the PL. Point at one to see it, click to make it.</dd>
+            <dt><kbd>Click</kbd></dt><dd>New segment. On an arrow: one move more. On a segment: watch what it sets going</dd>
+            <dt><kbd>Drag</kbd></dt><dd>From a segment: push arrow, to another one or a new one. Elsewhere: move the view</dd>
+            <dt><kbd>Right-drag</kbd> or <kbd>S</kbd> + <kbd>Drag</kbd></dt><dd>Pull arrow</dd>
+            <dt><kbd>Right-click</kbd></dt><dd>Delete a segment. On an arrow: one move less</dd>
+            <dt><kbd>Shift</kbd> + <kbd>Click</kbd></dt><dd>Arrow from the selected segment</dd>
+            <dt><kbd>Shift</kbd> + <kbd>Drag</kbd></dt><dd>Move a segment, or select several</dd>
+            <dt><kbd>F</kbd></dt><dd>Arrow: push or pull</dd>
+            <dt><kbd>Q</kbd></dt><dd>Delete</dd>
+            <dt><kbd>T</kbd></dt><dd>Tidy</dd>
+            <dt><kbd>Ctrl</kbd> + <kbd>C</kbd> / <kbd>V</kbd></dt><dd>Copy, paste</dd>
           </dl>
         </section>
-        <section><h2>Files</h2>
-          <p>The last flyer is kept in this browser. Save downloads it as a .flyer file, Open loads one; nothing is uploaded. A flyer from the bank has its own link: copy the address of the page.</p>
+        <section><h2>Make it lighter</h2>
+          <dl>
+            <dt>Build</dt><dd>Makes a flyer after every change of the graph</dd>
+            <dt>The list</dt><dd>Lighter flyers. Point to see the change, click to take it. Without a ? it is already built</dd>
+            <dt>Explore</dt><dd>Adds more to the list: first this graph, then others</dd>
+            <dt>Auto</dt><dd>Explores and takes the best until you stop it. One undo brings yours back</dd>
+          </dl>
         </section>
-        <section><h2>Playing together</h2>
-          <p>Host makes a link. Whoever opens it can look around, and build while you are in Edit mode. Enter opens the chat. The connection goes straight from one computer to the other, which a few strict networks do not allow.</p>
+        <section><h2>Files and friends</h2>
+          <p>Your last flyer stays in this browser; nothing is uploaded. Host makes a link to play together; <kbd>Enter</kbd> opens the chat.</p>
         </section>
       </div>
     </div>

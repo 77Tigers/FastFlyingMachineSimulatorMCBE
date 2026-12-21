@@ -447,10 +447,11 @@ fn main() {
         Some("explore") => {
             let relief = args.iter().position(|a| a == "--relief").map(|i| args.remove(i)).is_some();
             let layout = import::layout(&Flyer::load(&args[1]).expect("FLYER")).unwrap();
+            let keep = args.iter().position(|a| a == "--keep").map(|i| args.remove(i)).is_some();
             let without = args.iter().position(|a| a == "--without").map_or(Ok(Without::default()), |i| Without::read(args.remove(i + 1).split(',')).inspect(|_w| { args.remove(i); })).unwrap();
             let (began, seconds, seed) = (std::time::Instant::now(), args[2].parse().expect("SECONDS"), args.get(3).map_or(1, |s| s.parse().expect("SEED")));
             let least = Mutex::new(vec![usize::MAX]);
-            let (best, did) = build::explore::explore(&layout, without, seconds, seed, relief, &|loads, _| {
+            let (best, did) = build::explore::explore(&layout, without, keep, seconds, seed, relief, &|loads, _| {
                 let mut least = least.lock().unwrap();
                 if loads < &least[..] {
                     if loads[0] < least[0] { println!("{:6.2} s: PL {}, {} segments", began.elapsed().as_secs_f64(), loads[0], loads.len()); }

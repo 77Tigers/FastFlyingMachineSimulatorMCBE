@@ -43,9 +43,7 @@ function shiftTrace(data,origin) {
   return data;
 }
 
-const names = {1:'Slime',2:'Honey',3:'Smooth stone',4:'Glass',5:'Glazed terracotta',6:'Redstone block',7:'Observer',8:'Rod',9:'Piston',10:'Piston arm'};
 const directions = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
-const dirNames = ['+X','−X','+Y','−Y','+Z','−Z'];
 function orientBlock(mesh,direction) {
   const turn=Math.PI/2;
   const rotations=[[0,turn,0],[0,-turn,0],[-turn,0,0],[turn,0,0],[0,0,0],[0,Math.PI,0]];
@@ -57,7 +55,6 @@ const sideTurns=[0,Math.PI,-Math.PI/2,Math.PI/2];
 const $ = id => document.getElementById(id);
 const key = p => p.join(',');
 const decode = cell => ({kind:cell&15,moving:!!(cell&16),direction:(cell>>5)&7,powered:(cell&15)===7&&!!(cell&256),sticky:(cell&15)===9&&!!(cell&256),angry:(cell&15)===9&&!!(cell&512),state:(cell>>10)&3});
-const short = p => `(${p.join(', ')})`;
 
 // Small, local canvas textures: Minecraft-like material cues without bundled game assets.
 const textures = new Map();
@@ -386,13 +383,9 @@ function selectViewBlock(pos){
   showSelection();render();
 }
 let pistonInfoKey='',pistonLabels=[];
-let orderCache=null,maxLoadGeneration=0,maxLoadScanned=-1,maxLoadBytes=null,maxLoadOrigin=null;
-let maxLoadRunning=false,maxLoadWanted=0;
-let maxLoadPositions=new Map(),maxLoadValues=new Map(),maxLoadSnapshots=new Map();
+let orderCache=null;
 function clearPistonStats(){
   orderCache=null;pistonInfoKey='';pistonLabels=[];$('piston-label-layer').replaceChildren();
-  maxLoadGeneration++;maxLoadScanned=-1;maxLoadBytes=null;maxLoadRunning=false;maxLoadWanted=0;maxLoadSnapshots.clear();
-  maxLoadPositions.clear();maxLoadValues.clear();
 }
 function applyStepCells(cells,step){
   for(const [x,y,z,cell] of step.changes){const id=key([x,y,z]);if(cell===null)cells.delete(id);else cells.set(id,cell);}
@@ -426,18 +419,6 @@ function actionOrderLabels(data,start,initialCells){
   }
   return result;
 }
-function partialMaxLoads(snapshot){
-  const loads=new Map(snapshot),cells=new Map(detailTrace.initial.map(([x,y,z,cell])=>[key([x,y,z]),cell]));
-  for(let i=0;i<stepIndex;i++){
-    const step=detailTrace.steps[i];
-    if(['extend','retract'].includes(step.action)){
-      const pos=key(step.active_piston);
-      loads.set(pos,Math.max(loads.get(pos)||0,step.movement?.failure?0:(step.movement?.sources.length||0)));
-    }
-    advancePistonIdentities(step,cells,loads);applyStepCells(cells,step);
-  }
-  return loads;
-}
 function upcomingPistonOrder(cells){
   if(detailTrace)return actionOrderLabels(detailTrace,stepIndex,cells);
   if(orderCache?.tick!==tickIndex){
@@ -447,69 +428,27 @@ function upcomingPistonOrder(cells){
   return actionOrderLabels(orderCache.trace,0,cells);
 }
 function refreshPistonInfo(cells){
-  const choice=$('piston-info').value,highest=$('highest-load').checked;
-  $('highest-load').disabled=choice!=='max-load';
+  const choice=$('piston-info').value,highest=choice==='highest-load';
   if(choice==='none'||(editorMode==='edit'&&choice==='update-order')){
     if(pistonInfoKey!=='none'){pistonInfoKey='none';pistonLabels=[];$('piston-label-layer').replaceChildren();}
     return;
   }
-  const cacheKey=`${choice}:${highest}:${tickIndex}:${detailTrace?stepIndex:'boundary'}:${maxLoadScanned}`;
+  const cacheKey=`${choice}:${tickIndex}:${detailTrace?stepIndex:'boundary'}`;
   if(cacheKey===pistonInfoKey)return;
   pistonInfoKey=cacheKey;
   if(choice==='update-order'){
     pistonLabels=upcomingPistonOrder(cells);
   }else{
-    const partial=detailTrace&&stepIndex<detailTrace.steps.length;
-    const snapshot=maxLoadSnapshots.get(partial?detailBase:tickIndex);
-    const loads=snapshot&&partial?partialMaxLoads(snapshot):snapshot;
-    pistonLabels=loads?[...cells].filter(([,cell])=>(cell&15)===9)
-      .map(([id])=>({pos:id.split(',').map(Number),value:loads.get(id)||0})):[];
+    // The heaviest move of every piston, whenever that is.
+    const loads=graphs.loads(sourceBytes);
+    pistonLabels=loads?[...blocksAtView()].filter(([id])=>(cells.get(id)&15)===9).map(([id,number])=>({pos:id.split(',').map(Number),value:loads.get(number)||0})):[];
     const top=Math.max(...pistonLabels.map(label=>label.value));
     if(highest)pistonLabels=pistonLabels.filter(({value})=>value&&value===top);
-    if(!snapshot)scanMaxLoadsTo(partial?detailBase:tickIndex).catch(showError);
   }
   const layer=$('piston-label-layer');layer.replaceChildren();
   for(const label of pistonLabels){const element=document.createElement('span');element.className='piston-number';element.textContent=label.value;layer.append(element);label.element=element;}
 }
-async function scanMaxLoadsTo(target){
-  maxLoadWanted=Math.max(maxLoadWanted,target);
-  if(maxLoadRunning)return;
-  maxLoadRunning=true;
-  const generation=maxLoadGeneration;
-  try{
-  if(maxLoadScanned<0){
-    maxLoadBytes=sourceBytes.slice();maxLoadOrigin=[...sourceOrigin];
-    const initial=shiftTrace(runEngine(sourceBytes).trace,[...sourceOrigin]);
-    maxLoadPositions=new Map(initial.initial.filter(row=>(row[3]&15)===9).map(row=>[key(row.slice(0,3)),key(row.slice(0,3))]));
-    maxLoadValues=new Map([...maxLoadPositions.values()].map(id=>[id,0]));
-    maxLoadScanned=0;
-    maxLoadSnapshots.set(0,new Map([...maxLoadPositions].map(([pos,id])=>[pos,maxLoadValues.get(id)])));
-    if(maxLoadWanted===0&&$('piston-info').value==='max-load')refreshPistonInfo(stateAt(stepIndex).cells);
-  }
-  while(maxLoadScanned<maxLoadWanted&&generation===maxLoadGeneration){
-    const until=Math.min(maxLoadWanted,maxLoadScanned+8);
-    for(;maxLoadScanned<until;){
-      const next=maxLoadScanned+1;
-      const result=runEngine(maxLoadBytes,next,true,true);
-      const data=shiftTrace(result.trace,maxLoadOrigin);
-      const state=new Map(data.initial.map(([x,y,z,cell])=>[key([x,y,z]),cell]));
-      for(const step of data.steps){
-        if(['extend','retract'].includes(step.action)){
-          const id=maxLoadPositions.get(key(step.active_piston));
-          if(id!==undefined)maxLoadValues.set(id,Math.max(maxLoadValues.get(id)||0,step.movement?.failure?0:(step.movement?.sources.length||0)));
-        }
-        advancePistonIdentities(step,state,maxLoadPositions);applyStepCells(state,step);
-      }
-      maxLoadBytes=result.bytes;maxLoadOrigin=maxLoadOrigin.map((value,i)=>value-result.shift[i]);
-      maxLoadScanned=next;
-      maxLoadSnapshots.set(next,new Map([...maxLoadPositions].map(([pos,id])=>[pos,maxLoadValues.get(id)||0])));
-      if(maxLoadSnapshots.size>210)maxLoadSnapshots.delete(maxLoadSnapshots.keys().next().value);
-    }
-    if($('piston-info').value==='max-load'&&tickIndex<=maxLoadScanned)refreshPistonInfo(stateAt(stepIndex).cells);
-    await new Promise(resolve=>setTimeout(resolve,0));
-  }
-  }finally{if(generation===maxLoadGeneration)maxLoadRunning=false;}
-}
+function renewPistonInfo(){pistonInfoKey='';if(trace)refreshPistonInfo(stateAt(stepIndex).cells);}
 function placePistonLabels(){
   if(!pistonLabels.length)return;
   const canvas=renderer.domElement,rect=canvas.getBoundingClientRect();
@@ -529,7 +468,7 @@ let allBounds = {min:[-2,-1,-2],max:[5,4,2]};
 let startBounds = allBounds;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x050c19);
-const camera = new THREE.PerspectiveCamera(47,1,.1,2000);
+const camera = new THREE.PerspectiveCamera(47,1,.1,2000),turnedTo=new THREE.Quaternion(); // turnedTo: which way it looked in the last frame
 camera.rotation.order='YXZ';
 const flyerMiddle=new THREE.Vector3(),followAnchor=new THREE.Vector3(),followVelocity=new THREE.Vector3();
 let travelOriginX=0;
@@ -833,7 +772,7 @@ function glassFaceMask(pos,cells,motionByDestination){
   for(let face=0;face<6;face++){
     const neighbor=pos.map((value,i)=>value+directions[face][i]);
     const neighborCell=cells.get(key(neighbor));
-    if(neighborCell===undefined||(neighborCell&15)!==4||!allowed(neighbor))continue;
+    if(neighborCell===undefined||(neighborCell&15)!==4)continue;
     const neighborDelta=motionByDestination.get(key(neighbor));
     if((!delta&&!neighborDelta)||(delta&&neighborDelta&&delta.equals(neighborDelta)))mask&=~(1<<face);
   }
@@ -863,20 +802,16 @@ function makeBulkBlocks(entries,cells,motionByDestination) {
 function addGround() {
   if(!ground){
     const material=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
-      uniforms:{cameraPositionWorld:{value:camera.position},strength:{value:.25},phase:{value:new THREE.Vector2()}},
+      uniforms:{cameraPositionWorld:{value:camera.position},phase:{value:new THREE.Vector2()}},
       vertexShader:'varying vec3 worldPoint; void main(){worldPoint=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(worldPoint,1.0);}',
-      fragmentShader:'varying vec3 worldPoint;uniform vec3 cameraPositionWorld;uniform vec2 phase;uniform float strength;void main(){vec2 p=worldPoint.xz;vec2 width=max(fwidth(p),vec2(.001));vec2 d=abs(fract(p)-.5)/width;float grid=1.0-min(min(d.x,d.y),1.0);vec2 chunk=abs(fract((p+phase+.5)/16.0+.5)-.5)*16.0/width;float border=1.0-min(min(chunk.x,chunk.y)/2.2,1.0);float fade=1.0-smoothstep(18.0,85.0,length(p-cameraPositionWorld.xz));float alpha=max(grid*strength,border*strength*1.9)*fade;gl_FragColor=vec4(.25,.42,.46,alpha);}' });
+      fragmentShader:'varying vec3 worldPoint;uniform vec3 cameraPositionWorld;uniform vec2 phase;const float strength=.25;void main(){vec2 p=worldPoint.xz;vec2 width=max(fwidth(p),vec2(.001));vec2 d=abs(fract(p)-.5)/width;float grid=1.0-min(min(d.x,d.y),1.0);vec2 chunk=abs(fract((p+phase+.5)/16.0+.5)-.5)*16.0/width;float border=1.0-min(min(chunk.x,chunk.y)/2.2,1.0);float fade=1.0-smoothstep(18.0,85.0,length(p-cameraPositionWorld.xz));float alpha=max(grid*strength,border*strength*1.9)*fade;gl_FragColor=vec4(.25,.42,.46,alpha);}' });
     ground=new THREE.Mesh(new THREE.PlaneGeometry(240,240),material);
     ground.rotation.x=-Math.PI/2;
     scene.add(ground);
   }
-  ground.material.uniforms.strength.value=playbackMode==='detailed'?.45:.25;
   ground.material.uniforms.phase.value.set(trace?.phase_x||0,trace?.phase_z||0);
   ground.visible=$('show-floor').checked;
   ground.position.set(camera.position.x,allBounds.min[1]-.55,camera.position.z);
-}
-function allowed(pos) {
-  return ['x','y','z'].every((axis,i)=>!$('slice-'+axis+'-on').checked||pos[i]===Number($('slice-'+axis).value));
 }
 function trackMoving(objects,delta,list=movingVisuals){
   for(const object of objects)list.push({object,base:object.position.clone(),delta});
@@ -966,13 +901,13 @@ function render() {
     const block=decode(cell);
     if(block.kind!==9||![1,3].includes(block.state))continue;
     const pos=id.split(',').map(Number);
-    if(allowed(pos))halfwayHeads.push([pos,block]);
+    halfwayHeads.push([pos,block]);
     if(block.state===1) {
       const front=pos.map((n,i)=>n+directions[block.direction][i]);
       if((cells.get(key(front))&15)===10&&armDirections.get(key(front))===block.direction)hiddenArms.add(key(front));
     }
   }
-  for(const [id,cell] of cells) {const pos=id.split(',').map(Number);if(allowed(pos)&&!hiddenArms.has(id))visible.push([pos,cell]);}
+  for(const [id,cell] of cells) {const pos=id.split(',').map(Number);if(!hiddenArms.has(id))visible.push([pos,cell]);}
   makeBulkBlocks(visible.filter(([pos,cell])=>![7,8,9,10].includes(cell&15)&&!motionByDestination.has(key(pos))),cells,motionByDestination);
   for(const [pos,cell] of visible)if([7,8,9,10].includes(cell&15)||motionByDestination.has(key(pos))){
     const before=content.children.length;
@@ -985,10 +920,10 @@ function render() {
   // Detailed mode previews only the next actionable piston, never idle checks.
   const upcoming=detailed&&detailTrace?.steps[stepIndex];
   if(upcoming?.stage==='piston'){
-    if(upcoming.active_piston&&allowed(upcoming.active_piston))boxOutline(upcoming.active_piston,0xf6d76e,1.08,.95);
-    for(const pos of upcoming.movement?.sources||[])if(allowed(pos))boxOutline(pos,0xfc9674,1.08,.85);
+    if(upcoming.active_piston)boxOutline(upcoming.active_piston,0xf6d76e,1.08,.95);
+    for(const pos of upcoming.movement?.sources||[])boxOutline(pos,0xfc9674,1.08,.85);
   }
-  if(!detailed&&selected&&cells.has(key(selected))&&allowed(selected)&&!highlight){
+  if(!detailed&&selected&&cells.has(key(selected))&&!highlight){
     const block=decode(cells.get(key(selected)));
     if(block.kind===9&&block.state!==0){
       const pad=detailed?.16:.04;
@@ -1006,7 +941,7 @@ function render() {
   updateMovingVisuals(performance.now());
   updatePistonHeads(performance.now());
   updateMovingFlash(performance.now());
-  updatePanels(cells,owners,armDirections,info,minimumX);
+  updatePanels(info,minimumX);
   refreshPistonInfo(cells);
 }
 // Draws what is marked in the graph onto the flyer: segments purple, pistons outlined.
@@ -1017,7 +952,7 @@ function drawMarks(){
   for(const [id,number] of blocksAtView()){
     const segment=purple.includes(identity.bodyOf[number]),piston=item.arrow?.pistons.includes(number);
     if(!segment&&!piston)continue;
-    const pos=id.split(',').map(Number),delta=viewMotion.get(id);if(!allowed(pos))continue;
+    const pos=id.split(',').map(Number),delta=viewMotion.get(id);
     if(segment){
       const way=delta?delta.toArray().join():'';
       if(!groups.has(way))groups.set(way,{delta,cells:[]});
@@ -1039,22 +974,10 @@ function drawMarks(){
   }
   updateMovingVisuals(performance.now());
 }
-function updatePanels(cells,owners,arms,info,minimumX) {
+function updatePanels(info,minimumX) {
   const travelled=Math.abs(minimumX-travelOriginX);
   $('step-counter').textContent=detailTrace&&playbackMode!=='ticks'?`tick ${detailBase+1} · ${stepIndex} of ${trace.steps.length}`:`tick ${tickIndex} · ${travelled} blocks`;
   if(playbackMode!=='ticks')$('status').textContent=info?.title??'';
-  const cell=selected&&cells.get(key(selected));
-  if(selected===null||cell===undefined){$('inspector').textContent='Click a block';return;}
-  const b=decode(cell),ownersHere=owners.filter(([,member])=>key(member)===key(selected)),facts=[[`<b>${names[b.kind]}</b>`,short(selected)]];
-  if([7,8,9,10].includes(b.kind)){
-    const facing=b.kind===10?arms.get(key(selected)):b.direction;
-    facts.push(['Facing',facing===undefined?'unknown':dirNames[facing]]);
-  }
-  if(b.kind===7)facts.push(['Powered',b.powered?'yes':'no']);
-  if(b.kind===9)facts.push(['Sticky',b.sticky?'yes':'no'],['Angry',b.angry?'yes':'no'],['State',`${b.state} of 3`]);
-  facts.push(['Moving',!b.moving?'no':ownersHere.length===1?`by ${short(ownersHere[0][0])}`:`${ownersHere.length} owners`],
-    ['Chunk',short([(selected[0]+trace.phase_x)>>4,(selected[2]+trace.phase_z)>>4])]);
-  $('inspector').innerHTML=facts.flat().map(text=>`<span>${text}</span>`).join('');
 }
 function entry(tick) {return history.find(item=>item.tick===tick);}
 function showBoundary(tick,paint=true) {
@@ -1165,13 +1088,14 @@ function followPlayback(state){
   if(state.playing&&!playing)startPlayback();
 }
 // Manual playback input. Cancels any sync in progress; a guest stops following.
+const playIcon=()=>direction>0?'▶':'◀';
 function userPlayback(){seekTarget=null;emitApp('user-playback');}
 function startPlayback(){
   playing=true;playbackAccumulator=0;
   $('play').textContent='Ⅱ';$('play').setAttribute('aria-label','Pause');
 }
 function stopPlayback() {
-  playing=false;playbackAccumulator=0;$('play').textContent='▶';$('play').setAttribute('aria-label','Play');
+  playing=false;playbackAccumulator=0;$('play').textContent=playIcon();$('play').setAttribute('aria-label','Play');
   // A paused in-flight state is displayed at its midpoint, not at its destination.
   motionTargetProgress=.5;motionStartedAt=performance.now()-motionDuration;
   updateMovingVisuals(performance.now());updatePistonHeads(performance.now());updateMovingFlash(performance.now());
@@ -1220,7 +1144,7 @@ function installFlyer(bytes,title,origin=[0,0,0],preserveCamera=false,how={}) {
   $('status').textContent='';$('status').classList.remove('error');
   $('export').disabled=false;
   stopPlayback();if(!preserveCamera)frameCamera();render();followAnchor.copy(flyerMiddle);followVelocity.set(0,0,0);
-  graphs.show(sourceBytes,{...how,origin:sourceOrigin});showSelection();
+  graphs.show(sourceBytes,{...how,origin:sourceOrigin});showSelection();renewPistonInfo();
   emitApp('flyer');
 }
 // Back to tick 0 of the same design, keeping a following camera in place.
@@ -1276,7 +1200,7 @@ for(const entry of paletteSlots){
   const number=document.createElement('kbd');number.textContent=entry.slot;
   const icon=document.createElement('canvas');icon.className='block-icon';icon.width=48;icon.height=48;
   drawPaletteIcon(icon,entry);
-  button.append(number,icon);button.disabled=true;button.onclick=()=>selectSlot(entry.slot);
+  button.append(number,icon);button.onclick=()=>{selectSlot(entry.slot);setEditorMode('edit');};
   $('edit-hotbar').appendChild(button);
 }
 function selectSlot(slot){
@@ -1304,9 +1228,8 @@ function setEditorMode(mode,{remote=false}={}){
     $('mode-'+choice).classList.toggle('active',active);
     $('mode-'+choice).setAttribute('aria-pressed',String(active));
   }
-  for(const slot of $('edit-hotbar').children)slot.disabled=mode!=='edit';
   $('push-limit').disabled=mode!=='edit'||isGuest();
-  for(const id of ['reset','direction','step','play','game-speed','mode-ticks','mode-detailed'])$(id).disabled=mode==='edit';
+  for(const id of ['reset','step-back','step','play','game-speed','mode-ticks','mode-detailed'])$(id).disabled=mode==='edit';
   $('viewport').classList.toggle('editing',mode==='edit');
   editGesture=null;clearPlacementPreview();
   if(mode==='view')hoverOutline.visible=false;
@@ -1332,14 +1255,18 @@ function step(from,to){
   rememberFlyer();
 }
 const undoEdit=()=>step(undoStack,redoStack),redoEdit=()=>step(redoStack,undoStack);
-/** A flyer that was built for the graph takes the place of the one in view, around the same middle. */
-function installBuilt(bytes,how){
+/** Where a flyer that was built takes the place of the one in view: around the same middle. */
+function builtOrigin(bytes){
   const middle=cells=>{
     const all=[...cells.keys()].map(id=>id.split(',').map(Number));
     return [0,1,2].map(i=>(all.reduce((m,p)=>Math.min(m,p[i]),Infinity)+all.reduce((m,p)=>Math.max(m,p[i]),-Infinity))/2);
   };
-  const from=middle(parseFlyer(bytes).cells),to=editFlyer?.cells.size?middle(editFlyer.cells):[0,0,0],wasPlaying=playing,whole=wholeInView();
-  installFlyer(bytes,sourceTitle||'Untitled',from.map((v,i)=>Math.round(to[i]-v)),true,how);
+  const from=middle(parseFlyer(bytes).cells),to=editFlyer?.cells.size?middle(editFlyer.cells):[0,0,0];
+  return from.map((v,i)=>Math.round(to[i]-v));
+}
+function installBuilt(bytes,how){
+  const wasPlaying=playing,whole=wholeInView();
+  installFlyer(bytes,sourceTitle||'Untitled',builtOrigin(bytes),true,how);
   // It may be larger than the one before: a few steps back then.
   for(let i=0;whole&&i<60&&!wholeInView();i++)camera.translateZ(.5);
   if(wasPlaying)startPlayback();
@@ -1412,7 +1339,7 @@ applyLook();
 let pointFrame=0,sceneWaits=false;
 const graphs=graphPanel({
   engine:()=>wasmModule,
-  install:installBuilt,
+  install:installBuilt,origin:builtOrigin,
   icon(label){
     const canvas=document.createElement('canvas');canvas.width=canvas.height=48;
     drawPaletteIcon(canvas,paletteSlots.find(entry=>entry.label===label));return canvas;
@@ -1426,11 +1353,17 @@ const graphs=graphPanel({
     pointFrame||=requestAnimationFrame(()=>{pointFrame=0;if(trace)drawMarks();});
   },
   pick(item){selected=null;selectedId=null;highlight=item;showSelection();render();},
+  seen(bodies){
+    camera.updateMatrixWorld();
+    const [right,up]=[0,1].map(k=>new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,k));
+    return bodies.map(({x,y,z})=>{const at=new THREE.Vector3(x,y,z);return {z:at.dot(right),y:at.dot(up)};});
+  },
+  dragging:()=>!!drag,
   over(is){ // keys go to the side that the mouse is on
     if(is){sceneWaits=displayFocused&&!drag;if(sceneWaits)setDisplayFocused(false);}
     else if(sceneWaits){sceneWaits=false;setDisplayFocused(true);}
   },
-  save:rememberFlyer,
+  save:rememberFlyer,measured:renewPistonInfo,
 });
 function showSelection(){graphs.mark(highlight);}
 $('export').onclick=()=>{
@@ -1501,25 +1434,26 @@ function drawPreview(canvas,rows){
   const ctx=canvas.getContext('2d');
   ctx.fillStyle='#14252a';ctx.fillRect(0,0,108,70);
   if(!rows.length)return;
-  const shapes=[],points=[];
+  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+  for(const [x,y,z] of rows){const u=x-z,v=(x+z)*.5-y;minX=Math.min(minX,u-1);maxX=Math.max(maxX,u+1);minY=Math.min(minY,v-1);maxY=Math.max(maxY,v+1);}
+  const scale=Math.min(98/(maxX-minX),60/(maxY-minY));
+  // In a large flyer a block is less than a pixel: draw it larger, and without the dark edges that would cover it.
+  const r=Math.max(1,1.6/scale),edges=scale>2.5,shapes=[];
   const sorted=[...rows].sort((a,b)=>(a[0]+a[1]+a[2])-(b[0]+b[1]+b[2]));
   for(const [x,y,z,cell] of sorted){
     const u=x-z,v=(x+z)*.5-y;
     const colors=previewColors[cell&15]||previewColors[3];
     const faces=[
-      [[[u,v-1],[u+1,v-.5],[u,v],[u-1,v-.5]],colors[0]],
-      [[[u-1,v-.5],[u,v],[u,v+1],[u-1,v+.5]],colors[1]],
-      [[[u,v],[u+1,v-.5],[u+1,v+.5],[u,v+1]],colors[2]],
+      [[[u,v-r],[u+r,v-r/2],[u,v],[u-r,v-r/2]],colors[0]],
+      [[[u-r,v-r/2],[u,v],[u,v+r],[u-r,v+r/2]],colors[1]],
+      [[[u,v],[u+r,v-r/2],[u+r,v+r/2],[u,v+r]],colors[2]],
     ];
-    for(const face of faces){shapes.push(face);points.push(...face[0]);}
+    shapes.push(...faces);
   }
-  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
-  for(const [px,py] of points){minX=Math.min(minX,px);maxX=Math.max(maxX,px);minY=Math.min(minY,py);maxY=Math.max(maxY,py);}
-  const scale=Math.min(98/Math.max(maxX-minX,1),60/Math.max(maxY-minY,1));
   const ox=(108-(maxX-minX)*scale)/2,oy=(70-(maxY-minY)*scale)/2;
   for(const [vertices,color] of shapes){
     ctx.beginPath();vertices.forEach(([vx,vy],i)=>{const px=ox+(vx-minX)*scale,py=oy+(vy-minY)*scale;i?ctx.lineTo(px,py):ctx.moveTo(px,py);});
-    ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#1b2a2d';ctx.lineWidth=.5;ctx.stroke();
+    ctx.closePath();ctx.fillStyle=color;ctx.fill();if(edges){ctx.strokeStyle='#1b2a2d';ctx.lineWidth=.5;ctx.stroke();}
   }
 }
 async function loadBank() {
@@ -1534,6 +1468,7 @@ async function loadBank() {
   for(const id of ['bank-min','bank-max'])$(id).innerHTML=limits.map(limit=>`<option value="${limit}">${limit}</option>`).join('');
   resetRange();
   const list=$('bank-list');
+  let picked=null; // a speed that was clicked in the chart: the list shows all flyers of that speed
   const previews=new Map();
   const categoryNames={pushing_only:'Pushing-only',pulling_only:'Pulling-only',observer_only:'Observer-only',no_observer:'No observers'};
   const filterTags=[['filter-pushing','pushing_only'],['filter-pulling','pulling_only'],['filter-observer','observer_only'],['filter-no-observer','no_observer']];
@@ -1587,12 +1522,15 @@ async function loadBank() {
       filtered=candidates.filter(item=>frontierItems.has(item));
     }
     const sort=$('bank-sort').value;
-    filtered.sort((a,b)=>{
+    const order=(a,b)=>{
       const primary=sort==='speed'?(b.speed_bps??-Infinity)-(a.speed_bps??-Infinity)
         :sort==='blocks'?a.blocks-b.blocks:sort==='limit'?a.push_limit-b.push_limit:a.name.localeCompare(b.name);
       return primary||a.push_limit-b.push_limit||a.blocks-b.blocks||a.path.localeCompare(b.path);
-    });
-    $('bank-count').textContent=`${filtered.length} of ${items.length} shown`;
+    };
+    filtered.sort(order);
+    const sameSpeed=speed=>picked!==null&&Number.isFinite(speed)&&Math.abs(speed-picked)<=.002+1e-9;
+    const listed=picked===null?filtered:candidates.filter(item=>sameSpeed(item.speed_bps)).sort(order);
+    $('bank-count').textContent=picked===null?`${filtered.length} of ${items.length} shown`:`${listed.length} at ${formatSpeed(picked)} bps · click the bar again for all`;
     const measured=filtered.filter(item=>item.speed_bps!==null&&item.speed_bps!==undefined);
     const top=measured.length?Math.max(...measured.map(item=>item.speed_bps)):null;
     $('bank-summary').textContent=`${items.length} flyers${limits.length?` · PL ${limits[0]}–${limits.at(-1)}`:''}${top!==null?` · fastest shown ${formatSpeed(top)} bps`:''}`;
@@ -1605,9 +1543,9 @@ async function loadBank() {
     shownLimits.forEach((limit,i)=>{
       const candidates=measured.filter(item=>item.push_limit===limit),best=Math.max(...candidates.map(item=>item.speed_bps));
       const record=best>fastest+.002;fastest=Math.max(fastest,best);
-      const button=document.createElement('button');button.className=`chart-column${record?' record':''}`;
-      button.setAttribute('aria-label',`Open fastest PL ${limit} flyer: ${formatSpeed(best)} blocks per second`);
-      button.title=`PL ${limit}: ${formatSpeed(best)} bps${record?' (record)':''} · click to open a fastest flyer`;
+      const button=document.createElement('button');button.className=`chart-column${record?' record':''}${sameSpeed(best)?' picked':''}`;
+      button.setAttribute('aria-label',`PL ${limit}: show all flyers of ${formatSpeed(best)} blocks per second`);
+      button.title=`PL ${limit}: ${formatSpeed(best)} bps${record?' (record)':''} · click to show all flyers of this speed`;
       const track=document.createElement('span');track.className='chart-track';
       const height=Math.max(1,best/chartMax*(upright?64:80));
       const fill=document.createElement('span');fill.className='chart-fill';fill.style.height=`${height}%`;track.append(fill);
@@ -1619,29 +1557,31 @@ async function loadBank() {
       const named=(i-lastLimit)*width>=7*String(limit).length+6&&(record||width>=18);if(named)lastLimit=i;
       const caption=document.createElement('span');caption.className='chart-limit';caption.textContent=named?limit:'';
       button.append(track,caption);
-      button.onclick=()=>{const winners=candidates.filter(item=>item.speed_bps===best);openFlyer(winners[Math.floor(Math.random()*winners.length)]);};
+      button.onclick=()=>{picked=sameSpeed(best)?null:best;update();list.scrollTop=0;};
       chart.appendChild(button);
     });
     previewObserver.disconnect();list.replaceChildren();
-    if(!filtered.length){const empty=document.createElement('div');empty.className='bank-empty';empty.textContent='No flyers match these filters. Try clearing a category or widening the push-limit range.';list.appendChild(empty);}
-    for(const item of filtered){
+    if(!listed.length){const empty=document.createElement('div');empty.className='bank-empty';empty.textContent='No flyers match these filters. Try clearing a category or widening the push-limit range.';list.appendChild(empty);}
+    for(const item of listed){
       const button=document.createElement('button');button.className='bank-item';
       const image=document.createElement('canvas');image.dataset.path=item.path;image.width=108;image.height=70;
       image.setAttribute('aria-hidden','true');
       const label=document.createElement('span');label.className='bank-copy';
       const name=document.createElement('span');name.className='bank-name';name.textContent=item.name;
       const meta=document.createElement('span');meta.className='bank-meta';
-      meta.append(Object.assign(document.createElement('b'),{textContent:`PL ${item.push_limit}`}),` · ${item.speed_bps==null?'unmeasured':`${formatSpeed(item.speed_bps)} bps`}`);
-      const badges=document.createElement('span');badges.className='bank-tags';badges.append(`${item.blocks} blocks`,...(item.categories||[]).map(tag=>Object.assign(document.createElement('em'),{textContent:` · ${categoryNames[tag]}`})));
+      meta.append(Object.assign(document.createElement('b'),{textContent:`PL ${item.push_limit}`}),` · ${item.speed_bps==null?'unmeasured':`${formatSpeed(item.speed_bps)} bps`} · ${item.blocks} blocks`);
+      const badges=document.createElement('span');badges.className='bank-tags';badges.textContent=(item.categories||[]).map(tag=>categoryNames[tag]).join(' · ');
       label.append(name,meta,badges);button.append(image,label);
       button.title=item.path;button.onclick=()=>openFlyer(item);
       list.appendChild(button);
       previewObserver.observe(image);
     }
   }
-  for(const id of ['bank-min','bank-max','bank-sort','filter-frontier',...filterTags.map(([id])=>id)])$(id).onchange=update;
-  $('bank-search').oninput=update;
-  $('bank-clear').onclick=()=>{resetRange();$('bank-search').value='';$('filter-frontier').checked=false;for(const [id] of filterTags)$(id).checked=false;update();};
+  const refilter=()=>{picked=null;update();};
+  $('bank-sort').onchange=update;
+  for(const id of ['bank-min','bank-max','filter-frontier',...filterTags.map(([id])=>id)])$(id).onchange=refilter;
+  $('bank-search').oninput=refilter;
+  $('bank-clear').onclick=()=>{resetRange();$('bank-search').value='';$('filter-frontier').checked=false;for(const [id] of filterTags)$(id).checked=false;refilter();};
   update();$('open-bank').disabled=isGuest();
   return items;
 }
@@ -1700,13 +1640,11 @@ $('reset').onclick=()=>{
 };
 function setPlaybackDirection(value){
   direction=value;
-  $('direction').textContent=direction>0?'→':'←';
-  $('direction').setAttribute('aria-label',`Direction: ${direction>0?'forward':'backward'}`);
-  $('step').textContent=direction>0?'›':'‹';
-  $('step').setAttribute('aria-label',`Step ${direction>0?'forward':'backward'}`);
+  if(!playing)$('play').textContent=playIcon();
 }
-$('direction').onclick=()=>{if(editorMode==='view'){userPlayback();setPlaybackDirection(-direction);}};
-$('step').onclick=()=>{if(editorMode==='view'){userPlayback();advance(direction);}};
+function stepOnce(way){if(editorMode!=='view')return;userPlayback();setPlaybackDirection(way);advance(way);}
+$('step-back').onclick=()=>stepOnce(-1);
+$('step').onclick=()=>stepOnce(1);
 function updateSpeedLabel(){const label=`${playbackSpeed()}×`;$('speed-label').textContent=label;$('game-speed').setAttribute('aria-valuetext',label);}
 $('game-speed').oninput=event=>{updateSpeedLabel();if(event.isTrusted)userPlayback();};
 $('player-speed').oninput=()=>{const label=multiplier(playerSpeed()/playerSpeedStops[5]);$('player-speed-label').textContent=label;$('player-speed').setAttribute('aria-valuetext',label);};
@@ -1732,7 +1670,7 @@ for(const mode of ['real','halfway','smooth'])$('moving-'+mode).onclick=()=>{
 $('follow-flyer').onchange=()=>{followAnchor.copy(flyerMiddle);followVelocity.set(0,0,0);};
 $('mode-ticks').onclick=()=>setMode('ticks');
 $('mode-detailed').onclick=()=>setMode('detailed');
-$('piston-info').onchange=$('highest-load').onchange=()=>{pistonInfoKey='';if(trace)render();};
+$('piston-info').onchange=renewPistonInfo;
 for(const choice of ['view','edit'])$('mode-'+choice).onclick=()=>setEditorMode(choice);
 function togglePlayback(){
   if(!trace||editorMode==='edit')return;
@@ -1740,7 +1678,6 @@ function togglePlayback(){
   startPlayback();
 }
 $('play').onclick=()=>{userPlayback();togglePlayback();};
-for(const id of ['slice-x-on','slice-y-on','slice-z-on','slice-x','slice-y','slice-z'])$(id).addEventListener('input',render);
 $('show-floor').addEventListener('change',()=>{if(ground)ground.visible=$('show-floor').checked;});
 let drag=null;
 let editGesture=null,lastPointer=null;
@@ -2129,7 +2066,7 @@ renderer.domElement.addEventListener('wheel',event=>{
   const step=Math.max(.8,distance*.08);
   camera.position.addScaledVector(forward,-Math.sign(event.deltaY)*step);
 },{passive:false});
-const playbackControls=new Set(['reset','direction','step','play','game-speed','player-speed','sensitivity','follow-flyer','follow-host','mode-ticks','mode-detailed','mode-view','mode-edit']);
+const playbackControls=new Set(['reset','step-back','step','play','game-speed','player-speed','sensitivity','follow-flyer','follow-host','mode-ticks','mode-detailed','mode-view','mode-edit']);
 document.addEventListener('pointerdown',event=>{
   if(event.target===renderer.domElement||playbackControls.has(event.target.id)||event.target.closest('.navigation-panel, .strip'))return;
   setDisplayFocused(false);renderer.domElement.blur();
@@ -2160,10 +2097,7 @@ window.addEventListener('keydown',event=>{
   const keyName=event.key.toLowerCase();
   if(keyName==='k'){event.preventDefault();if(!event.repeat&&editorMode==='view'){userPlayback();togglePlayback();}return;}
   if(keyName==='j'||keyName==='l'){
-    event.preventDefault();if(editorMode==='edit')return;
-    userPlayback();
-    const stepDirection=keyName==='j'?-1:1;
-    setPlaybackDirection(stepDirection);advance(stepDirection);return;
+    event.preventDefault();stepOnce(keyName==='j'?-1:1);return;
   }
   const moveKey=event.code==='Space'?'space':event.code==='ShiftLeft'||event.code==='ShiftRight'?'shift':keyName;
   if(displayFocused&&moveKey==='f'){
@@ -2272,6 +2206,7 @@ function animate(now){
   followCamera(dt);
   orbitCamera(dt);
   moveCamera(dt);
+  if(1-Math.abs(camera.quaternion.dot(turnedTo))>1e-9){turnedTo.copy(camera.quaternion);graphs.turned();}
   updatePlacementPreview();
   const desiredFov=47+(heldKeys.has('w')&&!heldKeys.has('s')?Math.min(13,2.6*Math.log2(sprintMultiplier)):0);
   const nextFov=camera.fov+(desiredFov-camera.fov)*(1-Math.exp(-dt/.16));

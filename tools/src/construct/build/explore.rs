@@ -259,6 +259,8 @@ pub struct Explorer {
     memory: Memory,
     pool: Pool,
     best: Site,
+    /// Flyers with fewer segments are left out.
+    least: usize,
     /// Per edit: how often it was tried, kept, and gave the lightest one so far.
     pub used: [[usize; 3]; relief::CHANGES.len()],
     relief: Option<relief::Numbers>,
@@ -266,7 +268,8 @@ pub struct Explorer {
 
 impl Explorer {
     /// Goes on from this flyer, as builder `me`. If it has blocks that it should be `without`, any flyer without them is better.
-    pub fn new(start: &Layout, without: Without, seed: u64, me: usize) -> Self {
+    /// `keep`: no flyer may have fewer segments than this one.
+    pub fn new(start: &Layout, without: Without, keep: bool, seed: u64, me: usize) -> Self {
         let mut best = Site::new(start.clone());
         if start.cells.iter().any(|c| without.bars(c.kind, start.world.slime[c.segment])) || start.world.pistons.iter().any(|p| without.has(if p.sticky { "sticky" } else { "piston" })) {
             best.loads.fill(NOTHING);
@@ -274,7 +277,7 @@ impl Explorer {
         }
         let mut pool = Pool(BTreeMap::new());
         pool.add(best.clone());
-        Explorer { desk: Desk { mixer: Mixer(seed * 1000 + me as u64), ways: Ways::new(start.world.c, without), without }, memory: Memory::default(), pool, best, used: Default::default(), relief: None }
+        Explorer { desk: Desk { mixer: Mixer(seed * 1000 + me as u64), ways: Ways::new(start.world.c, without), without }, memory: Memory::default(), pool, best, least: if keep { start.world.segments.len() } else { 0 }, used: Default::default(), relief: None }
     }
 
     /// The lightest flyer that any of the builders found.
@@ -295,7 +298,7 @@ impl Explorer {
             while work < WORK {
                 let (which, site) = self.change(&mut work);
                 self.used[which][0] += 1;
-                let Some(site) = site.filter(|site| self.pool.add(site.clone())) else { continue };
+                let Some(site) = site.filter(|site| site.size() >= self.least && self.pool.add(site.clone())) else { continue };
                 self.used[which][1] += 1;
                 if self.better(&site) {
                     self.used[which][2] += 1;
@@ -335,11 +338,14 @@ impl Explorer {
         let mut turn = self.desk.mixer.below(EDITS.iter().map(|e| e.1).sum());
         let mut which = EDITS.iter().position(|e| { let own = turn < e.1; turn = turn.wrapping_sub(e.1); own }).unwrap();
         // It may be impossible to make a flyer that will do out of this one.
-        if self.best.loads[0] == NOTHING && self.desk.mixer.below(4) > 0 {
+        if self.best.loads[0] == NOTHING && self.least == 0 && self.desk.mixer.below(4) > 0 {
             which = ANEW;
         }
         *work += 30;
         let Some((layout, loose)) = self.desk.edit(which, from) else { return (which, None) };
+        if layout.world.segments.len() < self.least {
+            return (which, None);
+        }
         let words: Vec<Bits> = layout.world.segments.iter().map(|w| w.moves.clone()).collect();
         let pairs = pairs(&layout, &mut self.desk.mixer);
         let timing = self.desk.ways.timing(&words, &|s, v| pairs[v].has(s));
@@ -372,10 +378,10 @@ impl Explorer {
 
 /// Goes on from a flyer for so many seconds, with every builder on a thread of its own. Also says what it did: the flyers that it has, and
 /// how often it tried each edit, kept the flyer, and that was the lightest one so far.
-pub fn explore(start: &Layout, without: Without, seconds: f64, seed: u64, relief: bool, watch: Watch) -> (Layout, String) {
+pub fn explore(start: &Layout, without: Without, keep: bool, seconds: f64, seed: u64, relief: bool, watch: Watch) -> (Layout, String) {
     let began = std::time::Instant::now();
     let all = crew::threads(BUILDERS, async |crew| {
-        let mut explorer = Explorer::new(start, without, seed, crew.me);
+        let mut explorer = Explorer::new(start, without, keep, seed, crew.me);
         explorer.relief = relief.then(relief::Numbers::read);
         loop {
             explorer.go(&crew, 1, watch).await;
@@ -423,13 +429,26 @@ mod tests {
     }
 
     #[test]
+    fn it_keeps_all_segments_if_asked() {
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../flyers/bank/pl6/ring8_2p5.flyer");
+        let start = import::layout(&fastflyer::Flyer::load(file).unwrap()).unwrap();
+        let explorer = crew::threads(2, async |crew| {
+            let mut explorer = Explorer::new(&start, Without::default(), true, 1, crew.me);
+            explorer.go(&crew, 2, &|_, _| ()).await;
+            explorer
+        }).remove(0);
+        assert!(explorer.pool.0.keys().all(|&size| size >= start.world.segments.len()));
+        assert!(explorer.pool.0.values().map(Vec::len).sum::<usize>() > 1, "it found nothing at all");
+    }
+
+    #[test]
     fn it_flies_as_fast_without_the_blocks_that_are_left_out() {
         let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../flyers/bank/pl6/ring8_2p5.flyer");
         let start = import::layout(&fastflyer::Flyer::load(file).unwrap()).unwrap();
         for blocks in ["honey rod", "slime observer", "piston", "sticky redstone"] {
             let without = Without::read(blocks.split(' ')).unwrap();
             let best = crew::threads(2, async |crew| {
-                let mut explorer = Explorer::new(&start, without, 1, crew.me);
+                let mut explorer = Explorer::new(&start, without, false, 1, crew.me);
                 explorer.go(&crew, 1, &|_, _| ()).await;
                 explorer
             }).remove(0).best;

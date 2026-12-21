@@ -108,9 +108,9 @@ fn explored(layout: &Layout) -> Result<Output, String> {
 }
 
 /// Small changes to a flyer and its graph, until the builders have met so many times. Without a flyer they go on from where they were.
-async fn explore(known: Vec<u8>, without: Without, seed: u32, meetings: usize, (me, count): (usize, usize)) -> Result<Output, String> {
+async fn explore(known: Vec<u8>, without: Without, keep: bool, seed: u32, meetings: usize, (me, count): (usize, usize)) -> Result<Output, String> {
     let last = EXPLORER.with(|e| e.borrow_mut().take());
-    let mut explorer = if known.is_empty() { last.ok_or("nothing to go on from")? } else { Explorer::new(&read(&known)?, without, seed as u64, me) };
+    let mut explorer = if known.is_empty() { last.ok_or("nothing to go on from")? } else { Explorer::new(&read(&known)?, without, keep, seed as u64, me) };
     let crew = Crew { line: &Page, me, count };
     explorer.go(&crew, meetings, &|loads, layout| offer(loads, layout, explored)).await;
     let best = explored(explorer.best()).map(|best| Output { weight: explorer.weight(), ..best });
@@ -143,13 +143,14 @@ pub unsafe extern "C" fn gc_build(text: *const u8, length: usize, known: *const 
     WORK.with(|w| *w.borrow_mut() = Some(Box::pin(work)));
     gc_go()
 }
-/// The same for a flyer whose graph may change too, see `explore`. `without`: bits, see `BLOCKS` in timing.rs.
+/// The same for a flyer whose graph may change too, see `explore`. `without`: bits, see `BLOCKS` in timing.rs. `keep`: 1 for no fewer
+/// segments than it has.
 ///
 /// # Safety
 /// `known` must point to `size` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn gc_explore(known: *const u8, size: usize, without: u8, seed: u32, meetings: usize, me: usize, count: usize) -> u32 {
-    let work = explore(bytes(known, size).to_vec(), Without(without), seed, meetings, (me, count));
+pub unsafe extern "C" fn gc_explore(known: *const u8, size: usize, without: u8, keep: u32, seed: u32, meetings: usize, me: usize, count: usize) -> u32 {
+    let work = explore(bytes(known, size).to_vec(), Without(without), keep != 0, seed, meetings, (me, count));
     WORK.with(|w| *w.borrow_mut() = Some(Box::pin(work)));
     gc_go()
 }

@@ -2,7 +2,7 @@
 // one starts anew, the other goes on from the lightest flyer so far. Then the next two are twice as large. It stops when it has done
 // PATIENCE times the work that it took to get to the lowest PL, so every lower PL makes it go on. Work is counted in steps and not
 // in seconds: the same graph gives the same flyer on every computer. (`Search` in tools/src/construct/build.rs does the same.)
-// In explorer mode it goes on from the first flyer with small changes of the graph itself (tools/src/construct/build/explore.rs): the
+// To explore it first does that for the graph as it is, then it goes on from the lightest flyer with small changes of the graph itself (tools/src/construct/build/explore.rs): the
 // builders keep what they found, so every round goes on where the last one stopped.
 import {load} from './constructor.js?v=__GRAPH_HASH__';
 
@@ -17,7 +17,7 @@ const EVERY=1000; // ms between two flyers on the screen
  * the work is done if nothing lighter comes, null if it goes on until it is told to stop. */
 export function maker({found,ended,went=()=>{},seeds=SEEDS,most=Infinity}){
   let workers=[],job=0,got=[],best=null,text='',known=null,forever=false;
-  let explores=false,exploring=false,without=0; // whether the graph may change, and whether that has begun; without: blocks to leave out then, as bits
+  let explores='',exploring=false,without=0,keep=false,given=null; // how the graph may change, and whether that has begun; then: blocks to leave out (bits), no fewer segments; given: the flyer to start from
   let done=0,enough=0,round=0,size=0; // work so far, work when the lowest PL was found, the number and the size of the round
   let seen=null,shown=0,timer=0; // the lightest one to show, and when the last one was shown
   const lighter=(a,b)=>!b||a.weight<b.weight-1e-9;
@@ -31,16 +31,17 @@ export function maker({found,ended,went=()=>{},seeds=SEEDS,most=Infinity}){
   function put(){clearTimeout(timer);timer=0;if(!seen||seen.old)return;seen.old=true;shown=performance.now();found(seen.one);}
   function end(failed){put();if(workers.length){stop();ended(failed);}}
   function ask(){
-    if(explores&&!exploring&&best){exploring=true;done=enough=round=0;}
+    if(explores&&!exploring&&(explores==='now'||best&&done>=Math.max(PATIENCE*enough,LEAST)-1e-9)){exploring=true;done=enough=round=0;}
+    const endless=forever&&(exploring||!explores);
     const until=Math.max(PATIENCE*enough,exploring?ENOUGH:LEAST);
-    went(forever||!best?null:Math.min(1,done/until),exploring);
+    went(endless||!best?null:Math.min(1,done/until),exploring);
     if(exploring){
-      if(!forever&&done>=until)return end(null);
+      if(!endless&&done>=until)return end(null);
       size=EXPLORE;got=[];job++;
       const from=round?new Uint8Array():best.bytes;
-      return workers.forEach(one=>one.postMessage({job,explore:true,without,seed:0,effort:size,best:seen?.one.weight??Infinity,known:from}));
+      return workers.forEach(one=>one.postMessage({job,explore:true,without,keep,seed:0,effort:size,best:seen?.one.weight??Infinity,known:from}));
     }
-    size=Math.min(FIRST*2**(round>>1),LARGEST,most-done,best&&!forever?until-done:Infinity);
+    size=Math.min(FIRST*2**(round>>1),LARGEST,most-done,best&&!endless?until-done:Infinity);
     if(size<=1e-9)return end(null);
     got=[];job++;
     // The first flyer is often for a graph that was changed a little: what is in view may be close already.
@@ -51,7 +52,9 @@ export function maker({found,ended,went=()=>{},seeds=SEEDS,most=Infinity}){
     done+=size;round++;
     const lightest=got.filter(one=>one.bytes).sort((a,b)=>a.weight-b.weight)[0];
     if(!lightest&&exploring)return end({error:got[0].error});
-    if(!lightest&&!best&&(size>=.25||done>=most-1e-9))return end({error:got[0].error,timing:got.every(one=>one.timing)});
+    const none=!lightest&&!best&&(size>=.25||done>=most-1e-9);
+    if(none&&explores){best=given;explores='now';return ask();} // this graph cannot be built, but others can
+    if(none)return end({error:got[0].error,timing:got.every(one=>one.timing)});
     if(lightest&&lighter(lightest,best)){
       if(!best||Math.floor(lightest.weight)<Math.floor(best.weight))enough=done;
       best={...lightest,explored:exploring};show(best);
@@ -67,9 +70,10 @@ export function maker({found,ended,went=()=>{},seeds=SEEDS,most=Infinity}){
     /** Goes on until it is told to stop, or not. */
     keepGoing(on){forever=on;},
     /** Builds `timing` (text). `from`: the bytes of a flyer to go on from, or null. `beat`: only lighter ones are worth showing.
-     * `explore`: 'on' to change the graph too once there is a flyer, 'now' if `from` is one already; `leave`: without these blocks (bits). */
-    start(timing,from=null,beat=Infinity,explore='',leave=0){
-      stop();without=leave;text=timing;known=from;explores=!!explore;exploring=false;best=explore==='now'?{bytes:from,weight:beat}:null;seen=beat<Infinity?{one:{weight:beat},old:true}:null;done=enough=round=shown=0;
+     * `explore`: 'on' to change the graph too once it is as light as it gets, 'now' at once; `leave`: without these blocks then (bits), and with `all` no fewer
+     * segments. A `beat` of 999 is for a flyer that has such blocks. */
+    start(timing,from=null,beat=Infinity,explore='',leave=0,all=false){
+      stop();without=leave;text=timing;known=from;explores=explore;exploring=false;keep=all;given={bytes:from,weight:beat};best=explore==='now'||explore&&beat<999?given:null;seen=beat<Infinity?{one:{weight:beat},old:true}:null;done=enough=round=shown=0;
       workers=Array.from({length:seeds},()=>{
         const one=new Worker(new URL('./builder.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
         one.onerror=()=>{if(workers.length){stop();ended({error:'the constructor did not load'});}};
