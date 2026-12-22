@@ -74,10 +74,17 @@ impl Layout {
         }
         f
     }
+
+    /// Does it really fly with this push limit? It gets so many starts, each with other random numbers and at another place, and flies so many cycles.
+    pub fn flies(&self, limit: usize, starts: u64, cycles: i64) -> bool {
+        let (flyer, c) = (self.flyer(limit), self.world.c);
+        let step = self.world.steps();
+        (0..starts).all(|s| flies(&flyer, c, step, cycles, (s, (s * 5 % 16) as u8, (s * 3 % 16) as u8)))
+    }
 }
 
 /// Does it fly `cycles` cycles of `c` ticks, `step` blocks each, without a single failure?
-pub fn flies(flyer: &Flyer, c: i32, step: i32, cycles: i64, sample: (u64, u8, u8)) -> bool {
+fn flies(flyer: &Flyer, c: i32, step: i32, cycles: i64, sample: (u64, u8, u8)) -> bool {
     let mut f = fastsim::clone_flyer(flyer);
     (f.rng_state, f.phase_x, f.phase_z) = sample;
     let mut f = fastsim::FastFlyer::from_flyer(&f);

@@ -323,8 +323,7 @@ mod tests {
         let plan = Plan::new(&Timing::read(timing).unwrap()).unwrap();
         let layout = crate::construct::build::build(&plan, crate::construct::build::usual_steps(&plan) / 2, 1, None).unwrap();
         assert_eq!(layout.problems(), Vec::<String>::new());
-        let (w, most) = (&layout.world, layout.loads().into_iter().max().unwrap());
-        assert!((0..4).all(|s| crate::construct::export::flies(&layout.flyer(most), w.c, w.segments[0].made(w.c), 30, (s, 5 * s as u8, 3 * s as u8))));
+        assert!(layout.flies(layout.limit(), 4, 30));
         layout
     }
 
@@ -333,7 +332,7 @@ mod tests {
         // Three pistons push once and shove once, and what one stroke moves may touch.
         let layout = built("word 00101000\nword 10100000\nword 10000010\nword 00001010\narrow 0 push 1 2\narrow 1 push 2 2\narrow 2 push 3 2\narrow 3 pull 1 1\narrow 3 pull 2 1\n");
         assert!(layout.world.pistons.iter().any(|q| !q.roles[0].shoves.is_empty()));
-        assert!(layout.loads().into_iter().max().unwrap() <= 9);
+        assert!(layout.limit() <= 9);
     }
 
     #[test]
@@ -342,7 +341,7 @@ mod tests {
         assert_eq!(layout.pistons.len(), 12);
         assert!(layout.world.pistons.iter().all(|q| q.firings().count() == 4 && q.firings().all(|ways| ways.len() > 1)));
         // And the builder can go on from it.
-        let again = import::layout(&layout.flyer(layout.loads().into_iter().max().unwrap())).unwrap();
+        let again = import::layout(&layout.flyer(layout.limit())).unwrap();
         assert_eq!(missing(&again).unwrap(), Vec::<String>::new());
     }
 

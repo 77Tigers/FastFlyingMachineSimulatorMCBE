@@ -217,6 +217,11 @@ impl Layout {
         pieces + loose.len()
     }
 
+    /// The push limit that it needs.
+    pub fn limit(&self) -> usize {
+        self.loads().into_iter().max().unwrap_or(0)
+    }
+
     /// The most blocks that each segment moves at once: itself and the pistons it carries.
     pub fn loads(&self) -> Vec<usize> {
         if let Some(loads) = &self.counted {

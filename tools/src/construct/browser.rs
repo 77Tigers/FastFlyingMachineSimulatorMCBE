@@ -1,7 +1,7 @@
 //! The constructor for the graph editor: a timing in (see `Timing::read`) and maybe a flyer to go on from, a flyer or an error out. The page
 //! runs several of these, one per builder, that work together as in `build/crew.rs`: what one tells another goes through the page.
 //! Memory for the text comes from `ff_alloc` and goes back with `ff_free`, see `src/wasm.rs` of the engine.
-use super::{bits::Bits, build::{self, crew::{Crew, Line}, explore::{Explorer, Rules}}, estimate::{estimate, Graph}, export::flies, import, layout::Layout, plan::Plan, schedule::words, timing::{Timing, Without}};
+use super::{bits::Bits, build::{self, crew::{Crew, Line}, explore::{Explorer, Rules}}, estimate::{estimate, Graph}, import, layout::Layout, plan::Plan, schedule::words, timing::{Timing, Without}};
 use fastflyer::Flyer;
 use std::{cell::RefCell, future::Future, pin::Pin, rc::Rc, task::{Context, Poll, Waker}};
 
@@ -73,13 +73,11 @@ fn marks(layout: &Layout) -> Vec<[i32; 4]> {
 /// A layout as the output, if its flyer flies.
 fn output(layout: &Layout) -> Result<Output, String> {
     let loads = layout.loads();
-    let flyer = layout.flyer(loads.iter().copied().max().unwrap_or(0));
-    let (c, per) = (layout.world.c, layout.world.segments[0].made(layout.world.c));
     let problem = layout.problems().into_iter().next();
-    if problem.is_some() || !(0..4).all(|s| flies(&flyer, c, per, 20, (s, (s * 5 % 16) as u8, (s * 3 % 16) as u8))) {
+    if problem.is_some() || !layout.flies(layout.limit(), 4, 20) {
         return Err(format!("the flyer does not fly, please report this graph ({})", problem.unwrap_or("no reason found".into())));
     }
-    Ok(Output { bytes: flyer.to_bytes().map_err(|e| e.to_string())?, weight: build::score(&loads), marks: marks(layout), graph: vec![] })
+    Ok(Output { bytes: layout.flyer(layout.limit()).to_bytes().map_err(|e| e.to_string())?, weight: build::score(&loads), marks: marks(layout), graph: vec![] })
 }
 
 /// Lets the page see a flyer on the way, if it wants to.

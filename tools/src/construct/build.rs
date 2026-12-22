@@ -27,7 +27,6 @@ mod mates;
 mod place;
 mod points;
 mod price;
-mod relief;
 mod search;
 mod squeeze;
 mod symmetry;

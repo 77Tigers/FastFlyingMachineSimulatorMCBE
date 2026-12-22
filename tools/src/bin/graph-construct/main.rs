@@ -1,0 +1,95 @@
+//! The graph constructor on the command line. `graph-construct` alone lists what it can do.
+mod fuzz;
+mod make;
+mod options;
+mod race;
+mod show;
+mod squeeze;
+
+use fastflyer::Flyer;
+use fastflyer_tools::construct::{import, layout::Layout, plan::Plan, timing::Timing};
+use options::Options;
+
+struct Command {
+    name: &'static str,
+    /// What comes after the name, and what it is for.
+    usage: &'static str,
+    help: &'static str,
+    /// Its options: those that stand alone, and those with a value.
+    flags: &'static [&'static str],
+    values: &'static [&'static str],
+    run: fn(&Options),
+}
+
+const COMMANDS: &[Command] = &[
+    Command {
+        name: "build", usage: "[--from FLYER] [--timing TIMING] [--steps N | --patience N] [--seed N] [--seeds N] [-o OUT] [--why]",
+        help: "makes a flyer for a timing (from standard input if there is no --timing, or that of the flyer). With --seeds it compares so many builds. --why: what came to nothing, and why",
+        flags: &["--why"], values: &["--from", "--timing", "--steps", "--patience", "--seed", "--seeds", "-o"], run: make::build,
+    },
+    Command {
+        name: "explore", usage: "FLYER SECONDS [SEED] [OUT] [--without BLOCK,BLOCK] [--same | --keep] [--lock SEGMENT,SEGMENT] [--why]",
+        help: "looks for a lighter flyer of the same speed, whose graph changes a little at a time: not at all with --same, no segment goes with --keep, and the segments that --lock names (as `timing` numbers them) stay as they are. The blocks to leave out: slime honey piston sticky redstone observer rod (a timing has a line \"without rod sticky\" for that)",
+        flags: &["--same", "--keep", "--why"], values: &["--without", "--lock"], run: make::explore,
+    },
+    Command { name: "free", usage: "WORD...", help: "the timing in which any segment may make the moves of any other", flags: &[], values: &[], run: show::free },
+    Command {
+        name: "estimate", usage: "", help: "the push limit that a graph should need and a timing for it, as JSON (the graph on standard input: see construct/estimate.rs)",
+        flags: &[], values: &[], run: show::estimate,
+    },
+    Command {
+        name: "options", usage: "MOVES CYCLE RESTS [even]", help: "all words, and the pushes and pulls that are possible between any two of them, as JSON",
+        flags: &[], values: &[], run: show::options,
+    },
+    Command { name: "timing", usage: "FLYER", help: "the timing of a flyer, as `build` reads it", flags: &[], values: &[], run: show::timing },
+    Command { name: "check", usage: "FLYER...", help: "does the constructor's physics accept these flyers?", flags: &[], values: &[], run: show::check },
+    Command {
+        name: "read", usage: "FLYER...", help: "can the builder go on from these flyers? If not, what it would have to build anew, and why",
+        flags: &[], values: &[], run: show::read,
+    },
+    Command {
+        name: "parts", usage: "TIMING FLYER...", help: "per segment: glue that a piston or power block needs, other glue, power, pistons",
+        flags: &[], values: &[], run: show::parts,
+    },
+    Command { name: "pistons", usage: "FLYER", help: "what every piston of a flyer does, and the blocks around it", flags: &[], values: &[], run: show::pistons },
+    Command { name: "spots", usage: "TIMING", help: "all pistons that a timing allows, with the glue and the power that they need", flags: &[], values: &[], run: show::spots },
+    Command {
+        name: "squeeze", usage: "DIR [--full] [--seeds N] [--ms N] [--only TEXT] [--mix NAME=N,NAME=N]...",
+        help: "compares squeezers: the usual mix and each other one (how many turns each squeezer gets) do a small build of every timing DIR/*.txt and go on from saved flyers (target/squeeze, built when missing) for a short time, or with --full do the usual builds; then a mix that is clearly worse is dropped early",
+        flags: &["--full"], values: &["--seeds", "--ms", "--only", "--mix"], run: squeeze::squeeze,
+    },
+    Command {
+        name: "race", usage: "TARGETS FILE... [--seeds N] [--cap SECONDS] [--only TEXT] [--hard] [--patience N] | --targets FILE...",
+        help: "how long it takes until a flyer for a timing FILE has a known PL. TARGETS has lines \"name PL PL\": what a usual build gets, and a long one (--hard). With --patience it stops by itself instead, after N times the work that the lowest PL took, and shows the PLs. --targets measures those two PLs (5 usual builds, the middle one; the best of 2 with 14 times the steps)",
+        flags: &["--hard", "--targets"], values: &["--seeds", "--cap", "--only", "--patience"], run: race::race,
+    },
+    Command { name: "fuzz", usage: "N FLYER... [--why]", help: "changes each flyer N times at random: does the physics agree with the simulator?", flags: &["--why"], values: &[], run: fuzz::fuzz },
+];
+
+fn open(file: &str) -> Result<Layout, String> {
+    Flyer::load(file).map_err(|e| e.to_string()).and_then(|flyer| import::layout(&flyer)).map_err(|e| format!("{file}: {e}"))
+}
+
+fn timing(file: &str) -> Result<Timing, String> {
+    Timing::read(&std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?)
+}
+
+fn plan(file: &str) -> Plan {
+    timing(file).and_then(|t| Plan::new(&t)).unwrap_or_else(|e| panic!("{file}: {e}"))
+}
+
+fn main() {
+    let mut args = std::env::args().skip(1);
+    let name = args.next().unwrap_or_default();
+    let Some(command) = COMMANDS.iter().find(|c| c.name == name) else {
+        for c in COMMANDS { eprintln!("graph-construct {} {}\n    {}", c.name, c.usage, c.help); }
+        std::process::exit(2)
+    };
+    match Options::read(args, command.flags, command.values) {
+        Ok(options) => (command.run)(&options),
+        Err(mistake) => {
+            eprintln!("{mistake}\ngraph-construct {} {}", command.name, command.usage);
+            std::process::exit(2)
+        }
+    }
+}
