@@ -67,7 +67,7 @@ impl<'a> Orders<'a> {
 
     /// All spots for it, unless that takes more than `most` steps. Then the second one is false.
     pub fn all(&mut self) -> (Vec<Spot>, bool, usize) {
-        self.go(0, &[(0, false)], 0, &mut vec![]);
+        self.go(0, &[(0, false)], 0, &mut []);
         // Of spots with the same shoves only those without glue too many.
         let all = std::mem::take(&mut self.out);
         let has = |a: &Spot, b: &Spot| a.shoves == b.shoves && a.courses == b.courses && b.glue.len() < a.glue.len() && b.glue.iter().all(|cell| a.glue.contains(cell));
@@ -81,7 +81,7 @@ impl<'a> Orders<'a> {
         self.known = glue.iter().map(|&cell| (cell, true)).collect();
         self.solid = solid.to_vec();
         self.shoves = (0..self.c).map(|tau| Some(shoves.has((self.fire + tau).rem_euclid(self.c) as usize))).collect();
-        self.go(0, &[(0, false)], 0, &mut vec![]);
+        self.go(0, &[(0, false)], 0, &mut []);
         self.out.pop()
     }
 
@@ -136,7 +136,7 @@ impl<'a> Orders<'a> {
                 if now == [(self.m, false)] { self.add(); }
                 return;
             }
-            return self.go(tau + 1, &now, 0, &mut vec![]);
+            return self.go(tau + 1, &now, 0, &mut []);
         }
         let (p, moved) = states[i];
         let (since, y) = (self.since(tau), self.victim);

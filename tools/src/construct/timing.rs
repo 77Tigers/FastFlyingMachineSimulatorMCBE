@@ -196,7 +196,7 @@ impl Timing {
         let world = &layout.world;
         let mut moves: Vec<Move> = vec![];
         for q in &world.pistons {
-            for role in &q.roles {
+            for (role, chance) in q.firings().flat_map(|roles| roles.iter().map(|role| (role, roles.len() > 1))) {
                 let tick = if q.sticky { role.back() } else { role.fire } % world.c;
                 let source = role.source(q.victim).ok_or("a piston that nobody brings")?;
                 let by = (0..world.c).map(|t| {
@@ -205,11 +205,12 @@ impl Timing {
                 }).collect();
                 let way = Way { by, hold: role.hold, shoves: role.shoves.clone() };
                 let new = Move { victim: q.victim, tick, pull: q.sticky, source, ways: vec![], chance: false };
-                let at = moves.iter().position(|m| new == Move { ways: vec![], ..m.clone() }).unwrap_or(moves.len());
+                let at = moves.iter().position(|m| new == Move { ways: vec![], chance: false, ..m.clone() }).unwrap_or(moves.len());
                 if at == moves.len() {
                     moves.push(new);
                 }
-                if !moves[at].ways.contains(&way) {
+                moves[at].chance |= chance;
+                if !chance && !moves[at].ways.contains(&way) {
                     moves[at].ways.push(way);
                 }
             }
