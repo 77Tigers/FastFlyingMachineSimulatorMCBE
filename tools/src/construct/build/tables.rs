@@ -108,7 +108,6 @@ pub(super) fn code(n: usize, pistons: usize, atom: Atom) -> usize {
         Atom::Point(s, _) => 4 * n + s,
         Atom::Slick(s) => 5 * n + s,
         Atom::Wire(s) => 6 * n + s,
-        Atom::Relay(_) => unreachable!("only in real flyers"),
         Atom::Piston(q) => BLOCKS * n + q,
         Atom::Through(r) => BLOCKS * n + pistons + r,
     }

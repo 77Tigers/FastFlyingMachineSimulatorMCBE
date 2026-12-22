@@ -121,7 +121,7 @@ parts! {
     State { choice ties joined glue sources pistons orbits symmetry middle }
     Found { state energy best rank }
     Layout { world cells pistons counted }
-    World { c segments slime pistons together relays strict }
+    World { c segments slime pistons together relays }
     Link { from on to ahead }
     Joint { of with tick blocks }
     Piston { sticky face victim column roles }

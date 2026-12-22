@@ -80,7 +80,7 @@ impl Joints {
             .map(|(atom, i)| tables.block(atom(i / n), &plan.world.segments[i / n].moves, &ticks[i])).collect();
         let together = (0..n * n).filter(|i| i / n < i % n)
             .flat_map(|i| ticks[i].iter().map(move |tick| Joint { of: i / n, with: i % n, tick, blocks: None })).collect();
-        let world = World { slime: plan.world.slime.clone(), together, strict: true, ..World::new(plan.world.c, plan.world.segments.clone()) };
+        let world = World { slime: plan.world.slime.clone(), together, ..World::new(plan.world.c, plan.world.segments.clone()) };
         let mut joints = Joints { number, ticks: ticks.to_vec(), kinds, touch: vec![], world };
         joints.touch = tables.touches(plan, Some(&joints));
         joints

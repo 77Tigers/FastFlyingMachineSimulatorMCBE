@@ -109,9 +109,8 @@ pub enum Atom {
     Power(usize, On),
     /// Powers a piston in this very cell.
     Point(usize, On),
-    /// A block that passes on the power of another segment whenever that faces it: its number in `World::relays`.
-    Relay(usize),
-    /// The same when the constructor makes it: the glue is there, and what faces it does no more than that.
+    /// Glue (or another `Wire`) that an observer or a lightning rod of another segment faces now and then, and then it powers what is around it: the number of
+    /// both in `World::relays`. It stands for the `Point` of that observer too.
     Through(usize),
     Piston(usize),
 }
@@ -199,8 +198,6 @@ pub struct World {
     pub together: Vec<Joint>,
     /// The blocks that pass on power of another segment, or those that may do so if a plan has them.
     pub relays: Vec<Link>,
-    /// Is only what is asked for right? Then nothing else may face glue of another segment, see `Atom::Through`.
-    pub strict: bool,
 }
 
 /// A move in which a piston takes more along than the segment `of` that it pushes or pulls.
@@ -226,7 +223,7 @@ pub struct Link {
 impl World {
     /// Only segments that move like this, all of slime.
     pub fn new(c: i32, segments: Vec<Track>) -> Self {
-        World { c, slime: vec![true; segments.len()], segments, pistons: vec![], together: vec![], relays: vec![], strict: false }
+        World { c, slime: vec![true; segments.len()], segments, pistons: vec![], together: vec![], relays: vec![] }
     }
 
     pub fn powers(&self, z: usize, on: On, t: i32) -> bool {
@@ -247,7 +244,7 @@ impl World {
     fn live(&self, a: Atom, t: i32) -> bool {
         match a {
             Atom::Power(z, on) | Atom::Point(z, on) => self.powers(z, on, t),
-            Atom::Relay(r) | Atom::Through(r) => {
+            Atom::Through(r) => {
                 let Link { from, on, to, ahead } = self.relays[r];
                 self.powers(from, on, t) && !self.segments[to].goes(t - 1) && ahead + self.segments[from].made(t) == self.segments[to].made(t)
             }
@@ -299,7 +296,7 @@ impl World {
     fn made(&self, a: Atom, i: usize, t: i32) -> i32 {
         match a {
             Atom::Piston(q) => self.pistons[q].roles[i].at(t),
-            Atom::Relay(r) | Atom::Through(r) => self.segments[self.relays[r].to].made(t),
+            Atom::Through(r) => self.segments[self.relays[r].to].made(t),
             Atom::Glue(s) | Atom::Solid(s) | Atom::Slick(s) | Atom::Wire(s) | Atom::Power(s, _) | Atom::Point(s, _) => self.segments[s].made(t),
         }
     }
@@ -315,23 +312,22 @@ impl World {
 
     /// Does it go wrong at tick t, when a piston among them has this role?
     fn bad_then(&self, (a, i): (Atom, usize), (b, j): (Atom, usize), side: bool, d: i32, t: i32) -> bool {
-        use Atom::{Power, Point, Relay, Through, Glue, Solid, Slick, Wire, Piston};
+        use Atom::{Power, Point, Through, Glue, Solid, Slick, Wire, Piston};
         match (a, b) {
-            (Power(..) | Point(..) | Relay(_) | Through(_), Power(..) | Point(..) | Relay(_) | Through(_)) => false,
+            (Power(..) | Point(..) | Through(_), Power(..) | Point(..) | Through(_)) => false,
             (Through(r), Glue(s) | Wire(s)) => {
                 let Link { from, on, to, ahead } = self.relays[r];
                 s != from && !side && (s, d) != (to, 0) && self.powers(from, on, t) && d + self.segments[s].made(t) == ahead + self.segments[from].made(t)
             }
             (Glue(_) | Wire(_), Through(_)) => self.bad_then((b, j), (a, i), side, -d, t),
             (Through(_), Solid(_) | Slick(_)) | (Solid(_) | Slick(_), Through(_)) => false,
-            (Relay(_), Glue(_) | Solid(_) | Slick(_) | Wire(_)) | (Glue(_) | Solid(_) | Slick(_) | Wire(_), Relay(_)) => false,
             (Power(..) | Wire(_), Glue(_) | Solid(_) | Slick(_) | Wire(_)) | (Glue(_) | Solid(_) | Slick(_), Power(..) | Wire(_)) => false,
             (Piston(_), Wire(_)) | (Wire(_), Power(..) | Piston(_)) => false,
             (Point(..), Solid(_) | Slick(_)) | (Solid(_) | Slick(_), Point(..)) => false,
-            // Glue of another segment that the observer faces would pass the power on.
+            // Glue of another segment that the observer faces would pass the power on: then it is a `Through`.
             (Point(z, on), Glue(s) | Wire(s)) => {
                 let (z_at, s_at) = (&self.segments[z], &self.segments[s]);
-                z != s && !side && (self.strict || !self.relays.contains(&Link { from: z, on, to: s, ahead: -d })) && self.powers(z, on, t) && d + s_at.made(t) == z_at.made(t)
+                z != s && !side && self.powers(z, on, t) && d + s_at.made(t) == z_at.made(t)
             }
             (Glue(_) | Wire(_), Point(..)) => self.bad_then((b, j), (a, i), side, -d, t),
             (Piston(q), Piston(p)) => {
@@ -363,13 +359,13 @@ impl World {
         let (since, goes) = (role.since(t), role.track.goes(t));
         let seg = match a {
             Atom::Glue(s) | Atom::Solid(s) | Atom::Slick(s) | Atom::Power(s, _) | Atom::Point(s, _) => s,
-            Atom::Relay(r) | Atom::Through(r) => self.relays[r].to,
+            Atom::Through(r) => self.relays[r].to,
             Atom::Wire(_) | Atom::Piston(_) => unreachable!(),
         };
         let gap = d + self.segments[seg].made(t) - role.at(t);
         let beside = if side { gap == 0 } else { gap.abs() == 1 };
         match a {
-            Atom::Power(..) | Atom::Point(..) | Atom::Relay(_) | Atom::Through(_) => {
+            Atom::Power(..) | Atom::Point(..) | Atom::Through(_) => {
                 let hit = if matches!(a, Atom::Point(..)) { !side && gap == 0 } else { beside && (side || gap != q.face) };
                 // It may face the piston itself.
                 let faces = if let Atom::Through(r) = a {
@@ -454,7 +450,7 @@ impl World {
     pub fn fires(&self, a: Atom, q: &Piston, role: &Role, side: bool, d: i32) -> bool {
         let z = match a {
             Atom::Power(z, _) | Atom::Point(z, _) => z,
-            Atom::Relay(r) | Atom::Through(r) => self.relays[r].to,
+            Atom::Through(r) => self.relays[r].to,
             _ => return false,
         };
         [role.fire].into_iter().chain(role.fire + 2..role.back()).all(|t| {

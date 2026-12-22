@@ -69,15 +69,21 @@ impl Layout {
                     if let Kind::Rod(direction) | Kind::Observer(direction) = cell.kind {
                         let on = if matches!(cell.kind, Kind::Rod(_)) { On::Still } else { On::Pulse };
                         let (lane, x) = step(cell.lane, cell.x, direction);
-                        out.push((if wires.contains(&(s, lane, x)) { Atom::Power(s, on) } else { Atom::Point(s, on) }, lane, x));
+                        let through = |(r, link): (usize, &Link)| {
+                            let there = (link.from, link.on) == (s, on) && wires.contains(&(link.to, lane, x - link.ahead));
+                            there.then_some((Atom::Through(r), lane, x - link.ahead))
+                        };
+                        let before = out.len();
+                        if wires.contains(&(s, lane, x)) {
+                            out.push((Atom::Power(s, on), lane, x));
+                        } else {
+                            out.extend(self.world.relays.iter().enumerate().filter_map(through));
+                        }
+                        if out.len() == before { out.push((Atom::Point(s, on), lane, x)); }
                     }
                 }
             }
         }
-        let faced = |r: &Link| out.iter().filter(|o| o.0 == Atom::Point(r.from, r.on)).copied().collect::<Vec<_>>();
-        let relays: Vec<_> = self.world.relays.iter().enumerate().flat_map(|(i, r)| faced(r).into_iter().map(move |(_, lane, x)| (i, r, lane, x - r.ahead)))
-            .filter(|&(_, r, lane, x)| wires.contains(&(r.to, lane, x))).map(|(i, _, lane, x)| (Atom::Relay(i), lane, x)).collect();
-        out.extend(relays);
         out.extend(self.pistons.iter().enumerate().map(|(q, &(lane, x))| (Atom::Piston(q), lane, x)));
         out.sort();
         out.dedup();

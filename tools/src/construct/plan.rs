@@ -254,7 +254,7 @@ impl Plan {
     }
 
     fn empty(timing: &Timing) -> Self {
-        let world = World { strict: true, ..World::new(timing.c, timing.words.clone()) };
+        let world = World::new(timing.c, timing.words.clone());
         let extra = (0..timing.words.len()).map(|s| timing.extra.get(&s).copied().unwrap_or(0)).collect();
         Plan { world, spots: vec![], groups: vec![], knots: vec![], extra, without: timing.without, tables: OnceLock::new() }
     }

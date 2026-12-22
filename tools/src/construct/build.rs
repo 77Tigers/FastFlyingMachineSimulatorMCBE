@@ -293,7 +293,6 @@ impl<'a> Builder<'a> {
         used.sort_unstable();
         used.dedup();
         world.relays = used.into_iter().map(|r| self.plan.world.relays[r]).collect();
-        world.strict = false;
         world.together = Self::chains(&self.shoves(&state.choice)).into_iter().map(|Shove { of, with, tick }| Joint { of, with, tick, blocks: None }).collect();
         world.pistons = state.pistons.iter().map(|p| self.plan.world.pistons[p.spot].clone()).collect();
         let mut cells: Vec<Cell> = state.glue.iter().enumerate()
