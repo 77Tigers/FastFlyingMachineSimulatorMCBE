@@ -46,6 +46,8 @@ struct Lay {
     at: Vec<Place>,
     /// Pistons that each segment carries.
     ride: Vec<f64>,
+    /// Which segments a stroke moves along with the one that it pushes or pulls: see `Builder::chains`.
+    chains: Vec<(usize, usize, usize)>,
     /// What the formula makes of it: the PL with fractions, plus a little for points that are close together.
     score: f64,
     loads: Vec<f64>,
@@ -59,6 +61,23 @@ fn apart(a: At, b: At) -> i32 {
 /// The block `dx` before a point.
 fn ahead(at: &Place, dx: f64) -> Place {
     [at[0], at[1], at[2] + dx]
+}
+
+/// Adds to every segment what its heaviest stroke moves besides it. Returns which ones that are: the segment and the other one.
+fn along(loads: &mut [f64], chains: &[(usize, usize, usize)]) -> Vec<(usize, usize)> {
+    if chains.is_empty() {
+        return vec![];
+    }
+    let own = loads.to_vec();
+    let mut out = vec![];
+    for (s, load) in loads.iter_mut().enumerate() {
+        let of = |t: usize| chains.iter().filter(move |c| (c.0, c.2) == (s, t)).map(|c| c.1);
+        let more = |t: usize| of(t).map(|with| own[with]).sum::<f64>();
+        let Some(t) = chains.iter().filter(|c| c.0 == s).map(|c| c.2).max_by(|&a, &b| more(a).total_cmp(&more(b))) else { continue };
+        *load += more(t);
+        out.extend(of(t).map(|with| (s, with)));
+    }
+    out
 }
 
 /// About e^-v, for v from 0 on.
@@ -109,7 +128,8 @@ impl Builder<'_> {
             orbits.push(first..points.len());
         }
         let ride = (0..self.n).map(|s| f64::from(*ride[s * c..(s + 1) * c].iter().max().unwrap())).collect();
-        Some(Lay { state, points, orbits, at: vec![], ride, score: 0.0, loads: vec![] })
+        let chains = Self::chains(&self.shoves(&state.choice));
+        Some(Lay { state, points, orbits, at: vec![], ride, chains, score: 0.0, loads: vec![] })
     }
 
     /// Where the image of a point is, if that is point `to`.
@@ -187,11 +207,13 @@ impl Builder<'_> {
                 }
                 loads[s] += PER_BLOCK * (0..3).map(|k| to[k] / b[k] - from[k] / a[k]).sum::<f64>();
             }
+            let with = along(&mut loads, &lay.chains);
             let top = loads.iter().copied().fold(0.0, f64::max);
             let total: f64 = loads.iter().map(|l| PRICE.powf(l - top)).sum();
             force.fill([0.0; 3]);
             for (s, own) in ends.iter().enumerate().filter(|_| !last) {
-                let part = PRICE.powf(loads[s] - top) / total * PER_BLOCK;
+                let price = |s: usize| PRICE.powf(loads[s] - top);
+                let part = (price(s) + with.iter().filter(|w| w.1 == s).map(|w| price(w.0)).sum::<f64>()) / total * PER_BLOCK;
                 own.iter().zip(&pulls[s]).for_each(|(e, pull)| (0..3).for_each(|k| force[e.0][k] -= part * pull[k].0));
             }
             // Weak at first, so that points can get past each other.

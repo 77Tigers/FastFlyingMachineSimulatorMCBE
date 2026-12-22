@@ -109,12 +109,7 @@ impl Builder<'_> {
 
     /// What these shares of the moves say about it.
     pub(super) fn joined(&self, choice: &[Vec<usize>]) -> Joined {
-        let shoves: Vec<_> = choice.iter().zip(&self.plan.groups).flat_map(|(shares, group)| shares.iter().map(move |&share| (group.victim, &group.shares[share])))
-            .flat_map(|(victim, share)| {
-                let source = share.spots.first().map(|&spot| self.plan.spots[spot].source);
-                share.shoves.iter().filter_map(move |t| Some((source?, victim, t)))
-            }).collect();
-        Joined::new(self.n, self.plan.world.c as usize, &shoves)
+        Joined::new(self.n, self.plan.world.c as usize, &self.shoves(choice))
     }
 
     /// The same for a layout.
@@ -124,8 +119,14 @@ impl Builder<'_> {
     }
 
     /// After its moves are shared out in another way: what may touch now. The segment that has something in the way of another one, if any.
+    /// The same for one that is shoved in a round, as then nothing moves it.
     pub(super) fn rejoin(&self, state: &mut State) -> Result<(), usize> {
-        let new = self.joined(&state.choice);
+        let shoves = self.shoves(&state.choice);
+        let driven = Self::chains(&shoves);
+        if let Some(round) = shoves.iter().find(|s| !driven.iter().any(|d| (d.1, d.2) == (s.1, s.2))) {
+            return Err(round.1);
+        }
+        let new = Joined::new(self.n, self.plan.world.c as usize, &shoves);
         let old = std::mem::replace(&mut state.joined, new);
         if old.ticks == state.joined.ticks {
             return Ok(());

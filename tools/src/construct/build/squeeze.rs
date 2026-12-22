@@ -10,6 +10,9 @@ pub(super) const SQUEEZERS: [(&str, usize, Squeezer); 3] = [
     ("glue", 8, |b, state, at, most| b.reglue(state, at, most)),
 ];
 
+/// One in so many times moves are shared out with shoving, where it can be done without.
+const SELDOM: usize = 4;
+
 impl Builder<'_> {
     /// The moves of a group that are left after these shares, in all and per arrow. None if they do not go together.
     pub(super) fn left(group: &Group, choice: &[usize]) -> Option<(Bits, Vec<usize>)> {
@@ -47,6 +50,12 @@ impl Builder<'_> {
             }
             if options.iter().any(|images| wish.contains(&images[0].1)) {
                 options.retain(|images| wish.contains(&images[0].1));
+            }
+            // Where one piston can do several moves by shoving there are many more ways, but seldom better ones: those get their turn now and then.
+            let shoves = |images: &Vec<(usize, usize)>| !g.shares[images[0].1].shoves.is_empty();
+            if options.iter().any(|images| !shoves(images)) && options.iter().any(shoves) {
+                let turn = self.mixer.below(SELDOM) == 0;
+                options.retain(|images| shoves(images) == turn);
             }
             let images = options.swap_remove(self.mixer.below(options.len()));
             jobs.extend((0..g.shares[images[0].1].pistons).map(|i| (group, images[0].1, i)));
