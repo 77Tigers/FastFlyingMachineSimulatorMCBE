@@ -56,7 +56,7 @@ impl Around {
         (0..used.len()).filter(|&i| used[i]).collect()
     }
 
-    pub fn new(plan: &Plan, spots: &[usize]) -> Self {
+    pub fn new(plan: &Plan, spots: &[usize], rich: bool) -> Self {
         let mut wants: Vec<Want> = vec![];
         let mut needs: Vec<Needs> = spots.iter().map(|&spot| {
             let (spot, piston) = (&plan.spots[spot], &plan.world.pistons[spot]);
@@ -86,7 +86,7 @@ impl Around {
                     from.push(k);
                 }
             }
-            let feeds = spot.feeds.iter().map(|f| number(f.near, f.kind(), f.direct.then_some(piston.face), Some(f.atom()))).collect();
+            let feeds = spot.feeds.iter().filter(|f| rich || f.relay.is_none()).map(|f| number(f.near, f.kind(), f.direct.then_some(piston.face), Some(f.atom()))).collect();
             Needs { plate: spot.plate, front: spot.contact, contact, long, sets, alone, from, feeds, all, far: spot.far() }
         }).collect();
         let none = wants.len() as u16;

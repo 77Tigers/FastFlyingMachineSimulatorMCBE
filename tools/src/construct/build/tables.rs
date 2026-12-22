@@ -89,8 +89,8 @@ pub(in crate::construct) struct Tables {
     touch: Vec<u64>,
     /// Per group and share: the segment that brings its pistons, if those only work when that is of another material.
     pub(super) apart: Vec<Vec<Option<usize>>>,
-    /// Per group and share: what its pistons need around them.
-    pub(super) around: Vec<Vec<OnceLock<Around>>>,
+    /// Per group and share: what its pistons need around them, without power through glue of another segment and with it.
+    pub(super) around: Vec<Vec<[OnceLock<Around>; 2]>>,
     /// See `Symmetry::round`.
     pub(super) symmetries: OnceLock<Vec<Arc<Symmetry>>>,
     pub(super) mates: OnceLock<mates::Mates>,
@@ -174,7 +174,7 @@ impl Tables {
             let source = plan.spots[*share.spots.first()?].source;
             share.spots.iter().all(|&s| !plan.spots[s].same && plan.spots[s].source == source).then_some(source)
         }).collect()).collect();
-        let around = plan.groups.iter().map(|g| g.shares.iter().map(|_| OnceLock::new()).collect()).collect();
+        let around = plan.groups.iter().map(|g| g.shares.iter().map(|_| [OnceLock::new(), OnceLock::new()]).collect()).collect();
         // What is known from a plan with shorter or longer sets does not help.
         let words = plan.world.words();
         if memory.clashes.lock().unwrap().words != words {
@@ -224,8 +224,9 @@ impl Tables {
         found.known.insert(key, from);
     }
 
-    pub(super) fn around(&self, plan: &Plan, job: Job) -> &Around {
-        self.around[job.0][job.1].get_or_init(|| Around::new(plan, &plan.groups[job.0].shares[job.1].spots))
+    pub(super) fn around(&self, plan: &Plan, job: Job, rich: bool) -> &Around {
+        let share = &plan.groups[job.0].shares[job.1];
+        self.around[job.0][job.1][usize::from(rich)].get_or_init(|| Around::new(plan, &share.spots, rich))
     }
 
     /// The offsets at which glue of these segments sticks together only if it is the same, in the same lane and beside it.

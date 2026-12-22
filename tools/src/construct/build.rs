@@ -43,7 +43,7 @@ use price::{ranked, Price};
 pub use price::{score, weight};
 pub use search::{build, build_in, usual_steps, Outcome, Search, Watch};
 use search::{build_with, Found, BUILDERS, GROWTH};
-use squeeze::SQUEEZERS;
+use squeeze::{SQUEEZERS, SELDOM};
 use symmetry::Symmetry;
 pub(super) use tables::{Blocks, Clashing, Tables};
 use tables::{code, every, BLOCKS, RIDES, RIDE_BESIDE, RIDE_GLUE, RIDE_OTHER};
@@ -187,6 +187,9 @@ struct Builder<'a> {
     symmetric: bool,
     /// Do segments that play the same part share out their moves the same way?
     alike: bool,
+    /// Does it now also make what is seldom better and takes long to look through: pistons that shove, and power through glue of another segment?
+    /// It does in one of so many turns (`SELDOM`), and what is there already it keeps anyway.
+    rich: bool,
     /// Does it start from a layout of points?
     points: bool,
     /// Is the flyer loose: only the blocks that pistons need are there, and what connects them is an estimate?
@@ -201,7 +204,7 @@ struct Builder<'a> {
 
 impl<'a> Builder<'a> {
     fn new(plan: &'a Plan, tables: &'a Tables, mix: &[usize], seed: u64) -> Self {
-        Builder { plan, tables, price: Price::new(GROWTH.0), n: plan.world.segments.len(), free: vec![], bad: vec![], at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, alike: seed % 2 == 1, points: false, loose: false, full: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
+        Builder { plan, tables, price: Price::new(GROWTH.0), n: plan.world.segments.len(), free: vec![], bad: vec![], at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, alike: seed % 2 == 1, rich: false, points: false, loose: false, full: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
     }
 
     fn atoms(&self, state: &State) -> Vec<(Atom, At)> {

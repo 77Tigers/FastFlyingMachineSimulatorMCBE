@@ -73,7 +73,7 @@ impl Builder<'_> {
         let w = Window::new(&area);
         let group = &plan.groups[job.0];
         let column = self.column(state, job);
-        let around = self.tables.around(plan, job);
+        let around = self.tables.around(plan, job, self.rich);
         let options: Vec<(usize, usize)> = self.spots(state, job, column).map(|(k, spot)| (spot, around.of[k])).collect();
         let weights = self.weights(state);
         let loads = self.heavy(&weights);
@@ -285,7 +285,7 @@ impl Builder<'_> {
     fn options(&mut self, spot: usize, at: At, costs: &[Costs], loads: &[usize]) -> Vec<(f64, usize, Source)> {
         let (plan, prices) = (self.plan, self.price.clone());
         let mut options: Vec<(f64, usize, Source)> = vec![];
-        for f in &plan.spots[spot].feeds {
+        for f in plan.spots[spot].feeds.iter().filter(|f| self.rich || f.relay.is_none()) {
             let s = f.near.segment;
             let mut option = |c: u16, kind, at, through| if c != FAR {
                 options.push((prices.extra(loads, s, c), self.mixer.below(1 << 20), Source { segment: s, kind, at, through, relay: None }));

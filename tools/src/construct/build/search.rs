@@ -1,5 +1,5 @@
 //! How the builders work together: rounds, teams, and which flyers go on.
-use super::{Plan, Layout, SQUEEZERS, score, known, crew, Crew, Builder, Tables, Mixer, Price, State, Miss, ranked, Placed, Atom, At, Source, Few};
+use super::{Plan, Layout, SQUEEZERS, SELDOM, score, known, crew, Crew, Builder, Tables, Mixer, Price, State, Miss, ranked, Placed, Atom, At, Source, Few};
 use std::ops::Range;
 use std::sync::Mutex;
 
@@ -237,6 +237,7 @@ impl Builder<'_> {
             if (found.is_some() && (k >= 5 || self.points)) || (found.is_none() && k >= 50 && (known.is_some() || self.steps >= end)) {
                 break;
             }
+            self.rich = self.mixer.below(SELDOM) == 0;
             let state = match known {
                 None if self.points && k < 3 => self.planned().and_then(|(state, left)| self.finish(state, left, 3)),
                 None => self.start(3),
@@ -276,6 +277,7 @@ impl Builder<'_> {
 
     /// A few changes near one place; the heat says how much heavier it may get on the way. Nothing if none worked.
     pub(super) fn turn(&mut self, found: &Found, heat: f64) -> Option<State> {
+        self.rich = self.mixer.below(SELDOM) == 0;
         let (end, at) = (self.steps + TURN, self.somewhere(&found.state));
         let (mut energy, mut now) = (found.energy, None);
         while self.steps < end {

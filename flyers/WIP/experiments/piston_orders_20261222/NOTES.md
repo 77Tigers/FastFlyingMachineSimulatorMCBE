@@ -29,8 +29,10 @@ No new kind of arrow in the graph: shoving is found by the builder itself.
 4. **Pistons that go along by chance** (`orders.rs`, `Part::by_chance`): one role for every way in which it can go. In mv4 four of them share the same power and
    take turns, so they need columns: the same glue for all their moves. They count as one rider per firing.
    Only used where sure pistons cannot make all moves of a segment.
-5. Large graphs start from points: the shoved segment has to count there too, else shoving looks free (`human12_free` went from PL 12 to 15). And where it can be
-   done without, only 1 in 4 choices is a shove (`SELDOM`).
+5. Large graphs start from points: the shoved segment has to count there too, else shoving looks free (`human12_free` went from PL 12 to 15).
+6. Steps with shoves and foreign power take about 2.7 times as long. So every builder does them in one of four turns (`Builder::rich`, `SELDOM`). With them in
+   every turn the explorer (14 s, from PL 10 and 9 flyers at 2.5 bps) mostly ended at PL 8, master at 7; now it is 7 in 11 of 12 runs. Splitting the builders
+   in two kinds was worse than taking turns. Making this faster in a better way is for later (Ruben).
 
 ## Mistakes that were found on the way
 
