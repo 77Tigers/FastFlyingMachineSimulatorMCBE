@@ -120,6 +120,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl11/shoving_ring_of_three_2p5.flyer": {
+      "sha256": "dd21dd5826872703a2c948c7ae7d9fe18d8f8bfb45bbb39b83ab142ba0027453",
+      "ticks": 10000,
+      "distance": 2500,
+      "speed_bps": 2.5,
+      "extensions": 5000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl12/ab_push_pull_2body.flyer": {
       "sha256": "7416f1f0b38192311209fd5f0a5c997bbfef60a71918ae5ede5fbd7684c49906",
       "ticks": 10000,
@@ -561,6 +570,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl17/shoving_ring_of_four_3bps.flyer": {
+      "sha256": "e380324fcc14ad204b9522c041b26b07aef0919bfc661928a10189e62f0494c1",
+      "ticks": 10000,
+      "distance": 3000,
+      "speed_bps": 3.0,
+      "extensions": 10000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl17/three_segments_3p33.flyer": {
       "sha256": "d61ff98561d1556b49b53502436679883d1697bc04889339c7891b86bde45922",
       "ticks": 10000,
@@ -822,6 +840,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl22/shoving_ring_of_four_3p33.flyer": {
+      "sha256": "652dee745e8c23dd5e7628a6f4268d49cd5e355ef3de77ca8990387e31ab13f2",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 10000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl23/four_push_ring.flyer": {
       "sha256": "e664634e53b57b608e7f67a5963591023e0b3adf84b5cc483ed8a3ceab512108",
       "ticks": 10000,
@@ -837,6 +864,15 @@
       "distance": 3571,
       "speed_bps": 3.571,
       "extensions": 100000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl23/shoving_pair_3bps.flyer": {
+      "sha256": "53f1d70495de6dd1e783574c9662ecd9140322336657974df13a8758441f8c2b",
+      "ticks": 10000,
+      "distance": 3000,
+      "speed_bps": 3.0,
+      "extensions": 5000,
       "extension_failures": 0,
       "endpoint_conserved": true
     },

@@ -2,7 +2,8 @@
 //! twice and every piston has a possible source of power. A word is the set of ticks at which a segment starts a move (each takes 2 ticks).
 use super::bits::Bits;
 use super::physics::Track;
-use super::ways::{courses, Course, Unusual};
+use super::behaviours::{reachable, Job};
+use super::ways::{ways, Way};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -14,6 +15,8 @@ const AGAIN: usize = 20;
 const CLIMB: usize = 4000;
 /// After so many tries to share out the moves of a segment it first only looks at who makes each of them.
 const TRIES: usize = 4000;
+/// So many steps is it to look at what a piston can do that another segment carries.
+const OTHERS: f64 = 100.0;
 /// So many ways to share them out are compared at the end.
 const SHARES: usize = 30;
 /// With at most this many words it works out what is true for a segment whatever the others do.
@@ -39,19 +42,22 @@ pub struct Source {
     pub races: Vec<i32>,
 }
 
-/// The other segments that carry a piston, and when.
-pub type Others = Vec<(usize, Bits)>;
-
-/// The piston that makes the move of segment `y` at tick `t`. The ticks of its `way` and of the others count from there on.
+/// The piston that makes the move of segment `y` at tick `t`. The ticks of its `way` count from there on.
 #[derive(Clone, Debug)]
 pub struct Pick {
     pub arrow: usize,
-    pub y: usize,
     pub t: i32,
     pub pull: bool,
-    pub way: Rc<Course>,
-    pub by: Others,
+    pub way: Rc<Way>,
+    /// The segments that the way speaks of: its victim, the one that brings it, and others that carry it.
+    pub who: Vec<usize>,
     pub sources: Vec<Source>,
+}
+
+impl Pick {
+    pub fn victim(&self) -> usize {
+        self.who[0]
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -59,8 +65,6 @@ pub struct Schedule {
     pub words: Vec<Track>,
     /// In a short cycle a piston fires only once in so many cycles.
     pub rounds: i32,
-    /// The segment that brings the pistons of each arrow.
-    pub sources: Vec<usize>,
     pub picks: Vec<Pick>,
     /// Is no other timing better?
     pub complete: bool,
@@ -95,13 +99,34 @@ pub struct Weigh<'a> {
     pub of: &'a dyn Fn(&Schedule) -> (f64, f64),
 }
 
+/// Which pistons there are.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Kinds {
+    /// Those that need more than one block of glue.
+    pub glue: bool,
+    /// Those that stay out longer than they have to, and those that go in several ways.
+    pub odd: bool,
+    /// Those that shove their victim along with their source.
+    pub shoves: bool,
+    /// Those that other segments carry for a part of the cycle: so many in a timing at most.
+    pub others: usize,
+}
+
+impl Kinds {
+    fn has(self, way: &Way) -> bool {
+        (self.glue || way.glue.len() == 1) && (self.odd || way.hold == 0 && way.courses.len() == 1)
+    }
+}
+
 /// What a search may do.
 #[derive(Clone, Copy)]
 pub struct Limits {
     pub steps: usize,
-    pub unusual: Unusual,
+    pub kinds: Kinds,
     /// So many words are tried.
     pub words: usize,
+    /// Only a timing with a lower push limit will do.
+    pub below: f64,
 }
 
 /// Puts words together from gaps between the moves.
@@ -172,8 +197,22 @@ pub fn words(c: usize, moves: usize, limit: usize) -> Vec<Bits> {
 /// The fewest pistons that ride along at each tick when an arrow makes its moves, and the moves that it can make.
 struct Rides {
     can: Bits,
+    /// Those of them for which others have to carry the piston.
+    others: Bits,
     /// With the source, then with the victim.
     with: [Vec<u16>; 2],
+}
+
+/// The least that a piston between two segments does whatever its way is.
+struct Least {
+    /// How many times it rides with the source and with the victim, at each tick from the move on.
+    with: [Vec<u8>; 2],
+    /// The moves that it can make by shoving.
+    shoves: Bits,
+    /// The most that one makes.
+    most: usize,
+    /// Do others have to carry it?
+    others: bool,
 }
 
 /// The number of a segment's word in each of these, or of two of them, and whether the piston between them pulls.
@@ -182,8 +221,7 @@ type Pair = (usize, usize, bool);
 /// All words of a cycle and what the pistons between two segments with given words can do. Kept between calls: it depends on the cycle only.
 struct Tables {
     c: i32,
-    moves: usize,
-    unusual: Unusual,
+    kinds: Kinds,
     rounds: i32,
     tracks: Vec<Track>,
     ids: HashMap<Bits, usize>,
@@ -191,7 +229,7 @@ struct Tables {
     first: Vec<bool>,
     /// Per word and tick: which word it is from that tick on, as a number in `turned`, for as many cycles as a piston needs.
     turns: Vec<Vec<usize>>,
-    turned: Vec<Bits>,
+    turned: Vec<Track>,
     /// Are there no other words?
     all: bool,
     known: RefCell<Known>,
@@ -200,8 +238,9 @@ struct Tables {
 /// What was worked out so far.
 #[derive(Default)]
 struct Known {
-    ways: HashMap<Pair, Rc<Vec<Rc<Course>>>>,
-    least: HashMap<Pair, Option<Rc<[Vec<u8>; 2]>>>,
+    /// Per kind of piston and words: of its victim, its source and others.
+    ways: HashMap<(bool, Vec<usize>), Rc<Vec<Rc<Way>>>>,
+    least: HashMap<Pair, Option<Rc<Least>>>,
     /// Also per number of moves.
     rides: HashMap<(Pair, usize), Option<Rc<Rides>>>,
     /// Per kind, number of moves and end of the arrow: for every word of that end.
@@ -218,7 +257,7 @@ impl Tables {
         let turns = words.iter().map(|word| (0..c).map(|t| {
             let turn = Track::later(c, word, t);
             *names.entry(turn.clone()).or_insert_with(|| {
-                turned.push((0..rounds).flat_map(|k| turn.iter().map(move |t| t + (k * c) as usize)).collect::<Bits>());
+                turned.push(Track::new(rounds * c, (0..rounds).flat_map(|k| turn.iter().map(move |t| t + (k * c) as usize)).collect()));
                 turned.len() - 1
             })
         }).collect()).collect();
@@ -226,8 +265,7 @@ impl Tables {
         let first = words.iter().map(|word| (1..c).all(|t| rank(word) <= rank(&Track::later(c, word, t)))).collect();
         Tables {
             c,
-            moves,
-            unusual: limits.unusual,
+            kinds: limits.kinds,
             rounds,
             ids: words.iter().cloned().enumerate().map(|(i, word)| (word, i)).collect(),
             all: words.len() < limits.words,
@@ -241,9 +279,9 @@ impl Tables {
 
     /// Those for a cycle, from before if they are still there.
     fn of(c: i32, moves: usize, limits: Limits) -> Rc<Self> {
-        type Kept = Vec<((i32, usize, Unusual, usize), Rc<Tables>)>;
+        type Kept = Vec<((i32, usize, Kinds, usize), Rc<Tables>)>;
         thread_local!(static TABLES: RefCell<Kept> = const { RefCell::new(vec![]) });
-        let key = (c, moves, limits.unusual, limits.words);
+        let key = (c, moves, limits.kinds, limits.words);
         if let Some(tables) = TABLES.with_borrow(|all| all.iter().find(|one| one.0 == key).map(|one| Rc::clone(&one.1))) {
             return tables;
         }
@@ -257,39 +295,44 @@ impl Tables {
         tables
     }
 
-    /// The ways of a piston that a segment with word a brings to make the move at tick t of one with word b.
-    fn ways(&self, a: usize, b: usize, pull: bool, t: usize) -> Rc<Vec<Rc<Course>>> {
-        let key = (self.turns[a][t], self.turns[b][t], pull);
+    /// The ways of a piston to make the move at tick t of a segment with the first of these words, if the one with the second brings it.
+    fn ways(&self, words: &[usize], pull: bool, t: usize) -> Rc<Vec<Rc<Way>>> {
+        let key = (pull, words.iter().map(|&w| self.turns[w][t]).collect::<Vec<_>>());
         if let Some(ways) = self.known.borrow().ways.get(&key) {
             return Rc::clone(ways);
         }
-        let (c, m) = (self.c * self.rounds, self.moves as i32 * self.rounds);
-        let (x, y, any) = (&self.turned[key.0], &self.turned[key.1], Bits::all(c as usize));
-        // A piston that fires once in several cycles has no time for more.
-        let unusual = if self.rounds > 1 { self.unusual.min(Unusual::Glue) } else { self.unusual };
-        let mut found = courses(x, y, &any, c, pull, unusual, 0..=0);
-        if unusual == Unusual::Carried && m > 1 {
-            found.extend(courses(x, y, &any, c, pull, unusual, 1..=m - 1));
-        }
-        let found = Rc::new(found.into_iter().map(Rc::new).collect::<Vec<_>>());
+        let turned: Vec<Track> = key.1.iter().map(|&w| self.turned[w].clone()).collect();
+        let found = Rc::new(ways(&turned, pull, self.kinds.shoves).into_iter().filter(|way| self.kinds.has(way)).map(Rc::new).collect::<Vec<_>>());
         self.known.borrow_mut().ways.insert(key, Rc::clone(&found));
         found
     }
 
-    /// How many pistons ride along with both at least, at each tick from the move on. None if no piston can make it.
-    fn least(&self, a: usize, b: usize, pull: bool, t: usize) -> Option<Rc<[Vec<u8>; 2]>> {
+    /// What every piston from a to b for the move at tick t does. None if there is none.
+    fn least(&self, a: usize, b: usize, pull: bool, t: usize) -> Option<Rc<Least>> {
         let key = (self.turns[a][t], self.turns[b][t], pull);
         if let Some(least) = self.known.borrow().least.get(&key) {
             return least.clone();
         }
         let c = self.c as usize;
-        let per = |ticks: &Bits| (0..c).map(|t| (0..self.rounds as usize).filter(|k| ticks.has(t + k * c)).count() as u8).collect::<Vec<u8>>();
-        let least = self.ways(a, b, pull, t).iter().map(|way| [per(&way.by_x), per(&way.by_y)]).reduce(|mut least, one| {
-            least.iter_mut().flatten().zip(one.iter().flatten()).for_each(|(low, new)| *low = (*low).min(*new));
-            least
-        }).map(Rc::new);
+        let least = {
+            let per = |ticks: &Bits| (0..c).map(|t| (0..self.rounds as usize).filter(|k| ticks.has(t + k * c)).count() as u8).collect::<Vec<u8>>();
+            let each = self.ways(&[b, a], pull, t).iter().map(|way| {
+                let with = |end: usize| way.rides.iter().map(|rides| per(&rides[end])).reduce(lower).expect("it goes in some way");
+                Least { with: [with(1), with(0)], shoves: way.shoves.clone(), most: 1 + way.shoves.count(), others: false }
+            }).reduce(|x, y| {
+                let ([a, b], [c, d]) = (x.with, y.with);
+                Least { with: [lower(a, c), lower(b, d)], shoves: x.shoves.or(&y.shoves), most: x.most.max(y.most), others: false }
+            });
+            each.or_else(|| self.loose(&key))
+        }.map(Rc::new);
         self.known.borrow_mut().least.insert(key, least.clone());
         least
+    }
+
+    /// The same if any others may carry it at any tick.
+    fn loose(&self, &(a, b, pull): &Pair) -> Option<Least> {
+        let able = self.kinds.others > 0 && reachable(&self.turned[b], &self.turned[a], Job { victim: 0, tick: 0, pull });
+        able.then(|| Least { with: [0, 1].map(|_| vec![0; self.c as usize]), shoves: Bits::default(), most: 1, others: true })
     }
 
     /// When an arrow from a segment with word a makes k moves of one with word b. None if it cannot.
@@ -300,13 +343,17 @@ impl Tables {
         }
         let c = self.c as usize;
         let able: Vec<_> = self.tracks[b].moves.iter().filter_map(|t| Some((t, self.least(a, b, pull, t)?))).collect();
-        let rides = (able.len() >= k).then(|| {
+        let can: Bits = able.iter().flat_map(|(t, least)| least.shoves.iter().chain([0]).map(move |u| (t + u) % c)).collect();
+        let rides = (can.count() >= k).then(|| {
+            // One that shoves makes several moves.
+            let pistons = k.div_ceil(able.iter().map(|one| one.1.most).max().unwrap_or(1));
             let with = [0, 1].map(|end| (0..c).map(|u| {
-                let mut each: Vec<u8> = able.iter().map(|(t, least)| least[end][(u + c - t) % c]).collect();
+                let mut each: Vec<u8> = able.iter().map(|(t, least)| least.with[end][(u + c - t) % c]).collect();
                 each.sort_unstable();
-                each[..k].iter().map(|&n| u16::from(n)).sum()
+                each.iter().take(pistons).map(|&n| u16::from(n)).sum()
             }).collect());
-            Rc::new(Rides { can: able.iter().map(|one| one.0).collect(), with })
+            let others = able.iter().filter(|one| one.1.others).map(|one| one.0).collect();
+            Rc::new(Rides { can, others, with })
         });
         self.known.borrow_mut().rides.insert(key, rides.clone());
         rides
@@ -335,34 +382,41 @@ impl Tables {
     }
 }
 
+fn lower(mut a: Vec<u8>, b: Vec<u8>) -> Vec<u8> {
+    a.iter_mut().zip(b).for_each(|(low, new)| *low = new.min(*low));
+    a
+}
+
 /// Where the power of a piston can come from, that makes a move at tick t in this way.
-fn sources(way: &Course, (t, pull): (i32, bool), words: &[&Track], rounds: i32) -> Vec<Source> {
-    let (n, lead, off, moves) = (rounds * words[0].c, way.lead(pull), 2 + way.hold, way.moves());
-    let e = t - lead;
-    let mine = |tau: i32| moves.has((tau - lead).rem_euclid(n) as usize);
-    let last = way.by_x.iter().last();
-    // A pusher may ride its victim away for these, after the last ride with the segment that brings it.
-    let race = |tau: i32| !pull && way.by_y.has(tau as usize) && last.is_none_or(|last| tau as usize > last);
+fn sources(way: &Way, t: i32, victim: &Track, words: &[&Track], rounds: i32) -> Vec<Source> {
+    let (n, off) = (rounds * victim.c, 2 + way.hold);
+    let e = t - way.lead;
     let mut found = vec![];
     for (z, word) in words.iter().enumerate() {
         for observer in [false, true] {
             let on = |tau: i32| if observer { word.goes(e + tau - 2) } else { !word.goes(e + tau - 1) };
-            let (mut dz, mut p, mut races) = (0, 0, vec![]);
-            let good = on(0) && (0..n).all(|tau| {
-                // It stays out as long as it has power.
-                let mut ok = !(tau > 1 && tau < off && (dz != p || !on(tau)));
-                if (tau == off || tau > off + 1) && dz == p && on(tau) && !mine(tau - 1) {
-                    if tau > off && race(tau) {
-                        races.push((e + tau).rem_euclid(word.c));
-                    } else {
-                        ok = false;
+            let mut races = vec![];
+            let good = on(0) && way.courses.iter().all(|course| {
+                let mine = |tau: i32| course.has((tau - way.lead).rem_euclid(n) as usize);
+                // How far they are at tick `tau`: the power, its victim and itself.
+                let (mut dz, mut dy, mut p) = (0, 0, 0);
+                (0..n).all(|tau| {
+                    // It stays out as long as it has power.
+                    let mut ok = !(tau > 1 && tau < off && (dz != p || !on(tau)));
+                    if (tau == off || tau > off + 1) && dz == p && on(tau) && !mine(tau - 1) {
+                        // A pusher may ride its victim away then.
+                        let race = way.lead == 0 && mine(tau) && way.contact + dy - p == 1 && !way.shoves.has((tau - way.lead).rem_euclid(n) as usize);
+                        if tau > off && race { races.push((e + tau).rem_euclid(word.c)); } else { ok = false; }
                     }
-                }
-                dz += i32::from(word.goes(e + tau));
-                p += i32::from(mine(tau));
-                ok
+                    dz += i32::from(word.goes(e + tau));
+                    dy += i32::from(victim.goes(e + tau));
+                    p += i32::from(mine(tau));
+                    ok
+                })
             });
             if good {
+                races.sort_unstable();
+                races.dedup();
                 found.push(Source { z, observer, races });
             }
         }
@@ -381,18 +435,19 @@ pub fn options(moves: usize, c: i32, rests: usize, even: bool) -> String {
     let mut out = vec![];
     for ((y, victim), t) in words.iter().enumerate().flat_map(|word| word.1.moves.iter().map(move |t| (word, t as i32))) {
         for (pull, (x, source)) in [false, true].into_iter().flat_map(|pull| words.iter().enumerate().map(move |word| (pull, word))) {
-            let from = |word: &Track| Track::later(c, &word.moves, t);
-            for way in courses(&from(source), &from(victim), &Bits::all(long), c, pull, Unusual::No, 0..=0) {
-                let start = (t - way.lead(pull)).rem_euclid(c) + c;
+            let from = |word: &Track| Track::new(c, Track::later(c, &word.moves, t));
+            // One block of each segment is enough for these.
+            for way in ways(&[from(victim), from(source)], pull, false).iter().filter(|way| way.hold == 0 && way.courses.len() == 1 && way.blocks(1) == 1 && way.blocks(0) == 0) {
+                let start = (t - way.lead).rem_euclid(c) + c;
                 let ticks = |ticks: &Bits| format!("{:?}", ticks.iter().map(|u| (u as i32 + t) % c).collect::<Vec<_>>());
-                let all = sources(&way, (t, pull), &words.iter().collect::<Vec<_>>(), 1);
+                let all = sources(way, t, victim, &words.iter().collect::<Vec<_>>(), 1);
                 let own = all.iter().find(|s| s.z == y && !s.observer).map_or("null".into(), |s| format!("{:?}", s.races));
                 let mut power: Vec<String> = all.iter().filter(|s| s.races.is_empty())
-                    .map(|s| format!(r#"{{"z":{},"ahead":{}}}"#, s.z, way.stands(start, pull, victim) - words[s.z].made(start))).collect();
+                    .map(|s| format!(r#"{{"z":{},"ahead":{}}}"#, s.z, victim.made(start) - way.contact - words[s.z].made(start))).collect();
                 power.dedup();
                 out.push(format!(
                     r#"{{"x":{x},"y":{y},"t":{t},"kind":"{}","ahead":{},"byX":{},"byY":{},"own":{own},"power":[{}]}}"#,
-                    if pull { "pull" } else { "push" }, way.ahead(start, pull, victim, (source, &way.by_x), c), ticks(&way.by_x), ticks(&way.by_y), power.join(","),
+                    if pull { "pull" } else { "push" }, way.ahead(way.glue[0], start, victim, source), ticks(&way.rides[0][1]), ticks(&way.rides[0][0]), power.join(","),
                 ));
             }
         }
@@ -401,46 +456,11 @@ pub fn options(moves: usize, c: i32, rests: usize, even: bool) -> String {
     format!(r#"{{"m":{moves},"C":{c},"words":{words:?},"options":[{}]}}"#, out.join(","))
 }
 
-/// Who can carry a piston while neither end of its arrow does: each time the fewest segments that do it. One glue block holds it as long as both
-/// move at the same ticks; whenever the segment moves while that touches the piston, that goes along.
-fn carriers(way: &Course, (t, pull): (i32, bool), words: &[&Track]) -> Vec<Others> {
-    let (c, lead, moves) = (words[0].c, way.lead(pull), way.moves());
-    let after = |u: usize| u as i32 + lead;
-    // Per segment and tick after the piston fired at which that moves: how far it is past the piston.
-    let past: Vec<Vec<Option<i32>>> = if way.rest.is_empty() { vec![] } else {
-        let ridden = |tau: i32| moves.iter().filter(|&u| after(u) < tau).count() as i32;
-        words.iter().map(|word| (0..c).map(|tau| word.goes(t - lead + tau).then(|| word.made(t - lead + tau) - ridden(tau))).collect()).collect()
-    };
-    // The moves that a block of segment z makes with the piston, if it is beside that at tick u.
-    let held = |z: usize, u: usize| -> Bits {
-        let there = past[z][after(u) as usize];
-        let together = |tau: i32| there.is_some() && past[z][tau as usize] == there;
-        let good = (0..c).filter(|&tau| together(tau)).all(|tau| tau > 0 && tau < 3 + way.hold || moves.iter().any(|u| after(u) == tau));
-        way.rest.iter().filter(|&u| good && together(after(u))).collect()
-    };
-    let mut lists: Vec<(Bits, Others)> = vec![(way.rest.clone(), vec![])];
-    while !lists.is_empty() && !lists[0].0.is_empty() {
-        let mut next: Vec<(Bits, Others)> = vec![];
-        for (left, by) in &lists {
-            for (z, ticks) in left.first().into_iter().flat_map(|u| (0..words.len()).map(move |z| (z, u))).map(|(z, u)| (z, held(z, u))) {
-                if !ticks.is_empty() {
-                    next.push((left.clone().minus(&ticks), by.iter().cloned().chain([(z, ticks)]).collect()));
-                }
-            }
-        }
-        let least = next.iter().map(|one| one.0.count()).min();
-        next.retain(|one| Some(one.0.count()) == least);
-        next.truncate(SHARES);
-        lists = next;
-    }
-    lists.into_iter().map(|one| one.1).collect()
-}
-
-/// What an arrow can do for a move: a way with the power for it, and each choice of others that carry the piston.
+/// What an arrow can do for a move: a way with the power for it, and who the segments of that can be.
 struct Can {
-    way: Rc<Course>,
+    way: Rc<Way>,
     sources: Vec<Source>,
-    by: Vec<Others>,
+    who: Vec<Vec<usize>>,
 }
 
 /// Shares out the moves of segment y, with every word known.
@@ -455,9 +475,13 @@ struct Sharing<'s, 'a> {
     /// Moves that each arrow still makes, and those that none has to make.
     left: Vec<usize>,
     other: usize,
-    /// The move, the number of the arrow, what that does and who else carries it.
+    /// The move for which it fires, the number of the arrow, what that does and who carries it.
     chosen: Vec<[usize; 4]>,
+    /// The moves that are made by now.
+    made: Bits,
     tries: usize,
+    /// How often it looked at what a piston can do that another segment carries.
+    looked: usize,
     /// All choices that it found, if it goes on after the first.
     every: Option<Vec<Vec<Pick>>>,
 }
@@ -469,10 +493,24 @@ impl Sharing<'_, '_> {
         let (t, can) = &mut self.moves[k];
         can[j].get_or_insert_with(|| {
             let Arrow { src, pull, .. } = search.arrows[search.into[y][j]];
-            let ways = search.tables.ways(search.word(src), search.word(y), pull, *t as usize);
-            ways.iter().filter_map(|way| {
-                let sources = sources(way, (*t, pull), words, search.tables.rounds);
-                (!sources.is_empty() || dark).then(|| Can { way: Rc::clone(way), sources, by: carriers(way, (*t, pull), words) })
+            let (t, tables) = (*t, search.tables);
+            // Another segment may have to carry it: one of each word.
+            let own = [search.word(y), search.word(src)];
+            let mut with = vec![None];
+            if tables.kinds.others > 0 && tables.ways(&own, pull, t as usize).is_empty() {
+                let mut names = HashMap::new();
+                (0..words.len()).filter(|&z| z != y && z != src).for_each(|z| names.entry(search.word(z)).or_insert_with(Vec::new).push(z));
+                with = names.into_iter().map(Some).collect();
+                with.sort();
+                self.looked += with.len();
+            }
+            with.iter().flat_map(|with| {
+                let kinds: Vec<usize> = own.into_iter().chain(with.iter().map(|one| one.0)).collect();
+                tables.ways(&kinds, pull, t as usize).iter().filter_map(|way| {
+                    let sources = sources(way, t, words[y], words, tables.rounds);
+                    let who = with.as_ref().map_or_else(|| vec![vec![y, src]], |(_, names)| names.iter().map(|&z| vec![y, src, z]).collect());
+                    (!sources.is_empty() || dark).then(|| Can { way: Rc::clone(way), sources, who })
+                }).collect::<Vec<_>>()
             }).collect()
         })
     }
@@ -480,11 +518,19 @@ impl Sharing<'_, '_> {
     /// The piston for a choice, with the sources that work. `pushes`: does this arrow push at this tick?
     fn pick(&self, [k, j, i, n]: [usize; 4], pushes: impl Fn(i32, usize) -> bool) -> Option<Pick> {
         let ((t, can), arrow) = (&self.moves[k], self.search.into[self.y][j]);
-        let Can { way, sources, by } = &can[j].as_ref()?[i];
+        let Can { way, sources, who } = &can[j].as_ref()?[i];
         // Pistons that have power at the same time fire in any order, so they must do the same: pushers of one arrow.
         let sources: Vec<Source> = sources.iter().filter(|s| s.races.iter().all(|&t| pushes(t, j))).cloned().collect();
         let pull = self.search.arrows[arrow].pull;
-        (!sources.is_empty() || self.dark).then(|| Some(Pick { arrow, y: self.y, t: *t, pull, way: Rc::clone(way), by: by.get(n)?.clone(), sources }))?
+        (!sources.is_empty() || self.dark).then(|| Some(Pick { arrow, t: *t, pull, way: Rc::clone(way), who: who.get(n)?.clone(), sources }))?
+    }
+
+    /// The moves that a piston makes which fires for move f. None if it shoves when there is none.
+    fn makes(&self, f: usize, j: usize, i: usize) -> Option<Bits> {
+        let ((t, can), c) = (&self.moves[f], self.search.tables.c as usize);
+        let shoves = &can[j].as_ref()?[i].way.shoves;
+        let made: Bits = shoves.iter().map(|u| self.moves.iter().position(|one| one.0 as usize == (*t as usize + u) % c)).collect::<Option<_>>()?;
+        Some(made.or(&Bits::one(f)))
     }
 
     fn pulls(&self, j: usize) -> bool {
@@ -504,18 +550,27 @@ impl Sharing<'_, '_> {
             every.push(found.clone());
             return (every.len() >= SHARES).then_some(found);
         }
-        for j in 0..self.left.len() {
-            if self.left[j] == 0 {
+        if self.made.has(k) {
+            return self.go(k + 1);
+        }
+        // The piston that makes it fires for it, or for a later move and shoves here.
+        let last = if self.search.tables.kinds.shoves { self.moves.len() } else { k + 1 };
+        for (j, f) in (0..self.left.len()).flat_map(|j| (k..last).map(move |f| (j, f))) {
+            if self.left[j] == 0 || self.made.has(f) {
                 continue;
             }
-            for i in 0..self.can(k, j).len() {
+            for i in 0..self.can(f, j).len() {
+                let Some(makes) = self.makes(f, j, i).filter(|makes| makes.has(k) && makes.count() <= self.left[j] && !makes.meets(&self.made)) else { continue };
                 // Who carries a piston does not matter for the others.
-                let others = self.can(k, j)[i].by.len();
-                for n in 0..if self.every.is_some() { others } else { others.min(1) } {
-                    self.chosen.push([k, j, i, n]);
-                    self.left[j] -= 1;
+                let who = self.can(f, j)[i].who.len();
+                for n in 0..if self.every.is_some() { who } else { who.min(1) } {
+                    self.chosen.push([f, j, i, n]);
+                    self.left[j] -= makes.count();
+                    let before = self.made.clone();
+                    self.made = before.clone().or(&makes);
                     let found = self.go(k + 1);
-                    self.left[j] += 1;
+                    self.made = before;
+                    self.left[j] += makes.count();
                     self.chosen.pop();
                     if found.is_some() {
                         return found;
@@ -538,7 +593,7 @@ impl Sharing<'_, '_> {
         if k == self.moves.len() {
             let pushes = |t: i32, j: usize| !self.pulls(j) && who.iter().zip(&self.moves).any(|(who, one)| *who == Some(j) && one.0 == t);
             let made = who.iter().enumerate().filter_map(|(k, j)| Some((k, (*j)?)));
-            return made.map(|(k, j)| (0..self.moves[k].1[j].as_ref()?.len()).find_map(|i| self.pick([k, j, i, 0], pushes))).collect();
+            return made.map(|(k, j)| (0..self.moves[k].1[j].as_ref()?.len()).filter(|&i| self.moves[k].1[j].as_ref().is_some_and(|can| can[i].way.shoves.is_empty())).find_map(|i| self.pick([k, j, i, 0], pushes))).collect();
         }
         for j in 0..self.left.len() {
             if self.left[j] > 0 && !self.can(k, j).is_empty() {
@@ -578,6 +633,8 @@ struct Search<'a> {
     /// The word of each segment, for those that have one by now, and how heavy that makes it at least.
     pick: Vec<Option<usize>>,
     low: Vec<f64>,
+    /// The pistons that make its moves and that others have to carry, at least.
+    odd: Vec<usize>,
     /// The order in which the segments get their words, and in that order the words that each can have, the best ones first.
     order: Vec<usize>,
     options: Vec<Vec<usize>>,
@@ -600,36 +657,43 @@ impl Search<'_> {
         self.pick[i].expect("a segment with a word")
     }
 
-    /// Can the arrows into y share out its moves? Arrows from segments without a word can do anything.
-    fn shared(&self, y: usize) -> bool {
-        fn go(able: &[Vec<bool>], left: &mut Vec<usize>, other: usize, dead: &mut HashSet<(usize, Vec<usize>)>) -> bool {
-            let Some((first, rest)) = able.split_first() else { return true };
-            if dead.contains(&(able.len(), left.clone())) {
-                return false;
+    /// Can the arrows into y share out its moves? Arrows from segments without a word can do anything. Then: the fewest pistons for that which others
+    /// have to carry.
+    fn shared(&self, y: usize) -> Option<usize> {
+        type Known = HashMap<(usize, Vec<usize>), Option<usize>>;
+        fn go(able: &[Vec<Option<usize>>], left: &mut Vec<usize>, other: usize, known: &mut Known) -> Option<usize> {
+            let Some((first, rest)) = able.split_first() else { return Some(0) };
+            if let Some(cost) = known.get(&(able.len(), left.clone())) {
+                return *cost;
             }
+            let mut best = if other > 0 { go(rest, left, other - 1, known) } else { None };
             for j in 0..left.len() {
-                if left[j] > 0 && first[j] {
+                if let Some(cost) = first[j].filter(|_| left[j] > 0 && best != Some(0)) {
                     left[j] -= 1;
-                    let ok = go(rest, left, other, dead);
+                    let all = go(rest, left, other, known).map(|rest| rest + cost);
                     left[j] += 1;
-                    if ok {
-                        return true;
-                    }
+                    best = best.into_iter().chain(all).min();
                 }
             }
-            if other > 0 && go(rest, left, other - 1, dead) {
-                return true;
-            }
-            dead.insert((able.len(), left.clone()));
-            false
+            known.insert((able.len(), left.clone()), best);
+            best
         }
         let word = self.word(y);
         let can: Vec<Option<Rc<Rides>>> = self.into[y].iter().map(|&a| {
             let Arrow { src, pull, moves, .. } = self.arrows[a];
-            self.tables.rides(self.pick[src]?, word, pull, moves)
+            Some(self.pick[src]).flatten().and_then(|src| self.tables.rides(src, word, pull, moves))
         }).collect();
-        let able: Vec<Vec<bool>> = self.tables.tracks[word].moves.iter().map(|t| can.iter().map(|can| can.as_ref().is_none_or(|can| can.can.has(t))).collect()).collect();
-        go(&able, &mut self.into[y].iter().map(|&a| self.arrows[a].moves).collect(), self.free[y], &mut HashSet::new())
+        let known = |j: usize| self.pick[self.arrows[self.into[y][j]].src].is_some();
+        let able: Vec<Vec<Option<usize>>> = self.tables.tracks[word].moves.iter().map(|t| can.iter().enumerate().map(|(j, can)| match can {
+            Some(can) => can.can.has(t).then(|| usize::from(can.others.has(t))),
+            None => (!known(j)).then_some(0),
+        }).collect()).collect();
+        go(&able, &mut self.into[y].iter().map(|&a| self.arrows[a].moves).collect(), self.free[y], &mut HashMap::new())
+    }
+
+    /// Can they do that for all of these, with as many pistons that others carry as there may be?
+    fn share(&mut self, touched: &[usize]) -> bool {
+        touched.iter().all(|&y| self.shared(y).map(|n| self.odd[y] = n).is_some()) && self.odd.iter().sum::<usize>() <= self.tables.kinds.others
     }
 
     /// The words of all segments.
@@ -655,17 +719,19 @@ impl Search<'_> {
                 left: into.iter().map(|&a| self.arrows[a].moves).collect(),
                 other: self.free[y],
                 chosen: vec![],
+                made: Bits::default(),
                 tries: 0,
+                looked: 0,
                 every: all.as_ref().filter(|_| !dark).map(|_| vec![]),
             };
             let mut found = sharing.go(0);
-            let tries = sharing.tries;
+            let (tries, looked) = (sharing.tries, sharing.looked);
             match (&mut all, sharing.every.take()) {
                 (Some(all), Some(mut every)) => all.append(&mut every),
                 _ if found.is_none() && tries > TRIES => found = sharing.simply(&mut vec![]),
                 _ => {}
             }
-            self.work += tries as f64 / 8.0;
+            self.work += tries as f64 / 8.0 + OTHERS * looked as f64;
             if found.is_some() {
                 return found;
             }
@@ -721,7 +787,7 @@ impl Search<'_> {
 
     /// The words as they are, with these pistons.
     fn schedule(&self, picks: Vec<Pick>) -> Schedule {
-        Schedule { words: self.words().into_iter().cloned().collect(), rounds: self.tables.rounds, sources: self.arrows.iter().map(|a| a.src).collect(), picks, complete: false }
+        Schedule { words: self.words().into_iter().cloned().collect(), rounds: self.tables.rounds, picks, complete: false }
     }
 
     /// Tries every word for the segments from `depth` on. True: stop.
@@ -744,14 +810,14 @@ impl Search<'_> {
             }
             let timing = self.schedule(picks);
             let limit = (self.weigh.of)(&timing).0;
-            if self.answer.is_none() || limit < self.best {
+            if limit < self.best {
                 (self.answer, self.best) = (Some(timing), limit);
             }
             return self.best <= self.floor;
         }
         let i = self.order[depth];
         let (touched, next): (Vec<usize>, Vec<usize>) = self.around(i, |a| vec![a.src, a.dst]).into_iter().partition(|&j| j == i || self.pick[j].is_some());
-        let before: Vec<f64> = touched.iter().map(|&j| self.low[j]).collect();
+        let before: Vec<(f64, usize)> = touched.iter().map(|&j| (self.low[j], self.odd[j])).collect();
         let mut stop = false;
         for n in 0..self.options[depth].len() {
             let w = self.options[depth][n];
@@ -763,14 +829,15 @@ impl Search<'_> {
             for &j in &touched {
                 self.low[j] = self.weight(j);
             }
+            touched.iter().zip(&before).for_each(|(&j, was)| self.odd[j] = was.1);
             if touched.iter().all(|&j| self.low[j] < f64::INFINITY) && (self.best == f64::INFINITY || self.fits(self.best - 1.0))
-                && touched.iter().all(|&j| self.shared(j)) && next.iter().all(|&j| self.open(j)) && self.go(depth + 1) {
+                && self.share(&touched) && next.iter().all(|&j| self.open(j)) && self.go(depth + 1) {
                 stop = true;
                 break;
             }
         }
         self.pick[i] = None;
-        touched.iter().zip(before).for_each(|(&j, low)| self.low[j] = low);
+        touched.iter().zip(before).for_each(|(&j, was)| (self.low[j], self.odd[j]) = was);
         stop
     }
 
@@ -802,7 +869,7 @@ impl Search<'_> {
                     }
                     left -= 1;
                     self.pick[i] = Some(w);
-                    let next = if around.iter().all(|&j| self.weight(j) <= self.best) && moved.iter().all(|&y| self.shared(y)) { self.change(&answer, &moved) } else { None };
+                    let next = if around.iter().all(|&j| self.weight(j) <= self.best) && moved.iter().all(|&y| self.shared(y).is_some()) { self.change(&answer, &moved) } else { None };
                     match next.map(|timing| ((self.weigh.of)(&timing), timing)) {
                         Some((new, timing)) if new.1 < sum && new.0 <= self.best => ((self.best, sum), answer) = (new, timing),
                         _ => self.pick[i] = was,
@@ -815,7 +882,7 @@ impl Search<'_> {
 
     /// A timing with other words for some segments, and new pistons for those that they move.
     fn change(&mut self, from: &Schedule, moved: &[usize]) -> Option<Schedule> {
-        let mut picks: Vec<Pick> = from.picks.iter().filter(|p| !moved.contains(&p.y)).cloned().collect();
+        let mut picks: Vec<Pick> = from.picks.iter().filter(|p| !moved.contains(&p.victim())).cloned().collect();
         for &y in moved {
             picks.append(&mut self.settle(y, None)?);
         }
@@ -834,7 +901,7 @@ impl Search<'_> {
         while self.best < before {
             before = self.best;
             for (y, mine) in choices.iter().enumerate().flat_map(|(y, list)| list.iter().map(move |mine| (y, mine))) {
-                let timing = Schedule { picks: answer.picks.iter().filter(|p| p.y != y).chain(mine).cloned().collect(), ..answer.clone() };
+                let timing = Schedule { picks: answer.picks.iter().filter(|p| p.victim() != y).chain(mine).cloned().collect(), ..answer.clone() };
                 let limit = (self.weigh.of)(&timing).0;
                 if limit < self.best {
                     (answer, self.best) = (timing, limit);
@@ -883,8 +950,8 @@ pub fn schedule(task: Task, limits: Limits, weigh: &Weigh) -> Result<Schedule, F
     }
     let liked = order.iter().map(|&i| tables.ids.get(prefer.get(i)?.as_ref()?).copied()).collect();
     let mut search = Search {
-        tables: &tables, arrows, weigh, avoid, into, near, free, pick: vec![None; count], low: vec![0.0; count], order, options: vec![], liked, roots,
-        work: 0.0, end: limits.steps as f64, floor: 0.0, best: f64::INFINITY, answer: None, timed: false,
+        tables: &tables, arrows, weigh, avoid, into, near, free, pick: vec![None; count], low: vec![0.0; count], odd: vec![0; count], order, options: vec![], liked, roots,
+        work: 0.0, end: limits.steps as f64, floor: 0.0, best: limits.below, answer: None, timed: false,
     };
     for depth in 0..count {
         let i = search.order[depth];

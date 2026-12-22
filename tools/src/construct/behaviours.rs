@@ -10,8 +10,10 @@
 //! A shove: a pusher that is in, right behind its victim, goes along with another segment, and that stroke takes the victim along.
 use super::bits::Bits;
 use super::physics::{since, Track};
+use super::plan::Near;
 use super::timing::Without;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
+use std::rc::Rc;
 
 /// A move of a segment that a piston has to make.
 #[derive(Clone, Copy, Debug)]
@@ -22,7 +24,7 @@ pub struct Job {
 }
 
 /// What a piston does in a cycle.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug)]
 pub struct Behaviour {
     /// The tick at which it fires, and how many ticks longer than it has to it stays out.
     pub fire: i32,
@@ -31,6 +33,10 @@ pub struct Behaviour {
     pub courses: Vec<Bits>,
     /// The ticks at which it shoves its victim.
     pub shoves: Bits,
+    /// The places of glue that may matter, from where it fires, and for each thing that has to be done the ones that do it. Those that would be in
+    /// the way are not among them.
+    pub places: Rc<Vec<Near>>,
+    pub needs: Vec<Bits>,
 }
 
 /// How far it is, in blocks from where it fired, and whether it started a move in the last tick.
@@ -63,6 +69,7 @@ struct Search<'a> {
     contact: i32,
     /// Per tick and how far the piston is.
     pulls: Vec<Pull>,
+    places: Rc<Vec<Near>>,
     out: Vec<Behaviour>,
 }
 
@@ -102,9 +109,8 @@ pub fn behaviours(words: &[Track], job: Job) -> Vec<Behaviour> {
     (0..=c - 4 - 2 * all).flat_map(|hold| {
         let fire = job.tick - if job.pull { 2 + hold } else { 0 };
         let made = |s: usize, tau: i32| words[s].made(fire + tau) - words[s].made(fire);
-        let contact = if job.pull { -2 - made(job.victim, 2 + hold) } else { 1 };
         // Every place of glue that touches it at some time gets a number.
-        let mut cells: Vec<(usize, bool, i32)> = vec![];
+        let mut cells: Vec<Near> = vec![];
         let mut number = |cell| cells.iter().position(|&one| one == cell).unwrap_or_else(|| {
             cells.push(cell);
             cells.len() - 1
@@ -113,17 +119,52 @@ pub fn behaviours(words: &[Track], job: Job) -> Vec<Behaviour> {
             let mut pull = Pull::default();
             for s in (0..words.len()).filter(|&s| words[s].goes(fire + tau)) {
                 for (side, gap) in [(true, 0), (false, 1), (false, -1)] {
-                    let cell = number((s, side, p + gap - made(s, tau)));
+                    let cell = number(Near { segment: s, side, dx: p + gap - made(s, tau) });
                     if s == job.victim { pull.own.add(cell) } else { pull.others.add(cell) }
                     if gap == -1 { pull.behind.add(cell) }
                 }
             }
             pull
         }).collect();
-        let mut search = Search { victim, pull: job.pull, fire, hold, all, contact, pulls, out: vec![] };
-        search.tick(0, &[(0, false)], &Trail { free: Bits::all(cells.len()), needs: vec![], choices: vec![] });
+        let mut search = Search { pulls, places: Rc::new(cells), ..Search::new(victim, job, fire, hold) };
+        search.tick(0, &[(0, false)], &Trail { free: Bits::all(search.places.len()), needs: vec![], choices: vec![] });
         search.out
     }).collect()
+}
+
+/// Could a piston make this move if there were something to carry it at any tick, and the source does so at least once? Much quicker than all it can do.
+pub fn reachable(victim: &Track, source: &Track, job: Job) -> bool {
+    let (c, all) = (victim.c, victim.made(victim.c));
+    (0..=c - 4 - 2 * all).any(|hold| {
+        let fire = job.tick - if job.pull { 2 + hold } else { 0 };
+        let search = Search::new(victim, job, fire, hold);
+        // From the end: the states from which all works out, and those from which the source carries it in one of the ways.
+        let (mut good, mut carried) = (HashSet::from([(all, false)]), HashSet::new());
+        for tau in (0..c).rev() {
+            let (mut good_now, mut carried_now) = (HashSet::new(), HashSet::new());
+            for state in (0..=all).flat_map(|p| [(p, false), (p, true)]).filter(|&state| search.fits(tau, state)) {
+                let (stay, go) = ((state.0, false), (state.0 + 1, true));
+                let choices: &[Choice] = if since(tau, hold) < 3 || !job.pull && search.gap(tau, state.0) == 1 && !victim.goes(fire + tau) {
+                    &[Choice::Stay]
+                } else if since(tau, hold) == 3 || state.1 {
+                    &[Choice::Stay, Choice::Either]
+                } else {
+                    &[Choice::Stay, Choice::Go]
+                };
+                for choice in choices {
+                    let next: Vec<State> = [(Choice::Go, stay), (Choice::Stay, go)].iter().filter(|one| one.0 != *choice).map(|one| one.1).collect();
+                    if next.iter().all(|one| good.contains(one)) {
+                        good_now.insert(state);
+                        if next.iter().any(|one| carried.contains(one)) || *choice != Choice::Stay && source.goes(fire + tau) {
+                            carried_now.insert(state);
+                        }
+                    }
+                }
+            }
+            (good, carried) = (good_now, carried_now);
+        }
+        carried.contains(&(0, false))
+    })
 }
 
 /// Can the others together make all moves of every segment?
@@ -151,7 +192,13 @@ pub fn possible(words: &[Bits], c: i32, without: Without) -> bool {
     })
 }
 
-impl Search<'_> {
+impl<'a> Search<'a> {
+    /// Without anything around it.
+    fn new(victim: &'a Track, job: Job, fire: i32, hold: i32) -> Self {
+        let contact = if job.pull { -2 - victim.made(fire + 2 + hold) + victim.made(fire) } else { 1 };
+        Search { victim, pull: job.pull, fire, hold, all: victim.made(victim.c), contact, pulls: vec![], places: Rc::default(), out: vec![] }
+    }
+
     /// How much further than the piston the block of its victim is.
     fn gap(&self, tau: i32, p: i32) -> i32 {
         self.contact + self.victim.made(self.fire + tau) - self.victim.made(self.fire) - p
@@ -243,6 +290,6 @@ impl Search<'_> {
         }
         let mut courses: Vec<Bits> = ways.into_iter().map(|way| way.1).collect();
         courses.sort();
-        self.out.push(Behaviour { fire: self.fire.rem_euclid(self.victim.c), hold: self.hold, courses, shoves });
+        self.out.push(Behaviour { fire: self.fire.rem_euclid(self.victim.c), hold: self.hold, courses, shoves, places: Rc::clone(&self.places), needs: trail.needs.iter().map(|need| need.clone().and(&trail.free)).collect() });
     }
 }

@@ -1,5 +1,6 @@
 //! A set of numbers, as bits: of ticks, segments or blocks. As long as all of them are below 64 it needs no memory of its own.
 use std::cmp::Ordering;
+use std::collections::HashSet;
 
 #[derive(Clone, Default, PartialEq, Eq, Hash)]
 pub struct Bits {
@@ -128,6 +129,45 @@ impl PartialOrd for Bits {
 impl std::fmt::Debug for Bits {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         f.debug_set().entries(self.iter()).finish()
+    }
+}
+
+/// Sets of cells, the smallest first, each once.
+pub fn sorted(mut sets: Vec<Bits>) -> Vec<Bits> {
+    sets.sort_by(|a, b| (a.count(), a).cmp(&(b.count(), b)));
+    sets.dedup();
+    sets
+}
+
+/// All sets with one of each of `needs` and none too many, with at most `most` in them, the smallest first.
+pub fn covers(needs: Vec<Bits>, most: usize) -> Vec<Vec<usize>> {
+    let mut found = HashSet::new();
+    cover(&sorted(needs), most, &mut vec![], &mut found);
+    let mut found: Vec<Vec<usize>> = found.into_iter().collect();
+    found.sort_by(|a, b| (a.len(), a).cmp(&(b.len(), b)));
+    found
+}
+
+/// The search for that. `set`: those chosen so far.
+fn cover(needs: &[Bits], most: usize, set: &mut Vec<usize>, out: &mut HashSet<Vec<usize>>) {
+    // Every cell must do something that no other one does.
+    let alone = |cell: usize| needs.iter().any(|cells| cells.has(cell) && set.iter().filter(|&&other| cells.has(other)).count() == 1);
+    if !set.iter().all(|&cell| alone(cell)) {
+        return;
+    }
+    let Some(first) = needs.iter().find(|cells| !set.iter().any(|&cell| cells.has(cell))) else {
+        let mut set = set.clone();
+        set.sort_unstable();
+        out.insert(set);
+        return;
+    };
+    if set.len() == most {
+        return;
+    }
+    for cell in first.iter() {
+        set.push(cell);
+        cover(needs, most, set, out);
+        set.pop();
     }
 }
 

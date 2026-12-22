@@ -61,9 +61,15 @@ pub fn known(options: &Options) {
     println!("{good} known, {bad} not");
 }
 
-pub fn estimate(_: &Options) {
+pub fn estimate(options: &Options) {
     let (graph, wish) = answer(Graph::read(&std::io::read_to_string(std::io::stdin()).expect("a graph")));
-    println!("{}", estimate::estimate(&graph, &wish).json(&graph));
+    let got = estimate::estimate(&graph, &wish);
+    println!("{}", got.json(&graph));
+    if let Some(timing) = got.timing.ok().filter(|_| options.has("--why")) {
+        for pick in &timing.picks {
+            println!("{} {} at {:2}, by {:?}: {:?}\n    power {:?}", if pick.pull { "pull" } else { "push" }, pick.victim(), pick.t, pick.who, pick.way, pick.sources);
+        }
+    }
 }
 
 pub fn options(options: &Options) {

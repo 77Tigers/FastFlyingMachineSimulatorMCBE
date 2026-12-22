@@ -56,8 +56,10 @@ tick (stay, go, or either when the order decides) and keeps what that takes: one
 
 ## Open
 
-- **The estimate** still has its own, narrower rules (`ways.rs`), as it also needs where the glue is. It takes words that are good without shoving (from the graph
-  alone: fledger 10, tm_7pl 9) and finds no timing for mv4 (cycle 3, 1 move). So on the page these flyers only come out when the timing is theirs.
+- Two segments can both bring a piston (in the bank: mv4, and `ab_push_pull_7body`, where both move at the same tick). The page shows the average of a run (0.48 and
+  0.52), and such a graph cannot be built from. Giving the whole move to the most frequent one was tried and taken back (Ruben: not pretty). To be discussed: an arrow with two tails.
 - mv4 with more segments is slow.
+
+The estimate knows all of this since the evening of 2026-12-22: [estimate_20261222](../estimate_20261222/NOTES.md).
 
 Files: `*.flyer` with the timing they were built from (`graph-construct build --timing FILE --seed N`).

@@ -1,192 +1,119 @@
-//! What the estimate counts on: the ways of a piston between two segments of which only the moves are known, with where its glue is. The builder has
-//! more of them, see `behaviours`. Time is in rt (1 tick). Segment x brings the piston, and that makes
-//! a move of segment y: so it is fully described by where the glue of x is that holds it. While a segment that touches the piston starts a move,
-//! the piston goes along, unless it is busy firing (4 ticks).
-use super::bits::Bits;
+//! What the estimate counts on: every way in which a piston can make a move, with the glue for it and who carries it when. Out of `behaviours`, as
+//! the builder's pistons are, but without all that depends on what is around it.
+use super::behaviours::{behaviours, Behaviour, Job};
+use super::bits::{covers, Bits};
 use super::physics::Track;
+use super::plan::Near;
 use std::collections::HashSet;
-use std::ops::RangeInclusive;
 
-/// How unusual a piston may be. Each has all of the ones before it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Unusual {
-    No,
-    /// Glue of y beside it too, and two glue blocks of x in a row.
-    Glue,
-    /// It may stay out for longer.
-    Hold,
-    /// Other segments may carry it for a part of the cycle.
-    Carried,
-}
+/// Ways with up to so many blocks of glue beside a piston are compared. Ones with more only count if there are none with fewer.
+const GLUE: usize = 3;
 
-/// How a piston spends its cycle. All ticks count from the one at which it makes its move.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Course {
+/// How a piston spends its cycle. All ticks count from the one at which it makes its move, and segments are numbered as in the list for `ways`.
+#[derive(Clone, Debug)]
+pub struct Way {
     /// For so many ticks more than needed it has power and stays out.
     pub hold: i32,
-    /// So many glue blocks of x in a row hold it.
-    pub cells: i32,
-    /// Where a glue block of y beside it is.
-    pub beside: Option<i32>,
-    /// When x and y carry it: both if both touch it, as either may go first. At the `rest` other segments do. The last carrier is x or y.
-    pub by_x: Bits,
-    pub by_y: Bits,
-    pub rest: Bits,
+    /// So long before its move it fires.
+    pub lead: i32,
+    /// Where the glue is that it pushes or pulls, from where it fires.
+    pub contact: i32,
+    /// The ticks at which it moves, for every way in which it can go: more than one only where the order of updates decides.
+    pub courses: Vec<Bits>,
+    /// The ticks at which it shoves its victim, which are other moves that it makes.
+    pub shoves: Bits,
+    /// The glue that it needs besides that.
+    pub glue: Vec<Near>,
+    /// Per course and per segment: the ticks at which that carries it.
+    pub rides: Vec<Vec<Bits>>,
 }
 
-impl Course {
-    /// The ticks at which the piston moves.
-    pub fn moves(&self) -> Bits {
-        self.by_x.clone().or(&self.by_y).or(&self.rest)
-    }
-    /// It fires so long before its move.
-    pub fn lead(&self, pull: bool) -> i32 {
-        if pull { 2 + self.hold } else { 0 }
-    }
-    /// How far past the glue that held the piston the glue is that it acts on, both taken back to tick 0: that of a segment z that held it at these
-    /// ticks, and that of its victim. `start`: the tick at which it fires, not in the first cycle of `c` ticks, as it was brought before that.
-    pub fn ahead(&self, start: i32, pull: bool, victim: &Track, (z, ticks): (&Track, &Bits), c: i32) -> i32 {
-        let held = ticks.iter().last().unwrap_or(0);
-        let rode = self.moves().iter().filter(|&t| t >= held).count() as i32;
-        rode - self.stands(start, pull, victim) + z.made(start - c + self.lead(pull) + held as i32)
-    }
-    /// How far past the glue that it acts on the piston stands when it fires, if that is taken back to tick 0.
-    pub fn stands(&self, start: i32, pull: bool, victim: &Track) -> i32 {
-        if pull { victim.made(start + 2 + self.hold) + 2 } else { victim.made(start) - 1 }
-    }
-}
-
-/// The search for that, tick by tick from when the piston starts to fire.
-struct Ride<'a> {
-    x: &'a Bits,
-    y: &'a Bits,
-    /// The ticks at which any segment moves.
-    moving: &'a Bits,
-    c: i32,
-    m: i32,
-    pull: bool,
-    hold: i32,
-    /// The tick at which it fires.
-    start: i32,
-    /// `cells` glue blocks of x in a row, the first so far past the piston. It is never behind that: from the last time that it takes the piston
-    /// along to the end of the cycle it cannot fall behind.
-    cells: i32,
-    from: i32,
-    beside: Option<i32>,
-    /// Is the block that it pushes glue?
-    glued: bool,
-    /// How many times others may carry it.
-    rests: RangeInclusive<i32>,
-}
-
-/// How far a piston is in its cycle.
-#[derive(Clone, Copy)]
-struct Past {
-    tau: i32,
-    /// Moves of x, y and the piston, and the other rides.
-    dx: i32,
-    dy: i32,
-    p: i32,
-    rests: i32,
-    last: i32,
-    last_x: i32,
-    last_rest: i32,
-}
-
-/// What a search found so far.
-struct Trail {
-    /// Who carried the piston.
-    by_x: Bits,
-    by_y: Bits,
-    rest: Bits,
-    /// Per how far it was the number of the last ride for which there was no way to go on.
-    dead: Vec<usize>,
-    number: usize,
-    seen: HashSet<(i32, [Bits; 3])>,
-    found: Vec<Course>,
-}
-
-impl Ride<'_> {
-    /// All ways to go on from here to the end of the cycle. False if there are none.
-    fn go(&self, at: Past, trail: &mut Trail) -> bool {
-        if at.tau == self.c {
-            let found = at.p == self.m && self.rests.contains(&at.rests) && at.last_x > at.last_rest;
-            if found && trail.seen.insert((self.hold, [&trail.by_x, &trail.by_y, &trail.rest].map(Bits::clone))) {
-                trail.found.push(Course { hold: self.hold, cells: self.cells, beside: self.beside, by_x: trail.by_x.clone(), by_y: trail.by_y.clone(), rest: trail.rest.clone() });
-            }
-            return found;
+impl Way {
+    fn new(words: &[Track], pull: bool, does: &Behaviour, glue: &[usize]) -> Self {
+        let (c, lead, contact) = (words[0].c, lead(pull, does.hold), contact(words, pull, does.hold));
+        let made = |s: usize, tau: i32| words[s].made(tau - lead) - words[s].made(-lead);
+        let mut there: Vec<Near> = glue.iter().map(|&i| does.places[i]).collect();
+        // What it pulls is always glue, what it pushes only if that has to carry it.
+        if pull && !there.contains(&contact) {
+            there.push(contact);
         }
-        let side = self.m + 1;
-        let id = ((((at.tau * side + at.p) * side + at.rests) * 2 + i32::from(at.last_x > at.last_rest)) * 2 + i32::from(at.last == at.tau - 1)) as usize;
-        if trail.dead[id] == trail.number {
-            return false;
-        }
-        let found = self.on(at, trail);
-        if !found {
-            trail.dead[id] = trail.number;
-        }
-        found
-    }
-
-    fn on(&self, mut at: Past, trail: &mut Trail) -> bool {
-        let (c, m, fire) = (self.c, self.m, 4 + self.hold);
-        let (tau, tick) = (at.tau, ((self.start + at.tau) % c) as usize);
-        let (go_x, go_y, gap) = (self.x.has(tick), self.y.has(tick), self.from - (at.dx - at.p));
-        let (touch_x, touch_y, beside_y) = (gap >= 0 && gap < self.cells, at.dy - at.p == i32::from(self.pull), self.beside == Some(at.dy - at.p));
-        let (on_x, on_y) = (go_x && touch_x, go_y && (beside_y || touch_y && (self.pull || self.glued)));
-        at.tau += 1;
-        at.dx += i32::from(go_x);
-        at.dy += i32::from(go_y);
-        // It stays behind what it pushes, and what it pulls comes to it.
-        let apart = |at: &Past| if self.pull { at.dy - at.p > 1 } else { at.dy < at.p };
-        if tau < fire {
-            // While it fires it cannot be moved. At both ends the order decides, so nothing may try.
-            let ends = tau == 0 || tau == fire - 1;
-            let tried = ends && (on_x || go_y && beside_y && (tau != 0 || self.pull)) || tau == fire - 1 && go_y && touch_y && (self.pull || self.glued);
-            return !tried && !apart(&at) && self.go(at, trail);
-        }
-        let carried = on_x || on_y;
-        // Where a pusher touches its victim, others would shove it into that, and so would x if it goes first.
-        let shoves = !self.pull && touch_y && (on_x || !on_y);
-        let idle = !carried && (at.rests == *self.rests.end() || !self.moving.has(tick));
-        let mut found = false;
-        let mut with = Past { p: at.p + 1, last: tau, rests: at.rests + i32::from(!carried), ..at };
-        if !shoves && !idle && tau - at.last >= 2 && tau <= c - 2 && at.p < m && !apart(&with) {
-            let mut lists = [(on_x, &mut trail.by_x), (on_y, &mut trail.by_y), (!carried, &mut trail.rest)];
-            lists.iter_mut().filter(|list| list.0).for_each(|list| list.1.add(tick));
-            if on_x {
-                with.last_x = tau;
-            }
-            if !carried {
-                with.last_rest = tau;
-            }
-            found = self.go(with, trail);
-            for list in [&mut trail.by_x, &mut trail.by_y, &mut trail.rest] { list.remove(tick); }
-        }
-        // There must be time left for the other moves.
-        found |= !carried && !apart(&at) && (c - at.tau) / 2 >= m - at.p && self.go(at, trail);
-        found
-    }
-}
-
-/// All ways of a piston that x brings to make the move of y at tick 0, in which others carry it so many times.
-pub fn courses(x: &Bits, y: &Bits, moving: &Bits, c: i32, pull: bool, unusual: Unusual, rests: RangeInclusive<i32>) -> Vec<Course> {
-    let m = x.count() as i32;
-    let dead = vec![0; (4 * c * (m + 1) * (m + 1)) as usize];
-    let mut trail = Trail { by_x: Bits::default(), by_y: Bits::default(), rest: Bits::default(), dead, number: 0, seen: HashSet::new(), found: vec![] };
-    let more = unusual >= Unusual::Glue;
-    for hold in 0..=if unusual >= Unusual::Hold { c - 2 * m - 4 } else { 0.min(c - 2 * m - 4) } {
-        let start = if pull { c - 2 - hold } else { 0 };
-        let dy = if pull { -((0..2 + hold).filter(|&tau| y.has(((start + tau) % c) as usize)).count() as i32) } else { 0 };
-        for (cells, from) in (1..=1 + i32::from(more)).flat_map(|cells| (0..=m).map(move |from| (cells, from))) {
-            for beside in std::iter::once(None).chain((0..=if more { m } else { -1 }).map(Some)) {
-                for glued in if pull { &[true][..] } else { &[true, false] }.iter().copied() {
-                    trail.number += 1;
-                    let ride = Ride { x, y, moving, c, m, pull, hold, start, cells, from, beside, glued, rests: rests.clone() };
-                    ride.go(Past { tau: 0, dx: 0, dy, p: 0, rests: 0, last: -2, last_x: -1, last_rest: -1 }, &mut trail);
+        let rides = does.courses.iter().map(|moves| {
+            let (mut rides, mut p) = (vec![Bits::default(); words.len()], 0);
+            for tau in 0..c {
+                let tick = (tau - lead).rem_euclid(c) as usize;
+                if !moves.has(tick) {
+                    continue;
                 }
+                for near in there.iter().filter(|near| words[near.segment].goes(tick as i32)) {
+                    let gap = near.dx + made(near.segment, tau) - p;
+                    if if near.side { gap == 0 } else { gap.abs() == 1 } {
+                        rides[near.segment].add(tick);
+                    }
+                }
+                p += 1;
             }
-        }
+            rides
+        }).collect();
+        Way { hold: does.hold, lead, contact: contact.dx, courses: does.courses.clone(), shoves: does.shoves.clone(), glue: there.into_iter().filter(|near| *near != contact).collect(), rides }
     }
-    trail.found
+
+    /// Is segment 1 the last one to carry it before it fires, besides its victim? If it can go in several ways, at least in one of them.
+    fn brought(&self, c: i32) -> bool {
+        self.rides.iter().any(|rides| {
+            let last = |ticks: &Bits| ticks.iter().map(|t| (t as i32 + self.lead).rem_euclid(c)).max();
+            last(&rides[1]) > None && rides[2..].iter().all(|other| last(other) <= last(&rides[1]))
+        })
+    }
+
+    /// How far past this glue of segment z the glue is that it acts on, both taken back to tick 0. `start`: the tick at which it fires.
+    pub fn ahead(&self, near: Near, start: i32, victim: &Track, z: &Track) -> i32 {
+        self.contact - victim.made(start) - near.dx + z.made(start)
+    }
+
+    /// How many blocks of segment s are among its glue.
+    pub fn blocks(&self, s: usize) -> usize {
+        self.glue.iter().filter(|near| near.segment == s).count()
+    }
+}
+
+/// Is there room for this block of glue? In the lane of the piston only for what it acts on, and on its other side for what never comes too close.
+fn room(words: &[Track], pull: bool, does: &Behaviour, near: Near) -> bool {
+    if near.side || near == contact(words, pull, does.hold) {
+        return true;
+    }
+    let (c, lead) = (words[0].c, lead(pull, does.hold));
+    near.segment != 0 && does.courses.iter().all(|moves| {
+        let mut p = 0;
+        (0..c).all(|tau| {
+            let far = near.dx + words[near.segment].made(tau - lead) - words[near.segment].made(-lead) - p;
+            p += i32::from(moves.has((tau - lead).rem_euclid(c) as usize));
+            if pull { far > 0 } else { far < 0 }
+        })
+    })
+}
+
+/// So long before its move a piston fires.
+fn lead(pull: bool, hold: i32) -> i32 {
+    if pull { 2 + hold } else { 0 }
+}
+
+/// The glue that it acts on, from where it fires.
+fn contact(words: &[Track], pull: bool, hold: i32) -> Near {
+    Near { segment: 0, side: false, dx: if pull { -2 - words[0].made(0) + words[0].made(-2 - hold) } else { 1 } }
+}
+
+/// All ways to make the move of segment 0 at tick 0 with a piston that segment 1 brings. The others may carry it too. `shoves`: also those that
+/// shove it at other moves.
+pub fn ways(words: &[Track], pull: bool, shoves: bool) -> Vec<Way> {
+    let (mut out, mut seen) = (vec![], HashSet::new());
+    for does in behaviours(words, Job { victim: 0, tick: 0, pull }).into_iter().filter(|does| shoves || does.shoves.is_empty()) {
+        let room: Bits = (0..does.places.len()).filter(|&i| room(words, pull, &does, does.places[i])).collect();
+        let needs: Vec<Bits> = does.needs.iter().map(|need| need.clone().and(&room)).collect();
+        let sets = (GLUE..=needs.len().max(GLUE)).map(|most| covers(needs.clone(), most)).find(|sets| !sets.is_empty()).unwrap_or_default();
+        let mut each: Vec<Way> = sets.iter().map(|glue| Way::new(words, pull, &does, glue)).filter(|way| way.brought(words[0].c)).collect();
+        // Of those that go along with the same segments all the time only the one with the least glue.
+        each.sort_by_key(|way| way.glue.len());
+        out.extend(each.into_iter().filter(|way| seen.insert((way.hold, way.courses.clone(), way.shoves.clone(), way.rides.clone()))));
+    }
+    out
 }

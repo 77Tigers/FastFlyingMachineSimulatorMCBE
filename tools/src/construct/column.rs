@@ -5,12 +5,12 @@
 //! origin (at tick 0), and what a piston needs for one move in one way is only worked out once (`Part`). Then ways are put together as long as there is
 //! glue that can carry them all and something that can power them all.
 use super::behaviours::{behaviours, Behaviour, Job};
-use super::bits::Bits;
+use super::bits::{covers, sorted, Bits};
 use super::layout::{step, Lane};
 use super::physics::{Atom, Carry, Link, On, Piston, Role, Track, World};
 use super::plan::{Feed, Near, Plan, Share, Spot};
 use super::timing::{Timing, Without};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 
 /// A block near a piston: its lane and x, from the origin.
 type Block = (Atom, Lane, i32);
@@ -360,12 +360,8 @@ impl<'a> Arrow<'a> {
     fn covers(&self, column: &Column, row: usize) -> Vec<Vec<Near>> {
         // What has to be done, and the cells that can do it.
         let parts = column.parts.iter().map(|&(m, way)| &self.parts[m][way]);
-        let needs = sorted(parts.flat_map(|p| p.needs[row].iter().map(|cells| cells.clone().and(&column.free))).collect());
-        let mut covers = HashSet::new();
-        cover(&needs, &mut vec![], &mut covers);
-        let mut covers: Vec<Vec<usize>> = covers.into_iter().collect();
-        covers.sort_by(|a, b| (a.len(), a).cmp(&(b.len(), b)));
-        covers.into_iter().map(|set| set.into_iter().map(|cell| self.cells[cell]).collect()).collect()
+        let needs = parts.flat_map(|p| p.needs[row].iter().map(|cells| cells.clone().and(&column.free))).collect();
+        covers(needs, usize::MAX).into_iter().map(|set| set.into_iter().map(|cell| self.cells[cell]).collect()).collect()
     }
 
     /// What can power all of them.
@@ -434,32 +430,5 @@ impl<'a> Arrow<'a> {
         };
         let world = self.world;
         *self.clashes.entry((one, two, apart == 1, b.2 - a.2)).or_insert_with(|| world.clashes(one, two, apart == 1, b.2 - a.2))
-    }
-}
-
-/// Sets of cells, the smallest first, each once.
-fn sorted(mut sets: Vec<Bits>) -> Vec<Bits> {
-    sets.sort_by(|a, b| (a.count(), a).cmp(&(b.count(), b)));
-    sets.dedup();
-    sets
-}
-
-/// Adds to `out` all sets of cells with one for each of `needs` and none too many. `set`: those chosen so far.
-fn cover(needs: &[Bits], set: &mut Vec<usize>, out: &mut HashSet<Vec<usize>>) {
-    // Every cell must do something that no other one does.
-    let alone = |cell: usize| needs.iter().any(|cells| cells.has(cell) && set.iter().filter(|&&other| cells.has(other)).count() == 1);
-    if !set.iter().all(|&cell| alone(cell)) {
-        return;
-    }
-    let Some(first) = needs.iter().find(|cells| !set.iter().any(|&cell| cells.has(cell))) else {
-        let mut set = set.clone();
-        set.sort_unstable();
-        out.insert(set);
-        return;
-    };
-    for cell in first.iter() {
-        set.push(cell);
-        cover(needs, set, out);
-        set.pop();
     }
 }

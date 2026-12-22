@@ -175,3 +175,7 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 34,mv4_six_segments,13,3347,3334,178,20000
 37,mv4_three_segments,13,3346,3333,97,10000
 33,mv4_three_segments,13,3347,3334,89,10000
+11,shoving_ring_of_three_2p5,14,2514,2500,21,5000
+17,shoving_ring_of_four_3bps,14,3014,3000,51,10000
+22,shoving_ring_of_four_3p33,13,3346,3333,63,10000
+23,shoving_pair_3bps,15,3015,3000,25,5000
