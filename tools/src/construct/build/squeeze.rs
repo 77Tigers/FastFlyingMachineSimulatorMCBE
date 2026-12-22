@@ -49,7 +49,7 @@ impl Builder<'_> {
                 options.retain(|images| wish.contains(&images[0].1));
             }
             let images = options.swap_remove(self.mixer.below(options.len()));
-            jobs.extend((0..g.shares[images[0].1].moves.count()).map(|i| (group, images[0].1, i)));
+            jobs.extend((0..g.shares[images[0].1].pistons).map(|i| (group, images[0].1, i)));
             for (group, share) in images {
                 if let Some(source) = self.tables.apart[group][share] {
                     state.ties.tie(plan.groups[group].victim, &[source as u32]).then_some(())?;

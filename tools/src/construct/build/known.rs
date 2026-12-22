@@ -204,7 +204,7 @@ impl Builder<'_> {
                 // Whole columns only.
                 let column = |p: &Placed| plan.world.pistons[p.spot].column;
                 let Some(first) = found.first().map(|f| column(&f.1)) else { continue };
-                let count = share.moves.count();
+                let count = share.pistons;
                 let found: Vec<_> = found.into_iter().filter(|f| column(&f.1) == first).take(count).collect();
                 let with = [&state.choice[g][..], &[k]].concat();
                 if found.len() < count || Self::left(group, &with).is_none() {
@@ -256,7 +256,7 @@ impl Builder<'_> {
     fn same(&self, state: &State, layout: &Layout, q: usize, spots: &[usize], place: &dyn Fn(Lane, i32) -> At) -> Result<Placed, Reverse<(usize, &'static str)>> {
         let (plan, real) = (self.plan, &layout.world.pistons[q]);
         let lives = |p: &Piston| {
-            let mut all: Vec<_> = p.roles.iter().map(|r| (r.fire, r.track.moves.clone())).collect();
+            let mut all: Vec<_> = p.roles.iter().map(|r| (r.fire, r.track.moves.clone(), r.shoves.clone())).collect();
             all.sort();
             all
         };

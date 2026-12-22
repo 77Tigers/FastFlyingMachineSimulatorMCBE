@@ -57,12 +57,46 @@ impl Builder<'_> {
         (0..self.n).map(|s| own[s] + self.riders(ride, s)).collect()
     }
 
+    /// Every shove: the segment that brings the piston, the one that is taken along, the tick, and whether that has glue against the piston.
+    pub(super) fn shoves<'b>(&'b self, state: &'b State) -> impl Iterator<Item = (usize, usize, usize, bool)> + 'b {
+        state.pistons.iter().flat_map(|p| {
+            let (spot, q) = (&self.plan.spots[p.spot], &self.plan.world.pistons[p.spot]);
+            q.roles[0].shoves.iter().map(|t| (spot.source, q.victim, t, spot.plate == 0))
+        })
+    }
+
+    /// The same with the segment that a stroke really moves first, as that may be shoved too. Those that shove each other in a round are left out.
+    pub(super) fn chains(&self, state: &State) -> Vec<(usize, usize, usize, bool)> {
+        let all: Vec<_> = self.shoves(state).collect();
+        all.iter().filter_map(|&(of, with, t, glue)| {
+            let mut first = of;
+            for _ in 0..=all.len() {
+                match all.iter().find(|s| (s.1, s.2) == (first, t)) {
+                    None => return Some((first, with, t, glue)),
+                    Some(shove) => first = shove.0,
+                }
+            }
+            None
+        }).collect()
+    }
+
+    /// Does every shove come from a stroke? Segments that shove each other in a round do not move.
+    pub(super) fn driven(&self, state: &State) -> bool {
+        self.chains(state).len() == self.shoves(state).count()
+    }
+
     /// The blocks of each segment, and the pistons that it carries at each tick.
     pub(super) fn weights(&self, state: &State) -> (Vec<usize>, Vec<u16>) {
-        let ride = if self.tables.clock == 1 { self.ride::<true>(state) } else { self.ride::<false>(state) };
+        let mut ride = if self.tables.clock == 1 { self.ride::<true>(state) } else { self.ride::<false>(state) };
+        let bare = if self.shoves(state).next().is_some() { ride.clone() } else { vec![] };
         let mut own: Vec<usize> = state.glue.iter().zip(&self.plan.extra).map(|(glue, extra)| glue.len() + extra).collect();
         (0..self.n).for_each(|s| own[s] += self.ghosts(state, s).len());
         state.sources.iter().flatten().for_each(|s| own[s.segment] += 1);
+        // A stroke that shoves another segment moves all of that too. The piston in between was counted for both.
+        let c = self.plan.world.c as usize;
+        for (of, with, t, glue) in self.chains(state) {
+            ride[of * c + t] += own[with] as u16 + bare[with * c + t] - u16::from(glue);
+        }
         (own, ride)
     }
 

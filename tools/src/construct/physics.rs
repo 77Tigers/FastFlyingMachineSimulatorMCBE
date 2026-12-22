@@ -129,6 +129,8 @@ pub struct Role {
     pub wait: Bits,
     /// So many ticks before it fires its source brings it: the last move that the source carries it.
     pub ago: i32,
+    /// Ticks at which it shoves its victim: it is right behind that and in, and goes along with its source. The victim has to move then too.
+    pub shoves: Bits,
 }
 
 impl Role {
@@ -361,7 +363,7 @@ impl World {
                         || (go && gap + 1 == q.face && since <= 2 && !(pulls && own))
                         || (pulls && gap == 2 * q.face && !own && !matches!(a, Atom::Slick(_)))
                         || (go && gap == -1 && since <= 3)
-                        || (goes && gap == 1 && !(go && alone))
+                        || (goes && gap == 1 && !(go && (alone || own && role.shoves.has(t as usize))))
                     {
                         return true;
                     }

@@ -31,7 +31,7 @@ impl Mates {
                         pairings.truncate(PAIRINGS);
                     }
                     out.extend(pairings.into_iter().map(|arrows| Mate {
-                        group, shares: from.shares.iter().map(|share| to.find(arrows[share.arrow], &super::symmetry::later(&share.moves, tick, c))).collect()
+                        group, shares: from.shares.iter().map(|share| to.find(arrows[share.arrow], &super::symmetry::later(&share.moves, tick, c), &super::symmetry::later(&share.shoves, tick, c))).collect()
                     }));
                 }
             }

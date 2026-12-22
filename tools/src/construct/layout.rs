@@ -181,6 +181,7 @@ impl Layout {
             at.1 += first;
             for r in &mut piston.roles {
                 (r.x, r.track, r.fire, r.wait) = (r.x - first, track(&r.track), (r.fire - t).rem_euclid(c), Track::later(c, &r.wait, t));
+                r.shoves = Track::later(c, &r.shoves, t);
                 r.carry.rotate_left(t as usize);
             }
         }

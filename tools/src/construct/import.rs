@@ -187,7 +187,7 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
             if roles.iter().any(|r| r.fire == fire && r.hold == hold && r.track == track && r.x == x) {
                 continue;
             }
-            roles.push(Role { track, fire, hold, x, carry: vec![], wait: Bits::default(), ago: 0 });
+            roles.push(Role { track, fire, hold, x, carry: vec![], wait: Bits::default(), ago: 0, shoves: Bits::default() });
         }
         let x = roles.first().ok_or("a piston does not fire")?.x;
         for role in &mut roles {
@@ -234,6 +234,7 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
     out.relays();
     for q in some { out.wander(q); }
     out.settle();
+    out.shoves();
     Ok(out)
 }
 
@@ -325,6 +326,20 @@ impl Layout {
         let mut lane: Vec<&Cell> = self.cells.iter().filter(|c| c.kind == Kind::Glue && c.lane == (y as i32, z as i32)).collect();
         lane.sort_by_key(|c| c.x);
         lane.get(behind).map(|c| c.segment)
+    }
+
+    /// Finds when pistons shove their victim: another segment takes them along, and one stroke moves both.
+    fn shoves(&mut self) {
+        for q in 0..self.world.pistons.len() {
+            for r in 0..self.world.pistons[q].roles.len() {
+                let (world, piston) = (&self.world, &self.world.pistons[q]);
+                let role = &piston.roles[r];
+                let taken = |t: usize| world.together.iter().any(|j| (j.with, j.tick, j.blocks) == (piston.victim, t, None));
+                let shoves = role.track.moves.iter().filter(|&t| !piston.sticky && t as i32 != role.fire && taken(t) && world.touches(piston, role, t as i32)
+                    && role.carry[t].iter().any(|s| s != piston.victim)).collect();
+                self.world.pistons[q].roles[r].shoves = shoves;
+            }
+        }
     }
 
     /// Work out again who carries which piston, after blocks were placed or moved.

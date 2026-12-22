@@ -17,6 +17,8 @@ pub enum Unusual {
     Hold,
     /// Other segments may carry it for a part of the cycle.
     Carried,
+    /// It may shove y along when x takes it while it is right behind y.
+    Shoves,
 }
 
 /// How a piston spends its cycle. All ticks count from the one at which it makes its move.
@@ -32,6 +34,8 @@ pub struct Course {
     pub by_x: Bits,
     pub by_y: Bits,
     pub rest: Bits,
+    /// The ticks at which it shoves y, which are some of those at which x carries it.
+    pub shoves: Bits,
 }
 
 impl Course {
@@ -77,6 +81,8 @@ struct Ride<'a> {
     glued: bool,
     /// How many times others may carry it.
     rests: RangeInclusive<i32>,
+    /// May it shove y?
+    shoves: bool,
 }
 
 /// How far a piston is in its cycle.
@@ -99,10 +105,11 @@ struct Trail {
     by_x: Bits,
     by_y: Bits,
     rest: Bits,
+    shoves: Bits,
     /// Per how far it was the number of the last ride for which there was no way to go on.
     dead: Vec<usize>,
     number: usize,
-    seen: HashSet<(i32, Bits, Bits, Bits)>,
+    seen: HashSet<(i32, [Bits; 4])>,
     found: Vec<Course>,
 }
 
@@ -111,8 +118,8 @@ impl Ride<'_> {
     fn go(&self, at: Past, trail: &mut Trail) -> bool {
         if at.tau == self.c {
             let found = at.p == self.m && self.rests.contains(&at.rests) && at.last_x > at.last_rest;
-            if found && trail.seen.insert((self.hold, trail.by_x.clone(), trail.by_y.clone(), trail.rest.clone())) {
-                trail.found.push(Course { hold: self.hold, cells: self.cells, beside: self.beside, by_x: trail.by_x.clone(), by_y: trail.by_y.clone(), rest: trail.rest.clone() });
+            if found && trail.seen.insert((self.hold, [&trail.by_x, &trail.by_y, &trail.rest, &trail.shoves].map(Bits::clone))) {
+                trail.found.push(Course { hold: self.hold, cells: self.cells, beside: self.beside, by_x: trail.by_x.clone(), by_y: trail.by_y.clone(), rest: trail.rest.clone(), shoves: trail.shoves.clone() });
             }
             return found;
         }
@@ -147,7 +154,8 @@ impl Ride<'_> {
         }
         let carried = on_x || on_y;
         // Where a pusher touches its victim, others would shove it into that, and so would x if it goes first.
-        let shoves = !self.pull && touch_y && (on_x || !on_y);
+        let shove = self.shoves && !self.pull && touch_y && on_x && go_y;
+        let shoves = !self.pull && touch_y && (on_x || !on_y) && !shove;
         let idle = !carried && (at.rests == *self.rests.end() || !self.moving.has(tick));
         let mut found = false;
         let mut with = Past { p: at.p + 1, last: tau, rests: at.rests + i32::from(!carried), ..at };
@@ -160,7 +168,11 @@ impl Ride<'_> {
             if !carried {
                 with.last_rest = tau;
             }
+            if shove {
+                trail.shoves.add(tick);
+            }
             found = self.go(with, trail);
+            trail.shoves.remove(tick);
             for list in [&mut trail.by_x, &mut trail.by_y, &mut trail.rest] { list.remove(tick); }
         }
         // There must be time left for the other moves.
@@ -173,7 +185,7 @@ impl Ride<'_> {
 pub fn courses(x: &Bits, y: &Bits, moving: &Bits, c: i32, pull: bool, unusual: Unusual, rests: RangeInclusive<i32>) -> Vec<Course> {
     let m = x.count() as i32;
     let dead = vec![0; (4 * c * (m + 1) * (m + 1)) as usize];
-    let mut trail = Trail { by_x: Bits::default(), by_y: Bits::default(), rest: Bits::default(), dead, number: 0, seen: HashSet::new(), found: vec![] };
+    let mut trail = Trail { by_x: Bits::default(), by_y: Bits::default(), rest: Bits::default(), shoves: Bits::default(), dead, number: 0, seen: HashSet::new(), found: vec![] };
     let more = unusual >= Unusual::Glue;
     for hold in 0..=if unusual >= Unusual::Hold { c - 2 * m - 4 } else { 0.min(c - 2 * m - 4) } {
         let start = if pull { c - 2 - hold } else { 0 };
@@ -182,7 +194,7 @@ pub fn courses(x: &Bits, y: &Bits, moving: &Bits, c: i32, pull: bool, unusual: U
             for beside in std::iter::once(None).chain((0..=if more { m } else { -1 }).map(Some)) {
                 for glued in if pull { &[true][..] } else { &[true, false] }.iter().copied() {
                     trail.number += 1;
-                    let ride = Ride { x, y, moving, c, m, pull, hold, start, cells, from, beside, glued, rests: rests.clone() };
+                    let ride = Ride { x, y, moving, c, m, pull, hold, start, cells, from, beside, glued, rests: rests.clone(), shoves: unusual >= Unusual::Shoves };
                     ride.go(Past { tau: 0, dx: 0, dy, p: 0, rests: 0, last: -2, last_x: -1, last_rest: -1 }, &mut trail);
                 }
             }
@@ -199,20 +211,20 @@ enum By {
     Victim,
 }
 
-/// A way for the builder: who carries a piston at each tick, and how long it holds.
-type Found = (Vec<By>, i32);
+/// A way for the builder: who carries a piston at each tick, how long it holds, and when it shoves what it pushes.
+type Found = (Vec<By>, i32, Bits);
 
 /// All ways of a piston that x brings to make the move of y at tick 0, those in which others carry it the least first.
 fn ways(x: &Bits, y: &Bits, moving: &Bits, c: i32, pull: bool) -> Vec<Found> {
-    let found: BTreeSet<_> = courses(x, y, moving, c, pull, Unusual::Carried, 0..=x.count() as i32 - 1).into_iter().map(|course| {
+    let found: BTreeSet<_> = courses(x, y, moving, c, pull, Unusual::Shoves, 0..=x.count() as i32 - 1).into_iter().map(|course| {
         let by = (0..c as usize).map(|t| match () {
             () if course.by_x.has(t) || course.rest.has(t) => By::Source,
             () if course.by_y.has(t) => By::Victim,
             () => By::Nobody,
         }).collect::<Vec<_>>();
-        (course.rest.count(), course.hold, by)
+        (course.shoves.count(), course.rest.count(), course.hold, by, course.shoves)
     }).collect();
-    found.into_iter().map(|(_, hold, by)| (by, hold)).collect()
+    found.into_iter().map(|(_, _, hold, by, shoves)| (by, hold, shoves)).collect()
 }
 
 /// What pistons can do between segments with these words, worked out when first asked for.
@@ -241,18 +253,33 @@ impl Ways {
         self.known.entry((x, y, moving, pull)).or_insert_with_key(|(x, y, moving, _)| ways(x, y, moving, c, pull))
     }
 
+    /// The moves of y that pistons that x brings can make, when they make one of `ticks` or shove y as they do so.
+    fn made(&mut self, x: &Bits, y: &Bits, ticks: &Bits, moving: &Bits, kinds: &[bool]) -> Bits {
+        let (mut made, c) = (Bits::default(), self.c as usize);
+        for t in ticks.iter() {
+            for &pull in kinds {
+                for (_, _, shoves) in self.of(x, y, t as i32, pull, moving) {
+                    made.add(t);
+                    shoves.iter().for_each(|u| made.add((t + u) % c));
+                }
+            }
+        }
+        made
+    }
+
     /// Can the others together make all moves of every segment?
     pub fn work(&mut self, words: &[Bits]) -> bool {
         let (moving, kinds) = (words.iter().fold(Bits::default(), Bits::or), self.kinds());
-        (0..words.len()).all(|v| words[v].iter().all(|t| {
-            (0..words.len()).any(|s| s != v && kinds.iter().any(|&pull| !self.of(&words[s], &words[v], t as i32, pull, &moving).is_empty()))
-        }))
+        (0..words.len()).all(|v| {
+            let made = (0..words.len()).filter(|&s| s != v).fold(Bits::default(), |made, s| made.or(&self.made(&words[s], &words[v], &words[v], &moving, &kinds)));
+            words[v].within(&made)
+        })
     }
 
     /// Can pistons that x brings make the moves of y at these ticks? `words`: those of all segments.
     pub fn able(&mut self, x: &Bits, y: &Bits, ticks: &Bits, words: &[Bits]) -> bool {
         let (moving, kinds) = (words.iter().fold(Bits::default(), Bits::or), self.kinds());
-        ticks.iter().all(|t| kinds.iter().any(|&pull| !self.of(x, y, t as i32, pull, &moving).is_empty()))
+        ticks.within(&self.made(x, y, ticks, &moving, &kinds))
     }
 
     /// Any segment may make the moves of any other, in every way, as far as `pairs` says so for the one that brings the pistons and the other.
@@ -272,19 +299,19 @@ impl Ways {
 
     /// The moves that these arrows could make, in every way. An arrow: its victim, the segment that brings the pistons, and whether it pulls.
     pub fn moves(&mut self, words: &[Bits], arrows: &[(usize, usize, bool)]) -> Vec<Move> {
-        let moving = words.iter().fold(Bits::default(), Bits::or);
+        let (c, moving) = (self.c, words.iter().fold(Bits::default(), Bits::or));
         let mut moves = vec![];
         for &(victim, source, pull) in arrows {
             for tick in words[victim].iter().map(|t| t as i32) {
                 let mut ways: Vec<Way> = vec![];
                 let later = (self.c - tick) as usize;
-                for (by, hold) in self.of(&words[source], &words[victim], tick, pull, &moving) {
+                for (by, hold, shoves) in self.of(&words[source], &words[victim], tick, pull, &moving) {
                     let by = by.iter().cycle().skip(later).take(by.len()).map(|by| match by {
                         By::Nobody => None,
                         By::Source => Some(source),
                         By::Victim => Some(victim),
                     }).collect();
-                    let way = Way { by, hold: *hold };
+                    let way = Way { by, hold: *hold, shoves: shoves.iter().map(|t| (t + tick as usize) % c as usize).collect() };
                     if !ways.contains(&way) {
                         ways.push(way);
                     }

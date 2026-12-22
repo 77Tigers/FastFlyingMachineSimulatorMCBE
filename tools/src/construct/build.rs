@@ -7,7 +7,7 @@
 use super::bits::Bits;
 use super::layout::{step, Cell, Kind, Lane, Layout};
 use super::loads::{self, Riders};
-use super::physics::{middle, Atom, On, Role};
+use super::physics::{middle, Atom, Joint, On, Role};
 use super::plan::{Feed, Group, Memory, Near, Never, Plan, Spot};
 use super::side_by_side;
 use std::cell;
@@ -281,6 +281,7 @@ impl<'a> Builder<'a> {
     fn layout(&self, state: &State) -> Layout {
         let mut world = self.plan.world.clone();
         world.slime = self.materials(state);
+        world.together = self.chains(state).into_iter().map(|(of, with, tick, _)| Joint { of, with, tick, blocks: None }).collect();
         world.pistons = state.pistons.iter().map(|p| self.plan.world.pistons[p.spot].clone()).collect();
         let mut cells: Vec<Cell> = state.glue.iter().enumerate()
             .flat_map(|(segment, glue)| glue.iter().map(move |&(i, x)| Cell { segment, kind: Kind::Glue, lane: lane(i), x })).collect();

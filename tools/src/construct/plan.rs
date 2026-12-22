@@ -80,8 +80,18 @@ pub struct Share {
     /// The arrow that they belong to: its number in the group.
     pub arrow: usize,
     pub moves: Bits,
+    /// Those of them that a piston makes by shoving, besides the one for which it fires.
+    pub shoves: Bits,
+    /// So many pistons it takes.
+    pub pistons: usize,
     /// The spots for its pistons. All of a column must be of the same `Piston::column`.
     pub spots: Vec<usize>,
+}
+
+impl Share {
+    fn key(&self) -> (usize, &Bits, &Bits) {
+        (self.arrow, &self.moves, &self.shoves)
+    }
 }
 
 /// The moves of one segment, to be shared out over the arrows.
@@ -97,8 +107,8 @@ pub struct Group {
 }
 
 impl Group {
-    pub fn find(&self, arrow: usize, moves: &Bits) -> Option<usize> {
-        self.shares.binary_search_by(|share| (share.arrow, &share.moves).cmp(&(arrow, moves))).ok()
+    pub fn find(&self, arrow: usize, moves: &Bits, shoves: &Bits) -> Option<usize> {
+        self.shares.binary_search_by(|share| share.key().cmp(&(arrow, moves, shoves))).ok()
     }
 }
 
@@ -198,18 +208,18 @@ impl Plan {
                 None => to.counts = vec![to.moves.count()],
             }
             for share in &group.shares {
-                to.shares.push(Share { arrow: to.counts.len() - 1, moves: share.moves.clone(), spots: share.spots.iter().map(|s| s + from).collect() });
+                to.shares.push(Share { arrow: to.counts.len() - 1, moves: share.moves.clone(), shoves: share.shoves.clone(), pistons: share.pistons, spots: share.spots.iter().map(|s| s + from).collect() });
             }
         }
         // Where the arrows are free, several of them may have the same share.
         for group in &mut plan.groups {
-            group.shares.sort_by(|a, b| (a.arrow, &a.moves).cmp(&(b.arrow, &b.moves)));
-            group.shares.dedup_by(|b, a| (a.arrow, &a.moves) == (b.arrow, &b.moves) && { a.spots.append(&mut b.spots); true });
+            group.shares.sort_by(|a, b| a.key().cmp(&b.key()));
+            group.shares.dedup_by(|b, a| a.key() == b.key() && { a.spots.append(&mut b.spots); true });
             // Then pistons that different segments bring can take turns, if they move the same.
             let mut columns = HashMap::new();
             for spot in group.shares.iter().filter(|_| group.arrows.is_empty()).flat_map(|share| &share.spots) {
                 let q = &mut plan.world.pistons[*spot];
-                let roles: Vec<_> = q.roles.iter().map(|r| (r.fire, r.x, r.track.moves.clone(), r.wait.clone())).collect();
+                let roles: Vec<_> = q.roles.iter().map(|r| (r.fire, r.x, r.track.moves.clone(), r.wait.clone(), r.shoves.clone())).collect();
                 q.column = *columns.entry((q.sticky, q.face, roles)).or_insert(q.column);
             }
         }

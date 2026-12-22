@@ -9,6 +9,7 @@ pub mod export;
 pub mod import;
 pub mod layout;
 mod loads;
+pub mod orders;
 pub mod physics;
 pub mod plan;
 pub mod schedule;

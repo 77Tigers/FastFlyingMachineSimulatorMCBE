@@ -132,6 +132,9 @@ impl Builder<'_> {
                 break; // it cannot get better
             }
             if let Some(next) = self.place(state, job, options[o].0, at, &costs, &loads, &riding[o]) {
+                if !self.driven(&next) {
+                    continue;
+                }
                 let energy = self.energy(&self.loads(&next));
                 heavy |= energy > most;
                 if energy <= most && found.as_ref().is_none_or(|f| energy < f.0) {

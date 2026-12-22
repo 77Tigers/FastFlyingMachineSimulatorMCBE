@@ -168,12 +168,12 @@ impl Symmetry {
         }).collect::<Option<Vec<_>>>()?;
         let share = plan.groups.iter().enumerate().map(|(g, from)| from.shares.iter().map(|share| {
             let arrow: &Vec<usize> = &arrow[g];
-            plan.groups[group[g]].find(arrow[share.arrow], &later(&share.moves, tick, c))
+            plan.groups[group[g]].find(arrow[share.arrow], &later(&share.moves, tick, c), &later(&share.shoves, tick, c))
         }).collect()).collect();
         // The image of a spot does the same with the other segments.
         let key = |i: usize, map: &dyn Fn(usize) -> usize, tick: i32| {
             let (spot, q) = (&plan.spots[i], &plan.world.pistons[i]);
-            let mut roles: Vec<_> = q.roles.iter().map(|r| ((r.fire + tick) % c, later(&r.track.moves, tick, c))).collect();
+            let mut roles: Vec<_> = q.roles.iter().map(|r| ((r.fire + tick) % c, later(&r.track.moves, tick, c), later(&r.shoves, tick, c))).collect();
             roles.sort();
             (map(spot.source), map(q.victim), spot.plate, q.sticky, roles)
         };

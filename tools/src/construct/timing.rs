@@ -68,8 +68,9 @@ pub struct Move {
 pub struct Way {
     /// For each tick: the segment that carries it, if any.
     pub by: Vec<Option<usize>>,
-    /// See `Role::hold`.
+    /// See `Role::hold` and `Role::shoves`.
     pub hold: i32,
+    pub shoves: Bits,
 }
 
 impl Timing {
@@ -92,7 +93,8 @@ impl Timing {
                 Some(&"way") => {
                     let m = moves.last_mut().ok_or("way before move")?;
                     let by = part[1].chars().map(|letter| (letter as usize).checked_sub(FIRST)).collect();
-                    m.ways.push(Way { by, hold: number(2).unwrap_or(0) as i32 });
+                    let shoves = part.get(3).map_or(Ok(Bits::default()), |list| list.split(',').map(|t| t.parse::<usize>().map_err(|_| format!("bad line: {line}"))).collect())?;
+                    m.ways.push(Way { by, hold: number(2).unwrap_or(0) as i32, shoves });
                 }
                 Some(&"extra") => {
                     extra.insert(number(1)?, number(2)?);
@@ -139,7 +141,8 @@ impl Timing {
         for m in &self.moves {
             out += &format!("move {} {} {} {}\n", m.victim, m.tick, if m.pull { "pull" } else { "push" }, m.source);
             for way in &m.ways {
-                out += &format!("way {} {}\n", way.by.iter().map(|by| by.map_or('.', |s| char::from_u32((FIRST + s) as u32).unwrap())).collect::<String>(), way.hold);
+                let shoves = if way.shoves.is_empty() { String::new() } else { format!(" {}", way.shoves.iter().map(|t| t.to_string()).collect::<Vec<_>>().join(",")) };
+                out += &format!("way {} {}{shoves}\n", way.by.iter().map(|by| by.map_or('.', |s| char::from_u32((FIRST + s) as u32).unwrap())).collect::<String>(), way.hold);
             }
         }
         out
@@ -163,7 +166,7 @@ impl Timing {
         }
         let new = |s: usize| own.iter().position(|&o| o == s).unwrap();
         let moves = moves.iter().map(|m| Move {
-            victim: 0, source: 1, ways: m.ways.iter().map(|w| Way { by: w.by.iter().map(|by| by.map(new)).collect(), ..*w }).collect(), ..**m
+            victim: 0, source: 1, ways: m.ways.iter().map(|w| Way { by: w.by.iter().map(|by| by.map(new)).collect(), ..w.clone() }).collect(), ..**m
         }).collect();
         (names.clone(), Timing { arrows: BTreeMap::new(), c: self.c, words: names.iter().map(|n| self.words[n[0]].clone()).collect(), moves, extra: BTreeMap::new(), without: self.without })
     }
@@ -178,9 +181,9 @@ impl Timing {
                 let source = role.source(q.victim).ok_or("a piston that nobody brings")?;
                 let by = (0..world.c).map(|t| {
                     let carry = role.carry[t as usize];
-                    if carry.has(source) && !(world.touches(q, role, t) && carry.has(q.victim)) { Some(source) } else { carry.iter().min() }
+                    if carry.has(source) && (role.shoves.has(t as usize) || !(world.touches(q, role, t) && carry.has(q.victim))) { Some(source) } else { carry.iter().min() }
                 }).collect();
-                let way = Way { by, hold: role.hold };
+                let way = Way { by, hold: role.hold, shoves: role.shoves.clone() };
                 let new = Move { victim: q.victim, tick, pull: q.sticky, source, ways: vec![] };
                 let at = moves.iter().position(|m| new == Move { ways: vec![], ..m.clone() }).unwrap_or(moves.len());
                 if at == moves.len() {
@@ -194,7 +197,9 @@ impl Timing {
         // Where several segments bring the pistons that take turns, no arrow has moves of its own.
         let shared: BTreeSet<usize> = moves.iter().filter(|m| moves.iter().any(|o| (o.victim, o.tick) == (m.victim, m.tick) && o != *m)).map(|m| m.victim).collect();
         let mut arrows = BTreeMap::new();
-        moves.iter().filter(|m| !shared.contains(&m.victim)).for_each(|m| *arrows.entry((m.victim, m.source, m.pull)).or_default() += 1);
+        // A piston that shoves makes several moves of its arrow.
+        let made = |m: &Move| 1 + m.ways.iter().map(|w| w.shoves.count()).max().unwrap_or(0);
+        moves.iter().filter(|m| !shared.contains(&m.victim)).for_each(|m| *arrows.entry((m.victim, m.source, m.pull)).or_default() += made(m));
         Ok(Timing { arrows, c: world.c, words: world.segments.clone(), moves, extra: BTreeMap::new(), without: Without::default() })
     }
 }
