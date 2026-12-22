@@ -152,6 +152,7 @@ Pointing at the push limit shows the heaviest move: its blocks and piston in the
 **Make lighter** is one list of lighter flyers of the same speed: the suggestions below, and what **Explore** finds. It first builds this graph as light as it gets,
 then it makes small changes of the graph; the flyer in view stays until one is clicked. **Auto** puts every lighter one in view until it is stopped (one undo step). **May change**
 says what they may do to the graph: nothing (`--same`; with Auto it improves the blocks of this graph until it is stopped), moves and arrows (no flyer may have fewer segments, `--keep`), or anything.
+**Effort** is how many times the usual work goes into trying each suggestion, and into Explore before it stops.
 Segments that are locked (P) keep their blocks, their moves and the pistons that move them (`--lock 0,3`). A segment gets other moves, goes, is split or joined to another one, all but a part of the flyer goes, or the cycle gets longer or shorter; the arrows are
 free. Every builder keeps the lightest few flyers of every size and changes one of them at a time, and they share what they find
 (`tools/src/construct/build/explore.rs`, what pistons can do for such words is in `ways.rs`). It stops when three times the work that the lowest PL took

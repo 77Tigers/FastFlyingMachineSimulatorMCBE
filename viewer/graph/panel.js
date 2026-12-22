@@ -6,7 +6,6 @@ import {read,write} from './text.js?v=__GRAPH_HASH__';
 import {bodyName,identify} from './blocks.js?v=__GRAPH_HASH__';
 import {load} from './constructor.js?v=__GRAPH_HASH__';
 import {maker} from './maker.js?v=__GRAPH_HASH__';
-import {describe} from './suggest.js?v=__GRAPH_HASH__';
 import {parseFlyer} from '../flyer-io.js?v=__IO_HASH__';
 
 const $=id=>document.getElementById(id);
@@ -581,11 +580,14 @@ function start(on=false){
 // ---- Explore: first the lightest flyer of this graph, then small changes of the graph (explore.rs). What it finds goes into the list of suggestions;
 // with `auto` it is put in view at once, as one undo step in all, and it goes on until it is told to stop.
 let seeking=null,later=null; // seeking: what it is at; later: {auto} when there is no flyer of this graph yet to start from
+let inVain=null; // the finds after an Explore that added none to them, for as long as they are the same ones
 let finds=[]; // {find:true, pl, bytes, marks, text: the timing if the graph is another one, names and graph if not, free: without blocks that the flyer in view has, kept: see graphOfFind}
-const scout=maker({
+const effort=()=>2**Number($('effort').value);
+const showEffort=()=>{const label=`${effort()}×`;$('effort-label').textContent=label;$('effort').setAttribute('aria-valuetext',label);};
+const scout=maker({effort,
   found({bytes,marks,weight,explored,text}){
     const pl=Math.floor(weight),{names,graph,free,kept}=seeking,one={find:true,pl,bytes,marks,text:explored?text:null,names,graph,free,kept};
-    finds=[one,...finds.filter(old=>old.pl!==pl)];
+    finds=[one,...finds.filter(old=>old.pl!==pl)];seeking.found=true;
     if(seeking.auto)takeFind(one);
     showAdvice();
   },
@@ -624,10 +626,11 @@ function blockOf(name){
   const at=id=>id.split(',').map(Number),all=flyer.places.flat().map(at),corner=[0,1,2].map(k=>all.reduce((least,p)=>Math.min(least,p[k]),Infinity));
   return at(flyer.places[flyer.names.indexOf(name)][0]).map((v,k)=>v-corner[k]);
 }
-function stopSeeking(){scout.finish();doneSeeking();}
+function stopSeeking(){scout.finish();seeking.stopped=true;doneSeeking();}
 function doneSeeking(failed){
-  const {auto,went}=seeking;seeking=null;
-  tell(failed?`Cannot explore from this flyer: ${failed.error}`:went?`Now at PL ${flyer.pl}`:auto||!finds.length?'Found nothing lighter':'',!!failed);
+  const {auto,went,found,stopped}=seeking;seeking=null;
+  if(!failed&&!found&&!stopped)inVain=finds;
+  tell(failed?`Cannot explore from this flyer: ${failed.error}`:went?`Now at PL ${flyer.pl}`:auto?'Found nothing lighter':'',!!failed);
   refresh();showAdvice();
   if(auto&&went&&!held()&&$('auto-tidy').checked)tidy(); // it stayed as it was drawn meanwhile
 }
@@ -645,14 +648,14 @@ function showSeeking(){
     $(id).textContent=on?'Stop':name;$(id).setAttribute('aria-pressed',String(on));$(id).disabled=!port.editing();
   }
   const {share,explores}=seeking??{};
-  $('suggest-state').textContent=seeking?`${explores&&$('may').value!=='same'?'other graphs':'this graph'}${share===null?'…':` ${Math.round(100*share)}%`}`:advice.why||(!advice.done?'looking…':listed.length?'':'none found');
+  $('suggest-state').textContent=seeking?`${explores&&$('may').value!=='same'?'other graphs':'this graph'}${share===null?'…':` ${Math.round(100*share)}%`}`:inVain===finds?'nothing lighter found':advice.why||(!advice.done?'looking…':listed.length?'':'press Explore');
 }
 
 // ---- Suggestions: small changes that lower the PL (suggest.js), searched in a worker. Only the built PL counts,
 // so in Edit mode, while nothing else is built, the best ones are built from the flyer in view, a short build each (`check` of a suggestion: 'busy', or
 // {pl, bytes, marks} of the lightest flyer, or {failed}). Those that build lighter come first; taking one puts its flyer in view at once.
 let advice={key:'',list:[],done:true},adviser=null,preview=null,checking=null;
-const checker=maker({seeds:4,most:1.25,
+const checker=maker({seeds:4,most:1.25,effort,
   found(got){if(checking)checking.best=got;},
   ended(){
     const {one,best}=checking;checking=null;
@@ -743,12 +746,9 @@ function showAdvice(){
   const box=$('suggestions'),editing=port.editing(),shown=plNow(),stay=box.matches(':hover')?listed.filter(one=>advice.list.includes(one)||finds.includes(one)):[];
   const list=listed=[...stay,...ranked().filter(one=>!stay.includes(one))];
   box.replaceChildren(...list.map(one=>{
-    const button=document.createElement('button'),after=one.find?null:afterAdvice(one),built=one.find?one.pl:one.check?.pl;
+    const button=document.createElement('button'),built=one.find?one.pl:one.check?.pl;
     button.type='button';button.className=`suggestion${editing?'':' off'}${built?' built':one.check==='busy'?' busy':''}`;
-    const name=i=>i<one.names.length?one.names[i]:[...after.added][i-one.names.length];
     button.textContent=`${shown??'?'} → ${built??`${plAfter(one)}?`}`;
-    button.title=one.find?one.text?'Another graph, found by Explore':'The same graph, built lighter':`${describe(one.did,name)}\n`+(built?'Built: taking it puts that flyer in view':one.check==='busy'?'Being built…':'Estimated, not built yet');
-    if(!editing)button.title+=' · Switch to Edit mode to make this change';
     button.onmouseenter=()=>{preview=one;draw();};
     button.onmouseleave=()=>{if(preview===one){preview=null;draw();}};
     button.onclick=()=>{button.blur();take(one);};
@@ -783,7 +783,7 @@ function lines(nodes=graph.nodes,arrows=graph.arrows){
   for(const arrow of arrows)between.set(both(arrow),(between.get(both(arrow))||0)+1);
   return arrows.map(arrow=>{
     const pair=`${arrow.src}>${arrow.dst}`,nth=used.get(pair)||0;used.set(pair,nth+1);
-    return {arrow,line:curve(at.get(arrow.src),at.get(arrow.dst),nth,between.get(both(arrow))===1)};
+    return {arrow,line:curve(at.get(arrow.src),at.get(arrow.dst),nth,between.get(both(arrow))===1,shown('moves'))};
   });
 }
 function under(point){
@@ -1004,7 +1004,7 @@ function paint(){
     const from=nodeNamed(press.item.node),to=target&&nodeNamed(target),end=to?[to.x,to.y]:toGraph(mouse);
     if(!to&&press.fresh)el('circle',{cx:end[0],cy:end[1],r:R,class:'draft'},layer);
     if(distance([from.x,from.y],end)>R+6){
-      const d=to||press.fresh?curve([from.x,from.y],end,0,!to).d:`M${from.x},${from.y} L${end}`;
+      const d=to||press.fresh?curve([from.x,from.y],end,0,!to,shown('moves')).d:`M${from.x},${from.y} L${end}`;
       el('path',{d,class:`arrow draft ${press.kind}`,'marker-end':`url(#arrow-${press.kind})`},layer);
     }
   }
@@ -1040,7 +1040,7 @@ function paint(){
   if(handle){
     const here=grip&&'here',[x,y]=handle;
     if(!frame){const [a,b]=middleOf(press.moving);el('path',{d:`M${view.x+view.scale*a},${view.y+view.scale*b} L${x},${y}`,class:'frame'},board);}
-    el('title',{},el('circle',{cx:x,cy:y,r:10,class:classes('grip',here)},board)).textContent='Drag: turn and scale · Click: flip';
+    el('circle',{cx:x,cy:y,r:10,class:classes('grip',here),title:'Drag: turn and scale · Click: flip'},board);
     el('path',{d:'M-4,2.5 A4.5,4.5 0 1 1 4,2.5 M1,3 L4.4,3 L4.6,-.4',transform:`translate(${x} ${y})`,class:classes('sign',here)},board);
   }
   if(press?.mode==='box'){
@@ -1193,6 +1193,12 @@ $('build').onchange=()=>{
   if($('build').checked)wantFlyer();else if(make.busy||wish)stopBuilding();
 };
 $('may').onchange=()=>{saveSettings();$('may').blur();finds=[];again();wantAdvice();};
+$('effort').oninput=showEffort;
+$('effort').onchange=()=>{ // what could not be built is tried again; a search that goes on takes it over
+  saveSettings();$('effort').blur();stopChecking();inVain=null;
+  for(const one of advice.list)if(one.check?.failed)delete one.check;
+  showAdvice();check();
+};
 $('explore').onclick=()=>{$('explore').blur();seek(false);};
 $('auto').onclick=()=>{$('auto').blur();seek(true);};
 $('layout').onchange=()=>{saveSettings();$('layout').blur();$('hold').disabled=$('layout').value!=='seen';arrangeAll();fit();};
@@ -1212,12 +1218,12 @@ $('cycle').onkeydown=event=>{
   if(!$('cycle').value&&/^Arrow(Up|Down)$/.test(event.key))$('cycle').value=now.flyers[0]?.cycle??'';
 };
 function saveSettings(){
-  try{localStorage.setItem(SETTINGS,JSON.stringify({build:$('build').checked,may:$('may').value,autoTidy:$('auto-tidy').checked,held:$('hold').getAttribute('aria-pressed')==='true',without:[...without],arranged:$('layout').value,version:SHOWN_VERSION,show:Object.fromEntries(SHOWS.map(name=>[name,shown(name)]))}));}
+  try{localStorage.setItem(SETTINGS,JSON.stringify({build:$('build').checked,may:$('may').value,effort:effort(),autoTidy:$('auto-tidy').checked,held:$('hold').getAttribute('aria-pressed')==='true',without:[...without],arranged:$('layout').value,version:SHOWN_VERSION,show:Object.fromEntries(SHOWS.map(name=>[name,shown(name)]))}));}
   catch{/* Storage is optional. */}
 }
 try{
-  const {build,arranged:how,version,keep,may=keep===false?'any':'keep',held=false,autoTidy=false,without:off=[],show={}}=JSON.parse(localStorage.getItem(SETTINGS));
-  $('may').value=may;if(!$('may').value)$('may').value='keep';$('hold').setAttribute('aria-pressed',String(held===true));$('auto-tidy').checked=autoTidy===true;
+  const {build,arranged:how,version,keep,may=keep===false?'any':'keep',held=false,autoTidy=false,effort:times=1,without:off=[],show={}}=JSON.parse(localStorage.getItem(SETTINGS));
+  $('may').value=may;if(!$('may').value)$('may').value='keep';$('effort').value=Math.log2(times)||0;showEffort();$('hold').setAttribute('aria-pressed',String(held===true));$('auto-tidy').checked=autoTidy===true;
   for(const [name] of BLOCKS)if(off.includes(name))without.add(name);$('build').checked=build!==false&&build!=='off';
   if(how)$('layout').value=how;if(!$('layout').value)$('layout').value='seen';
   if(version===SHOWN_VERSION)for(const name of SHOWS)if(typeof show[name]==='boolean')$(`show-${name}`).checked=show[name];

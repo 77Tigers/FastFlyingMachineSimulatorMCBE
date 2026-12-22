@@ -2316,6 +2316,32 @@ const multiplayerPort={
   loadInitialFlyer:()=>loadInitialFlyer().catch(showError),
 };
 let bankLoaded=false,bankRequest=null;
+// Hover texts: not those of the browser, which come too soon, but once the mouse has been still for a while. A click or a key sends them away.
+const TIP=1000; // ms
+let tipOf=null,tipText='',tipTimer=0; // the element that the mouse is on, without its title meanwhile
+function hideTip(){clearTimeout(tipTimer);if($('tip').matches(':popover-open'))$('tip').hidePopover();}
+function leaveTip(){
+  hideTip();
+  if(tipOf&&tipText&&!tipOf.hasAttribute('title'))tipOf.setAttribute('title',tipText);
+  tipOf=null;tipText='';
+}
+document.addEventListener('pointermove',event=>{
+  const of=event.target instanceof Element?event.target.closest('[title]')??(tipOf?.contains(event.target)?tipOf:null):null;
+  if(tipOf&&of!==tipOf)leaveTip();
+  if(!of||event.pointerType==='touch')return;
+  tipOf=of;
+  if(of.hasAttribute('title')){tipText=of.getAttribute('title');of.removeAttribute('title');}
+  hideTip();
+  if(!event.buttons&&tipText)tipTimer=setTimeout(()=>{
+    if(!of.isConnected)return;
+    const tip=$('tip');tip.textContent=tipText;tip.showPopover();
+    const {width,height}=tip.getBoundingClientRect(),below=event.clientY+20;
+    tip.style.left=`${Math.max(4,Math.min(innerWidth-width-4,event.clientX))}px`;
+    tip.style.top=`${below+height<innerHeight-4?below:event.clientY-height-10}px`;
+  },TIP);
+});
+document.documentElement.addEventListener('pointerleave',leaveTip);
+for(const type of ['pointerdown','keydown','wheel'])document.addEventListener(type,hideTip,{capture:true,passive:true});
 const multiplayer=setupMultiplayer(multiplayerPort);
 async function initialize(){
   try{

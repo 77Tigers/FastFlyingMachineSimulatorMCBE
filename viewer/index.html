@@ -19,15 +19,15 @@
     <div id="step-counter"></div>
     <div class="segmented mode-switch" role="group" aria-label="Edit or view" title="View or edit the flyer and its graph (X)"><button id="mode-view" class="active" aria-pressed="true">View</button><button id="mode-edit" aria-pressed="false">Edit</button></div>
     <div id="status" role="status" aria-live="polite">Loading…</div>
-    <div class="segmented shows" role="group" aria-label="What to show"><button id="shows-flyer" type="button" aria-pressed="false" title="Only the flyer">Flyer</button><button id="shows-both" type="button" class="active" aria-pressed="true" title="The flyer and its graph">Both</button><button id="shows-graph" type="button" aria-pressed="false" title="Only the graph">Graph</button></div>
+    <div class="segmented shows" role="group" aria-label="What to show"><button id="shows-flyer" type="button" aria-pressed="false">Flyer</button><button id="shows-both" type="button" class="active" aria-pressed="true">Both</button><button id="shows-graph" type="button" aria-pressed="false">Graph</button></div>
     <div class="actions">
-      <button id="new-flyer" type="button" title="Start a new flyer">New</button>
-      <button id="open-bank" type="button" title="Flyer bank">Bank</button>
-      <label title="Open a .flyer file" tabindex="-1">Open<input id="file" type="file" accept=".flyer,application/octet-stream"></label>
-      <button id="export" type="button" disabled title="Download the flyer as it is at the start">Save</button>
+      <button id="new-flyer" type="button">New</button>
+      <button id="open-bank" type="button">Bank</button>
+      <label tabindex="-1">Open<input id="file" type="file" accept=".flyer,application/octet-stream"></label>
+      <button id="export" type="button" disabled>Save</button>
       <button id="copy-link" type="button" disabled title="Copy a link with this flyer and its graph in it. Nothing is uploaded">Link</button>
       <button id="host-session" type="button" title="Play together: invite others to this flyer">Host</button>
-      <button id="open-display" type="button" popovertarget="display-menu" title="How things look, and how fast the camera moves">Display</button>
+      <button id="open-display" type="button" popovertarget="display-menu">Display</button>
       <button id="open-help" type="button" aria-label="Help" title="Help">?</button>
     </div>
   </header>
@@ -54,7 +54,7 @@
         <div class="strip">
           <button id="undo" type="button" title="Undo (Z) · redo (Y)" disabled>Undo</button>
           <button id="tidy" type="button" title="Untangle the graph as it is drawn (T)" disabled>Tidy</button>
-          <select id="layout" title="How the graph is arranged" aria-label="How the graph is arranged"><option value="seen" selected>Camera</option><option value="up">Back to front ↑</option><option value="back">Back to front →</option><option value="circle">Main ring</option></select>
+          <select id="layout" aria-label="How the graph is arranged"><option value="seen" selected>Camera</option><option value="up">Back to front ↑</option><option value="back">Back to front →</option><option value="circle">Main ring</option></select>
           <button id="hold" type="button" aria-pressed="false" title="Keep the graph as it is while the camera turns">Lock</button>
           <label title="In redstone ticks. Empty: the usual cycle for this many moves">Cycle <input id="cycle" type="number" min="1" step="1" autocomplete="off" disabled></label>
           <p id="graph-state" role="status"></p>
@@ -68,11 +68,12 @@
       </section>
       <section><h2>Make lighter<output id="suggest-state"></output></h2>
         <div class="two">
-          <button id="explore" type="button" disabled title="Looks for lighter flyers as fast as this one: first with this graph, then with small changes of it. They come in the list below, your flyer stays as it is">Explore</button>
-          <button id="auto" type="button" disabled title="Explores until you stop it, and puts every lighter flyer in view at once. One undo brings yours back">Auto</button>
+          <button id="explore" type="button" disabled>Explore</button>
+          <button id="auto" type="button" disabled>Auto</button>
         </div>
-        <label class="choice" title="What Explore and Auto may change of the graph. Nothing: only lighter blocks for this graph. Moves and arrows: every segment stays. To protect some segments: point at one and press P">May change<select id="may"><option value="same">Nothing</option><option value="keep" selected>Moves and arrows</option><option value="any">Anything</option></select></label>
-        <div id="suggestions" class="suggestions" title="Lighter flyers as fast as this one. Point at one to see the change on the graph, click to take it (Edit mode)"></div>
+        <label class="choice">May change<select id="may"><option value="same">Nothing</option><option value="keep" selected>Moves and arrows</option><option value="any">Anything</option></select></label>
+        <label class="range"><span>Effort</span><input id="effort" type="range" min="0" max="4" step="1" value="0" autocomplete="off" aria-valuetext="1×"><output id="effort-label" for="effort">1×</output></label>
+        <div id="suggestions" class="suggestions"></div>
       </section>
       <section><h2>Graph</h2>
         <div class="pairs">
@@ -94,8 +95,8 @@
   <div id="display-menu" class="settings menu navigation-panel" popover aria-label="Display and controls">
     <section><h2>Display</h2>
       <div class="pairs">
-        <label title="The grid under the flyer"><input id="show-floor" type="checkbox" checked>Floor</label>
-        <label title="The camera moves along with the flyer"><input id="follow-flyer" type="checkbox" checked>Follow flyer</label>
+        <label><input id="show-floor" type="checkbox" checked>Floor</label>
+        <label><input id="follow-flyer" type="checkbox" checked>Follow flyer</label>
         <label title="While the flyer plays: segments light up when they move, arrows when their pistons move them"><input id="show-live" type="checkbox" checked>Live</label>
         <label title="Arranges the graph so that arrows do not cross: when the camera has turned and is still again, and when Auto stops"><input id="auto-tidy" type="checkbox">Auto tidy</label>
       </div>
@@ -107,6 +108,7 @@
       <label class="range"><span>Q / E</span><input id="rotate-speed" type="range" min="0" max="100" step="1" value="50" autocomplete="off" aria-valuetext="1×"><output id="rotate-speed-label" for="rotate-speed">1×</output></label>
     </section>
   </div>
+  <div id="tip" class="tip" popover="manual" aria-hidden="true"></div>
   <dialog id="bank-dialog" aria-labelledby="bank-title">
     <div class="bank-modal">
       <header class="bank-header"><h1 id="bank-title">Flyer bank</h1><span id="bank-summary" class="bank-summary"></span><button id="close-bank" class="bank-close" aria-label="Close flyer bank">✕</button></header>
@@ -115,7 +117,7 @@
           <input id="bank-search" type="search" placeholder="Search…" aria-label="Search flyers">
           <label class="bank-field">Push limit<span><select id="bank-min" aria-label="Lowest push limit"></select>–<select id="bank-max" aria-label="Highest push limit"></select></span></label>
           <label class="bank-field">Sort<select id="bank-sort"><option value="speed">Fastest</option><option value="blocks">Fewest blocks</option><option value="limit" selected>Push limit</option><option value="name">Name</option></select></label>
-          <div class="bank-tags-head"><span>Only</span><button id="bank-clear" class="bank-clear" title="Clear search and filters">clear</button></div>
+          <div class="bank-tags-head"><span>Only</span><button id="bank-clear" class="bank-clear">clear</button></div>
           <div class="bank-tag-filters" role="group" aria-label="Flyer categories, all selected must match">
             <label title="New speed records (over 0.002 bps better than lower limits), one-limit-higher improvements, and flyers within 0.005 bps of each kept limit's best"><input type="checkbox" id="filter-frontier" checked>At frontier</label>
             <label><input type="checkbox" id="filter-pushing">Pushing-only</label><label><input type="checkbox" id="filter-pulling">Pulling-only</label>
@@ -189,6 +191,8 @@
             <dt>The list</dt><dd>Lighter flyers. Point to see the change, click to take it. Without a ? it is already built</dd>
             <dt>Explore</dt><dd>Adds more to the list: first this graph, then others</dd>
             <dt>Auto</dt><dd>Explores and takes the best until you stop it. One undo brings yours back</dd>
+            <dt>May change</dt><dd>Nothing: only lighter blocks for this graph. Moves and arrows: every segment stays. Anything: segments may go too</dd>
+            <dt>Effort</dt><dd>How long each change in the list is tried, and how long Explore goes on without finding anything</dd>
           </dl>
         </section>
         <section><h2>Files and friends</h2>
