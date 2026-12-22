@@ -1011,6 +1011,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl33/mv4_three_segments.flyer": {
+      "sha256": "84949afe41929cd4acc3e7451005f483fb61d1ad96989c23b32e4a1fc40a72d5",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
+      "extensions": 10000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl33/nk_square_n7.flyer": {
       "sha256": "8b849d819d076df0cae67b033a2dd1d79742f31f57677f88b206c6795a4997e9",
       "ticks": 10000,

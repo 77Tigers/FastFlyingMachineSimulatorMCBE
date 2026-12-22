@@ -174,3 +174,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 6,seven_segments_2p5,14,2514,2500,44,17500
 34,mv4_six_segments,13,3347,3334,178,20000
 37,mv4_three_segments,13,3346,3333,97,10000
+33,mv4_three_segments,13,3347,3334,89,10000

@@ -12,6 +12,7 @@ No new kind of arrow in the graph: shoving is found by the builder itself.
 | tm_7pl, 6 segments, 2.5 bps | could not be read | **PL 7** in most seeds, else 8 | 7 | 80/80 |
 | mv4, 6 segments, 3.33 bps | no pistons at all | **PL 34** (15 to 50 s), banked | 43 | 80/80 |
 | mv4, 3 segments | | **PL 37** (8 s), banked | | 80/80 |
+| mv4, 3 segments: one half of the PL34 one, which is two flyers without an arrow between them (PL33 and PL34) | | **PL 33**, banked | | 80/80 |
 
 - mv4 with 4 segments: PL 40, with 5: PL 42 (quick checks only). With 7 and 9: not finished in 170 s.
 - Of the 127 small bank flyers the builder can go on from 124 (was 117). Left: tm_7pl (3 of its pistons), 2 others.
