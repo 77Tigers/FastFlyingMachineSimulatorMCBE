@@ -66,7 +66,6 @@ input[type=checkbox],input[type=range]{accent-color:var(--on);margin:0}
 .side{position:relative}
 .stage[data-shows=both]>.side::after{content:"";position:absolute;z-index:7;inset:0 0 var(--strip);border:2px solid transparent;pointer-events:none}
 .stage[data-shows=both]>.side.chosen::after{border-color:var(--on)}
-.stage[data-shows=both]>.side:not(.chosen)>.view{opacity:.8}
 #viewport:fullscreen::after{display:none}
 .edit-hotbar{flex:1;min-width:0;display:flex;gap:3px}
 .edit-slot{position:relative;flex:0 1 40px;min-width:0;height:38px;padding:0;border:1px solid var(--edge);border-radius:4px;background:#1b272c;overflow:hidden}

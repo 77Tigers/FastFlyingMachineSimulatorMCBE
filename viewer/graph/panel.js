@@ -1,6 +1,6 @@
 // The graph beside the flyer: shows the carry graph of the flyer in view, changes it, and has flyers built for it.
 // A graph is {nodes:[{name,x,y}],arrows:[{src,dst,kind,moves}],cycle}: arrows name their segments, cycle null is the usual one.
-import {el,R,curve,strokeWidth,arrowHeads,layout,pureRing,placeFor,rounded,distance} from './view.js?v=__GRAPH_HASH__';
+import {el,R,curve,strokeWidth,arrowHeads,layout,pureRing,rounded,distance} from './view.js?v=__GRAPH_HASH__';
 import {flyersOf,usualCycle} from './estimate.js?v=__GRAPH_HASH__';
 import {read,write} from './text.js?v=__GRAPH_HASH__';
 import {bodyName,identify} from './blocks.js?v=__GRAPH_HASH__';
@@ -237,12 +237,6 @@ function freeName(){
   const used=new Set(graph.nodes.map(node=>node.name));
   for(let i=0;;i++)if(!used.has(bodyName(i)))return bodyName(i);
 }
-/** Where a new segment goes with arrows from `sources` when the mouse is where it is. */
-function newPlace(sources,kind){
-  const at=toGraph(mouse),best=placeFor(at,sources.map(nodeNamed).map(({x,y})=>[x,y]),kind,graph.nodes.map(({x,y})=>[x,y]),$('layout').value,.75*SPACING);
-  const inView=[[best[0],view.x,board.clientWidth],[best[1],view.y,board.clientHeight]].every(([v,from,size])=>Math.abs(from+view.scale*v-size/2)<=size/2-R*view.scale);
-  return inView?best:at; // nothing moves to make room for it
-}
 function addNode([x,y]){
   const node={name:freeName(),x,y};
   graph.nodes.push(node);return node.name;
@@ -259,7 +253,7 @@ function extend(name,kind){
   const from=[...selection];
   if(name&&!from.some(src=>src!==name)){selection=new Set([name]);draw();return;}
   port.remember();
-  name??=addNode(newPlace(from,kind));
+  name??=addNode(toGraph(mouse));
   connect(from,name,kind);
   if(from.length<2)selection=new Set([name]); // so that further clicks make a chain
   changed();
@@ -462,7 +456,7 @@ function showFacts(){
   });
   if(wrong)warnings.add(`${wrong} segment${wrong>1?'s':''} short of moves`);
   if(real&&real.nodes.length&&!real.edges.length)warnings.add('nothing moves');
-  else if(real&&!real.exact&&real.nodes.length)warnings.add(!real.cycle?'no cycle: moves per second':flyer.done?'random order: moves on average':'measuring averages…');
+  else if(real&&!real.cycle&&real.nodes.length)warnings.add('never repeats itself: moves per second');
   const needs=list(limits);
   $('pl').textContent=needs===$('push-limit').value||!now.flyers.length||real&&!real.edges.length?'':needs.endsWith('?')?needs:`needs ${needs}`;
   $('speed').textContent=now.flyers.length?`${list(now.flyers.map(({moves,cycle})=>Number((10*moves/cycle).toFixed(2))))} bps`:'';
@@ -476,15 +470,18 @@ function showFacts(){
   if(graph.nodes.length||!flyer)say('');
   if(advice.list.length)showAdvice();
 }
+/** Whether an arrow has another number of moves from cycle to cycle, as chance says which piston fires first: its number is the average. */
+const varies=({moves})=>fresh()&&!!flyer.found?.cycle&&!flyer.found.exact&&Math.abs(moves-Math.round(moves))>=.05;
 /** A message in place of the graph. */
 function say(text){$('graph-note').textContent=text||(!graph.nodes.length&&port.editing()?'Double-click to add a segment':'');}
 // The line below the graph: a message for a moment, else what the build is at (in Edit mode only: in View mode nothing is built) and what is wrong.
 let message='',messageTimer=0,wrongs=[],state={text:'',bad:false};
 function showState(){
   const building=port.editing()?state.text:'',parts=[...building?[building]:[],...wrongs];
-  $('graph-state').textContent=message||parts.join(' · ')||(flyer?.graph&&!fresh()?'The flyer has another graph':'');
+  const hint=hover?.arrow&&varies(hover.arrow)?`Not the same every cycle: ${rounded(hover.arrow.moves)} on average. Which piston fires first is random`:'';
+  $('graph-state').textContent=message||hint||parts.join(' · ')||(flyer?.graph&&!fresh()?'The flyer has another graph':'');
   $('graph-state').title=$('graph-state').textContent;
-  $('graph-state').classList.toggle('warning',!!message||!!wrongs.length||!!building&&state.bad);
+  $('graph-state').classList.toggle('warning',!!message||!hint&&(!!wrongs.length||!!building&&state.bad));
   $('graph-state').classList.toggle('idle',!message&&!parts.length);
 }
 function note(text){
@@ -803,7 +800,8 @@ function aim(){
   board.style.cursor=grip?'grab':'';
   if(grip!==held)draw();
   if(old?.node===hover?.node&&old?.arrow===hover?.arrow)return false;
-  port.point(inFlyer(hover));return true;
+  port.point(inFlyer(hover));if(old?.arrow||hover?.arrow)showState();
+  return true;
 }
 // Around several selected segments is a frame with one handle: dragged, it turns and scales them around their middle, clicked it flips them.
 const chosen=()=>graph.nodes.filter(({name})=>selection.has(name));
@@ -999,10 +997,10 @@ function paint(){
       !after&&stretched.has(arrow)&&'stretch',live!==null&&more?.ticks.includes(live)&&'firing',status),
       'stroke-width':strokeWidth(arrow.moves),'marker-end':`url(#arrow-${arrow.kind})`},layer);
     const count=el('text',{x:a,y:b+4,class:classes('count',on,(status==='added'||status==='changed')&&'changed',extra&&'longer')},labels);
-    count.textContent=extra?`+${extra}`:rounded(arrow.moves);painted?.arrows.push([path,count]);
+    count.textContent=extra?`+${extra}`:`${!after&&varies(arrow)?'~':''}${rounded(arrow.moves)}`;painted?.arrows.push([path,count]);
   });
   if(press?.mode==='arrow'){
-    const from=nodeNamed(press.item.node),to=target&&nodeNamed(target),end=to?[to.x,to.y]:press.fresh?newPlace([from.name],press.kind):toGraph(mouse);
+    const from=nodeNamed(press.item.node),to=target&&nodeNamed(target),end=to?[to.x,to.y]:toGraph(mouse);
     if(!to&&press.fresh)el('circle',{cx:end[0],cy:end[1],r:R,class:'draft'},layer);
     if(distance([from.x,from.y],end)>R+6){
       const d=to||press.fresh?curve([from.x,from.y],end,0,!to).d:`M${from.x},${from.y} L${end}`;
@@ -1089,14 +1087,10 @@ board.addEventListener('pointermove',event=>{
   }else if(press.mode==='shape')reshape();
   else if(press.mode==='move'){
     for(const {node,x,y} of press.moving){node.x=x+dx/view.scale;node.y=y+dy/view.scale;}
-  }else{const to=under(mouse)?.node;press.over=to===press.item.node?null:to;press.fresh=dropsNew();}
+  }else{const to=under(mouse)?.node;press.over=to===press.item.node?null:to;press.fresh=!to&&onBoard();}
   draw();
 });
-/** Whether the arrow that is drawn ends in the open, where it makes a new segment. */
-function dropsNew(){
-  const {x,y}=nodeNamed(press.item.node);
-  return !press.over&&mouse[0]>=0&&mouse[1]>=0&&mouse[0]<=board.clientWidth&&mouse[1]<=board.clientHeight&&distance([x,y],toGraph(mouse))>2.5*R;
-}
+const onBoard=()=>mouse[0]>=0&&mouse[1]>=0&&mouse[0]<=board.clientWidth&&mouse[1]<=board.clientHeight;
 function click({button,item,shift,add,grip,took}){
   if(button===1)return;
   if(grip)return button===0&&mirror();
@@ -1120,7 +1114,7 @@ board.addEventListener('pointerup',event=>{
   if(!ended.mode)click(ended);
   else if(ended.mode==='arrow'&&(ended.over||ended.fresh)){
     port.remember();
-    const to=ended.over??addNode(newPlace([ended.item.node],ended.kind));
+    const to=ended.over??addNode(toGraph(mouse));
     connect([ended.item.node],to,ended.kind);if(!ended.over)selection=new Set([to]);
     changed();
   }

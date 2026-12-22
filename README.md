@@ -125,7 +125,7 @@ narrow column with all settings: Build, Make lighter, Graph, Pistons and Playing
 **The graph.** Beside the flyer stands its carry graph: slime and honey segments are nodes,
 and an arrow X → Y counts how often per cycle a piston brought by X pushes (blue) or pulls (red) Y. Flyer, Both and Graph in the bar
 choose what is shown; the line between them moves. A worker runs the flyer 600 ticks, or up to 6,200 when the random update order makes a
-number fractional (a piston that fires once in a few cycles makes the cycle that much longer instead). A number in a node is measured on the
+number fractional, shown as `~1.5` (a piston that fires once in a few cycles makes the cycle that much longer instead). A number in a node is measured on the
 flyer in view: the size of the segment's heaviest move. Point at a node or arrow to see it in the flyer, click to keep it.
 The bar under a
 segment shows when it moves during a cycle; point at it to see what its heaviest move takes along.
@@ -141,8 +141,8 @@ a small grey number where the graph alone needs another load, the heaviest segme
 (white glow), and what moves while the flyer plays (under Display). Pointing at a segment gives its length, and on the arrows how many blocks longer they
 make it (it could be that much shorter without that arrow, by the estimate, if the others stay as they are); pointing at an arrow shows the same under the segments. There is also the
 layout, used when a flyer is opened or another one is chosen: back to front (from bottom to top or from left to right, about; a graph that is only a ring is a circle), the main ring on a circle with all that hangs on it
-wound around it, or the bodies as the camera sees them: they follow it while it turns, which is the default. With **Auto tidy** (under Display, off at first) they are arranged when it has been still for half a second; **Lock** next to it keeps the graph as it is. **Tidy** untangles what is drawn and keeps its orientation. Moving segments is never an undo step, and undo leaves them where they are (`view.js`, in a worker: `arranger.js`). From back to front, a new segment
-goes in front of the one that pushes it, or behind the one that pulls it. An arrow that is the only one between two segments is straight.
+wound around it, or the bodies as the camera sees them: they follow it while it turns, which is the default. With **Auto tidy** (under Display, off at first) they are arranged when it has been still for half a second; **Lock** next to it keeps the graph as it is. **Tidy** untangles what is drawn and keeps its orientation. Moving segments is never an undo step, and undo leaves them where they are (`view.js`, in a worker: `arranger.js`). A new segment goes
+where the mouse is. An arrow that is the only one between two segments is straight.
 **Build** says whether a change of the graph makes a flyer for it. The constructor below runs as WebAssembly in eight workers (`panel.js`, `maker.js`), and the lightest flyer so far is shown about once a second.
 It builds in rounds: one anew, one from the lightest flyer so far, then both with twice the steps, and so on. It stops when it has done 3 times the
 work that it took to get to the lowest PL (and at least a quarter of `usual_steps`), counted in steps, so the same graph gives the same flyer on every computer.

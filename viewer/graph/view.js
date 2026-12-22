@@ -277,18 +277,6 @@ const tangled=(at,pairs)=>pairs.some(([a,b],k)=>pairs.slice(0,k).some(([c,d])=>a
   ||at.some((point,i)=>i!==a&&i!==b&&off(at[a],at[b],point)<.3));
 
 export const R=19; // of a node
-/** Where a new segment goes that was put at `point` with arrows of `kind` from the nodes at `sources`: in front of them if pushed, behind them if
- * pulled, as in most flyers, and off the `others`. `how`: as in layout; only from back to front has a front. `gap`: the least between nodes. */
-export function placeFor(point,sources,kind,others,how,gap){
-  const front={up:[0,-1],back:[1,0]}[how];if(!front||!sources.length)return point;
-  const way=front.map(v=>kind==='push'?v:-v),ahead=Math.min(...sources.map(p=>(point[0]-p[0])*way[0]+(point[1]-p[1])*way[1])),on=Math.max(0,gap-ahead);
-  if(!on)return point;
-  const [x,y]=[point[0]+way[0]*on,point[1]+way[1]*on];
-  for(let k=0;;k++){ // to the sides until there is room
-    const aside=Math.ceil(k/2)*(k%2?1:-1)*gap/2,at=[x+way[1]*aside,y+way[0]*aside];
-    if(others.every(p=>distance(p,at)>=.8*gap))return at;
-  }
-}
 /** The line of an arrow between nodes at a and b: straight if it is the only one between them (`alone`), else curved. Opposite arrows bend
  * away from each other; `nth` arrows before it already run the same way. Returns the path and its point at 0..1. */
 export function curve(a,b,nth=0,alone=false){
