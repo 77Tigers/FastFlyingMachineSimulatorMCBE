@@ -13,25 +13,6 @@ function cycleOf(history,from,to){
   return null;
 }
 
-/** The random update order can decide who brings a piston. Then a move counts for the arrow that makes it most often, so that all arrows have
- * whole numbers and can be built. `events`: arrow -> [[tick, piston]]. */
-function settled(events,cycle,from){
-  const moves=new Map(),all=new Map();   // body and tick of the cycle -> arrow -> its events
-  for(const [id,list] of events)for(const event of list){
-    const move=`${/>(\d+):/.exec(id)[1]}:${event[0]%cycle}`;
-    if(event[0]<from)continue;
-    if(!moves.has(move))moves.set(move,new Map());
-    const arrows=moves.get(move);
-    if(!arrows.has(id))arrows.set(id,[]);
-    arrows.get(id).push(event);
-  }
-  for(const arrows of moves.values()){
-    const [id]=[...arrows].reduce((a,b)=>b[1].length>a[1].length?b:a);
-    all.set(id,[...all.get(id)||[],...[...arrows.values()].flat()]);
-  }
-  return all;
-}
-
 /** Records who moved what, tick by tick; `graph()` turns the record into arrows. */
 export function recorder(bytes){
   const start=parseFlyer(bytes),{at,bodyOf,bodies}=identify(start);
@@ -91,7 +72,7 @@ export function recorder(bytes){
       const rounds=repeat?Array.from({length:MOST},(_,i)=>i+1).find(exactly):0;
       const cycle=repeat&&repeat*(rounds||1),cycles=cycle?Math.floor((tick-WARM)/cycle):(tick-WARM)/10;
       const from=cycle?tick-cycles*cycle:WARM;
-      const edges=[...cycle&&!rounds?settled(events,cycle,from):events].map(([id,list])=>{
+      const edges=[...events].map(([id,list])=>{
         const [,src,dst,pull]=/(\d+)>(\d+):(\w+)/.exec(id),now=list.filter(([t])=>t>=from);
         return {src:Number(src),dst:Number(dst),kind:pull==='true'?'pull':'push',moves:Math.round(1e6*now.length/cycles)/1e6,
           pistons:[...new Set(now.map(([,piston])=>piston))],ticks:cycle?[...new Set(now.map(([t])=>t%cycle))].sort((a,b)=>a-b):[]};
@@ -108,7 +89,7 @@ export function recorder(bytes){
 }
 
 /** Simulate and report graphs. A graph that repeats exactly is final after a short run; if the
- * random update order decides who brings a piston, look longer who does so most often. `step` advances
+ * random update order decides who brings a piston, keep averaging. `step` advances
  * one tick; `report` gets {graph, done} or {progress}. Stops after `budget` ms, or
  * as soon as `cancelled()` is true. */
 export async function analyse(bytes,step,report,{budget=20000,cancelled=()=>false}={}){
