@@ -2,7 +2,7 @@
 //! itself). The builder then only looks for a part of the flyer, the rest are its images.
 use super::crew::{parts, Pack};
 use super::{Lane, Bits, Plan, Mixer, Arc, State, At, lane, number, Builder, Job, Atom, Placed, Source, step, Kind};
-use crate::construct::physics::Track;
+use crate::construct::physics::{Link, Track};
 use std::collections::HashMap;
 
 pub(super) struct Symmetry {
@@ -19,10 +19,14 @@ pub(super) struct Symmetry {
     /// Per group and share: its image, if that is possible too.
     share: Vec<Vec<Option<usize>>>,
     spot: Vec<Option<usize>>,
+    /// The same for the relays of the plan.
+    relay: Vec<Option<usize>>,
+    /// Per relay the segment of the glue.
+    to: Vec<usize>,
     c: i32,
 }
 
-parts! { Symmetry { order turn tick segment shift group arrow share spot c } }
+parts! { Symmetry { order turn tick segment shift group arrow share spot relay to c } }
 
 /// The most images, the first one included: every turn gives itself again after so many.
 const MOST: usize = 4;
@@ -179,8 +183,12 @@ impl Symmetry {
         };
         let spots: HashMap<_, usize> = (0..plan.spots.len()).map(|i| (key(i, &|s| s, 0), i)).collect();
         let spot = (0..plan.spots.len()).map(|i| spots.get(&key(i, &|s| segment[s], tick)).copied()).collect();
-        let shift = all.iter().map(|s| s.made(-tick) + tick * per / c).collect();
-        Some(Symmetry { order, turn, tick, segment: segment.to_vec(), shift, group, arrow, share, spot, c })
+        let shift: Vec<i32> = all.iter().map(|s| s.made(-tick) + tick * per / c).collect();
+        let relay = plan.world.relays.iter().map(|l| {
+            let image = Link { from: segment[l.from], to: segment[l.to], ahead: l.ahead + shift[l.from] - shift[l.to], on: l.on };
+            plan.world.relays.iter().position(|r| *r == image)
+        }).collect();
+        Some(Symmetry { order, turn, tick, segment: segment.to_vec(), shift, group, arrow, share, spot, relay, to: plan.world.relays.iter().map(|l| l.to).collect(), c })
     }
 }
 
@@ -296,7 +304,7 @@ impl Builder<'_> {
             let last = &next.pistons[first];
             for &i in [last.source].iter().chain(last.blocks.iter()) {
                 let old = next.sources[i].as_ref()?;
-                let image = images.iter().fold(old.clone(), |image, _| y.source(next, &image));
+                let image = images.iter().try_fold(old.clone(), |image, _| y.source(next, &image))?;
                 if (image.segment, image.kind, image.at) != (old.segment, old.kind, old.at) {
                     return None;
                 }
@@ -310,7 +318,7 @@ impl Builder<'_> {
             atoms.push((Atom::Piston(spot), at));
             let mut source = |i: usize| {
                 let old = next.sources[i].clone().unwrap();
-                let image = y.source(next, &old);
+                let image = y.source(next, &old)?;
                 if let Some(i) = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| o.segment == image.segment && o.at == image.at && o.kind == image.kind)) {
                     return Some(i);
                 }
@@ -393,7 +401,7 @@ impl Symmetry {
         f64::from(self.shift[s])
     }
 
-    fn source(&self, state: &State, old: &Source) -> Source {
+    fn source(&self, state: &State, old: &Source) -> Option<Source> {
         let turn = |d: u8| {
             let (to, x) = step((0, 0), 0, d);
             (0..6).find(|&d| step((0, 0), 0, d) == (turned(self.turn, to), x)).unwrap()
@@ -403,7 +411,10 @@ impl Symmetry {
             Kind::Rod(d) => Kind::Rod(turn(d)),
             kind => kind,
         };
-        let place = |at: At| state.place(self, old.segment, at);
-        Source { segment: self.segment[old.segment], kind, at: place(old.at), through: old.through.map(place) }
+        let place = |s: usize, at: At| state.place(self, s, at);
+        // The glue that it faces moves with its own segment.
+        let of = old.relay.map_or(old.segment, |r| self.to[r]);
+        let relay = if let Some(r) = old.relay { Some(self.relay[r]?) } else { None };
+        Some(Source { segment: self.segment[old.segment], kind, at: place(old.segment, old.at), through: old.through.map(|glue| place(of, glue)), relay })
     }
 }

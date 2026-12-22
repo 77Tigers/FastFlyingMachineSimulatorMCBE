@@ -330,6 +330,7 @@ impl Builder<'_> {
             next.choice[g].clone_from(shares);
         }
         self.remove(&mut next, |p| gone.iter().any(|g| g.job == p.job)).then_some(())?;
+        self.rejoin(&mut next).ok()?;
         let mut atoms = self.atoms(&next);
         let first = next.orbits + 1;
         for p in come {
@@ -342,13 +343,14 @@ impl Builder<'_> {
             atoms.push((Atom::Piston(p.spot), p.at));
             let there = |next: &mut State, atoms: &mut Vec<(Atom, At)>, i: usize| -> Option<usize> {
                 let source = new.sources[i].as_ref().unwrap();
-                let same = |o: &Source| (o.segment, o.kind, o.at, o.through) == (source.segment, source.kind, source.at, source.through);
+                let same = |o: &Source| (o.segment, o.kind, o.at, o.through, o.relay) == (source.segment, source.kind, source.at, source.through, source.relay);
                 if let Some(i) = next.sources.iter().position(|o| o.as_ref().is_some_and(same)) {
                     return Some(i);
                 }
-                if let Some(glue) = source.through.filter(|glue| !next.glue[source.segment].contains(glue)) {
-                    self.put(next, atoms, source.segment, glue).then_some(())?;
-                    atoms.push((Atom::Glue(source.segment), glue));
+                let of = source.relay.map_or(source.segment, |r| self.plan.world.relays[r].to);
+                if let Some(glue) = source.through.filter(|glue| !next.glue[of].contains(glue)) {
+                    self.put(next, atoms, of, glue).then_some(())?;
+                    atoms.push((Atom::Glue(of), glue));
                 }
                 Self::source_atoms(source).all(|(a, at)| self.allowed(next, atoms, a, at)).then_some(())?;
                 atoms.extend(Self::source_atoms(source));

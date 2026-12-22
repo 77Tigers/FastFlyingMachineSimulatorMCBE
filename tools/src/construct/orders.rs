@@ -120,13 +120,13 @@ impl<'a> Orders<'a> {
     }
 
     /// Goes on from tick `tau` with the states from the i-th on. `next`: those of the next tick.
-    fn go(&mut self, tau: i32, states: &[State], i: usize, next: &mut Vec<State>) {
+    fn go(&mut self, tau: i32, states: &[State], i: usize, next: &mut [State]) {
         self.steps += 1;
         if self.steps >= self.most {
             return;
         }
         if i == states.len() {
-            let mut now = next.clone();
+            let mut now = next.to_vec();
             now.sort_unstable();
             now.dedup();
             if now.iter().any(|&state| self.hopeless(tau + 1, state) || self.hit(tau + 1, state.0)) {
@@ -141,7 +141,7 @@ impl<'a> Orders<'a> {
         let (p, moved) = states[i];
         let (since, y) = (self.since(tau), self.victim);
         let on = |s: &mut Self, news: &[State]| {
-            let mut next = next.clone();
+            let mut next = next.to_vec();
             next.extend(news);
             s.go(tau, states, i + 1, &mut next);
         };
@@ -283,7 +283,7 @@ impl<'a> Orders<'a> {
         let at_zero = |s: usize, dx: i32| dx - self.words[s].made(fire);
         let mut cells: Vec<(Atom, bool, i32)> = glue.iter().map(|g| (Atom::Glue(g.segment), g.side, at_zero(g.segment, g.dx))).collect();
         cells.push((if self.plate { Atom::Solid(self.victim) } else { Atom::Glue(self.victim) }, false, at_zero(self.victim, self.contact)));
-        let world = World { c, segments: self.words.to_vec(), slime: vec![true; self.words.len()], pistons: vec![], together: vec![], relays: vec![] };
+        let world = World { c, segments: self.words.to_vec(), slime: vec![true; self.words.len()], pistons: vec![], together: vec![], relays: vec![], strict: false };
         let roles = courses.iter().map(|moves| {
             let track = Track::new(c, moves.clone());
             let mut role = Role { x: -track.made(fire), track, fire, hold: self.hold, carry: vec![Carry::default(); c as usize], wait: Bits::default(), ago: 0, shoves: shoves.clone() };

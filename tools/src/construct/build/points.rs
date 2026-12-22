@@ -271,6 +271,7 @@ impl Builder<'_> {
         for g in 0..self.plan.groups.len() {
             jobs.extend(self.share(&mut state, g)?);
         }
+        self.rejoin(&mut state).ok()?;
         let mut lay = self.points(state, &jobs, &HashMap::new())?;
         let wide = 0.6 * (lay.points.len() as f64).sqrt();
         lay.at = lay.points.iter().map(|_| [wide * self.random(), wide * self.random(), 2.0 * self.random()]).collect();
@@ -301,6 +302,7 @@ impl Builder<'_> {
                 let gone: Vec<(usize, usize)> = gone.into_iter().filter_map(|share| state.shares(g, share)).flatten().collect();
                 state.choice.iter_mut().enumerate().for_each(|(g, shares)| shares.retain(|&share| !gone.contains(&(g, share))));
                 let new = self.share(&mut state, g)?;
+                self.rejoin(&mut state).ok()?;
                 let stay: Vec<&Range<usize>> = lay.orbits.iter().filter(|o| !gone.contains(&(first(o).0.0, first(o).0.1))).collect();
                 let jobs: Vec<Job> = stay.iter().map(|o| first(o).0).chain(new).collect();
                 let mut next = self.points(state, &jobs, &lay.orbits.iter().map(first).collect())?;
@@ -499,7 +501,7 @@ impl Builder<'_> {
                 continue;
             }
             new.blocks.push(if let Some(i) = self.block(&next, s, p) { i } else {
-                let block = self.source(&mut next, Source { segment: s, kind: Kind::Redstone, at: p, through: None })?;
+                let block = self.source(&mut next, Source { segment: s, kind: Kind::Redstone, at: p, through: None, relay: None })?;
                 atoms.extend(Self::source_atoms(&block));
                 Self::add(&mut next, block)
             });
@@ -512,8 +514,16 @@ impl Builder<'_> {
                 let s = f.near.segment;
                 let mut option = |kind, p, through: Option<At>| {
                     let blocks = if through.is_some() { far(&next, s, p) + 1.0 } else { far(&next, s, p).max(1.0) };
-                    options.push((slope[s] * (blocks + self.mixer.below(64) as f64 / 256.0), Source { segment: s, kind, at: p, through }));
+                    options.push((slope[s] * (blocks + self.mixer.below(64) as f64 / 256.0), Source { segment: s, kind, at: p, through, relay: None }));
                 };
+                if let Some(r) = f.relay {
+                    let new = self.facing(at, f, r);
+                    options.extend(new.into_iter().map(|o| {
+                        let blocks = slope[s] * far(&next, s, o.through.unwrap()) + slope[o.segment] * far(&next, o.segment, o.at).max(1.0);
+                        (blocks + self.mixer.below(64) as f64 / 256.0, o)
+                    }));
+                    continue;
+                }
                 if f.direct {
                     behind(at, f.near.dx, plan.world.pistons[spot].face).for_each(|(d, p)| option(Kind::Observer(d), p, None));
                     continue;
@@ -529,11 +539,12 @@ impl Builder<'_> {
             options.sort_by(|a, b| a.0.total_cmp(&b.0));
             let (more, source) = options.into_iter().find_map(|(more, o)| Some((more, self.source(&mut next, o)?)))?;
             cost += more;
-            atoms.extend(source.through.map(|g| (Atom::Glue(source.segment), g)).filter(|a| !atoms.contains(a)));
+            atoms.extend(source.through.map(|g| (Atom::Glue(source.relay.map_or(source.segment, |r| plan.world.relays[r].to)), g)).filter(|a| !atoms.contains(a)));
             atoms.extend(Self::source_atoms(&source));
             Self::add(&mut next, source)
         };
         next.pistons.push(new);
+        self.hold(&mut next, &mut vec![]);
         if state.symmetry.is_some() {
             self.repeat(state, &mut next)?;
             atoms = self.atoms(&next);
@@ -557,7 +568,7 @@ impl Builder<'_> {
             return out;
         }
         // Power blocks only hang on the glue, so they come last.
-        let hung = state.sources.iter().flatten().filter(|o| o.segment == s && o.through.is_none()).map(|o| (true, o.at));
+        let hung = state.sources.iter().flatten().filter(|o| o.segment == s && (o.through.is_none() || o.relay.is_some())).map(|o| (true, o.at));
         let mut blocks = state.glue[s].iter().map(|&at| (false, at)).chain(hung);
         let Some((_, first)) = blocks.next() else { return out };
         // The blocks that are left, with the closest one that is connected and how far that is.

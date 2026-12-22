@@ -21,6 +21,7 @@ pub mod crew;
 pub mod explore;
 mod free;
 mod glue;
+mod joints;
 pub mod known;
 mod mates;
 mod place;
@@ -37,13 +38,14 @@ use around::{Around, Market};
 use board::{around, behind, lane, moved, number, places, spread, stamp, Area, At, Costs, Lanes, Window, ANY, BLOCK, FAR, GLUE, KINDS, MIDDLE, OBSERVER, PULSE, ROD, ROW, SIDE};
 use crew::Crew;
 use free::{Clashes, AT_HAND};
+use joints::Joined;
 use price::{ranked, Price};
 pub use price::{score, weight};
 pub use search::{build, build_in, usual_steps, Outcome, Search, Watch};
 use search::{build_with, Found, BUILDERS, GROWTH};
 use squeeze::SQUEEZERS;
 use symmetry::Symmetry;
-pub(super) use tables::{Clashing, Tables};
+pub(super) use tables::{Blocks, Clashing, Tables};
 use tables::{code, every, BLOCKS, RIDES, RIDE_BESIDE, RIDE_GLUE, RIDE_OTHER};
 use ties::Ties;
 
@@ -93,8 +95,9 @@ struct Source {
     segment: usize,
     kind: Kind,
     at: At,
-    /// The glue that an observer or a lightning rod powers through.
+    /// The glue that an observer or a lightning rod powers through, and which of `World::relays` that is if it is of another segment.
     through: Option<At>,
+    relay: Option<usize>,
 }
 
 #[derive(Clone)]
@@ -102,6 +105,8 @@ struct State {
     /// Per group: how its moves are shared out.
     choice: Vec<Vec<usize>>,
     ties: Ties,
+    /// Which segments one stroke moves, see `rejoin`.
+    joined: Joined,
     glue: Vec<Vec<At>>,
     sources: Vec<Option<Source>>,
     pistons: Vec<Placed>,
@@ -213,7 +218,7 @@ impl<'a> Builder<'a> {
 
     fn source_atoms(source: &Source) -> impl Iterator<Item = (Atom, At)> + Clone {
         let s = source.segment;
-        let through = |on| source.through.map(|glue| (Atom::Power(s, on), glue));
+        let through = |on| source.through.map(|glue| (source.relay.map_or(Atom::Power(s, on), Atom::Through), glue));
         let (block, own, other) = match source.kind {
             Kind::Observer(d) => (Atom::Solid(s), None, through(On::Pulse).or(Some((Atom::Point(s, On::Pulse), beyond(source.at, d))))),
             Kind::Redstone | Kind::Rod(_) => (Atom::Solid(s), Some(Atom::Power(s, On::Still)), through(On::Still)),
@@ -227,7 +232,7 @@ impl<'a> Builder<'a> {
     /// A flyer without blocks yet.
     fn empty(&self, symmetry: Option<Arc<Symmetry>>) -> State {
         let choice = vec![vec![]; self.plan.groups.len()];
-        State { ties: self.ties(&choice).expect("the plan has materials"), choice, glue: vec![vec![]; self.n], sources: vec![], pistons: vec![], orbits: 0, symmetry, middle: (0, 0) }
+        State { ties: self.ties(&choice).expect("the plan has materials"), joined: Joined::default(), choice, glue: vec![vec![]; self.n], sources: vec![], pistons: vec![], orbits: 0, symmetry, middle: (0, 0) }
     }
 
     fn start(&mut self, tries: usize) -> Option<State> {
@@ -239,6 +244,7 @@ impl<'a> Builder<'a> {
         for g in 0..plan.groups.len() {
             todo.extend(self.share(&mut state, g)?);
         }
+        self.rejoin(&mut state).ok()?;
         self.mixer.shuffle(&mut todo);
         self.finish(state, todo, tries)
     }
@@ -281,7 +287,12 @@ impl<'a> Builder<'a> {
     fn layout(&self, state: &State) -> Layout {
         let mut world = self.plan.world.clone();
         world.slime = self.materials(state);
-        world.together = self.chains(state).into_iter().map(|(of, with, tick, _)| Joint { of, with, tick, blocks: None }).collect();
+        let mut used: Vec<usize> = state.sources.iter().flatten().filter_map(|o| o.relay).collect();
+        used.sort_unstable();
+        used.dedup();
+        world.relays = used.into_iter().map(|r| self.plan.world.relays[r]).collect();
+        world.strict = false;
+        world.together = self.chains(state).into_iter().map(|(of, with, tick)| Joint { of, with, tick, blocks: None }).collect();
         world.pistons = state.pistons.iter().map(|p| self.plan.world.pistons[p.spot].clone()).collect();
         let mut cells: Vec<Cell> = state.glue.iter().enumerate()
             .flat_map(|(segment, glue)| glue.iter().map(move |&(i, x)| Cell { segment, kind: Kind::Glue, lane: lane(i), x })).collect();

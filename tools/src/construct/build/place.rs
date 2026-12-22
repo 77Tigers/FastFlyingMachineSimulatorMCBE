@@ -23,6 +23,9 @@ impl Spot {
 
 impl Feed {
     pub(super) fn kind(&self) -> usize {
+        if self.relay.is_some() {
+            return GLUE;
+        }
         match (self.direct, self.on, self.glue) {
             (true, ..) => OBSERVER,
             (_, On::Still, false) => BLOCK,
@@ -95,6 +98,7 @@ impl Builder<'_> {
         let mut asked = vec![[false; KINDS]; self.n];
         let wants = around.used(options.iter().map(|o| o.1));
         wants.iter().map(|&i| &around.wants[i]).for_each(|want| asked[want.near.segment][want.what] = true);
+        for from in wants.iter().filter_map(|&i| around.wants[i].from) { asked[from.0][OBSERVER] = true; }
         for &kind in &[BLOCK, OBSERVER] { asked[group.victim][kind] |= options.iter().any(|o| plan.spots[o.0].plate > 0); }
         // All places where the blocks around its pistons may be.
         let mut news: Vec<Atom> = vec![];
@@ -211,7 +215,7 @@ impl Builder<'_> {
                 if i > 0 && n.behind() && !next.glue[s].contains(&places(n)[0]) {
                     let block = match self.block(&next, s, places(n)[0]) {
                         None if both == Some(n) => {
-                            let block = self.source(&mut next, Source { segment: s, kind: Kind::Redstone, at: places(n)[0], through: None })?;
+                            let block = self.source(&mut next, Source { segment: s, kind: Kind::Redstone, at: places(n)[0], through: None, relay: None })?;
                             atoms.extend(Self::source_atoms(&block));
                             touched.push(s);
                             Some(Self::add(&mut next, block))
@@ -240,6 +244,7 @@ impl Builder<'_> {
                 Self::add(&mut next, source)
             };
             next.pistons.last_mut().unwrap().source = source;
+            self.hold(&mut next, &mut touched);
             Some((next, touched))
         })?;
         touched.sort_unstable();
@@ -254,6 +259,26 @@ impl Builder<'_> {
         Some(next)
     }
 
+    /// Power through glue of another segment: the last piston needs that glue.
+    pub(super) fn hold(&self, state: &mut State, touched: &mut Vec<usize>) {
+        let last = state.pistons.last_mut().unwrap();
+        let source = state.sources[last.source].as_ref().unwrap();
+        if let (Some(r), Some(glue)) = (source.relay, source.through) {
+            let need = (self.plan.world.relays[r].to, glue);
+            touched.push(need.0);
+            if !last.needs.contains(&need) { last.needs.push(need); }
+        }
+    }
+
+    /// The observers or lightning rods for this power of a piston in this place, on every side of the glue that they face.
+    pub(super) fn facing(&self, at: At, feed: &Feed, relay: usize) -> Vec<Source> {
+        let link = self.plan.world.relays[relay];
+        places(at, &feed.near).into_iter().flat_map(|glue| (0..6u8).map(move |d| {
+            let kind = if link.on == On::Still { Kind::Rod(d ^ 1) } else { Kind::Observer(d ^ 1) };
+            Source { segment: link.from, kind, at: beyond((glue.0, glue.1 + link.ahead), d), through: Some(glue), relay: Some(relay) }
+        })).collect()
+    }
+
     /// The source of segment s that is in this place, if any.
     pub(super) fn block(&self, state: &State, s: usize, at: At) -> Option<usize> {
         state.sources.iter().position(|o| o.as_ref().is_some_and(|o| (o.segment, o.at) == (s, at)))
@@ -266,8 +291,15 @@ impl Builder<'_> {
         for f in &plan.spots[spot].feeds {
             let s = f.near.segment;
             let mut option = |c: u16, kind, at, through| if c != FAR {
-                options.push((prices.extra(loads, s, c), self.mixer.below(1 << 20), Source { segment: s, kind, at, through }));
+                options.push((prices.extra(loads, s, c), self.mixer.below(1 << 20), Source { segment: s, kind, at, through, relay: None }));
             };
+            if let Some(r) = f.relay {
+                options.extend(self.facing(at, f, r).into_iter().filter_map(|o| {
+                    let (glue, block) = (costs[s].at(GLUE, o.through?), costs[o.segment].at(OBSERVER, o.at));
+                    (glue != FAR && block != FAR).then(|| (prices.extra(loads, s, glue) + prices.extra(loads, o.segment, block), self.mixer.below(1 << 20), o))
+                }));
+                continue;
+            }
             if f.direct {
                 behind(at, f.near.dx, plan.world.pistons[spot].face).for_each(|(d, p)| option(costs[s].at(OBSERVER, p), Kind::Observer(d), p, None));
                 continue;
@@ -295,7 +327,7 @@ impl Builder<'_> {
 
     /// A block for a piston to push where glue would stick to it: redstone, or glass where the power of that is in the way.
     pub(super) fn plate(&mut self, state: &mut State, segment: usize, at: At) -> Option<Source> {
-        [Kind::Redstone, Kind::Glass].into_iter().find_map(|kind| self.source(state, Source { segment, kind, at, through: None }))
+        [Kind::Redstone, Kind::Glass].into_iter().find_map(|kind| self.source(state, Source { segment, kind, at, through: None, relay: None }))
     }
 
     /// Checks that a source may be where it is; an observer also gets its glue and a place behind that.
@@ -304,6 +336,12 @@ impl Builder<'_> {
         let Some(glue) = source.through else {
             return Self::source_atoms(&source).all(|(a, at)| self.allowed(state, &atoms, a, at)).then_some(source);
         };
+        if let Some(r) = source.relay {
+            let to = self.plan.world.relays[r].to;
+            let mut atoms = atoms;
+            self.glue(state, &mut atoms, to, glue)?;
+            return Self::source_atoms(&source).all(|(a, at)| self.allowed(state, &atoms, a, at)).then_some(source);
+        }
         let new = !state.glue[s].contains(&glue);
         let still = matches!(source.kind, Kind::Rod(_));
         let touched = if new { self.room(state, &atoms, Atom::Glue(s), glue)? } else { vec![] };

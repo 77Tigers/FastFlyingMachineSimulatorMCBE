@@ -1,6 +1,6 @@
 //! What the pistons of a share need around them. There may be more than a hundred sets of glue that can carry a piston, but they are made of the
 //! same few dozen blocks. So every block gets its price once per place, and then a set only costs some additions.
-use super::{Near, Atom, ANY, GLUE, Plan, BLOCK, HashMap, At, Mixer, Costs, Builder, State, Job, Area, Window, moved, behind, SIDE, number, MIDDLE, loads, OBSERVER, FAR};
+use super::{Near, Atom, ANY, GLUE, Plan, BLOCK, HashMap, At, Mixer, Costs, Builder, State, Job, Area, Window, moved, behind, SIDE, number, MIDDLE, loads, OBSERVER, FAR, places, beyond};
 
 /// A block near a piston, and what it has to be. `face`: an observer that faces the place, for a piston that faces this way.
 #[derive(Clone, Copy, PartialEq)]
@@ -10,6 +10,8 @@ pub(super) struct Want {
     pub face: Option<i32>,
     /// Is it power? Then the block may be one that is there already, whatever it is.
     pub feed: Option<Atom>,
+    /// Power through this glue comes from another segment: which one, and how much further the place is that it faces.
+    pub from: Option<(usize, i32)>,
 }
 
 /// The numbers in here are those of `Around::wants`; the one after the last of them stands for nothing.
@@ -60,7 +62,8 @@ impl Around {
             let (spot, piston) = (&plan.spots[spot], &plan.world.pistons[spot]);
             let mut all = vec![];
             let mut number = |near: Near, what: usize, face: Option<i32>, feed: Option<Atom>| {
-                let want = Want { near, what, face, feed };
+                let link = if let Some(Atom::Through(r)) = feed { Some(plan.world.relays[r]) } else { None };
+                let want = Want { near, what, face, feed, from: link.map(|l| (l.from, l.ahead)) };
                 let i = wants.iter().position(|w| *w == want).unwrap_or_else(|| {
                     wants.push(want);
                     wants.len() - 1
@@ -166,6 +169,12 @@ impl Builder<'_> {
         };
         let price = |i: usize, lane: usize, x: i32, at: At| {
             let want = &around.wants[i];
+            if let Some((from, ahead)) = want.from {
+                return places(at, &want.near).into_iter().map(|glue| {
+                    let block = (0..6).map(|d| costs[from].at(OBSERVER, beyond((glue.0, glue.1 + ahead), d))).min().unwrap();
+                    extra(want.near.segment, costs[want.near.segment].at(GLUE, glue)) + extra(from, block)
+                }).fold(f64::INFINITY, f64::min);
+            }
             let c = match want.face {
                 Some(face) => behind(at, want.near.dx, face).map(|(_, p)| costs[want.near.segment].at(want.what, p)).min().unwrap(),
                 None => costs[want.near.segment].least(want.what, lane, x + want.near.dx, want.near.side),

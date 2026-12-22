@@ -140,6 +140,7 @@ impl Builder<'_> {
         next.choice.iter_mut().enumerate().for_each(|(g, shares)| shares.retain(|&share| !gone.contains(&(g, share))));
         self.remove(&mut next, |p| gone.contains(&(p.job.0, p.job.1)));
         let jobs = self.share(&mut next, g)?;
+        self.rejoin(&mut next).ok()?;
         self.insert_all(next, jobs, most)
     }
 

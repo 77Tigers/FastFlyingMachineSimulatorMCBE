@@ -1,6 +1,7 @@
 //! Slime or honey. Nobody chooses it while a flyer is built: where the glue of two segments would stick together, they need different ones, and
 //! that is all that counts. So glue may go wherever two materials are still enough for all segments. The flyer gets its materials at the end.
 use super::crew::Pack;
+use super::joints::Joined;
 use super::{Builder, At, Lanes, every, ROW, State, Atom, HashMap};
 
 /// What is known about the materials of the segments, whatever they will be. Per segment a number: two that differ in the last bit only must have
@@ -67,8 +68,9 @@ impl Builder<'_> {
     }
 
     /// Per segment: the ones after it with glue that sticks to its own if it is the same.
-    pub(super) fn touching(&self, glue: &[Vec<At>]) -> Vec<Vec<u32>> {
+    pub(super) fn touching(&self, joined: &Joined, glue: &[Vec<At>]) -> Vec<Vec<u32>> {
         let mut touch = vec![false; self.n * self.n];
+        let joints = self.tables.joints(self.plan, joined);
         let (lanes, middle) = (Lanes::new(every(glue)), self.tables.middle);
         for (s, own) in glue.iter().enumerate() {
             for &(i, x) in own {
@@ -76,7 +78,7 @@ impl Builder<'_> {
                     for &(t, y) in lanes.at(j) {
                         let (t, bit) = (t as usize, (y - x + middle) as usize);
                         let pair = s.min(t) * self.n + s.max(t);
-                        if t != s && !touch[pair] && (y - x).abs() <= middle && self.tables.touch(s, t)[apart * self.tables.words + bit / 64] >> (bit % 64) & 1 == 1 {
+                        if t != s && !touch[pair] && (y - x).abs() <= middle && self.tables.touch(joints, s, t)[apart * self.tables.words + bit / 64] >> (bit % 64) & 1 == 1 {
                             touch[pair] = true;
                         }
                     }
@@ -89,7 +91,7 @@ impl Builder<'_> {
     /// Works out the ties of a state anew, after glue went. False if two materials are not enough.
     pub(super) fn untie(&self, state: &mut State) -> bool {
         let Some(mut ties) = self.ties(&state.choice) else { return false };
-        let fits = self.touching(&state.glue).into_iter().enumerate().all(|(s, others)| ties.tie(s, &others));
+        let fits = self.touching(&state.joined, &state.glue).into_iter().enumerate().all(|(s, others)| ties.tie(s, &others));
         if fits {
             state.ties = ties;
         }

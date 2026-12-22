@@ -1,7 +1,7 @@
 //! The kinds of pistons that can carry out a timing. A move of it (Y moves at tick t, by a piston that X brought) becomes one or more `Spot`s:
 //! a piston with exact blocks around it, see `column`. A timing that cannot be built gives no spots.
 use super::bits::Bits;
-use super::physics::{Atom, On, Piston, Role, World};
+use super::physics::{Atom, Link, On, Piston, Role, World};
 use super::timing::{Move, Timing, Without};
 use super::{column, side_by_side};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -31,11 +31,13 @@ pub struct Feed {
     pub direct: bool,
     pub glue: bool,
     pub near: Near,
+    /// The glue is not of the segment that has the power: which of `World::relays` it is.
+    pub relay: Option<usize>,
 }
 
 impl Feed {
     pub fn atom(&self) -> Atom {
-        if self.direct { Atom::Point(self.near.segment, self.on) } else { Atom::Power(self.near.segment, self.on) }
+        if let Some(r) = self.relay { Atom::Through(r) } else if self.direct { Atom::Point(self.near.segment, self.on) } else { Atom::Power(self.near.segment, self.on) }
     }
 }
 
@@ -60,7 +62,7 @@ pub struct Spot {
 
 impl Spot {
     /// The same with new numbers for the segments. Power and glue that can come from several segments now do.
-    fn renamed(&self, names: &[Vec<usize>], kind: usize) -> Self {
+    fn renamed(&self, names: &[Vec<usize>], kind: usize, old: &[Link], relays: &mut Vec<Link>) -> Self {
         let all = |n: &Near| names[n.segment].iter().map(|&segment| Near { segment, ..*n }).collect::<Vec<_>>();
         let sets = |cover: &Vec<Near>| cover.iter().fold(vec![vec![]], |sets: Vec<Vec<Near>>, n| {
             sets.iter().flat_map(|set| all(n).into_iter().map(move |n| [&set[..], &[n]].concat())).collect()
@@ -68,7 +70,18 @@ impl Spot {
         Spot {
             source: names[self.source][0],
             covers: self.covers.iter().flat_map(sets).collect(),
-            feeds: self.feeds.iter().flat_map(|f| all(&f.near).into_iter().map(|near| Feed { near, ..*f })).collect(),
+            feeds: self.feeds.iter().flat_map(|f| match f.relay.map(|r| old[r]) {
+                None => all(&f.near).into_iter().map(|near| Feed { near, ..*f }).collect::<Vec<_>>(),
+                Some(link) => names[link.from].iter().map(|&from| {
+                    let to = names[link.to][0];
+                    let link = Link { from, to, ..link };
+                    let r = relays.iter().position(|r| *r == link).unwrap_or_else(|| {
+                        relays.push(link);
+                        relays.len() - 1
+                    });
+                    Feed { near: Near { segment: to, ..f.near }, relay: Some(r), ..*f }
+                }).collect(),
+            }).collect(),
             kind,
             ..*self
         }
@@ -136,7 +149,7 @@ pub struct Memory {
     parts: HashMap<(Timing, usize), (usize, Arc<Plan>)>,
     spots: usize,
     /// For the tables of the builder: numbers for the kinds of blocks, and the offsets that clash per two kinds.
-    pub(super) blocks: HashMap<(usize, Bits), usize>,
+    pub(super) blocks: Arc<Mutex<super::build::Blocks>>,
     pub(super) clashes: Arc<Mutex<super::build::Clashing>>,
 }
 
@@ -188,7 +201,8 @@ impl Plan {
         for (arrow, names, kind) in arrows {
             let ((first, part), from) = (&memory.parts[&kind], plan.spots.len());
             let group = &part.groups[0];
-            plan.spots.extend(part.spots.iter().enumerate().map(|(i, spot)| spot.renamed(&names, first + i)));
+            let relays = &mut plan.world.relays;
+            plan.spots.extend(part.spots.iter().enumerate().map(|(i, spot)| spot.renamed(&names, first + i, &part.world.relays, relays)));
             plan.world.pistons.extend(part.world.pistons.iter().map(|p| Piston {
                 column: p.column + from,
                 victim: names[p.victim][0],
@@ -238,7 +252,7 @@ impl Plan {
     }
 
     fn empty(timing: &Timing) -> Self {
-        let world = World { c: timing.c, segments: timing.words.clone(), slime: vec![true; timing.words.len()], pistons: vec![], together: vec![], relays: vec![] };
+        let world = World { c: timing.c, segments: timing.words.clone(), slime: vec![true; timing.words.len()], pistons: vec![], together: vec![], relays: vec![], strict: true };
         let extra = (0..timing.words.len()).map(|s| timing.extra.get(&s).copied().unwrap_or(0)).collect();
         Plan { world, spots: vec![], groups: vec![], knots: vec![], extra, without: timing.without, tables: OnceLock::new() }
     }

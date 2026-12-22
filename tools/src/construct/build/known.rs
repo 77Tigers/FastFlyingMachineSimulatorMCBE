@@ -1,5 +1,5 @@
 //! Reads a flyer that exists as a state, so that the builder can go on from there.
-use super::{Plan, Layout, Bits, Mixer, HashSet, Tables, Builder, State, Job, Cell, Lane, number, MIDDLE, Kind, beyond, Source, Placed, glue, At, Few, Near, places};
+use super::{On, Plan, Layout, Bits, Mixer, HashSet, Tables, Builder, State, Job, Cell, Lane, number, MIDDLE, Kind, beyond, Source, Placed, glue, At, Few, Near, places};
 use crate::construct::{physics::{Piston, Track}, timing::Timing};
 use std::cmp::Reverse;
 
@@ -173,7 +173,8 @@ impl Builder<'_> {
         let mut state = self.empty(None);
         let mut glue = vec![vec![]; self.n];
         layout.cells.iter().filter(|c| c.kind == Kind::Glue).for_each(|c| glue[c.segment].push(place(c.lane, c.x)));
-        let touching = self.touching(&glue);
+        state.joined = self.joined_in(layout);
+        let touching = self.touching(&state.joined, &glue);
         let mut order: Vec<usize> = (0..self.n).filter(|&s| !loose.has(s)).collect();
         self.mixer.shuffle(&mut order);
         for (k, &s) in order.iter().enumerate() {
@@ -192,8 +193,13 @@ impl Builder<'_> {
         for c in layout.cells.iter().filter(fixed) {
             let at = place(c.lane, c.x);
             let through = if let Kind::Observer(d) | Kind::Rod(d) = c.kind { Some(beyond(at, d)).filter(|g| state.glue[c.segment].contains(g)) } else { None };
+            // Or glue of another segment that passes it on, if the plan knows that.
+            let far = if let (Kind::Observer(d) | Kind::Rod(d), None) = (c.kind, through) {
+                plan.world.relays.iter().enumerate().filter(|(_, l)| l.from == c.segment && (l.on == On::Pulse) == matches!(c.kind, Kind::Observer(_)))
+                    .map(|(r, l)| (r, l.to, { let to = beyond(at, d); (to.0, to.1 - l.ahead) })).find(|(_, to, glue)| state.glue[*to].contains(glue))
+            } else { None };
             if c.kind != Kind::Glue && !plan.without.bars(c.kind, true) {
-                state.sources.push(Some(Source { segment: c.segment, kind: c.kind, at, through }));
+                state.sources.push(Some(Source { segment: c.segment, kind: c.kind, at, through: through.or(far.map(|f| f.2)), relay: far.map(|f| f.0) }));
             }
         }
         let mut taken = vec![false; layout.pistons.len()];
@@ -227,6 +233,7 @@ impl Builder<'_> {
                 Some(Some(Reverse(far))) => far.1,
             });
         }
+        let before = std::mem::replace(&mut state.joined, self.joined(&state.choice));
         let mut atoms = self.atoms(&state);
         for c in layout.cells.iter().filter(|c| !fixed(c) && c.kind == Kind::Glue) {
             let _ = self.glue(&mut state, &mut atoms, c.segment, place(c.lane, c.x));
@@ -249,6 +256,14 @@ impl Builder<'_> {
             todo.extend(new);
         }
         self.remove(&mut state, |_| false);
+        state.joined = before;
+        if let Err(s) = self.rejoin(&mut state) {
+            // It only fits where both are moved at once, and this plan does not do that.
+            return if loose.has(s) { None } else {
+                loose.add(s);
+                self.read_part(layout, loose)
+            };
+        }
         Some((state, todo))
     }
 
@@ -284,6 +299,9 @@ impl Builder<'_> {
                 }
             }
             placed.source = state.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).any(|a| want.fed(at, a)))).ok_or((3, "something else powers it"))?;
+            if let Some((r, glue)) = state.sources[placed.source].as_ref().and_then(|o| o.relay.zip(o.through)) {
+                placed.needs.push((plan.world.relays[r].to, glue));
+            }
             Ok(placed)
         };
         let mut far = (0, "no piston of the plan spends the cycle like it");

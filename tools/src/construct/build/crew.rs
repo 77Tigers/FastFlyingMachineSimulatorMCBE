@@ -117,11 +117,11 @@ macro_rules! parts {
 pub(super) use parts;
 parts! {
     Placed { job orbit spot at needs source blocks }
-    Source { segment kind at through }
-    State { choice ties glue sources pistons orbits symmetry middle }
+    Source { segment kind at through relay }
+    State { choice ties joined glue sources pistons orbits symmetry middle }
     Found { state energy best rank }
     Layout { world cells pistons counted }
-    World { c segments slime pistons together relays }
+    World { c segments slime pistons together relays strict }
     Link { from on to ahead }
     Joint { of with tick blocks }
     Piston { sticky face victim column roles }

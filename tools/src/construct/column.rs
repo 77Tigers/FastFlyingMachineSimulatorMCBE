@@ -6,7 +6,7 @@
 //! glue that can carry them all and something that can power them all.
 use super::bits::Bits;
 use super::layout::{step, Lane};
-use super::physics::{Atom, Carry, On, Piston, Role, Track, World};
+use super::physics::{Atom, Carry, Link, On, Piston, Role, Track, World};
 use super::plan::{Feed, Near, Plan, Share, Spot};
 use super::timing::{Move, Way, Without};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -115,7 +115,9 @@ type Found = BTreeMap<(usize, Vec<usize>, Bits), Vec<Vec<(Piston, Spot)>>>;
 
 /// Adds a group to the plan for one arrow: pistons that make at most `count` of these moves.
 pub(super) fn arrow(plan: &mut Plan, moves: &[Move], count: usize) {
-    let world = plan.world.clone();
+    let mut world = plan.world.clone();
+    relays(&mut world, plan.without, moves);
+    plan.world.relays.clone_from(&world.relays);
     let mut arrow = Arrow { most: count, ..Arrow::new(&world, plan.without, moves) };
     // Sticky pistons cannot wait for each other.
     let most = if moves[0].pull { count.min(1) } else { count };
@@ -133,6 +135,22 @@ pub(super) fn arrow(plan: &mut Plan, moves: &[Move], count: usize) {
         shares.push(Share { arrow: 0, moves: part.iter().map(|&i| moves[i].tick as usize).collect::<Bits>().or(&shoves), shoves, pistons, spots: (first..plan.spots.len()).collect() });
     }
     plan.groups.push(super::plan::Group { victim: moves[0].victim, moves: moves.iter().map(|m| m.tick as usize).collect(), counts: vec![], arrows: vec![], shares });
+}
+
+/// What may power these pistons through the glue of the segment that brings them: an observer or a lightning rod of another one that faces it.
+fn relays(world: &mut World, without: Without, moves: &[Move]) {
+    let to = moves[0].source;
+    for (on, block) in [(On::Still, "rod"), (On::Pulse, "observer")] {
+        for from in (0..world.segments.len()).filter(|&s| s != to && !without.has(block)) {
+            for (m, way) in moves.iter().flat_map(|m| m.ways.iter().map(move |way| (m, way))) {
+                let t = m.tick - if m.pull { 2 + way.hold } else { 0 };
+                let link = Link { from, on, to, ahead: world.segments[to].made(t) - world.segments[from].made(t) };
+                if world.powers(from, on, t) && !world.segments[to].goes(t - 1) && !world.relays.contains(&link) {
+                    world.relays.push(link);
+                }
+            }
+        }
+    }
 }
 
 impl<'a> Arrow<'a> {
@@ -165,23 +183,28 @@ impl<'a> Arrow<'a> {
                 }
             }
         }
+        let mut kinds: Vec<Feed> = vec![];
         for segment in 0..n {
             for (on, glue, direct, block) in [(On::Still, false, false, "redstone"), (On::Still, true, false, "rod"), (On::Pulse, true, false, "observer"), (On::Pulse, false, true, "observer")] {
-                for side in if direct { &[false][..] } else { &[true, false] }.iter().copied().filter(|_| !without.has(block)) {
-                    let feed = Feed { on, direct, glue, near: Near { segment, side, dx: 0 } };
-                    let first = arrow.feeds.len();
-                    for p in parts.iter_mut().flatten() {
-                        // It is beside the piston, behind it or (an observer) faces it when that fires: only one place is.
-                        let dx = world.beside(segment, p.role(), if side || direct { 0 } else { -p.piston.face });
-                        let fits = |p: &Part| p.waits(feed.atom(), world, side, dx, &ticks) && !(glue && world.trouble(Atom::Glue(segment), &p.piston, side, dx).next().is_some());
-                        if world.fires(feed.atom(), &p.piston, p.role(), side, dx) && fits(p) {
-                            let known = arrow.feeds[first..].iter().position(|f| f.near.dx == dx);
-                            p.feeds.add(first + known.unwrap_or_else(|| {
-                                arrow.feeds.push(Feed { near: Near { dx, ..feed.near }, ..feed });
-                                arrow.feeds.len() - 1 - first
-                            }));
-                        }
-                    }
+                let sides = if direct { &[false][..] } else { &[true, false] }.iter().filter(|_| !without.has(block));
+                kinds.extend(sides.map(|&side| Feed { on, direct, glue, near: Near { segment, side, dx: 0 }, relay: None }));
+            }
+        }
+        for (r, link) in world.relays.iter().enumerate() {
+            kinds.extend([true, false].map(|side| Feed { on: link.on, direct: false, glue: true, near: Near { segment: link.to, side, dx: 0 }, relay: Some(r) }));
+        }
+        for feed in kinds {
+            let (Near { segment, side, .. }, first) = (feed.near, arrow.feeds.len());
+            for p in parts.iter_mut().flatten() {
+                // It is beside the piston, behind it or (an observer) faces it when that fires: only one place is.
+                let dx = world.beside(segment, p.role(), if side || feed.direct { 0 } else { -p.piston.face });
+                let fits = |p: &Part| p.waits(feed.atom(), world, side, dx, &ticks) && !(feed.glue && world.trouble(Atom::Glue(segment), &p.piston, side, dx).next().is_some());
+                if world.fires(feed.atom(), &p.piston, p.role(), side, dx) && fits(p) {
+                    let known = arrow.feeds[first..].iter().position(|f| f.near.dx == dx);
+                    p.feeds.add(first + known.unwrap_or_else(|| {
+                        arrow.feeds.push(Feed { near: Near { dx, ..feed.near }, ..feed });
+                        arrow.feeds.len() - 1 - first
+                    }));
                 }
             }
         }
@@ -257,7 +280,7 @@ impl<'a> Arrow<'a> {
         column.parts.iter().zip(&column.waits).any(|(&(m, way), wait)| {
             let p = &mut self.parts[m][way];
             let key = (atom, (i32::from(side), 0), dx);
-            if matches!(atom, Atom::Power(..) | Atom::Point(..)) {
+            if matches!(atom, Atom::Power(..) | Atom::Point(..) | Atom::Through(_)) {
                 !p.wrong.entry(key).or_insert_with(|| world.trouble(atom, &p.piston, side, dx).collect()).within(wait)
             } else {
                 *p.clashes.entry(key).or_insert_with(|| world.trouble(atom, &p.piston, side, dx).next().is_some())
