@@ -102,3 +102,33 @@ export function serializeFlyer(flyer){
   }
   return {bytes:new Uint8Array(bytes),shift};
 }
+
+// A flyer in a link: a version, then deflated: the length of the notes (4 bytes), the notes as JSON (title, graph), the file. In base64 for URLs.
+const LINK='1',LARGEST=1<<26; // LARGEST: bytes that a link may unpack to
+async function through(bytes,stream){
+  const reader=new Blob([bytes]).stream().pipeThrough(stream).getReader(),parts=[];let size=0;
+  for(;;){
+    const {done,value}=await reader.read();if(done)break;
+    if((size+=value.length)>LARGEST){reader.cancel().catch(()=>{});throw Error('too large');}
+    parts.push(value);
+  }
+  return new Uint8Array(await new Blob(parts).arrayBuffer());
+}
+export async function packLink(bytes,notes){
+  const text=new TextEncoder().encode(JSON.stringify(notes)),all=new Uint8Array(4+text.length+bytes.length);
+  new DataView(all.buffer).setUint32(0,text.length,true);all.set(text,4);all.set(bytes,4+text.length);
+  let binary='';for(const byte of await through(all,new CompressionStream('deflate-raw')))binary+=String.fromCharCode(byte);
+  return LINK+btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+/** {bytes, notes}. Throws a message for the user if it is no such link, or not all of it. */
+export async function unpackLink(text){
+  try{
+    if(text[0]!==LINK)throw Error('version');
+    const packed=Uint8Array.from(atob(text.slice(1).replace(/-/g,'+').replace(/_/g,'/')),char=>char.charCodeAt(0));
+    const all=await through(packed,new DecompressionStream('deflate-raw')),size=new DataView(all.buffer).getUint32(0,true);
+    if(4+size>all.length)throw Error('short');
+    const notes=JSON.parse(new TextDecoder().decode(all.subarray(4,4+size))),bytes=all.slice(4+size);
+    parseFlyer(bytes);
+    return {bytes,notes:notes&&typeof notes==='object'?notes:{}};
+  }catch{throw Error('This link is damaged: part of it may be missing');}
+}

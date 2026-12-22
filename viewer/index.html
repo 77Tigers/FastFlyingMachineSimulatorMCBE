@@ -11,7 +11,7 @@
 <body>
   <header class="bar">
     <div class="title"><button id="run-title" type="button" title="Click to rename">FastFlyer</button><input id="rename-input" type="text" maxlength="80" aria-label="Flyer name" hidden></div>
-    <label class="fact" title="The push limit. Edit mode can change it">PL <input id="push-limit" type="number" min="0" step="1" value="12" disabled aria-label="Push limit"></label>
+    <label class="fact" title="The push limit. Edit mode can change it. Point here to see the heaviest move">PL <input id="push-limit" type="number" min="0" step="1" value="12" disabled aria-label="Push limit"></label>
     <output id="pl" class="fact" title="The push limit that it needs, if that is another one. With ?: estimated, the flyer is not built yet"></output>
     <output id="speed" class="fact"></output>
     <output id="bank-pl" class="fact" title="The lowest push limit in the bank for a flyer that is at least as fast"></output>
@@ -25,6 +25,7 @@
       <button id="open-bank" type="button" title="Flyer bank">Bank</button>
       <label title="Open a .flyer file" tabindex="-1">Open<input id="file" type="file" accept=".flyer,application/octet-stream"></label>
       <button id="export" type="button" disabled title="Download the flyer as it is at the start">Save</button>
+      <button id="copy-link" type="button" disabled title="Copy a link with this flyer and its graph in it. Nothing is uploaded">Link</button>
       <button id="host-session" type="button" title="Play together: invite others to this flyer">Host</button>
       <button id="open-display" type="button" popovertarget="display-menu" title="How things look, and how fast the camera moves">Display</button>
       <button id="open-help" type="button" aria-label="Help" title="Help">?</button>
@@ -191,7 +192,7 @@
           </dl>
         </section>
         <section><h2>Files and friends</h2>
-          <p>Your last flyer stays in this browser; nothing is uploaded. Host makes a link to play together; <kbd>Enter</kbd> opens the chat.</p>
+          <p>Your last flyer stays in this browser; nothing is uploaded. Link copies a link with the whole flyer and its graph in it. Host makes a link to play together; <kbd>Enter</kbd> opens the chat.</p>
         </section>
       </div>
     </div>

@@ -10,7 +10,7 @@ import {mainRing,bodiesOf} from './view.js';
 import {flyersOf,usualCycle} from './estimate.js';
 import {read,write} from './text.js';
 import {suggest,SUGGESTERS,factsOf,randomChanges,describe} from './suggest.js';
-import {serializeFlyer} from '../flyer-io.js';
+import {serializeFlyer,packLink,unpackLink} from '../flyer-io.js';
 
 const SLIME=1,HONEY=2,PISTON=9,ARM=10,MOVING=16;
 const piston=({sticky=false,direction=0,state=0}={})=>PISTON|direction<<5|(sticky?256:0)|state<<10;
@@ -69,6 +69,7 @@ test('the heaviest move counts too when only the start makes it',()=>{
   }
   const graph=record.graph();
   assert.deepEqual([Math.max(...graph.nodes.map(node=>node.load)),graph.heaviest],[1,3]);
+  assert.equal(graph.top.blocks.length,3);
   assert.equal(Math.max(...graph.pistonLoads.values()),3);
 });
 
@@ -199,4 +200,13 @@ test('every file of the page can be read, and has no function twice',()=>{
     const names=[...readFileSync(url,'utf8').matchAll(/^(?:export )?(?:async )?function (\w+)/gm)].map(found=>found[1]);
     assert.deepEqual(names.filter((one,i)=>names.indexOf(one)!==i),[],name); // the last one would take the place of the first
   }
+});
+
+test('a flyer fits in a link with its name and graph, and a damaged link says so',async()=>{
+  const bytes=new Uint8Array(readFileSync(new URL('../../flyers/bank/pl11/nineteen_segments_3bps.flyer',import.meta.url))),notes={title:'Über – 3 bps',graph:{names:['A','B']}};
+  const link=await packLink(bytes,notes);
+  assert.match(link,/^[\w-]+$/);
+  const back=await unpackLink(link);
+  assert.deepEqual(back.notes,notes);assert.deepEqual(back.bytes,bytes);
+  for(const bad of ['','9'+link.slice(1),link.slice(0,-20),link.slice(0,40)+'!'+link.slice(41),'1AAAA'])await assert.rejects(unpackLink(bad),/damaged/);
 });

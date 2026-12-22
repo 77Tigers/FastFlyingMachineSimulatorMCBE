@@ -147,7 +147,8 @@ where the mouse is. An arrow that is the only one between two segments is straig
 It builds in rounds: one anew, one from the lightest flyer so far, then both with twice the steps, and so on. It stops when it has done 3 times the
 work that it took to get to the lowest PL (and at least a quarter of `usual_steps`), counted in steps, so the same graph gives the same flyer on every computer.
 Half the first round starts from the flyer in view, so segments that still move the same keep their blocks. Opening a flyer never builds.
-The flyer and its graph are saved in the browser together.
+The flyer and its graph are saved in the browser together. **Link** copies a link that holds both (`packLink` in `flyer-io.js`; the part after the #, which no browser sends to the site).
+Pointing at the push limit shows the heaviest move: its blocks and piston in the flyer, and its arrow.
 **Make lighter** is one list of lighter flyers of the same speed: the suggestions below, and what **Explore** finds. It first builds this graph as light as it gets,
 then it makes small changes of the graph; the flyer in view stays until one is clicked. **Auto** puts every lighter one in view until it is stopped (one undo step). **May change**
 says what they may do to the graph: nothing (`--same`; with Auto it improves the blocks of this graph until it is stopped), moves and arrows (no flyer may have fewer segments, `--keep`), or anything.

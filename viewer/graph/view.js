@@ -297,4 +297,4 @@ export function arrowHeads(svg){
 }
 
 /** The bodies drawn purple, in the graph and in the flyer: a body itself, or both ends of an arrow. */
-export const bodiesOf=item=>!item?[]:item.arrow?[item.arrow.src,item.arrow.dst]:[item.body];
+export const bodiesOf=item=>!item||item.move?[]:item.arrow?[item.arrow.src,item.arrow.dst]:[item.body];

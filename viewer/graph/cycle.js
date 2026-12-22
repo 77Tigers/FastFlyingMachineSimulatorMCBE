@@ -17,7 +17,7 @@ function cycleOf(history,from,to){
 export function recorder(bytes){
   const start=parseFlyer(bytes),{at,bodyOf,bodies}=identify(start);
   let origin=[0,0,0],tick=0;
-  let heaviest=0;                      // the most blocks in any move, also while it starts and without glue
+  let heaviest=0,top=null;             // the most blocks in any move, also while it starts and without glue; top: that move {piston, blocks, pull}
   const moved=bodies.map(()=>[]);      // moved[body][tick] = 1 when it moved
   const loads=bodies.map(()=>[]);      // [tick, blocks moved with it]
   const most=new Map();                // piston -> the most blocks that it moved, also while the flyer starts
@@ -30,8 +30,8 @@ export function recorder(bytes){
       for(const list of moved)list.push(0);
       const flyer=parseFlyer(bytes),moves=movesOf(flyer,origin);
       for(const {piston,pull,from} of moves){
-        heaviest=Math.max(heaviest,from.length);
         const actor=at.get(piston);
+        if(from.length>heaviest){heaviest=from.length;top={piston:actor,blocks:from.map(pos=>at.get(pos)),pull};}
         if(actor!==undefined)most.set(actor,Math.max(most.get(actor)||0,from.length));
         const ids=from.map(pos=>at.get(pos)).filter(id=>id!==undefined);
         const hit=[...new Set(ids.map(id=>bodyOf[id]).filter(b=>b>=0))].sort((a,b)=>a-b);
@@ -83,7 +83,7 @@ export function recorder(bytes){
           moves:moved[b].slice(from).reduce((sum,value)=>sum+value,0)/cycles,load,
           word:cycle?Array.from({length:cycle},(_,t)=>moved[b][from+(t-from%cycle+cycle)%cycle]):null};
       });
-      return {cycle,cycles,exact:!!rounds,heaviest,pistons:acts.size,pistonLoads:most,nodes,edges};
+      return {cycle,cycles,exact:!!rounds,heaviest,top,pistons:acts.size,pistonLoads:most,nodes,edges};
     },
   };
 }

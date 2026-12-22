@@ -42,7 +42,7 @@ let graph={nodes:[],arrows:[],cycle:null};
  * graph, built: it was made for that graph, follow: the graph on the board becomes that of the flyer once it is known; places and world: where the
  * glue of every body is, in the file and in the page}. */
 let flyer=null;
-let selection=new Set(),hover=null,marked=null;
+let selection=new Set(),hover=null,marked=null,told=null; // told: what the page points at
 let locked=new Set(); // segments that Explore and Auto leave as they are
 let now=null,base=null; // the estimates of the graph on the board, and of the graph that the flyer has
 const view={x:0,y:0,scale:1,moved:false};
@@ -87,10 +87,11 @@ function flyerOf(bytes,origin=[0,0,0]){
 function show(bytes,how={}){
   if(how.again||(flyer&&!how.saved&&!how.built&&sameBytes(bytes,flyer.bytes)&&(fresh()||!flyer.graph)))return;
   if(!how.built&&!how.explored){stopBuilding();if(!how.saved)finds=[];}
-  const old=flyer;
+  const old=flyer;told=null;
   if(how.saved){
     const was=graph;graph=copyOf(how.saved.graph);
     if(how.undone&&how.saved.drawing===drawing)stayPut(was);else drawing=how.saved.drawing??{};
+    if(!how.undone){view.moved=false;selection=new Set();}
     flyer=how.saved.flyer;flyer.asked=!!flyer.found;$('cycle').value=graph.cycle??'';wanted=shapeOf(graph);
     if(how.saved.locked)locked=new Set(how.saved.locked);
     refresh();examine();
@@ -965,7 +966,7 @@ function bar(parent,x,y,word,by,mine){
 const classes=(...names)=>names.filter(Boolean).join(' ');
 function paint(){
   board.replaceChildren();arrowHeads(board);
-  const {x,y,scale}=view,editing=port.editing(),mark=hover??(editing?null:marked);
+  const {x,y,scale}=view,editing=port.editing(),mark=hover??told??(editing?null:marked);
   const layer=el('g',{transform:`translate(${x} ${y}) scale(${scale})`},board),labels=el('g');
   const target=press?.mode==='arrow'?press.over:null;
   const purple=new Set(!mark?[]:mark.arrow?[mark.arrow.src,mark.arrow.dst]:[mark.node]);
@@ -1046,7 +1047,7 @@ function paint(){
     const [a,b]=press.from,[c,d]=mouse;
     el('rect',{x:Math.min(a,c),y:Math.min(b,d),width:Math.abs(c-a),height:Math.abs(d-b),class:'box'},board);
   }
-  board.setAttribute('class',classes(mark&&!editing&&'focused',hover&&'aim',press?.mode==='pan'&&'panning',press?.mode==='move'&&'moving'));
+  board.setAttribute('class',classes(mark&&(!editing||told)&&'focused',hover&&'aim',press?.mode==='pan'&&'panning',press?.mode==='move'&&'moving'));
 }
 
 // ---- Mouse. Arrows pull with the right button, or while S (sticky) is held.
@@ -1244,6 +1245,11 @@ return {
   },
   /** The flyer in view has played up to this tick. */
   at(now){const was=played();tick=now;if(played()!==was)draw();},
+  /** The heaviest move of the flyer in view, {piston, blocks, pull}, and its arrow lights up; or null: not known yet. Without `on` that ends. */
+  heaviest(on){
+    const top=on&&flyer?.found?.top||null,edge=top&&fresh()&&flyer.found.edges.find(({kind,pistons})=>kind===(top.pull?'pull':'push')&&pistons.includes(top.piston));
+    told=edge?inGraph({arrow:edge}):null;draw();return top;
+  },
   /** Marks a body or arrow of the flyer, or nothing. */
   mark(item){marked=inGraph(item);draw();},
   /** The graph and the flyer in view as they are, for show(bytes,{saved}). */

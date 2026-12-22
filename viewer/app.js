@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import {parseFlyer,serializeFlyer} from './flyer-io.js?v=__IO_HASH__';
+import {parseFlyer,serializeFlyer,packLink,unpackLink} from './flyer-io.js?v=__IO_HASH__';
 import {setupMultiplayer} from './multiplayer/ui.js?v=__MP_HASH__';
 import {identify,movesOf,applyMoves} from './graph/blocks.js?v=__GRAPH_HASH__';
 import {bodiesOf} from './graph/view.js?v=__GRAPH_HASH__';
@@ -948,9 +948,9 @@ function render() {
 function drawMarks(){
   empty(marks);movingMarks.length=0;
   const item=lit();if(!item)return;
-  const purple=bodiesOf(item),color=item.arrow?.kind==='pull'?0xff5a50:0x3d9dff,groups=new Map();
+  const move=item.move&&{...item.move,blocks:new Set(item.move.blocks)},purple=bodiesOf(item),color=item.arrow?.kind==='pull'||move?.pull?0xff5a50:0x3d9dff,groups=new Map();
   for(const [id,number] of blocksAtView()){
-    const segment=purple.includes(identity.bodyOf[number]),piston=item.arrow?.pistons.includes(number);
+    const segment=move?move.blocks.has(number):purple.includes(identity.bodyOf[number]),piston=move?number===move.piston:item.arrow?.pistons.includes(number);
     if(!segment&&!piston)continue;
     const pos=id.split(',').map(Number),delta=viewMotion.get(id);
     if(segment){
@@ -1142,7 +1142,7 @@ function installFlyer(bytes,title,origin=[0,0,0],preserveCamera=false,how={}) {
   $('run-title').textContent=sourceTitle;$('run-title').title=`${trace.initial.length} blocks · click to rename`;
   $('push-limit').value=String(trace.push_limit);
   $('status').textContent='';$('status').classList.remove('error');
-  $('export').disabled=false;
+  $('export').disabled=$('copy-link').disabled=false;
   stopPlayback();if(!preserveCamera)frameCamera();render();followAnchor.copy(flyerMiddle);followVelocity.set(0,0,0);
   graphs.show(sourceBytes,{...how,origin:sourceOrigin});showSelection();renewPistonInfo();
   emitApp('flyer');
@@ -1369,6 +1369,11 @@ const graphs=graphPanel({
   },
   save:rememberFlyer,measured:renewPistonInfo,
 });
+// Pointing at the push limit shows the heaviest move: its blocks, its piston, and its arrow in the graph.
+for(const box of [$('push-limit').parentElement,$('pl')]){
+  box.addEventListener('pointerenter',()=>{const move=graphs.heaviest(true);pointedAt=move&&{move};if(trace)drawMarks();});
+  box.addEventListener('pointerleave',()=>{graphs.heaviest(false);pointedAt=null;if(trace)drawMarks();});
+}
 function showSelection(){graphs.mark(highlight);}
 $('export').onclick=()=>{
   if(!sourceBytes)return;
@@ -1377,6 +1382,31 @@ $('export').onclick=()=>{
   link.download=(sourceTitle.replace(/\.flyer$/i,'').replace(/[\\/:*?"<>|]/g,'_')||'flyer')+'.flyer';
   document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
+// A link with the flyer in it, after the # so that it is never sent to the site; for a flyer of the bank its own short one.
+let linkTimer=0;
+$('copy-link').onclick=async()=>{
+  $('copy-link').blur();if(!sourceBytes)return;
+  try{
+    const url=new URL(window.location.href),bank=url.searchParams.get('flyer');
+    url.search='';url.hash='';
+    if(bank!==null)url.searchParams.set('flyer',bank);
+    else url.hash=`f=${await packLink(sourceBytes,{title:sourceTitle,graph:graphs.save()||null})}`;
+    try{await navigator.clipboard.writeText(url.href);}catch{prompt('Copy this link',url.href);return;}
+    $('copy-link').textContent='Copied';$('copy-link').title=`${url.href.length} characters`;
+    clearTimeout(linkTimer);linkTimer=setTimeout(()=>{$('copy-link').textContent='Link';},1500);
+  }catch(error){showError(error);}
+};
+/** Opens the flyer in the link of the page. False if there is none. From then on it is like any other: the link goes, changes are saved here. */
+async function openLink(){
+  const text=/^#f=(.+)$/.exec(window.location.hash)?.[1];if(!text)return false;
+  setFlyerLink(null);
+  const {bytes,notes}=await unpackLink(text),title=typeof notes.title==='string'?displayName(notes.title.slice(0,80)):'Untitled';
+  let how={};
+  try{if(notes.graph)how={saved:graphs.load(bytes,[0,0,0],notes.graph)};}catch(error){console.warn('Could not read the graph in the link',error);}
+  installFlyer(bytes,title,[0,0,0],false,how);captureBaseline();rememberFlyer();
+  return true;
+}
+window.addEventListener('hashchange',()=>{if(!isGuest())openLink().catch(showError);});
 function finishRename(save){
   const input=$('rename-input');
   if(save){
@@ -2318,6 +2348,8 @@ async function loadInitialFlyer(){
     }catch(error){await loadUrl('./demo.flyer','Six-block flyer');throw error;}
     return;
   }
+  let linkError=null;
+  try{if(await openLink())return;}catch(error){linkError=error;} // the own flyer is still there then
   let restored=false;
   try{
     const saved=await readRecentFlyer();
@@ -2340,6 +2372,7 @@ async function loadInitialFlyer(){
     }
   }catch(error){console.warn('Could not restore the recent flyer',error);}
   if(!restored)await loadUrl('./demo.flyer','Six-block flyer');
+  if(linkError)throw linkError;
   const bankResult=await bank;
   if(bankResult.error)throw bankResult.error;
 }
