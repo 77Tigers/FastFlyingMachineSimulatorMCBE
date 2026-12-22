@@ -130,8 +130,8 @@ flyer in view: the size of the segment's heaviest move. Point at a node or arrow
 The bar under a
 segment shows when it moves during a cycle; point at it to see what its heaviest move takes along.
 
-In **Edit** mode (shared with the flyer, X) the graph can be changed: double-click adds a segment, Shift+click a segment with an arrow from the
-selected ones, dragging from a segment an arrow to another one or to a new one (left push, right pull or S held; again for one more per cycle). Click an arrow for one more, Shift+click for all that its segment misses,
+In **Edit** mode (shared with the flyer, X) the graph can be changed: double-click adds a segment, Shift+click on a segment selects it as well or no longer, Shift+click elsewhere adds a segment with an arrow from each
+selected one, Ctrl+click on a segment draws those arrows to it, dragging from a segment an arrow to another one or to a new one (left push, right pull or S held; again for one more per cycle). Click an arrow for one more, Shift+click for all that its segment misses,
 right-click for one less; right-click deletes a segment. Drag pans, Shift+drag selects; Ctrl+C and Ctrl+V copy the selected part as JSON
 (`text.js` has the format). Several selected segments have a handle: dragging it turns and scales them, a click flips them (moving segments by hand in the Camera layout locks it). Keys go to the half that was clicked last, which has a bright border; the click that chooses it changes nothing; one undo (Z, redo Y) covers blocks and graph. After a change the flyer is
 not up to date, and the numbers end in `?`: what was measured plus how much the estimate of the graph changed, but at most one more than the

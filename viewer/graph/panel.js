@@ -248,7 +248,7 @@ function connect(sources,dst,kind){
     if(old)old.moves++;else graph.arrows.push(arrow);
   }
 }
-/** Shift+click: arrows from everything selected to `name`, or to a new segment. */
+/** Arrows from everything selected to `name` (Ctrl+click), or to a new segment (Shift+click). */
 function extend(name,kind){
   const from=[...selection];
   if(name&&!from.some(src=>src!==name)){selection=new Set([name]);draw();return;}
@@ -1095,14 +1095,14 @@ function click({button,item,shift,add,grip,took}){
   if(button===1)return;
   if(grip)return button===0&&mirror();
   if(!port.editing()){if(button===0)port.pick(inFlyer(item.node||item.arrow?item:null));return;}
-  if(took&&(item.arrow||shift||button===2))return; // the click that chooses this half changes nothing
+  if(took&&(item.arrow||button===2||(item.node?add:shift)))return; // the click that chooses this half changes nothing
   const kind=kindOf(button);
   if(item.arrow&&shift)return button===0&&fillMoves(item.arrow);
   if(item.arrow&&!add)return setMoves(item.arrow,item.arrow.moves+(button===2?-1:1));
-  if(shift&&(item.node||selection.size))return extend(item.node,kind);
-  if(button===2)return item.node&&remove(new Set([item.node]));
+  if(item.node?add&&!shift:shift&&selection.size)return extend(item.node,kind);
+  if(button===2&&!shift)return item.node&&remove(new Set([item.node]));
   if(item.node){
-    if(!add)selection=new Set([item.node]);
+    if(!shift)selection=new Set([item.node]);
     else if(!selection.delete(item.node))selection.add(item.node);
   }else selection=new Set();
   draw();
