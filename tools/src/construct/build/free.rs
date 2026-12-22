@@ -60,12 +60,11 @@ impl Builder<'_> {
         bad.resize((high + 4) * line + 2 * one, 0u64);
         // The same lists of `news` come back again and again.
         let joints = self.joints(state);
-        let codes = news.iter().map(|&new| code(self.n, self.plan.spots.len(), new)).chain(joints.map(|j| usize::MAX - j.number));
-        let codes: Vec<usize> = codes.collect();
+        let key = (news.iter().map(|&new| code(self.n, self.plan.spots.len(), new)).collect(), joints.map(|j| j.number));
         if self.clashes.len() > MOST_LISTS {
             self.clashes.clear();
         }
-        let Clashes { mut rows, mut sets } = self.clashes.remove(&codes).unwrap_or_default();
+        let Clashes { mut rows, mut sets } = self.clashes.remove(&key).unwrap_or_default();
         rows.resize(BLOCKS * self.n + self.plan.spots.len() + self.plan.world.relays.len(), (0, false));
         // Half of a row of `sets`.
         let half = count * long;
@@ -119,7 +118,7 @@ impl Builder<'_> {
                 for at in [at - one, at + one, at - line, at + line] { add(at, beside); }
             }
         }
-        self.clashes.insert(codes, Clashes { rows, sets });
+        self.clashes.insert(key, Clashes { rows, sets });
         out.resize(out.len().max(count * w.size()), 0);
         let inside: Vec<u64> = (0..words).map(|k| area.bits(w, k)).collect();
         for (a, lanes) in area.rows(w).enumerate() {

@@ -245,7 +245,7 @@ impl Desk {
                     }).collect();
                     let words: Vec<Bits> = (0..2 + self.mixer.below(5)).map(|_| Track::later(c, &some[self.mixer.below(some.len())], self.mixer.below(c as usize) as i32)).collect();
                     if self.ways.work(&words) {
-                        let world = World { c, segments: words.iter().map(|w| Track::new(c, w.clone())).collect(), slime: vec![true; words.len()], pistons: vec![], together: vec![], relays: vec![], strict: false };
+                        let world = World::new(c, words.iter().map(|w| Track::new(c, w.clone())).collect());
                         return Some((Layout { world, cells: vec![], pistons: vec![], counted: None }, Bits::default()));
                     }
                 }

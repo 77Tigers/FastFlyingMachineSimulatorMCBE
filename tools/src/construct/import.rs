@@ -230,7 +230,7 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
         }
         most
     });
-    let mut out = Layout { world: World { c: c as i32, segments, slime, pistons, together, relays: vec![], strict: false }, cells, pistons: places, counted };
+    let mut out = Layout { world: World { slime, pistons, together, ..World::new(c as i32, segments) }, cells, pistons: places, counted };
     out.relays();
     for q in some { out.wander(q); }
     out.settle();

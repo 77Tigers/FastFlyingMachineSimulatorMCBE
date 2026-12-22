@@ -1,5 +1,5 @@
 //! What a flyer weighs, and what it costs to make a segment heavier.
-use super::{Arc, FAR, Builder, State, Riders, Lanes, every, Placed, SIDE, RIDE_BESIDE, RIDE_GLUE, RIDE_OTHER, RIDES, Near, loads};
+use super::{Shove, Arc, FAR, Builder, State, Riders, Lanes, every, Placed, SIDE, RIDE_BESIDE, RIDE_GLUE, RIDE_OTHER, RIDES, Near, loads};
 
 /// What a segment costs, by its weight. The more a next block costs compared with the last one, the more it counts how heavy the
 /// heaviest segments are, and the less how heavy all of them are together.
@@ -57,24 +57,24 @@ impl Builder<'_> {
         (0..self.n).map(|s| own[s] + self.riders(ride, s)).collect()
     }
 
-    /// Every shove with these shares of the moves: the segment that brings the piston, the one that is taken along, and the tick.
-    pub(super) fn shoves(&self, choice: &[Vec<usize>]) -> Vec<(usize, usize, usize)> {
+    /// Every shove with these shares of the moves: a segment brings a piston and that takes its victim along.
+    pub(super) fn shoves(&self, choice: &[Vec<usize>]) -> Vec<Shove> {
         choice.iter().zip(&self.plan.groups).flat_map(|(shares, group)| shares.iter().map(move |&share| (group.victim, &group.shares[share])))
             .flat_map(|(victim, share)| {
                 let source = share.spots.first().map(|&spot| self.plan.spots[spot].source);
-                share.shoves.iter().filter_map(move |t| Some((source?, victim, t)))
+                share.shoves.iter().filter_map(move |tick| Some(Shove { of: source?, with: victim, tick }))
             }).collect()
     }
 
     /// The same with the segment that a stroke really moves first, as that may be shoved too. Those that shove each other in a round are left out:
     /// nothing moves them.
-    pub(super) fn chains(all: &[(usize, usize, usize)]) -> Vec<(usize, usize, usize)> {
-        all.iter().filter_map(|&(of, with, t)| {
-            let mut first = of;
+    pub(super) fn chains(all: &[Shove]) -> Vec<Shove> {
+        all.iter().filter_map(|&shove| {
+            let mut first = shove.of;
             for _ in 0..=all.len() {
-                match all.iter().find(|s| (s.1, s.2) == (first, t)) {
-                    None => return Some((first, with, t)),
-                    Some(shove) => first = shove.0,
+                match all.iter().find(|s| (s.with, s.tick) == (first, shove.tick)) {
+                    None => return Some(Shove { of: first, ..shove }),
+                    Some(before) => first = before.of,
                 }
             }
             None
@@ -90,12 +90,12 @@ impl Builder<'_> {
         state.sources.iter().flatten().for_each(|s| own[s.segment] += 1);
         // A stroke that shoves another segment moves all of that too.
         let c = self.plan.world.c as usize;
-        for (of, with, t) in chains { ride[of * c + t] += own[with] as u16; }
+        for shove in chains { ride[shove.of * c + shove.tick] += own[shove.with] as u16; }
         (own, ride)
     }
 
     /// Per segment and tick: the pistons that it carries, with those of segments that it shoves. `SMALL`: one number is enough for all ticks.
-    fn ride<const SMALL: bool>(&self, state: &State, chains: &[(usize, usize, usize)]) -> Vec<u16> {
+    fn ride<const SMALL: bool>(&self, state: &State, chains: &[Shove]) -> Vec<u16> {
         let (long, clock) = (2 * self.tables.near as usize + 1, if SMALL { 1 } else { self.tables.clock });
         let mut riders = Riders::new(self.n, self.plan.world.c as usize);
         let (glue, others) = (Lanes::new(every(&state.glue)), Lanes::new(state.sources.iter().flatten().map(|o| (o.segment, o.at))));
@@ -114,8 +114,8 @@ impl Builder<'_> {
                             let from = ((s as usize * RIDES + kind) * long + dx) * clock;
                             for (j, role) in self.tables.rides[p.spot].iter().enumerate() {
                                 (0..clock).for_each(|w| riders.add(k, j, s as usize, w, role[from + w]));
-                                for &(of, _, t) in chains.iter().filter(|chain| chain.1 == s as usize && role[from + chain.2 / 64] >> (chain.2 % 64) & 1 == 1) {
-                                    riders.add(k, j, of, t / 64, 1 << (t % 64));
+                                for shove in chains.iter().filter(|shove| shove.with == s as usize && role[from + shove.tick / 64] >> (shove.tick % 64) & 1 == 1) {
+                                    riders.add(k, j, shove.of, shove.tick / 64, 1 << (shove.tick % 64));
                                 }
                             }
                         }

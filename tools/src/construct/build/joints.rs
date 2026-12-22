@@ -4,6 +4,14 @@ use super::crew::Pack;
 use crate::construct::physics::{Joint, World};
 use std::sync::OnceLock;
 
+/// At this tick the stroke that moves segment `of` also moves `with`.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) struct Shove {
+    pub of: usize,
+    pub with: usize,
+    pub tick: usize,
+}
+
 /// Per two segments the ticks at which one stroke moves both, or nothing at all if there are none.
 #[derive(Clone, Default)]
 pub(super) struct Joined {
@@ -22,16 +30,16 @@ impl Pack for Joined {
 }
 
 impl Joined {
-    /// `shoves`: which segment shoves which one, and when. All that hang together at a tick are moved at once.
-    fn new(n: usize, c: usize, shoves: &[(usize, usize, usize)]) -> Self {
+    /// All segments that hang together by shoves at a tick are moved at once.
+    fn new(n: usize, c: usize, shoves: &[Shove]) -> Self {
         if shoves.is_empty() {
             return Joined::default();
         }
         let mut ticks = vec![Bits::default(); n * n];
         for t in 0..c {
             let mut first: Vec<usize> = (0..n).collect();
-            for &(a, b, _) in shoves.iter().filter(|s| s.2 == t) {
-                let (from, to) = (first[a], first[b]);
+            for shove in shoves.iter().filter(|s| s.tick == t) {
+                let (from, to) = (first[shove.of], first[shove.with]);
                 first.iter_mut().filter(|f| **f == from).for_each(|f| *f = to);
             }
             for (a, b) in (0..n).flat_map(|a| (0..n).map(move |b| (a, b))).filter(|&(a, b)| a != b && first[a] == first[b]) {
@@ -72,7 +80,7 @@ impl Joints {
             .map(|(atom, i)| tables.block(atom(i / n), &plan.world.segments[i / n].moves, &ticks[i])).collect();
         let together = (0..n * n).filter(|i| i / n < i % n)
             .flat_map(|i| ticks[i].iter().map(move |tick| Joint { of: i / n, with: i % n, tick, blocks: None })).collect();
-        let world = World { c: plan.world.c, segments: plan.world.segments.clone(), slime: plan.world.slime.clone(), pistons: vec![], together, relays: vec![], strict: true };
+        let world = World { slime: plan.world.slime.clone(), together, strict: true, ..World::new(plan.world.c, plan.world.segments.clone()) };
         let mut joints = Joints { number, ticks: ticks.to_vec(), kinds, touch: vec![], world };
         joints.touch = tables.touches(plan, Some(&joints));
         joints
@@ -114,7 +122,7 @@ impl Builder<'_> {
 
     /// The same for a layout.
     pub(super) fn joined_in(&self, layout: &Layout) -> Joined {
-        let all: Vec<_> = layout.world.together.iter().filter(|j| j.blocks.is_none()).map(|j| (j.of, j.with, j.tick)).collect();
+        let all: Vec<_> = layout.world.together.iter().filter(|j| j.blocks.is_none()).map(|j| Shove { of: j.of, with: j.with, tick: j.tick }).collect();
         Joined::new(self.n, self.plan.world.c as usize, &all)
     }
 
@@ -123,8 +131,8 @@ impl Builder<'_> {
     pub(super) fn rejoin(&self, state: &mut State) -> Result<(), usize> {
         let shoves = self.shoves(&state.choice);
         let driven = Self::chains(&shoves);
-        if let Some(round) = shoves.iter().find(|s| !driven.iter().any(|d| (d.1, d.2) == (s.1, s.2))) {
-            return Err(round.1);
+        if let Some(round) = shoves.iter().find(|s| !driven.iter().any(|d| (d.with, d.tick) == (s.with, s.tick))) {
+            return Err(round.with);
         }
         let new = Joined::new(self.n, self.plan.world.c as usize, &shoves);
         let old = std::mem::replace(&mut state.joined, new);

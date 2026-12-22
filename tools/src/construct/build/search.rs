@@ -349,7 +349,7 @@ impl Builder<'_> {
                 if let Some(i) = next.sources.iter().position(|o| o.as_ref().is_some_and(same)) {
                     return Some(i);
                 }
-                let of = source.relay.map_or(source.segment, |r| self.plan.world.relays[r].to);
+                let of = self.passer(source);
                 if let Some(glue) = source.through.filter(|glue| !next.glue[of].contains(glue)) {
                     self.put(next, atoms, of, glue).then_some(())?;
                     atoms.push((Atom::Glue(of), glue));

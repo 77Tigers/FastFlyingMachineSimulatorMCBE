@@ -159,7 +159,7 @@ impl Layout {
     /// segments that nothing became have no blocks yet.
     #[must_use]
     pub fn onto(&self, words: &[Track], new: &[Option<usize>]) -> Layout {
-        let mut world = World { c: self.world.c, segments: words.to_vec(), slime: vec![true; words.len()], pistons: vec![], together: vec![], relays: vec![], strict: false };
+        let mut world = World::new(self.world.c, words.to_vec());
         (0..new.len()).for_each(|s| if let Some(to) = new[s] { world.slime[to] = self.world.slime[s] });
         let cells = self.cells.iter().filter_map(|c| Some(Cell { segment: new[c.segment]?, ..*c })).collect();
         let (pistons, places) = self.world.pistons.iter().zip(&self.pistons)

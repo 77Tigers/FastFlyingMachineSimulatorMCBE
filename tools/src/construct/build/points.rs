@@ -7,7 +7,7 @@
 //!    Then all of it is connected (`route`).
 //!
 //! What was tried and measured: `flyers/WIP/experiments/builder_speed_20261219/point_layout/NOTES.md`.
-use super::{Job, State, At, lane, Builder, HashMap, Near, Symmetry, Arc, MIDDLE, number, Atom, Placed, Few, places, On, Source, Kind, behind};
+use super::{Shove, Job, State, At, lane, Builder, HashMap, Near, Symmetry, Arc, MIDDLE, number, Atom, Placed, Few, places, On, Source, Kind, behind};
 use std::ops::Range;
 
 /// Layouts from random places, and changes to the best of them.
@@ -47,7 +47,7 @@ struct Lay {
     /// Pistons that each segment carries.
     ride: Vec<f64>,
     /// Which segments a stroke moves along with the one that it pushes or pulls: see `Builder::chains`.
-    chains: Vec<(usize, usize, usize)>,
+    chains: Vec<Shove>,
     /// What the formula makes of it: the PL with fractions, plus a little for points that are close together.
     score: f64,
     loads: Vec<f64>,
@@ -64,16 +64,16 @@ fn ahead(at: &Place, dx: f64) -> Place {
 }
 
 /// Adds to every segment what its heaviest stroke moves besides it. Returns which ones that are: the segment and the other one.
-fn along(loads: &mut [f64], chains: &[(usize, usize, usize)]) -> Vec<(usize, usize)> {
+fn along(loads: &mut [f64], chains: &[Shove]) -> Vec<(usize, usize)> {
     if chains.is_empty() {
         return vec![];
     }
     let own = loads.to_vec();
     let mut out = vec![];
     for (s, load) in loads.iter_mut().enumerate() {
-        let of = |t: usize| chains.iter().filter(move |c| (c.0, c.2) == (s, t)).map(|c| c.1);
+        let of = |t: usize| chains.iter().filter(move |c| (c.of, c.tick) == (s, t)).map(|c| c.with);
         let more = |t: usize| of(t).map(|with| own[with]).sum::<f64>();
-        let Some(t) = chains.iter().filter(|c| c.0 == s).map(|c| c.2).max_by(|&a, &b| more(a).total_cmp(&more(b))) else { continue };
+        let Some(t) = chains.iter().filter(|c| c.of == s).map(|c| c.tick).max_by(|&a, &b| more(a).total_cmp(&more(b))) else { continue };
         *load += more(t);
         out.extend(of(t).map(|with| (s, with)));
     }
@@ -120,7 +120,7 @@ impl Builder<'_> {
                         }
                     }
                 }
-                let mut feeds: Vec<(usize, f64)> = want.feeds.iter().filter(|f| self.rich || f.relay.is_none()).map(|f| (f.near.segment, f64::from(f.near.dx))).collect();
+                let mut feeds: Vec<(usize, f64)> = want.powers(self.rich).map(|f| (f.near.segment, f64::from(f.near.dx))).collect();
                 feeds.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.abs().total_cmp(&b.1.abs())));
                 feeds.dedup_by_key(|f| f.0);
                 points.push(Point { job: (group, share, job.2), spot, ends: near.into_iter().map(|n| (n.segment, f64::from(n.dx))).collect(), feeds });
@@ -532,7 +532,7 @@ impl Builder<'_> {
         let there = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).any(|a| want.fed(at, a))));
         new.source = if let Some(i) = there { i } else {
             let mut options: Vec<(f64, Source)> = vec![];
-            for f in want.feeds.iter().filter(|f| self.rich || f.relay.is_none()) {
+            for f in want.powers(self.rich) {
                 let s = f.near.segment;
                 let mut option = |kind, p, through: Option<At>| {
                     let blocks = if through.is_some() { far(&next, s, p) + 1.0 } else { far(&next, s, p).max(1.0) };
@@ -561,7 +561,7 @@ impl Builder<'_> {
             options.sort_by(|a, b| a.0.total_cmp(&b.0));
             let (more, source) = options.into_iter().find_map(|(more, o)| Some((more, self.source(&mut next, o)?)))?;
             cost += more;
-            atoms.extend(source.through.map(|g| (Atom::Glue(source.relay.map_or(source.segment, |r| plan.world.relays[r].to)), g)).filter(|a| !atoms.contains(a)));
+            atoms.extend(source.through.map(|g| (Atom::Glue(self.passer(&source)), g)).filter(|a| !atoms.contains(a)));
             atoms.extend(Self::source_atoms(&source));
             Self::add(&mut next, source)
         };

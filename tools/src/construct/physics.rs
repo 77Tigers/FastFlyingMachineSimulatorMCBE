@@ -195,7 +195,7 @@ pub struct World {
     /// Segments with the same material stick together.
     pub slime: Vec<bool>,
     pub pistons: Vec<Piston>,
-    /// Only real flyers have these, the constructor makes none.
+    /// Where one stroke moves more than one segment.
     pub together: Vec<Joint>,
     /// The blocks that pass on power of another segment, or those that may do so if a plan has them.
     pub relays: Vec<Link>,
@@ -224,6 +224,11 @@ pub struct Link {
 }
 
 impl World {
+    /// Only segments that move like this, all of slime.
+    pub fn new(c: i32, segments: Vec<Track>) -> Self {
+        World { c, slime: vec![true; segments.len()], segments, pistons: vec![], together: vec![], relays: vec![], strict: false }
+    }
+
     pub fn powers(&self, z: usize, on: On, t: i32) -> bool {
         match on {
             On::Still => !self.segments[z].goes(t - 1),

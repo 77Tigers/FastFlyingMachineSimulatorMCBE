@@ -298,7 +298,7 @@ impl<'a> Orders<'a> {
         let at_zero = |s: usize, dx: i32| dx - self.words[s].made(fire);
         let mut cells: Vec<(Atom, bool, i32)> = glue.iter().map(|g| (Atom::Glue(g.segment), g.side, at_zero(g.segment, g.dx))).collect();
         cells.push((if self.plate { Atom::Solid(self.victim) } else { Atom::Glue(self.victim) }, false, at_zero(self.victim, self.contact)));
-        let world = World { c, segments: self.words.to_vec(), slime: vec![true; self.words.len()], pistons: vec![], together: vec![], relays: vec![], strict: false };
+        let world = World::new(c, self.words.to_vec());
         let roles = courses.iter().map(|moves| {
             let track = Track::new(c, moves.clone());
             let mut role = Role { x: -track.made(fire), track, fire, hold: self.hold, carry: vec![Carry::default(); c as usize], wait: Bits::default(), ago: 0, shoves: shoves.clone() };

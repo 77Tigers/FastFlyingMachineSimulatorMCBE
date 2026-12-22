@@ -299,9 +299,7 @@ impl Builder<'_> {
                 }
             }
             placed.source = state.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).any(|a| want.fed(at, a)))).ok_or((3, "something else powers it"))?;
-            if let Some((r, glue)) = state.sources[placed.source].as_ref().and_then(|o| o.relay.zip(o.through)) {
-                placed.needs.push((plan.world.relays[r].to, glue));
-            }
+            if let Some(need) = self.passed(state.sources[placed.source].as_ref().unwrap()) { placed.needs.push(need); }
             Ok(placed)
         };
         let mut far = (0, "no piston of the plan spends the cycle like it");

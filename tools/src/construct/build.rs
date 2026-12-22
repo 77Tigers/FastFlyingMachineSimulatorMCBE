@@ -38,7 +38,7 @@ use around::{Around, Market};
 use board::{around, behind, lane, moved, number, places, spread, stamp, Area, At, Costs, Lanes, Window, ANY, BLOCK, FAR, GLUE, KINDS, MIDDLE, OBSERVER, PULSE, ROD, ROW, SIDE};
 use crew::Crew;
 use free::{Clashes, AT_HAND};
-use joints::Joined;
+use joints::{Joined, Shove};
 use price::{ranked, Price};
 pub use price::{score, weight};
 pub use search::{build, build_in, usual_steps, Outcome, Search, Watch};
@@ -177,8 +177,8 @@ struct Builder<'a> {
     costs: Vec<Costs>,
     /// Clashes that were asked for lately, each in the place that its key gives: the key and both sets.
     at_hand: Vec<cell::Cell<u64>>,
-    /// For lists of new atoms: what clashes with them, as if all glue was of different materials.
-    clashes: HashMap<Vec<usize>, Clashes>,
+    /// For lists of new atoms, and which segments one stroke moves (`Joints::number`): what clashes with them, as if all glue was of different materials.
+    clashes: HashMap<(Vec<usize>, Option<usize>), Clashes>,
     steps: usize,
     /// How many of the turns each squeezer gets, and the one that had the last turn.
     mix: Vec<usize>,
@@ -295,7 +295,7 @@ impl<'a> Builder<'a> {
         used.dedup();
         world.relays = used.into_iter().map(|r| self.plan.world.relays[r]).collect();
         world.strict = false;
-        world.together = Self::chains(&self.shoves(&state.choice)).into_iter().map(|(of, with, tick)| Joint { of, with, tick, blocks: None }).collect();
+        world.together = Self::chains(&self.shoves(&state.choice)).into_iter().map(|Shove { of, with, tick }| Joint { of, with, tick, blocks: None }).collect();
         world.pistons = state.pistons.iter().map(|p| self.plan.world.pistons[p.spot].clone()).collect();
         let mut cells: Vec<Cell> = state.glue.iter().enumerate()
             .flat_map(|(segment, glue)| glue.iter().map(move |&(i, x)| Cell { segment, kind: Kind::Glue, lane: lane(i), x })).collect();

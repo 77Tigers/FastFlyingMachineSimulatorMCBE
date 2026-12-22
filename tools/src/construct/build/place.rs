@@ -5,6 +5,10 @@ use super::{Spot, Near, At, Atom, SIDE, Feed, OBSERVER, On, BLOCK, ROD, PULSE, B
 const SHORT: u16 = 6;
 
 impl Spot {
+    /// What may power it. Only with `rich` also glue of other segments, see `Builder::rich`.
+    pub(super) fn powers(&self, rich: bool) -> impl Iterator<Item = &Feed> {
+        self.feeds.iter().filter(move |f| rich || f.relay.is_none())
+    }
     /// Can one redstone block here push it along and give it power?
     pub(super) fn both(&self, n: &Near) -> bool {
         n.behind() && self.feeds.iter().any(|f| !f.direct && !f.glue && f.near == *n)
@@ -256,12 +260,20 @@ impl Builder<'_> {
         Some(next)
     }
 
-    /// Power through glue of another segment: the last piston needs that glue.
+    /// The segment of the glue that a source powers through.
+    pub(super) fn passer(&self, source: &Source) -> usize {
+        source.relay.map_or(source.segment, |r| self.plan.world.relays[r].to)
+    }
+
+    /// The glue of another segment that a source powers through, if it does.
+    pub(super) fn passed(&self, source: &Source) -> Option<(usize, At)> {
+        source.relay.and(source.through).map(|glue| (self.passer(source), glue))
+    }
+
+    /// The last piston needs the glue that its power goes through, if that is of another segment.
     pub(super) fn hold(&self, state: &mut State, touched: &mut Vec<usize>) {
         let last = state.pistons.last_mut().unwrap();
-        let source = state.sources[last.source].as_ref().unwrap();
-        if let (Some(r), Some(glue)) = (source.relay, source.through) {
-            let need = (self.plan.world.relays[r].to, glue);
+        if let Some(need) = self.passed(state.sources[last.source].as_ref().unwrap()) {
             touched.push(need.0);
             if !last.needs.contains(&need) { last.needs.push(need); }
         }
@@ -285,7 +297,7 @@ impl Builder<'_> {
     fn options(&mut self, spot: usize, at: At, costs: &[Costs], loads: &[usize]) -> Vec<(f64, usize, Source)> {
         let (plan, prices) = (self.plan, self.price.clone());
         let mut options: Vec<(f64, usize, Source)> = vec![];
-        for f in plan.spots[spot].feeds.iter().filter(|f| self.rich || f.relay.is_none()) {
+        for f in plan.spots[spot].powers(self.rich) {
             let s = f.near.segment;
             let mut option = |c: u16, kind, at, through| if c != FAR {
                 options.push((prices.extra(loads, s, c), self.mixer.below(1 << 20), Source { segment: s, kind, at, through, relay: None }));
@@ -333,10 +345,9 @@ impl Builder<'_> {
         let Some(glue) = source.through else {
             return Self::source_atoms(&source).all(|(a, at)| self.allowed(state, &atoms, a, at)).then_some(source);
         };
-        if let Some(r) = source.relay {
-            let to = self.plan.world.relays[r].to;
+        if source.relay.is_some() {
             let mut atoms = atoms;
-            self.glue(state, &mut atoms, to, glue)?;
+            self.glue(state, &mut atoms, self.passer(&source), glue)?;
             return Self::source_atoms(&source).all(|(a, at)| self.allowed(state, &atoms, a, at)).then_some(source);
         }
         let new = !state.glue[s].contains(&glue);

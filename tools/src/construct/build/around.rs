@@ -86,7 +86,7 @@ impl Around {
                     from.push(k);
                 }
             }
-            let feeds = spot.feeds.iter().filter(|f| rich || f.relay.is_none()).map(|f| number(f.near, f.kind(), f.direct.then_some(piston.face), Some(f.atom()))).collect();
+            let feeds = spot.powers(rich).map(|f| number(f.near, f.kind(), f.direct.then_some(piston.face), Some(f.atom()))).collect();
             Needs { plate: spot.plate, front: spot.contact, contact, long, sets, alone, from, feeds, all, far: spot.far() }
         }).collect();
         let none = wants.len() as u16;
