@@ -66,7 +66,7 @@ impl<'a> Orders<'a> {
     }
 
     /// All spots for it, unless that takes more than `most` steps. Then the second one is false.
-    pub fn all(mut self) -> (Vec<Spot>, bool, usize) {
+    pub fn all(&mut self) -> (Vec<Spot>, bool, usize) {
         self.go(0, &[(0, false)], 0, &mut vec![]);
         // Of spots with the same shoves only those without glue too many.
         let all = std::mem::take(&mut self.out);
@@ -278,6 +278,21 @@ impl<'a> Orders<'a> {
 
     /// Does nothing of this get in the way of the piston?
     fn right(&self, glue: &[Cell], shoves: &Bits, courses: &[Bits]) -> bool {
+        let (world, q, cells) = self.real(glue, shoves, courses);
+        cells.iter().all(|&(atom, side, d)| world.trouble(atom, &q, side, d).next().is_none())
+    }
+
+    /// This spot as a piston of a world, with the glue around it: whether that is beside it, and how far along x. All of it at tick 0, from where the
+    /// block is that it pushes or pulls.
+    pub fn piston(&self, spot: &Spot) -> (Piston, Vec<Near>) {
+        let (_, mut q, cells) = self.real(&spot.glue, &spot.shoves, &spot.courses);
+        let (_, _, origin) = cells[cells.len() - 1];
+        q.roles.iter_mut().for_each(|role| role.x -= origin);
+        let glue = spot.glue.iter().zip(&cells).map(|(g, cell)| Near { dx: cell.2 - origin, ..*g }).collect();
+        (q, glue)
+    }
+
+    fn real(&self, glue: &[Cell], shoves: &Bits, courses: &[Bits]) -> (World, Piston, Vec<(Atom, bool, i32)>) {
         let (c, fire) = (self.c, self.fire.rem_euclid(self.c));
         // At tick 0 everything is so much further back.
         let at_zero = |s: usize, dx: i32| dx - self.words[s].made(fire);
@@ -294,6 +309,6 @@ impl<'a> Orders<'a> {
             role
         }).collect();
         let q = Piston { sticky: self.pull, face: if self.pull { -1 } else { 1 }, victim: self.victim, column: 0, roles };
-        cells.iter().all(|&(atom, side, d)| world.trouble(atom, &q, side, d).next().is_none())
+        (world, q, cells)
     }
 }

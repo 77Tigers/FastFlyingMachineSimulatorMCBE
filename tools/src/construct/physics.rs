@@ -172,6 +172,11 @@ pub struct Piston {
 }
 
 impl Piston {
+    /// Its roles, those with the same tick at which it fires together: they come one after the other.
+    pub fn firings(&self) -> impl Iterator<Item = &[Role]> {
+        self.roles.chunk_by(|a, b| a.fire == b.fire)
+    }
+
     /// At the start of tick t it may still be on its way, or not be back in yet. If something takes it along then, it depends on the order of updates
     /// whether it goes. Is that so for this role, and can it do the other thing as well?
     pub fn either(&self, role: &Role, t: i32) -> bool {
@@ -398,6 +403,11 @@ impl World {
                     }
             }
         }
+    }
+
+    /// The same for one of its roles.
+    pub fn trouble_in(&self, a: Atom, q: &Piston, role: &Role, side: bool, d: i32) -> Bits {
+        (0..self.c).filter(|&t| self.piston_clash(a, q, role, side, d, t)).map(|t| t as usize).collect()
     }
 
     /// The ticks at which block `a` or power from it gets in the way of a piston, `d` as in `piston_clash`.

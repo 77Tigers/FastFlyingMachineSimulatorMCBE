@@ -48,7 +48,8 @@ impl Layout {
         let (mut ranks, mut owners) = (BTreeMap::new(), vec![]);
         for (q, &(lane, x)) in world.pistons.iter().zip(&self.pistons) {
             let rank = ranks.entry(q.column).or_insert(0);
-            let role = &q.roles[*rank % q.roles.len()];
+            // Everyone fires at another tick; which of its ways it goes until then does not matter.
+            let role = &q.firings().nth(*rank % q.firings().count()).expect("it fires")[0];
             *rank += 1;
             let (since, going) = (role.since(t), role.track.goes(t - 1));
             let x = x + role.x + role.track.made(t);

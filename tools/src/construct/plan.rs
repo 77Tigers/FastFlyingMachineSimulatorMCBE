@@ -172,7 +172,7 @@ impl Plan {
         let mut arrows: BTreeMap<_, Vec<&Move>> = BTreeMap::new();
         timing.moves.iter().for_each(|m| arrows.entry((m.victim, m.source, m.pull)).or_default().push(m));
         if let Some(s) = (0..timing.words.len()).find(|&s| arrows.keys().all(|a| a.0 != s)) {
-            return Err(format!("nothing can move segment {s}"));
+            return timing.with_chance(s).map_or_else(|| Err(format!("nothing can move segment {s}")), |timing| Self::with(&timing, memory));
         }
         // Arrows between segments that move alike have the same pistons, so every kind of arrow is planned once, by any of some
         // threads. Then they are put together.
@@ -238,7 +238,9 @@ impl Plan {
             }
         }
         if let Some(g) = plan.groups.iter().find(|g| !plan.covers(g, &g.moves, &g.counts, None, &mut Never::new())) {
-            return Err(format!("these pistons cannot make all moves of segment {}", g.victim));
+            // Those that go along by chance only where it does not work without: there are many of them.
+            let victim = g.victim;
+            return timing.with_chance(victim).map_or_else(|| Err(format!("these pistons cannot make all moves of segment {victim}")), |timing| Self::with(&timing, memory));
         }
         plan.knots = plan.tie()?;
         // Numbers the spots so that those which are looked at together are stored together.

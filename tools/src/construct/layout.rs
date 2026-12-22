@@ -240,9 +240,9 @@ impl Layout {
         let mut columns: BTreeMap<usize, Vec<&Piston>> = BTreeMap::new();
         self.world.pistons.iter().for_each(|q| columns.entry(q.column).or_default().push(q));
         for column in columns.values() {
-            riders.column(column.iter().map(|q| q.roles.len()).max().unwrap_or(0), column.len(), 0);
+            riders.column(column.iter().map(|q| q.firings().count()).max().unwrap_or(0), column.len(), 0);
             for (k, q) in column.iter().enumerate() {
-                for (j, role) in q.roles.iter().enumerate() {
+                for (j, role) in q.firings().enumerate().flat_map(|(j, roles)| roles.iter().map(move |role| (j, role))) {
                     for t in role.track.moves.iter() {
                         for s in role.carry[t].iter() {
                             let with = self.world.together.iter().filter(|o| (o.with, o.tick, o.blocks) == (s, t, None)).map(|o| o.of);

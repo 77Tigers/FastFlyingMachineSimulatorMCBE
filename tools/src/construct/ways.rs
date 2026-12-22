@@ -317,7 +317,7 @@ impl Ways {
                     }
                 }
                 if !ways.is_empty() {
-                    moves.push(Move { victim, tick, pull, source, ways });
+                    moves.push(Move { victim, tick, pull, source, ways, chance: false });
                 }
             }
         }

@@ -61,6 +61,8 @@ pub struct Move {
     pub pull: bool,
     pub source: usize,
     pub ways: Vec<Way>,
+    /// Also with pistons that go along by chance, see `orders`: what those can do is only worked out for a plan.
+    pub chance: bool,
 }
 
 /// How a piston can spend the cycle.
@@ -89,7 +91,7 @@ impl Timing {
                     c = part[1].len() as i32;
                     words.push(Track::new(c, word(part[1])));
                 }
-                Some(&"move") => moves.push(Move { victim: number(1)?, tick: number(2)? as i32, pull: part[3] == "pull", source: number(4)?, ways: vec![] }),
+                Some(&"move") => moves.push(Move { victim: number(1)?, tick: number(2)? as i32, pull: part[3] == "pull", source: number(4)?, ways: vec![], chance: part.get(5) == Some(&"chance") }),
                 Some(&"way") => {
                     let m = moves.last_mut().ok_or("way before move")?;
                     let by = part[1].chars().map(|letter| (letter as usize).checked_sub(FIRST)).collect();
@@ -124,6 +126,24 @@ impl Timing {
         }
     }
 
+    /// The same, but the pistons of this segment may also go along by chance. None if they could already.
+    pub(super) fn with_chance(&self, victim: usize) -> Option<Self> {
+        let mut out = self.clone();
+        let mut arrows: Vec<(usize, bool)> = self.arrows.keys().filter(|a| a.0 == victim).map(|a| (a.1, a.2)).collect();
+        if self.arrows.is_empty() {
+            arrows.extend((0..self.words.len()).filter(|&s| s != victim).flat_map(|s| [(s, false), (s, true)]));
+        }
+        for (source, pull) in arrows.into_iter().filter(|a| !self.without.has(if a.1 { "sticky" } else { "piston" })) {
+            for tick in self.words[victim].moves.iter().map(|t| t as i32) {
+                match out.moves.iter_mut().find(|m| (m.victim, m.source, m.pull, m.tick) == (victim, source, pull, tick)) {
+                    Some(there) => there.chance = true,
+                    None => out.moves.push(Move { victim, tick, pull, source, ways: vec![], chance: true }),
+                }
+            }
+        }
+        (out != *self).then_some(out)
+    }
+
     pub fn write(&self) -> String {
         let mut out = String::new();
         for word in &self.words {
@@ -139,7 +159,7 @@ impl Timing {
             out += &format!("without {}\n", BLOCKS.into_iter().filter(|b| self.without.has(b)).collect::<Vec<_>>().join(" "));
         }
         for m in &self.moves {
-            out += &format!("move {} {} {} {}\n", m.victim, m.tick, if m.pull { "pull" } else { "push" }, m.source);
+            out += &format!("move {} {} {} {}{}\n", m.victim, m.tick, if m.pull { "pull" } else { "push" }, m.source, if m.chance { " chance" } else { "" });
             for way in &m.ways {
                 let shoves = if way.shoves.is_empty() { String::new() } else { format!(" {}", way.shoves.iter().map(|t| t.to_string()).collect::<Vec<_>>().join(",")) };
                 out += &format!("way {} {}{shoves}\n", way.by.iter().map(|by| by.map_or('.', |s| char::from_u32((FIRST + s) as u32).unwrap())).collect::<String>(), way.hold);
@@ -184,7 +204,7 @@ impl Timing {
                     if carry.has(source) && (role.shoves.has(t as usize) || !(world.touches(q, role, t) && carry.has(q.victim))) { Some(source) } else { carry.iter().min() }
                 }).collect();
                 let way = Way { by, hold: role.hold, shoves: role.shoves.clone() };
-                let new = Move { victim: q.victim, tick, pull: q.sticky, source, ways: vec![] };
+                let new = Move { victim: q.victim, tick, pull: q.sticky, source, ways: vec![], chance: false };
                 let at = moves.iter().position(|m| new == Move { ways: vec![], ..m.clone() }).unwrap_or(moves.len());
                 if at == moves.len() {
                     moves.push(new);

@@ -179,7 +179,17 @@ impl Symmetry {
             let (spot, q) = (&plan.spots[i], &plan.world.pistons[i]);
             let mut roles: Vec<_> = q.roles.iter().map(|r| ((r.fire + tick) % c, later(&r.track.moves, tick, c), later(&r.shoves, tick, c))).collect();
             roles.sort();
-            (map(spot.source), map(q.victim), spot.plate, q.sticky, roles)
+            // Those that go along by chance differ in who carries them.
+            let mut carry = vec![];
+            if q.roles.iter().any(|r| r.fire == q.roles[0].fire && r.track != q.roles[0].track) {
+                for (r, (t, one)) in q.roles.iter().flat_map(|r| r.carry.iter().enumerate().map(move |one| (r, one))) {
+                    let mut by: Vec<usize> = one.iter().filter(|s| [spot.source, q.victim].contains(s)).map(map).collect();
+                    by.sort_unstable();
+                    carry.push((later(&r.track.moves, tick, c), (t as i32 + tick) % c, by, one.any));
+                }
+                carry.sort();
+            }
+            (map(spot.source), map(q.victim), spot.plate, q.sticky, roles, carry)
         };
         let spots: HashMap<_, usize> = (0..plan.spots.len()).map(|i| (key(i, &|s| s, 0), i)).collect();
         let spot = (0..plan.spots.len()).map(|i| spots.get(&key(i, &|s| segment[s], tick)).copied()).collect();

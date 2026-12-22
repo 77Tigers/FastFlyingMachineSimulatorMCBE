@@ -79,7 +79,7 @@ pub(in crate::construct) struct Tables {
     /// Numbers per set of offsets, and the bit that stands for 0 there.
     pub(super) words: usize,
     pub(super) middle: i32,
-    /// The ticks at which glue takes a piston along, some numbers for each place: per spot and role, see `ticks`.
+    /// The ticks at which glue takes a piston along, some numbers for each place: per spot and firing, see `ticks`.
     pub(super) rides: Vec<Vec<Arc<Vec<u64>>>>,
     /// Numbers per set of ticks.
     pub(super) clock: usize,
@@ -140,12 +140,16 @@ impl Tables {
         let near = roles.map(|r| r.x.abs()).max().unwrap_or(0) + plan.world.steps() + 1;
         let long = 2 * near as usize + 1;
         let clock = (plan.world.c as usize).div_ceil(64);
-        let mut ride = |r: &Role| Arc::clone(same.entry((r.track.moves.clone(), r.x)).or_insert_with(|| Arc::new((0..n * RIDES * long).flat_map(|i| {
+        let mut ride = |r: &Role| -> Arc<Vec<u64>> { Arc::clone(same.entry((r.track.moves.clone(), r.x)).or_insert_with(|| Arc::new((0..n * RIDES * long).flat_map(|i| {
             let (segment, kind, dx) = (i / RIDES / long, i / long % RIDES, (i % long) as i32 - near);
             let ticks = plan.world.carried(if kind == RIDE_OTHER { Atom::Solid(segment) } else { Atom::Glue(segment) }, r, kind == RIDE_BESIDE, dx);
             (0..clock).map(move |k| ticks.word(k))
-        }).collect())));
-        let rides = plan.world.pistons.iter().map(|q| q.roles.iter().map(&mut ride).collect()).collect();
+        }).collect()))) };
+        // Of the ways that it can go when it fires at some tick it takes only one: those count as one.
+        let rides = plan.world.pistons.iter().map(|q| q.firings().map(|roles| match roles {
+            [role] => ride(role),
+            _ => roles.iter().map(&mut ride).reduce(|a, b| Arc::new(a.iter().zip(b.iter()).map(|(a, b)| a | b).collect())).expect("it fires"),
+        }).collect()).collect();
         // Atoms in the order of `code`.
         // Even numbers are blocks, odd ones pistons.
         let mut kinds: Vec<Sort> = (0..BLOCKS * n).map(|i| {

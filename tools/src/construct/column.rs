@@ -6,10 +6,14 @@
 //! glue that can carry them all and something that can power them all.
 use super::bits::Bits;
 use super::layout::{step, Lane};
+use super::orders::Orders;
 use super::physics::{Atom, Carry, Link, On, Piston, Role, Track, World};
 use super::plan::{Feed, Near, Plan, Share, Spot};
 use super::timing::{Move, Way, Without};
 use std::collections::{BTreeMap, HashMap, HashSet};
+
+/// So many steps at most to find the pistons for a move that go along by chance: about a second. Those found until then are right too.
+const MOST: usize = 2_000_000;
 
 /// A block near a piston: its lane and x, from the origin.
 type Block = (Atom, Lane, i32);
@@ -18,8 +22,8 @@ type Block = (Atom, Lane, i32);
 struct Part {
     piston: Piston,
     tick: usize,
-    /// The ticks at which it touches what it pushes without firing: it may have power then, if another one of its column fires.
-    touch: Bits,
+    /// Per role: the ticks at which it touches what it pushes without firing: it may have power then, if another one of its column fires.
+    touch: Vec<Bits>,
     /// The tick at which its source brings it.
     brings: usize,
     /// The ticks at which something has to carry it, besides the glue that it pushes or pulls, or the redstone block in its place.
@@ -35,7 +39,9 @@ struct Part {
     rows: Bits,
     /// Which blocks are in its way, and when power in a place would be wrong, of those that were asked for.
     clashes: HashMap<Block, bool>,
-    wrong: HashMap<Block, Bits>,
+    wrong: HashMap<Block, Vec<Bits>>,
+    /// If it goes along by chance, with a role for every way in which it can go: the sets of glue with which it does.
+    sets: Vec<Vec<Near>>,
 }
 
 impl Part {
@@ -68,14 +74,50 @@ impl Part {
         let brings = (fire - ago).rem_euclid(c) as usize;
         let open = [Atom::Glue(m.victim), Atom::Solid(m.victim)].map(|a| role.track.moves.clone().minus(&world.carried(a, &role, false, 0)).or(&Bits::one(brings)).or(&way.shoves));
         piston.roles.push(role);
-        Part { piston, tick: m.tick as usize, touch, brings, open, free: Bits::default(), carry: vec![Bits::default(); c as usize], needs: [vec![], vec![]], feeds: Bits::default(), rows: Bits::default(), clashes: HashMap::new(), wrong: HashMap::new() }
+        Part { piston, tick: m.tick as usize, touch: vec![touch], brings, open, free: Bits::default(), carry: vec![Bits::default(); c as usize], needs: [vec![], vec![]], feeds: Bits::default(), rows: Bits::default(), clashes: HashMap::new(), wrong: HashMap::new(), sets: vec![] }
+    }
+
+    /// Pistons for this move of which only chance says when they go along.
+    fn by_chance(world: &World, m: &Move) -> Vec<Self> {
+        let (c, mut out) = (world.c, Vec::<Part>::new());
+        for (hold, plate) in (0..=(c - 2 * world.steps() - 4).max(0)).flat_map(|hold| [(hold, false), (hold, true)]).filter(|k| !(k.1 && m.pull)) {
+            let mut orders = Orders::new(&world.segments, m.victim, m.tick, m.pull, hold, plate);
+            orders.most = MOST;
+            for spot in orders.all().0.iter().filter(|spot| spot.courses.len() > 1 && spot.shoves.is_empty()) {
+                let (mut piston, mut glue) = orders.piston(spot);
+                glue.sort_unstable();
+                let fire = piston.roles[0].fire;
+                // At least sometimes the source is the last one to carry it before it fires.
+                let last = |role: &Role| (1..c).map(|ago| (fire - ago).rem_euclid(c)).find_map(|t| {
+                    let carry = role.carry[t as usize];
+                    let others = carry.iter().any(|s| s != m.victim);
+                    others.then(|| carry.has(m.source).then_some(t as usize))
+                }).flatten();
+                let Some(brings) = piston.roles.iter().find_map(last) else { continue };
+                let touch = piston.roles.iter().map(|role| role.track.moves.iter().filter(|&t| {
+                    !m.pull && t as i32 != fire && world.touches(&piston, role, t as i32) && role.carry[t].alone() == Some(m.victim)
+                }).collect()).collect();
+                for carry in piston.roles.iter_mut().flat_map(|role| &mut role.carry) {
+                    let others = carry.iter().any(|s| s != m.victim && s != m.source);
+                    carry.any = others;
+                }
+                let lives = |q: &Piston| q.roles.iter().map(|r| (r.track.moves.clone(), r.carry.clone())).collect::<Vec<_>>();
+                let rows = Bits::one(usize::from(plate));
+                if let Some(same) = out.iter_mut().find(|p| p.rows == rows && p.role().hold == hold && lives(&p.piston) == lives(&piston)) {
+                    same.sets.push(glue);
+                    continue;
+                }
+                out.push(Part { piston, tick: m.tick as usize, touch, brings, open: [Bits::default(), Bits::default()], free: Bits::default(), carry: vec![Bits::default(); c as usize], needs: [vec![], vec![]], feeds: Bits::default(), rows, clashes: HashMap::new(), wrong: HashMap::new(), sets: vec![glue] });
+            }
+        }
+        out
     }
     fn role(&self) -> &Role {
         &self.piston.roles[0]
     }
     /// May it have this power, if the others of its column make the right ones of all these moves?
     fn waits(&self, atom: Atom, world: &World, side: bool, dx: i32, moves: &Bits) -> bool {
-        world.trouble(atom, &self.piston, side, dx).all(|t| self.touch.has(t) && moves.has(t))
+        self.piston.roles.iter().zip(&self.touch).all(|(role, touch)| world.trouble_in(atom, &self.piston, role, side, dx).within(&touch.clone().and(moves)))
     }
 }
 
@@ -87,8 +129,10 @@ struct Column {
     feeds: Bits,
     /// What may work for all of them, see `Part::rows`.
     rows: Bits,
-    /// Per part: the ticks at which it may have power although another one fires.
-    waits: Vec<Bits>,
+    /// Per part and role: the ticks at which it may have power although another one fires.
+    waits: Vec<Vec<Bits>>,
+    /// See `Part::sets`: those that all of them have.
+    sets: Vec<Vec<Near>>,
 }
 
 struct Arrow<'a> {
@@ -122,8 +166,8 @@ pub(super) fn arrow(plan: &mut Plan, moves: &[Move], count: usize) {
     // Sticky pistons cannot wait for each other.
     let most = if moves[0].pull { count.min(1) } else { count };
     let (free, feeds, rows) = (Bits::all(arrow.cells.len()), Bits::all(arrow.feeds.len()), Bits::all(arrow.rows() as usize + 1));
-    let (all, mut found) = ((0..moves.len()).flat_map(|m| (0..moves[m].ways.len()).map(move |way| (m, way))).collect::<Vec<_>>(), Found::new());
-    arrow.columns(&Column { parts: vec![], free, feeds, rows, waits: vec![] }, &all, most, &mut found);
+    let (all, mut found) = (arrow.parts.iter().enumerate().flat_map(|(m, ways)| (0..ways.len()).map(move |way| (m, way))).collect::<Vec<_>>(), Found::new());
+    arrow.columns(&Column { parts: vec![], free, feeds, rows, waits: vec![], sets: vec![] }, &all, most, &mut found);
     let mut shares = vec![];
     for ((pistons, part, shoves), spots) in found {
         let first = plan.spots.len();
@@ -157,7 +201,10 @@ impl<'a> Arrow<'a> {
     fn new(world: &'a World, without: Without, moves: &[Move]) -> Self {
         let (victim, source, n) = (moves[0].victim, moves[0].source, world.segments.len());
         let ticks: Bits = moves.iter().map(|m| m.tick as usize).collect();
-        let mut parts: Vec<Vec<Part>> = moves.iter().map(|m| m.ways.iter().map(|way| Part::new(world, m, way)).collect()).collect();
+        let mut parts: Vec<Vec<Part>> = moves.iter().map(|m| {
+            let chance = if m.chance { Part::by_chance(world, m) } else { vec![] };
+            m.ways.iter().map(|way| Part::new(world, m, way)).chain(chance).collect()
+        }).collect();
         let mut arrow = Arrow { world, without, victim, source, pull: moves[0].pull, most: 0, parts: vec![], cells: vec![], own: Bits::default(), feeds: vec![], clashes: HashMap::new() };
         for segment in [source].into_iter().chain((0..n).filter(|&s| s != source)) {
             for side in [true, false] {
@@ -211,8 +258,9 @@ impl<'a> Arrow<'a> {
         for p in parts.iter_mut().flatten() {
             p.needs = [0, 1].map(|row| sorted(p.open[row].iter().map(|t| arrow.carriers(p, t).and(&p.free)).collect()));
             let fits = |atom, dx| world.trouble(atom, &p.piston, false, dx).next().is_none();
+            let given = p.rows.clone();
             p.rows = (0..=arrow.rows()).take_while(|&row| row == 0 || fits(Atom::Solid(victim), row - 1))
-                .filter(|&row| fits(Atom::Glue(victim), row)).map(|row| row as usize).collect();
+                .filter(|&row| fits(Atom::Glue(victim), row) && (p.sets.is_empty() || given.has(row.min(1) as usize))).map(|row| row as usize).collect();
         }
         arrow.parts = parts;
         arrow
@@ -249,6 +297,11 @@ impl<'a> Arrow<'a> {
     fn with(&self, column: &Column, (m, way): (usize, usize)) -> Option<Column> {
         let new = &self.parts[m][way];
         let shoves = &new.role().shoves;
+        // Those that go along by chance need the same glue, and nothing else.
+        let sets = if column.parts.is_empty() { new.sets.clone() } else { column.sets.iter().filter(|set| new.sets.contains(set)).cloned().collect() };
+        if sets.is_empty() && (!new.sets.is_empty() || !column.sets.is_empty()) {
+            return None;
+        }
         if !shoves.is_empty() && (!column.parts.is_empty() || shoves.count() >= self.most) || !column.feeds.meets(&new.feeds) {
             return None;
         }
@@ -260,8 +313,8 @@ impl<'a> Arrow<'a> {
             return None;
         }
         let ticks: Bits = all().map(|p| p.tick).collect();
-        let waits = all().map(|p| p.touch.clone().and(&ticks)).collect();
-        Some(Column { feeds: column.feeds.clone().and(&new.feeds), free, rows, waits, parts })
+        let waits = all().map(|p| p.touch.iter().map(|touch| touch.clone().and(&ticks)).collect()).collect();
+        Some(Column { feeds: column.feeds.clone().and(&new.feeds), free, rows, waits, sets, parts })
     }
 
     fn shoves(&self, column: &Column) -> Bits {
@@ -281,7 +334,8 @@ impl<'a> Arrow<'a> {
             let p = &mut self.parts[m][way];
             let key = (atom, (i32::from(side), 0), dx);
             if matches!(atom, Atom::Power(..) | Atom::Point(..) | Atom::Through(_)) {
-                !p.wrong.entry(key).or_insert_with(|| world.trouble(atom, &p.piston, side, dx).collect()).within(wait)
+                let wrong = p.wrong.entry(key).or_insert_with(|| p.piston.roles.iter().map(|role| world.trouble_in(atom, &p.piston, role, side, dx)).collect());
+                !wrong.iter().zip(wait).all(|(wrong, wait)| wrong.within(wait))
             } else {
                 *p.clashes.entry(key).or_insert_with(|| world.trouble(atom, &p.piston, side, dx).next().is_some())
             }
@@ -293,9 +347,8 @@ impl<'a> Arrow<'a> {
         let (victim, here) = (self.victim, (0, 0));
         let first = |p: &(usize, usize)| &self.parts[p.0][p.1];
         let start = first(&column.parts[0]).role().x;
-        let roles = column.parts.iter().zip(&column.waits).map(|(p, wait)| {
-            let role = first(p).role();
-            Role { x: role.x - start, wait: wait.clone(), ..role.clone() }
+        let roles = column.parts.iter().zip(&column.waits).flat_map(|(p, wait)| {
+            first(p).piston.roles.iter().zip(wait).map(move |(role, wait)| Role { x: role.x - start, wait: wait.clone(), ..role.clone() })
         }).collect();
         let piston = Piston { roles, ..first(&column.parts[0]).piston.clone() };
         let (mut out, mut around) = (vec![], [None, None]);
@@ -329,6 +382,9 @@ impl<'a> Arrow<'a> {
 
     /// The sets of glue that carry all of them all the time, the source at the tick at which it brings them, without any glue too many.
     fn covers(&self, column: &Column, row: usize) -> Vec<Vec<Near>> {
+        if !column.sets.is_empty() {
+            return column.sets.clone();
+        }
         // What has to be done, and the cells that can do it.
         let parts = column.parts.iter().map(|&(m, way)| &self.parts[m][way]);
         let needs = sorted(parts.flat_map(|p| p.needs[row].iter().map(|cells| cells.clone().and(&column.free))).collect());
