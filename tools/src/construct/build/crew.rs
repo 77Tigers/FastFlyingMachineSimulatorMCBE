@@ -125,7 +125,7 @@ parts! {
     Link { from on to ahead }
     Joint { of with tick blocks }
     Piston { sticky face victim column roles }
-    Role { track fire hold x carry wait ago shoves }
+    Role { track fire hold x carry wait shoves }
     Cell { segment kind lane x }
 }
 

@@ -33,6 +33,8 @@ const COMMANDS: &[Command] = &[
         flags: &["--same", "--keep", "--why"], values: &["--without", "--lock"], run: make::explore,
     },
     Command { name: "free", usage: "WORD...", help: "the timing in which any segment may make the moves of any other", flags: &[], values: &[], run: show::free },
+    Command { name: "behaviours", usage: "WORD...", help: "what pistons can do between segments with these words", flags: &[], values: &[], run: show::behave },
+    Command { name: "known", usage: "FLYER...", help: "does `behaviours` have what the pistons of these flyers do?", flags: &[], values: &[], run: show::known },
     Command {
         name: "estimate", usage: "", help: "the push limit that a graph should need and a timing for it, as JSON (the graph on standard input: see construct/estimate.rs)",
         flags: &[], values: &[], run: show::estimate,

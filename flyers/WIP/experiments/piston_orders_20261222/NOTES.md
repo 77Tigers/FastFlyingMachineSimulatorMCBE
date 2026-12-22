@@ -26,9 +26,8 @@ No new kind of arrow in the graph: shoving is found by the builder itself.
    segments and when follows from the shares of the moves, so the clash tables of a state depend on that. Segments that shove each other in a round are rejected.
 3. **Power through the glue of the source** (`Atom::Through`): an observer of A faces glue of B, the segment that brings the piston. In 28 of 28 cases in the bank it
    was the source, so only that is tried. tm_7pl: PL 8 -> 7.
-4. **Pistons that go along by chance** (`orders.rs`, `Part::by_chance`): one role for every way in which it can go. In mv4 four of them share the same power and
-   take turns, so they need columns: the same glue for all their moves. They count as one rider per firing.
-   Only used where sure pistons cannot make all moves of a segment.
+4. **Pistons that go along by chance**: one role for every way in which it can go. In mv4 four of them share the same power and take turns, so they need
+   columns: the same glue for all their moves. They count as one rider per firing. They are on a par with sure ones.
 5. Large graphs start from points: the shoved segment has to count there too, else shoving looks free (`human12_free` went from PL 12 to 15).
 6. Steps with shoves and foreign power take about 2.7 times as long. So every builder does them in one of four turns (`Builder::rich`, `SELDOM`). With them in
    every turn the explorer (14 s, from PL 10 and 9 flyers at 2.5 bps) mostly ended at PL 8, master at 7; now it is 7 in 11 of 12 runs. Splitting the builders
@@ -41,17 +40,23 @@ No new kind of arrow in the graph: shoving is found by the builder itself.
 
 ## The rule itself
 
-`piston-orders check FLYER..` compares it with what the pistons of real flyers do: 8907 of 8909 in 127 bank flyers (the two are one piston pushed along by another).
-`piston-orders all WORD..` lists all pistons between segments with these words. Without a spare tick (c = 4 + 2m) that takes milliseconds. With one (11, 13 ticks) the
-number of working glue sets explodes: 13 words of 13 ticks did not finish in a minute. So it does **not** replace the old generator (`ways.rs`), and a search for
-one move stops after `MOST` steps. At 11 ticks it missed 7 old ways; why is not known.
+`behaviours.rs` is the only description of what a piston does. The first version (`orders.rs`, gone) decided for every place whether it has glue, and the number of
+sets exploded with many different words, so it stopped after a number of steps and was only a fallback. Now the search decides only what the piston does at each
+tick (stay, go, or either when the order decides) and keeps what that takes: one of these places has glue, none of those has. `column.rs` then finds the glue.
+
+- Same behaviours as the first version for the words of the fledger, tm_7pl, mv4, and for sets of 4 to 11 words of 9 to 12 ticks, 2 to 28 times faster. The
+  only difference (13 ticks): the first one also had pistons that shove only now and then, which the victim cannot count on.
+- `graph-construct known` on the bank: all 23925 pistons of the flyers that it finished within 15 s each do something that it has. The largest ones are not checked.
+- The plan for mv4 takes 28 ms instead of 476, a build 3.5 s instead of 27, but gives PL 38 instead of 36 with seed 1 (seeds 2 to 5: 35, 34, 35, 35 in 5 to 18 s). Others: PL as before or one lower or
+  higher (hexagon_skip_333 26, 25 -> 25, 23; pull_twice_mmwmmw 18, 17 -> 18, 18).
+- A piston that goes in several ways may be brought by several segments. To have one entry for each of those roles made 2824 pistons per segment of mv4 instead of 8.
+- An arrow with a fixed number of moves could have pistons for moves that then leave the rest to nobody. Those are left out of the plan: with them tm_7pl reached PL 7
+  in 6 of 32 seeds, without in 12, as with the first version.
 
 ## Open
 
-- **The estimate** does not know any of this. It takes words that are good without shoving (from the graph alone: fledger 10, tm_7pl 9) and finds no timing for
-  mv4 (cycle 3, 1 move). So on the page these flyers only come out when the timing is theirs.
-- The old special rules are all still there: the new rule is too slow for cycles with a spare tick.
-- Chance pistons only as pushers and pullers that do not shove, and not next to sure ones in a column.
+- **The estimate** still has its own, narrower rules (`ways.rs`), as it also needs where the glue is. It takes words that are good without shoving (from the graph
+  alone: fledger 10, tm_7pl 9) and finds no timing for mv4 (cycle 3, 1 move). So on the page these flyers only come out when the timing is theirs.
 - mv4 with more segments is slow.
 
 Files: `*.flyer` with the timing they were built from (`graph-construct build --timing FILE --seed N`).

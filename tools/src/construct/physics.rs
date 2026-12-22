@@ -115,6 +115,12 @@ pub enum Atom {
     Piston(usize),
 }
 
+/// How far a piston is, so many ticks after it fired: 0 it fires, 1 it is out, for as long as power holds it there, 2 it retracts, 3 it comes in. From 4 on
+/// it can be moved.
+pub fn since(ticks: i32, hold: i32) -> i32 {
+    if ticks < 2 { ticks } else { (ticks - hold).max(1) }
+}
+
 /// One way a piston can spend a cycle.
 #[derive(Clone, Debug)]
 pub struct Role {
@@ -128,8 +134,6 @@ pub struct Role {
     pub carry: Vec<Carry>,
     /// Ticks where it may have power although another piston of its column fires.
     pub wait: Bits,
-    /// So many ticks before it fires its source brings it: the last move that the source carries it.
-    pub ago: i32,
     /// Ticks at which it shoves its victim: it is right behind that and in, and goes along with its source. The victim has to move then too.
     pub shoves: Bits,
 }
@@ -149,8 +153,7 @@ impl Role {
     }
     /// Ticks since it fired, 0..c, where it is still 1 for as long as power keeps it out.
     pub fn since(&self, t: i32) -> i32 {
-        let since = (t - self.fire).rem_euclid(self.track.c);
-        if since < 2 { since } else { (since - self.hold).max(1) }
+        since((t - self.fire).rem_euclid(self.track.c), self.hold)
     }
     /// The tick at which it retracts.
     pub fn back(&self) -> i32 {

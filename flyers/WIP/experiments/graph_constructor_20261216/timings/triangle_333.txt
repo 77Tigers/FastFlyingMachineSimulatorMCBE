@@ -7,39 +7,3 @@ arrow 2 pull 0 2
 word 101000101000
 word 100010100010
 word 001010001010
-move 1 0 push 0
-way ....1.0.0.1.
-move 1 4 push 0
-way 0.0.....0.1.
-move 1 6 push 0
-way 0.0.1.....1.
-move 1 10 push 0
-way ..0.1.0.0...
-move 0 0 pull 1
-way ..0.1.1.0...
-move 0 6 pull 1
-way 1.0.....0.1.
-move 2 2 push 1
-way 1.....1.2.1.
-move 2 4 push 1
-way 1.2.....2.1.
-move 2 8 push 1
-way 1.2.1.1.....
-move 2 10 push 1
-way ..2.1.1.2...
-move 1 4 pull 2
-way 1.....1.2.2.
-move 1 10 pull 2
-way 1.2.2.1.....
-move 0 0 push 2
-way ....2.0.2.2.
-move 0 2 push 2
-way 0.....0.2.2.
-move 0 6 push 2
-way 0.2.2.....2.
-move 0 8 push 2
-way 0.2.2.0.....
-move 2 2 pull 0
-way ....2.0.0.2.
-move 2 8 pull 0
-way 0.0.2.....2.

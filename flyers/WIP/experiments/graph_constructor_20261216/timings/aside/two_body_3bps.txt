@@ -4,19 +4,3 @@ arrow 0 pull 1 2
 arrow 0 push 1 1
 word 0010001010
 word 1010100000
-move 1 2 pull 0
-way ....1.0.0.
-move 1 0 push 0
-way ....1.0.0.
-move 1 2 push 0
-way 1.....0.0.
-move 1 4 push 0
-way 1.1.....0.
-move 0 2 pull 1
-way ....1.0.0.
-move 0 8 pull 1
-way 1.1.1.....
-move 0 6 push 1
-way 1.1.1.....
-move 0 8 push 1
-way ..1.1.0...

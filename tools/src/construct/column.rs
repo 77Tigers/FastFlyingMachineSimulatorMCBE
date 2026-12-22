@@ -1,19 +1,16 @@
 //! The pistons of one arrow: for some of its moves, made by one piston or by a column of pistons that take turns, the blocks around them that
 //! work.
 //!
-//! A piston can make a move in several ways. All that a column does hangs on the block that it pushes or pulls, so here that one is the origin
-//! (at tick 0), and what a piston needs for one move in one way is only worked out once (`Part`). Then ways are put together as long as there is
+//! A piston can make a move in several ways (`behaviours`). All that a column does hangs on the block that it pushes or pulls, so here that one is the
+//! origin (at tick 0), and what a piston needs for one move in one way is only worked out once (`Part`). Then ways are put together as long as there is
 //! glue that can carry them all and something that can power them all.
+use super::behaviours::{behaviours, Behaviour, Job};
 use super::bits::Bits;
 use super::layout::{step, Lane};
-use super::orders::Orders;
 use super::physics::{Atom, Carry, Link, On, Piston, Role, Track, World};
 use super::plan::{Feed, Near, Plan, Share, Spot};
-use super::timing::{Move, Way, Without};
+use super::timing::{Timing, Without};
 use std::collections::{BTreeMap, HashMap, HashSet};
-
-/// So many steps at most to find the pistons for a move that go along by chance: about a second. Those found until then are right too.
-const MOST: usize = 2_000_000;
 
 /// A block near a piston: its lane and x, from the origin.
 type Block = (Atom, Lane, i32);
@@ -24,13 +21,15 @@ struct Part {
     tick: usize,
     /// Per role: the ticks at which it touches what it pushes without firing: it may have power then, if another one of its column fires.
     touch: Vec<Bits>,
-    /// The tick at which its source brings it.
-    brings: usize,
-    /// The ticks at which something has to carry it, besides the glue that it pushes or pulls, or the redstone block in its place.
-    open: [Bits; 2],
-    /// The cells of the arrow that may have glue, and for every tick those that carry it then.
+    /// The roles and ticks of which its source has to carry it at one: when it brings it.
+    brings: Vec<(usize, usize)>,
+    /// The ticks after that at which only its victim may carry it.
+    after: Bits,
+    /// Per role: the ticks at which something has to carry it, besides the glue that it pushes or pulls, or the redstone block in its place.
+    open: Vec<[Bits; 2]>,
+    /// The cells of the arrow that may have glue, and per role and tick those that carry it then.
     free: Bits,
-    carry: Vec<Bits>,
+    carry: Vec<Vec<Bits>>,
     /// For each of both `open`: what it needs one of, besides what is not `free`, the rarest first.
     needs: [Vec<Bits>; 2],
     /// The feeds of the arrow that work, if its column is the right one.
@@ -40,78 +39,57 @@ struct Part {
     /// Which blocks are in its way, and when power in a place would be wrong, of those that were asked for.
     clashes: HashMap<Block, bool>,
     wrong: HashMap<Block, Vec<Bits>>,
-    /// If it goes along by chance, with a role for every way in which it can go: the sets of glue with which it does.
-    sets: Vec<Vec<Near>>,
 }
 
 impl Part {
-    fn new(world: &World, m: &Move, way: &Way) -> Self {
-        let (c, face) = (world.c, if m.pull { -1 } else { 1 });
-        let track = Track::new(c, way.by.iter().enumerate().filter(|b| b.1.is_some()).map(|b| b.0).collect());
-        let fire = (m.tick - if m.pull { 2 + way.hold } else { 0 }).rem_euclid(c);
-        let ago = (1..c).find(|ago| way.by[(fire - ago).rem_euclid(c) as usize] == Some(m.source)).unwrap_or(0);
-        let mut role = Role { track, fire, hold: way.hold, x: 0, carry: vec![Carry::default(); c as usize], wait: Bits::default(), ago, shoves: way.shoves.clone() };
-        let mut piston = Piston { sticky: m.pull, face, victim: m.victim, column: 0, roles: vec![] };
-        role.x = -world.contact(&piston, &role);
-        let mut touch = Bits::default();
-        // Any segments that move may carry it, in any order, until its source has brought it; from then on only both of its arrow. But a pusher that
-        // touches its victim goes with that only: others would push it into the victim.
-        for t in (0..c).filter(|&t| role.track.goes(t)) {
-            let shoves = way.shoves.has(t as usize);
-            let pushes = !shoves && !m.pull && world.contact(&piston, &role) + world.segments[m.victim].made(t) == role.at(t) + face;
-            let carry = &mut role.carry[t as usize];
-            let goes = |s: &usize| world.segments[*s].goes(t);
-            [m.victim].into_iter().filter(goes).for_each(|s| carry.add(s));
-            if pushes {
-                if t != fire {
-                    touch.add(t as usize);
-                }
-            } else {
-                [m.source].into_iter().filter(goes).for_each(|s| carry.add(s));
-                carry.any = !shoves && (fire - t).rem_euclid(c) >= ago;
-            }
-        }
-        let brings = (fire - ago).rem_euclid(c) as usize;
-        let open = [Atom::Glue(m.victim), Atom::Solid(m.victim)].map(|a| role.track.moves.clone().minus(&world.carried(a, &role, false, 0)).or(&Bits::one(brings)).or(&way.shoves));
-        piston.roles.push(role);
-        Part { piston, tick: m.tick as usize, touch: vec![touch], brings, open, free: Bits::default(), carry: vec![Bits::default(); c as usize], needs: [vec![], vec![]], feeds: Bits::default(), rows: Bits::default(), clashes: HashMap::new(), wrong: HashMap::new(), sets: vec![] }
+    /// Everything that pistons can do to make this move, when segment `source` brings them.
+    fn all(world: &World, source: usize, job: Job) -> Vec<Self> {
+        behaviours(&world.segments, job).iter().flat_map(|does| Self::new(world, source, job, does)).collect()
     }
 
-    /// Pistons for this move of which only chance says when they go along.
-    fn by_chance(world: &World, m: &Move) -> Vec<Self> {
-        let (c, mut out) = (world.c, Vec::<Part>::new());
-        for (hold, plate) in (0..=(c - 2 * world.steps() - 4).max(0)).flat_map(|hold| [(hold, false), (hold, true)]).filter(|k| !(k.1 && m.pull)) {
-            let mut orders = Orders::new(&world.segments, m.victim, m.tick, m.pull, hold, plate);
-            orders.most = MOST;
-            for spot in orders.all().0.iter().filter(|spot| spot.courses.len() > 1 && spot.shoves.is_empty()) {
-                let (mut piston, mut glue) = orders.piston(spot);
-                glue.sort_unstable();
-                let fire = piston.roles[0].fire;
-                // At least sometimes the source is the last one to carry it before it fires.
-                let last = |role: &Role| (1..c).map(|ago| (fire - ago).rem_euclid(c)).find_map(|t| {
-                    let carry = role.carry[t as usize];
-                    let others = carry.iter().any(|s| s != m.victim);
-                    others.then(|| carry.has(m.source).then_some(t as usize))
-                }).flatten();
-                let Some(brings) = piston.roles.iter().find_map(last) else { continue };
-                let touch = piston.roles.iter().map(|role| role.track.moves.iter().filter(|&t| {
-                    !m.pull && t as i32 != fire && world.touches(&piston, role, t as i32) && role.carry[t].alone() == Some(m.victim)
-                }).collect()).collect();
-                for carry in piston.roles.iter_mut().flat_map(|role| &mut role.carry) {
-                    let others = carry.iter().any(|s| s != m.victim && s != m.source);
-                    carry.any = others;
+    /// The same for one behaviour.
+    fn new(world: &World, source: usize, job: Job, does: &Behaviour) -> Vec<Self> {
+        let (c, victim, own) = (world.c, &world.segments[job.victim], &world.segments[source]);
+        let mut piston = Piston { sticky: job.pull, face: if job.pull { -1 } else { 1 }, victim: job.victim, column: 0, roles: vec![] };
+        let (mut touch, mut open, mut brings) = (vec![], vec![], vec![]);
+        for (r, moves) in does.courses.iter().enumerate() {
+            let mut role = Role { track: Track::new(c, moves.clone()), fire: does.fire, hold: does.hold, x: 0, carry: vec![Carry::default(); c as usize], wait: Bits::default(), shoves: does.shoves.clone() };
+            role.x = -world.contact(&piston, &role);
+            // Any segments that move may carry it, in any order. But a pusher that touches its victim goes with that only: others would push it into the
+            // victim.
+            let touches: Bits = moves.iter().filter(|&t| !job.pull && !role.shoves.has(t) && world.touches(&piston, &role, t as i32)).collect();
+            for t in moves.iter() {
+                let carry = &mut role.carry[t];
+                if victim.goes(t as i32) { carry.add(job.victim); }
+                if !touches.has(t) {
+                    if own.goes(t as i32) { carry.add(source); }
+                    carry.any = !role.shoves.has(t);
                 }
-                let lives = |q: &Piston| q.roles.iter().map(|r| (r.track.moves.clone(), r.carry.clone())).collect::<Vec<_>>();
-                let rows = Bits::one(usize::from(plate));
-                if let Some(same) = out.iter_mut().find(|p| p.rows == rows && p.role().hold == hold && lives(&p.piston) == lives(&piston)) {
-                    same.sets.push(glue);
-                    continue;
-                }
-                out.push(Part { piston, tick: m.tick as usize, touch, brings, open: [Bits::default(), Bits::default()], free: Bits::default(), carry: vec![Bits::default(); c as usize], needs: [vec![], vec![]], feeds: Bits::default(), rows, clashes: HashMap::new(), wrong: HashMap::new(), sets: vec![glue] });
             }
+            // Backwards from when it fires, for as long as the victim alone can carry it from there.
+            for t in (1..c).map(|ago| (does.fire - ago).rem_euclid(c) as usize).filter(|&t| moves.has(t)) {
+                if own.goes(t as i32) && !touches.has(t) { brings.push((r, t)); }
+                if !victim.goes(t as i32) { break; }
+            }
+            open.push([Atom::Glue(job.victim), Atom::Solid(job.victim)].map(|a| moves.clone().minus(&world.carried(a, &role, false, 0)).or(&role.shoves)));
+            touch.push(touches);
+            piston.roles.push(role);
         }
-        out
+        // The source brings it when no other one but the victim carries it later. If it can go in several ways, others may bring it too, now and then.
+        let sure = piston.roles.len() == 1;
+        let choices: Vec<Vec<(usize, usize)>> = if sure { brings.into_iter().map(|one| vec![one]).collect() } else { vec![brings] };
+        choices.into_iter().filter(|brings| !brings.is_empty()).map(|brings| {
+            let (mut piston, mut after) = (piston.clone(), Bits::default());
+            if sure {
+                let ago = |t: usize| (does.fire - t as i32).rem_euclid(c);
+                after = does.courses[0].iter().filter(|&t| ago(t) < ago(brings[0].1)).collect();
+                after.iter().for_each(|t| piston.roles[0].carry[t].any = false);
+            }
+            let carry = vec![vec![Bits::default(); c as usize]; piston.roles.len()];
+            Part { piston, tick: job.tick as usize, touch: touch.clone(), brings, after, open: open.clone(), free: Bits::default(), carry, needs: [vec![], vec![]], feeds: Bits::default(), rows: Bits::default(), clashes: HashMap::new(), wrong: HashMap::new() }
+        }).collect()
     }
+
     fn role(&self) -> &Role {
         &self.piston.roles[0]
     }
@@ -131,8 +109,6 @@ struct Column {
     rows: Bits,
     /// Per part and role: the ticks at which it may have power although another one fires.
     waits: Vec<Vec<Bits>>,
-    /// See `Part::sets`: those that all of them have.
-    sets: Vec<Vec<Near>>,
 }
 
 struct Arrow<'a> {
@@ -157,17 +133,21 @@ struct Arrow<'a> {
 /// What was found for some moves: the spots of every column.
 type Found = BTreeMap<(usize, Vec<usize>, Bits), Vec<Vec<(Piston, Spot)>>>;
 
-/// Adds a group to the plan for one arrow: pistons that make at most `count` of these moves.
-pub(super) fn arrow(plan: &mut Plan, moves: &[Move], count: usize) {
-    let mut world = plan.world.clone();
-    relays(&mut world, plan.without, moves);
+/// Adds a group to the plan for the only arrow of a timing.
+pub(super) fn arrow(plan: &mut Plan, timing: &Timing) {
+    let (&(victim, source, pull), &count) = timing.arrows.first_key_value().expect("an arrow");
+    let (mut world, moves) = (plan.world.clone(), plan.world.segments[victim].moves.clone());
+    let parts: Vec<Vec<Part>> = moves.iter().map(|t| Part::all(&world, source, Job { victim, tick: t as i32, pull })).collect();
+    relays(&mut world, plan.without, source, &parts);
     plan.world.relays.clone_from(&world.relays);
-    let mut arrow = Arrow { most: count, ..Arrow::new(&world, plan.without, moves) };
+    let most = count.unwrap_or(moves.count());
+    let mut arrow = Arrow::new(&world, plan.without, (victim, source, pull), parts, most);
     // Sticky pistons cannot wait for each other.
-    let most = if moves[0].pull { count.min(1) } else { count };
+    let most = if pull { most.min(1) } else { most };
+    let ticks: Vec<usize> = moves.iter().collect();
     let (free, feeds, rows) = (Bits::all(arrow.cells.len()), Bits::all(arrow.feeds.len()), Bits::all(arrow.rows() as usize + 1));
     let (all, mut found) = (arrow.parts.iter().enumerate().flat_map(|(m, ways)| (0..ways.len()).map(move |way| (m, way))).collect::<Vec<_>>(), Found::new());
-    arrow.columns(&Column { parts: vec![], free, feeds, rows, waits: vec![], sets: vec![] }, &all, most, &mut found);
+    arrow.columns(&Column { parts: vec![], free, feeds, rows, waits: vec![] }, &all, most, &mut found);
     let mut shares = vec![];
     for ((pistons, part, shoves), spots) in found {
         let first = plan.spots.len();
@@ -176,18 +156,16 @@ pub(super) fn arrow(plan: &mut Plan, moves: &[Move], count: usize) {
             plan.world.pistons.push(Piston { column, ..piston });
             plan.spots.push(spot);
         }
-        shares.push(Share { arrow: 0, moves: part.iter().map(|&i| moves[i].tick as usize).collect::<Bits>().or(&shoves), shoves, pistons, spots: (first..plan.spots.len()).collect() });
+        shares.push(Share { arrow: 0, moves: part.iter().map(|&i| ticks[i]).collect::<Bits>().or(&shoves), shoves, pistons, spots: (first..plan.spots.len()).collect() });
     }
-    plan.groups.push(super::plan::Group { victim: moves[0].victim, moves: moves.iter().map(|m| m.tick as usize).collect(), counts: vec![], arrows: vec![], shares });
+    plan.groups.push(super::plan::Group { victim, moves, counts: vec![], arrows: vec![], shares });
 }
 
 /// What may power these pistons through the glue of the segment that brings them: an observer or a lightning rod of another one that faces it.
-fn relays(world: &mut World, without: Without, moves: &[Move]) {
-    let to = moves[0].source;
+fn relays(world: &mut World, without: Without, to: usize, parts: &[Vec<Part>]) {
     for (on, block) in [(On::Still, "rod"), (On::Pulse, "observer")] {
         for from in (0..world.segments.len()).filter(|&s| s != to && !without.has(block)) {
-            for (m, way) in moves.iter().flat_map(|m| m.ways.iter().map(move |way| (m, way))) {
-                let t = m.tick - if m.pull { 2 + way.hold } else { 0 };
+            for t in parts.iter().flatten().map(|part| part.role().fire) {
                 let link = Link { from, on, to, ahead: world.segments[to].made(t) - world.segments[from].made(t) };
                 if world.powers(from, on, t) && !world.segments[to].goes(t - 1) && !world.relays.contains(&link) {
                     world.relays.push(link);
@@ -198,20 +176,18 @@ fn relays(world: &mut World, without: Without, moves: &[Move]) {
 }
 
 impl<'a> Arrow<'a> {
-    fn new(world: &'a World, without: Without, moves: &[Move]) -> Self {
-        let (victim, source, n) = (moves[0].victim, moves[0].source, world.segments.len());
-        let ticks: Bits = moves.iter().map(|m| m.tick as usize).collect();
-        let mut parts: Vec<Vec<Part>> = moves.iter().map(|m| {
-            let chance = if m.chance { Part::by_chance(world, m) } else { vec![] };
-            m.ways.iter().map(|way| Part::new(world, m, way)).chain(chance).collect()
-        }).collect();
-        let mut arrow = Arrow { world, without, victim, source, pull: moves[0].pull, most: 0, parts: vec![], cells: vec![], own: Bits::default(), feeds: vec![], clashes: HashMap::new() };
+    fn new(world: &'a World, without: Without, (victim, source, pull): (usize, usize, bool), mut parts: Vec<Vec<Part>>, most: usize) -> Self {
+        let (n, ticks) = (world.segments.len(), &world.segments[victim].moves);
+        let mut arrow = Arrow { world, without, victim, source, pull, most, parts: vec![], cells: vec![], own: Bits::default(), feeds: vec![], clashes: HashMap::new() };
         for segment in [source].into_iter().chain((0..n).filter(|&s| s != source)) {
             for side in [true, false] {
-                let carriers: Vec<Vec<Bits>> = parts.iter().flatten().map(|p| world.carriers(segment, p.role(), side)).collect();
+                // Per role of every part, and per offset: when it would carry that.
+                let carriers: Vec<Vec<Vec<Bits>>> = parts.iter().flatten().map(|p| p.piston.roles.iter().map(|role| world.carriers(segment, role, side)).collect()).collect();
                 for dx in (-world.reach()..=world.reach()).filter(|&dx| side || dx != 0) {
-                    let ticks = || carriers.iter().map(|ticks| &ticks[(dx + world.reach()) as usize]);
-                    if !parts.iter().flatten().zip(ticks()).any(|(p, ticks)| p.open.iter().any(|open| open.meets(ticks))) {
+                    let ticks = |roles: &'_ Vec<Vec<Bits>>, r: usize| roles[r][(dx + world.reach()) as usize].clone();
+                    let does = |p: &Part, roles: &Vec<Vec<Bits>>| p.open.iter().enumerate().any(|(r, open)| open.iter().any(|open| open.meets(&ticks(roles, r))))
+                        || segment == source && p.brings.iter().any(|&(r, t)| ticks(roles, r).has(t));
+                    if !parts.iter().flatten().zip(&carriers).any(|(p, roles)| does(p, roles)) {
                         continue;
                     }
                     let cell = arrow.cells.len();
@@ -219,12 +195,13 @@ impl<'a> Arrow<'a> {
                     if segment == source {
                         arrow.own.add(cell);
                     }
-                    for (p, ticks) in parts.iter_mut().flatten().zip(ticks()) {
+                    for (p, roles) in parts.iter_mut().flatten().zip(&carriers) {
                         // Right behind a piston any block will do.
                         let block = if !side && dx < p.role().x { Atom::Solid(segment) } else { Atom::Glue(segment) };
-                        if world.trouble(block, &p.piston, side, dx).next().is_none() {
+                        let late = segment == source && ticks(roles, 0).meets(&p.after);
+                        if !late && world.trouble(block, &p.piston, side, dx).next().is_none() {
                             p.free.add(cell);
-                            ticks.iter().for_each(|t| p.carry[t].add(cell));
+                            for (r, carry) in p.carry.iter_mut().enumerate() { ticks(roles, r).iter().for_each(|t| carry[t].add(cell)); }
                         }
                     }
                 }
@@ -245,7 +222,7 @@ impl<'a> Arrow<'a> {
             for p in parts.iter_mut().flatten() {
                 // It is beside the piston, behind it or (an observer) faces it when that fires: only one place is.
                 let dx = world.beside(segment, p.role(), if side || feed.direct { 0 } else { -p.piston.face });
-                let fits = |p: &Part| p.waits(feed.atom(), world, side, dx, &ticks) && !(feed.glue && world.trouble(Atom::Glue(segment), &p.piston, side, dx).next().is_some());
+                let fits = |p: &Part| p.waits(feed.atom(), world, side, dx, ticks) && !(feed.glue && world.trouble(Atom::Glue(segment), &p.piston, side, dx).next().is_some());
                 if world.fires(feed.atom(), &p.piston, p.role(), side, dx) && fits(p) {
                     let known = arrow.feeds[first..].iter().position(|f| f.near.dx == dx);
                     p.feeds.add(first + known.unwrap_or_else(|| {
@@ -256,11 +233,14 @@ impl<'a> Arrow<'a> {
             }
         }
         for p in parts.iter_mut().flatten() {
-            p.needs = [0, 1].map(|row| sorted(p.open[row].iter().map(|t| arrow.carriers(p, t).and(&p.free)).collect()));
+            let brought = p.brings.iter().fold(Bits::default(), |all, &(r, t)| all.or(&p.carry[r][t])).and(&arrow.own);
+            p.needs = [0, 1].map(|row| {
+                let open = p.open.iter().enumerate().flat_map(|(r, open)| open[row].iter().map(move |t| (r, t)));
+                sorted(open.map(|at| arrow.carriers(p, at)).chain([brought.clone()]).map(|cells| cells.and(&p.free)).collect())
+            });
             let fits = |atom, dx| world.trouble(atom, &p.piston, false, dx).next().is_none();
-            let given = p.rows.clone();
             p.rows = (0..=arrow.rows()).take_while(|&row| row == 0 || fits(Atom::Solid(victim), row - 1))
-                .filter(|&row| fits(Atom::Glue(victim), row) && (p.sets.is_empty() || given.has(row.min(1) as usize))).map(|row| row as usize).collect();
+                .filter(|&row| fits(Atom::Glue(victim), row)).map(|row| row as usize).collect();
         }
         arrow.parts = parts;
         arrow
@@ -297,11 +277,6 @@ impl<'a> Arrow<'a> {
     fn with(&self, column: &Column, (m, way): (usize, usize)) -> Option<Column> {
         let new = &self.parts[m][way];
         let shoves = &new.role().shoves;
-        // Those that go along by chance need the same glue, and nothing else.
-        let sets = if column.parts.is_empty() { new.sets.clone() } else { column.sets.iter().filter(|set| new.sets.contains(set)).cloned().collect() };
-        if sets.is_empty() && (!new.sets.is_empty() || !column.sets.is_empty()) {
-            return None;
-        }
         if !shoves.is_empty() && (!column.parts.is_empty() || shoves.count() >= self.most) || !column.feeds.meets(&new.feeds) {
             return None;
         }
@@ -314,16 +289,17 @@ impl<'a> Arrow<'a> {
         }
         let ticks: Bits = all().map(|p| p.tick).collect();
         let waits = all().map(|p| p.touch.iter().map(|touch| touch.clone().and(&ticks)).collect()).collect();
-        Some(Column { feeds: column.feeds.clone().and(&new.feeds), free, rows, waits, sets, parts })
+        Some(Column { feeds: column.feeds.clone().and(&new.feeds), free, rows, waits, parts })
     }
 
     fn shoves(&self, column: &Column) -> Bits {
-        column.parts.iter().fold(Bits::default(), |all, &(m, way)| all.or(&self.parts[m][way].role().shoves))
+        column.parts.iter().flat_map(|&(m, way)| &self.parts[m][way].piston.roles).fold(Bits::default(), |all, role| all.or(&role.shoves))
     }
 
-    /// The cells that can carry this piston at tick t.
-    fn carriers(&self, p: &Part, t: usize) -> Bits {
-        if t == p.brings || p.role().shoves.has(t) { p.carry[t].clone().and(&self.own) } else { p.carry[t].clone() }
+    /// The cells that can carry this piston in one of its roles at tick t.
+    fn carriers(&self, p: &Part, (role, t): (usize, usize)) -> Bits {
+        let carry = p.carry[role][t].clone();
+        if p.piston.roles[role].shoves.has(t) { carry.and(&self.own) } else { carry }
     }
 
     /// Does this block get in the way of one of them?
@@ -382,9 +358,6 @@ impl<'a> Arrow<'a> {
 
     /// The sets of glue that carry all of them all the time, the source at the tick at which it brings them, without any glue too many.
     fn covers(&self, column: &Column, row: usize) -> Vec<Vec<Near>> {
-        if !column.sets.is_empty() {
-            return column.sets.clone();
-        }
         // What has to be done, and the cells that can do it.
         let parts = column.parts.iter().map(|&(m, way)| &self.parts[m][way]);
         let needs = sorted(parts.flat_map(|p| p.needs[row].iter().map(|cells| cells.clone().and(&column.free))).collect());

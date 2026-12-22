@@ -92,27 +92,31 @@ fn rounds(seen: &[Seen], c: usize) -> Result<usize, String> {
     Ok(pistons.len() * cycles / fires)
 }
 
-pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
-    let glue = |s: &Seen| matches!(s.block.kind(), Block::Slime | Block::Honey);
-    let word = |s: &Seen, c: usize| (0..c).filter(|&t| s.moved[t]).collect::<Bits>();
-    // The cycle: the shortest after which all glue repeats its moves.
+fn glue(s: &Seen) -> bool {
+    matches!(s.block.kind(), Block::Slime | Block::Honey)
+}
+
+/// Which block is where at the start.
+type Places = BTreeMap<(Lane, i32), usize>;
+
+/// The shortest cycle after which all glue repeats its moves and every piston has had its turn, and what happens in many of those.
+fn cycles(flyer: &Flyer) -> Result<(usize, Vec<Seen>), String> {
     let mut ticks = 256;
-    let (long, c) = loop {
-        let long = watch(flyer, ticks)?;
-        let repeats = |c: &usize| long.iter().filter(|s| glue(s)).all(|s| (*c..ticks).all(|t| s.moved[t] == s.moved[t - c]));
+    while ticks <= LONG {
+        let seen = watch(flyer, ticks)?;
+        let repeats = |c: &usize| seen.iter().filter(|s| glue(s)).all(|s| (*c..ticks).all(|t| s.moved[t] == s.moved[t - c]));
         if let Some(c) = (1..=ticks / 4).find(repeats) {
-            break (long, c);
+            let c = rounds(&seen, c)? * c;
+            return Ok((c, watch(flyer, c * CYCLES)?));
         }
         ticks *= 2;
-        if ticks > LONG {
-            return Err("it does not repeat itself".into());
-        }
-    };
-    let (c, seen) = { let rounds = rounds(&long, c)?; (rounds * c, watch(flyer, rounds * c * CYCLES)?) };
+    }
+    Err("it does not repeat itself".into())
+}
 
-    // Segments: glue that hangs together.
+/// Segments: glue that hangs together. Returns how each moves, whether it is slime, and per block its segment, if it is glue.
+fn segments(seen: &[Seen], place: &Places, c: usize) -> (Vec<Track>, Vec<bool>, Vec<usize>) {
     let mut segment = vec![usize::MAX; seen.len()];
-    let place: BTreeMap<(Lane, i32), usize> = seen.iter().enumerate().map(|(i, s)| ((s.lane, s.x[0]), i)).collect();
     let (mut segments, mut slime) = (vec![], vec![]);
     for i in 0..seen.len() {
         if !glue(&seen[i]) || segment[i] != usize::MAX {
@@ -130,9 +134,14 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
                 }
             }
         }
-        segments.push(Track::new(c as i32, word(&seen[i], c)));
+        segments.push(Track::new(c as i32, (0..c).filter(|&t| seen[i].moved[t]).collect()));
         slime.push(seen[i].block.kind() == Block::Slime);
     }
+    (segments, slime, segment)
+}
+
+/// All blocks but pistons. Those that are not glue get their segment here.
+fn blocks(seen: &[Seen], place: &Places, segment: &mut [usize]) -> Result<Vec<Cell>, String> {
     let mut cells = vec![];
     for (i, s) in seen.iter().enumerate() {
         let kind = match s.block.kind() {
@@ -161,44 +170,45 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
             return Err("a block goes along with several segments in turn".into());
         }
     }
-    let cells = cells.into_iter().map(|(i, kind)| Cell { segment: segment[i], kind, lane: seen[i].lane, x: seen[i].x[0] }).collect();
+    Ok(cells.into_iter().map(|(i, kind)| Cell { segment: segment[i], kind, lane: seen[i].lane, x: seen[i].x[0] }).collect())
+}
 
-    let (mut pistons, mut places) = (vec![], vec![]);
-    for (i, s) in seen.iter().enumerate().filter(|(_, s)| s.block.kind() == Block::Piston) {
-        let (sticky, face) = (s.block.sticky(), if s.block.direction() == 0 { 1 } else { -1 });
-        let fires: Vec<usize> = (0..s.fired.len()).filter(|&t| s.fired[t]).collect();
-        let mut roles: Vec<Role> = vec![];
-        let mut victim = None;
-        for (k, &fired) in fires.iter().enumerate().filter(|f| f.1 + 2 * c <= s.fired.len()) {
-            let back = (fired..fired + c).find(|&t| s.back[t]).ok_or("a piston stays out")?;
-            let (at, ahead) = if sticky { (back, 2 * face) } else { (fired, face) };
-            let hit = seen.iter().position(|b| b.lane == s.lane && b.x[at] == s.x[at] + ahead).ok_or("a piston fires at nothing")?;
-            if segment[hit] == usize::MAX {
-                return Err("a piston moves another piston".into());
-            }
-            if victim.replace(segment[hit]).is_some_and(|v| v != segment[hit]) {
-                return Err("a piston has several victims".into());
-            }
-            // Pistons that take turns can fire again before the cycle is over. If such a one did not, it would stay with its victim.
-            let next = fires.get(k + 1).map_or(usize::MAX, |&next| next);
-            let moves = (fired..fired + c).filter(|&t| if t < next { s.moved[t] } else { seen[hit].moved[t] }).map(|t| t % c).collect();
-            let track = Track::new(c as i32, moves);
-            let (fire, hold, x) = ((fired % c) as i32, (back - fired) as i32 - 2, s.x[fired] - track.made(fired as i32));
-            if roles.iter().any(|r| r.fire == fire && r.hold == hold && r.track == track && r.x == x) {
-                continue;
-            }
-            roles.push(Role { track, fire, hold, x, carry: vec![], wait: Bits::default(), ago: 0, shoves: Bits::default() });
+/// What a piston does in its cycles, and its x at tick 0 if it had never moved before it fires in the first one.
+fn piston(s: &Seen, seen: &[Seen], segment: &[usize], c: usize) -> Result<(Piston, i32), String> {
+    let (sticky, face) = (s.block.sticky(), if s.block.direction() == 0 { 1 } else { -1 });
+    let fires: Vec<usize> = (0..s.fired.len()).filter(|&t| s.fired[t]).collect();
+    let mut roles: Vec<Role> = vec![];
+    let mut victim = None;
+    for (k, &fired) in fires.iter().enumerate().filter(|f| f.1 + 2 * c <= s.fired.len()) {
+        let back = (fired..fired + c).find(|&t| s.back[t]).ok_or("a piston stays out")?;
+        let (at, ahead) = if sticky { (back, 2 * face) } else { (fired, face) };
+        let hit = seen.iter().position(|b| b.lane == s.lane && b.x[at] == s.x[at] + ahead).ok_or("a piston fires at nothing")?;
+        if segment[hit] == usize::MAX {
+            return Err("a piston moves another piston".into());
         }
-        let x = roles.first().ok_or("a piston does not fire")?.x;
-        for role in &mut roles {
-            role.x -= x;
+        if victim.replace(segment[hit]).is_some_and(|v| v != segment[hit]) {
+            return Err("a piston has several victims".into());
         }
-        segment[i] = pistons.len();
-        pistons.push(Piston { sticky, face, victim: victim.unwrap(), column: 0, roles });
-        places.push((s.lane, x));
+        // Pistons that take turns can fire again before the cycle is over. If such a one did not, it would stay with its victim.
+        let next = fires.get(k + 1).map_or(usize::MAX, |&next| next);
+        let moves = (fired..fired + c).filter(|&t| if t < next { s.moved[t] } else { seen[hit].moved[t] }).map(|t| t % c).collect();
+        let track = Track::new(c as i32, moves);
+        let (fire, hold, x) = ((fired % c) as i32, (back - fired) as i32 - 2, s.x[fired] - track.made(fired as i32));
+        if roles.iter().any(|r| r.fire == fire && r.hold == hold && r.track == track && r.x == x) {
+            continue;
+        }
+        roles.push(Role { track, fire, hold, x, carry: vec![], wait: Bits::default(), shoves: Bits::default() });
     }
-    complete(&mut pistons);
-    // A piston may take blocks of other segments along.
+    let x = roles.first().ok_or("a piston does not fire")?.x;
+    for role in &mut roles {
+        role.x -= x;
+    }
+    Ok((Piston { sticky, face, victim: victim.unwrap(), column: 0, roles }, x))
+}
+
+/// Where pistons take blocks of other segments along with their victims. `victims`: per block that is a piston.
+fn joints(seen: &[Seen], segment: &[usize], victims: &BTreeMap<usize, usize>, c: usize) -> Vec<Joint> {
+    // Per tick, piston and segment: how many blocks went, and whether there was glue among them. Then all of the segment went.
     let mut strokes: BTreeMap<(usize, usize, usize), (usize, bool)> = BTreeMap::new();
     for (i, s) in seen.iter().enumerate().filter(|(_, s)| s.block.kind() != Block::Piston) {
         for t in (0..s.by.len()).filter(|&t| s.moved[t]) {
@@ -209,7 +219,7 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
     }
     let mut together: Vec<Joint> = vec![];
     for ((t, piston, with), (blocks, all)) in strokes {
-        let (of, tick, blocks) = (pistons[segment[piston]].victim, t % c, (!all).then_some(blocks));
+        let (of, tick, blocks) = (victims[&piston], t % c, (!all).then_some(blocks));
         if of != with {
             match together.iter_mut().find(|j| (j.of, j.with, j.tick) == (of, with, tick)) {
                 Some(j) => j.blocks = j.blocks.zip(blocks).map(|(a, b)| a.max(b)),
@@ -217,19 +227,41 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
             }
         }
     }
+    together
+}
+
+/// The most blocks that a piston moved at once, per segment of the `n` that was its victim.
+fn strokes(seen: &[Seen], victims: &BTreeMap<usize, usize>, n: usize) -> Vec<usize> {
+    let mut sizes: BTreeMap<(usize, usize), usize> = BTreeMap::new();
+    for (t, &by) in seen.iter().flat_map(|s| s.by.iter().enumerate()).filter(|(_, by)| victims.contains_key(by)) {
+        *sizes.entry((t, by)).or_default() += 1;
+    }
+    let mut most = vec![0; n];
+    for ((_, by), size) in sizes { most[victims[&by]] = size.max(most[victims[&by]]); }
+    most
+}
+
+/// The layout of a flyer. An error says why the constructor cannot describe it.
+pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
+    let (c, seen) = cycles(flyer)?;
+    let place: Places = seen.iter().enumerate().map(|(i, s)| ((s.lane, s.x[0]), i)).collect();
+    let (segments, slime, mut segment) = segments(&seen, &place, c);
+    let cells = blocks(&seen, &place, &mut segment)?;
+    // The number of every piston, by its block.
+    let (mut pistons, mut places, mut number) = (vec![], vec![], BTreeMap::new());
+    for (i, s) in seen.iter().enumerate().filter(|(_, s)| s.block.kind() == Block::Piston) {
+        let (piston, x) = piston(s, &seen, &segment, c)?;
+        number.insert(i, pistons.len());
+        pistons.push(piston);
+        places.push((s.lane, x));
+    }
+    complete(&mut pistons);
+    let victims: BTreeMap<usize, usize> = number.iter().map(|(&i, &q)| (i, pistons[q].victim)).collect();
+    let together = joints(&seen, &segment, &victims, c);
     // Where pistons go along by chance, what a piston moves at most has to be counted.
     let chance = |q: &Piston| q.roles.iter().enumerate().any(|(i, r)| q.roles[..i].iter().any(|o| o.fire == r.fire));
     let some: Vec<usize> = (0..pistons.len()).filter(|&q| chance(&pistons[q])).collect();
-    let counted = (!some.is_empty()).then(|| {
-        let mut sizes: BTreeMap<(usize, usize), usize> = BTreeMap::new();
-        seen.iter().flat_map(|s| s.by.iter().enumerate().filter(|b| *b.1 != usize::MAX)).for_each(|(t, &by)| *sizes.entry((t, by)).or_default() += 1);
-        let mut most = vec![0; segments.len()];
-        for ((_, by), size) in sizes {
-            let victim = pistons[segment[by]].victim;
-            most[victim] = size.max(most[victim]);
-        }
-        most
-    });
+    let counted = (!some.is_empty()).then(|| strokes(&seen, &victims, segments.len()));
     let mut out = Layout { world: World { slime, pistons, together, ..World::new(c as i32, segments) }, cells, pistons: places, counted };
     out.relays();
     for q in some { out.wander(q); }

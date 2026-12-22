@@ -26,7 +26,7 @@ if(args[0]==='--collect'){
     const loads=JSON.parse(text.split('\n')[0].slice(6)),n=loads.length,pl=Math.max(...loads);
     if(n>most||pl>limit||n<2)continue;
     const cycle=text.match(/word (\S+)/)[1].length,count=new Map();
-    for(const [,y,kind,x] of text.matchAll(/move (\d+) \d+ (\w+) (\d+)/g)){const id=`${x}${kind==='push'?'>':'<'}${y}`;count.set(id,(count.get(id)??0)+1);}
+    for(const [,y,kind,x,moves] of text.matchAll(/arrow (\d+) (\w+) (\d+) ?(\d*)/g))count.set(`${x}${kind==='push'?'>':'<'}${y}`,Number(moves)||1);
     const arrows=[...count].map(([id,m])=>[Number(id[0]),id[1],Number(id[2]),m]),key=shape(n,arrows)+cycle;
     if(!found.has(key)||found.get(key).known>pl)found.set(key,{name:file.split('/').at(-1).replace('.flyer',''),arrows:shape(n,arrows).split('|'),cycle,known:pl,flyer:file});
   }

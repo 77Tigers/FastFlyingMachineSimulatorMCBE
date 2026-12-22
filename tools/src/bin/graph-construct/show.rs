@@ -1,6 +1,7 @@
 //! What the constructor knows about a flyer, a timing or a graph.
 use super::{open, options::Options, plan};
-use fastflyer_tools::construct::{build::{known, trial::Bench}, estimate::{self, Graph}, layout::Kind, physics::Atom, schedule, timing::{word, Timing, Without}, ways::Ways};
+use fastflyer_tools::construct::{behaviours::{behaviours, Job}, bits::Bits, build::{known, trial::Bench}, estimate::{self, Graph}, layout::Kind, physics::{Atom, Track}, schedule, timing::{word, Timing, Without}};
+use std::collections::BTreeSet;
 
 /// Stops with a reason when there is no answer.
 fn answer<T>(result: Result<T, String>) -> T {
@@ -11,8 +12,53 @@ fn answer<T>(result: Result<T, String>) -> T {
 }
 
 pub fn free(options: &Options) {
-    let words: Vec<_> = options.from(0).iter().map(|w| word(w)).collect();
-    print!("{}", Ways::new(options.word(0, "WORD").len() as i32, Without::default()).timing(&words, &|_, _| true).write());
+    print!("{}", Timing::free(tracks(options.from(0)), Without::default(), |_, _| true).write());
+}
+
+fn tracks(words: &[String]) -> Vec<Track> {
+    words.iter().map(|w| Track::new(w.len() as i32, word(w))).collect()
+}
+
+fn bits(moves: &Bits, c: i32) -> String {
+    (0..c as usize).map(|t| if moves.has(t) { '1' } else { '0' }).collect()
+}
+
+pub fn behave(options: &Options) {
+    let words = tracks(options.from(0));
+    for (victim, word) in words.iter().enumerate() {
+        for (tick, pull) in word.moves.iter().flat_map(|t| [(t as i32, false), (t as i32, true)]) {
+            for does in behaviours(&words, Job { victim, tick, pull }) {
+                println!("{victim} {tick:2} {}: fires at {:2}, stays out {} longer, moves {}{}", if pull { "pull" } else { "push" }, does.fire, does.hold,
+                    does.courses.iter().map(|moves| bits(moves, word.c)).collect::<Vec<_>>().join(" or "),
+                    if does.shoves.is_empty() { String::new() } else { format!(", shoves {}", bits(&does.shoves, word.c)) });
+            }
+        }
+    }
+}
+
+/// Has `behaviours` everything that the pistons of real flyers do?
+pub fn known(options: &Options) {
+    let (mut good, mut bad) = (0, 0);
+    for file in options.from(0) {
+        let Ok(layout) = open(file).map_err(|reason| println!("skip {reason}")) else { continue };
+        let world = &layout.world;
+        for (i, q) in world.pistons.iter().enumerate() {
+            for fire in q.roles.iter().map(|r| r.fire).collect::<BTreeSet<_>>() {
+                let roles: Vec<_> = q.roles.iter().filter(|r| r.fire == fire).collect();
+                let tick = if q.sticky { roles[0].back() } else { fire }.rem_euclid(world.c);
+                let mut courses: Vec<Bits> = roles.iter().map(|r| r.track.moves.clone()).collect();
+                courses.sort();
+                courses.dedup();
+                if behaviours(&world.segments, Job { victim: q.victim, tick, pull: q.sticky }).iter().any(|does| does.hold == roles[0].hold && does.courses == courses) {
+                    good += 1;
+                } else {
+                    bad += 1;
+                    println!("{file}: piston {i}, that fires at {fire}, moves {}", courses.iter().map(|moves| bits(moves, world.c)).collect::<Vec<_>>().join(" or "));
+                }
+            }
+        }
+    }
+    println!("{good} known, {bad} not");
 }
 
 pub fn estimate(_: &Options) {

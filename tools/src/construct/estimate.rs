@@ -559,10 +559,12 @@ impl<'a> Measure<'a> {
 impl Schedule {
     /// What the builder starts from. Pistons that fire once in several cycles: those together are one long cycle.
     fn timing(&self, graph: &Graph) -> Timing {
-        let mut arrows = BTreeMap::new();
-        graph.arrows.iter().for_each(|e| *arrows.entry((e.dst, e.src, e.pull)).or_default() += self.rounds as usize * e.moves as usize);
+        let mut arrows: BTreeMap<_, Option<usize>> = BTreeMap::new();
+        for e in &graph.arrows {
+            *arrows.entry((e.dst, e.src, e.pull)).or_default().get_or_insert(0) += self.rounds as usize * e.moves as usize;
+        }
         let words = self.words.iter().map(|w| Track::new(self.period(), (0..self.period()).filter(|&t| w.goes(t)).map(|t| t as usize).collect())).collect();
-        Timing { arrows, c: self.period(), words, moves: vec![], extra: BTreeMap::new(), without: Without::default() }
+        Timing { c: self.period(), words, arrows, extra: BTreeMap::new(), without: Without::default() }
     }
     /// The cycle of a piston.
     fn period(&self) -> i32 {
@@ -772,7 +774,7 @@ mod tests {
         let graph = ring(5, '>', 1, 5);
         let timing = estimate(&graph, &Wish::default()).timing.unwrap();
         let long = Timing::read(&timing.timing(&graph).write()).unwrap();
-        assert!(timing.rounds == 2 && long.c == 10 && long.arrows[&(1, 0, false)] == 2 && long.words.iter().all(|w| (0..5).all(|t| w.goes(t) == w.goes(t + 5))));
+        assert!(timing.rounds == 2 && long.c == 10 && long.arrows[&(1, 0, false)] == Some(2) && long.words.iter().all(|w| (0..5).all(|t| w.goes(t) == w.goes(t + 5))));
         // One that cannot be built is left out for another one.
         let words = |timing: &Schedule| timing.words.iter().map(|w| w.moves.clone()).collect::<Vec<_>>();
         let graph = super::tests::graph(3, "2<0 3, 0>1 1, 0<1 2, 1<2 2, 0>2 1", 3, 14);

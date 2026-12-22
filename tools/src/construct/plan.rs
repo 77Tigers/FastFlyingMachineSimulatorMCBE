@@ -2,9 +2,9 @@
 //! a piston with exact blocks around it, see `column`. A timing that cannot be built gives no spots.
 use super::bits::Bits;
 use super::physics::{Atom, Link, On, Piston, Role, World};
-use super::timing::{Move, Timing, Without};
+use super::timing::{Timing, Without};
 use super::{column, side_by_side};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -146,7 +146,7 @@ pub struct Plan {
 #[derive(Default)]
 pub struct Memory {
     /// Per kind of arrow its plan and the number of its first spot, counted over all of them.
-    parts: HashMap<(Timing, usize), (usize, Arc<Plan>)>,
+    parts: HashMap<Timing, (usize, Arc<Plan>)>,
     spots: usize,
     /// For the tables of the builder: numbers for the kinds of blocks, and the offsets that clash per two kinds.
     pub(super) blocks: Arc<Mutex<super::build::Blocks>>,
@@ -169,25 +169,23 @@ impl Plan {
         if timing.words.is_empty() {
             return Err("there are no segments".into());
         }
-        let mut arrows: BTreeMap<_, Vec<&Move>> = BTreeMap::new();
-        timing.moves.iter().for_each(|m| arrows.entry((m.victim, m.source, m.pull)).or_default().push(m));
-        if let Some(s) = (0..timing.words.len()).find(|&s| arrows.keys().all(|a| a.0 != s)) {
-            return timing.with_chance(s).map_or_else(|| Err(format!("nothing can move segment {s}")), |timing| Self::with(&timing, memory));
+        if let Some(s) = (0..timing.words.len()).find(|&s| timing.arrows.keys().all(|a| a.0 != s)) {
+            return Err(format!("nothing can move segment {s}"));
         }
         // Arrows between segments that move alike have the same pistons, so every kind of arrow is planned once, by any of some
         // threads. Then they are put together.
-        let arrows: Vec<_> = arrows.into_iter().map(|(arrow, moves)| {
-            let (names, small) = timing.of_arrow(&moves);
-            (arrow, names, (small, timing.arrows.get(&arrow).copied().unwrap_or(usize::MAX)))
+        let arrows: Vec<_> = timing.arrows.iter().map(|(&arrow, &count)| {
+            let (names, kind) = timing.alone(arrow);
+            (arrow, count, names, kind)
         }).collect();
         let mut seen = HashSet::new();
-        let kinds: Vec<_> = arrows.iter().map(|a| &a.2).filter(|&kind| !memory.parts.contains_key(kind) && seen.insert(kind)).collect();
+        let kinds: Vec<_> = arrows.iter().map(|a| &a.3).filter(|&kind| !memory.parts.contains_key(kind) && seen.insert(kind)).collect();
         let next = AtomicUsize::new(0);
         let work = || std::iter::from_fn(|| {
             let i = next.fetch_add(1, Ordering::Relaxed);
-            let (small, count) = kinds.get(i)?;
-            let mut part = Plan::empty(small);
-            column::arrow(&mut part, &small.moves, *count);
+            let kind = kinds.get(i)?;
+            let mut part = Plan::empty(kind);
+            column::arrow(&mut part, kind);
             Some((i, part))
         }).collect::<Vec<_>>();
         let mut parts: Vec<(usize, Plan)> = side_by_side(vec![&work; 8.min(kinds.len())]).into_iter().flatten().collect();
@@ -198,7 +196,7 @@ impl Plan {
             memory.spots += count;
         }
         let mut plan = Plan::empty(timing);
-        for (arrow, names, kind) in arrows {
+        for (arrow, count, names, kind) in arrows {
             let ((first, part), from) = (&memory.parts[&kind], plan.spots.len());
             let group = &part.groups[0];
             let relays = &mut plan.world.relays;
@@ -214,8 +212,8 @@ impl Plan {
                 plan.groups.len() - 1
             };
             let to = &mut plan.groups[g];
-            match timing.arrows.get(&arrow) {
-                Some(&count) => {
+            match count {
+                Some(count) => {
                     to.counts.push(count);
                     to.arrows.push((arrow.1, arrow.2));
                 }
@@ -238,9 +236,20 @@ impl Plan {
             }
         }
         if let Some(g) = plan.groups.iter().find(|g| !plan.covers(g, &g.moves, &g.counts, None, &mut Never::new())) {
-            // Those that go along by chance only where it does not work without: there are many of them.
-            let victim = g.victim;
-            return timing.with_chance(victim).map_or_else(|| Err(format!("these pistons cannot make all moves of segment {victim}")), |timing| Self::with(&timing, memory));
+            return Err(format!("these pistons cannot make all moves of segment {}", g.victim));
+        }
+        // Shares that leave moves which no others can make are of no use.
+        let useful: Vec<Vec<bool>> = plan.groups.iter().map(|g| {
+            let mut never = Never::new();
+            g.shares.iter().map(|share| {
+                let mut counts = g.counts.clone();
+                counts[share.arrow] -= share.moves.count();
+                plan.covers(g, &g.moves.clone().minus(&share.moves), &counts, None, &mut never)
+            }).collect()
+        }).collect();
+        for (group, useful) in plan.groups.iter_mut().zip(useful) {
+            let mut useful = useful.into_iter();
+            group.shares.retain(|_| useful.next().unwrap());
         }
         plan.knots = plan.tie()?;
         // Numbers the spots so that those which are looked at together are stored together.
@@ -258,7 +267,6 @@ impl Plan {
         let extra = (0..timing.words.len()).map(|s| timing.extra.get(&s).copied().unwrap_or(0)).collect();
         Plan { world, spots: vec![], groups: vec![], knots: vec![], extra, without: timing.without, tables: OnceLock::new() }
     }
-
 
     /// Does this spot work? `same`: per segment a number, those with the same number have the same material.
     pub fn suits(&self, spot: usize, same: &[u32]) -> bool {
@@ -319,12 +327,6 @@ impl Plan {
         }).collect();
         parity(n, &apart.into_iter().map(|(s, v)| (s, v, true)).collect::<Vec<_>>()).ok_or("it needs a third material".into())
     }
-
-
-
-
-
-
 }
 
 /// Splits things into knots: per thing the first of its knot, and whether it differs from that. `ties`: two things, and
