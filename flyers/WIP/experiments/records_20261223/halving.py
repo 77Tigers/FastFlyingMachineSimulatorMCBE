@@ -1,9 +1,10 @@
 """Searches over graphs, all arrows given. Every graph gets a short build; the best third of those that had as many steps get four times as many, and so on
 (asynchronous successive halving), so bad graphs cost little and good ones get minutes.
 How heavy: log_g of the mean of g^L over segments, g = 1.6: near the mean if the load is spread, and more if a few segments are heavy.
+With TARGET=PL in the environment: the blocks above that PL, sum of 2^(L - PL) - 1.
 New graphs: a small pattern with random arrows (3 to 5 segments), a pattern of 1 to 4 segments that comes back 2 to 6 times around a ring, each time some ticks later or not,
 or a change of a good graph: another source, another segment, one less, or two arrows that swap a move.
-halving.py EXE OUT SECONDS WORD [FLYER..]   WORD: one of the words; the others are its shifts by 2 ticks. FLYERs: graphs to start from, or timings (.t). No graph is built from the start twice.
+halving.py EXE OUT SECONDS WORD [FLYER..]   WORD: one of the words; the others are its shifts by 2 ticks. FLYERs: graphs to start from, timings (.t), or folders of them. No graph is built from the start twice.
 halving.py EXE OUT check COUNT WORD   how well a short build tells what a long one gives: the same random graphs with every number of steps."""
 import collections, concurrent.futures, itertools, json, math, os, random, re, subprocess, sys, threading, time
 STEPS = [5000, 20000, 80000, 320000, 1280000, 5120000]
@@ -109,7 +110,11 @@ def changed(g):
                 if not some: return None
                 q, s = rng.choice(some); arrows[v, q, s] = a
     return Graph(words, arrows)
-def heavy(loads): return math.log(sum(1.6 ** l for l in loads) / len(loads), 1.6)
+target = int(os.environ.get('TARGET', 0))
+def heavy(loads):
+    # With a target it counts what is above it, or light segments that only come along would look like progress.
+    if target: return sum(2 ** (l - target) - 1 for l in loads if l > target) + .02 * sum(loads) / len(loads)
+    return math.log(sum(1.6 ** l for l in loads) / len(loads), 1.6)
 def build(g, steps, name):
     with open(name + '.t', 'w') as f: f.write(g.text())
     try: o = subprocess.run([exe, 'build', '--timing', name + '.t', '--seed', str(rng.randrange(1 << 20)), '--steps', str(steps), '-o', name + '.flyer'], capture_output=True, text=True, timeout=60 + steps / 2000).stdout
@@ -149,7 +154,8 @@ made, seen = collections.Counter(), set()
 def new(g):
     if g.name() in seen: return False
     seen.add(g.name()); return True
-starts = [g for g in map(graph_of, sys.argv[5:]) if g]
+files = [f for x in sys.argv[5:] for f in ([os.path.join(x, y) for y in os.listdir(x) if y.endswith(('.t', '.flyer'))] if os.path.isdir(x) else [x])]
+starts = [g for g in map(graph_of, files) if g]; rng.shuffle(starts)
 def job():
     for r in range(len(STEPS) - 2, -1, -1):
         done = sorted(rungs[r], key=lambda e: e[0])
@@ -158,7 +164,7 @@ def job():
     while starts:
         g = starts.pop()
         if new(g): return 0, g, 'start'
-    good = [e for r in range(len(STEPS)) for e in sorted(rungs[r], key=lambda e: e[0])[:4 if r else 2] if e[0] < 90]
+    good = [e for r in range(len(STEPS)) for e in sorted(rungs[r], key=lambda e: e[0])[:4 if r else 2] if e[2]]
     while good and rng.random() < .6:
         g = changed(rng.choice(good)[1])
         if g and g.whole() and len(g.words) <= 24 and new(g): return 0, g, 'changed'
@@ -169,9 +175,9 @@ def worker():
         with lock: r, g, how = job(); k = next(number)
         name = f'{out}/{os.getpid()}_{k}'; loads = build(g, STEPS[r], name)
         with lock:
-            made[how, r] += 1; w = heavy(loads) if loads else 99
+            made[how, r] += 1; w = heavy(loads) if loads else math.inf
             if loads or r: rungs[r].append([w, g, loads, False, how])
-            best = min((e[0] for e in rungs[r]), default=99)
+            best = min((e[0] for e in rungs[r]), default=math.inf)
             if loads and r >= 3 and w <= best: print(f'{int(end - time.time())} s left, {STEPS[r]} steps, {how}: {w:.2f} {sorted(loads, reverse=True)} {name}', flush=True)
             if not loads or r < 3:
                 for x in ('.t', '.flyer'):

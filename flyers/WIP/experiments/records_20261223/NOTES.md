@@ -95,5 +95,22 @@ mmwmmw with these two graphs: PL16 in 4 of 12 builds, and in 11 of 12 the mean i
   Its first run (40 minutes) kept building the same graph: a ring of six in which everyone is pushed by the one before and pulled by the one after, PL16.
   Its mean was 15.83 once (17, 16, 16, 16, 15, 15), so 16 is not its floor. Since then no graph is built from the start twice.
 
+## mmwmmw: where the weight comes from
+L = own blocks (glue + power) + pistons carried. Per stroke a piston has to be moved 4 times, so 4 rides is the least.
+
+| Flyer | Own blocks, mean | Rides per stroke, mean |
+|---|---|---|
+| `pl15/screw_12_segments_333_pl15` (mmmmww) | 9.67 | 4.00 |
+| `pl16/six_segments_mmwmmw` | 11.00 | 5.00 (all 24 strokes) |
+| the best with one-sided segments (4 segments, one of them one-sided) | 12.50 | 4.81 |
+| the other one-sided graphs that got long builds | 13.50 to 16.75 | 4.57 to 5.25 |
+
+- In the ring two neighbours hold every piston together at one tick, so it counts twice. 4 is possible in mmwmmw: three segments take turns. In the two flyers
+  looked at closely these pistons belong to segments that are only pushed or only pulled ("one-sided").
+- **One-sided segments: no gain.** `pure.py` + `halving.py`, TARGET=15, 13 minutes: 352 of 1,600 random graphs tried, 227 built. Best 19, 18, 17, 17, and 5.12 million
+  steps give the same as 1.28 million. They save at most 0.4 rides and cost 1.5 to 6 own blocks. The other 1,248 graphs had no turn.
+- **Helpers: no gain** in short builds (`leaves.py`, 6,000 steps, rings of 3 and 6 with leaves, 108 graphs, 48 built): PL19 or more. The ring of 9 was not tried.
+- With 5 rides PL15 needs 10 own blocks per segment on average (the ring has 11).
+
 ## Next
-- mmwmmw: graphs with less work in all, so a mean below 16. 3 bps at PL10 with 14 to 18 segments.
+- mmwmmw: 10 own blocks per segment in place of 11, or 4 rides without more glue. 3 bps at PL10 with 14 to 18 segments.
