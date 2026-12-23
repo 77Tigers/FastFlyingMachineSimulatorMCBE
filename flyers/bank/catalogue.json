@@ -12,12 +12,30 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl10/nineteen_segments_3bps.flyer": {
+      "sha256": "9f3405106fbd5698855e7e3f6a55de49ddc25827f29032ec000f08f41bfc283a",
+      "ticks": 10000,
+      "distance": 3000,
+      "speed_bps": 3.0,
+      "extensions": 57000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl10/pulling_alternating.flyer": {
       "sha256": "e826d12763f2c239d070fd54955726cc986f2d910411cfaa532fdd3b4b6ec0a4",
       "ticks": 10000,
       "distance": 2500,
       "speed_bps": 2.5,
       "extensions": 5000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl10/twenty_one_segments_3bps.flyer": {
+      "sha256": "64bcd989a3feac5b4f89b3af32b89c2e5ce626967ecec364049cc765a0106307",
+      "ticks": 10000,
+      "distance": 3000,
+      "speed_bps": 3.0,
+      "extensions": 63000,
       "extension_failures": 0,
       "endpoint_conserved": true
     },

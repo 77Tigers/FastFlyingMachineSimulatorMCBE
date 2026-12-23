@@ -70,5 +70,18 @@ bug above, for all scores alike: 10 of the 375 gave no flyer.)
 - 3 bps: `near/three_bps_23_segments` and the banked one with 19 still have one segment at 11. With 13 segments six are at 11 (`near/three_bps_13_segments`).
 - 3.33 bps: six of 12 segments at 15 (`near/screw_12_segments`), or ten of 20 (`near/screw_20_segments`). So PL14 is far.
 
+## PL10 at 3 bps: long builds from scratch
+`long.py`: the graphs of the nearest flyers, built from scratch with many steps, so that the pressure has time to move work around. Going on from a
+flyer hides that: only something lighter than the start comes back. Segments above PL10:
+
+| Steps | Time | Builds | Segments at 11 |
+|---|---|---|---|
+| 200,000 | 15 s | 4 | 2, 4, 6, 9 |
+| 1.2 million | 90 s | 25 | 1 (3 builds), 2 (5), 3 (10), 4 (5), 5 (2) |
+| 6 million | 7 min | 9 | **0 (2 builds)**, 1 (3), 2, 3, 4, 4 (the last three with 26 segments) |
+
+**`bank/pl10/nineteen_segments_3bps`** (the graph of the PL11 record) and **`bank/pl10/twenty_one_segments_3bps`**, both 80/80. W and T of the pressure: 13, 400 and 6, 200 and
+25, 200 are not better in long builds either (2.6, 2.6 and 3.0 segments at 11 against 2.3).
+
 ## Next
-- What the last segment at 3 bps needs at least: which three moves of a tail can weigh 10 while its neighbours stay at 10. A question for thought, not for more searching.
+- The same for 3.33 bps (mmwmmw at PL16), and PL10 at 3 bps with fewer segments.

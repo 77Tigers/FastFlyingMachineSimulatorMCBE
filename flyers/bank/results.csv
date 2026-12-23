@@ -183,3 +183,5 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 17,three_segments_mmwmmw,3,3336,3333,49,10000
 35,six_segments_9rt_mmmwww,11,3345,3334,199,20003
 16,twelve_segments_mmwmmw,3,3336,3333,188,40000
+10,nineteen_segments_3bps,9,3009,3000,187,57000
+10,twenty_one_segments_3bps,12,3012,3000,205,63000
