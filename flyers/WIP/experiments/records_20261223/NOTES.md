@@ -135,5 +135,8 @@ happen in the 80 cases.
 Then 1.2 million steps, plain: ring of 12 PL32 twice (mean 30.67 and 31.67), 15 PL35 (one build), 18 PL33 and 34. So 18 is not better than 12, and the rings with an odd
 number of threes (9, 15) are the worst, from 8 builds in all.
 
+The phases the other way round (100100100100, 001001001001, 010010010010, each pushed by the next), 1 million steps: ring of 6 PL34, 36, 36, 36, ring of 12 PL35, 36, 36, 37, 38.
+The normal ring of 12 next to it: 32, 32, 34, 34. So over all rounds that ring gave PL31 in 2 of 10 builds.
+
 ## Next
 - mmwmmw: 10 own blocks per segment in place of 11, or 4 rides without more glue. 3 bps at PL10 with 14 to 18 segments.
