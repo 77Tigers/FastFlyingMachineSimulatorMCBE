@@ -86,5 +86,14 @@ flyer hides that: only something lighter than the start comes back. Segments abo
 Then 3 million steps (`long.py`): the graph with 13 segments keeps 4 or 5 of them at 11 in all 7 builds, with a mean of 9.85 to 10.23, so it has no room.
 mmwmmw with these two graphs: PL16 in 4 of 12 builds, and in 11 of 12 the mean is exactly 16.00. PL15 needs another graph, not more steps.
 
+## Choosing graphs
+- **How long to build** (`halving.py .. check`, 24 random mmwmmw graphs, how heavy = log_1.6 of the mean of 1.6^L): the ranking after 5,000 steps (about a second) has
+  correlation 0.95 with that of another build of 320,000 steps; 20,000 and 80,000 steps 0.97, 320,000 steps 0.99. So a second is enough to throw bad graphs out,
+  but these graphs went from 18 to 40; the best ones differ by less than one block and need long builds.
+- With 3 or 4 segments a few seconds give the final result: 16.67 and 16.75 on average, also after 1.5 million steps.
+- `halving.py`: random small graphs, patterns that repeat around a ring, and changes of good graphs; the best third gets four times as many steps, and so on.
+  Its first run (40 minutes) kept building the same graph: a ring of six in which everyone is pushed by the one before and pulled by the one after, PL16.
+  Its mean was 15.83 once (17, 16, 16, 16, 15, 15), so 16 is not its floor. Since then no graph is built from the start twice.
+
 ## Next
 - mmwmmw: graphs with less work in all, so a mean below 16. 3 bps at PL10 with 14 to 18 segments.
