@@ -137,6 +137,9 @@ number of threes (9, 15) are the worst, from 8 builds in all.
 
 The phases the other way round (100100100100, 001001001001, 010010010010, each pushed by the next), 1 million steps: ring of 6 PL34, 36, 36, 36, ring of 12 PL35, 36, 36, 37, 38.
 The normal ring of 12 next to it: 32, 32, 34, 34. So over all rounds that ring gave PL31 in 2 of 10 builds.
+- Phases an odd number of ticks apart (`halving.py` never makes them): six segments, one per phase, all with the same one or two arrows, 145 patterns, 20,000 steps:
+  39 built. The lightest with an odd step is PL27. With even steps only, push 2 from 2 later and pull 2 from 4 later (the arrows of the record) is the best, PL19.
+  With even steps those six segments are two separate rings of three.
 
 ## 9rt mmmwww (record PL35)
 - `halving.py` from the record, TARGET=34, 13 minutes: 961 graphs, only 29 could be built; best 38, 38, 38, 38, 37, 35.
