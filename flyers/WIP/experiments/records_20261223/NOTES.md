@@ -132,5 +132,8 @@ Long builds (`long.py`), PL of each build. "Plain" is the graph as written; "ope
 The two at PL31 have 4 of 12 segments at 31 and a mean of 30.33, and both are one connected flyer. Opened as a graph they show 30 at most, but moves of 31 blocks do
 happen in the 80 cases.
 
+Then 1.2 million steps, plain: ring of 12 PL32 twice (mean 30.67 and 31.67), 15 PL35 (one build), 18 PL33 and 34. So 18 is not better than 12, and the rings with an odd
+number of threes (9, 15) are the worst, from 8 builds in all.
+
 ## Next
 - mmwmmw: 10 own blocks per segment in place of 11, or 4 rides without more glue. 3 bps at PL10 with 14 to 18 segments.

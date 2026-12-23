@@ -1,7 +1,7 @@
 """Long builds from scratch: the pressure gets time to work. Every graph by turns, with another seed each time.
 long.py EXE OUT SECONDS STEPS FLYER...   (its graph, not its blocks; or a timing, .t)"""
 import concurrent.futures, itertools, os, random, re, subprocess, sys, threading, time
-exe, out, end, steps, files = sys.argv[1], sys.argv[2], time.time() + float(sys.argv[3]), sys.argv[4], sys.argv[5:]
+exe, out, end, steps, files = sys.argv[1], sys.argv[2], time.time() + float(sys.argv[3]), sys.argv[4], list(dict.fromkeys(sys.argv[5:]))   # twice the same would give the same builds twice
 os.makedirs(out, exist_ok=True)
 graphs = []
 for i, f in enumerate(files):
