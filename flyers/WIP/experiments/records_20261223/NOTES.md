@@ -64,3 +64,11 @@ turn, W = 13 blocks, T = 85 turns. No target needed, W and T hardly matter withi
 `bench_explore.py` with `explore.patch`: 25 flyers, 3 seeds, 20 s each, pressure inside the trials of 300 placements. PL compared with none: T 85: +0.01 +- 0.05,
 T 20: +0.01 +- 0.07, starting at 0.3 with T 20: +0.10 +- 0.06, starting at 1: +0.45 +- 0.11. So the explorer stays as it is. (These runs still had the
 bug above, for all scores alike: 10 of the 375 gave no flyer.)
+
+## From the records with the new score
+`polish.py`, 40 minutes, 361 builds from the records and from the flyers below: no PL10 and no PL14.
+- 3 bps: `near/three_bps_23_segments` and the banked one with 19 still have one segment at 11. With 13 segments six are at 11 (`near/three_bps_13_segments`).
+- 3.33 bps: six of 12 segments at 15 (`near/screw_12_segments`), or ten of 20 (`near/screw_20_segments`). So PL14 is far.
+
+## Next
+- What the last segment at 3 bps needs at least: which three moves of a tail can weigh 10 while its neighbours stay at 10. A question for thought, not for more searching.
