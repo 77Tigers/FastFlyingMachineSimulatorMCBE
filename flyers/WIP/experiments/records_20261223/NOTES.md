@@ -138,5 +138,13 @@ number of threes (9, 15) are the worst, from 8 builds in all.
 The phases the other way round (100100100100, 001001001001, 010010010010, each pushed by the next), 1 million steps: ring of 6 PL34, 36, 36, 36, ring of 12 PL35, 36, 36, 37, 38.
 The normal ring of 12 next to it: 32, 32, 34, 34. So over all rounds that ring gave PL31 in 2 of 10 builds.
 
+## 9rt mmmwww (record PL35)
+- `halving.py` from the record, TARGET=34, 13 minutes: 961 graphs, only 29 could be built; best 38, 38, 38, 38, 37, 35.
+- `swap_arrows.py` (output in `swap_arrows_9rt.txt`): the record's graph with other arrows into one segment. 152 of 1,320 can be built, most with an arrow from the segment that
+  moves 2 ticks later. With one arrow it is always a push. Seen in one graph only: which arrows work also depends on the other segments, as they carry pistons.
+- `patterns.py` makes graphs from those arrows: nine segments, one per phase, all with the same arrows, or random mixes. Planning takes 20 to 40 s with nine segments.
+- The same 100,000 steps for each: **ring of nine, each pushed 6 by the one 2 ticks later (`ring9_9rt.t`): PL38, mean 36.4**; the record's graph PL39, mean 38.0; the best random
+  mix PL44; push 4 from 2 later and 2 from 4 later PL46; push 2 and 4 PL55.
+
 ## Next
 - mmwmmw: 10 own blocks per segment in place of 11, or 4 rides without more glue. 3 bps at PL10 with 14 to 18 segments.

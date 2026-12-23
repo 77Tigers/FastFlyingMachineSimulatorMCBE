@@ -1,0 +1,89 @@
+1 arrows: {'built': 16, 'no': 44}
+    4  push 2: 6
+    3  push 3: 6
+    3  push 4: 6
+    2  push 1: 6
+    2  push 8: 6
+    2  push 6: 6
+2 arrows: {'built': 62, 'no': 476, 'nothing found': 2}
+    5  pull 2: 2  push 2: 4
+    4  pull 2: 4  push 2: 2
+    4  pull 7: 2  push 2: 4
+    4  pull 4: 2  push 2: 4
+    3  pull 5: 2  push 2: 4
+    3  pull 4: 4  push 2: 2
+    3  pull 2: 2  pull 4: 4
+    3  pull 2: 4  pull 4: 2
+    2  push 2: 4  push 3: 2
+    2  pull 3: 2  push 2: 4
+    2  push 2: 2  push 4: 4
+    2  push 2: 2  push 5: 4
+    2  push 2: 4  push 5: 2
+    2  pull 4: 2  push 4: 4
+    2  pull 6: 2  push 2: 4
+    1  push 1: 4  push 2: 2
+    1  push 1: 2  push 2: 4
+    1  pull 1: 2  push 2: 4
+    1  push 2: 4  push 4: 2
+    1  push 2: 2  push 3: 4
+    1  pull 3: 4  push 2: 2
+    1  pull 2: 2  pull 3: 4
+    1  pull 2: 4  pull 3: 2
+    1  pull 3: 2  push 4: 4
+    1  pull 4: 2  push 3: 4
+    1  pull 4: 4  push 3: 2
+    1  pull 4: 2  push 5: 4
+    1  pull 3: 4  push 3: 2
+    1  pull 3: 2  push 3: 4
+    1  pull 3: 2  push 5: 4
+    1  pull 8: 2  push 2: 4
+    1  pull 4: 2  push 6: 4
+    1  push 2: 2  push 6: 4
+    1  pull 2: 2  push 5: 4
+3 arrows: {'no': 636, 'built': 74, 'nothing found': 10}
+    4  pull 2: 2  pull 7: 2  push 2: 2
+    4  pull 2: 2  pull 4: 2  push 2: 2
+    3  pull 2: 2  pull 5: 2  push 2: 2
+    3  pull 4: 2  pull 7: 2  push 2: 2
+    3  pull 2: 2  pull 4: 2  pull 7: 2
+    2  pull 2: 2  push 2: 2  push 3: 2
+    2  pull 2: 2  pull 3: 2  push 2: 2
+    2  pull 2: 2  push 2: 2  push 5: 2
+    2  pull 4: 2  push 2: 2  push 5: 2
+    2  pull 4: 2  pull 5: 2  push 2: 2
+    2  pull 2: 2  pull 4: 2  push 5: 2
+    2  pull 2: 2  pull 4: 2  pull 5: 2
+    2  pull 4: 2  pull 6: 2  push 2: 2
+    2  pull 2: 2  pull 4: 2  pull 6: 2
+    2  pull 2: 2  pull 6: 2  push 2: 2
+    1  pull 2: 2  push 1: 2  push 2: 2
+    1  pull 1: 2  pull 2: 2  push 2: 2
+    1  pull 1: 2  pull 7: 2  push 2: 2
+    1  pull 1: 2  push 1: 2  push 2: 2
+    1  pull 1: 2  pull 5: 2  push 2: 2
+    1  pull 1: 2  push 2: 2  push 3: 2
+    1  pull 1: 2  pull 3: 2  push 2: 2
+    1  pull 2: 2  push 2: 2  push 4: 2
+    1  pull 4: 2  push 2: 2  push 4: 2
+    1  push 2: 2  push 3: 2  push 4: 2
+    1  pull 3: 2  push 2: 2  push 4: 2
+    1  pull 4: 2  push 2: 2  push 3: 2
+    1  pull 3: 2  pull 4: 2  push 2: 2
+    1  pull 3: 2  push 2: 2  push 3: 2
+    1  pull 7: 2  push 2: 2  push 3: 2
+    1  pull 5: 2  push 2: 2  push 3: 2
+    1  pull 3: 2  pull 7: 2  push 2: 2
+    1  pull 3: 2  push 2: 2  push 5: 2
+    1  pull 3: 2  pull 5: 2  push 2: 2
+    1  pull 2: 2  pull 4: 2  push 4: 2
+    1  pull 2: 2  pull 3: 2  push 4: 2
+    1  pull 2: 2  pull 4: 2  push 3: 2
+    1  pull 2: 2  pull 3: 2  pull 4: 2
+    1  pull 2: 2  pull 3: 2  push 3: 2
+    1  pull 2: 2  pull 3: 2  pull 7: 2
+
+real	12m36.150s
+user	0m0.000s
+sys	0m0.031s
+
+[exited with code 0]
