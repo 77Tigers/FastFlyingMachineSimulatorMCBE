@@ -83,5 +83,8 @@ flyer hides that: only something lighter than the start comes back. Segments abo
 **`bank/pl10/nineteen_segments_3bps`** (the graph of the PL11 record) and **`bank/pl10/twenty_one_segments_3bps`**, both 80/80. W and T of the pressure: 13, 400 and 6, 200 and
 25, 200 are not better in long builds either (2.6, 2.6 and 3.0 segments at 11 against 2.3).
 
+Then 3 million steps (`long.py`): the graph with 13 segments keeps 4 or 5 of them at 11 in all 7 builds, with a mean of 9.85 to 10.23, so it has no room.
+mmwmmw with these two graphs: PL16 in 4 of 12 builds, and in 11 of 12 the mean is exactly 16.00. PL15 needs another graph, not more steps.
+
 ## Next
-- The same for 3.33 bps (mmwmmw at PL16), and PL10 at 3 bps with fewer segments.
+- mmwmmw: graphs with less work in all, so a mean below 16. 3 bps at PL10 with 14 to 18 segments.
