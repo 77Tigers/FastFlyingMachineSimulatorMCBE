@@ -44,5 +44,15 @@ turn, W = 13 blocks, T = 85 turns. No target needed, W and T hardly matter withi
 (-0.29). The explorer's short trials do not use it yet.
 
 ## Odd timings of 3.33 bps
-- mmwmmw with six segments: PL16, was PL19 (`bank/pl16/six_segments_mmwmmw`).
-- `odd.py`: mv4, mmwmmw and patterns of 9 ticks, written several times over.
+`odd.py` (from scratch), then `polish.py` (on from those, same words, free arrows). A pattern of 3, 6 or 9 ticks has to be written several times over.
+
+| Pattern | Best | Before |
+|---|---|---|
+| mmwmmw, 3 segments | PL17 `three_segments_mmwmmw` | 22 |
+| mmwmmw, 6 and 12 segments | PL16 `six_segments_mmwmmw`, `twelve_segments_mmwmmw` | 19 |
+| 9rt mmmwww, 6 segments, written twice | PL35 `six_segments_9rt_mmmwww` | none |
+| mv4, 3, 4 or 6 segments (6: two flyers of 3) | PL33 | 33 |
+
+- 9rt: mmwmw written 4 times cannot be built with 4 or 6 segments; mmmwww written 4 times takes more than 400 s to plan.
+- Bug found and fixed (`export.rs`): a flyer that starts while one stroke moves several segments only knew one of them as moved, so the others hung.
+  It showed when segments move at even and at odd ticks, as then something is always on its way.

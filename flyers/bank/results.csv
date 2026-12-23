@@ -180,3 +180,6 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 22,shoving_ring_of_four_3p33,13,3346,3333,63,10000
 23,shoving_pair_3bps,15,3015,3000,25,5000
 16,six_segments_mmwmmw,11,3344,3333,94,20000
+17,three_segments_mmwmmw,3,3336,3333,49,10000
+35,six_segments_9rt_mmmwww,11,3345,3334,199,20003
+16,twelve_segments_mmwmmw,3,3336,3333,188,40000
