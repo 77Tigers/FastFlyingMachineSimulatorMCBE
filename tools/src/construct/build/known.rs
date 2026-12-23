@@ -360,6 +360,14 @@ mod tests {
     }
 
     #[test]
+    fn a_shove_weighs_on_the_segment_that_shoves() {
+        // With free arrows two segments that move the same can shove the same one, and only one of them gets heavier.
+        for seed in 1..=4 {
+            built("word 1010000010\nword 0010101000\nword 1000001010\nword 1010100000\nword 0010101000\nword 1000001010\n", seed);
+        }
+    }
+
+    #[test]
     fn a_flyer_is_read_whole_whenever_its_clock_starts() {
         let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../flyers/bank/pl16/six_segments_3p33.flyer");
         let layout = import::layout(&fastflyer::Flyer::load(file).unwrap()).unwrap();

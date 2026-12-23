@@ -172,7 +172,7 @@ impl Symmetry {
         }).collect::<Option<Vec<_>>>()?;
         let share = plan.groups.iter().enumerate().map(|(g, from)| from.shares.iter().map(|share| {
             let arrow: &Vec<usize> = &arrow[g];
-            plan.groups[group[g]].find(arrow[share.arrow], &later(&share.moves, tick, c), &later(&share.shoves, tick, c))
+            plan.groups[group[g]].find(arrow[share.arrow], &later(&share.moves, tick, c), &later(&share.shoves, tick, c), share.by.map(|s| segment[s]))
         }).collect()).collect();
         // The image of a spot does the same with the other segments.
         let key = |i: usize, map: &dyn Fn(usize) -> usize, tick: i32| {

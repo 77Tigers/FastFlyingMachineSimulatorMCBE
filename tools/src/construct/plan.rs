@@ -95,6 +95,8 @@ pub struct Share {
     pub moves: Bits,
     /// Those of them that a piston makes by shoving, besides the one for which it fires.
     pub shoves: Bits,
+    /// Who shoves then. Pistons of others make another share of the same moves, as it is another segment that gets heavier.
+    pub by: Option<usize>,
     /// So many pistons it takes.
     pub pistons: usize,
     /// The spots for its pistons. All of a column must be of the same `Piston::column`.
@@ -102,8 +104,8 @@ pub struct Share {
 }
 
 impl Share {
-    fn key(&self) -> (usize, &Bits, &Bits) {
-        (self.arrow, &self.moves, &self.shoves)
+    fn key(&self) -> (usize, &Bits, &Bits, Option<usize>) {
+        (self.arrow, &self.moves, &self.shoves, self.by)
     }
 }
 
@@ -120,8 +122,8 @@ pub struct Group {
 }
 
 impl Group {
-    pub fn find(&self, arrow: usize, moves: &Bits, shoves: &Bits) -> Option<usize> {
-        self.shares.binary_search_by(|share| share.key().cmp(&(arrow, moves, shoves))).ok()
+    pub fn find(&self, arrow: usize, moves: &Bits, shoves: &Bits, by: Option<usize>) -> Option<usize> {
+        self.shares.binary_search_by(|share| share.key().cmp(&(arrow, moves, shoves, by))).ok()
     }
 }
 
@@ -219,7 +221,7 @@ impl Plan {
                     ..*p
                 }));
                 for share in &part.groups[0].shares {
-                    to.shares.push(Share { arrow: to.counts.len() - 1, moves: share.moves.clone(), shoves: share.shoves.clone(), pistons: share.pistons, spots: share.spots.iter().map(|s| s + from).collect() });
+                    to.shares.push(Share { arrow: to.counts.len() - 1, moves: share.moves.clone(), shoves: share.shoves.clone(), by: share.by.map(|s| names[s][0]), pistons: share.pistons, spots: share.spots.iter().map(|s| s + from).collect() });
                 }
             }
         }

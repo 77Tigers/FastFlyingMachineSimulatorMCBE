@@ -82,8 +82,7 @@ impl Builder<'_> {
     pub(super) fn shoves(&self, choice: &[Vec<usize>]) -> Vec<Shove> {
         choice.iter().zip(&self.plan.groups).flat_map(|(shares, group)| shares.iter().map(move |&share| (group.victim, &group.shares[share])))
             .flat_map(|(victim, share)| {
-                let source = share.spots.first().map(|&spot| self.plan.spots[spot].source);
-                share.shoves.iter().filter_map(move |tick| Some(Shove { of: source?, with: victim, tick }))
+                share.shoves.iter().filter_map(move |tick| Some(Shove { of: share.by?, with: victim, tick }))
             }).collect()
     }
 

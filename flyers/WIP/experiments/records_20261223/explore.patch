@@ -1,0 +1,45 @@
+diff --git a/tools/src/construct/build/explore.rs b/tools/src/construct/build/explore.rs
+index 6f14cee..9f8995e 100644
+--- a/tools/src/construct/build/explore.rs
++++ b/tools/src/construct/build/explore.rs
+@@ -442,12 +442,21 @@ impl Explorer {
+         let site = state.map(|state| {
+             let was = b.held(&state, locked);
+             let loads = b.loads(&state);
++            let tr: Vec<f64> = std::env::var("SCORE").unwrap_or_default().split(',').filter_map(|n| n.parse().ok()).collect();
++            if tr.len() == 2 {
++                let most = loads.iter().max().copied();
++                for (often, &load) in b.heaviest.iter_mut().zip(&loads) { *often = if Some(load) == most { tr[0] } else { 0.0 }; }
++            }
+             let mut found = Found { energy: b.energy(&state), rank: ranked(&loads), best: state.clone(), state };
+             while b.steps < first + TRIAL {
+                 let heat = HEAT * (1.0 - (b.steps - first) as f64 / TRIAL as f64);
+                 if let Some(next) = b.turn(&found, heat).filter(|next| locked == 0 || b.held(next, locked) == was) {
+                     b.accept(&mut found, next, f64::INFINITY);
+                 }
++                if tr.len() == 2 && tr[1] > 0.0 {
++                    b.notice_in(&found.state, tr[1]);
++                    found.energy = b.energy(&found.state);
++                }
+             }
+             Site::new(b.layout(&found.best))
+         }).filter(|site| self.same.is_none() || arrows(&site.layout) == self.same);
+diff --git a/tools/src/construct/build/price.rs b/tools/src/construct/build/price.rs
+index 725e637..a212850 100644
+--- a/tools/src/construct/build/price.rs
++++ b/tools/src/construct/build/price.rs
+@@ -70,11 +70,12 @@ impl Builder<'_> {
+         (0..self.n).map(|s| own[s] + self.riders(ride, s) + self.press(s)).collect()
+     }
+     /// Looks which segments are the heaviest now.
+-    pub(super) fn notice(&mut self, state: &State) {
++    pub(super) fn notice(&mut self, state: &State) { self.notice_in(state, LATELY) }
++    pub(super) fn notice_in(&mut self, state: &State, lately: f64) {
+         let loads = self.loads(state);
+         let most = loads.iter().max().copied();
+         for (often, &load) in self.heaviest.iter_mut().zip(&loads) {
+-            *often += (f64::from(u8::from(Some(load) == most)) - *often) / LATELY;
++            *often += (f64::from(u8::from(Some(load) == most)) - *often) / lately;
+         }
+     }
+ 

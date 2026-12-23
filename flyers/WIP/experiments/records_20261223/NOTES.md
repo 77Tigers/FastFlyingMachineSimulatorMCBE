@@ -56,3 +56,11 @@ turn, W = 13 blocks, T = 85 turns. No target needed, W and T hardly matter withi
 - 9rt: mmwmw written 4 times cannot be built with 4 or 6 segments; mmmwww written 4 times takes more than 400 s to plan.
 - Bug found and fixed (`export.rs`): a flyer that starts while one stroke moves several segments only knew one of them as moved, so the others hung.
   It showed when segments move at even and at odd ticks, as then something is always on its way.
+- Bug found and fixed (`Share::by` in `plan.rs`): with free arrows, two segments that move the same can both shove a third one. The plan took their pistons
+  for the same, and put the weight on the first of them. So the PL was counted too low, and the flyer did not fly (5 of 6 small builds of such a
+  timing, 4 of 15 runs of the explorer from the shoving ring; after the fix 0 of 6 and 0 of 15).
+
+## Pressure in the explorer: no gain
+`bench_explore.py` with `explore.patch`: 25 flyers, 3 seeds, 20 s each, pressure inside the trials of 300 placements. PL compared with none: T 85: +0.01 +- 0.05,
+T 20: +0.01 +- 0.07, starting at 0.3 with T 20: +0.10 +- 0.06, starting at 1: +0.45 +- 0.11. So the explorer stays as it is. (These runs still had the
+bug above, for all scores alike: 10 of the 375 gave no flyer.)

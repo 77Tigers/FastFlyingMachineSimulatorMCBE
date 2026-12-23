@@ -156,7 +156,8 @@ pub(super) fn arrow(plan: &mut Plan, timing: &Timing) {
             plan.world.pistons.push(Piston { column, ..piston });
             plan.spots.push(spot);
         }
-        shares.push(Share { arrow: 0, moves: part.iter().map(|&i| ticks[i]).collect::<Bits>().or(&shoves), shoves, pistons, spots: (first..plan.spots.len()).collect() });
+        let by = (!shoves.is_empty()).then(|| plan.spots[first].source);
+        shares.push(Share { arrow: 0, moves: part.iter().map(|&i| ticks[i]).collect::<Bits>().or(&shoves), shoves, by, pistons, spots: (first..plan.spots.len()).collect() });
     }
     plan.groups.push(super::plan::Group { victim, moves, counts: vec![], arrows: vec![], shares });
 }

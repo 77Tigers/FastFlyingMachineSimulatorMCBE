@@ -1,0 +1,375 @@
+{"score": "base", "graph": "eight_segments_30_1", "seed": 0, "loads": [12, 11, 11, 12, 10, 11, 9]}
+{"score": "0,85", "graph": "eight_segments_30_1", "seed": 0, "loads": [11, 10, 10, 11, 12, 11, 12, 11]}
+{"score": "0,20", "graph": "eight_segments_30_1", "seed": 0, "loads": [11, 12, 12, 12, 11, 12, 12, 11]}
+{"score": "0.3,20", "graph": "eight_segments_30_1", "seed": 0, "loads": [13, 11, 12, 12, 10, 12, 12, 12]}
+{"score": "1,85", "graph": "eight_segments_30_1", "seed": 0, "loads": [12, 12, 12, 13, 12, 11, 13, 13]}
+{"score": "base", "graph": "exclusive_roles_3bp", "seed": 0, "loads": [12, 11, 9, 12, 10, 12, 13]}
+{"score": "0,85", "graph": "exclusive_roles_3bp", "seed": 0, "loads": [10, 12, 11, 13, 12, 13]}
+{"score": "0,20", "graph": "exclusive_roles_3bp", "seed": 0, "loads": [12, 11, 12, 13, 9, 12, 13, 13, 13, 12, 11, 10, 12, 13]}
+{"score": "0.3,20", "graph": "exclusive_roles_3bp", "seed": 0, "loads": [12, 11, 12, 13, 11, 13, 13, 13, 11, 12, 12, 12, 13]}
+{"score": "1,85", "graph": "exclusive_roles_3bp", "seed": 0, "loads": [12, 11, 12, 13, 11, 13, 13, 13, 11, 12, 12, 12, 13]}
+{"score": "base", "graph": "exclusive_roles_3p33", "seed": 0, "loads": [17, 16, 16, 16, 15, 14]}
+{"score": "0,85", "graph": "exclusive_roles_3p33", "seed": 0, "loads": [18, 16, 15, 16]}
+{"score": "0,20", "graph": "exclusive_roles_3p33", "seed": 0, "loads": [17, 17, 16, 16, 11]}
+{"score": "0.3,20", "graph": "exclusive_roles_3p33", "seed": 0, "loads": [17, 18, 15, 17]}
+{"score": "1,85", "graph": "exclusive_roles_3p33", "seed": 0, "loads": null}
+{"score": "base", "graph": "five_segment_ring_3bp", "seed": 0, "loads": [12, 13, 12, 12, 11]}
+{"score": "0,85", "graph": "five_segment_ring_3bp", "seed": 0, "loads": [11, 13, 12, 12, 11]}
+{"score": "0,20", "graph": "five_segment_ring_3bp", "seed": 0, "loads": [12, 12, 12, 11, 12, 12]}
+{"score": "0.3,20", "graph": "five_segment_ring_3bp", "seed": 0, "loads": [11, 12, 11, 13, 12, 10, 11, 10]}
+{"score": "1,85", "graph": "five_segment_ring_3bp", "seed": 0, "loads": [12, 13, 12, 11, 13]}
+{"score": "base", "graph": "human_3bps_origina", "seed": 0, "loads": [11, 12, 12, 12, 12, 12, 13, 9, 12, 11, 12, 11, 11, 7, 11, 9, 11, 11, 11, 9]}
+{"score": "0,85", "graph": "human_3bps_origina", "seed": 0, "loads": null}
+{"score": "0,20", "graph": "human_3bps_origina", "seed": 0, "loads": [9, 10, 12, 12, 11, 12, 11, 12, 12, 10, 12, 11, 9, 11, 12, 13, 11, 11, 9]}
+{"score": "0.3,20", "graph": "human_3bps_origina", "seed": 0, "loads": [11, 9, 12, 12, 10, 12, 11, 12, 12, 10, 12, 11, 9, 11, 12, 13, 11, 11, 9]}
+{"score": "1,85", "graph": "human_3bps_origina", "seed": 0, "loads": [11, 9, 12, 12, 11, 12, 11, 12, 12, 10, 12, 11, 9, 11, 12, 13, 11, 11, 9]}
+{"score": "base", "graph": "light_screw_19_segments_33", "seed": 0, "loads": [16, 15, 15, 14, 13, 11, 12, 14, 13, 13, 12, 12, 13, 12, 12, 13, 12, 12]}
+{"score": "0,85", "graph": "light_screw_19_segments_33", "seed": 0, "loads": [16, 15, 12, 15, 14, 14, 13, 12, 14, 13]}
+{"score": "0,20", "graph": "light_screw_19_segments_33", "seed": 0, "loads": [16, 15, 15, 14, 14, 14]}
+{"score": "0.3,20", "graph": "light_screw_19_segments_33", "seed": 0, "loads": [16, 15, 15, 14, 14, 12, 13, 13, 14, 13, 13, 14, 13, 12, 13, 13, 12, 11]}
+{"score": "1,85", "graph": "light_screw_19_segments_33", "seed": 0, "loads": [16, 15, 15, 14, 14, 13, 12, 13, 14, 14, 14, 13, 14, 12, 15, 13, 13, 11]}
+{"score": "base", "graph": "mirrored_chains_shared_mwm", "seed": 0, "loads": [6, 4, 6, 7]}
+{"score": "0,85", "graph": "mirrored_chains_shared_mwm", "seed": 0, "loads": [6, 7, 4, 6]}
+{"score": "0,20", "graph": "mirrored_chains_shared_mwm", "seed": 0, "loads": [6, 6, 7, 4]}
+{"score": "0.3,20", "graph": "mirrored_chains_shared_mwm", "seed": 0, "loads": [6, 4, 6, 7]}
+{"score": "1,85", "graph": "mirrored_chains_shared_mwm", "seed": 0, "loads": [7, 7, 6]}
+{"score": "base", "graph": "mixed_screw_pl1", "seed": 0, "loads": [15, 16, 13, 16, 15, 15, 15, 16, 14, 15, 15, 13, 15, 14, 12, 14, 10, 12, 12, 15]}
+{"score": "0,85", "graph": "mixed_screw_pl1", "seed": 0, "loads": [15, 16, 15, 16, 15, 15, 16, 14, 15, 15, 15, 13, 13, 12, 14, 13, 14, 14, 15]}
+{"score": "0,20", "graph": "mixed_screw_pl1", "seed": 0, "loads": [15, 15, 15, 16, 15, 15, 16, 15, 15, 15, 16, 12, 12, 13, 13, 13, 11, 13, 12, 16]}
+{"score": "0.3,20", "graph": "mixed_screw_pl1", "seed": 0, "loads": [15, 15, 15, 16, 15, 15, 16, 15, 15, 15, 14, 12, 12, 14, 12, 14, 11, 13, 12, 16]}
+{"score": "1,85", "graph": "mixed_screw_pl1", "seed": 0, "loads": [15, 15, 15, 16, 15, 15, 16, 15, 15, 15, 16, 12, 12, 13, 13, 13, 13, 11, 16]}
+{"score": "base", "graph": "mmwmmw_six", "seed": 0, "loads": [16, 17, 17, 18, 18, 16]}
+{"score": "0,85", "graph": "mmwmmw_six", "seed": 0, "loads": [17, 17, 16, 17, 17, 18]}
+{"score": "0,20", "graph": "mmwmmw_six", "seed": 0, "loads": [17, 17, 18]}
+{"score": "0.3,20", "graph": "mmwmmw_six", "seed": 0, "loads": [16, 18, 18]}
+{"score": "1,85", "graph": "mmwmmw_six", "seed": 0, "loads": [15, 16, 18]}
+{"score": "base", "graph": "mmwmw_two_bodies_pulled_twic", "seed": 0, "loads": [12, 12, 12, 10, 12, 12, 10, 12, 10, 13, 12, 12, 11, 10]}
+{"score": "0,85", "graph": "mmwmw_two_bodies_pulled_twic", "seed": 0, "loads": [12, 12, 12, 12, 9, 12, 11, 13, 11, 13, 12, 9, 11, 11]}
+{"score": "0,20", "graph": "mmwmw_two_bodies_pulled_twic", "seed": 0, "loads": [13, 12, 12, 14]}
+{"score": "0.3,20", "graph": "mmwmw_two_bodies_pulled_twic", "seed": 0, "loads": [11, 13, 11, 13, 13, 12]}
+{"score": "1,85", "graph": "mmwmw_two_bodies_pulled_twic", "seed": 0, "loads": [12, 12, 12, 13, 12, 9, 10, 12, 14, 11, 12, 11, 9, 12]}
+{"score": "base", "graph": "mmwmw_two_pull", "seed": 0, "loads": [13, 12, 11, 13, 12]}
+{"score": "0,85", "graph": "mmwmw_two_pull", "seed": 0, "loads": [12, 13, 12, 12, 13]}
+{"score": "0,20", "graph": "mmwmw_two_pull", "seed": 0, "loads": [12, 11, 13, 12]}
+{"score": "0.3,20", "graph": "mmwmw_two_pull", "seed": 0, "loads": [12, 12, 12, 11, 10, 11, 13, 12, 11, 10, 12, 13, 12, 13]}
+{"score": "1,85", "graph": "mmwmw_two_pull", "seed": 0, "loads": [11, 12, 13, 12, 12, 12, 13, 12, 13, 12, 10, 12, 11, 12]}
+{"score": "base", "graph": "nineteen_segments_3bp", "seed": 0, "loads": [11, 9, 11, 12, 12, 11, 11, 13, 11, 11, 9, 8, 10, 9, 11, 11, 9, 9, 9]}
+{"score": "0,85", "graph": "nineteen_segments_3bp", "seed": 0, "loads": [12, 12, 10, 11, 10, 10, 11, 11, 10, 10, 12, 12, 12, 11, 11, 9, 10, 11, 9]}
+{"score": "0,20", "graph": "nineteen_segments_3bp", "seed": 0, "loads": [11, 9, 11, 12, 12, 11, 11, 13, 11, 11, 9, 8, 10, 9, 11, 11, 9, 9, 9]}
+{"score": "0.3,20", "graph": "nineteen_segments_3bp", "seed": 0, "loads": [11, 9, 11, 12, 12, 11, 11, 13, 11, 11, 9, 8, 10, 9, 11, 11, 9, 9, 9]}
+{"score": "1,85", "graph": "nineteen_segments_3bp", "seed": 0, "loads": [11, 9, 11, 12, 12, 11, 11, 13, 11, 11, 9, 8, 10, 9, 11, 11, 9, 9, 9]}
+{"score": "base", "graph": "no_observers_3p5", "seed": 0, "loads": [22, 21, 21, 21, 19, 20, 17, 16, 18, 17]}
+{"score": "0,85", "graph": "no_observers_3p5", "seed": 0, "loads": [21, 22, 21, 21, 19, 20, 17, 18, 17, 17]}
+{"score": "0,20", "graph": "no_observers_3p5", "seed": 0, "loads": [21, 22, 21, 21, 19, 18, 20, 16, 18, 15]}
+{"score": "0.3,20", "graph": "no_observers_3p5", "seed": 0, "loads": [21, 22, 21, 21, 19, 19, 20, 18, 17, 17]}
+{"score": "1,85", "graph": "no_observers_3p5", "seed": 0, "loads": [22, 21, 21, 21, 21, 18, 20, 17, 18, 17]}
+{"score": "base", "graph": "observer_only_3bp", "seed": 0, "loads": [13, 14, 12, 13]}
+{"score": "0,85", "graph": "observer_only_3bp", "seed": 0, "loads": [12, 12, 13, 14]}
+{"score": "0,20", "graph": "observer_only_3bp", "seed": 0, "loads": [13, 13, 13, 12, 10]}
+{"score": "0.3,20", "graph": "observer_only_3bp", "seed": 0, "loads": [13, 12, 12, 13, 11, 12]}
+{"score": "1,85", "graph": "observer_only_3bp", "seed": 0, "loads": [14, 15]}
+{"score": "base", "graph": "observer_only_3p5", "seed": 0, "loads": [25, 25, 25]}
+{"score": "0,85", "graph": "observer_only_3p5", "seed": 0, "loads": [26, 25, 25, 25]}
+{"score": "0,20", "graph": "observer_only_3p5", "seed": 0, "loads": [24, 26, 24]}
+{"score": "0.3,20", "graph": "observer_only_3p5", "seed": 0, "loads": [25, 25, 24]}
+{"score": "1,85", "graph": "observer_only_3p5", "seed": 0, "loads": [26, 27, 24, 26]}
+{"score": "base", "graph": "pulling_only_3bp", "seed": 0, "loads": [13, 13, 13, 13]}
+{"score": "0,85", "graph": "pulling_only_3bp", "seed": 0, "loads": [13, 12, 13, 12, 12, 13, 12]}
+{"score": "0,20", "graph": "pulling_only_3bp", "seed": 0, "loads": [13, 12, 12, 13, 13]}
+{"score": "0.3,20", "graph": "pulling_only_3bp", "seed": 0, "loads": [13, 13, 12, 13]}
+{"score": "1,85", "graph": "pulling_only_3bp", "seed": 0, "loads": [14, 15]}
+{"score": "base", "graph": "push_pull_mmwmmw_tight", "seed": 0, "loads": [17, 17, 17]}
+{"score": "0,85", "graph": "push_pull_mmwmmw_tight", "seed": 0, "loads": [17, 17, 17, 15, 18, 17]}
+{"score": "0,20", "graph": "push_pull_mmwmmw_tight", "seed": 0, "loads": [17, 16, 19]}
+{"score": "0.3,20", "graph": "push_pull_mmwmmw_tight", "seed": 0, "loads": [17, 18, 16]}
+{"score": "1,85", "graph": "push_pull_mmwmmw_tight", "seed": 0, "loads": [20, 18, 16]}
+{"score": "base", "graph": "rigid_chain_cappe", "seed": 0, "loads": [6, 7, 4, 6]}
+{"score": "0,85", "graph": "rigid_chain_cappe", "seed": 0, "loads": [6, 7, 4, 6]}
+{"score": "0,20", "graph": "rigid_chain_cappe", "seed": 0, "loads": [7, 6, 6, 4]}
+{"score": "0.3,20", "graph": "rigid_chain_cappe", "seed": 0, "loads": [7, 6, 6, 3]}
+{"score": "1,85", "graph": "rigid_chain_cappe", "seed": 0, "loads": [7, 6, 4, 6]}
+{"score": "base", "graph": "ring4_3p7", "seed": 0, "loads": [21, 24, 25, 24]}
+{"score": "0,85", "graph": "ring4_3p7", "seed": 0, "loads": [25, 26, 24, 25]}
+{"score": "0,20", "graph": "ring4_3p7", "seed": 0, "loads": [24, 22, 25, 25]}
+{"score": "0.3,20", "graph": "ring4_3p7", "seed": 0, "loads": [25, 26, 25, 25]}
+{"score": "1,85", "graph": "ring4_3p7", "seed": 0, "loads": [24, 27, 27, 25]}
+{"score": "base", "graph": "ring8_2p", "seed": 0, "loads": [6, 3, 7, 6]}
+{"score": "0,85", "graph": "ring8_2p", "seed": 0, "loads": [6, 6, 7, 4]}
+{"score": "0,20", "graph": "ring8_2p", "seed": 0, "loads": [6, 7, 6, 4]}
+{"score": "0.3,20", "graph": "ring8_2p", "seed": 0, "loads": [6, 7, 6, 4]}
+{"score": "1,85", "graph": "ring8_2p", "seed": 0, "loads": [7, 6, 4, 6]}
+{"score": "base", "graph": "screw_12_segments_333_pl1", "seed": 0, "loads": [16, 15, 16, 15, 16, 16, 13, 11, 14, 16, 14, 14]}
+{"score": "0,85", "graph": "screw_12_segments_333_pl1", "seed": 0, "loads": [16, 15, 16, 15, 16, 16, 14, 15, 11, 15, 13, 14]}
+{"score": "0,20", "graph": "screw_12_segments_333_pl1", "seed": 0, "loads": [15, 15, 14, 16, 16, 14, 12, 13, 14, 16, 14, 15, 12, 15]}
+{"score": "0.3,20", "graph": "screw_12_segments_333_pl1", "seed": 0, "loads": [15, 15, 16, 16, 15, 14]}
+{"score": "1,85", "graph": "screw_12_segments_333_pl1", "seed": 0, "loads": [16, 15, 16, 15, 16, 16, 14, 16, 14, 15, 14, 11]}
+{"score": "base", "graph": "shoving_ring_of_four_3bp", "seed": 0, "loads": null}
+{"score": "0,85", "graph": "shoving_ring_of_four_3bp", "seed": 0, "loads": null}
+{"score": "0,20", "graph": "shoving_ring_of_four_3bp", "seed": 0, "loads": [13, 12, 13, 13, 11]}
+{"score": "0.3,20", "graph": "shoving_ring_of_four_3bp", "seed": 0, "loads": [12, 13, 10, 12, 10, 11]}
+{"score": "1,85", "graph": "shoving_ring_of_four_3bp", "seed": 0, "loads": [13, 12, 11, 11, 10, 14, 14]}
+{"score": "base", "graph": "six_segments_3p3", "seed": 0, "loads": [16, 16, 16, 13, 15, 13]}
+{"score": "0,85", "graph": "six_segments_3p3", "seed": 0, "loads": [16, 16, 16, 13, 16, 11]}
+{"score": "0,20", "graph": "six_segments_3p3", "seed": 0, "loads": [16, 16, 16, 13, 15, 12]}
+{"score": "0.3,20", "graph": "six_segments_3p3", "seed": 0, "loads": [16, 16, 16, 13, 15, 13]}
+{"score": "1,85", "graph": "six_segments_3p3", "seed": 0, "loads": [16, 16, 16, 14, 15, 14]}
+{"score": "base", "graph": "tm_7pl_2.5bp", "seed": 0, "loads": [7, 6, 4, 6]}
+{"score": "0,85", "graph": "tm_7pl_2.5bp", "seed": 0, "loads": [7, 6, 6, 3]}
+{"score": "0,20", "graph": "tm_7pl_2.5bp", "seed": 0, "loads": [6, 4, 6, 7]}
+{"score": "0.3,20", "graph": "tm_7pl_2.5bp", "seed": 0, "loads": [6, 4, 6, 7]}
+{"score": "1,85", "graph": "tm_7pl_2.5bp", "seed": 0, "loads": [6, 4, 7, 6]}
+{"score": "base", "graph": "wave7_3p7", "seed": 0, "loads": [26, 24, 23, 21]}
+{"score": "0,85", "graph": "wave7_3p7", "seed": 0, "loads": [25, 25, 23, 23, 20, 24, 22]}
+{"score": "0,20", "graph": "wave7_3p7", "seed": 0, "loads": [23, 24, 24, 25]}
+{"score": "0.3,20", "graph": "wave7_3p7", "seed": 0, "loads": [23, 23, 23, 21, 24, 25, 22, 23, 24]}
+{"score": "1,85", "graph": "wave7_3p7", "seed": 0, "loads": [22, 26, 24, 25]}
+{"score": "base", "graph": "eight_segments_30_1", "seed": 1, "loads": [11, 12, 13, 12, 11, 11, 12, 11]}
+{"score": "0,20", "graph": "eight_segments_30_1", "seed": 1, "loads": [12, 12, 13, 12, 11, 11, 12, 11]}
+{"score": "0,85", "graph": "eight_segments_30_1", "seed": 1, "loads": [12, 12, 11, 12, 12, 12, 10]}
+{"score": "1,85", "graph": "eight_segments_30_1", "seed": 1, "loads": [12, 12, 12, 13, 12, 11, 13, 13]}
+{"score": "0.3,20", "graph": "eight_segments_30_1", "seed": 1, "loads": [11, 12, 13, 12, 11, 12, 13, 11]}
+{"score": "base", "graph": "exclusive_roles_3bp", "seed": 1, "loads": [10, 12, 12, 9, 13, 12, 13, 13, 11, 11, 11, 13, 10]}
+{"score": "0,85", "graph": "exclusive_roles_3bp", "seed": 1, "loads": [12, 11, 12, 7, 13, 12, 12, 11, 13, 12, 11, 10]}
+{"score": "0,20", "graph": "exclusive_roles_3bp", "seed": 1, "loads": [11, 12, 12, 12, 12, 9, 13, 11, 13, 12, 12, 9, 13]}
+{"score": "0.3,20", "graph": "exclusive_roles_3bp", "seed": 1, "loads": [11, 12, 12, 12, 13, 13, 13, 13, 11, 13, 13, 12, 9]}
+{"score": "1,85", "graph": "exclusive_roles_3bp", "seed": 1, "loads": [12, 11, 13, 13, 13, 12, 14, 13, 12, 11, 13, 13, 12, 13]}
+{"score": "base", "graph": "exclusive_roles_3p33", "seed": 1, "loads": [17, 17, 18, 16, 14]}
+{"score": "0,85", "graph": "exclusive_roles_3p33", "seed": 1, "loads": [17, 17, 17, 15, 16, 17, 12]}
+{"score": "0,20", "graph": "exclusive_roles_3p33", "seed": 1, "loads": [18, 16, 16, 17]}
+{"score": "0.3,20", "graph": "exclusive_roles_3p33", "seed": 1, "loads": [17, 18, 17, 17, 17]}
+{"score": "1,85", "graph": "exclusive_roles_3p33", "seed": 1, "loads": [17, 18, 18]}
+{"score": "base", "graph": "five_segment_ring_3bp", "seed": 1, "loads": [13, 11, 11, 13, 11, 11, 11, 8]}
+{"score": "0,85", "graph": "five_segment_ring_3bp", "seed": 1, "loads": [12, 9, 11, 12, 12, 12]}
+{"score": "0,20", "graph": "five_segment_ring_3bp", "seed": 1, "loads": [12, 12, 12, 11, 10]}
+{"score": "0.3,20", "graph": "five_segment_ring_3bp", "seed": 1, "loads": [9, 12, 12, 13, 12]}
+{"score": "1,85", "graph": "five_segment_ring_3bp", "seed": 1, "loads": [12, 13, 12, 11, 13]}
+{"score": "base", "graph": "human_3bps_origina", "seed": 1, "loads": [10, 12, 12, 10, 12, 10, 12, 9, 12, 11, 7, 12, 11, 10, 12, 11, 13, 11, 11, 9]}
+{"score": "0,85", "graph": "human_3bps_origina", "seed": 1, "loads": [11, 9, 12, 12, 12, 10, 12, 9, 12, 11, 7, 12, 11, 10, 12, 11, 13, 11, 11, 9]}
+{"score": "0,20", "graph": "human_3bps_origina", "seed": 1, "loads": [11, 12, 12, 12, 12, 12, 13, 9, 12, 11, 12, 11, 11, 7, 11, 9, 11, 11, 11, 9]}
+{"score": "0.3,20", "graph": "human_3bps_origina", "seed": 1, "loads": [11, 9, 12, 12, 10, 11, 12, 9, 12, 10, 11, 12, 11, 9, 11, 12, 13, 11, 11, 9]}
+{"score": "1,85", "graph": "human_3bps_origina", "seed": 1, "loads": [11, 12, 12, 12, 12, 12, 13, 9, 12, 11, 12, 11, 11, 7, 11, 9, 11, 11, 11, 9]}
+{"score": "base", "graph": "light_screw_19_segments_33", "seed": 1, "loads": [16, 15, 15, 14, 13, 13, 13, 12, 13, 14, 13, 13, 13, 13, 14, 13, 13, 13, 13]}
+{"score": "0,85", "graph": "light_screw_19_segments_33", "seed": 1, "loads": [15, 15, 16, 13, 14, 13, 13, 13, 14, 13, 12, 12, 13, 11, 13, 11]}
+{"score": "0,20", "graph": "light_screw_19_segments_33", "seed": 1, "loads": [16, 15, 15, 13, 13, 14, 14, 13, 13, 11, 14]}
+{"score": "0.3,20", "graph": "light_screw_19_segments_33", "seed": 1, "loads": [16, 15, 15, 14, 12, 13, 12, 13, 13, 14, 14, 13, 12, 12, 13, 13, 13, 11]}
+{"score": "1,85", "graph": "light_screw_19_segments_33", "seed": 1, "loads": [16, 15, 15, 14, 14, 13, 14, 12, 13, 14, 14, 14, 13, 12, 15, 13, 13, 13, 11]}
+{"score": "base", "graph": "mirrored_chains_shared_mwm", "seed": 1, "loads": [6, 6, 4, 7]}
+{"score": "0,85", "graph": "mirrored_chains_shared_mwm", "seed": 1, "loads": [6, 7, 7]}
+{"score": "0,20", "graph": "mirrored_chains_shared_mwm", "seed": 1, "loads": [6, 7, 7]}
+{"score": "0.3,20", "graph": "mirrored_chains_shared_mwm", "seed": 1, "loads": [7, 7, 6]}
+{"score": "1,85", "graph": "mirrored_chains_shared_mwm", "seed": 1, "loads": [7, 7, 6]}
+{"score": "base", "graph": "mixed_screw_pl1", "seed": 1, "loads": [15, 15, 14, 16, 15, 15, 16, 15, 15, 15, 15, 12, 11, 15, 14, 14, 11, 13, 12, 14]}
+{"score": "0,85", "graph": "mixed_screw_pl1", "seed": 1, "loads": [15, 15, 15, 16, 15, 15, 16, 15, 15, 15, 16, 12, 11, 13, 14, 14, 11, 13, 12, 14]}
+{"score": "0,20", "graph": "mixed_screw_pl1", "seed": 1, "loads": [15, 15, 15, 16, 15, 15, 16, 15, 15, 15, 16, 12, 11, 13, 14, 14, 11, 13, 12, 14]}
+{"score": "0.3,20", "graph": "mixed_screw_pl1", "seed": 1, "loads": [15, 15, 16, 15, 15, 16, 15, 15, 15, 16, 12, 11, 13, 14, 14, 11, 13, 12, 15, 16]}
+{"score": "1,85", "graph": "mixed_screw_pl1", "seed": 1, "loads": [15, 15, 14, 16, 15, 15, 16, 15, 15, 15, 15, 12, 11, 15, 14, 13, 13, 11, 16]}
+{"score": "base", "graph": "mmwmmw_six", "seed": 1, "loads": [16, 16, 17, 17, 17, 18]}
+{"score": "0,85", "graph": "mmwmmw_six", "seed": 1, "loads": [16, 17, 16, 18, 18, 18]}
+{"score": "0,20", "graph": "mmwmmw_six", "seed": 1, "loads": [16, 17, 16, 18, 17, 18]}
+{"score": "0.3,20", "graph": "mmwmmw_six", "seed": 1, "loads": [18, 18, 16]}
+{"score": "1,85", "graph": "mmwmmw_six", "seed": 1, "loads": [18, 16, 18, 18, 17, 19]}
+{"score": "base", "graph": "mmwmw_two_bodies_pulled_twic", "seed": 1, "loads": [13, 9, 12, 11, 12, 12, 11, 12, 13, 12, 11, 11]}
+{"score": "0,85", "graph": "mmwmw_two_bodies_pulled_twic", "seed": 1, "loads": [12, 12, 11, 9, 12, 11, 11, 13, 9, 11, 13, 12]}
+{"score": "0,20", "graph": "mmwmw_two_bodies_pulled_twic", "seed": 1, "loads": [12, 13, 12, 11, 13]}
+{"score": "0.3,20", "graph": "mmwmw_two_bodies_pulled_twic", "seed": 1, "loads": [11, 14, 13, 13, 12]}
+{"score": "1,85", "graph": "mmwmw_two_bodies_pulled_twic", "seed": 1, "loads": [12, 12, 13, 11, 13, 13, 14, 13, 11, 9, 12, 12, 9, 13, 12]}
+{"score": "base", "graph": "mmwmw_two_pull", "seed": 1, "loads": [10, 11, 12, 8, 11, 11, 11, 13, 10, 12, 13, 11, 13]}
+{"score": "0,85", "graph": "mmwmw_two_pull", "seed": 1, "loads": [12, 12, 13, 13]}
+{"score": "0,20", "graph": "mmwmw_two_pull", "seed": 1, "loads": [11, 12, 12, 12, 11, 12, 13, 11, 11, 12, 10, 12, 12, 13]}
+{"score": "0.3,20", "graph": "mmwmw_two_pull", "seed": 1, "loads": null}
+{"score": "1,85", "graph": "mmwmw_two_pull", "seed": 1, "loads": [11, 12, 13, 12, 12, 12, 13, 12, 13, 12, 10, 12, 11, 12]}
+{"score": "base", "graph": "nineteen_segments_3bp", "seed": 1, "loads": [12, 12, 11, 11, 9, 8, 11, 9, 11, 13, 11, 11, 9, 11, 11, 9, 9, 9, 9]}
+{"score": "0,85", "graph": "nineteen_segments_3bp", "seed": 1, "loads": [11, 12, 10, 10, 9, 9, 11, 11, 11, 10, 13, 10, 11, 10, 11, 11, 11, 9, 9, 11]}
+{"score": "0,20", "graph": "nineteen_segments_3bp", "seed": 1, "loads": [12, 12, 11, 11, 9, 8, 11, 9, 11, 13, 11, 11, 7, 11, 11, 9, 9, 9, 9]}
+{"score": "0.3,20", "graph": "nineteen_segments_3bp", "seed": 1, "loads": [11, 9, 11, 12, 12, 11, 11, 13, 11, 11, 9, 8, 10, 9, 11, 11, 9, 9, 9]}
+{"score": "1,85", "graph": "nineteen_segments_3bp", "seed": 1, "loads": [11, 9, 11, 12, 12, 11, 11, 13, 11, 11, 9, 8, 10, 9, 11, 11, 9, 9, 9]}
+{"score": "base", "graph": "no_observers_3p5", "seed": 1, "loads": [22, 21, 21, 21, 20, 16, 20, 16, 17, 15]}
+{"score": "0,85", "graph": "no_observers_3p5", "seed": 1, "loads": [22, 21, 21, 20, 19, 15, 16, 17]}
+{"score": "0,20", "graph": "no_observers_3p5", "seed": 1, "loads": [21, 22, 21, 21, 19, 18, 20, 18, 17, 17]}
+{"score": "0.3,20", "graph": "no_observers_3p5", "seed": 1, "loads": [22, 21, 21, 21, 19, 20, 17, 18, 17, 17]}
+{"score": "1,85", "graph": "no_observers_3p5", "seed": 1, "loads": [22, 21, 21, 21, 21, 18, 20, 17, 18, 17]}
+{"score": "base", "graph": "observer_only_3bp", "seed": 1, "loads": [12, 13, 14, 14, 12]}
+{"score": "0,85", "graph": "observer_only_3bp", "seed": 1, "loads": [14, 13, 13]}
+{"score": "0,20", "graph": "observer_only_3bp", "seed": 1, "loads": [13, 13, 13]}
+{"score": "0.3,20", "graph": "observer_only_3bp", "seed": 1, "loads": [12, 13, 14, 14, 13]}
+{"score": "1,85", "graph": "observer_only_3bp", "seed": 1, "loads": [12, 13, 15]}
+{"score": "base", "graph": "observer_only_3p5", "seed": 1, "loads": [25, 25, 25, 25]}
+{"score": "0,85", "graph": "observer_only_3p5", "seed": 1, "loads": [24, 26, 24]}
+{"score": "0,20", "graph": "observer_only_3p5", "seed": 1, "loads": [25, 25, 25]}
+{"score": "0.3,20", "graph": "observer_only_3p5", "seed": 1, "loads": [26, 26, 26, 26]}
+{"score": "1,85", "graph": "observer_only_3p5", "seed": 1, "loads": [25, 24, 27]}
+{"score": "base", "graph": "pulling_only_3bp", "seed": 1, "loads": [10, 13, 13, 12, 11]}
+{"score": "0,85", "graph": "pulling_only_3bp", "seed": 1, "loads": [12, 14, 13, 13]}
+{"score": "0,20", "graph": "pulling_only_3bp", "seed": 1, "loads": [13, 14, 14]}
+{"score": "0.3,20", "graph": "pulling_only_3bp", "seed": 1, "loads": [14, 13, 13, 14]}
+{"score": "1,85", "graph": "pulling_only_3bp", "seed": 1, "loads": [11, 13, 12, 5]}
+{"score": "base", "graph": "push_pull_mmwmmw_tight", "seed": 1, "loads": [18, 18, 18]}
+{"score": "0,85", "graph": "push_pull_mmwmmw_tight", "seed": 1, "loads": [16, 18, 18]}
+{"score": "0,20", "graph": "push_pull_mmwmmw_tight", "seed": 1, "loads": [19, 17, 17]}
+{"score": "0.3,20", "graph": "push_pull_mmwmmw_tight", "seed": 1, "loads": [17, 18, 18]}
+{"score": "1,85", "graph": "push_pull_mmwmmw_tight", "seed": 1, "loads": [18, 16, 19]}
+{"score": "base", "graph": "rigid_chain_cappe", "seed": 1, "loads": [7, 6, 4, 6]}
+{"score": "0,85", "graph": "rigid_chain_cappe", "seed": 1, "loads": [6, 4, 6, 7]}
+{"score": "0,20", "graph": "rigid_chain_cappe", "seed": 1, "loads": [6, 4, 7, 6]}
+{"score": "0.3,20", "graph": "rigid_chain_cappe", "seed": 1, "loads": [7, 6, 4, 6]}
+{"score": "1,85", "graph": "rigid_chain_cappe", "seed": 1, "loads": [6, 6, 7, 6]}
+{"score": "base", "graph": "ring4_3p7", "seed": 1, "loads": [26, 24, 23, 25]}
+{"score": "0,85", "graph": "ring4_3p7", "seed": 1, "loads": [21, 26, 25, 22, 22]}
+{"score": "0,20", "graph": "ring4_3p7", "seed": 1, "loads": [23, 22, 24, 26, 27]}
+{"score": "0.3,20", "graph": "ring4_3p7", "seed": 1, "loads": [24, 26, 23, 24]}
+{"score": "1,85", "graph": "ring4_3p7", "seed": 1, "loads": [24, 27, 27, 24]}
+{"score": "base", "graph": "ring8_2p", "seed": 1, "loads": [6, 4, 6, 7]}
+{"score": "0,85", "graph": "ring8_2p", "seed": 1, "loads": [6, 7, 4, 6]}
+{"score": "0,20", "graph": "ring8_2p", "seed": 1, "loads": [7, 6, 6, 4]}
+{"score": "0.3,20", "graph": "ring8_2p", "seed": 1, "loads": [6, 7, 3, 6]}
+{"score": "1,85", "graph": "ring8_2p", "seed": 1, "loads": [6, 7, 4, 6]}
+{"score": "base", "graph": "screw_12_segments_333_pl1", "seed": 1, "loads": [14, 16, 15, 16, 15, 14, 11]}
+{"score": "0,85", "graph": "screw_12_segments_333_pl1", "seed": 1, "loads": [16, 15, 16, 15, 16, 16, 14, 15, 13, 15, 14, 11]}
+{"score": "0,20", "graph": "screw_12_segments_333_pl1", "seed": 1, "loads": [16, 15, 16, 15, 16, 16, 14, 16, 14, 15, 13, 14]}
+{"score": "0.3,20", "graph": "screw_12_segments_333_pl1", "seed": 1, "loads": [16, 16, 16, 15, 16, 16, 14, 15, 13, 15, 14, 11]}
+{"score": "1,85", "graph": "screw_12_segments_333_pl1", "seed": 1, "loads": [16, 15, 16, 15, 16, 16, 14, 16, 14, 16, 14, 14]}
+{"score": "base", "graph": "shoving_ring_of_four_3bp", "seed": 1, "loads": null}
+{"score": "0,85", "graph": "shoving_ring_of_four_3bp", "seed": 1, "loads": [11, 10, 12, 11, 10, 11, 11, 12, 10]}
+{"score": "0,20", "graph": "shoving_ring_of_four_3bp", "seed": 1, "loads": [12, 11, 12, 12, 12, 11]}
+{"score": "0.3,20", "graph": "shoving_ring_of_four_3bp", "seed": 1, "loads": [12, 12, 12, 13, 12, 12]}
+{"score": "1,85", "graph": "shoving_ring_of_four_3bp", "seed": 1, "loads": [14, 14, 14, 13]}
+{"score": "base", "graph": "six_segments_3p3", "seed": 1, "loads": [15, 15, 16, 12, 14, 16]}
+{"score": "0,85", "graph": "six_segments_3p3", "seed": 1, "loads": [16, 16, 16, 14, 15, 13]}
+{"score": "0,20", "graph": "six_segments_3p3", "seed": 1, "loads": [16, 15, 13, 15, 12, 15]}
+{"score": "0.3,20", "graph": "six_segments_3p3", "seed": 1, "loads": [16, 16, 16, 15, 12, 16]}
+{"score": "1,85", "graph": "six_segments_3p3", "seed": 1, "loads": [16, 17, 15, 16, 14, 16]}
+{"score": "base", "graph": "tm_7pl_2.5bp", "seed": 1, "loads": [3, 6, 6, 7]}
+{"score": "0,85", "graph": "tm_7pl_2.5bp", "seed": 1, "loads": [6, 4, 6, 7]}
+{"score": "0,20", "graph": "tm_7pl_2.5bp", "seed": 1, "loads": [7, 4, 6, 6]}
+{"score": "0.3,20", "graph": "tm_7pl_2.5bp", "seed": 1, "loads": [4, 6, 7, 6]}
+{"score": "1,85", "graph": "tm_7pl_2.5bp", "seed": 1, "loads": [6, 4, 6, 7]}
+{"score": "base", "graph": "wave7_3p7", "seed": 1, "loads": [21, 25, 24, 25, 22, 22, 19]}
+{"score": "0,85", "graph": "wave7_3p7", "seed": 1, "loads": [24, 25, 24, 25, 22, 24, 19]}
+{"score": "0,20", "graph": "wave7_3p7", "seed": 1, "loads": [22, 23, 24, 25, 24, 24, 18]}
+{"score": "0.3,20", "graph": "wave7_3p7", "seed": 1, "loads": [25, 25, 24, 24]}
+{"score": "1,85", "graph": "wave7_3p7", "seed": 1, "loads": [26, 26, 24, 21, 24, 24, 24]}
+{"score": "base", "graph": "eight_segments_30_1", "seed": 2, "loads": [12, 11, 12, 12, 12, 11, 12, 12]}
+{"score": "0,85", "graph": "eight_segments_30_1", "seed": 2, "loads": [11, 11, 12, 13, 12, 12, 11]}
+{"score": "0,20", "graph": "eight_segments_30_1", "seed": 2, "loads": [12, 12, 13, 12, 12, 12, 12, 10]}
+{"score": "0.3,20", "graph": "eight_segments_30_1", "seed": 2, "loads": [12, 12, 12, 13, 11, 12, 11, 13]}
+{"score": "base", "graph": "exclusive_roles_3bp", "seed": 2, "loads": [12, 12, 12, 11, 13, 9, 13, 13, 11, 13, 11, 13, 9]}
+{"score": "1,85", "graph": "eight_segments_30_1", "seed": 2, "loads": [12, 12, 12, 13, 12, 11, 13, 13]}
+{"score": "0,20", "graph": "exclusive_roles_3bp", "seed": 2, "loads": [11, 11, 12, 12, 11, 13, 13, 13, 12, 13, 12, 12, 10]}
+{"score": "0,85", "graph": "exclusive_roles_3bp", "seed": 2, "loads": [12, 12, 12, 10, 13]}
+{"score": "0.3,20", "graph": "exclusive_roles_3bp", "seed": 2, "loads": [11, 11, 12, 9, 11, 12, 12, 13, 12, 13, 11, 13, 12, 11]}
+{"score": "1,85", "graph": "exclusive_roles_3bp", "seed": 2, "loads": [12, 11, 12, 13, 11, 13, 13, 13, 9, 13, 9, 10, 13, 13]}
+{"score": "base", "graph": "exclusive_roles_3p33", "seed": 2, "loads": [18, 15, 16, 14, 16, 15, 13, 15, 15, 15]}
+{"score": "0,85", "graph": "exclusive_roles_3p33", "seed": 2, "loads": [18, 15, 17, 15, 15, 13]}
+{"score": "0,20", "graph": "exclusive_roles_3p33", "seed": 2, "loads": [17, 16, 16, 18, 16, 14]}
+{"score": "0.3,20", "graph": "exclusive_roles_3p33", "seed": 2, "loads": [17, 17, 18, 16, 15, 15]}
+{"score": "base", "graph": "five_segment_ring_3bp", "seed": 2, "loads": [11, 12, 12, 12, 12]}
+{"score": "1,85", "graph": "exclusive_roles_3p33", "seed": 2, "loads": [17, 19, 17, 16, 17]}
+{"score": "0,85", "graph": "five_segment_ring_3bp", "seed": 2, "loads": null}
+{"score": "0,20", "graph": "five_segment_ring_3bp", "seed": 2, "loads": [12, 12, 11, 12, 11, 10, 11, 12]}
+{"score": "0.3,20", "graph": "five_segment_ring_3bp", "seed": 2, "loads": [12, 13, 12, 11, 13]}
+{"score": "1,85", "graph": "five_segment_ring_3bp", "seed": 2, "loads": [12, 13, 12, 11, 13]}
+{"score": "0,85", "graph": "human_3bps_origina", "seed": 2, "loads": [11, 12, 12, 12, 12, 12, 13, 9, 12, 11, 12, 11, 11, 7, 11, 9, 11, 11, 11, 9]}
+{"score": "base", "graph": "human_3bps_origina", "seed": 2, "loads": [10, 12, 12, 9, 12, 11, 12, 11, 11, 12, 10, 11, 10, 12, 12, 13, 11, 11]}
+{"score": "0.3,20", "graph": "human_3bps_origina", "seed": 2, "loads": [11, 12, 12, 12, 12, 12, 13, 9, 12, 11, 12, 11, 11, 7, 11, 9, 11, 11, 11, 9]}
+{"score": "0,20", "graph": "human_3bps_origina", "seed": 2, "loads": [11, 9, 12, 12, 11, 12, 11, 12, 12, 10, 12, 11, 9, 11, 12, 13, 11, 11, 9]}
+{"score": "1,85", "graph": "human_3bps_origina", "seed": 2, "loads": [11, 12, 12, 12, 12, 12, 13, 9, 12, 11, 12, 11, 11, 7, 11, 9, 11, 11, 11, 9]}
+{"score": "base", "graph": "light_screw_19_segments_33", "seed": 2, "loads": [16, 15, 15, 14, 12, 15, 12, 12, 13, 14, 13, 13, 14, 13, 11, 13, 12, 14, 13]}
+{"score": "0,85", "graph": "light_screw_19_segments_33", "seed": 2, "loads": [16, 15, 15, 14, 13, 13, 14, 12, 14, 13, 14, 13, 13, 14, 10, 13, 13, 13, 11]}
+{"score": "0,20", "graph": "light_screw_19_segments_33", "seed": 2, "loads": [16, 15, 15, 14, 13, 13, 14, 12, 15, 13, 13, 13, 12, 13, 12, 13, 12, 14, 11]}
+{"score": "0.3,20", "graph": "light_screw_19_segments_33", "seed": 2, "loads": [16, 15, 15, 14, 14, 11, 14, 14, 13, 13, 13, 14, 12, 13, 10, 13, 12, 12, 11]}
+{"score": "1,85", "graph": "light_screw_19_segments_33", "seed": 2, "loads": [16, 15, 15, 14, 14, 13, 12, 13, 14, 14, 13, 13, 14, 11, 15, 13, 13, 11]}
+{"score": "base", "graph": "mirrored_chains_shared_mwm", "seed": 2, "loads": [6, 3, 7, 6]}
+{"score": "0,85", "graph": "mirrored_chains_shared_mwm", "seed": 2, "loads": [7, 6, 4, 6]}
+{"score": "0,20", "graph": "mirrored_chains_shared_mwm", "seed": 2, "loads": [7, 6, 6, 4]}
+{"score": "0.3,20", "graph": "mirrored_chains_shared_mwm", "seed": 2, "loads": [6, 4, 6, 7]}
+{"score": "1,85", "graph": "mirrored_chains_shared_mwm", "seed": 2, "loads": [7, 7, 6]}
+{"score": "base", "graph": "mixed_screw_pl1", "seed": 2, "loads": [15, 15, 14, 16, 15, 15, 16, 14, 15, 15, 15, 11, 15, 12, 13, 12, 15, 11, 15]}
+{"score": "0,85", "graph": "mixed_screw_pl1", "seed": 2, "loads": [15, 15, 14, 16, 15, 15, 16, 14, 16, 15, 15, 11, 12, 15, 14, 14, 13, 11, 11, 14]}
+{"score": "0,20", "graph": "mixed_screw_pl1", "seed": 2, "loads": [15, 15, 16, 15, 15, 16, 15, 15, 15, 16, 11, 13, 13, 13, 15, 11, 14, 15]}
+{"score": "0.3,20", "graph": "mixed_screw_pl1", "seed": 2, "loads": [15, 16, 15, 16, 16, 12]}
+{"score": "1,85", "graph": "mixed_screw_pl1", "seed": 2, "loads": [15, 15, 15, 16, 15, 15, 16, 15, 15, 15, 16, 11, 13, 13, 14, 11, 13, 12, 16]}
+{"score": "base", "graph": "mmwmmw_six", "seed": 2, "loads": [17, 16, 16, 18, 17, 18]}
+{"score": "0,85", "graph": "mmwmmw_six", "seed": 2, "loads": [16, 17, 18, 16, 17, 18]}
+{"score": "0,20", "graph": "mmwmmw_six", "seed": 2, "loads": [18, 17, 17, 17, 16, 17]}
+{"score": "0.3,20", "graph": "mmwmmw_six", "seed": 2, "loads": [17, 17, 17]}
+{"score": "1,85", "graph": "mmwmmw_six", "seed": 2, "loads": [18, 16, 18, 18, 17, 19]}
+{"score": "base", "graph": "mmwmw_two_bodies_pulled_twic", "seed": 2, "loads": [11, 13, 10, 13, 12, 12, 10, 9, 13, 13, 11, 11]}
+{"score": "0,20", "graph": "mmwmw_two_bodies_pulled_twic", "seed": 2, "loads": [12, 13, 12, 11, 9, 12, 12, 10, 11, 11, 12, 10, 13, 12]}
+{"score": "0,85", "graph": "mmwmw_two_bodies_pulled_twic", "seed": 2, "loads": [12, 11, 12, 10, 11, 11, 12, 9, 12, 12, 12, 13, 10]}
+{"score": "0.3,20", "graph": "mmwmw_two_bodies_pulled_twic", "seed": 2, "loads": [13, 12, 13, 10, 13, 10, 12, 12, 12, 11, 13, 13, 13, 13, 11, 13]}
+{"score": "1,85", "graph": "mmwmw_two_bodies_pulled_twic", "seed": 2, "loads": [12, 12, 13, 11, 13, 13, 14, 13, 11, 9, 12, 12, 9, 13, 12]}
+{"score": "0,85", "graph": "mmwmw_two_pull", "seed": 2, "loads": [11, 13, 12, 11, 12, 10, 11, 11, 13, 12, 12, 10, 12, 13]}
+{"score": "base", "graph": "mmwmw_two_pull", "seed": 2, "loads": [11, 12, 13, 11, 12, 9, 12, 11, 13, 9, 12, 12, 10, 13]}
+{"score": "0,20", "graph": "mmwmw_two_pull", "seed": 2, "loads": [11, 12, 12, 11, 11, 12, 13, 11, 11, 12, 12, 12, 12, 13]}
+{"score": "0.3,20", "graph": "mmwmw_two_pull", "seed": 2, "loads": [13, 13, 12, 13, 11, 12, 12, 12, 9, 12, 12]}
+{"score": "base", "graph": "nineteen_segments_3bp", "seed": 2, "loads": [12, 12, 11, 8, 10, 10, 8, 11, 11, 13, 11, 11, 9, 11, 11, 10, 9, 9, 9]}
+{"score": "1,85", "graph": "mmwmw_two_pull", "seed": 2, "loads": [11, 12, 13, 12, 12, 12, 13, 12, 13, 12, 10, 12, 11, 12]}
+{"score": "0,85", "graph": "nineteen_segments_3bp", "seed": 2, "loads": [11, 9, 11, 12, 12, 11, 11, 13, 11, 11, 9, 8, 10, 9, 11, 11, 9, 9, 9]}
+{"score": "0,20", "graph": "nineteen_segments_3bp", "seed": 2, "loads": [12, 12, 11, 11, 9, 8, 11, 9, 11, 13, 11, 11, 9, 11, 11, 9, 9, 9, 9]}
+{"score": "0.3,20", "graph": "nineteen_segments_3bp", "seed": 2, "loads": [11, 9, 11, 12, 12, 11, 11, 13, 11, 11, 9, 8, 10, 9, 11, 11, 9, 9, 9]}
+{"score": "1,85", "graph": "nineteen_segments_3bp", "seed": 2, "loads": [11, 9, 11, 12, 12, 11, 11, 13, 11, 11, 9, 8, 10, 9, 11, 11, 9, 9, 9]}
+{"score": "base", "graph": "no_observers_3p5", "seed": 2, "loads": [20, 22, 21, 21, 19, 16, 19, 16, 17, 16, 13]}
+{"score": "0,85", "graph": "no_observers_3p5", "seed": 2, "loads": [21, 22, 21, 21, 20, 18, 20, 18, 17, 17]}
+{"score": "0,20", "graph": "no_observers_3p5", "seed": 2, "loads": [21, 22, 21, 21, 20, 18, 20, 18, 17, 15]}
+{"score": "0.3,20", "graph": "no_observers_3p5", "seed": 2, "loads": [22, 21, 21, 21, 20, 18, 20, 16, 17]}
+{"score": "1,85", "graph": "no_observers_3p5", "seed": 2, "loads": [22, 21, 21, 21, 21, 18, 20, 17, 18, 17]}
+{"score": "base", "graph": "observer_only_3bp", "seed": 2, "loads": [13, 13, 13]}
+{"score": "0,85", "graph": "observer_only_3bp", "seed": 2, "loads": [12, 13, 14]}
+{"score": "0,20", "graph": "observer_only_3bp", "seed": 2, "loads": [13, 13, 13]}
+{"score": "0.3,20", "graph": "observer_only_3bp", "seed": 2, "loads": [12, 14, 14]}
+{"score": "1,85", "graph": "observer_only_3bp", "seed": 2, "loads": [12, 13, 14, 14]}
+{"score": "base", "graph": "observer_only_3p5", "seed": 2, "loads": [25, 24, 25]}
+{"score": "0,85", "graph": "observer_only_3p5", "seed": 2, "loads": [24, 23, 25, 25]}
+{"score": "0.3,20", "graph": "observer_only_3p5", "seed": 2, "loads": [25, 26, 24]}
+{"score": "0,20", "graph": "observer_only_3p5", "seed": 2, "loads": [23, 25, 24]}
+{"score": "base", "graph": "pulling_only_3bp", "seed": 2, "loads": [13, 13, 12, 14, 13, 13]}
+{"score": "1,85", "graph": "observer_only_3p5", "seed": 2, "loads": [26, 25, 27, 25, 26]}
+{"score": "0,85", "graph": "pulling_only_3bp", "seed": 2, "loads": [12, 11, 11, 10, 12, 13]}
+{"score": "0,20", "graph": "pulling_only_3bp", "seed": 2, "loads": [12, 13, 12, 12, 12]}
+{"score": "0.3,20", "graph": "pulling_only_3bp", "seed": 2, "loads": [12, 12, 12, 12, 11, 12]}
+{"score": "1,85", "graph": "pulling_only_3bp", "seed": 2, "loads": [14, 12, 10, 13]}
+{"score": "base", "graph": "push_pull_mmwmmw_tight", "seed": 2, "loads": [18, 19, 18]}
+{"score": "0,85", "graph": "push_pull_mmwmmw_tight", "seed": 2, "loads": [18, 18, 17, 18, 15, 17]}
+{"score": "0,20", "graph": "push_pull_mmwmmw_tight", "seed": 2, "loads": [18, 18, 18]}
+{"score": "0.3,20", "graph": "push_pull_mmwmmw_tight", "seed": 2, "loads": [18, 20, 18]}
+{"score": "1,85", "graph": "push_pull_mmwmmw_tight", "seed": 2, "loads": [17, 19, 16]}
+{"score": "base", "graph": "rigid_chain_cappe", "seed": 2, "loads": [6, 3, 7, 6]}
+{"score": "0,85", "graph": "rigid_chain_cappe", "seed": 2, "loads": [7, 6, 6, 4]}
+{"score": "0,20", "graph": "rigid_chain_cappe", "seed": 2, "loads": [6, 7, 6, 4]}
+{"score": "0.3,20", "graph": "rigid_chain_cappe", "seed": 2, "loads": [6, 6, 6, 6, 6, 6, 5]}
+{"score": "1,85", "graph": "rigid_chain_cappe", "seed": 2, "loads": [3, 6, 6, 7]}
+{"score": "base", "graph": "ring4_3p7", "seed": 2, "loads": [22, 24, 25, 25, 24]}
+{"score": "0,85", "graph": "ring4_3p7", "seed": 2, "loads": [24, 24, 23, 25]}
+{"score": "0,20", "graph": "ring4_3p7", "seed": 2, "loads": [24, 25, 24, 25]}
+{"score": "0.3,20", "graph": "ring4_3p7", "seed": 2, "loads": [25, 24, 25, 24]}
+{"score": "1,85", "graph": "ring4_3p7", "seed": 2, "loads": [24, 26, 23, 25]}
+{"score": "base", "graph": "ring8_2p", "seed": 2, "loads": [6, 7, 3, 6]}
+{"score": "0,85", "graph": "ring8_2p", "seed": 2, "loads": [7, 6, 4, 6]}
+{"score": "0,20", "graph": "ring8_2p", "seed": 2, "loads": [6, 4, 7, 6]}
+{"score": "0.3,20", "graph": "ring8_2p", "seed": 2, "loads": [4, 6, 6, 7]}
+{"score": "1,85", "graph": "ring8_2p", "seed": 2, "loads": [7, 6, 6, 4]}
+{"score": "base", "graph": "screw_12_segments_333_pl1", "seed": 2, "loads": [16, 16, 15, 14, 15, 12]}
+{"score": "0,85", "graph": "screw_12_segments_333_pl1", "seed": 2, "loads": [15, 16, 15, 16, 14, 12, 16]}
+{"score": "0,20", "graph": "screw_12_segments_333_pl1", "seed": 2, "loads": [16, 16, 16, 15, 16, 16, 14, 13, 15, 15, 14, 11]}
+{"score": "0.3,20", "graph": "screw_12_segments_333_pl1", "seed": 2, "loads": [16, 16, 16, 15, 16, 16, 13, 11, 14, 15, 13, 13]}
+{"score": "1,85", "graph": "screw_12_segments_333_pl1", "seed": 2, "loads": [16, 15, 16, 15, 16, 16, 14, 15, 13, 15, 14, 11]}
+{"score": "base", "graph": "shoving_ring_of_four_3bp", "seed": 2, "loads": [11, 12, 11, 11, 13]}
+{"score": "0,85", "graph": "shoving_ring_of_four_3bp", "seed": 2, "loads": [11, 12, 12, 13]}
+{"score": "0,20", "graph": "shoving_ring_of_four_3bp", "seed": 2, "loads": null}
+{"score": "0.3,20", "graph": "shoving_ring_of_four_3bp", "seed": 2, "loads": null}
+{"score": "1,85", "graph": "shoving_ring_of_four_3bp", "seed": 2, "loads": null}
+{"score": "base", "graph": "six_segments_3p3", "seed": 2, "loads": [16, 16, 16, 14, 13, 14]}
+{"score": "0,85", "graph": "six_segments_3p3", "seed": 2, "loads": [15, 15, 16, 14, 16, 13]}
+{"score": "0,20", "graph": "six_segments_3p3", "seed": 2, "loads": [15, 15, 16, 15, 15, 11]}
+{"score": "0.3,20", "graph": "six_segments_3p3", "seed": 2, "loads": [16, 16, 16, 15, 14, 16]}
+{"score": "1,85", "graph": "six_segments_3p3", "seed": 2, "loads": [16, 16, 16, 15, 13, 16]}
+{"score": "base", "graph": "tm_7pl_2.5bp", "seed": 2, "loads": [6, 6, 6, 6, 6, 6, 6, 6]}
+{"score": "0,85", "graph": "tm_7pl_2.5bp", "seed": 2, "loads": [4, 6, 6, 7]}
+{"score": "0,20", "graph": "tm_7pl_2.5bp", "seed": 2, "loads": [6, 4, 7, 6]}
+{"score": "0.3,20", "graph": "tm_7pl_2.5bp", "seed": 2, "loads": [6, 4, 6, 7]}
+{"score": "1,85", "graph": "tm_7pl_2.5bp", "seed": 2, "loads": [6, 5, 7, 6]}
+{"score": "base", "graph": "wave7_3p7", "seed": 2, "loads": [26, 24, 23, 25, 24, 22, 20]}
+{"score": "0,85", "graph": "wave7_3p7", "seed": 2, "loads": [23, 23, 25, 23]}
+{"score": "0,20", "graph": "wave7_3p7", "seed": 2, "loads": [25, 24, 24, 21]}
+{"score": "0.3,20", "graph": "wave7_3p7", "seed": 2, "loads": [24, 25, 26, 21]}
+{"score": "1,85", "graph": "wave7_3p7", "seed": 2, "loads": [26, 26, 22, 25, 26]}
