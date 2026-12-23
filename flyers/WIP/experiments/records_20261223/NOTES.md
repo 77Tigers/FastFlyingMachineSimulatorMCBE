@@ -112,5 +112,14 @@ L = own blocks (glue + power) + pistons carried. Per stroke a piston has to be m
 - **Helpers: no gain** in short builds (`leaves.py`, 6,000 steps, rings of 3 and 6 with leaves, 108 graphs, 48 built): PL19 or more. The ring of 9 was not tried.
 - With 5 rides PL15 needs 10 own blocks per segment on average (the ring has 11).
 
+## mv4: PL32 (was 33)
+**`bank/pl32/mv4_six_segments`**, 80/80: a ring of six, words by turns 100100100100, 010010010010, 001001001001, each pushed 4 by the next one.
+The random update order decides who brings a piston, so opened as a graph it has dots: 0, 1 and 2 bring each other, so do 3, 4 and 5, and 2 also comes from
+3 or 4, 5 also from 0 or 1. So it is one flyer, unlike the earlier one of 6.
+- Which graphs can be built: a segment that gets all four moves from one segment that pushes it. A pull, or two segments that push it: none of the 8 graphs tried by
+  hand could be built. A random search over all graphs built nothing that got as far as a long build, so `one_source.py` makes only graphs of the first kind.
+- `one_source.py` (300 graphs, rings of 3 to 12, some with segments pushed from it) + `halving.py`, TARGET=32, 13 minutes: 189 graphs tried, 187 built. The ring of six was
+  the only one below 33 (two builds, both 32); the ring of three 33, 33, 32, also after 5.12 million steps; then 35.
+
 ## Next
 - mmwmmw: 10 own blocks per segment in place of 11, or 4 rides without more glue. 3 bps at PL10 with 14 to 18 segments.

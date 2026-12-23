@@ -1083,6 +1083,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl32/mv4_six_segments.flyer": {
+      "sha256": "f57bebfa420a4ff81b8478f2313348f4ef7e43bd9a0c56f1d183d11a47d9a6a9",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 20000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl32/pulling_only_3p57.flyer": {
       "sha256": "24b51738345bcc544e426e405adf4d39661d30ba1e710f836b6b2b19df854581",
       "ticks": 10000,
