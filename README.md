@@ -136,7 +136,7 @@ selected one, Ctrl+click on a segment draws those arrows to it, dragging from a 
 right-click for one less; right-click deletes a segment. Drag pans, Shift+drag selects; Ctrl+C and Ctrl+V copy the selected part as JSON
 (`text.js` has the format). Several selected segments have a handle: dragging it turns and scales them, a click flips them (moving segments by hand in the Camera layout locks it). Keys go to the half that was clicked last, which has a bright border; the click that chooses it changes nothing; one undo (Z, redo Y) covers blocks and graph. After a change the flyer is
 not up to date, and the numbers end in `?`: what was measured plus how much the estimate of the graph changed, but at most one more than the
-estimate (in the constructor: `tools/src/construct/estimate.rs`, its timing from `schedule.rs`, which keeps the words of the flyer in view where it can). **Graph** on the right
+estimate. Above it stand two of them, such as `11–13?`: what a very good build may reach, and what a usual one gets (both in the constructor: `tools/src/construct/estimate.rs`, its timing from `schedule.rs`, which keeps the words of the flyer in view where it can). **Graph** on the right
 switches what the graph shows: a bar for when each segment moves (blue pushed, red pulled; pointing at an arrow lights its moves), length,
 a small grey number where the graph alone needs another load, the heaviest segments with the arrows that make them long by the estimate
 (white glow), and what moves while the flyer plays (under Display). Pointing at a segment gives its length, and on the arrows how many blocks longer they

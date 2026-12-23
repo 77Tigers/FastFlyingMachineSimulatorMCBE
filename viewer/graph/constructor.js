@@ -30,7 +30,7 @@ export async function instance(module,page=alone){
 }
 
 /** The function that estimates a graph, every segment of which should move `moves` times in a cycle of `cycle` rt (those that get fewer are
- * unfinished). It returns {pl, loads, extra: lengths past 1, stretch: per segment the arrows that make it that long, longer: per segment [arrow, blocks] for how much
+ * unfinished). It returns {pl, expected: what a usual build gets, loads, extra: lengths past 1, stretch: per segment the arrows that make it that long, longer: per segment [arrow, blocks] for how much
  * shorter it could be without that arrow, parts: [{glue, redstone,
  * pistons, power}] per segment, where `power` is for pistons that act elsewhere, open: arrows on loops that do not add up to whole blocks,
  * timing}. `timing` is the one with the lowest push limit: {words: per segment 1 at the ticks where it starts a move, rounds, complete: no other

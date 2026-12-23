@@ -507,7 +507,7 @@ function played(){
 
 function showFacts(){
   const warnings=new Set(),list=values=>values.join(' · ')||'—',real=fresh()&&flyer.found;let wrong=0;
-  const limits=now.flyers.map(({names,moves,cycle,got,loads,timing,open,pending})=>{
+  const limits=now.flyers.map(({names,moves,cycle,got,loads,expected,timing,open,pending})=>{
     const most=Math.max(...names.map(name=>factsOf(name)?.load??0));
     if(real)return Math.max(most,now.flyers.length>1?0:real.heaviest); // the start may take a heavier move than the cycle
     if(fresh()&&flyer.last)return most;
@@ -517,7 +517,10 @@ function showFacts(){
     if(!possible)warnings.add('cycle too short');else if(never)warnings.add('no timing works');
     else if(untimed)warnings.add('no timing found yet');
     if(open.size)warnings.add('dashed loops do not close');
-    return !possible||never?'—':`${Math.round(most)}?`;
+    if(!possible||never)return '—';
+    // From what a very good build may reach to what a usual one gets.
+    const low=Math.round(most),usual=Math.round(expected);
+    return usual>low?`${low}–${usual}?`:`${low}?`;
   });
   if(wrong)warnings.add(`${wrong} segment${wrong>1?'s':''} short of moves`);
   if(real&&real.nodes.length&&!real.edges.length)warnings.add('nothing moves');
