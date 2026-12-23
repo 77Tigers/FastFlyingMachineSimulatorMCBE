@@ -186,3 +186,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 10,nineteen_segments_3bps,9,3009,3000,187,57000
 10,twenty_one_segments_3bps,12,3012,3000,205,63000
 32,mv4_six_segments,1,3334,3333,166,20000
+31,mv4_twelve_segments,14,3348,3334,308,40000

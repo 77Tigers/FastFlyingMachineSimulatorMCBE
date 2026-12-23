@@ -1,11 +1,11 @@
 """Long builds from scratch: the pressure gets time to work. Every graph by turns, with another seed each time.
-long.py EXE OUT SECONDS STEPS FLYER...   (its graph, not its blocks)"""
+long.py EXE OUT SECONDS STEPS FLYER...   (its graph, not its blocks; or a timing, .t)"""
 import concurrent.futures, itertools, os, random, re, subprocess, sys, threading, time
 exe, out, end, steps, files = sys.argv[1], sys.argv[2], time.time() + float(sys.argv[3]), sys.argv[4], sys.argv[5:]
 os.makedirs(out, exist_ok=True)
 graphs = []
 for i, f in enumerate(files):
-    o = subprocess.run([exe, 'timing', f], capture_output=True, text=True).stdout
+    o = open(f).read() if f.endswith('.t') else subprocess.run([exe, 'timing', f], capture_output=True, text=True).stdout
     graphs.append(f'{out}/graph{i}.t'); open(graphs[-1], 'w').write(''.join(l + '\n' for l in o.split('\n') if l and not l.startswith('loads')))
 seed, lock = random.randrange(10 ** 6), threading.Lock()
 jobs = ((g, seed + k) for k in itertools.count() for g in graphs)
