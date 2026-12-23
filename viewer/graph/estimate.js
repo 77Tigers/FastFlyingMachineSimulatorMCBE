@@ -1,18 +1,29 @@
 // What the page itself has to know about a carry graph. The estimate of its push limit, and its timing, come from the constructor
 // (tools/src/construct/estimate.rs): see `estimator` in constructor.js. Arrows are {src,dst,kind,moves} with node numbers.
+// A dot is a node that is no segment: any of the segments with a line to it (an arrow of kind 'line', without moves) may bring the pistons of the arrows that come
+// from it.
+/** The number of dot k of a flyer, below those of all segments, and back. */
+export const dotNumber=k=>-1-k;
+/** The segments that may bring the pistons of a node, in a flyer with these dots. */
+export const bringers=(dots,node)=>node<0?dots[dotNumber(node)]:[node];
+
 /** The separate flyers in a graph: parts with no arrow between them. Each is
- * {nodes: their numbers in the graph, arrows: numbered within the flyer, from: their numbers in
+ * {nodes: the numbers of its segments in the graph, dots: per dot the segments with a line to it, arrows: numbered within the flyer, from: their numbers in
  * the graph, got: moves each segment gets per cycle, moves: the most of those}. */
 export function flyersOf(count,arrows){
+  const isDot=new Set(arrows.filter(({kind})=>kind==='line').map(({dst})=>dst));
   const group=Array.from({length:count},(_,i)=>i),top=i=>group[i]===i?i:group[i]=top(group[i]);
   for(const {src,dst} of arrows){const a=top(src),b=top(dst);group[Math.max(a,b)]=Math.min(a,b);}
   const flyers=new Map(),at=[];
   group.forEach((_,i)=>{
-    const key=top(i);if(!flyers.has(key))flyers.set(key,{nodes:[],arrows:[],from:[],got:[],moves:0});
-    const flyer=flyers.get(key);at[i]=flyer.nodes.length;flyer.nodes.push(i);flyer.got.push(0);
+    const key=top(i);if(!flyers.has(key))flyers.set(key,{nodes:[],dots:[],arrows:[],from:[],got:[],moves:0});
+    const flyer=flyers.get(key);
+    if(isDot.has(i)){at[i]=dotNumber(flyer.dots.push([])-1);return;}
+    at[i]=flyer.nodes.length;flyer.nodes.push(i);flyer.got.push(0);
   });
   arrows.forEach(({src,dst,kind,moves},i)=>{
     const flyer=flyers.get(top(src));
+    if(kind==='line'){flyer.dots[dotNumber(at[dst])].push(at[src]);return;}
     flyer.arrows.push({src:at[src],dst:at[dst],kind,moves});flyer.from.push(i);flyer.got[at[dst]]+=moves;
   });
   for(const flyer of flyers.values())flyer.moves=Math.max(...flyer.got);

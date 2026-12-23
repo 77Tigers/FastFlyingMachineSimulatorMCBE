@@ -15,6 +15,8 @@
 #board .arrow{fill:none;stroke-linecap:round}
 #board .arrow.push{stroke:#4c9be8}#board .arrow.pull{stroke:#e5605a}
 #board .head.push{fill:#4c9be8}#board .head.pull{fill:#e5605a}
+/* Who may bring the pistons of an arrow: lines to the dot that it comes from. */
+#board .arrow.line{stroke:#8aa2a7;stroke-width:1.6}#board circle.dot{fill:#c9d8da;stroke:#0e161a}#board circle.dot.selected{fill:#6fe6d4}#board circle.dot.picked{fill:#a78be0}
 #board .arrow.hover{filter:brightness(1.35);stroke-width:5}
 #board .arrow.draft{stroke-width:2.6;opacity:.8}
 #board circle.draft{stroke-dasharray:4 4;opacity:.8}
@@ -39,7 +41,7 @@
 #board .moving .move{filter:brightness(1.5) drop-shadow(0 0 2px #fff)}
 #board .possible{font-size:10px;fill:#7f969b;text-anchor:start;paint-order:stroke;stroke:#0e161a;stroke-width:3px}
 #board .waiting .load,#board .waiting rect,#board .arrow.waiting{opacity:.45;transition:opacity .2s}
-#board.focused .arrow:not(.on),#board.focused .count:not(.on),#board.focused .below:not(.on),#board.focused .body:not(.on){opacity:.22}
+#board.focused .arrow:not(.on),#board.focused .count:not(.on),#board.focused .below:not(.on),#board.focused .body:not(.on),#board.focused .dot:not(.on){opacity:.22}
 #board .frame{fill:none;stroke:#6fe6d4;stroke-width:1;stroke-dasharray:4 4;pointer-events:none}
 #board .grip{fill:#0e161a;stroke:#6fe6d4;stroke-width:1.5}#board .grip.here{fill:#6fe6d4}
 #board .sign{fill:none;stroke:#6fe6d4;stroke-width:1.6;pointer-events:none}#board .sign.here{stroke:#0e161a}
@@ -56,6 +58,6 @@
 /* What a suggestion would change. */
 #board .arrow.added{filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 2px #fff)}
 #board .arrow.gone{opacity:.25;stroke-dasharray:5 5}
-#board .body.gone{opacity:.25}
+#board .body.gone,#board .dot.gone{opacity:.25}
 #board .count.changed{fill:#fff;font-weight:700}
 #board .body.added circle{stroke:#fff;stroke-width:2.4;filter:drop-shadow(0 0 4px #fff)}

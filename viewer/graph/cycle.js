@@ -1,6 +1,7 @@
 // Carry graph: bodies are nodes, and an arrow X -> Y counts the pushes or pulls of Y
-// per cycle made by pistons that X brought there.
+// per cycle made by pistons that X brought there. If X1 and X2 take turns at that by chance, they have a line to a dot, and the arrow comes from that.
 import {parseFlyer} from '../flyer-io.js?v=__IO_HASH__';
+import {dotNumber} from './estimate.js?v=__GRAPH_HASH__';
 import {identify,movesOf,applyMoves} from './blocks.js?v=__GRAPH_HASH__';
 
 const WARM=200,SHORT=600,LONG=6200,MOST=6;
@@ -72,24 +73,37 @@ export function recorder(bytes){
       const rounds=repeat?Array.from({length:MOST},(_,i)=>i+1).find(exactly):0;
       const cycle=repeat&&repeat*(rounds||1),cycles=cycle?Math.floor((tick-WARM)/cycle):(tick-WARM)/10;
       const from=cycle?tick-cycles*cycle:WARM;
-      const edges=[...events].map(([id,list])=>{
-        const [,src,dst,pull]=/(\d+)>(\d+):(\w+)/.exec(id),now=list.filter(([t])=>t>=from);
-        return {src:Number(src),dst:Number(dst),kind:pull==='true'?'pull':'push',moves:Math.round(1e6*now.length/cycles)/1e6,
-          pistons:[...new Set(now.map(([,piston])=>piston))],ticks:cycle?[...new Set(now.map(([t])=>t%cycle))].sort((a,b)=>a-b):[]};
-      }).filter(edge=>edge.moves);
+      const made=[...events].flatMap(([id,list])=>{
+        const [,src,dst,pull]=/(\d+)>(\d+):(\w+)/.exec(id);
+        return list.filter(([t])=>t>=from).map(([t,piston])=>({src:Number(src),dst:Number(dst),kind:pull==='true'?'pull':'push',tick:cycle&&t%cycle,piston}));
+      });
+      // Who brings the pistons that make a move, as different ones may do so in other cycles.
+      const who=new Map(),sameMove=({dst,kind,tick})=>`${dst} ${kind} ${tick}`;
+      if(repeat&&!rounds)for(const one of made)who.set(sameMove(one),(who.get(sameMove(one))??new Set()).add(one.src));
+      const dots=[],found=new Map();
+      for(const {src,dst,kind,tick,piston} of made){
+        const all=[...who.get(sameMove({dst,kind,tick}))??[src]].sort((a,b)=>a-b);let node=src;
+        if(all.length>1){
+          let k=dots.findIndex(dot=>dot.join()===all.join());if(k<0)k=dots.push(all)-1;
+          node=dotNumber(k);
+        }
+        const id=`${node}>${dst}:${kind}`;if(!found.has(id))found.set(id,{src:node,dst,kind,times:0,pistons:new Set(),ticks:new Set()});
+        const edge=found.get(id);edge.times++;edge.pistons.add(piston);if(cycle)edge.ticks.add(tick);
+      }
+      const edges=[...found.values()].map(({src,dst,kind,times,pistons,ticks})=>({src,dst,kind,moves:Math.round(1e6*times/cycles)/1e6,pistons:[...pistons],ticks:[...ticks].sort((a,b)=>a-b)}));
       const nodes=bodies.map((body,b)=>{
         const [,load]=loads[b].reduce((most,now)=>now[0]>=from&&now[1]>most[1]?now:most,[0,0]);
         return {name:body.name,material:body.material,cells:body.members.length,length:body.length,x:body.x,y:body.y,z:body.z,
           moves:moved[b].slice(from).reduce((sum,value)=>sum+value,0)/cycles,load,
           word:cycle?Array.from({length:cycle},(_,t)=>moved[b][from+(t-from%cycle+cycle)%cycle]):null};
       });
-      return {cycle,cycles,exact:!!rounds,heaviest,top,pistons:acts.size,pistonLoads:most,nodes,edges};
+      return {cycle,cycles,exact:!!cycle&&edges.every(({moves})=>Number.isInteger(moves)),sure:!!rounds,heaviest,top,pistons:acts.size,pistonLoads:most,nodes,dots,edges};
     },
   };
 }
 
 /** Simulate and report graphs. A graph that repeats exactly is final after a short run; if the
- * random update order decides who brings a piston, keep averaging. `step` advances
+ * random update order decides who brings a piston, go on to see all who may. `step` advances
  * one tick; `report` gets {graph, done} or {progress}. Stops after `budget` ms, or
  * as soon as `cancelled()` is true. */
 export async function analyse(bytes,step,report,{budget=20000,cancelled=()=>false}={}){
@@ -107,7 +121,7 @@ export async function analyse(bytes,step,report,{budget=20000,cancelled=()=>fals
   await run(SHORT);
   if(cancelled())return;
   let graph=record.graph();
-  while(!graph.exact&&graph.cycle&&record.tick<LONG&&performance.now()-began<budget){
+  while(!graph.sure&&graph.cycle&&record.tick<LONG&&performance.now()-began<budget){
     report({graph,done:false});
     await run(Math.min(LONG,record.tick*2));
     if(cancelled())return;

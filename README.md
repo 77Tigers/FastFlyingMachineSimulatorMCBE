@@ -124,14 +124,15 @@ narrow column with all settings: Build, Make lighter, Graph, Pistons and Playing
 
 **The graph.** Beside the flyer stands its carry graph: slime and honey segments are nodes,
 and an arrow X → Y counts how often per cycle a piston brought by X pushes (blue) or pulls (red) Y. Flyer, Both and Graph in the bar
-choose what is shown; the line between them moves. A worker runs the flyer 600 ticks, or up to 6,200 when the random update order makes a
-number fractional, shown as `~1.5` (a piston that fires once in a few cycles makes the cycle that much longer instead). A number in a node is measured on the
+choose what is shown; the line between them moves. A small dot is a node too, but no segment: any of the segments with a grey line to it may bring the pistons of the
+arrows that come from it. Opened flyers have one where the random update order decides who brings a piston, as in mv4. A worker runs the flyer 600 ticks, or up to 6,200
+to see all who may; where a move is a push at one time and a pull at another the number is an average, shown as `~1.5` (a piston that fires once in a few cycles makes the cycle that much longer instead). A number in a node is measured on the
 flyer in view: the size of the segment's heaviest move. Point at a node or arrow to see it in the flyer, click to keep it.
 The bar under a
 segment shows when it moves during a cycle; point at it to see what its heaviest move takes along.
 
 In **Edit** mode (shared with the flyer, X) the graph can be changed: double-click adds a segment, Shift+click on a segment selects it as well or no longer, Shift+click elsewhere adds a segment with an arrow from each
-selected one, Ctrl+click on a segment draws those arrows to it, dragging from a segment an arrow to another one or to a new one (left push, right pull or S held; again for one more per cycle). Click an arrow for one more, Shift+click for all that its segment misses,
+selected one, Ctrl+click on a segment draws those arrows to it, dragging from a segment an arrow to another one or to a new one (left push, right pull or S held; again for one more per cycle). Dropped on an arrow, it lets this segment bring the pistons of that arrow as well: a dot comes there, and goes again with its last but one line. The builder may use all of those or only some. Click an arrow for one more, Shift+click for all that its segment misses,
 right-click for one less; right-click deletes a segment. Drag pans, Shift+drag selects; Ctrl+C and Ctrl+V copy the selected part as JSON
 (`text.js` has the format). Several selected segments have a handle: dragging it turns and scales them, a click flips them (moving segments by hand in the Camera layout locks it). Keys go to the half that was clicked last, which has a bright border; the click that chooses it changes nothing; one undo (Z, redo Y) covers blocks and graph. After a change the flyer is
 not up to date, and the numbers end in `?`: what was measured plus how much the estimate of the graph changed, but at most one more than the
@@ -168,7 +169,7 @@ Pointing at one shows it on the graph (white: added, faded: taken away), clickin
 `node tools/graph_suggest.mjs "A>B 3" ..` lists the suggestions for a graph; `--test FILE.. [--verify K]` compares the page's mix, the
 suggesters alone and random changes, by the estimate and by building the K best from the flyer.
 
-**Graph constructor.** `node tools/graph_build.mjs [--cycle RT] [-o OUT.flyer] "A>B 3" "B<A 1" ..` builds a flyer from a carry graph,
+**Graph constructor.** `node tools/graph_build.mjs [--cycle RT] [-o OUT.flyer] "A>B 3" "B<A 1" ..` builds a flyer from a carry graph (`"A-dot1" "C-dot1" "dot1>B 3"`: A or C may bring those),
 in about a second for small graphs. It needs `target/release/graph-construct` (build command under "Research tools"), which can also
 `check FLYER..` the rules on real flyers, say with `read FLYER..` what it could not go on from, and `build --from FLYER [--timing FILE]` to go on from a flyer, also with other words: segments that
 still move the same keep their blocks, whatever their names. With `--free` `graph_build.mjs` keeps only when
@@ -196,7 +197,7 @@ PLs that it ends with. The targets are in `flyers/WIP/experiments/builder_speed_
 A pusher may also shove its victim along when its own segment takes it, and pistons may go along by chance, as in mv4. What a piston can do is in one place,
 `tools/src/construct/behaviours.rs`: every order of updates is followed. `graph-construct behaviours WORD..` lists it for segments with these words (such as
 010010010010), and `graph-construct known FLYER..` checks that it has everything that the pistons of real flyers do. The timing that `build` reads has a line
-`word 0100..` per segment and lines `arrow VICTIM push|pull SOURCE [MOVES]`; without any arrows every segment may move every other one.
+`word 0100..` per segment and lines `arrow VICTIM push|pull SOURCE [MOVES]`, and `dot 0 2` for a dot with lines from segments 0 and 2 (dots are numbered on from the segments, and an arrow can have one as its source); without any arrows every segment may move every other one.
 The same graph always gives the same flyer. Built flyers get a quick check only: run the 80 cases before banking.
 
 **Graph search.** `python tools/graph_search.py MOVES CYCLE PL` finds a carry graph of flat segments under a push limit, or says

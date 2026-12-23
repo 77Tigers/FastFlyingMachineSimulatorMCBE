@@ -10,7 +10,7 @@ function next(){
     running=false;
     const job=queue.shift();if(!job)return;
     postMessage({key:job.key});
-    postMessage({key:job.key,result:estimate(job.count,job.arrows,job.moves,job.cycle,{avoid:job.avoid,prefer:job.prefer})});
+    postMessage({key:job.key,result:estimate(job.count,job.arrows,job.moves,job.cycle,{dots:job.dots,avoid:job.avoid,prefer:job.prefer})});
     next();
   });
 }

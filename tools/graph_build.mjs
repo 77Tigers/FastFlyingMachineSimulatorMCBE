@@ -21,9 +21,9 @@ export function shape(n,arrows){
 
 /** Estimates a graph and builds it. A timing that turns out impossible to build is left out, and the next best one taken.
  * `build` gets the timing as text and returns what it made, with `why` if it made nothing. Returns what estimate() does, how long that took (`ms`), and `built`. */
-export async function construct(count,arrows,moves,cycle,build){
+export async function construct(count,arrows,moves,cycle,build,dots=[]){
   for(const avoid=[];;){
-    const began=performance.now(),got=estimate(count,arrows,moves,cycle,{avoid}),ms=performance.now()-began;
+    const began=performance.now(),got=estimate(count,arrows,moves,cycle,{avoid,dots}),ms=performance.now()-began;
     const built=got.timing.words?await build(got.timing.text):null;
     if(!built?.why||avoid.length===5)return {...got,ms,built};
     avoid.push(got.timing.words);
@@ -41,7 +41,7 @@ if(process.argv[1]&&process.argv[1]===fileURLToPath(import.meta.url)&&process.ar
   const [flyer]=flyersOf(named.length,arrows.map(a=>({...a,src:named.indexOf(a.src),dst:named.indexOf(a.dst)})));
   const tool=fileURLToPath(new URL('../target/release/graph-construct'+(process.platform==='win32'?'.exe':''),import.meta.url));
   const build=text=>{const said=execFileSync(tool,['build',...out?['-o',out]:[]],{input:text,encoding:'utf8'});return {said,why:!said.startsWith('built')};};
-  const {pl,timing,built}=await construct(flyer.nodes.length,flyer.arrows,flyer.moves,cycle??usualCycle(flyer.moves),only?text=>({said:text}):build);
+  const {pl,timing,built}=await construct(flyer.nodes.length,flyer.arrows,flyer.moves,cycle??usualCycle(flyer.moves),only?text=>({said:text}):build,flyer.dots);
   if(!built)throw Error(`no timing (${timing.reason})`);
   process.stdout.write(only?built.said:`estimate: PL ${Math.round(pl)}\n${built.said}`);
 }

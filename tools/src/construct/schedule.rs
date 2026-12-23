@@ -24,13 +24,18 @@ const FEW: usize = 120;
 /// The tables of so many cycles are kept.
 const KEPT: usize = 8;
 
-/// Segment `src` brings the pistons that make `moves` moves of `dst` per cycle.
+/// Segment `src` brings the pistons that make `moves` moves of `dst` per cycle. An arrow of the graph that comes from a dot is one of these for each
+/// segment with a line to that, and they share out its moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Arrow {
     pub src: usize,
     pub dst: usize,
     pub pull: bool,
     pub moves: usize,
+    /// The number of the arrow in the graph.
+    pub of: usize,
+    /// Is it the only one with that number?
+    pub sure: bool,
 }
 
 /// A segment that can power a piston: an observer, or else a redstone block. At the `races` it has power but rides its victim away instead,
@@ -45,6 +50,7 @@ pub struct Source {
 /// The piston that makes the move of segment `y` at tick `t`. The ticks of its `way` count from there on.
 #[derive(Clone, Debug)]
 pub struct Pick {
+    /// The number of its arrow in the graph.
     pub arrow: usize,
     pub t: i32,
     pub pull: bool,
@@ -472,7 +478,9 @@ struct Sharing<'s, 'a> {
     dark: bool,
     /// Per move its tick, and what each arrow can do for it, worked out when it is needed.
     moves: Vec<(i32, Vec<Option<Vec<Can>>>)>,
-    /// Moves that each arrow still makes, and those that none has to make.
+    /// Per arrow which of `left` it takes its moves from: those with the same number in the graph share them.
+    pool: Vec<usize>,
+    /// Moves that the arrows still make, and those that none has to make.
     left: Vec<usize>,
     other: usize,
     /// The move for which it fires, the number of the arrow, what that does and who carries it.
@@ -522,7 +530,7 @@ impl Sharing<'_, '_> {
         // Pistons that have power at the same time fire in any order, so they must do the same: pushers of one arrow.
         let sources: Vec<Source> = sources.iter().filter(|s| s.races.iter().all(|&t| pushes(t, j))).cloned().collect();
         let pull = self.search.arrows[arrow].pull;
-        (!sources.is_empty() || self.dark).then(|| Some(Pick { arrow, t: *t, pull, way: Rc::clone(way), who: who.get(n)?.clone(), sources }))?
+        (!sources.is_empty() || self.dark).then(|| Some(Pick { arrow: self.search.arrows[arrow].of, t: *t, pull, way: Rc::clone(way), who: who.get(n)?.clone(), sources }))?
     }
 
     /// The moves that a piston makes which fires for move f. None if it shoves when there is none.
@@ -555,22 +563,23 @@ impl Sharing<'_, '_> {
         }
         // The piston that makes it fires for it, or for a later move and shoves here.
         let last = if self.search.tables.kinds.shoves { self.moves.len() } else { k + 1 };
-        for (j, f) in (0..self.left.len()).flat_map(|j| (k..last).map(move |f| (j, f))) {
-            if self.left[j] == 0 || self.made.has(f) {
+        for (j, f) in (0..self.pool.len()).flat_map(|j| (k..last).map(move |f| (j, f))) {
+            let own = self.pool[j];
+            if self.left[own] == 0 || self.made.has(f) {
                 continue;
             }
             for i in 0..self.can(f, j).len() {
-                let Some(makes) = self.makes(f, j, i).filter(|makes| makes.has(k) && makes.count() <= self.left[j] && !makes.meets(&self.made)) else { continue };
+                let Some(makes) = self.makes(f, j, i).filter(|makes| makes.has(k) && makes.count() <= self.left[own] && !makes.meets(&self.made)) else { continue };
                 // Who carries a piston does not matter for the others.
                 let who = self.can(f, j)[i].who.len();
                 for n in 0..if self.every.is_some() { who } else { who.min(1) } {
                     self.chosen.push([f, j, i, n]);
-                    self.left[j] -= makes.count();
+                    self.left[own] -= makes.count();
                     let before = self.made.clone();
                     self.made = before.clone().or(&makes);
                     let found = self.go(k + 1);
                     self.made = before;
-                    self.left[j] += makes.count();
+                    self.left[own] += makes.count();
                     self.chosen.pop();
                     if found.is_some() {
                         return found;
@@ -595,13 +604,14 @@ impl Sharing<'_, '_> {
             let made = who.iter().enumerate().filter_map(|(k, j)| Some((k, (*j)?)));
             return made.map(|(k, j)| (0..self.moves[k].1[j].as_ref()?.len()).filter(|&i| self.moves[k].1[j].as_ref().is_some_and(|can| can[i].way.shoves.is_empty())).find_map(|i| self.pick([k, j, i, 0], pushes))).collect();
         }
-        for j in 0..self.left.len() {
-            if self.left[j] > 0 && !self.can(k, j).is_empty() {
-                self.left[j] -= 1;
+        for j in 0..self.pool.len() {
+            let own = self.pool[j];
+            if self.left[own] > 0 && !self.can(k, j).is_empty() {
+                self.left[own] -= 1;
                 who.push(Some(j));
                 let found = self.simply(who);
                 who.pop();
-                self.left[j] += 1;
+                self.left[own] += 1;
                 if found.is_some() {
                     return found;
                 }
@@ -657,21 +667,35 @@ impl Search<'_> {
         self.pick[i].expect("a segment with a word")
     }
 
+    /// Which arrows into y share their moves: per arrow the number of its pool, and the moves of each pool.
+    fn pools(&self, y: usize) -> (Vec<usize>, Vec<usize>) {
+        let (mut names, mut left) = (vec![], vec![]);
+        let pool = self.into[y].iter().map(|&a| {
+            let Arrow { of, moves, .. } = self.arrows[a];
+            names.iter().position(|&name| name == of).unwrap_or_else(|| {
+                names.push(of);
+                left.push(moves);
+                left.len() - 1
+            })
+        }).collect();
+        (pool, left)
+    }
+
     /// Can the arrows into y share out its moves? Arrows from segments without a word can do anything. Then: the fewest pistons for that which others
     /// have to carry.
     fn shared(&self, y: usize) -> Option<usize> {
         type Known = HashMap<(usize, Vec<usize>), Option<usize>>;
-        fn go(able: &[Vec<Option<usize>>], left: &mut Vec<usize>, other: usize, known: &mut Known) -> Option<usize> {
+        fn go(able: &[Vec<Option<usize>>], pool: &[usize], left: &mut Vec<usize>, other: usize, known: &mut Known) -> Option<usize> {
             let Some((first, rest)) = able.split_first() else { return Some(0) };
             if let Some(cost) = known.get(&(able.len(), left.clone())) {
                 return *cost;
             }
-            let mut best = if other > 0 { go(rest, left, other - 1, known) } else { None };
-            for j in 0..left.len() {
-                if let Some(cost) = first[j].filter(|_| left[j] > 0 && best != Some(0)) {
-                    left[j] -= 1;
-                    let all = go(rest, left, other, known).map(|rest| rest + cost);
-                    left[j] += 1;
+            let mut best = if other > 0 { go(rest, pool, left, other - 1, known) } else { None };
+            for (j, &own) in pool.iter().enumerate() {
+                if let Some(cost) = first[j].filter(|_| left[own] > 0 && best != Some(0)) {
+                    left[own] -= 1;
+                    let all = go(rest, pool, left, other, known).map(|rest| rest + cost);
+                    left[own] += 1;
                     best = best.into_iter().chain(all).min();
                 }
             }
@@ -680,15 +704,16 @@ impl Search<'_> {
         }
         let word = self.word(y);
         let can: Vec<Option<Rc<Rides>>> = self.into[y].iter().map(|&a| {
-            let Arrow { src, pull, moves, .. } = self.arrows[a];
-            Some(self.pick[src]).flatten().and_then(|src| self.tables.rides(src, word, pull, moves))
+            let Arrow { src, pull, moves, sure, .. } = self.arrows[a];
+            Some(self.pick[src]).flatten().and_then(|src| self.tables.rides(src, word, pull, if sure { moves } else { 1 }))
         }).collect();
         let known = |j: usize| self.pick[self.arrows[self.into[y][j]].src].is_some();
         let able: Vec<Vec<Option<usize>>> = self.tables.tracks[word].moves.iter().map(|t| can.iter().enumerate().map(|(j, can)| match can {
             Some(can) => can.can.has(t).then(|| usize::from(can.others.has(t))),
             None => (!known(j)).then_some(0),
         }).collect()).collect();
-        go(&able, &mut self.into[y].iter().map(|&a| self.arrows[a].moves).collect(), self.free[y], &mut HashMap::new())
+        let (pool, mut left) = self.pools(y);
+        go(&able, &pool, &mut left, self.free[y], &mut HashMap::new())
     }
 
     /// Can they do that for all of these, with as many pistons that others carry as there may be?
@@ -709,14 +734,15 @@ impl Search<'_> {
                 break;
             }
             let words = self.words();
-            let into = &self.into[y];
+            let (into, (pool, left)) = (&self.into[y], self.pools(y));
             let mut sharing = Sharing {
                 search: self,
                 words: &words,
                 y,
                 dark,
                 moves: words[y].moves.iter().map(|t| (t as i32, into.iter().map(|_| None).collect())).collect(),
-                left: into.iter().map(|&a| self.arrows[a].moves).collect(),
+                pool,
+                left,
                 other: self.free[y],
                 chosen: vec![],
                 made: Bits::default(),
@@ -742,8 +768,9 @@ impl Search<'_> {
     /// The least that segment i can weigh with word w, given the words chosen so far.
     fn lightest(&self, i: usize, w: usize) -> f64 {
         let mut total = vec![0; self.tables.c as usize];
-        for &a in &self.near[i] {
-            let Arrow { src, dst, pull, moves } = self.arrows[a];
+        // Of arrows that share their moves any one may make none.
+        for &a in self.near[i].iter().filter(|&&a| self.arrows[a].sure) {
+            let Arrow { src, dst, pull, moves, .. } = self.arrows[a];
             let end = usize::from(dst == i);
             let mut add = |with: &[u16]| total.iter_mut().zip(with).for_each(|(all, n)| *all += n);
             match self.pick[if end == 1 { src } else { dst }] {
@@ -809,7 +836,8 @@ impl Search<'_> {
                 picks.append(&mut own);
             }
             let timing = self.schedule(picks);
-            let limit = (self.weigh.of)(&timing).0;
+            // With dots there are many ways to share out the moves, and the first one is seldom the best.
+            let (timing, limit) = if self.arrows.iter().all(|a| a.sure) { let limit = (self.weigh.of)(&timing).0; (timing, limit) } else { self.reshare(timing) };
             if limit < self.best {
                 (self.answer, self.best) = (Some(timing), limit);
             }
@@ -889,26 +917,28 @@ impl Search<'_> {
         (!self.refused()).then(|| self.schedule(picks))
     }
 
-    /// The arrows can share out the moves of a segment in several ways: takes lighter ones, segment by segment, while there are any.
-    fn reshare(&mut self, mut answer: Schedule) -> Schedule {
+    /// The arrows can share out the moves of a segment in several ways: takes lighter ones, segment by segment, while there are any. Also returns its
+    /// push limit.
+    fn reshare(&mut self, mut answer: Schedule) -> (Schedule, f64) {
         self.pick = answer.words.iter().map(|word| Some(self.tables.ids[&word.moves])).collect();
         let choices: Vec<_> = (0..self.pick.len()).map(|y| {
             let mut all = vec![];
             self.settle(y, Some(&mut all));
             all
         }).collect();
-        let mut before = f64::INFINITY;
-        while self.best < before {
-            before = self.best;
+        let (mut best, mut before) = ((self.weigh.of)(&answer).0, f64::INFINITY);
+        while best < before && best > self.floor {
+            before = best;
             for (y, mine) in choices.iter().enumerate().flat_map(|(y, list)| list.iter().map(move |mine| (y, mine))) {
                 let timing = Schedule { picks: answer.picks.iter().filter(|p| p.victim() != y).chain(mine).cloned().collect(), ..answer.clone() };
                 let limit = (self.weigh.of)(&timing).0;
-                if limit < self.best {
-                    (answer, self.best) = (timing, limit);
+                self.work += 30.0 * self.pick.len() as f64;
+                if limit < best {
+                    (answer, best) = (timing, limit);
                 }
             }
         }
-        answer
+        (answer, best)
     }
 }
 
@@ -938,7 +968,8 @@ pub fn schedule(task: Task, limits: Limits, weigh: &Weigh) -> Result<Schedule, F
         near[arrow.src].push(a);
         near[arrow.dst].push(a);
     }
-    let free = into.iter().map(|list| moves.checked_sub(list.iter().map(|&a: &usize| arrows[a].moves).sum())).collect::<Option<Vec<usize>>>().ok_or(failed(Reason::Moves, true))?;
+    let made = |list: &Vec<usize>| list.iter().map(|&a| (arrows[a].of, arrows[a].moves)).collect::<HashMap<_, _>>().values().sum();
+    let free = into.iter().map(|list| moves.checked_sub(made(list))).collect::<Option<Vec<usize>>>().ok_or(failed(Reason::Moves, true))?;
     let tables = Tables::of(c, moves, limits);
     // Segments in the order they hang together, the busiest first.
     let (mut order, mut roots) = (vec![], vec![false; count]);
@@ -989,7 +1020,10 @@ pub fn schedule(task: Task, limits: Limits, weigh: &Weigh) -> Result<Schedule, F
         answer = answer.map(|answer| search.climb(answer, &options));
     }
     if search.best > search.floor {
-        answer = answer.map(|answer| search.reshare(answer));
+        if let Some(old) = answer.take() {
+            let (new, best) = search.reshare(old);
+            (answer, search.best) = (Some(new), best);
+        }
     }
     let complete = search.best <= search.floor || !tired && tables.all;
     let reason = if search.timed { Reason::Power } else { Reason::Timing };

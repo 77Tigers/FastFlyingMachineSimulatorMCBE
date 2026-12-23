@@ -57,12 +57,12 @@ if(args[0]==='--rebuild'){
 }
 const rows=JSON.parse(readFileSync(args[0])).filter(test=>!only||test.name.includes(only)).map(test=>{
   const {nodes,arrows}=read(JSON.stringify({arrows:test.arrows})),names=nodes.map(node=>node.name);
-  const [{nodes:{length:n},arrows:list,moves}]=flyersOf(names.length,arrows.map(a=>({...a,src:names.indexOf(a.src),dst:names.indexOf(a.dst)})));
+  const [{nodes:{length:n},dots,arrows:list,moves}]=flyersOf(names.length,arrows.map(a=>({...a,src:names.indexOf(a.src),dst:names.indexOf(a.dst)})));
   return {test,n,list,moves,cycle:test.cycle??usualCycle(moves)};
 });
 await all(rows.map(row=>async()=>{
   const {test,n,list,moves,cycle}=row,made=kind=>async text=>plOf(await build(text,save&&`${save}/${test.name}${kind}.flyer`));
-  const {pl,ms,built}=await construct(n,list,moves,cycle,made(''));
+  const {pl,ms,built}=await construct(n,list,moves,cycle,made(''),dots);
   Object.assign(row,{estimate:pl===null?null:Math.round(pl),ms,made:built,with:test.flyer&&await made('_own_timing')(own(test.flyer).split('\n').slice(1).join('\n'))});
 }));
 

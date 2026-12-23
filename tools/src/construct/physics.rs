@@ -146,10 +146,11 @@ impl Role {
     pub fn shoved(&self, behind: &Role, d: i32) -> Bits {
         (0..self.track.c).filter(|&t| self.track.goes(t) && behind.track.goes(t) && d + behind.at(t) == self.at(t) - 1).map(|t| t as usize).collect()
     }
-    /// The segment that brings it to its victim: the last one other than that to carry it before it fires.
-    pub fn source(&self, victim: usize) -> Option<usize> {
-        let by = |back: i32| self.carry[(self.fire - back).rem_euclid(self.track.c) as usize].iter().filter(|&s| s != victim).min();
-        (1..self.track.c).find_map(by)
+    /// The segments that bring it to its victim: the last ones other than that to carry it before it fires. If there are several, they move at the
+    /// same tick, and it depends on the order of updates which of them takes it along.
+    pub fn sources(&self, victim: usize) -> Option<Bits> {
+        let by = |back: i32| self.carry[(self.fire - back).rem_euclid(self.track.c) as usize].iter().filter(|&s| s != victim).collect::<Bits>();
+        (1..self.track.c).map(by).find(|all| !all.is_empty())
     }
     /// Ticks since it fired, 0..c, where it is still 1 for as long as power keeps it out.
     pub fn since(&self, t: i32) -> i32 {

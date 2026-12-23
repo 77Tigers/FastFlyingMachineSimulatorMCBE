@@ -4,6 +4,8 @@
 // Random changes take part too: built from the flyer, they find lighter flyers that the suggesters miss. tools/graph_suggest.mjs and
 // flyers/WIP/experiments/one_page_20261217 (change_study.mjs, NOTES.md) compare the suggesters with random changes; two that did no
 // better than random (a light segment carries a heavy one's piston; a push becomes a pull) were taken out.
+import {bringers} from './estimate.js?v=__GRAPH_HASH__';
+
 const R=Math.round;
 /** How good a graph is: its push limit, then how many segments are that heavy, then all loads a bit. Null if it has no timing. */
 export function scoreOf(result){
@@ -13,7 +15,7 @@ export function scoreOf(result){
 }
 export const compare=(a,b)=>a.pl-b.pl||a.top-b.top||a.weight-b.weight;
 
-/** A graph is {count, arrows: [{src,dst,kind,moves}], moves, cycle}. The same graph, written the same way. */
+/** A graph is {count, dots, arrows: [{src,dst,kind,moves}], moves, cycle}; the dots stay as they are. The same graph, written the same way. */
 export const keyOf=({count,arrows})=>`${count}|${arrows.map(({src,dst,kind,moves})=>`${src}${kind[1]}${dst}:${moves}`).sort().join(' ')}`;
 
 /** One move that arrow `i` makes is made by `src` instead, as a `kind`. */
@@ -28,9 +30,9 @@ const other=kind=>kind==='push'?'pull':'push';
 
 /** What the suggesters know about a graph and its estimate. `real`: the loads of a flyer of the graph, to go by instead of the estimate. */
 export function factsOf(graph,result,real=result.loads){
-  const {count,arrows}=graph,loads=real.map(R),pl=Math.max(...loads);
+  const {count,dots=[],arrows}=graph,loads=real.map(R),pl=Math.max(...loads);
   const pushed=Array(count).fill(0),pulled=Array(count).fill(0),partners=Array.from({length:count},()=>new Set());
-  for(const {src,dst,kind,moves} of arrows){(kind==='push'?pushed:pulled)[dst]+=moves;partners[src].add(dst);partners[dst].add(src);}
+  for(const {src,dst,kind,moves} of arrows){(kind==='push'?pushed:pulled)[dst]+=moves;for(const by of bringers(dots,src)){partners[by].add(dst);partners[dst].add(by);}}
   const lightest=loads.map((_,i)=>i).sort((a,b)=>loads[a]-loads[b]||a-b);
   return {loads,pl,heavy:lightest.filter(i=>loads[i]===pl).reverse(),lightest,pushed,pulled,partners};
 }
@@ -137,7 +139,7 @@ export function smartChanges(names=Object.keys(SUGGESTERS),{random=true}={}){
  * when found: {graph, result, score, did: the steps}; returns how many estimates it took. `estimate`: see `estimator` in constructor.js, `start`: that of `graph` if known.
  * `budget`: estimates at most, `width`: graphs kept per round, `per`: changes from each suggester and graph. Each estimate uses `steps`. */
 export function* suggest(graph,{estimate,start,changes=smartChanges(),budget=80,width=3,depth=3,per=4,steps=20000,prefer=[]}={}){
-  const first=start??estimate(graph.count,graph.arrows,graph.moves,graph.cycle,{steps,prefer}),score=scoreOf(first);
+  const first=start??estimate(graph.count,graph.arrows,graph.moves,graph.cycle,{steps,prefer,dots:graph.dots}),score=scoreOf(first);
   if(!score)return 0;
   let used=start?0:1,beam=[{graph,result:first,score,did:[]}];
   const seen=new Set([keyOf(graph)]);
@@ -150,7 +152,7 @@ export function* suggest(graph,{estimate,start,changes=smartChanges(),budget=80,
         if(seen.has(key))continue;
         if(used>=budget)break;
         seen.add(key);used++;
-        const result=estimate(changed.count,changed.arrows,graph.moves,graph.cycle,{steps,prefer}),got=scoreOf(result);
+        const result=estimate(changed.count,changed.arrows,graph.moves,graph.cycle,{steps,prefer,dots:graph.dots}),got=scoreOf(result);
         if(!got||got.pl>score.pl)continue;
         const found={graph:changed,result,score:got,did:[...node.did,...change.did],by:[...node.by??[],change.by]};
         if(got.pl<score.pl)yield found;else next.push(found);

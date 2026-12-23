@@ -57,9 +57,21 @@ tick (stay, go, or either when the order decides) and keeps what that takes: one
 ## Open
 
 - Two segments can both bring a piston (in the bank: mv4, and `ab_push_pull_7body`, where both move at the same tick). The page shows the average of a run (0.48 and
-  0.52), and such a graph cannot be built from. Giving the whole move to the most frequent one was tried and taken back (Ruben: not pretty). To be discussed: an arrow with two tails.
+  0.52), and such a graph cannot be built from. Giving the whole move to the most frequent one was tried and taken back (Ruben: not pretty). Now such a graph has a dot, see below.
 - mv4 with more segments is slow.
 
 The estimate knows all of this since the evening of 2026-12-22: [estimate_20261222](../estimate_20261222/NOTES.md).
 
 Files: `*.flyer` with the timing they were built from (`graph-construct build --timing FILE --seed N`).
+
+## Dots: pistons that any of several segments may bring (2026-12-23)
+Ruben's idea ("ghost node"), after discussion. A dot is a node but no segment. Segments have a line to it, arrows come from it like from a segment, with a
+kind and a number of moves. It means "may": the builder can use all of those segments or only some. Every arrow still has one source.
+
+- **Reading a flyer**: per move of a segment, who brings its piston under every order of updates (`Timing::of`), or who did so in the run (`cycle.js`). If several can, that move
+  comes from a dot. Of 139 bank flyers up to PL39 five have one: three mv4, `ab_push_pull_7body` and `mixed_screw_pl17`. The others read as before. All five can be built from now:
+  `ab_push_pull_7body` went from PL34 to 18 in 2 s from its own graph (not a record: the bank has PL11 at 3 bps).
+- **Estimate**: arrows from one dot share its moves (`Search::pools`). There are many ways to share them out and the first found is seldom the best, so each timing compares them
+  (`reshare`). It is not perfect: of 135 graphs with 1 to 4 dots added, 17 got lighter and 5 got heavier, though the segments could do as before.
+- **Cost** (12 graphs, 2 seeds each): builds take 12% longer with 1 to 3 dots, PL sum 311 without, 315 and 316 with. Estimates take about 10 to 20% longer. Without dots all is as it was:
+  108 estimates are the same.

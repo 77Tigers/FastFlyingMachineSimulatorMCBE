@@ -61,7 +61,7 @@ impl Symmetry {
         // Per segment its arrows: the other end, and what kind of arrow it is.
         let mut ends: Vec<Vec<(usize, (bool, bool, usize))>> = vec![vec![]; all.len()];
         for g in &plan.groups {
-            for (&(source, pull), &count) in g.arrows.iter().zip(&g.counts) {
+            for (source, pull, count) in g.arrows.iter().zip(&g.counts).flat_map(|(arrow, &count)| arrow.0.iter().map(move |s| (s, arrow.1, count))) {
                 ends[g.victim].push((source, (false, pull, count)));
                 ends[source].push((g.victim, (true, pull, count)));
             }
@@ -167,7 +167,7 @@ impl Symmetry {
             let h = &plan.groups[h];
             (0..g.counts.len()).map(|a| match g.arrows.get(a) {
                 None => Some(a),
-                Some(&(source, pull)) => h.arrows.iter().position(|&b| b == (segment[source], pull)).filter(|&b| h.counts[b] == g.counts[a]),
+                Some((sources, pull)) => h.arrows.iter().position(|b| *b == (sources.iter().map(|s| segment[s]).collect(), *pull)).filter(|&b| h.counts[b] == g.counts[a]),
             }).collect::<Option<Vec<_>>>()
         }).collect::<Option<Vec<_>>>()?;
         let share = plan.groups.iter().enumerate().map(|(g, from)| from.shares.iter().map(|share| {

@@ -3,7 +3,7 @@
 use super::bits::Bits;
 use super::physics::Track;
 use super::schedule::{schedule, Arrow, Failed, Kinds, Limits, Pick, Reason, Schedule, Task, Weigh, STEPS};
-use super::timing::{word, Timing, Without};
+use super::timing::{self, word, Timing, Without};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// So many words are tried at first.
@@ -13,7 +13,7 @@ const FREE: usize = 3;
 /// Pistons per power block, at best (the lightest builds of 21 of 22 graphs).
 const SHARE: usize = 2;
 
-/// Segment `src` pushes or pulls `dst` so many times per cycle. A part of a move: not in every cycle.
+/// Node `src`, a segment or a dot (see `timing::Arrow`), pushes or pulls segment `dst` so many times per cycle. A part of a move: not in every cycle.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Edge {
     pub src: usize,
@@ -27,6 +27,8 @@ pub struct Edge {
 pub struct Graph {
     pub count: usize,
     pub arrows: Vec<Edge>,
+    /// Per dot the segments that may bring its pistons.
+    pub dots: Vec<Bits>,
     pub moves: f64,
     pub cycle: f64,
 }
@@ -211,36 +213,38 @@ fn solve(links: &[Reach], base: &[f64], bridge: impl Fn(usize, usize) -> f64) ->
 }
 
 /// An order of the segments that depends on the shape of the graph only, not on how it was numbered: the same graph gets the same estimate however
-/// it was drawn. Segments that still look the same when their neighbours, and theirs, are compared are told apart one by one. Returns the new
-/// number of every segment.
+/// it was drawn. Nodes that still look the same when their neighbours, and theirs, are compared are told apart one by one. Returns the new
+/// number of every segment and then of every dot.
 fn shape(graph: &Graph) -> Vec<usize> {
     type Looks = Vec<(usize, Vec<(bool, bool, u64, usize)>)>;
-    let mut near = vec![vec![]; graph.count];
-    for e in &graph.arrows {
+    let size = graph.count + graph.dots.len();
+    let mut near = vec![vec![]; size];
+    let lines = graph.dots.iter().enumerate().flat_map(|(k, dot)| dot.iter().map(move |src| Edge { src, dst: graph.count + k, pull: false, moves: 0.0 }));
+    for e in graph.arrows.iter().copied().chain(lines) {
         near[e.src].push((true, e.pull, e.moves.to_bits(), e.dst));
         near[e.dst].push((false, e.pull, e.moves.to_bits(), e.src));
     }
     let refine = |mut color: Vec<usize>| -> (Vec<usize>, Looks) {
         let mut kinds = color.iter().collect::<BTreeSet<_>>().len();
         loop {
-            let mut looks: Looks = (0..graph.count).map(|i| {
+            let mut looks: Looks = (0..size).map(|i| {
                 let mut own: Vec<_> = near[i].iter().map(|&(out, pull, moves, j)| (out, pull, moves, color[j])).collect();
                 own.sort_unstable();
                 (color[i], own)
             }).collect();
             let ranks: BTreeMap<_, usize> = looks.iter().collect::<BTreeSet<_>>().into_iter().cloned().zip(0..).collect();
             color = looks.iter().map(|look| ranks[look]).collect();
-            if ranks.len() == kinds || ranks.len() == graph.count {
+            if ranks.len() == kinds || ranks.len() == size {
                 looks.sort_unstable();
                 return (color, looks);
             }
             kinds = ranks.len();
         }
     };
-    let mut now = refine(vec![0; graph.count]).0;
-    while let Some(color) = (0..graph.count).find(|c| now.iter().filter(|own| *own == c).count() > 1) {
+    let mut now = refine((0..size).map(|i| usize::from(i >= graph.count)).collect()).0;
+    while let Some(color) = (0..size).find(|c| now.iter().filter(|own| *own == c).count() > 1) {
         let alone = |i: usize| refine(now.iter().enumerate().map(|(j, &c)| 2 * c + usize::from(c == color && j != i)).collect());
-        now = (0..graph.count).filter(|&i| now[i] == color).map(alone).min_by(|a, b| a.1.cmp(&b.1)).expect("two look the same").0;
+        now = (0..size).filter(|&i| now[i] == color).map(alone).min_by(|a, b| a.1.cmp(&b.1)).expect("two look the same").0;
     }
     now
 }
@@ -272,29 +276,37 @@ struct Measure<'a> {
     brought: Vec<f64>,
     pushed: Vec<f64>,
     pulled: Vec<f64>,
-    partners: Vec<BTreeSet<usize>>,
 }
 
 impl<'a> Measure<'a> {
     fn new(graph: &'a Graph) -> Self {
-        let sums = |of: &dyn Fn(&Edge) -> Option<usize>| {
-            let mut out = vec![0.0; graph.count];
-            graph.arrows.iter().for_each(|e| if let Some(i) = of(e) { out[i] += e.moves });
-            out
-        };
-        let (brought, pushed, pulled) = (sums(&|e| Some(e.src)), sums(&|e| (!e.pull).then_some(e.dst)), sums(&|e| e.pull.then_some(e.dst)));
+        let (mut brought, mut pushed, mut pulled) = (vec![0.0; graph.count], vec![0.0; graph.count], vec![0.0; graph.count]);
+        for e in &graph.arrows {
+            let from = graph.bringers(e);
+            from.iter().for_each(|src| brought[src] += e.moves / from.count() as f64);
+            (if e.pull { &mut pulled } else { &mut pushed })[e.dst] += e.moves;
+        }
         let spare = graph.cycle - 2.0 * graph.moves;
         let rounds = if spare >= 1.0 { (4.0 / spare).max(1.0).ceil() } else { 1.0 };
         let blocks = (0..graph.count).map(|i| {
             let from = graph.arrows.iter().filter(|e| e.dst == i && e.pull).count();
             Self::blocks(pushed[i] * rounds, pulled[i] * rounds, from as f64)
         }).collect();
-        let mut partners = vec![BTreeSet::new(); graph.count];
-        for e in graph.arrows.iter().filter(|e| e.src != e.dst) {
-            partners[e.src].insert(e.dst);
-            partners[e.dst].insert(e.src);
+        Measure { graph, rounds, blocks, brought, pushed, pulled }
+    }
+
+    /// Per segment those that it shares pistons with.
+    fn partners(&self, timing: Option<&Schedule>) -> Vec<BTreeSet<usize>> {
+        let mut partners = vec![BTreeSet::new(); self.graph.count];
+        let pairs: Vec<(usize, usize)> = timing.map_or_else(
+            || self.graph.arrows.iter().flat_map(|e| self.graph.bringers(e).iter().map(|src| (src, e.dst)).collect::<Vec<_>>()).collect(),
+            |timing| timing.picks.iter().map(|pick| (pick.who[1], pick.victim())).collect(),
+        );
+        for (src, dst) in pairs {
+            partners[src].insert(dst);
+            partners[dst].insert(src);
         }
-        Measure { graph, rounds, blocks, brought, pushed, pulled, partners }
+        partners
     }
 
     /// Glue and redstone of a segment that so many pistons push and pull, the latter from so many segments.
@@ -315,10 +327,11 @@ impl<'a> Measure<'a> {
         e.pull || self.pushed[e.dst] * self.rounds == 1.0
     }
 
-    /// Without a timing: a pushed segment sits a step ahead of the one that brought the piston, a pulled one as far behind. Also the arrows on loops
-    /// whose steps do not add up to whole blocks.
+    /// Without a timing: a pushed segment sits a step ahead of the one that brought the piston, a pulled one as far behind. Arrows from
+    /// dots say nothing then. Also the arrows on loops whose steps do not add up to whole blocks.
     fn places(&self) -> (Vec<Reach>, Vec<usize>) {
-        let (count, arrows, step) = (self.graph.count, &self.graph.arrows, 1.0 + 4.0 * self.graph.moves / self.graph.cycle);
+        let (count, step) = (self.graph.count, 1.0 + 4.0 * self.graph.moves / self.graph.cycle);
+        let arrows: Vec<(usize, &Edge)> = self.graph.arrows.iter().enumerate().filter(|one| one.1.src < count).collect();
         let wrap = |value: f64| value.rem_euclid(1.0);
         let signed = |e: &Edge| if e.pull { -step } else { step };
         // Where each segment is within a block, and the arrow that says so.
@@ -332,7 +345,7 @@ impl<'a> Measure<'a> {
             let mut next = 0;
             while let Some(&from) = queue.get(next) {
                 next += 1;
-                for (i, e) in arrows.iter().enumerate() {
+                for (i, &(_, e)) in arrows.iter().enumerate() {
                     for (a, to, ahead) in [(e.src, e.dst, signed(e)), (e.dst, e.src, -signed(e))] {
                         if a == from && part[to].is_none() {
                             part[to] = Some(wrap(part[from].unwrap_or(0.0) + ahead));
@@ -344,25 +357,25 @@ impl<'a> Measure<'a> {
             }
         }
         let part: Vec<f64> = part.into_iter().map(|p| p.unwrap_or(0.0)).collect();
-        let loose: Vec<bool> = arrows.iter().map(|e| {
+        let loose: Vec<bool> = arrows.iter().map(|&(_, e)| {
             let gap = wrap(part[e.src] + signed(e) - part[e.dst]);
             gap.min(1.0 - gap) > 1e-6
         }).collect();
         let mut open = BTreeSet::new();
-        for (i, e) in arrows.iter().enumerate().filter(|(i, _)| loose[*i]) {
-            open.insert(i);
+        for &(arrow, e) in arrows.iter().zip(&loose).filter(|one| *one.1).map(|one| one.0) {
+            open.insert(arrow);
             let (mut a, mut b) = (e.src, e.dst);
             while a != b {
                 if depth[a] < depth[b] {
                     std::mem::swap(&mut a, &mut b);
                 }
                 let Some((next, arrow)) = up[a] else { break };
-                open.insert(arrow);
+                open.insert(arrows[arrow].0);
                 a = next;
             }
         }
-        let links = arrows.iter().enumerate().map(|(arrow, e)| Reach {
-            arrow, src: e.src, dst: e.dst, pull: e.pull, ahead: signed(e) - part[e.dst] + part[e.src], slack: if loose[arrow] { 0.5 } else { 1e-6 }, count: 1,
+        let links = arrows.iter().zip(&loose).map(|(&(arrow, e), &loose)| Reach {
+            arrow, src: e.src, dst: e.dst, pull: e.pull, ahead: signed(e) - part[e.dst] + part[e.src], slack: if loose { 0.5 } else { 1e-6 }, count: 1,
         }).collect();
         (links, open.into_iter().collect())
     }
@@ -406,7 +419,7 @@ impl<'a> Measure<'a> {
         let base: Vec<f64> = parts.iter().map(|part| part.glue + part.redstone + part.pistons).collect();
         // One block further is one block, with room around it. More takes a bridge with places to hold the pistons at the far end, or just the
         // length if that is more. Glue that holds a pusher is part of the bridge.
-        let held: Vec<f64> = (0..count).map(|i| self.graph.arrows.iter().filter(|e| e.src == i).map(|e| e.moves).min_by(f64::total_cmp).unwrap_or(0.0) * self.rounds).collect();
+        let held: Vec<f64> = (0..count).map(|i| self.graph.arrows.iter().filter(|e| self.graph.bringers(e).has(i)).map(|e| e.moves).min_by(f64::total_cmp).unwrap_or(0.0) * self.rounds).collect();
         let mut sizes = solve(&links, &base, |i, n| if n < 2 { n as f64 } else { ((held[i] / 2.0).ceil() + 2.0).max(n as f64) - f64::from(u8::from(hold[i] > 0.0)) });
         if let Some(timing) = timing {
             self.apart(&links, &mut sizes, &mut parts);
@@ -486,7 +499,7 @@ impl<'a> Measure<'a> {
         let mut extras: Vec<Extra> = self.power(timing, sizes);
         // Each further partner of a segment needs a tentacle of glue, each 1 longer than the last (2, 3, 4, ...). The segment or one of its partners
         // grows it.
-        extras.extend(self.partners.iter().enumerate().flat_map(|(i, all)| (FREE..all.len()).map(move |k| {
+        extras.extend(self.partners(timing).iter().enumerate().flat_map(|(i, all)| (FREE..all.len()).map(move |k| {
             std::iter::once(&i).chain(all).map(|&z| Block { z, power: 0.0, glue: (k - FREE + 2) as f64 }).collect()
         })));
         // Those with the fewest places first, each where it is lightest then, and after that better places for them while there are any.
@@ -574,10 +587,13 @@ impl<'a> Measure<'a> {
     }
 
     fn estimate(&self, wish: &Wish) -> Estimate {
-        let Graph { count, ref arrows, moves, cycle } = *self.graph;
+        let Graph { count, ref arrows, moves, cycle, .. } = *self.graph;
         let whole = |n: f64| n.fract() == 0.0 && n >= 0.0;
         let all_whole = arrows.iter().all(|e| whole(e.moves)) && whole(moves) && whole(cycle);
-        let list: Vec<Arrow> = arrows.iter().map(|e| Arrow { src: e.src, dst: e.dst, pull: e.pull, moves: e.moves as usize }).collect();
+        let list: Vec<Arrow> = arrows.iter().enumerate().flat_map(|(of, e)| {
+            let from = self.graph.bringers(e);
+            from.iter().map(|src| Arrow { src, dst: e.dst, pull: e.pull, moves: e.moves as usize, of, sure: from.count() == 1 }).collect::<Vec<_>>()
+        }).collect();
         let finished = (0..count).all(|i| self.pushed[i] + self.pulled[i] == moves);
         let alone: f64 = arrows.iter().filter(|e| self.alone(e)).map(|e| e.moves).sum();
         let of = |timing: &Schedule| {
@@ -626,7 +642,7 @@ impl Schedule {
             *arrows.entry((e.dst, e.src, e.pull)).or_default().get_or_insert(0) += self.rounds as usize * e.moves as usize;
         }
         let words = self.words.iter().map(|w| Track::new(self.period(), (0..self.period()).filter(|&t| w.goes(t)).map(|t| t as usize).collect())).collect();
-        Timing { c: self.period(), words, arrows, extra: BTreeMap::new(), without: Without::default() }
+        Timing { c: self.period(), words, dots: graph.dots.clone(), arrows, extra: BTreeMap::new(), without: Without::default() }
     }
     /// The cycle of a piston.
     fn period(&self) -> i32 {
@@ -680,34 +696,36 @@ impl Schedule {
 /// What a graph needs, with the lightest timing that was found for it.
 pub fn estimate(graph: &Graph, wish: &Wish) -> Estimate {
     let place = shape(graph);
-    // Per new number the old one: of the segments, and of the arrows.
-    let mut node = vec![0; graph.count];
+    // Per new number the old one: of the nodes, and of the arrows.
+    let mut node = vec![0; place.len()];
     place.iter().enumerate().for_each(|(i, &to)| node[to] = i);
     let mut from: Vec<usize> = (0..graph.arrows.len()).collect();
     from.sort_by_key(|&i| (place[graph.arrows[i].src], place[graph.arrows[i].dst], graph.arrows[i].pull));
     let arrows = from.iter().map(|&i| graph.arrows[i]).map(|e| Edge { src: place[e.src], dst: place[e.dst], ..e }).collect();
+    let (place, node, new) = (&place[..graph.count], &node[..graph.count], &node[graph.count..]);
+    let dots = new.iter().map(|&k| graph.dots[k - graph.count].iter().map(|src| place[src]).collect()).collect();
     let wish = Wish {
         steps: wish.steps,
         avoid: wish.avoid.iter().filter(|words| words.len() == graph.count).map(|words| node.iter().map(|&i| words[i].clone()).collect()).collect(),
         prefer: node.iter().map(|&i| wish.prefer.get(i).cloned().flatten()).collect(),
     };
-    let got = Measure::new(&Graph { arrows, ..*graph }).estimate(&wish);
+    let got = Measure::new(&Graph { arrows, dots, ..*graph }).estimate(&wish);
     fn back<T: Clone>(place: &[usize], list: &[T]) -> Vec<T> {
         place.iter().map(|&i| list[i].clone()).collect()
     }
     Estimate {
         sizes: Sizes {
-            loads: back(&place, &got.sizes.loads),
-            extra: back(&place, &got.sizes.extra),
-            stretch: back(&place, &got.sizes.stretch).into_iter().map(|list| list.into_iter().map(|a| from[a]).collect()).collect(),
-            longer: back(&place, &got.sizes.longer).into_iter().map(|list| list.into_iter().map(|(a, n)| (from[a], n)).collect()).collect(),
-            back: back(&place, &got.sizes.back),
-            front: back(&place, &got.sizes.front),
+            loads: back(place, &got.sizes.loads),
+            extra: back(place, &got.sizes.extra),
+            stretch: back(place, &got.sizes.stretch).into_iter().map(|list| list.into_iter().map(|a| from[a]).collect()).collect(),
+            longer: back(place, &got.sizes.longer).into_iter().map(|list| list.into_iter().map(|(a, n)| (from[a], n)).collect()).collect(),
+            back: back(place, &got.sizes.back),
+            front: back(place, &got.sizes.front),
         },
-        parts: back(&place, &got.parts),
+        parts: back(place, &got.parts),
         open: got.open.into_iter().map(|a| from[a]).collect(),
         timing: got.timing.map(|t| Schedule {
-            words: back(&place, &t.words),
+            words: back(place, &t.words),
             picks: t.picks.into_iter().map(|p| Pick {
                 arrow: from[p.arrow],
                 who: p.who.into_iter().map(|z| node[z]).collect(),
@@ -720,8 +738,13 @@ pub fn estimate(graph: &Graph, wish: &Wish) -> Estimate {
 }
 
 impl Graph {
-    /// Reads a graph, and what is wished for: a line "graph COUNT MOVES CYCLE", a line "arrow DST push SRC MOVES" per arrow, and maybe "steps N",
-    /// "avoid WORD..." (more than once) and "prefer WORD...", with a dash for a segment without one.
+    /// The segments that may bring the pistons of an arrow.
+    fn bringers(&self, arrow: &Edge) -> Bits {
+        timing::bringers(self.count, &self.dots, arrow.src)
+    }
+
+    /// Reads a graph, and what is wished for: a line "graph COUNT MOVES CYCLE", a line "arrow DST push SRC MOVES" per arrow, "dot 0 2" for a dot
+    /// with lines from segments 0 and 2, and maybe "steps N", "avoid WORD..." (more than once) and "prefer WORD...", with a dash for a segment without one.
     pub fn read(text: &str) -> Result<(Self, Wish), String> {
         let (mut graph, mut wish) = (Graph::default(), Wish::default());
         for line in text.lines() {
@@ -733,13 +756,14 @@ impl Graph {
                 None => {}
                 Some("graph") => (graph.count, graph.moves, graph.cycle) = (number(1)? as usize, number(2)?, number(3)?),
                 Some("arrow") => graph.arrows.push(Edge { dst: number(1)? as usize, pull: part[2] == "pull", src: number(3)? as usize, moves: number(4)? }),
+                Some("dot") => graph.dots.push(timing::dot(&part[1..]).ok_or_else(bad)?),
                 Some("steps") => wish.steps = Some(number(1)? as usize),
                 Some("avoid") => wish.avoid.push(words().collect::<Option<_>>().ok_or_else(bad)?),
                 Some("prefer") => wish.prefer = words().collect(),
                 _ => return Err(bad()),
             }
         }
-        if graph.count == 0 || graph.arrows.iter().any(|e| e.src.max(e.dst) >= graph.count) {
+        if graph.count == 0 || !timing::fits(graph.count, &graph.dots, graph.arrows.iter().map(|e| (e.dst, e.src))) {
             return Err("the arrows and segments do not fit together".into());
         }
         Ok((graph, wish))
@@ -798,7 +822,7 @@ mod tests {
             let (src, dst) = ends.split_once(['>', '<']).unwrap();
             Edge { src: src.parse().unwrap(), dst: dst.parse().unwrap(), pull: ends.contains('<'), moves: moves.parse().unwrap() }
         }).collect();
-        Graph { count, arrows, moves: moves.into(), cycle: cycle.into() }
+        Graph { count, arrows, dots: vec![], moves: moves.into(), cycle: cycle.into() }
     }
     fn ring(count: usize, kind: char, moves: u32, cycle: u32) -> Graph {
         let arrows: Vec<String> = (0..count).map(|i| format!("{i}{kind}{} {moves}", (i + 1) % count)).collect();
@@ -833,7 +857,7 @@ mod tests {
         // The PL6 graph at 2.5 bps from tools/graph_search.py.
         let one = graph(5, "3<1, 0>1, 4<2, 0>2, 2>3, 2>4, 1>3, 1>4, 2<0, 1<0", 2, 8);
         let name = [4, 2, 0, 3, 1];
-        let mut other = Graph { arrows: one.arrows.iter().rev().map(|e| Edge { src: name[e.src], dst: name[e.dst], ..*e }).collect(), ..one };
+        let mut other = Graph { arrows: one.arrows.iter().rev().map(|e| Edge { src: name[e.src], dst: name[e.dst], ..*e }).collect(), ..one.clone() };
         let (loads, complete) = sorted(&one);
         assert!(loads[4] == 6.0 && complete && loads == sorted(&other).0);
         other.arrows.truncate(7);
@@ -896,6 +920,24 @@ mod tests {
         // mv4: each move is made by one of four pistons that take turns.
         let timing = estimate(&ring(3, '>', 1, 3), &Wish::default()).timing.unwrap();
         assert!(timing.rounds == 4 && timing.picks.iter().all(|p| p.way.courses.len() > 1));
+    }
+
+    #[test]
+    fn any_segment_with_a_line_to_a_dot_may_bring_its_pistons() {
+        // Segment 2 gets its moves from 0 or 1, whichever comes by: like the first arrow alone, or lighter.
+        let read = |text: &str| Graph::read(text).map(|read| read.0);
+        let one = read("graph 4 2 8\narrow 1 push 0 2\narrow 0 push 1 2\narrow 3 push 2 2\narrow 2 push 4 2\ndot 0 1").unwrap();
+        let got = estimate(&one, &Wish::default()).timing.unwrap();
+        assert!(got.picks.iter().filter(|p| p.victim() == 2).all(|p| p.arrow == 3 && [0, 1].contains(&p.who[1])));
+        // The builder takes it, as text too, and one of them alone will do as well.
+        let timing = got.timing(&one);
+        assert!(timing.arrows[&(2, 4, false)] == Some(2) && Timing::read(&timing.write()).is_ok_and(|back| back == timing));
+        let plan = super::super::plan::Plan::new(&timing).unwrap();
+        let sources: BTreeSet<usize> = plan.spots.iter().zip(&plan.world.pistons).filter(|one| one.1.victim == 2).map(|one| one.0.source).collect();
+        assert!(!sources.is_empty() && sources.is_subset(&[0, 1].into()));
+        // No segment can bring its own pistons, and a dot has lines from segments that are there.
+        assert!(["dot 0 2", "dot", "dot 0 9"].iter().all(|dot| read(&format!("graph 3 2 8\narrow 2 push 3 2\n{dot}")).is_err()));
+        assert!(read("graph 3 2 8\narrow 2 push 3 2").is_err());
     }
 
     #[test]

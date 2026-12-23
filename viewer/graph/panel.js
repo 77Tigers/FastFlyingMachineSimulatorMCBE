@@ -1,8 +1,9 @@
 // The graph beside the flyer: shows the carry graph of the flyer in view, changes it, and has flyers built for it.
 // A graph is {nodes:[{name,x,y}],arrows:[{src,dst,kind,moves}],cycle}: arrows name their segments, cycle null is the usual one.
-import {el,R,curve,strokeWidth,arrowHeads,layout,pureRing,rounded,distance} from './view.js?v=__GRAPH_HASH__';
-import {flyersOf,usualCycle} from './estimate.js?v=__GRAPH_HASH__';
-import {read,write} from './text.js?v=__GRAPH_HASH__';
+// Dots are nodes too (see isDot): any of the segments with a line to one (an arrow of kind 'line', without moves) may bring the pistons of its arrows.
+import {el,R,DOT,curve,strokeWidth,arrowHeads,layout,pureRing,rounded,distance} from './view.js?v=__GRAPH_HASH__';
+import {flyersOf,usualCycle,dotNumber,bringers} from './estimate.js?v=__GRAPH_HASH__';
+import {read,write,isDot,isLine} from './text.js?v=__GRAPH_HASH__';
 import {bodyName,identify} from './blocks.js?v=__GRAPH_HASH__';
 import {load} from './constructor.js?v=__GRAPH_HASH__';
 import {maker} from './maker.js?v=__GRAPH_HASH__';
@@ -24,9 +25,42 @@ function numbered({nodes,arrows}){
   const index=new Map(nodes.map((node,i)=>[node.name,i]));
   return arrows.map(arrow=>({...arrow,src:index.get(arrow.src),dst:index.get(arrow.dst)}));
 }
+/** The segments that may bring the pistons of a node: those with a line to it if it is a dot, else itself. */
+function bringersOf({arrows},name){
+  const from=arrows.filter(arrow=>isLine(arrow)&&arrow.dst===name).map(({src})=>src).sort();
+  return from.length?from:[name];
+}
+const segmentsOf=graph=>graph.nodes.filter(({name})=>!isDot(name));
+/** Dots of a flyer (see estimate.js) as nodes and lines: {names: per dot, nodes, lines}. One that is on the board already keeps its name. */
+function dotsFor(dots,names,board){
+  const used=new Set(board.nodes.map(({name})=>name)),taken=new Set(),lines=[];
+  const own=dots.map(dot=>{
+    const from=dot.map(i=>names[i]).sort();
+    let name=board.nodes.find(node=>!taken.has(node.name)&&isDot(node.name)&&bringersOf(board,node.name).join()===from.join())?.name;
+    for(let i=1;!name;i++)if(!used.has(`dot${i}`))name=`dot${i}`;
+    used.add(name);taken.add(name);lines.push(...from.map(src=>({src,dst:name,kind:'line',moves:0})));
+    return name;
+  });
+  return {names:own,nodes:own.map(name=>({name,x:0,y:0})),lines};
+}
+/** Dots that say nothing go: those without arrows, and those that only one segment has a line to. Two arrows that are the same become one. */
+function tidyDots(graph){
+  for(const {name} of graph.nodes.filter(({name})=>isDot(name))){
+    const from=graph.arrows.filter(arrow=>isLine(arrow)&&arrow.dst===name);
+    if(from.length>1&&graph.arrows.some(({src})=>src===name))continue;
+    graph.nodes=graph.nodes.filter(node=>node.name!==name);
+    const own=graph.arrows.filter(({src})=>src===name);
+    graph.arrows=graph.arrows.filter(({src,dst})=>src!==name&&dst!==name);
+    for(const arrow of from.length?own:[]){
+      arrow.src=from[0].src;
+      const twin=graph.arrows.find(sameArrow(arrow));if(twin)twin.moves+=arrow.moves;else graph.arrows.push(arrow);
+    }
+  }
+}
 const flyersIn=graph=>flyersOf(graph.nodes.length,numbered(graph)).filter(flyer=>flyer.moves);
 /** What makes graphs the same: all but where the segments are drawn. */
-const shapeOf=graph=>JSON.stringify([graph.nodes.map(node=>node.name).sort(),graph.arrows.map(a=>`${nameOf(a)} ${Number(a.moves.toFixed(2))}`).sort(),
+const shapeOf=graph=>JSON.stringify([segmentsOf(graph).map(node=>node.name).sort(),
+  graph.arrows.filter(a=>!isLine(a)).map(a=>`${nameOf({...a,src:bringersOf(graph,a.src).join('|')})} ${Number(a.moves.toFixed(2))}`).sort(),
   graph.cycle??usualCycle(Math.max(0,...flyersIn(graph).map(flyer=>flyer.moves)))]);
 const sameBytes=(a,b)=>a.length===b.length&&a.every((byte,i)=>byte===b[i]);
 
@@ -153,7 +187,8 @@ function nameExplored(found,old){
 /** The graph in the text of a timing. */
 function graphIn(text,names){
   const words=[...text.matchAll(/^word (\d+)/gm)].map(found=>found[1]);
-  const arrows=[...text.matchAll(/^arrow (\d+) (\w+) (\d+) (\d+)/gm)].map(([,dst,kind,src,moves])=>({src:names[src],dst:names[dst],kind,moves:Number(moves)}));
+  const dots=dotsFor([...text.matchAll(/^dot (.+)/gm)].map(([,from])=>from.split(' ')),names,graph),nodes=[...names,...dots.names];
+  const arrows=[...text.matchAll(/^arrow (\d+) (\w+) (\d+) (\d+)/gm)].map(([,dst,kind,src,moves])=>({src:nodes[src],dst:nodes[dst],kind,moves:Number(moves)}));
   let cycle=words[0].length;
   // It may be the same a few times over.
   for(let k=cycle>>2;k>1;k--)if(cycle%k===0&&words.every(word=>word===word.slice(0,cycle/k).repeat(k))&&arrows.every(arrow=>arrow.moves%k===0)){
@@ -161,7 +196,7 @@ function graphIn(text,names){
     break;
   }
   const moves=words[0].slice(0,cycle).replaceAll('0','').length;
-  return {nodes:names.map(name=>({name,x:0,y:0})),arrows,cycle:cycle===usualCycle(moves)?null:cycle};
+  return {nodes:nodes.map(name=>({name,x:0,y:0})),arrows:[...dots.lines,...arrows],cycle:cycle===usualCycle(moves)?null:cycle};
 }
 /** After a change of the blocks a body keeps the name of the one that most of its blocks were in. */
 function keptNames(old,flyer){
@@ -183,7 +218,7 @@ function measured({error,graph:found,progress,done}){
   if(follow){
     const nodes=flyer.graph.nodes,old=new Map(graph.nodes.map(node=>[node.name,node])),added=nodes.filter(node=>!old.has(node.name));
     for(const node of nodes)if(old.has(node.name))Object.assign(node,{x:old.get(node.name).x,y:old.get(node.name).y});
-    if(added.length===nodes.length)arrange(flyer.graph,found.nodes);
+    if(added.length===nodes.length)arrange(flyer.graph,bodiesOfGraph(flyer.graph));
     else added.forEach(node=>putBeside(node,nodes.filter(other=>!added.includes(other)),flyer.graph.arrows));
     graph=copyOf(flyer.graph);$('cycle').value=graph.cycle??'';wanted=flyer.shape;
     if(!view.moved)fit();
@@ -192,11 +227,13 @@ function measured({error,graph:found,progress,done}){
   refresh();port.measured();
 }
 /** The graph that a run showed. Without a cycle the moves are per second. */
-function graphOf({nodes,edges,cycle},names){
+function graphOf({nodes,dots,edges,cycle},names){
+  const own=dotsFor(dots,names,graph),nameAt=node=>node<0?own.names[dotNumber(node)]:names[node];
   const most=Math.max(0,...nodes.map(node=>node.moves)),whole=value=>Math.abs(value-Math.round(value))<.02?Math.round(value):value;
-  return {nodes:nodes.map((_,i)=>({name:names[i],x:0,y:0})),
-    arrows:edges.filter(edge=>edge.moves>=.05).map(({src,dst,kind,moves})=>({src:names[src],dst:names[dst],kind,moves:whole(moves)})),
+  const all={nodes:[...nodes.map((_,i)=>({name:names[i],x:0,y:0})),...own.nodes],
+    arrows:[...own.lines,...edges.filter(edge=>edge.moves>=.05).map(({src,dst,kind,moves})=>({src:nameAt(src),dst:names[dst],kind,moves:whole(moves)}))],
     cycle:(cycle||10)===usualCycle(most)?null:cycle||10};
+  tidyDots(all);return all;
 }
 /** A place for a new segment: near those that it has arrows with, where there is most room. */
 function putBeside(node,others,arrows){
@@ -214,13 +251,25 @@ function inFlyer(item){
   if(!item||!flyer)return null;
   const body=name=>flyer.names.indexOf(name);
   if(!item.arrow)return body(item.node)<0?null:{body:body(item.node)};
-  const arrow={src:body(item.arrow.src),dst:body(item.arrow.dst),kind:item.arrow.kind};
-  return arrow.src<0||arrow.dst<0?null:{arrow:flyer.found?.edges.find(sameArrow(arrow))??{...arrow,pistons:[]}};
+  const {src,dst,kind}=item.arrow,from=bringersOf(graph,src).map(body),arrow={src:from[0],dst:body(dst),kind,from,pistons:[],ticks:[]};
+  if(isLine(item.arrow)||arrow.dst<0||from.includes(-1))return null;
+  // The builder may do with only some of those that a dot allows.
+  const {dots,edges=[]}=flyer.found??{},all=edges.map(edge=>({...edge,from:bringers(dots,edge.src)})).filter(edge=>edge.dst===arrow.dst&&edge.kind===kind&&edge.from.every(i=>from.includes(i)));
+  const same=all.filter(edge=>edge.from.length===from.length),both=key=>[...new Set((same.length?same:all).flatMap(edge=>edge[key]))].sort((a,b)=>a-b);
+  return {arrow:{...arrow,pistons:both('pistons'),ticks:both('ticks')}};
 }
-const inGraph=item=>!item||!flyer?null:item.arrow?{arrow:{...item.arrow,src:flyer.names[item.arrow.src],dst:flyer.names[item.arrow.dst]}}:{node:flyer.names[item.body]};
+function inGraph(item){
+  if(!item||!flyer)return null;
+  if(!item.arrow)return {node:flyer.names[item.body]};
+  const {src,from=bringers(flyer.found?.dots,src),dst,kind}=item.arrow,names=from.map(i=>flyer.names[i]).sort();
+  const all=graph.arrows.filter(arrow=>arrow.dst===flyer.names[dst]&&arrow.kind===kind).map(arrow=>[arrow,bringersOf(graph,arrow.src)]);
+  const [arrow]=all.find(([,by])=>by.join()===names.join())??all.find(([,by])=>names.every(name=>by.includes(name)))??[];
+  return {arrow:arrow??{src:names[0],dst:flyer.names[dst],kind}};
+}
 
 // ---- Changing the graph. Every function here calls changed() once, and port.remember() before it.
 function changed(){
+  tidyDots(graph);
   const names=new Set(graph.nodes.map(node=>node.name));
   [selection,locked]=[selection,locked].map(set=>new Set([...set].filter(name=>names.has(name))));
   refresh();
@@ -241,12 +290,26 @@ function addNode([x,y]){
   const node={name:freeName(),x,y};
   graph.nodes.push(node);return node.name;
 }
-/** One more push or pull of `dst` by each source. */
+/** Whether there can be an arrow, or a line to a dot: that may not be one of those that it moves. */
+const canJoin=(src,dst)=>src!==dst&&!(isDot(dst)?isDot(src)||graph.arrows.some(arrow=>arrow.src===dst&&arrow.dst===src):bringersOf(graph,src).includes(dst));
+/** One more push or pull of `dst` by each source. If it is a dot they get a line to it. */
 function connect(sources,dst,kind){
-  for(const src of sources)if(src!==dst){
-    const arrow={src,dst,kind,moves:1},old=graph.arrows.find(sameArrow(arrow));
-    if(old)old.moves++;else graph.arrows.push(arrow);
+  for(const src of sources)if(canJoin(src,dst)){
+    const line=isDot(dst),arrow={src,dst,kind:line?'line':kind,moves:line?0:1},old=graph.arrows.find(sameArrow(arrow));
+    if(!old)graph.arrows.push(arrow);else if(!line)old.moves++;
   }
+}
+/** The arrow or its dot, if `src` can bring its pistons as well. */
+const canShare=(src,arrow)=>!!arrow&&!isDot(src)&&(isLine(arrow)?canJoin(src,arrow.dst):isDot(arrow.src)?canJoin(src,arrow.src):src!==arrow.src&&src!==arrow.dst);
+/** `src` may bring the pistons of this arrow too: a dot comes on it, unless it has one. */
+function share(src,arrow){
+  let dot=isLine(arrow)?arrow.dst:arrow.src;
+  if(!isDot(dot)){
+    const [x,y]=lines().find(one=>one.arrow===arrow).line.at(.5);
+    [dot]=dotsFor([[]],[],graph).names;graph.nodes.push({name:dot,x,y});
+    graph.arrows.push({src:arrow.src,dst:dot,kind:'line',moves:0});arrow.src=dot;
+  }
+  connect([src],dot);
 }
 /** Arrows from everything selected to `name` (Ctrl+click), or to a new segment (Shift+click). */
 function extend(name,kind){
@@ -272,10 +335,12 @@ function fillMoves(arrow){
   if(missing>.05)setMoves(arrow,arrow.moves+missing);
 }
 function setMoves(arrow,moves){
+  if(isLine(arrow)&&moves>0)return;
   if(moves<=0)return remove(new Set(),arrow);
   port.remember();arrow.moves=moves;changed();
 }
 function flip(arrow){
+  if(isLine(arrow))return;
   port.remember();
   arrow.kind=arrow.kind==='push'?'pull':'push';
   const twin=graph.arrows.find(other=>other!==arrow&&sameArrow(arrow)(other));
@@ -295,7 +360,7 @@ function paste(text,at){
   const first=!graph.nodes.length,[left,top,right,bottom]=bounds(added.nodes);
   const dx=at[0]-(left+right)/2,dy=at[1]-(top+bottom)/2,names=new Map();
   for(const node of added.nodes){
-    const name=nodeNamed(node.name)?freeName():node.name;names.set(node.name,name);
+    const name=!nodeNamed(node.name)?node.name:isDot(node.name)?dotsFor([[]],[],graph).names[0]:freeName();names.set(node.name,name);
     graph.nodes.push({name,x:node.x+dx,y:node.y+dy});
   }
   for(const arrow of added.arrows)graph.arrows.push({...arrow,src:names.get(arrow.src),dst:names.get(arrow.dst)});
@@ -358,9 +423,9 @@ function measure(graph,last){
   const byName=new Map(),byArrow=new Map();
   const flyers=flyersIn(graph).map(one=>{
     const cycle=graph.cycle??usualCycle(one.moves),prefer=wordsIn(graph,one,cycle);
-    const key=JSON.stringify([one.nodes.length,one.arrows,cycle,prefer.map(word=>word?.join('')??'')]),got=known.get(key);
+    const key=JSON.stringify([one.nodes.length,one.dots,one.arrows,cycle,prefer.map(word=>word?.join('')??'')]),got=known.get(key);
     if(got){known.delete(key);known.set(key,got);}
-    const job={key,count:one.nodes.length,arrows:one.arrows,moves:one.moves,cycle,avoid:avoid.get(key)??[],prefer};
+    const job={key,count:one.nodes.length,dots:one.dots,arrows:one.arrows,moves:one.moves,cycle,avoid:avoid.get(key)??[],prefer};
     const result={...one,names:one.nodes.map(i=>graph.nodes[i].name),cycle,job,...got??{pending:true}};
     result.x=Math.min(...one.nodes.map(i=>graph.nodes[i].x));
     const name=i=>graph.nodes[i].name,before=(map,key)=>({...last?.[map].get(key),waiting:true});
@@ -559,7 +624,7 @@ function wantFlyer(){
 function problem(){
   const [one,...more]=now.flyers;
   return !one?'Draw some arrows first':more.length?'These are separate flyers: connect them, or delete all but one'
-    :one.nodes.length<graph.nodes.length?'Some segments have no arrows':one.got.some(value=>Math.abs(value-one.moves)>1e-6)?'Every segment needs the same number of moves'
+    :one.nodes.length<segmentsOf(graph).length?'Some segments have no arrows':one.got.some(value=>Math.abs(value-one.moves)>1e-6)?'Every segment needs the same number of moves'
     :one.arrows.some(arrow=>arrow.moves%1)?'Arrows need whole numbers of moves':one.timing&&!one.timing.words?one.timing.complete?'No timing works for this graph':'Found no timing for this graph':'';
 }
 /** `on`: the flyer in view is one of this graph, look for a lighter one. */
@@ -696,28 +761,32 @@ function plAfter(one){
 }
 function wantAdvice(){
   const [one,...more]=now.flyers,fixed=$('may').value==='same'||locked.size>0,open=port.editing()&&!exploring()&&!fixed;
-  const whole=open&&one&&!more.length&&one.nodes.length===graph.nodes.length&&one.got.every(value=>Math.abs(value-one.moves)<1e-6)
+  const whole=open&&one&&!more.length&&one.nodes.length===segmentsOf(graph).length&&one.got.every(value=>Math.abs(value-one.moves)<1e-6)
     &&one.arrows.every(arrow=>arrow.moves%1===0)&&Number.isInteger(one.cycle)&&2*one.moves<one.cycle;
-  const ready=whole&&!one.pending&&one.timing?.words,key=ready?JSON.stringify([one.arrows,one.cycle,one.job.prefer.map(word=>word?.join('')??'')]):'';
+  const ready=whole&&!one.pending&&one.timing?.words,key=ready?JSON.stringify([one.dots,one.arrows,one.cycle,one.job.prefer.map(word=>word?.join('')??'')]):'';
   if(key===advice.key)return check();
   adviser?.terminate();adviser=null;stopChecking();
   advice={key,list:[],done:!key,why:exploring()?'':fixed&&port.editing()?finds.length?'':'press Explore':!open?'in Edit mode':!one?'draw a graph first':more.length?'only for one flyer':!whole?'not for these moves'
     :one.pending?'waiting…':ready?'':'no timing'};
   if(preview){preview=null;draw();}
   if(key){
-    const names=one.nodes.map(i=>graph.nodes[i].name);
+    const names=one.nodes.map(i=>graph.nodes[i].name),dots=dotNamesOf(one);
     adviser=new Worker(new URL('./suggester.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
     adviser.onmessage=({data})=>{
       if(data.key!==advice.key)return;
-      if(data.found)advice.list.push({...data.found,names});
+      if(data.found)advice.list.push({...data.found,names,dots});
       if(data.done){advice.done=true;adviser.terminate();adviser=null;}
       showAdvice();check();
     };
     adviser.onerror=()=>{advice.done=true;advice.why='failed';adviser=null;showAdvice();};
     const mine=adviser;
-    load().then(module=>mine.postMessage({module,key,graph:{count:one.nodes.length,arrows:one.arrows,moves:one.moves,cycle:one.cycle},prefer:one.job.prefer,budget:BUDGET,pl:Math.round(one.pl)}),()=>{});
+    load().then(module=>mine.postMessage({module,key,graph:{count:one.nodes.length,dots:one.dots,arrows:one.arrows,moves:one.moves,cycle:one.cycle},prefer:one.job.prefer,budget:BUDGET,pl:Math.round(one.pl)}),()=>{});
   }
   showAdvice();
+}
+/** The names of the dots of a flyer in the graph. */
+function dotNamesOf({from,arrows,dots}){
+  return dots.map((_,k)=>graph.arrows[from[arrows.findIndex(({src})=>src===dotNumber(k))]].src);
 }
 /** The graph after a suggestion: arrows named, new segments named and placed. */
 function afterAdvice(one){
@@ -727,7 +796,7 @@ function afterAdvice(one){
     for(let i=0;!name;i++)if(!used.has(bodyName(i)))name=bodyName(i);
     names.push(name);added.push({name,x:0,y:0});
   }
-  const arrows=one.arrows.map(({src,dst,kind,moves})=>({src:names[src],dst:names[dst],kind,moves}));
+  const arrows=[...graph.arrows.filter(isLine),...one.arrows.map(({src,dst,kind,moves})=>({src:src<0?one.dots[dotNumber(src)]:names[src],dst:names[dst],kind,moves}))];
   for(const node of added)putBeside(node,nodes,arrows);
   return {nodes,arrows,added:new Set(added.map(node=>node.name))};
 }
@@ -780,14 +849,15 @@ const bounds=nodes=>[Math.min(...nodes.map(node=>node.x)),Math.min(...nodes.map(
 /** Each arrow with its line. */
 function lines(nodes=graph.nodes,arrows=graph.arrows){
   const at=new Map(nodes.map(node=>[node.name,[node.x,node.y]])),used=new Map(),between=new Map(),both=({src,dst})=>[src,dst].sort().join('|');
-  for(const arrow of arrows)between.set(both(arrow),(between.get(both(arrow))||0)+1);
+  // One by way of a dot counts too, so that nothing moves when that comes.
+  for(const {src,dst} of arrows)for(const from of new Set([src,...bringersOf({arrows},src)])){const pair=both({src:from,dst});between.set(pair,(between.get(pair)||0)+1);}
   return arrows.map(arrow=>{
     const pair=`${arrow.src}>${arrow.dst}`,nth=used.get(pair)||0;used.set(pair,nth+1);
-    return {arrow,line:curve(at.get(arrow.src),at.get(arrow.dst),nth,between.get(both(arrow))===1,shown('moves'))};
+    return {arrow,line:curve(at.get(arrow.src),at.get(arrow.dst),nth,between.get(both(arrow))===1,shown('moves'),[isDot(arrow.src),isDot(arrow.dst)])};
   });
 }
 function under(point){
-  const at=toGraph(point),node=[...graph.nodes].reverse().find(({x,y})=>distance(at,[x,y])<=R+4);
+  const at=toGraph(point),node=[...graph.nodes].reverse().find(({name,x,y})=>distance(at,[x,y])<=(isDot(name)?DOT+5:R+4));
   if(node)return {node:node.name};
   let best=null,nearest=Math.max(9,9/view.scale);
   for(const {arrow,line} of lines())for(let t=0;t<=1;t+=.04){
@@ -845,7 +915,16 @@ function arrange(target,bodies,how=$('layout').value){
   const points=layout(bodies??target.nodes.map(({x,y})=>({z:x,y:-y})),numbered(target),how,(board.clientWidth||1)/(board.clientHeight||1));
   target.nodes.forEach((node,i)=>{[node.x,node.y]=points[i].map(value=>value*SPACING);});
 }
-const bodiesHere=()=>graph.nodes.map(({name})=>flyer.bodies[flyer.names.indexOf(name)]);
+/** Per node of a graph where its segment is in the flyer in view; a dot is in the middle of those that it has arrows and lines with. */
+function bodiesOfGraph(graph){
+  const bodyOf=name=>flyer.bodies[flyer.names.indexOf(name)];
+  return graph.nodes.map(({name})=>{
+    if(!isDot(name))return bodyOf(name);
+    const near=graph.arrows.flatMap(({src,dst})=>src===name?[bodyOf(dst)]:dst===name?[bodyOf(src)]:[]);
+    return Object.fromEntries(['x','y','z'].map(axis=>[axis,near.reduce((sum,body)=>sum+body[axis],0)/near.length]));
+  });
+}
+const bodiesHere=()=>bodiesOfGraph(graph);
 function arrangeAll(){turning=null;arrange(graph,fresh()?bodiesHere():null);}
 /** The view that has the whole graph in it. */
 function whole(){
@@ -944,7 +1023,7 @@ function shift(){
   painted.layer.setAttribute('transform',`translate(${view.x} ${view.y}) scale(${view.scale})`);
   lines().forEach(({line},i)=>{
     const [path,count]=painted.arrows[i],[x,y]=line.at(.5);
-    path.setAttribute('d',line.d);count.setAttribute('x',x);count.setAttribute('y',y+4);
+    path.setAttribute('d',line.d);count?.setAttribute('x',x);count?.setAttribute('y',y+4);
   });
   for(const {node,x,y,parts} of painted.bodies)for(const part of parts)part.setAttribute('transform',`translate(${node.x-x} ${node.y-y})`);
   return true;
@@ -969,10 +1048,10 @@ function paint(){
   const {x,y,scale}=view,editing=port.editing(),mark=hover??told??(editing?null:marked);
   const layer=el('g',{transform:`translate(${x} ${y}) scale(${scale})`},board),labels=el('g');
   const target=press?.mode==='arrow'?press.over:null;
-  const purple=new Set(!mark?[]:mark.arrow?[mark.arrow.src,mark.arrow.dst]:[mark.node]);
-  const lit=arrow=>!!mark&&(mark.arrow?sameArrow(mark.arrow)(arrow):arrow.src===mark.node||arrow.dst===mark.node);
-  const facts=new Map(graph.nodes.map(({name})=>[name,factsOf(name)??{}])),heaviest=Math.max(...[...facts.values()].map(one=>Math.round(one.load??0)));
-  const heavy=shown('limit')?graph.nodes.map(({name})=>name).filter(name=>facts.get(name).load!==undefined&&Math.round(facts.get(name).load)===heaviest):[];
+  const purple=new Set(!mark?[]:mark.arrow?[mark.arrow.src,...bringersOf(graph,mark.arrow.src),mark.arrow.dst]:[mark.node]);
+  const lit=arrow=>!!mark&&(mark.arrow?sameArrow(mark.arrow)(arrow)||isLine(arrow)&&arrow.dst===mark.arrow.src:arrow.src===mark.node||arrow.dst===mark.node);
+  const facts=new Map(segmentsOf(graph).map(({name})=>[name,factsOf(name)??{}])),heaviest=Math.max(...[...facts.values()].map(one=>Math.round(one.load??0)));
+  const heavy=shown('limit')?[...facts.keys()].filter(name=>facts.get(name).load!==undefined&&Math.round(facts.get(name).load)===heaviest):[];
   const long=new Set(heavy.filter(name=>facts.get(name).length>1)),stretched=stretching(long),live=played();
   const who=new Map(); // segment → tick → the arrows that start a move of it then
   if(shown('moves'))for(const arrow of graph.arrows)for(const t of arrowFacts(arrow)?.ticks??[]){
@@ -996,19 +1075,26 @@ function paint(){
     const {flyer:one,at,waiting}=now.byArrow.get(nameOf(arrow))??{},[a,b]=line.at(.5),on=(lit(arrow)||extra)&&'on',more=!after&&live!==null&&arrowFacts(arrow);
     const path=el('path',{d:line.d,class:classes('arrow',arrow.kind,on,!fresh()&&(one?.open?.has(at)&&'open'),!fresh()&&waiting&&'waiting',editing&&hover?.arrow===arrow&&'hover',
       !after&&stretched.has(arrow)&&'stretch',live!==null&&more?.ticks.includes(live)&&'firing',status),
-      'stroke-width':strokeWidth(arrow.moves),'marker-end':`url(#arrow-${arrow.kind})`},layer);
+      'stroke-width':strokeWidth(arrow.moves),...!isLine(arrow)&&{'marker-end':`url(#arrow-${arrow.kind})`}},layer);
+    if(isLine(arrow)){painted?.arrows.push([path]);return;}
     const count=el('text',{x:a,y:b+4,class:classes('count',on,(status==='added'||status==='changed')&&'changed',extra&&'longer')},labels);
     count.textContent=extra?`+${extra}`:`${!after&&varies(arrow)?'~':''}${rounded(arrow.moves)}`;painted?.arrows.push([path,count]);
   });
   if(press?.mode==='arrow'){
-    const from=nodeNamed(press.item.node),to=target&&nodeNamed(target),end=to?[to.x,to.y]:toGraph(mouse);
+    const from=nodeNamed(press.item.node),to=target&&nodeNamed(target),onto=press.onto&&lines().find(({arrow})=>arrow===press.onto).line.at(.5);
+    const end=to?[to.x,to.y]:onto??toGraph(mouse),line=onto||target&&isDot(target);
+    if(onto)el('circle',{cx:end[0],cy:end[1],r:DOT,class:'dot draft'},layer);
     if(!to&&press.fresh)el('circle',{cx:end[0],cy:end[1],r:R,class:'draft'},layer);
     if(distance([from.x,from.y],end)>R+6){
-      const d=to||press.fresh?curve([from.x,from.y],end,0,!to,shown('moves')).d:`M${from.x},${from.y} L${end}`;
-      el('path',{d,class:`arrow draft ${press.kind}`,'marker-end':`url(#arrow-${press.kind})`},layer);
+      const dots=[isDot(from.name),!!line],d=to||onto||press.fresh?curve([from.x,from.y],end,0,!to||line,shown('moves'),dots).d:`M${from.x},${from.y} L${end}`;
+      el('path',{d,class:`arrow draft ${line?'line':press.kind}`,...!line&&{'marker-end':`url(#arrow-${press.kind})`}},layer);
     }
   }
   nodes.forEach(node=>{
+    if(isDot(node.name)){
+      const part=el('circle',{cx:node.x,cy:node.y,r:DOT,class:classes('dot',purple.has(node.name)&&'on',editing&&selection.has(node.name)&&'selected',(purple.has(node.name)||target===node.name)&&'picked',after?.gone?.has(node.name)&&'gone')},layer);
+      painted?.bodies.push({node,x:node.x,y:node.y,parts:[part]});return;
+    }
     const {load,sure,length,word,missing,waiting,possible}=facts.get(node.name)??{},here=hover?.node===node.name,on=purple.has(node.name)&&'on';
     const limits=heavy.includes(node.name),moving=live!==null&&word?.[live],known=load!==undefined;
     const group=el('g',{class:classes('body',on,editing&&selection.has(node.name)&&'selected',(on||target===node.name)&&'picked',limits&&'heaviest',waiting&&'waiting',moving&&'moving',
@@ -1088,7 +1174,10 @@ board.addEventListener('pointermove',event=>{
   }else if(press.mode==='shape')reshape();
   else if(press.mode==='move'){
     for(const {node,x,y} of press.moving){node.x=x+dx/view.scale;node.y=y+dy/view.scale;}
-  }else{const to=under(mouse)?.node;press.over=to===press.item.node?null:to;press.fresh=!to&&onBoard();}
+  }else{
+    const {node:to,arrow}=under(mouse)??{},from=press.item.node;
+    press.over=to&&canJoin(from,to)?to:null;press.onto=canShare(from,arrow)?arrow:null;press.fresh=!to&&!press.onto&&onBoard();
+  }
   draw();
 });
 const onBoard=()=>mouse[0]>=0&&mouse[1]>=0&&mouse[0]<=board.clientWidth&&mouse[1]<=board.clientHeight;
@@ -1113,6 +1202,7 @@ board.addEventListener('pointerup',event=>{
   mouse=place(event);
   const ended=press;press=null;
   if(!ended.mode)click(ended);
+  else if(ended.mode==='arrow'&&ended.onto){port.remember();share(ended.item.node,ended.onto);changed();}
   else if(ended.mode==='arrow'&&(ended.over||ended.fresh)){
     port.remember();
     const to=ended.over??addNode(toGraph(mouse));
@@ -1154,7 +1244,7 @@ function dropHovered(){
 }
 /** Locks what the mouse points at or what is selected, or lets go of it. */
 function lockHovered(){
-  const names=hover?.node&&!selection.has(hover.node)?[hover.node]:[...selection],on=names.some(name=>!locked.has(name));
+  const names=(hover?.node&&!selection.has(hover.node)?[hover.node]:[...selection]).filter(name=>!isDot(name)),on=names.some(name=>!locked.has(name));
   if(!names.length)return;
   for(const name of names)if(on)locked.add(name);else locked.delete(name);
   finds=[];again();refresh();port.save();

@@ -1,6 +1,8 @@
 // The constructor: tools/src/construct (Rust), compiled for the browser. Everything that the page knows about the timing and the weight of a
 // graph and all that it builds comes from there. The page loads it once for all workers: it gets faster while it runs, and the next
 // ones profit from that. tools/constructor.mjs is the same for tools.
+import {dotNumber} from './estimate.js?v=__GRAPH_HASH__';
+
 let loading=null;
 export const load=()=>loading??=(async()=>{
   const response=await fetch(new URL('../constructor.wasm?v=__CONSTRUCTOR_HASH__',import.meta.url));
@@ -33,12 +35,12 @@ export async function instance(module,page=alone){
  * pistons, power}] per segment, where `power` is for pistons that act elsewhere, open: arrows on loops that do not add up to whole blocks,
  * timing}. `timing` is the one with the lowest push limit: {words: per segment 1 at the ticks where it starts a move, rounds, complete: no other
  * is better, fires: [arrow, tick] for every piston, text: what the constructor builds from}, or {reason, complete: no timing works at all}.
- * `avoid`: the words of timings that turned out impossible to build. `prefer`: words to try first, such as those of the flyer in view.
+ * `dots`: per dot the segments with a line to it (see estimate.js). `avoid`: the words of timings that turned out impossible to build. `prefer`: words to try first, such as those of the flyer in view.
  * `steps`: how much work the search for a timing does, if not as usual. */
 export function estimator({call,output}){
   const text=new TextEncoder(),bits=word=>word?[...word].join(''):'-';
-  return (count,arrows,moves,cycle,{steps,avoid=[],prefer=[]}={})=>{
-    const lines=[`graph ${count} ${moves} ${cycle}`,...arrows.map(({src,dst,kind,moves})=>`arrow ${dst} ${kind} ${src} ${moves}`),
+  return (count,arrows,moves,cycle,{steps,dots=[],avoid=[],prefer=[]}={})=>{
+    const lines=[`graph ${count} ${moves} ${cycle}`,...arrows.map(({src,dst,kind,moves})=>`arrow ${dst} ${kind} ${src<0?count+dotNumber(src):src} ${moves}`),...dots.map(dot=>`dot ${dot.join(' ')}`),
       ...steps?[`steps ${steps}`]:[],...avoid.map(words=>`avoid ${words.map(bits).join(' ')}`),`prefer ${prefer.map(bits).join(' ')}`];
     const good=call('gc_estimate',text.encode(lines.join('\n'))),out=new TextDecoder().decode(output());
     if(!good)throw Error(out);

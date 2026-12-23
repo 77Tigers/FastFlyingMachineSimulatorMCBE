@@ -113,8 +113,8 @@ pub struct Group {
     pub moves: Bits,
     /// How many moves each arrow makes. If the arrows are free, one for all.
     pub counts: Vec<usize>,
-    /// The source of each arrow, and whether it pulls. Empty if they are free.
-    pub arrows: Vec<(usize, bool)>,
+    /// Who may bring the pistons of each arrow, and whether it pulls. Empty if they are free.
+    pub arrows: Vec<(Bits, bool)>,
     /// Every possible share, in the order of the arrows.
     pub shares: Vec<Share>,
 }
@@ -174,12 +174,11 @@ impl Plan {
         }
         // Arrows between segments that move alike have the same pistons, so every kind of arrow is planned once, by any of some
         // threads. Then they are put together.
-        let arrows: Vec<_> = timing.arrows.iter().map(|(&arrow, &count)| {
-            let (names, kind) = timing.alone(arrow);
-            (arrow, count, names, kind)
+        let arrows: Vec<(_, Option<usize>, Vec<_>)> = timing.arrows.iter().map(|(&arrow, &count)| {
+            (arrow, count, timing.bringers(arrow).iter().map(|source| timing.alone(arrow, source)).collect())
         }).collect();
         let mut seen = HashSet::new();
-        let kinds: Vec<_> = arrows.iter().map(|a| &a.3).filter(|&kind| !memory.parts.contains_key(kind) && seen.insert(kind)).collect();
+        let kinds: Vec<_> = arrows.iter().flat_map(|a| &a.2).map(|part| &part.1).filter(|&kind| !memory.parts.contains_key(kind) && seen.insert(kind)).collect();
         let next = AtomicUsize::new(0);
         let work = || std::iter::from_fn(|| {
             let i = next.fetch_add(1, Ordering::Relaxed);
@@ -196,17 +195,7 @@ impl Plan {
             memory.spots += count;
         }
         let mut plan = Plan::empty(timing);
-        for (arrow, count, names, kind) in arrows {
-            let ((first, part), from) = (&memory.parts[&kind], plan.spots.len());
-            let group = &part.groups[0];
-            let relays = &mut plan.world.relays;
-            plan.spots.extend(part.spots.iter().enumerate().map(|(i, spot)| spot.renamed(&names, first + i, &part.world.relays, relays)));
-            plan.world.pistons.extend(part.world.pistons.iter().map(|p| Piston {
-                column: p.column + from,
-                victim: names[p.victim][0],
-                roles: p.roles.iter().map(|r| Role { carry: r.carry.iter().map(|c| c.renamed(|s| names[s][0])).collect(), ..r.clone() }).collect(),
-                ..*p
-            }));
+        for (arrow, count, sources) in arrows {
             let g = if let Some(g) = plan.groups.iter().position(|g| g.victim == arrow.0) { g } else {
                 plan.groups.push(Group { victim: arrow.0, moves: timing.words[arrow.0].moves.clone(), counts: vec![], arrows: vec![], shares: vec![] });
                 plan.groups.len() - 1
@@ -215,21 +204,33 @@ impl Plan {
             match count {
                 Some(count) => {
                     to.counts.push(count);
-                    to.arrows.push((arrow.1, arrow.2));
+                    to.arrows.push((timing.bringers(arrow), arrow.2));
                 }
                 None => to.counts = vec![to.moves.count()],
             }
-            for share in &group.shares {
-                to.shares.push(Share { arrow: to.counts.len() - 1, moves: share.moves.clone(), shoves: share.shoves.clone(), pistons: share.pistons, spots: share.spots.iter().map(|s| s + from).collect() });
+            for (names, kind) in sources {
+                let ((first, part), from) = (&memory.parts[&kind], plan.spots.len());
+                let relays = &mut plan.world.relays;
+                plan.spots.extend(part.spots.iter().enumerate().map(|(i, spot)| spot.renamed(&names, first + i, &part.world.relays, relays)));
+                plan.world.pistons.extend(part.world.pistons.iter().map(|p| Piston {
+                    column: p.column + from,
+                    victim: names[p.victim][0],
+                    roles: p.roles.iter().map(|r| Role { carry: r.carry.iter().map(|c| c.renamed(|s| names[s][0])).collect(), ..r.clone() }).collect(),
+                    ..*p
+                }));
+                for share in &part.groups[0].shares {
+                    to.shares.push(Share { arrow: to.counts.len() - 1, moves: share.moves.clone(), shoves: share.shoves.clone(), pistons: share.pistons, spots: share.spots.iter().map(|s| s + from).collect() });
+                }
             }
         }
-        // Where the arrows are free, several of them may have the same share.
+        // Where the arrows are free or come from a dot, there may be more pistons for the same share.
         for group in &mut plan.groups {
             group.shares.sort_by(|a, b| a.key().cmp(&b.key()));
             group.shares.dedup_by(|b, a| a.key() == b.key() && { a.spots.append(&mut b.spots); true });
             // Then pistons that different segments bring can take turns, if they move the same.
             let mut columns = HashMap::new();
-            for spot in group.shares.iter().filter(|_| group.arrows.is_empty()).flat_map(|share| &share.spots) {
+            let several = |share: &&Share| group.arrows.get(share.arrow).is_none_or(|arrow| arrow.0.count() > 1);
+            for spot in group.shares.iter().filter(several).flat_map(|share| &share.spots) {
                 let q = &mut plan.world.pistons[*spot];
                 let roles: Vec<_> = q.roles.iter().map(|r| (r.fire, r.x, r.track.moves.clone(), r.wait.clone(), r.shoves.clone())).collect();
                 q.column = *columns.entry((q.sticky, q.face, roles)).or_insert(q.column);

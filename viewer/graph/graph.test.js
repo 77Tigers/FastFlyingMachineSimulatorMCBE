@@ -210,3 +210,33 @@ test('a flyer fits in a link with its name and graph, and a damaged link says so
   assert.deepEqual(back.notes,notes);assert.deepEqual(back.bytes,bytes);
   for(const bad of ['','9'+link.slice(1),link.slice(0,-20),link.slice(0,40)+'!'+link.slice(41),'1AAAA'])await assert.rejects(unpackLink(bad),/damaged/);
 });
+
+test('a dot is who may bring a piston: in the text, in a flyer, and in what a run shows',()=>{
+  const text='{"segments":{"A":[0,0],"B":[1,0],"C":[2,0],"dot1":[1,1]},"arrows":["A-dot1","B-dot1","dot1>C 2","C>A 2","C>B 2"]}',graph=read(text);
+  assert.equal(write(graph),text);
+  for(const bad of ['["A-B","B>C 1"]','["A-dot1","dot1-dot2"]','["A-dot1","B>dot1 1"]','["A-dot1","B-dot1","dot1>A 1"]'])assert.throws(()=>read(`{"arrows":${bad}}`),undefined,bad);
+  const at=name=>graph.nodes.findIndex(node=>node.name===name),[one,...more]=flyersOf(4,graph.arrows.map(arrow=>({...arrow,src:at(arrow.src),dst:at(arrow.dst)})));
+  assert.deepEqual([more,one.nodes,one.dots,one.got,one.arrows[0]],[[],[0,1,2],[[0,1]],[2,2,2],{src:-1,dst:2,kind:'push',moves:2}]);
+  // A suggestion can give its moves to others, and the dots stay.
+  const all=randomChanges({count:3,...one},null,null);
+  assert.ok(all.some(change=>change.arrows.some(({src,moves})=>src===-1&&moves===1)));
+  assert.deepEqual(factsOf({count:3,...one},{loads:[1,1,1]}).partners.map(set=>[...set].sort()),[[2],[2],[0,1]]);
+
+  // Every 4 ticks A and B move, and the piston that pushes C two ticks later came with one of them, by chance.
+  const frame=(ab,c,cells={},lists={})=>serializeFlyer(flyer({'0,0,0':SLIME,'1000,3,0':piston(),'0,5,5':piston(),'0,6,5':piston(),
+    [`${ab},1,0`]:SLIME,[`${ab},1,3`]:HONEY,[`${c},0,2`]:SLIME,[`${ab},0,2`]:piston(),...cells},lists)).bytes;
+  let ab=5,c=9,random=1;
+  const record=recorder(frame(ab,c));
+  for(let tick=0;tick<600;tick++){
+    let cells={},lists={};
+    if(tick%4===0){
+      random=random*48271%2147483647;ab++;
+      const own=[[`${ab},1,0`],[`${ab},1,3`]];own[random%2].push(`${ab},0,2`);
+      cells={'0,5,5':piston({state:1}),'0,6,5':piston({state:1}),[`${ab},0,2`]:piston()|MOVING};lists={'0,5,5':own[0],'0,6,5':own[1]};
+    }
+    if(tick%4===2){c++;cells={[`${ab},0,2`]:piston({state:1})};lists={[`${ab},0,2`]:[`${c},0,2`]};}
+    record.record(frame(ab,c,cells,lists),[0,0,0]);
+  }
+  const {nodes,dots,edges,exact,sure,cycle}=record.graph();
+  assert.deepEqual([dots.map(dot=>dot.map(i=>nodes[i].x)),edges.map(({src,dst,kind,moves,ticks})=>[src,nodes[dst].x,kind,moves,ticks]),exact,sure,cycle],[[[5,5]],[[-1,9,'push',1,[2]]],true,false,4]);
+});

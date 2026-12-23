@@ -276,16 +276,17 @@ export function layout(nodes,edges,how='circle',wide=1){
 const tangled=(at,pairs)=>pairs.some(([a,b],k)=>pairs.slice(0,k).some(([c,d])=>a!==c&&a!==d&&b!==c&&b!==d&&crosses(at[a],at[b],at[c],at[d]))
   ||at.some((point,i)=>i!==a&&i!==b&&off(at[a],at[b],point)<.3));
 
-export const R=19; // of a node
+export const R=19,DOT=5; // of a segment, and of a dot
 /** The line of an arrow between nodes at a and b: straight if it is the only one between them (`alone`), else curved. Opposite arrows bend
- * away from each other; `nth` arrows before it already run the same way. `bars`: segments have a bar below them. Returns the path and its point at 0..1. */
-export function curve(a,b,nth=0,alone=false,bars=true){
+ * away from each other; `nth` arrows before it already run the same way. `bars`: segments have a bar below them. `dots`: whether a and b are
+ * dots. Returns the path and its point at 0..1. */
+export function curve(a,b,nth=0,alone=false,bars=true,dots=[false,false]){
   const length=distance(a,b),bend=alone?0:Math.min(.125*length,30)*(nth?2.3:1);
   const c=[(a[0]+b[0])/2-(b[1]-a[1])/length*bend,(a[1]+b[1])/2+(b[0]-a[0])/length*bend];
   // An arrow from below ends before the bar of the segment.
-  const bar=(p,gap)=>{const x=Math.abs(c[0]-p[0]),y=c[1]-p[1],d=distance(p,c);return bars&&y>0&&x*(R+11)<y*(R+2)?Math.max(gap,(R+11)*d/y):gap;};
+  const bar=(p,gap,dot)=>{if(dot)return gap-R+DOT;const x=Math.abs(c[0]-p[0]),y=c[1]-p[1],d=distance(p,c);return bars&&y>0&&x*(R+11)<y*(R+2)?Math.max(gap,(R+11)*d/y):gap;};
   const toward=(p,gap)=>{const d=distance(p,c);return [p[0]+(c[0]-p[0])/d*gap,p[1]+(c[1]-p[1])/d*gap];};
-  const start=toward(a,bar(a,R+1)),end=toward(b,bar(b,R+3));
+  const start=toward(a,bar(a,R+1,dots[0])),end=toward(b,bar(b,R+3,dots[1]));
   return {d:`M${start} Q${c} ${end}`,at:t=>[0,1].map(i=>(1-t)**2*start[i]+2*t*(1-t)*c[i]+t*t*end[i])};
 }
 export const strokeWidth=moves=>.8+1.2*Math.sqrt(moves);
@@ -296,5 +297,5 @@ export function arrowHeads(svg){
     el('marker',{id:`arrow-${kind}`,viewBox:'0 0 10 10',refX:8.5,refY:5,markerWidth:11,markerHeight:11,orient:'auto',markerUnits:'userSpaceOnUse'},defs));
 }
 
-/** The bodies drawn purple, in the graph and in the flyer: a body itself, or both ends of an arrow. */
-export const bodiesOf=item=>!item||item.move?[]:item.arrow?[item.arrow.src,item.arrow.dst]:[item.body];
+/** The bodies drawn purple, in the graph and in the flyer: a body itself, or both ends of an arrow (`from`: all who may bring its pistons, if it comes from a dot). */
+export const bodiesOf=item=>!item||item.move?[]:item.arrow?[...item.arrow.from??[item.arrow.src],item.arrow.dst]:[item.body];

@@ -2,7 +2,7 @@
 //! out their moves the same way, that is good for all of them or bad for all of them, so more flyers are very good and more are very bad.
 //! Only the good ones count in the end.
 use super::symmetry::later;
-use super::{Plan, Builder, State};
+use super::{Bits, Plan, Builder, State};
 
 /// A group whose segment does the same some ticks earlier than this one. `shares`: for each share there the same one here, if there is one.
 struct Mate {
@@ -20,13 +20,18 @@ impl Mates {
     pub fn new(plan: &Plan) -> Self {
         let c = plan.world.c;
         let later = |s: usize, tick: i32| later(&plan.world.segments[s].moves, tick, c);
+        let words = |all: &Bits, tick: i32| {
+            let mut words: Vec<Bits> = all.iter().map(|s| later(s, tick)).collect();
+            words.sort();
+            words
+        };
         Mates(plan.groups.iter().map(|to| {
             let mut out = vec![];
             for (group, from) in plan.groups.iter().enumerate().filter(|g| g.1.victim != to.victim && !to.arrows.is_empty() && g.1.arrows.len() == to.arrows.len()) {
                 for tick in (0..c).filter(|&tick| later(from.victim, tick) == later(to.victim, 0)) {
                     let mut pairings: Vec<Vec<usize>> = vec![vec![]];
-                    for (&(source, pull), &count) in from.arrows.iter().zip(&from.counts) {
-                        let same = |j: usize| to.arrows[j].1 == pull && to.counts[j] == count && later(source, tick) == later(to.arrows[j].0, 0);
+                    for (&(ref sources, pull), &count) in from.arrows.iter().zip(&from.counts) {
+                        let same = |j: usize| to.arrows[j].1 == pull && to.counts[j] == count && words(sources, tick) == words(&to.arrows[j].0, 0);
                         pairings = pairings.iter().flat_map(|some| (0..to.arrows.len()).filter(|&j| !some.contains(&j) && same(j)).map(|j| [&some[..], &[j]].concat())).collect();
                         pairings.truncate(PAIRINGS);
                     }
