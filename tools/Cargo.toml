@@ -9,6 +9,11 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+# The tests build flyers, which is many times slower unoptimised (GitHub stops the tests after 10 minutes).
+# Debug assertions and overflow checks stay on.
+[profile.test]
+opt-level = 2
+
 [dependencies]
 fastflyer = { path = ".." }
 fastsim = { path = "../fastsim" }

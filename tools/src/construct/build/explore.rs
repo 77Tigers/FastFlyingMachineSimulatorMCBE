@@ -334,6 +334,8 @@ pub struct Explorer {
     least: usize,
     /// The arrows, if they have to stay.
     same: Option<Arrows>,
+    /// When to stop trying changes, if there is a time limit. A web page has none: it counts meetings, and it has no clock.
+    until: Option<std::time::Instant>,
     /// Per edit: how often it was tried, kept, and gave the lightest one so far.
     pub used: [[usize; 3]; EDITS.len()],
 }
@@ -357,7 +359,7 @@ impl Explorer {
         }
         let mut pool = Pool(BTreeMap::new());
         pool.add(best.clone());
-        Explorer { desk: Desk { mixer: Mixer(seed * 1000 + me as u64), without, locked: rules.locked.len() }, memory: Memory::default(), pool, best, least: if rules.keep || rules.same { n } else { 0 }, same: rules.same.then(|| arrows(start)).flatten(), used: Default::default() }
+        Explorer { desk: Desk { mixer: Mixer(seed * 1000 + me as u64), without, locked: rules.locked.len() }, memory: Memory::default(), pool, best, least: if rules.keep || rules.same { n } else { 0 }, same: rules.same.then(|| arrows(start)).flatten(), until: None, used: Default::default() }
     }
 
     /// The lightest flyer that any of the builders found.
@@ -370,12 +372,13 @@ impl Explorer {
         score(&self.best.loads)
     }
 
-    /// Changes flyers until it has met the others so many times.
+    /// Changes flyers until it has met the others so many times. Past the time limit it meets them at once.
     pub async fn go(&mut self, crew: &Crew<'_>, meetings: usize, watch: Watch<'_>) {
         for _ in 0..meetings {
             let mut work = 0;
             let mut new: Vec<Site> = vec![];
-            while work < WORK {
+            // The time is looked at after every change: with a large graph one takes long, and all the work up to a meeting many minutes.
+            while work < WORK && self.until.is_none_or(|until| std::time::Instant::now() < until) {
                 let (which, site) = self.change(&mut work);
                 self.used[which][0] += 1;
                 let Some(site) = site.filter(|site| site.size() >= self.least && self.pool.add(site.clone())) else { continue };
@@ -462,6 +465,7 @@ pub fn explore(start: &Layout, without: Without, rules: &Rules, seconds: f64, se
     let began = std::time::Instant::now();
     let all = crew::threads(BUILDERS, async |crew| {
         let mut explorer = Explorer::new(start, without, rules, seed, crew.me);
+        explorer.until = Some(began + std::time::Duration::from_secs_f64(seconds));
         loop {
             explorer.go(&crew, 1, watch).await;
             if crew.share(0..crew.count, began.elapsed().as_secs_f64() >= seconds).await.contains(&true) {

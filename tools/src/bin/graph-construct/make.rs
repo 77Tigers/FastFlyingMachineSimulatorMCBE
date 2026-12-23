@@ -1,8 +1,8 @@
 //! Makes flyers: from a timing, or lighter ones from another flyer.
 use super::{open, options::Options, timing};
 use fastflyer_tools::construct::{build, layout::Layout, plan::Plan, timing::{Timing, Without}};
-use std::sync::Mutex;
-use std::time::Instant;
+use std::sync::{mpsc::channel, Mutex};
+use std::time::{Duration, Instant};
 
 /// Whether it flies at its push limit, or else what it takes.
 fn verdict(layout: &Layout) -> String {
@@ -59,22 +59,40 @@ fn compare(plan: &Plan, steps: usize, seeds: u64, known: Option<&Layout>, why: b
     println!("mean {:.2} weight {:.3} {:?} {} ms each", mean(&|a| a.0 as f64), mean(&|a| a.1), all.iter().map(|a| a.0).collect::<Vec<_>>(), began.elapsed().as_millis() as usize / all.len());
 }
 
+/// How long `explore` waits for its builders after its time, in seconds.
+const LATE: f64 = 5.0;
+
 pub fn explore(options: &Options) {
     let layout = open(options.word(0, "FLYER")).unwrap();
-    let (seconds, seed) = (options.count(1, "SECONDS"), options.maybe(2).map_or(1, |_| options.count(2, "SEED")));
+    let (seconds, seed): (f64, u64) = (options.count(1, "SECONDS"), options.maybe(2).map_or(1, |_| options.count(2, "SEED")));
     let locked = options.get("--lock").map_or(vec![], |list| list.split(',').map(|s| s.parse().expect("SEGMENT,..")).collect());
     let rules = build::explore::Rules { keep: options.has("--keep"), same: options.has("--same"), locked };
     let without = options.get("--without").map_or(Without::default(), |blocks| Without::read(blocks.split(',')).unwrap());
-    let (began, least) = (Instant::now(), Mutex::new(vec![usize::MAX]));
-    let (best, did) = build::explore::explore(&layout, without, &rules, seconds, seed, &|loads, _| {
-        let mut least = least.lock().unwrap();
-        if loads < &least[..] {
-            if loads[0] < least[0] { println!("{:6.2} s: PL {}, {} segments", began.elapsed().as_secs_f64(), loads[0], loads.len()); }
-            *least = loads.to_vec();
-        }
+    // Planning one change of a large graph can take minutes, and nothing stops it. So the builders have threads of their own, and when
+    // they are not done in time, this takes the lightest flyer that they have sent. They go when the program does.
+    let (send, hear) = channel();
+    let start = layout.clone();
+    std::thread::spawn(move || {
+        let (began, least) = (Instant::now(), Mutex::new(vec![usize::MAX]));
+        let done = build::explore::explore(&start, without, &rules, seconds, seed, &|loads, layout| {
+            let mut least = least.lock().unwrap();
+            if loads < &least[..] {
+                if loads[0] < least[0] { println!("{:6.2} s: PL {}, {} segments", began.elapsed().as_secs_f64(), loads[0], loads.len()); }
+                *least = loads.to_vec();
+                let _ = send.send((layout(), None));
+            }
+        });
+        let _ = send.send((done.0, Some(done.1)));
     });
+    let until = Instant::now() + Duration::from_secs_f64(seconds + LATE);
+    let mut best = layout;
+    let did = loop {
+        let Ok((next, did)) = hear.recv_timeout(until.saturating_duration_since(Instant::now())) else { break None };
+        best = next;
+        if did.is_some() { break did; }
+    };
     if options.has("--why") {
-        print!("{did}");
+        print!("{}", did.as_deref().unwrap_or("the builders were not done in time\n"));
     }
     let mut loads = best.loads();
     loads.sort_by(|a, b| b.cmp(a));

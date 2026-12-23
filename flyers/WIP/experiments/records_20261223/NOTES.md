@@ -152,7 +152,8 @@ The normal ring of 12 next to it: 32, 32, 34, 34. So over all rounds that ring g
   (`near/nine_segments_9rt`). Then 3 million steps, 4 builds: PL35, with 2, 2, 3 and 4 segments at 35
   (mean 33.89 to 34.22). So it equals the record and PL34 looks possible, but 14 long builds did not reach it.
 - The explorer from the two nearest ones: PL35, two segments at 35, mean 33.56 at best (`near/nine_segments_9rt_one_pull`: one move of one segment is a pull). It was given 12
-  minutes and took 49 and 46: it looks at the clock only after a fixed amount of work (one meeting of its builders), and a plan takes 20 to 40 s here.
+  minutes and took 49 and 46: it looks at the clock only after a fixed amount of work (one meeting of its builders), and a plan takes 20 to 40 s here. Fixed since (branch fix-slow-tests): the command now stops 5 s after its time at the latest.
+  On this graph one planning call of a changed graph takes more than 100 s, so those explorer runs tried only a few changes and say little.
 
 ## Next
 - mmwmmw: 10 own blocks per segment in place of 11, or 4 rides without more glue. 3 bps at PL10 with 14 to 18 segments.
