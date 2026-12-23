@@ -353,6 +353,13 @@ mod tests {
     }
 
     #[test]
+    fn it_can_start_while_a_stroke_moves_several_segments() {
+        // Three segments move at even ticks and three at odd ones, so some block is always on its way.
+        let layout = built("word 001010001010\nword 100010100010\nword 101000101000\nword 000101000101\nword 010100010100\nword 010001010001\narrow 0 push 2 4\narrow 1 push 0 4\narrow 2 push 1 4\narrow 3 push 4 4\narrow 4 push 5 4\narrow 5 push 3 4\n", 1);
+        assert!(layout.world.pistons.iter().any(|q| !q.roles[0].shoves.is_empty()));
+    }
+
+    #[test]
     fn a_flyer_is_read_whole_whenever_its_clock_starts() {
         let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../flyers/bank/pl16/six_segments_3p33.flyer");
         let layout = import::layout(&fastflyer::Flyer::load(file).unwrap()).unwrap();

@@ -70,7 +70,10 @@ impl Layout {
             }
         }
         for (owner, victim) in owners {
-            f.set_piston_blocks(owner, std::mem::take(&mut taken[victim])).unwrap();
+            // With those of segments that the same stroke moves.
+            let with = world.together.iter().filter(|j| (j.of, j.tick as i32) == (victim, (t - 1).rem_euclid(world.c))).map(|j| j.with);
+            let blocks = [victim].into_iter().chain(with).flat_map(|s| std::mem::take(&mut taken[s])).collect();
+            f.set_piston_blocks(owner, blocks).unwrap();
         }
         f
     }
