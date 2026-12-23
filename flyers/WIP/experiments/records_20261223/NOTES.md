@@ -146,7 +146,8 @@ The normal ring of 12 next to it: 32, 32, 34, 34. So over all rounds that ring g
 - The same 100,000 steps for each: **ring of nine, each pushed 6 by the one 2 ticks later (`ring9_9rt.t`): PL38, mean 36.4**; the record's graph PL39, mean 38.0; the best random
   mix PL44; push 4 from 2 later and 2 from 4 later PL46; push 2 and 4 PL55.
 - Long builds of that ring: 800,000 steps PL35 in 6 of 8 (mean 34.2 to 34.8), PL36 in 2; 4 million steps PL35 twice, one with only two segments at 35 and mean 33.67
-  (`near/nine_segments_9rt`). So it equals the record and PL34 looks possible.
+  (`near/nine_segments_9rt`). Then 3 million steps, 4 builds: PL35, with 2, 2, 3 and 4 segments at 35
+  (mean 33.89 to 34.22). So it equals the record and PL34 looks possible, but 14 long builds did not reach it.
 
 ## Next
 - mmwmmw: 10 own blocks per segment in place of 11, or 4 rides without more glue. 3 bps at PL10 with 14 to 18 segments.
