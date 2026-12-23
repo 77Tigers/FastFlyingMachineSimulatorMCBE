@@ -53,7 +53,7 @@ impl Builder<'_> {
         });
         for i in 0..state.sources.len() {
             if !state.pistons.iter().any(|p| p.source == i || p.blocks.contains(&i)) {
-                state.sources[i].take().iter().for_each(|o| touched[o.segment] = true);
+                state.sources[i].take().iter().for_each(|o| [o.segment, self.passer(o)].iter().for_each(|&s| touched[s] = true));
             }
         }
         for s in (0..self.n).filter(|&s| touched[s] && state.leads(s)).collect::<Vec<_>>() {
@@ -241,11 +241,10 @@ impl Builder<'_> {
             let source = if let Some(i) = have { i } else {
                 self.why = Miss::Power;
                 let source = power.iter().find_map(|o| self.source(&mut next, o.2.clone()))?;
-                touched.push(source.segment);
+                touched.extend([source.segment, self.passer(&source)]);
                 Self::add(&mut next, source)
             };
             next.pistons.last_mut().unwrap().source = source;
-            self.hold(&mut next, &mut touched);
             Some((next, touched))
         })?;
         touched.sort_unstable();
@@ -260,23 +259,9 @@ impl Builder<'_> {
         Some(next)
     }
 
-    /// The segment of the glue that a source powers through.
+    /// The segment of the glue that a source powers through, or else its own.
     pub(super) fn passer(&self, source: &Source) -> usize {
         source.relay.map_or(source.segment, |r| self.plan.world.relays[r].to)
-    }
-
-    /// The glue of another segment that a source powers through, if it does.
-    pub(super) fn passed(&self, source: &Source) -> Option<(usize, At)> {
-        source.relay.and(source.through).map(|glue| (self.passer(source), glue))
-    }
-
-    /// The last piston needs the glue that its power goes through, if that is of another segment.
-    pub(super) fn hold(&self, state: &mut State, touched: &mut Vec<usize>) {
-        let last = state.pistons.last_mut().unwrap();
-        if let Some(need) = self.passed(state.sources[last.source].as_ref().unwrap()) {
-            touched.push(need.0);
-            if !last.needs.contains(&need) { last.needs.push(need); }
-        }
     }
 
     /// The observers or lightning rods for this power of a piston in this place, on every side of the glue that they face.

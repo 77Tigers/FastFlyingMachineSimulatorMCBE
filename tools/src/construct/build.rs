@@ -82,7 +82,7 @@ struct Placed {
     orbit: usize,
     spot: usize,
     at: At,
-    /// Glue that it needs, with its segment.
+    /// Glue that it needs, with its segment. What its power goes through is not in here: that stays as long as the source, see `Builder::needed`.
     needs: Few<(usize, At)>,
     /// The sources that it needs: its power, the redstone blocks that it pushes, and what pushes it from behind, if that is no glue.
     source: usize,

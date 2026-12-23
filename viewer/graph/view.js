@@ -277,11 +277,10 @@ const tangled=(at,pairs)=>pairs.some(([a,b],k)=>pairs.slice(0,k).some(([c,d])=>a
   ||at.some((point,i)=>i!==a&&i!==b&&off(at[a],at[b],point)<.3));
 
 export const R=19,DOT=5; // of a segment, and of a dot
-/** The line of an arrow between nodes at a and b: straight if it is the only one between them (`alone`), else curved. Opposite arrows bend
- * away from each other; `nth` arrows before it already run the same way. `bars`: segments have a bar below them. `dots`: whether a and b are
- * dots. Returns the path and its point at 0..1. */
-export function curve(a,b,nth=0,alone=false,bars=true,dots=[false,false]){
-  const length=distance(a,b),bend=alone?0:Math.min(.125*length,30)*(nth?2.3:1);
+/** The line of an arrow between nodes at a and b. `bent`: how far it bends, 0 is straight; opposite arrows bend away from each other.
+ * `bars`: segments have a bar below them. `dots`: whether a and b are dots. Returns the path and its point at 0..1. */
+export function curve(a,b,bent=0,bars=true,dots=[false,false]){
+  const length=distance(a,b),bend=Math.min(.125*length,30)*bent;
   const c=[(a[0]+b[0])/2-(b[1]-a[1])/length*bend,(a[1]+b[1])/2+(b[0]-a[0])/length*bend];
   // An arrow from below ends before the bar of the segment.
   const bar=(p,gap,dot)=>{if(dot)return gap-R+DOT;const x=Math.abs(c[0]-p[0]),y=c[1]-p[1],d=distance(p,c);return bars&&y>0&&x*(R+11)<y*(R+2)?Math.max(gap,(R+11)*d/y):gap;};

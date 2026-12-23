@@ -259,10 +259,10 @@ impl Builder<'_> {
         Some(())
     }
 
-    /// The glue of segment s that its pistons and observers need.
+    /// The glue of segment s that pistons need, or that power goes through.
     pub(super) fn needed(&self, state: &State, s: usize) -> Vec<At> {
         let pistons = state.pistons.iter().flat_map(|p| p.needs.iter().filter(|n| n.0 == s).map(|n| n.1));
-        pistons.chain(state.sources.iter().flatten().filter(|o| o.segment == s && o.relay.is_none()).filter_map(|o| o.through)).collect()
+        pistons.chain(state.sources.iter().flatten().filter(|o| self.passer(o) == s).filter_map(|o| o.through)).collect()
     }
 
     /// Takes away the glue of segment s and its images that nothing needs.

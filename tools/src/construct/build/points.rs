@@ -566,7 +566,6 @@ impl Builder<'_> {
             Self::add(&mut next, source)
         };
         next.pistons.push(new);
-        self.hold(&mut next, &mut vec![]);
         if state.symmetry.is_some() {
             self.repeat(state, &mut next)?;
             atoms = self.atoms(&next);
@@ -640,7 +639,7 @@ impl Builder<'_> {
             self.loose = true;
             first[stuck] = k;
             if k % 4 == 0 {
-                let powers = |p: &Placed| [p.source].iter().chain(p.blocks.iter()).any(|&i| base.sources[i].as_ref().is_some_and(|o| o.segment == stuck));
+                let powers = |p: &Placed| [p.source].iter().chain(p.blocks.iter()).any(|&i| base.sources[i].as_ref().is_some_and(|o| o.segment == stuck || self.passer(o) == stuck));
                 let own: Vec<&Placed> = base.pistons.iter().filter(|p| p.needs.iter().any(|n| n.0 == stuck) || powers(p)).collect();
                 let (orbit, job) = own.get(self.mixer.below(own.len())).map(|p| (p.orbit, p.job))?;
                 self.remove(&mut base, |p| p.orbit == orbit);

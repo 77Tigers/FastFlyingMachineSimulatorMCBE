@@ -299,7 +299,6 @@ impl Builder<'_> {
                 }
             }
             placed.source = state.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).any(|a| want.fed(at, a)))).ok_or((3, "something else powers it"))?;
-            if let Some(need) = self.passed(state.sources[placed.source].as_ref().unwrap()) { placed.needs.push(need); }
             Ok(placed)
         };
         let mut far = (0, "no piston of the plan spends the cycle like it");
@@ -318,10 +317,10 @@ mod tests {
     use super::*;
     use crate::construct::import;
 
-    /// Builds a timing with the usual steps, and flies the result.
-    fn built(timing: &str) -> Layout {
+    /// Builds a timing with half the usual steps, and flies the result.
+    fn built(timing: &str, seed: u64) -> Layout {
         let plan = Plan::new(&Timing::read(timing).unwrap()).unwrap();
-        let layout = crate::construct::build::build(&plan, crate::construct::build::usual_steps(&plan) / 2, 1, None).unwrap();
+        let layout = crate::construct::build::build(&plan, crate::construct::build::usual_steps(&plan) / 2, seed, None).unwrap();
         assert_eq!(layout.problems(), Vec::<String>::new());
         assert!(layout.flies(layout.limit(), 4, 30));
         layout
@@ -330,19 +329,27 @@ mod tests {
     #[test]
     fn a_piston_shoves_what_it_pushes_when_its_source_takes_it() {
         // Three pistons push once and shove once, and what one stroke moves may touch.
-        let layout = built("word 00101000\nword 10100000\nword 10000010\nword 00001010\narrow 0 push 1 2\narrow 1 push 2 2\narrow 2 push 3 2\narrow 3 pull 1 1\narrow 3 pull 2 1\n");
+        let layout = built("word 00101000\nword 10100000\nword 10000010\nword 00001010\narrow 0 push 1 2\narrow 1 push 2 2\narrow 2 push 3 2\narrow 3 pull 1 1\narrow 3 pull 2 1\n", 1);
         assert!(layout.world.pistons.iter().any(|q| !q.roles[0].shoves.is_empty()));
         assert!(layout.limit() <= 9);
     }
 
     #[test]
     fn pistons_that_go_along_by_chance_take_turns() {
-        let layout = built("word 010010010010\nword 100100100100\nword 001001001001\n");
+        let layout = built("word 010010010010\nword 100100100100\nword 001001001001\n", 1);
         assert_eq!(layout.pistons.len(), 12);
         assert!(layout.world.pistons.iter().all(|q| q.firings().count() == 4 && q.firings().all(|ways| ways.len() > 1)));
         // And the builder can go on from it.
         let again = import::layout(&layout.flyer(layout.limit())).unwrap();
         assert_eq!(missing(&again).unwrap(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn glue_that_power_goes_through_stays_as_long_as_the_power() {
+        // Observers here power pistons through glue of another segment, and other pistons push those observers.
+        for seed in 1..=8 {
+            built("word 10000010\nword 10100000\nword 10001000\nword 00001010\nword 10100000\nword 00001010\narrow 0 pull 1 1\narrow 0 push 2 1\narrow 1 push 0 2\narrow 2 pull 0 1\narrow 2 push 3 1\narrow 3 pull 2 1\narrow 3 pull 4 1\narrow 4 push 3 2\narrow 5 push 1 2\n", seed);
+        }
     }
 
     #[test]

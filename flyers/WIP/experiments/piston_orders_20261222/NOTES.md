@@ -75,3 +75,9 @@ kind and a number of moves. It means "may": the builder can use all of those seg
   (`reshare`). It is not perfect: of 135 graphs with 1 to 4 dots added, 17 got lighter and 5 got heavier, though the segments could do as before.
 - **Cost** (12 graphs, 2 seeds each): builds take 12% longer with 1 to 3 dots, PL sum 311 without, 315 and 316 with. Estimates take about 10 to 20% longer. Without dots all is as it was:
   108 estimates are the same.
+
+## Flyers that did not fly (fixed 2026-12-23)
+
+Half of the builds of tm_7pl's timing (20 of 40 seeds) did not fly: two or more pistons without power. An observer can power pistons through glue of another segment. Only those pistons
+kept that glue, not the observer, so when they went and the observer stayed (another piston pushed it), the glue could go. The observer still counted as power for the next piston. Now a
+power block keeps the glue that it powers through, of whatever segment (`Builder::needed`): 0 of 40 fail, and PL8 comes out 16 times instead of 11.

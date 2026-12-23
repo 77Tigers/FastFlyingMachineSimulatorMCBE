@@ -846,15 +846,29 @@ $('suggestions').onmouseleave=()=>showAdvice();
 const toGraph=([x,y])=>[(x-view.x)/view.scale,(y-view.y)/view.scale];
 const bounds=nodes=>[Math.min(...nodes.map(node=>node.x)),Math.min(...nodes.map(node=>node.y)),
   Math.max(...nodes.map(node=>node.x)),Math.max(...nodes.map(node=>node.y))];
-/** Each arrow with its line. */
+/** Every arrow with its line and how far that will bend (`goal`): not if it is the only one between its segments, and further if another one runs
+ * the same way. */
 function lines(nodes=graph.nodes,arrows=graph.arrows){
   const at=new Map(nodes.map(node=>[node.name,[node.x,node.y]])),used=new Map(),between=new Map(),both=({src,dst})=>[src,dst].sort().join('|');
   // One by way of a dot counts too, so that nothing moves when that comes.
   for(const {src,dst} of arrows)for(const from of new Set([src,...bringersOf({arrows},src)])){const pair=both({src:from,dst});between.set(pair,(between.get(pair)||0)+1);}
   return arrows.map(arrow=>{
     const pair=`${arrow.src}>${arrow.dst}`,nth=used.get(pair)||0;used.set(pair,nth+1);
-    return {arrow,line:curve(at.get(arrow.src),at.get(arrow.dst),nth,between.get(both(arrow))===1,shown('moves'),[isDot(arrow.src),isDot(arrow.dst)])};
+    const goal=between.get(both(arrow))===1?0:nth?2.3:1;
+    return {arrow,goal,line:curve(at.get(arrow.src),at.get(arrow.dst),bends.get(arrow)??goal,shown('moves'),[isDot(arrow.src),isDot(arrow.dst)])};
   });
+}
+/** How far every arrow bends now. That changes smoothly, see `bend`. */
+const bends=new WeakMap();
+let bending=0; // when they last bent further, 0 if all are where they should be
+/** Bends these arrows a part of the way to their goal, and has the rest drawn after that. */
+function bend(items){
+  const time=performance.now(),part=bending?1-Math.exp((bending-time)/EASE):0;let done=true;
+  for(const {arrow,goal} of items){
+    const from=bends.get(arrow)??goal,far=goal-from,there=Math.abs(far)<.02;
+    bends.set(arrow,there?goal:from+far*part);done&&=there;
+  }
+  bending=done?0:time;if(!done)draw();
 }
 function under(point){
   const at=toGraph(point),node=[...graph.nodes].reverse().find(({name,x,y})=>distance(at,[x,y])<=(isDot(name)?DOT+5:R+4));
@@ -938,7 +952,7 @@ function fit(){
 }
 
 // ---- As the camera sees it: while it turns, the segments follow it; once it has been still for a while, they are arranged so that arrows do not cross, in a worker.
-const STILL=500,EASE=70,CLOSE=35; // ms; CLOSE: how closely they follow while the camera turns
+const STILL=500,EASE=70,CLOSE=35; // ms; EASE: how fast things glide to their place; CLOSE: how closely they follow while the camera turns
 /** {nodes, goal: where they go, settled: that is for good, at: the time of the last frame or 0, still: since when the camera is, timer} */
 let turning=null;
 /** Whether the graph stays as it is while the camera turns. */
@@ -1060,10 +1074,17 @@ function paint(){
   }
   // A suggestion that the mouse points at: what it adds glows, what it takes away fades.
   const after=preview&&(preview.find?afterFind(preview):afterAdvice(preview)),nodes=after?after.nodes:graph.nodes;
-  let drawn=lines().map(item=>({...item,status:''}));
+  const old=new Map(graph.arrows.map(arrow=>[nameOf(arrow),arrow])),draft=press?.mode==='arrow'?press.draft:null;
+  // The others make room for a dragged arrow as soon as it can be attached; if it is there already, the dragged one goes where that is.
+  if(draft)Object.assign(draft,{dst:target,kind:target&&isDot(target)?'line':press.kind});
+  const more=after?after.arrows.filter(arrow=>!old.has(nameOf(arrow))):target&&!old.has(nameOf(draft))?[draft]:[],all=[...graph.arrows,...more];
+  const goals=lines(nodes,all);
+  if(draft&&!more.length)goals.push({arrow:draft,goal:target?goals.find(({arrow})=>sameArrow(draft)(arrow)).goal:0});
+  bend(goals);
+  let drawn=lines(nodes,all).filter(({arrow})=>arrow!==draft).map(item=>({...item,status:''}));
   if(after){
-    const next=new Map(after.arrows.map(arrow=>[nameOf(arrow),arrow])),old=new Map(graph.arrows.map(arrow=>[nameOf(arrow),arrow]));
-    drawn=lines(nodes,[...graph.arrows,...after.arrows.filter(arrow=>!old.has(nameOf(arrow)))]).map(({arrow,line})=>{
+    const next=new Map(after.arrows.map(arrow=>[nameOf(arrow),arrow]));
+    drawn=drawn.map(({arrow,line})=>{
       const was=old.get(nameOf(arrow)),is=next.get(nameOf(arrow));
       return {arrow:is??arrow,line,status:!was?'added':!is?'gone':is.moves!==was.moves?'changed':''};
     });
@@ -1080,13 +1101,13 @@ function paint(){
     const count=el('text',{x:a,y:b+4,class:classes('count',on,(status==='added'||status==='changed')&&'changed',extra&&'longer')},labels);
     count.textContent=extra?`+${extra}`:`${!after&&varies(arrow)?'~':''}${rounded(arrow.moves)}`;painted?.arrows.push([path,count]);
   });
-  if(press?.mode==='arrow'){
+  if(draft){
     const from=nodeNamed(press.item.node),to=target&&nodeNamed(target),onto=press.onto&&lines().find(({arrow})=>arrow===press.onto).line.at(.5);
     const end=to?[to.x,to.y]:onto??toGraph(mouse),line=onto||target&&isDot(target);
     if(onto)el('circle',{cx:end[0],cy:end[1],r:DOT,class:'dot draft'},layer);
     if(!to&&press.fresh)el('circle',{cx:end[0],cy:end[1],r:R,class:'draft'},layer);
     if(distance([from.x,from.y],end)>R+6){
-      const dots=[isDot(from.name),!!line],d=to||onto||press.fresh?curve([from.x,from.y],end,0,!to||line,shown('moves'),dots).d:`M${from.x},${from.y} L${end}`;
+      const dots=[isDot(from.name),!!line],d=to||onto||press.fresh?curve([from.x,from.y],end,bends.get(draft),shown('moves'),dots).d:`M${from.x},${from.y} L${end}`;
       el('path',{d,class:`arrow draft ${line?'line':press.kind}`,...!line&&{'marker-end':`url(#arrow-${press.kind})`}},layer);
     }
   }
@@ -1159,7 +1180,7 @@ function startDrag(){
     press.mode='move';
     const names=selection.has(item.node)?selection:new Set([item.node]);
     press.moving=graph.nodes.filter(node=>names.has(node.name)).map(node=>({node,x:node.x,y:node.y}));
-  }else{press.mode='arrow';press.kind=kindOf(button);}
+  }else{press.mode='arrow';press.kind=kindOf(button);press.draft={src:item.node};bends.set(press.draft,0);}
 }
 board.addEventListener('pointermove',event=>{
   const came=!mouse;
@@ -1206,7 +1227,9 @@ board.addEventListener('pointerup',event=>{
   else if(ended.mode==='arrow'&&(ended.over||ended.fresh)){
     port.remember();
     const to=ended.over??addNode(toGraph(mouse));
-    connect([ended.item.node],to,ended.kind);if(!ended.over)selection=new Set([to]);
+    connect([ended.item.node],to,ended.kind);
+    const made=graph.arrows.at(-1);if(!bends.has(made))bends.set(made,bends.get(ended.draft)); // it goes on bending
+    if(!ended.over)selection=new Set([to]);
     changed();
   }
   else if(ended.mode==='move'||ended.mode==='shape')arranged();
