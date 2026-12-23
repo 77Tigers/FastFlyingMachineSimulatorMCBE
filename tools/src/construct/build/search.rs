@@ -144,7 +144,7 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
         let heat = |round: usize| b.heat(known.is_some()) * (1.0 - round as f64 / ROUNDS as f64);
         let heat = (heat(round), heat(round + 1));
         if let Some(found) = found {
-            found.energy = b.price.all(&b.loads(&found.state));
+            found.energy = b.energy(&found.state);
             improve(b, found, steps / ROUNDS / (count / size), heat, crew, team.clone(), Mixer((seed * count as u64 + team.start as u64) << 32 | (1 + round) as u64)).await;
         }
     };
@@ -214,6 +214,8 @@ async fn improve(b: &mut Builder<'_>, found: &mut Found, steps: usize, heat: (f6
             b.misses[Miss::Graft as usize] += usize::from(next.is_none());
             first &= !next.is_some_and(|next| b.accept(found, next, most));
         }
+        b.notice(&found.state);
+        found.energy = b.energy(&found.state);
         std::mem::swap(&mut b.mixer, &mut same);
     }
 }
@@ -251,7 +253,7 @@ impl Builder<'_> {
                 continue;
             };
             let loads = self.loads(&state);
-            let energy = self.energy(&loads);
+            let energy = self.energy(&state);
             if found.as_ref().is_none_or(|f| energy < f.energy) {
                 found = Some(Found { best: state.clone(), state, energy, rank: ranked(&loads) });
             }
@@ -266,7 +268,7 @@ impl Builder<'_> {
             return None;
         };
         let loads = self.loads(&state);
-        Some(Found { best: state.clone(), energy: self.energy(&loads), rank: ranked(&loads), state })
+        Some(Found { best: state.clone(), energy: self.energy(&state), rank: ranked(&loads), state })
     }
 
     fn tell(&self, found: &Found) {
@@ -283,7 +285,7 @@ impl Builder<'_> {
         while self.steps < end {
             let most = self.most(energy, heat);
             let Some(next) = self.change(now.as_ref().unwrap_or(&found.state), at, most) else { continue };
-            let new = self.energy(&self.loads(&next));
+            let new = self.energy(&next);
             if new <= most {
                 (energy, now) = (new, Some(next));
             }
@@ -304,13 +306,12 @@ impl Builder<'_> {
 
     /// Goes on from here if it is not too heavy.
     pub(super) fn accept(&self, found: &mut Found, next: State, most: f64) -> bool {
-        let loads = self.loads(&next);
-        let energy = self.energy(&loads);
+        let energy = self.energy(&next);
         if energy > most {
             return false;
         }
         (found.state, found.energy) = (next, energy);
-        let rank = ranked(&loads);
+        let rank = ranked(&self.loads(&found.state));
         if rank < found.rank {
             (found.rank, found.best) = (rank, found.state.clone());
             self.tell(found);

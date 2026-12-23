@@ -1,5 +1,5 @@
 """Which score gives lighter flyers? Every score builds the same graphs from scratch, with the same seeds and as many steps.
-bench.py EXE GRAPHS OUT.jsonl SEEDS SCORE...   GRAPHS: a folder of timing files. SCORE: what the exe reads in SCORE; `base` is the builder as it is. Goes on where OUT stopped.
+bench.py EXE GRAPHS OUT.jsonl FROM-TO SCORE...   GRAPHS: a folder of timing files. SCORE: what the exe reads in SCORE; `base` is the builder as it is. Goes on where OUT stopped.
 bench.py OUT.jsonl   the table: PL compared with base over the same graphs and seeds, with its standard error (over graphs)."""
 import collections, concurrent.futures, glob, json, os, re, statistics as st, subprocess, sys, threading
 
@@ -28,7 +28,7 @@ def main(exe, graphs, out, seeds, *scores):
         if os.path.exists(name): os.remove(name)
         with lock, open(out, 'a') as f:
             print(json.dumps(dict(score=score, graph=os.path.basename(graph), seed=seed, loads=[int(l) for l in found[1].split(',')] if found else None)), file=f)
-    jobs = [(s, g, k) for k in range(int(seeds)) for g in sorted(glob.glob(graphs + '/*.txt')) for s in scores if (s, os.path.basename(g), k) not in done]
+    jobs = [(s, g, k) for k in range(*map(int, seeds.split('-'))) for g in sorted(glob.glob(graphs + '/*.txt')) for s in scores if (s, os.path.basename(g), k) not in done]
     with concurrent.futures.ThreadPoolExecutor(2) as pool: list(pool.map(run, jobs))
     table(out)
 

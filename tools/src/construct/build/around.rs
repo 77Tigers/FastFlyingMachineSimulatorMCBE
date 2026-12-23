@@ -324,7 +324,7 @@ impl Builder<'_> {
                 sum += *known.or_insert_with_key(|(_, ticks)| {
                     count.copy_from_slice(&ride[s * c..(s + 1) * c]);
                     ticks.iter().enumerate().for_each(|(w, &ticks)| loads::each(ticks, |t| count[64 * (w % clock) + t] += 1));
-                    self.price.of(own[s] + *count.iter().max().unwrap() as usize) - self.price.of(loads[s])
+                    self.price.of(own[s] + *count.iter().max().unwrap() as usize + self.press(s)) - self.price.of(loads[s])
                 });
             }
             sum

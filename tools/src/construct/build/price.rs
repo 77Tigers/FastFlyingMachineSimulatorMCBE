@@ -30,6 +30,11 @@ impl Price {
     }
 }
 
+/// So many blocks more a segment seems to have if it is always one of the heaviest.
+const PRESS: f64 = 13.0;
+/// The number of turns that count as lately.
+const LATELY: f64 = 85.0;
+
 /// Loads, the heaviest first.
 pub(super) fn ranked(loads: &[usize]) -> Vec<usize> {
     let mut list = loads.to_vec();
@@ -51,10 +56,26 @@ pub fn score(loads: &[usize]) -> f64 {
 impl Builder<'_> {
     /// Blocks that each segment moves.
     pub(super) fn loads(&self, state: &State) -> Vec<usize> {
-        self.heavy(&self.weights(state))
+        let (own, ride) = self.weights(state);
+        (0..self.n).map(|s| own[s] + self.riders(&ride, s)).collect()
     }
-    pub(super) fn heavy(&self, (own, ride): &(Vec<usize>, Vec<u16>)) -> Vec<usize> {
-        (0..self.n).map(|s| own[s] + self.riders(ride, s)).collect()
+
+    /// Blocks that a segment only seems to have, for its price: the more, the more often it was one of the heaviest lately. So the segment that
+    /// is hard to make lighter costs more and more, until others give way.
+    pub(super) fn press(&self, s: usize) -> usize {
+        (PRESS * self.heaviest[s]).round() as usize
+    }
+    /// How heavy each segment seems.
+    pub(super) fn felt(&self, (own, ride): &(Vec<usize>, Vec<u16>)) -> Vec<usize> {
+        (0..self.n).map(|s| own[s] + self.riders(ride, s) + self.press(s)).collect()
+    }
+    /// Looks which segments are the heaviest now.
+    pub(super) fn notice(&mut self, state: &State) {
+        let loads = self.loads(state);
+        let most = loads.iter().max().copied();
+        for (often, &load) in self.heaviest.iter_mut().zip(&loads) {
+            *often += (f64::from(u8::from(Some(load) == most)) - *often) / LATELY;
+        }
     }
 
     /// Every shove with these shares of the moves: a segment brings a piston and that takes its victim along.
@@ -155,7 +176,7 @@ impl Builder<'_> {
         }
     }
 
-    pub(super) fn energy(&self, loads: &[usize]) -> f64 {
-        self.price.all(loads)
+    pub(super) fn energy(&self, state: &State) -> f64 {
+        self.price.all(&self.felt(&self.weights(state)))
     }
 }

@@ -80,8 +80,8 @@ impl Builder<'_> {
 
     /// A place in the flyer, mostly near one of the heavy segments.
     pub(super) fn somewhere(&mut self, state: &State) -> At {
-        let loads = self.loads(state);
-        let mut left = self.energy(&loads) * self.mixer.below(1 << 20) as f64 / f64::from(1 << 20);
+        let loads = self.felt(&self.weights(state));
+        let mut left = self.price.all(&loads) * self.mixer.below(1 << 20) as f64 / f64::from(1 << 20);
         let heavy = (0..self.n).find(|&s| { left -= self.price.of(loads[s]); left < 0.0 }).unwrap_or(0);
         let own: Vec<&Placed> = state.pistons.iter().filter(|p| self.plan.world.pistons[p.spot].victim == heavy || p.needs.iter().any(|n| n.0 == heavy)).collect();
         let mut any = || if own.is_empty() { state.pistons[self.mixer.below(state.pistons.len())].at } else { own[self.mixer.below(own.len())].at };

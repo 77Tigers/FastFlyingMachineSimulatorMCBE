@@ -80,8 +80,8 @@ impl Builder<'_> {
         let around = self.tables.around(plan, job, self.rich);
         let options: Vec<(usize, usize)> = self.spots(state, job, column).map(|(k, spot)| (spot, around.of[k])).collect();
         let weights = self.weights(state);
-        let loads = self.heavy(&weights);
-        let before = self.energy(&loads);
+        let loads = self.felt(&weights);
+        let before = self.price.all(&loads);
         let room = (most - before) / state.order() as f64;
         // So many blocks of a segment still fit in the energy that is left.
         let limit = deep;
@@ -140,7 +140,7 @@ impl Builder<'_> {
                 break; // it cannot get better
             }
             if let Some(next) = self.place(state, job, options[o].0, at, &costs, &loads, &riding[o]) {
-                let energy = self.energy(&self.loads(&next));
+                let energy = self.energy(&next);
                 heavy |= energy > most;
                 if energy <= most && found.as_ref().is_none_or(|f| energy < f.0) {
                     found = Some((energy, next));

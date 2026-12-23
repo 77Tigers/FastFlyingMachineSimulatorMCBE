@@ -22,3 +22,27 @@ L_s(t): blocks that segment s moves in its move t = 1..m. P: the target PL.
 
 ## How the pressure was tried
 The builder with one more line in `weights` (`price.rs`): `own[s] += w_s`, read from the environment as `EXTRA=s:w,..`. Not in the repo's builder.
+
+## Which score is best (2026-12-23, night)
+`bench.py`: the same graphs of the bank from scratch, the same seeds and steps, only another score. PL compared with E = Σ g^L (g 1.4 to 1.6), with
+the standard error over graphs. `bench_1` to `bench_4.jsonl`: every build. The trial builders: `scores.patch` (SCORE=..), on top of 8288971.
+
+| Round | Score | PL |
+|---|---|---|
+| 1 (30 graphs, seeds 0-3) | g 1.25-1.4 / 1.6-2 / 2-3 | +0.07 / +0.12 / -0.06, each +- 0.05 to 0.08 |
+| 1 | every move counts, q-mean over moves, q = 1 / 3 | -0.06 / 0.00 |
+| 1 | neighbours: x_s (0.7 x_s + 0.3 mean of the neighbours' x), x = g^(L/2) | 0.00 |
+| 1 | pressure, rises on 4% of the turns for the heaviest, falls on 1.2% | **-0.20 +- 0.06** |
+| 2 (25 graphs, seeds 10-15) | the same again | **-0.22 +- 0.07** |
+| 2 | pressure 1% / 16% | -0.11 / **-0.33 +- 0.07** |
+| 2 | pressure 4% with "every move counts" / with g 2-3 | -0.12 / -0.11 |
+| 3 (seeds 20-25) | pressure 16% / 49% / 100% | -0.19 / +0.01 / +0.09 |
+| 4 (seeds 30-35) | the formula below: W 13, T 85 / 6, 85 / 25, 85 / 13, 25 / 13, 300 | **-0.25 +- 0.07** / -0.25 / -0.21 / -0.15 / -0.19 |
+
+**In the builder now** (`price.rs`: `press`, `felt`, `notice`): E = Σ_s g^(L_s + W h_s), h_s ← h_s + (1[s is one of the heaviest] − h_s) / T after every
+turn, W = 13 blocks, T = 85 turns. No target needed, W and T hardly matter within a factor of two. Worth about as much as the better one of two builds
+(-0.29). The explorer's short trials do not use it yet.
+
+## Odd timings of 3.33 bps
+- mmwmmw with six segments: PL16, was PL19 (`bank/pl16/six_segments_mmwmmw`).
+- `odd.py`: mv4, mmwmmw and patterns of 9 ticks, written several times over.

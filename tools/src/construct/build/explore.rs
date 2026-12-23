@@ -442,7 +442,7 @@ impl Explorer {
         let site = state.map(|state| {
             let was = b.held(&state, locked);
             let loads = b.loads(&state);
-            let mut found = Found { energy: b.energy(&loads), rank: ranked(&loads), best: state.clone(), state };
+            let mut found = Found { energy: b.energy(&state), rank: ranked(&loads), best: state.clone(), state };
             while b.steps < first + TRIAL {
                 let heat = HEAT * (1.0 - (b.steps - first) as f64 / TRIAL as f64);
                 if let Some(next) = b.turn(&found, heat).filter(|next| locked == 0 || b.held(next, locked) == was) {
