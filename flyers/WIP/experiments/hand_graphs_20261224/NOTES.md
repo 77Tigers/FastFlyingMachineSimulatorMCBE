@@ -3,10 +3,11 @@
 Goal (user): write many graphs by hand, no generator, build them, and keep the most interesting and the most
 promising. All are 4 moves in 12 ticks (3.33 bps), where the record is PL15.
 
-138 graphs written, 112 built. They are in `batch1.txt` to `batch4.txt`; the ones worth keeping are in `best/`.
+280 graphs written, 250 built: round 1 is `batch1.txt` to `batch4.txt` (138, 112 built), round 2 is `batch5.txt` to
+`batch11.txt` (142, 138 built). The ones worth keeping are in `best/`.
 `python run.py EXE OUT SECONDS FILE..` builds a file of graphs with `graph-construct`.
 
-**PL15 is not broken; two new graphs equal it.** The five flyers in `best/` pass all 80 cases at full speed. Not banked.
+**PL15 is not broken; four new graphs equal it, one with only 6 segments.** The twelve flyers in `best/` pass all 80 cases at full speed. Not banked.
 
 Notation: words `A` = mmmmww, `K` = mmmwmw, `G` = mmwmmw, the number is how many slots of 2 ticks later. Then, for each
 segment, who moves it: `3p2` = segment 3 pushes it twice, `3l1` = segment 3 pulls it once.
@@ -38,8 +39,38 @@ segment, who moves it: `3p2` = segment 3 pushes it twice, `3l1` = segment 3 pull
 
 Rings with phases an odd number of ticks apart almost never build; `gaps2325_ring4` does, at PL52.
 
+## Round 2: make the chains help the core, small cores, two loops
+
+What the core of the screw costs: two busy segments make 7 moves per cycle for others (4 is the average), and four
+"gluey" ones make 3 but have 10 to 11 glue. (The two tries of round 1 helped the chains, not the core.)
+
+| Graph | PL | Loads | Steps |
+| --- | --- | --- | --- |
+| `h1_len3`, **6 segments** | 15 | 15 x4, 14, 13 | 400,000 |
+| `h1_len8`, 11 segments | 15 | 15 x6, 13, 13, 12 x3 | 400,000 |
+| `base_tails_3_3`, 12 segments, to compare | 15 | 15 x6, 14 x4, 12, 12 | 400,000 |
+| `hubs1` (= length 4) | 16 | 16, 15, 14 x4, 13 | 400,000 |
+| `h1_len5` | 16 | 16, 15, 15, 14, 14, 13, 11, 10 | 400,000 |
+| `s_len11` | 16 | 16, 15, 15, 14 x3, 13, 13, 12 x4, 11, 10 | 400,000 |
+| `chain_relief_far` | 16 | 16, 15 x4, 14, 14, 13 x4, 12, 11 | 400,000 |
+| `v_ahead1_leaf`, two loops | 16 | 16, 16, 15 x6, 14 x3, 13, 11 | 400,000 |
+| `u_two_h1_ahead1`, two loops | 16 | 16 x3, 15 x5, 14 x3, 13 | 400,000 |
+
+- **One busy segment instead of two** (`h1_*`): a ring of three with one chain hanging off it. The start of the chain and
+  the segment after it pull the ring. The best shape found: only the ring and the start of the chain are heavy.
+  Other seeds with 1 million steps: `h1_len3` twice PL16, `h1_len4`, `h1_len5` and `h1_len6` PL16, `h1_len8` PL15.
+- **Three busy segments** (`hubs3`): PL16 with 80,000 steps. No better than one or two.
+- **The end of a chain does the push of a busy segment** (`b_*`, `c_*`): PL18 to PL20. Closing a chain into a loop costs more
+  than the relief gives. The end doing one pull (`a_*`): PL17 to PL19. Most of these had 20,000 to 80,000 steps, but
+  `base_tails_3_3` gets there faster.
+- **Fewer pulls** (`d_*`, `nohubpull_*`): PL16 to PL18. The pulls are needed.
+- **The chain takes one push from a gluey segment** (`s_*helps*`): PL16 to PL21, worse.
+- **The user's two loops, one ahead of the other** (`loops*`, `two*`, `u_*`, `v_*`): it works. Two rings of three joined by a
+  single arrow: PL18 (`loops3_rear_pushes_one`, `loops3_ahead1_one`). Every extra connection makes it worse, up to PL26.
+  Two `h1` flyers, one 2 ticks ahead, joined by one pull: PL16, also with chains (`v_ahead1_front_long`).
+- **A pull from far away** in the long chain (`chain_relief_far`, 7 pulls 11 instead of 10): one segment at 16.
+
 ## Next
 
-- PL14 needs a lighter core. The tails do not take load off the core so far.
-- Let the light ends (9) do work for the core. Two tries (`tails_4_4_pulled`, 20,000 steps, and `tails_pulled_near`,
-  400,000 steps) were worse.
+- The ring of three in `h1` is the only heavy part. It has two gluey segments (10 to 12 glue) and one busy one. PL14 needs
+  that ring at 14; the chain can be any length.

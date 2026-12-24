@@ -1,0 +1,28 @@
+# Core 0-5 of the screw, chain X = 6.., chain Y = after it. b: the chain's end pushes the chain's start
+b_loops6: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 A2 A0 A4 A2 A0 A4 : 1p3 6l1 / 2p3 0l1 / 3p3 13l1 / 5p3 12l1 / 0p3 7l1 / 4p3 3l1 / 11p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4 / 10p4 / 17p3 13l1 / 12p4 / 13p4 / 14p4 / 15p4 / 16p4
+b_loops6_full: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 A2 A0 A4 A2 A0 A4 : 1p3 6l1 / 2p3 0l1 / 3p3 13l1 / 5p3 12l1 / 0p3 7l1 / 4p3 3l1 / 11p4 / 6p4 / 7p4 / 8p4 / 9p4 / 10p4 / 17p4 / 12p4 / 13p4 / 14p4 / 15p4 / 16p4
+b_loops3: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 : 1p3 6l1 / 2p3 0l1 / 3p3 10l1 / 5p3 9l1 / 0p3 7l1 / 4p3 3l1 / 8p3 7l1 / 6p4 / 7p4 / 11p3 10l1 / 9p4 / 10p4
+b_loops_swap: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 A2 A0 A4 A2 A0 A4 : 1p3 6l1 / 2p3 0l1 / 3p3 13l1 / 5p3 12l1 / 0p3 7l1 / 4p3 3l1 / 17p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4 / 10p4 / 11p3 13l1 / 12p4 / 13p4 / 14p4 / 15p4 / 16p4
+b_loops3_swap: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 : 1p3 6l1 / 2p3 0l1 / 3p3 10l1 / 5p3 9l1 / 0p3 7l1 / 4p3 3l1 / 11p3 7l1 / 6p4 / 7p4 / 8p3 10l1 / 9p4 / 10p4
+b_one_side: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 A2 A0 A4 : 1p3 6l1 / 2p3 0l1 / 3p3 13l1 / 5p3 12l1 / 0p3 7l1 / 4p3 3l1 / 11p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4 / 10p4 / 3p3 13l1 / 12p4 / 13p4
+# c: the start of the chain is pushed by both
+c_share1: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 A2 A0 A4 A2 A0 A4 : 1p3 6l1 / 2p3 0l1 / 3p3 13l1 / 5p3 12l1 / 0p3 7l1 / 4p3 3l1 / 0p2 11p1 7l1 / 6p4 / 7p4 / 8p4 / 9p4 / 10p4 / 3p2 17p1 13l1 / 12p4 / 13p4 / 14p4 / 15p4 / 16p4
+c_share2: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 A2 A0 A4 A2 A0 A4 : 1p3 6l1 / 2p3 0l1 / 3p3 13l1 / 5p3 12l1 / 0p3 7l1 / 4p3 3l1 / 0p1 11p2 7l1 / 6p4 / 7p4 / 8p4 / 9p4 / 10p4 / 3p1 17p2 13l1 / 12p4 / 13p4 / 14p4 / 15p4 / 16p4
+c_half: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 A2 A0 A4 A2 A0 A4 : 1p3 6l1 / 2p3 0l1 / 3p3 13l1 / 5p3 12l1 / 0p3 7l1 / 4p3 3l1 / 0p2 11p2 / 6p4 / 7p4 / 8p4 / 9p4 / 10p4 / 3p2 17p2 / 12p4 / 13p4 / 14p4 / 15p4 / 16p4
+c_half3: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 : 1p3 6l1 / 2p3 0l1 / 3p3 10l1 / 5p3 9l1 / 0p3 7l1 / 4p3 3l1 / 0p2 8p2 / 6p4 / 7p4 / 3p2 11p2 / 9p4 / 10p4
+# a: the chain's end does the pull of the busy segment
+a_pull_len4: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A2 A0 A4 A2 : 1p3 6l1 / 2p3 9l1 / 3p3 11l1 / 5p3 10l1 / 0p3 7l1 / 4p3 13l1 / 0p3 7l1 / 6p4 / 7p4 / 8p4 / 3p3 11l1 / 10p4 / 11p4 / 12p4
+a_pull_len4_swap: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A2 A0 A4 A2 : 1p3 6l1 / 2p3 13l1 / 3p3 11l1 / 5p3 10l1 / 0p3 7l1 / 4p3 9l1 / 0p3 7l1 / 6p4 / 7p4 / 8p4 / 3p3 11l1 / 10p4 / 11p4 / 12p4
+a_pull_len3: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 : 1p3 6l1 / 2p3 8l1 / 3p3 10l1 / 5p3 9l1 / 0p3 7l1 / 4p3 11l1 / 0p3 7l1 / 6p4 / 7p4 / 3p3 10l1 / 9p4 / 10p4
+a_pull_len3_swap: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 : 1p3 6l1 / 2p3 11l1 / 3p3 10l1 / 5p3 9l1 / 0p3 7l1 / 4p3 8l1 / 0p3 7l1 / 6p4 / 7p4 / 3p3 10l1 / 9p4 / 10p4
+a_pull_from_head: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 : 1p3 6l1 / 2p3 6l1 / 3p3 10l1 / 5p3 9l1 / 0p3 7l1 / 4p3 9l1 / 0p3 7l1 / 6p4 / 7p4 / 3p3 10l1 / 9p4 / 10p4
+# d: a gluey segment gets all four pushes from one segment
+d_1_5: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 : 1p3 6l1 / 2p4 / 3p3 10l1 / 5p3 9l1 / 0p3 7l1 / 4p4 / 0p3 7l1 / 6p4 / 7p4 / 3p3 10l1 / 9p4 / 10p4
+d_2_4: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 : 1p3 6l1 / 2p3 0l1 / 3p4 / 5p3 9l1 / 0p4 / 4p3 3l1 / 0p3 7l1 / 6p4 / 7p4 / 3p3 10l1 / 9p4 / 10p4
+d_0_3: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 : 1p4 / 2p3 0l1 / 3p3 10l1 / 5p4 / 0p3 7l1 / 4p3 3l1 / 0p3 7l1 / 6p4 / 7p4 / 3p3 10l1 / 9p4 / 10p4
+d_all: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 : 1p4 / 2p4 / 3p4 / 5p4 / 0p4 / 4p4 / 0p4 / 6p4 / 7p4 / 3p4 / 9p4 / 10p4
+d_heads: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 : 1p3 6l1 / 2p4 / 3p3 10l1 / 5p3 9l1 / 0p3 7l1 / 4p4 / 0p4 / 6p4 / 7p4 / 3p4 / 9p4 / 10p4
+# b and d together
+bd_1_5: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 A2 A0 A4 A2 A0 A4 : 1p3 6l1 / 2p4 / 3p3 13l1 / 5p3 12l1 / 0p3 7l1 / 4p4 / 0p1 11p2 7l1 / 6p4 / 7p4 / 8p4 / 9p4 / 10p4 / 3p1 17p2 13l1 / 12p4 / 13p4 / 14p4 / 15p4 / 16p4
+bd_loops: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 A2 A0 A4 A2 A0 A4 : 1p3 6l1 / 2p4 / 3p3 13l1 / 5p3 12l1 / 0p3 7l1 / 4p4 / 11p4 / 6p4 / 7p4 / 8p4 / 9p4 / 10p4 / 17p4 / 12p4 / 13p4 / 14p4 / 15p4 / 16p4
+bd_a: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A2 A0 A4 A2 : 1p3 6l1 / 2p3 9l1 / 3p4 / 5p3 10l1 / 0p4 / 4p3 13l1 / 0p3 7l1 / 6p4 / 7p4 / 8p4 / 3p3 11l1 / 10p4 / 11p4 / 12p4

@@ -31,7 +31,7 @@ def build(j):
 def rung(names,steps,seeds):
     with cf.ThreadPoolExecutor(3) as p: list(p.map(build,[(n,steps,s) for s in seeds for n in names]))
 rank=lambda: [n for n in sorted(best,key=lambda n:best[n][:2]) if best[n][0]<99]
-rung(list(G),20000,[1]); print(int(end-time.time()),'s left after the short builds')
+rung(list(G),int(os.environ.get("FIRST","20000")),[1]); print(int(end-time.time()),'s left after the short builds')
 if not os.environ.get('SHORT'):
     rung(rank()[:len(G)//2],80000,[2]); rung(rank()[:12],400000,[3]); rung(rank()[:5],1500000,[4])
 for n in rank(): print(n,*best[n][:1],best[n][2:])

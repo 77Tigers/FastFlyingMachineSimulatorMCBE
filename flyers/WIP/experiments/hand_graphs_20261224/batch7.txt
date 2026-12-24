@@ -1,0 +1,24 @@
+# d_0_3 was the best of its kind: the busy segments get no pull. Longer chains on it, and other reliefs of the busy ones
+base_tails_3_3: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 : 1p3 6l1 / 2p3 0l1 / 3p3 10l1 / 5p3 9l1 / 0p3 7l1 / 4p3 3l1 / 0p3 7l1 / 6p4 / 7p4 / 3p3 10l1 / 9p4 / 10p4
+nohubpull_4_4: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A2 A0 A4 A2 : 1p4 / 2p3 0l1 / 3p3 11l1 / 5p4 / 0p3 7l1 / 4p3 3l1 / 0p3 7l1 / 6p4 / 7p4 / 8p4 / 3p3 11l1 / 10p4 / 11p4 / 12p4
+nohubpull_5_5: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A2 A0 A4 A2 A0 : 1p4 / 2p3 0l1 / 3p3 12l1 / 5p4 / 0p3 7l1 / 4p3 3l1 / 0p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4 / 3p3 12l1 / 11p4 / 12p4 / 13p4 / 14p4
+nohubpull_headspush: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 : 1p4 / 2p3 0l1 / 3p3 10l1 / 5p4 / 0p3 7l1 / 4p3 3l1 / 0p4 / 6p4 / 7p4 / 3p4 / 9p4 / 10p4
+nohubpull_4_4_headspush: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A2 A0 A4 A2 : 1p4 / 2p3 0l1 / 3p3 11l1 / 5p4 / 0p3 7l1 / 4p3 3l1 / 0p4 / 6p4 / 7p4 / 8p4 / 3p4 / 10p4 / 11p4 / 12p4
+nohubpull_endpull: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 : 1p4 / 2p3 8l1 / 3p3 10l1 / 5p4 / 0p3 7l1 / 4p3 11l1 / 0p3 7l1 / 6p4 / 7p4 / 3p3 10l1 / 9p4 / 10p4
+one_hubpull: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 : 1p4 / 2p3 0l1 / 3p3 10l1 / 5p3 9l1 / 0p3 7l1 / 4p3 3l1 / 0p3 7l1 / 6p4 / 7p4 / 3p3 10l1 / 9p4 / 10p4
+hub_no_pulling: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 : 1p4 / 2p4 / 3p3 10l1 / 5p4 / 0p3 7l1 / 4p4 / 0p3 7l1 / 6p4 / 7p4 / 3p3 10l1 / 9p4 / 10p4
+# both busy segments push the start of one chain together
+one_chain_two_hubs: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 : 1p3 6l1 / 2p3 0l1 / 3p3 7l1 / 5p3 6l1 / 0p3 7l1 / 4p3 3l1 / 0p2 3p2 / 6p4 / 7p4 / 8p4
+one_chain_two_hubs_push: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 : 1p4 / 2p3 0l1 / 3p3 7l1 / 5p4 / 0p3 7l1 / 4p3 3l1 / 0p2 3p2 / 6p4 / 7p4 / 8p4
+# one, and three busy segments in the core instead of two
+hubs1: A4 A0 A2 A2 A0 A4 A2 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4
+hubs1_no_hubpull: A4 A0 A2 A2 A0 A4 A2 : 1p4 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4
+hubs3: A4 A0 A2 A4 A0 A2 A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 A4 : 1p3 9l1 / 2p3 0l1 / 3p3 13l1 / 4p3 12l1 / 5p3 3l1 / 6p3 16l1 / 7p3 15l1 / 8p3 6l1 / 0p3 10l1 / 0p3 10l1 / 9p4 / 10p4 / 3p3 13l1 / 12p4 / 13p4 / 6p3 16l1 / 15p4 / 16p4
+hubs3_no_hubpull: A4 A0 A2 A4 A0 A2 A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 A4 : 1p4 / 2p3 0l1 / 3p3 13l1 / 4p4 / 5p3 3l1 / 6p3 16l1 / 7p4 / 8p3 6l1 / 0p3 10l1 / 0p3 10l1 / 9p4 / 10p4 / 3p3 13l1 / 12p4 / 13p4 / 6p3 16l1 / 15p4 / 16p4
+hubs2_ring9: A4 A0 A2 A4 A0 A2 A4 A0 A2 A2 A0 A4 A2 A0 A4 : 1p3 9l1 / 2p3 0l1 / 3p3 13l1 / 4p3 12l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 0p3 10l1 / 0p3 10l1 / 9p4 / 10p4 / 3p3 13l1 / 12p4 / 13p4
+# the long chain with a ring at its end: the ring's busy segment gets relief from the chain
+chain_relief_near: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p4 / 2p4 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 10p3 8l1 / 11p3 9l1 / 12p3 9l1 / 10p3 11l1
+chain_relief_far: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p4 / 2p4 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 10p3 8l1 / 11p3 9l1 / 12p3 7l1 / 10p3 11l1
+chain_relief_both: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p4 / 2p4 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 10p3 8l1 / 11p3 9l1 / 12p3 9l1 / 10p3 8l1
+chain_push_end: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p4 / 2p4 / 3p4 / 4p4 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 10p3 8l1 / 11p3 9l1 / 12p3 10l1 / 10p3 11l1
+chain_ring_nopull: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p4 / 2p4 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 10p3 8l1 / 11p4 / 12p3 10l1 / 10p3 11l1
