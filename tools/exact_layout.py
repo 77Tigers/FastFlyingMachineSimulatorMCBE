@@ -26,12 +26,13 @@ class Track:
 class Role:
     def __init__(self, c, d):
         self.track, self.fire, self.hold, self.x, self.c = Track(c, d['moves']), d['fire'], d['hold'], d['x'], c
+        self.fires = tuple(d.get('fires', [self.fire]))  # a piston may fire more than once in a long cycle, each time at the same block of its victim
         self.any, self.by, self.wait, self.shoves = [k[0] for k in d['carry']], [frozenset(k[1]) for k in d['carry']], frozenset(d['wait']), frozenset(d['shoves'])
     def at(self, t): return self.x + self.track.made(t)
     def has(self, t, s): return self.any[t] or s in self.by[t]
     def alone(self, t): return None if self.any[t] or len(self.by[t]) != 1 else next(iter(self.by[t]))
     def since(self, t):
-        n = (t - self.fire) % self.c
+        n = min((t - fire) % self.c for fire in self.fires)
         return n if n < 1 else 1 if n < 2 + self.hold else n - self.hold
     def back(self): return self.fire + 2 + self.hold
 
@@ -88,8 +89,8 @@ class World:
             if self.segments[s].goes(t) and (kind == GLUE and gap == 0 if side else gap == -1 or kind == GLUE and gap == 1): out.append(t)
         return out
     @functools.lru_cache(None)
-    def fires(self, kind, z, q, r, side, d):
-        return all(self.feeds(kind, z, q.face, side, d + self.segments[z].made(t) - r.at(t), t) for t in [r.fire, *range(r.fire + 2, r.back())])
+    def fires(self, kind, z, q, r, side, d, fire):
+        return all(self.feeds(kind, z, q.face, side, d + self.segments[z].made(t) - r.at(t), t) for t in [fire, *range(fire + 2, fire + 2 + r.hold)])
     @functools.lru_cache(None)
     def clash(self, a, s, b, f, side, d):
         """Two blocks of different segments, d: x of the second minus x of the first."""
@@ -112,29 +113,38 @@ class World:
         return any(gap == 0 or a.since(t) <= 2 and b.since(t) <= 2 and gap + p.face == q.face or one(q, a, b, gap, t) or one(p, b, a, -gap, t)
             for i, a in enumerate(q.roles) for j, b in enumerate(p.roles) if not (q.key == p.key and i == j) for t in range(self.c) for gap in [d + b.at(t) - a.at(t)])
 
-def symmetry(w):
-    """The turns of the flyer that map it onto itself, as (lane map, dx, segments), the identity first."""
+class Turn:
+    """Maps a flyer onto itself: y and z turn, x goes `ahead`, segment s takes the place of segment names[s] and does what that did `ticks` ago."""
+    def __init__(self, segments, names, turn, dy, dz, ahead, ticks=0):
+        self.segments, self.names, self.turn, self.dy, self.dz, self.ahead, self.ticks = segments, names, turn, dy, dz, ahead, ticks
+    def lane(self, y, z): a, b, c, d = self.turn; return a * y + b * z + self.dy, c * y + d * z + self.dz
+    def further(self, track): return self.ahead - track.made(self.ticks)  # x is where something is at tick 0
+    def cell(self, s, at): return *self.lane(*at[:2]), at[2] + self.further(self.segments[self.names[s]])
+    def facing(self, d): dx, y, z = DIRS[d]; a, b = self.lane(0, 0); y, z = self.lane(y, z); return DIRS.index((dx, y - a, z - b))
+    def late(self, ticks): return sorted((t + self.ticks) % self.segments[0].c for t in ticks)
+
+def symmetry(w, W):
+    """The turns of the flyer that map it onto itself, the identity first."""
     cells = {(y, z, x): (s, k if k == 'Glue' else 'other') for s, k, y, z, x in w['cells']}; first = next(iter(cells)); out = []
     for a, b, c, d in [(1, 0, 0, 1), (0, -1, 1, 0), (-1, 0, 0, -1), (0, 1, -1, 0), (1, 0, 0, -1), (-1, 0, 0, 1), (0, 1, 1, 0), (0, -1, -1, 0)]:
         for to in cells:
-            y, z, x = first; dy, dz, dx = to[0] - a * y - b * z, to[1] - c * y - d * z, to[2] - x
-            move = lambda y, z, x, a=a, b=b, c=c, d=d, dy=dy, dz=dz, dx=dx: (a * y + b * z + dy, c * y + d * z + dz, x + dx)
-            names = {}
-            if all((n := cells.get(move(*at))) and n[1] == k and names.setdefault(s, n[0]) == n[0] and w['segments'][s] == w['segments'][n[0]] for at, (s, k) in cells.items()):
-                out.append((move, [names[s] for s in range(len(names))]))
-    out.sort(key=lambda g: g[1] != list(range(len(g[1])))); return out
+            y, z, x = first; turn = Turn(W.segments, {}, (a, b, c, d), to[0] - a * y - b * z, to[1] - c * y - d * z, to[2] - x); names = turn.names
+            if all((n := cells.get((*turn.lane(*at[:2]), at[2] + turn.ahead))) and n[1] == k and names.setdefault(s, n[0]) == n[0] and w['segments'][s] == w['segments'][n[0]] for at, (s, k) in cells.items()):
+                turn.names = [names[s] for s in range(len(names))]; out.append(turn)
+    out.sort(key=lambda g: g.names != list(range(len(g.names)))); return out
 
-def solve(a, rng, w, W, turns, rep, to_rep, state, free):
+def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
+    """room: per free segment the cells that it may have, instead of those near what it has now."""
     began, c = time.time(), W.c
-    turn_dir = lambda g, d: DIRS.index((DIRS[d][0], *[q - p for p, q in zip(g[0](0, 0, 0)[:2], g[0](DIRS[d][1], DIRS[d][2], 0)[:2])]))
     M = cp_model.CpModel(); hint = {}
     now = collections.defaultdict(dict)
     for s, k, y, z, x in state['cells']: now[s][y, z, x] = k
     glue, other, slick, face = {}, {}, {}, {}  # of the segments in rep: s and (y, z, x), and which way a rod or an observer faces
-    taken = {at for s in now if to_rep[s][1][s] not in free for at in now[s]}
+    taken = {at for s in now if to_rep[s].names[s] not in free for at in now[s]}
     for s in rep:
         around = set(now[s])
-        if s in free:
+        if s in free and room: around |= set(room[s])
+        elif s in free:
             for _ in range(a.near): around |= {(y + dy, z + dz, x + dx) for y, z, x in around for dx, dy, dz in DIRS}
             around -= taken
         for at in sorted(around):
@@ -143,6 +153,7 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free):
             g, o, l = (M.new_bool_var(f'{what}{s}{at}') if s in free and (what != 'slick' or a.slick) else M.new_constant(is_now[what]) for what in is_now)
             glue[s, at], other[s, at], slick[s, at] = g, o, l
             if s in free: M.add_at_most_one(g, o, l)
+            if room and at == (0, 0, 0) and s == a.pin: M.add(g == 1)
             for v, what in zip((g, o, l), is_now): hint[v] = is_now[what]
             for on, d in itertools.product((STILL, PULSE), range(6)):
                 is_now = k == f'{FACING[on]}({d})'
@@ -167,11 +178,10 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free):
         for key, parts in table.items():
             p = M.new_bool_var(''); M.add_max_equality(p, parts); table[key] = p; hint[p] = any(hint[q] for q in parts)
     # every image of these, by lane: x, kind, segment, variable
-    lanes = collections.defaultdict(list); where = {}
+    lanes = collections.defaultdict(list)
     for kind, table in ((GLUE, glue), (SOLID, other), (SLICK, slick), *live.items()):
         for (s, at), v in table.items():
-            for move, names in turns:
-                y, z, x = move(*at); lanes[y, z].append((x, kind, names[s], v)); where[kind, names[s], (y, z, x)] = v
+            for g in turns: y, z, x = g.cell(s, at); lanes[y, z].append((x, kind, g.names[s], v))
     def around(y, z): return [(side, *b) for side, lane in [(False, (y, z))] + [(True, (y + p, z + q)) for p, q in SIDES] for b in lanes.get(lane, ())]
     seen = set()
     known = lambda x: hint.get(x, None) if x.index >= 0 else not hint.get(~x, False)
@@ -195,7 +205,7 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free):
             if k not in (GLUE, SLICK) or f == s or abs(X - x) > FAR or not W.faces(s, on, f, X - x): continue
             if not (known(u) and known(v)) and not a.relays: never(v, u); continue
             faced.append(u); r = M.new_bool_var(''); M.add_implication(r, v); M.add_implication(r, u); M.add_bool_or(~v, ~u, r); hint[r] = bool(known(u) and known(v))
-            relays += [(move(*lane, X), (THROUGH, on, names[s], x - X), names[f], r) for move, names in turns]
+            relays += [((there := g.cell(f, (*lane, X))), (THROUGH, on, g.names[s], g.cell(s, (*lane, x))[2] - there[2]), g.names[f], r) for g in turns]
         if len(faced) > 1: M.add(sum(faced) <= 1).only_enforce_if(v)
     for (y, z, x), kind, f, r in relays: lanes[y, z].append((x, kind, f, r))
     # glue that takes the whole segment along: that is where the pistons get hold of it
@@ -216,7 +226,8 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free):
                 while now[v].get((*at[:2], x + plate)) != 'Glue': plate += 1
                 put(M.new_constant(1), q, at, plate, q.key, True)
             continue
-        shares = [(i, sh) for i, sh in enumerate(w['shares']) if sh['victim'] == v and not sh['shoves']]; chosen = {i: M.new_bool_var(f'share{i}') for i, _ in shares}
+        # a stroke that shoves moves two segments: what they weigh together is not counted here
+        shares = [(i, sh) for i, sh in enumerate(w['shares']) if sh['victim'] == v and (a.fewest or not sh['shoves'])]; chosen = {i: M.new_bool_var(f'share{i}') for i, _ in shares}
         for t in W.segments[v].on: M.add_exactly_one(chosen[i] for i, sh in shares if t in sh['moves'])
         counts = next(g['counts'] for g in w['groups'] if g['victim'] == v)
         for arrow, count in enumerate(counts): M.add(sum(len(sh['moves']) * chosen[i] for i, sh in shares if sh['arrow'] == arrow) == count)
@@ -233,7 +244,7 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free):
                         if s != v: continue
                         at = (y, z, x - plate - con)
                         if any((v, (y, z, x - 1 - j)) not in other for j in range(plate)): continue
-                        if min(sum(abs(i - j) for i, j in zip(first(q, at), p)) for p in there) > a.shift: continue
+                        if not room and min(sum(abs(i - j) for i, j in zip(first(q, at), p)) for p in there) > a.shift: continue
                         var = M.new_bool_var(''); mine.append(var); was = False
                         for one in spare:
                             if first(*one) == first(q, at) and shape(one[0]) == shape(q) and now[v].get((y, z, x)) == 'Glue' and all((y, z, x - 1 - j) in now[v] for j in range(plate)): was = True; spare.remove(one); break
@@ -256,32 +267,38 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free):
             for t in r.track.on:
                 one_of(f'carry {q.victim} {t}', ~v, *[u for _, u in can[t]])
                 for s, u in can[t]:
-                    y_ = riders.setdefault((q.victim, q.sticky, r.fire, r.hold, s, t), None)
-                    if y_ is None: y_ = riders[q.victim, q.sticky, r.fire, r.hold, s, t] = M.new_bool_var('')
+                    y_ = riders.setdefault((q.victim, q.sticky, r.fires, r.hold, s, t), None)
+                    if y_ is None: y_ = riders[q.victim, q.sticky, r.fires, r.hold, s, t] = M.new_bool_var('')
                     M.add_bool_or(~v, ~u, y_)
                     if hint[v] and hint[u]: hint[y_] = True
-            one_of(f'power {q.victim} {q.sticky} {r.fire}', ~v, *[u for side, X, kind, s, u in near if kind not in BLOCKS and W.fires(kind, s, q, r, side, X - x)])
-        for move, names in turns: by_lane[move(y, z, x)[:2]].append((move(y, z, x)[2], v, q, names))
-    def image(q, names):
-        if (q, names[0]) not in W.images:
-            d = json.loads(json.dumps(q.raw)); d['victim'] = names[q.victim]
+            for fire in r.fires: one_of(f'power {q.victim} {q.sticky} {fire}', ~v, *[u for side, X, kind, s, u in near if kind not in BLOCKS and W.fires(kind, s, q, r, side, X - x, fire)])
+        for g in turns: by_lane[g.lane(y, z)].append((x + g.ahead, v, q, g))
+    def image(q, g):
+        """The same piston for the image of its victim. Its place, unlike that of a block, has nothing to do with what a segment did before tick 0: that goes into its roles."""
+        if (q, g.names[0]) not in W.images:
+            d = json.loads(json.dumps(q.raw)); d['victim'] = g.names[q.victim]
             for r in d['roles']:
-                for one in r['carry']: one[1] = [names[s] for s in one[1]]
-            W.images[q, names[0]] = W.piston(d, (names[q.victim], *q.key[1:]))
-        return W.images[q, names[0]]
+                for what in ('moves', 'wait', 'shoves'): r[what] = g.late(r[what])
+                r['x'] -= Track(c, r['moves']).made(g.ticks); r['fire'] = (r['fire'] + g.ticks) % c
+                if 'fires' in r: r['fires'] = g.late(r['fires'])
+                r['carry'] = [[any_, [g.names[s] for s in by]] for any_, by in (r['carry'][(t - g.ticks) % c] for t in range(c))]
+            W.images[q, g.names[0]] = W.piston(d, (g.names[q.victim], *q.key[1:]))
+        return W.images[q, g.names[0]]
     for v, q, (y, z, x), plate, key in place:
-        for X, u, p, names in by_lane[y, z]:
-            if abs(X - x) > FAR or u.index == v.index and X == x and names[q.victim] == q.victim: continue
-            if W.pistons_clash(q, image(p, names), X - x): never(v, u, why='pistons') if u.index != v.index else M.add(v == 0)
+        for X, u, p, g in by_lane[y, z]:
+            if abs(X - x) > FAR or u.index == v.index and X == x and g.names[q.victim] == q.victim: continue
+            if W.pistons_clash(q, image(p, g), X - x): never(v, u, why='pistons') if u.index != v.index else M.add(v == 0)
     # weight
-    over = []
+    over, sizes = [], []
     for s in rep:
-        own = [v for table in (glue, other, slick) for (f, _), v in table.items() if f == s]; same = {names[s] for _, names in turns}
-        size = M.new_int_var(0, 40, ''); M.add(size == sum(own)); load = M.new_int_var(0, 60, f'load{s}'); hint[size] = sum(hint[v] for v in own)
-        for t in W.segments[s].on: M.add(load >= size + sum(y for k, y in riders.items() if k[4] in same and k[5] == t))
+        own = [v for table in (glue, other, slick) for (f, _), v in table.items() if f == s]; same = {(g.names[s], *g.late([t])): t for g in turns for t in W.segments[s].on}
+        size = M.new_int_var(0, 40, ''); M.add(size == sum(own)); sizes.append(len({g.names[s] for g in turns}) * size); load = M.new_int_var(0, 60, f'load{s}'); hint[size] = sum(hint[v] for v in own)
+        for t in W.segments[s].on: M.add(load >= size + sum(y for k, y in riders.items() if same.get(k[4:]) == t))
         e = M.new_int_var(0, 40, ''); M.add(e >= load - a.pl); over.append((s, load, e))
     # besides that something at random, so that rounds wander among the layouts that are as good
-    if a.hard: M.add(sum(e for _, _, e in over) == 0)
+    if a.hard or a.fewest: M.add(sum(e for _, _, e in over) == 0)
+    if a.fewest: M.minimize(sum(sizes))
+    elif a.hard: pass
     else: M.minimize(sum(100 * e for _, _, e in over) + sum(rng.randrange(4) * load for s, load, _ in over if s in free))
     # one piece: glue takes along all that touches it, but slick blocks, and every block pushes what is in front of it. Something flows from one block
     # of the core along those ways, and each block uses up one. Only the core brings it to the core, by glue
@@ -301,28 +318,27 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free):
             source = M.new_int_var(0, a.pl + 1, ''); M.add(source <= (a.pl + 1) * root[at]); M.add_implication(root[at], core[s, at]); M.add(source + sum(flow[at]) == used[at])
     for v, x in hint.items():
         if isinstance(v, cp_model.IntVar) : M.add_hint(v, int(x))
-    if broken: print('the flyer itself breaks', dict(broken))
+    if broken and not room: print('the flyer itself breaks', dict(broken))
     if a.no_hint: M.clear_hints()
     solver = cp_model.CpSolver(); solver.parameters.max_time_in_seconds = a.time; solver.parameters.num_workers = a.jobs; solver.parameters.random_seed = rng.randrange(1 << 30); solver.parameters.log_search_progress = a.verbose
     for one in a.set.split(): name, value = one.split('='); setattr(solver.parameters, name, type(getattr(solver.parameters, name))(int(value)))
     status = solver.solve(M); found = status in (cp_model.OPTIMAL, cp_model.FEASIBLE)
     loads = {s: solver.value(l) for s, l, _ in over} if found else {}
     total = sum(max(0, l - a.pl) for l in loads.values())
-    print(f'{time.time() - began:.0f} s: free {free}, {len(glue)} cells, {len(place)} pistons, {len(seen)} clashes:', solver.status_name(status), 'over', total, 'at least', max(0, int(-(-(solver.best_objective_bound - 3 * 40 * len(free)) // 100))) if found and not a.hard else '', list(loads.values()), flush=True)
-    if not found: return state, None, {}
+    if not a.quiet: print(f'{time.time() - began:.0f} s: free {free}, {len(glue)} cells, {len(place)} pistons, {len(seen)} clashes:', solver.status_name(status), 'over', total, 'at least', max(0, int(-(-(solver.best_objective_bound - 3 * 40 * len(free)) // 100))) if found and not a.hard and not a.fewest else '', list(loads.values()), f'{solver.objective_value:.0f} blocks besides the pistons, at least {solver.best_objective_bound:.0f}' if found and a.fewest else '', flush=True)
+    if not found: return state, None, solver.status_name(status)
     cells, pistons, column = [], [], {}
     for g in turns:
-        move, names = g
         for (s, at), v in glue.items():
-            if solver.value(v): cells.append((names[s], 'Glue', *move(*at)))
+            if solver.value(v): cells.append((g.names[s], 'Glue', *g.cell(s, at)))
         for (s, at), v in other.items():
             if solver.value(v):
                 on, d = next(((on, d) for on in FACING for d in range(6) if (s, at, on, d) in face and solver.value(face[s, at, on, d])), (None, None))
-                cells.append((names[s], 'Redstone' if d is None else f'{FACING[on]}({turn_dir(g, d)})', *move(*at)))
+                cells.append((g.names[s], 'Redstone' if d is None else f'{FACING[on]}({g.facing(d)})', *g.cell(s, at)))
         for (s, at), v in slick.items():
-            if solver.value(v): cells.append((names[s], 'Terracotta', *move(*at)))
+            if solver.value(v): cells.append((g.names[s], 'Terracotta', *g.cell(s, at)))
         for v, q, at, _, _ in place:
-            if solver.value(v): p = image(q, names); pistons.append(({**p.raw, 'column': column.setdefault(p.key, len(column))}, move(*at)))
+            if solver.value(v): p = image(q, g); pistons.append(({**p.raw, 'column': column.setdefault(p.key, len(column))}, (*g.lane(*at[:2]), at[2] + g.ahead)))
     return dict(cells=cells, pistons=pistons), total, loads
 
 def write(a, state):
@@ -338,15 +354,16 @@ def main():
     arg = argparse.ArgumentParser(description=__doc__); add = arg.add_argument
     add('flyer'); add('--free', default='all'); add('--near', type=int, default=2); add('--shift', type=int, default=2); add('--pl', type=int, default=14); add('--time', type=float, default=60)
     add('--exe', default=str(ROOT / 'target/release/graph-construct.exe')); add('--jobs', type=int, default=8); add('--seed', type=int, default=0); add('--out'); add('--verbose', action='store_true'); add('--hard', action='store_true', help='only looks for a flyer without a block too many: much quicker to show that there is none')
-    add('--slick', action='store_true', help='also with glazed terracotta'); add('--relays', action='store_true', help='also with power through the glue of another segment where the flyer does not have that yet'); add('--no-hint', action='store_true')
+    add('--fewest', action='store_true', help='the fewest blocks that stay under the push limit')
+    add('--slick', action='store_true', help='also with glazed terracotta'); add('--relays', action='store_true', help='also with power through the glue of another segment where the flyer does not have that yet'); add('--quiet', action='store_true'); add('--no-hint', action='store_true')
     add('--set', default='', help='more parameters of the solver: NAME=NUMBER ..')
     add('--rounds', type=int, default=0, help='so many rounds, each with 1 to --size segments free that touch each other, one of them too heavy; one on its own gets one more of --near'); add('--size', type=int, default=3)
     a = arg.parse_args(); rng = random.Random(a.seed)
     w = json.loads(subprocess.run([a.exe, 'world', a.flyer], capture_output=True, text=True, check=True).stdout); W = World(w); n = len(W.segments)
-    turns = symmetry(w); rep = sorted({min(names[s] for _, names in turns) for s in range(n)}); to_rep = {s: next(g for g in turns if g[1][s] in rep) for s in range(n)}
+    turns = symmetry(w, W); rep = sorted({min(g.names[s] for g in turns) for s in range(n)}); to_rep = {s: next(g for g in turns if g.names[s] in rep) for s in range(n)}
     state = dict(cells=w['cells'], pistons=list(zip(w['pistons'], w['at'])))
     print(f'{len(turns)} turns, segments {rep}')
-    home = lambda s: to_rep[s][1][s]
+    home = lambda s: to_rep[s].names[s]
     links = collections.defaultdict(set)
     for q in w['pistons']:
         for r in q['roles']:

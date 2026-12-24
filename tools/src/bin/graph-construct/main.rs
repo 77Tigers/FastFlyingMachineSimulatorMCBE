@@ -55,7 +55,7 @@ const COMMANDS: &[Command] = &[
     },
     Command { name: "pistons", usage: "FLYER", help: "what every piston of a flyer does, and the blocks around it", flags: &[], values: &[], run: show::pistons },
     Command { name: "world", usage: "FLYER", help: "a flyer and all pistons that its timing allows, with what each does, as JSON (for tools/exact_layout.py)", flags: &[], values: &[], run: show::world },
-    Command { name: "arrange", usage: "FLYER TEXT OUT [LIMIT]", help: "writes a flyer with the segments of FLYER and the blocks and pistons of TEXT (of tools/exact_layout.py), with this push limit if not the one it needs", flags: &[], values: &[], run: show::arrange },
+    Command { name: "arrange", usage: "FLYER|- TEXT OUT [LIMIT]", help: "writes a flyer with the segments of FLYER (or -: those of TEXT) and the blocks and pistons of TEXT (of tools/exact_layout.py), with this push limit if not the one it needs", flags: &[], values: &[], run: show::arrange },
     Command { name: "spots", usage: "TIMING", help: "all pistons that a timing allows, with the glue and the power that they need", flags: &[], values: &[], run: show::spots },
     Command {
         name: "squeeze", usage: "DIR [--full] [--seeds N] [--ms N] [--only TEXT] [--mix NAME=N,NAME=N]...",

@@ -1,6 +1,6 @@
 //! What the constructor knows about a flyer, a timing or a graph.
 use super::{open, options::Options, plan};
-use fastflyer_tools::construct::{behaviours::{behaviours, Job}, bits::Bits, build::{known, trial::Bench}, estimate::{self, Graph}, layout::{Cell, Kind}, physics::{Atom, Carry, Piston, Role, Track, World}, plan::Plan, schedule, timing::{word, Timing, Without}};
+use fastflyer_tools::construct::{behaviours::{behaviours, Job}, bits::Bits, build::{known, trial::Bench}, estimate::{self, Graph}, layout::{Cell, Kind, Layout}, physics::{Atom, Carry, Piston, Role, Track, World}, plan::Plan, schedule, timing::{word, Timing, Without}};
 use std::collections::BTreeSet;
 
 /// Stops with a reason when there is no answer.
@@ -168,9 +168,12 @@ pub fn world(options: &Options) {
 }
 
 /// The other way: a flyer with the segments of FLYER and the blocks and pistons of TEXT, a line of words for each cell, each piston and each of its roles.
+/// Without a FLYER (-) TEXT begins with a line for each segment.
 pub fn arrange(options: &Options) {
-    let mut layout = answer(open(options.word(0, "FLYER")));
-    let c = layout.world.c;
+    let mut layout = match options.word(0, "FLYER") {
+        "-" => Layout { world: World::new(0, vec![]), cells: vec![], pistons: vec![], counted: None },
+        file => answer(open(file)),
+    };
     let text = answer(std::fs::read_to_string(options.word(1, "TEXT")).map_err(|e| e.to_string()));
     let number = |word: &str| word.parse::<i32>().unwrap_or_else(|_| panic!("{word} is no number"));
     let list = |word: &str| word.split(',').filter(|w| *w != "-").map(|w| number(w) as usize).collect::<Bits>();
@@ -182,7 +185,13 @@ pub fn arrange(options: &Options) {
     };
     (layout.cells, layout.pistons, layout.world.pistons, layout.world.relays, layout.counted) = (vec![], vec![], vec![], vec![], None);
     for line in text.lines() {
+        let c = layout.world.c;
         match line.split(' ').collect::<Vec<_>>()[..] {
+            ["word", moves, material] => {
+                layout.world.c = moves.len() as i32;
+                layout.world.segments.push(Track::new(layout.world.c, word(moves)));
+                layout.world.slime.push(material == "slime");
+            }
             ["cell", segment, kind, y, z, x] => {
                 let kind = match kind.split_once(':') {
                     None if kind == "Glue" => Kind::Glue,
