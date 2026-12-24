@@ -295,7 +295,7 @@ let loadedBaseline=null;
 let sourceOrigin=[0,0,0],editorMode='view',editFlyer=null,selectedSlot=1;
 let undoStack=[],redoStack=[]; // the flyer and its graph before each edit since the flyer was loaded, and after those that were undone
 let recentDbPromise=null,recentWrite=Promise.resolve(),restoringRecent=false;
-// Multiplayer: 'solo', 'host' or 'guest'. Joining as a guest turns autosave off
+// Multiplayer: 'solo', 'host' or 'guest'. The flyer of a host turns autosave off
 // for the rest of the page's life so it never overwrites the guest's own flyer.
 let multiplayerRole='solo',autosaveEnabled=true;
 const isGuest=()=>multiplayerRole==='guest';
@@ -2276,7 +2276,6 @@ requestAnimationFrame(animate);
 const hostOnlyControls=['new-flyer','open-bank','file','mode-view','mode-edit'];
 function setMultiplayerRole(role){
   multiplayerRole=role;
-  if(role==='guest')autosaveEnabled=false;
   for(const id of hostOnlyControls)$(id).disabled=role==='guest'||(id==='open-bank'&&!bankLoaded);
   $('file').closest('label').classList.toggle('disabled',role==='guest');
   $('push-limit').disabled=editorMode!=='edit'||role==='guest';
@@ -2299,6 +2298,7 @@ const multiplayerPort={
   getPlayback:()=>({tick:tickIndex,playing,direction,speed:Number($('game-speed').value)}),
   applyEdit:applyRemoteEdit,
   loadFlyer({bytes,title,origin},{first}){
+    autosaveEnabled=false;
     try{seekTarget=null;installFlyer(bytes,title,origin,!first);captureBaseline();}
     catch(error){showError(error);}
   },
