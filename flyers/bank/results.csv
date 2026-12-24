@@ -187,3 +187,12 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 10,twenty_one_segments_3bps,12,3012,3000,205,63000
 32,mv4_six_segments,1,3334,3333,166,20000
 31,mv4_twelve_segments,14,3348,3334,308,40000
+15,six_segments_333_pl15,9,3342,3333,87,20000
+15,one_chain_11_segments_333,4,3338,3334,151,36666
+16,two_loops_2_ticks_apart,7,3340,3333,180,39999
+18,two_rings_one_push,1,3334,3333,108,20000
+22,three_segments_heart_333,15,3349,3334,60,9999
+19,two_rings_joined_by_mmwmmw,7,3340,3333,121,23334
+24,two_segments_333,11,3345,3334,42,6667
+16,long_chain_13_segments_333,0,3334,3334,188,43334
+17,back_pulled_front_pushed_333,5,3339,3334,121,26668

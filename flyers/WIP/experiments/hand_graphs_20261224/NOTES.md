@@ -7,7 +7,8 @@ promising. All are 4 moves in 12 ticks (3.33 bps), where the record is PL15.
 `batch11.txt` (142, 138 built). The ones worth keeping are in `best/`.
 `python run.py EXE OUT SECONDS FILE..` builds a file of graphs with `graph-construct`.
 
-**PL15 is not broken; four new graphs equal it, one with only 6 segments.** The twelve flyers in `best/` pass all 80 cases at full speed. Not banked.
+**PL15 is not broken; four new graphs equal it, one with only 6 segments.** The twelve flyers in `best/` pass all 80 cases at full speed. Banked: `h1_len3`, `h1_len8`,
+`u_two_h1_ahead1`, `loops3_rear_pushes_one`, `heart3`, `heart_ring_drive`, `chain13_start_open`, `mutual2_pull4`, `y_two_backs_long`.
 
 Notation: words `A` = mmmmww, `K` = mmmwmw, `G` = mmwmmw, the number is how many slots of 2 ticks later. Then, for each
 segment, who moves it: `3p2` = segment 3 pushes it twice, `3l1` = segment 3 pulls it once.
@@ -71,6 +72,16 @@ What the core of the screw costs: two busy segments make 7 moves per cycle for o
   single arrow: PL18 (`loops3_rear_pushes_one`, `loops3_ahead1_one`). Every extra connection makes it worse, up to PL26.
   Two `h1` flyers, one 2 ticks ahead, joined by one pull: PL16, also with chains (`v_ahead1_front_long`).
 - **A pull from far away** in the long chain (`chain_relief_far`, 7 pulls 11 instead of 10): one segment at 16.
+
+## The back pulled, the front pushed (the user's idea, `batch12.txt`)
+
+- In `h1_len3`, `h1_len8` and the PL15 screw nothing in the back half gets more than one pull. The rearmost segment is
+  pushed 3 times by a segment ahead of it, which has to reach around it. These two have the most glue (10 and 11 cells).
+- A mmmmww segment `A_j` can pull another one only at slot j-1 (simple pistons). So four pulls for `A0` need `A1`, `A2`,
+  `A3` and `A4`: segments an odd number of slots apart. A chain of pushes stays on even slots, so it takes two chains one slot apart.
+- `y_two_backs_long` does that: two backs, 4 pulls each, all others 4 pushes, nobody is pushed from ahead: **PL17**
+  (17, 16 x6, 14), 8 segments, 400,000 steps. Separate roles before: PL22. Without the extra ends PL19, with longer chains PL18.
+- Half way (the back gets 2 pulls and 2 pushes): PL16 with 11 segments (80,000 steps), PL17 with 6.
 
 ## Next
 

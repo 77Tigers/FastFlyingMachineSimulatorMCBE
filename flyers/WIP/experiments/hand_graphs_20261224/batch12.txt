@@ -1,0 +1,13 @@
+# The user's idea: the back is pulled, the front is pushed. A segment A_j pulls only at slot j-1, so A0 needs A1, A2, A3 and A4 to be pulled four times
+# Two backs, one slot apart, each pushing its own chain, and all pulls come from the two chains: nothing is pushed from ahead
+y_two_backs: A0 A4 A2 A1 A5 A3 : 1l1 2l1 3l1 5l1 / 0p4 / 1p4 / 1l1 2l1 4l1 5l1 / 3p4 / 4p4
+y_two_backs_long: A0 A4 A2 A1 A5 A3 A0 A1 : 1l1 2l1 3l1 5l1 / 0p4 / 1p4 / 1l1 2l1 4l1 5l1 / 3p4 / 4p4 / 2p4 / 5p4
+y_two_backs_ends_pull: A0 A4 A2 A1 A5 A3 A0 A1 A4 A5 : 8l1 2l1 7l1 5l1 / 0p4 / 1p4 / 8l1 2l1 9l1 5l1 / 3p4 / 4p4 / 2p4 / 5p4 / 6p4 / 7p4
+# One back, pulled four times; its second chain changes to odd phases through a mmmwmw segment
+y_one_back_K: A0 A4 A2 K4 A1 A5 A3 : 1l1 2l1 4l1 6l1 / 0p4 / 1p4 / 0p3 4l1 / 3p3 2l1 / 4p4 / 5p4
+# Half way: the back of the 6 and 11 segment flyers gets 2 pulls and 2 pushes instead of 1 and 3
+y_half_len3: A4 A0 A2 A2 A0 A4 : 1p3 3l1 / 2p2 0l1 3l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4
+y_half_len8: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p2 0l1 3l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+y_half_far: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p2 0l1 6l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4 / 6p4
+# The back is pulled four times by the front half, only the back pushes backwards nobody: mixed with two pushes
+y_back_2_2_push: A0 A4 A2 A0 A4 : 1l1 2l1 2p2 / 0p4 / 1p4 / 2p4 / 3p4
