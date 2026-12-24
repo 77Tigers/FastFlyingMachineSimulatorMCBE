@@ -257,6 +257,57 @@ flyers tried. What it found on 2026-12-24:
 - **A gap in the physics of the constructor**: an observer or a rod right in front of a piston, facing it, counts as power for it. It is not: a piston gets none from its front.
   The builder never places one like that. Not fixed there.
 
+### Where the weight comes from (10:40 to 12:00)
+
+**Proofs, more of them** (`exact_layout.py --hard --relays`, near 1, shift 2). "Not possible" means: with those segments free and all others as they are.
+
+- 3.33 bps, PL14, the four near misses (`j_busy`, `j_join`, `g5`, `j_pusher`): the pusher with any one of its 7 partners: not possible. With two partners: not possible
+  for the trios without the back (`j_pusher` not finished); open with the back.
+- 3.57 bps, PL19, `wave11_3p57`: the segment at 20 with any other one: not possible.
+- 3.89 bps, PL26, `loop_of_9_and_chain_389`: open after 6 minutes.
+
+**An extra segment per copy that only brings power** (60 graphs, `help/`): PL15 at best, heavier than without.
+
+**The average load is exact** (`tools/riders.py`). A piston is carried once for each move of the cycle, so average load = (blocks + pistons) / segments. That a
+segment needs m pistons is in the [notes of 16 December](../graph_constructor_20261216/NOTES.md); written with the speed v it is **2v / (5 - v) pistons per segment**, for speeds of the
+form m moves in 2m + 4 ticks. 210 of the 238 flyers in the bank have exactly that. The 19 with fewer have pistons that move two segments at once.
+
+| moves | bps | pistons | fewest blocks per segment in the bank | together | lowest PL |
+| --- | --- | --- | --- | --- | --- |
+| 2 | 2.50 | 2 | 3.6 | 5.6 | 6 |
+| 3 | 3.00 | 3 | 6.05 | 9.05 | 10 |
+| 4 | 3.33 | 4 | 7.8 (`light_screw_19`), 8.7 at PL15 | 11.8, 12.7 | 15 |
+| 5 | 3.57 | 5 | 10.3 | 15.3 | 20, now 19 |
+| 6 | 3.75 | 6 | 14.6 | 20.6 | 22 |
+| 7 | 3.89 | 7 | 17.0 | 24.0 | 27 |
+| 8 | 4.00 | 8 | 19.8 | 27.8 | 30 |
+| 10 | 4.17 | 10 | 25.3 | 35.3 | 38 |
+| 30 | 4.69 | 30 | 76.8 | 106.8 | 107 |
+
+- The lowest PL is 3.6 to 4 times the number of pistons at every speed from 3.33 bps on.
+- **PL9 at 3 bps** needs at most 6 blocks per segment on average; the fewest ever is 6.05, and then all would have to be at 9 all the time. PL14 at 3.33 bps may have 10 and
+  the best ones have 8.7 to 9.4. So PL14 is the better goal of the two.
+- 3.57 bps had the most room: 15.3 on average with one segment at 20. That is how the PL19 below was found.
+
+**Why PL14 at 3.33 is not a matter of total weight.** The core is always the same three: busy 7 blocks and 7 7 5 7 pistons, back 12 and 3 2 3 3, pusher 11 and 3 3 3 3:
+14 + 15 + 14 = 43. With the chain segments that pull the core it is 69 for five, and 70 is allowed.
+
+**Graphs as a linear program** (`graph_program.py`). How many segments of each kind (word, place, reach, pushed or pulled by what), with fractions, and the
+lowest PL for that: any graph of any size is a solution, so it is a lower bound for the prices that go in.
+
+- With the prices of `estimate.rs`: 12.7 at 3.33 bps. With prices that give the core above its 43: 13.5 to 14.0. So PL14 is not excluded, but there is hardly any room.
+- It wants the reach spread over many segments, 2 at the back, then 1, then 0, and 3 pushes and 1 pull for nearly all.
+- 30 graphs from it (3 to 26 segments) were built: PL17 to PL21, and level: 17 17 17. The real price is higher than what I put in. From 291 flyers of today:
+  a block of reach costs 1.8 blocks, every source after the first 0.9, a segment that moves nobody saves 3.7. The price of closed loops of only pushes is
+  13 blocks per segment, of the core above 10.
+
+**3.57 bps at PL19** (`join357.txt`, banked as `loop_of_6_and_chains_357`, 80/80). `wave11_3p57` (PL20) with its loop of three cut and joined to a copy of itself: segment 2 is pushed by
+segment 0 of the other copy. 22 segments, 500,000 steps: PL19 in one build of five, with both copies the same (19 19 19 18 17 17 17 17 15 15 13), and PL20 in the others. The single one stays at one
+segment at 20 with 1.5 million steps (4 seeds). Joined at another arrow, or in four copies: PL20 to PL22 in short builds.
+
+**A short loop for every odd number of moves** (`odd.py`), which is what `wave11_3p57` has: the back makes its last move 4 ticks late, so that the loop closes after (m + 1) / 2 segments
+instead of m + 2. It flies for m = 5, 7, 9, 11, 13 and 15 at the first try, after 1,500 to 3,000 steps.
+
 ## Next
 
 - `sc_78` and `q_78_len7`: the back at 14 and its pusher at 14 in one flyer.

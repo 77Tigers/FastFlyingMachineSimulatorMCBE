@@ -332,6 +332,8 @@ piece in the sim (the drive moves the port's cell and what sticks to it): split 
 asks a solver (`pip install ortools`) whether some segments of a flyer can change all at once so that none is over push limit N: any cell near them may be glue, power, a lightning
 rod or an observer, any piston may move nearby. With `--hard` it only answers yes or no, and INFEASIBLE is a proof for that neighbourhood; with `--rounds` it keeps changing a few
 segments at a time. It needs `graph-construct` (`--exe`), which reads and writes the flyers for it (`world`, `arrange`).
+[`tools/riders.py`](tools/riders.py) `FLYER.. [--all]` says why a flyer weighs what it weighs: blocks per segment plus the pistons that it carries at each of its
+moves. The average is a lower bound for the push limit of that flyer; what is above it is a matter of balance.
 [`tools/spacetime_trace.py`](tools/spacetime_trace.py) `DESIGN.pkl OUT_DIR [before|after]` runs the prescribed sim
 of such an export and, at every slot start, compares each model cell and piston with the sim block there; it prints
 the first slot where they differ, with model names (to find why a design that passes `check()` fails in the sim).

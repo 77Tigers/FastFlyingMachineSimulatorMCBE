@@ -912,6 +912,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl19/loop_of_6_and_chains_357.flyer": {
+      "sha256": "1ba174762df13a2782a1d915e2698253a609449c0392ad05375d7d763d5b9b8d",
+      "ticks": 10000,
+      "distance": 3572,
+      "speed_bps": 3.572,
+      "extensions": 78572,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl19/nk_stack_n4.flyer": {
       "sha256": "8f0fcf26dfd9f84472db0bffc8dd38888c95342588207186d29a0c261b0fd2d4",
       "ticks": 10000,

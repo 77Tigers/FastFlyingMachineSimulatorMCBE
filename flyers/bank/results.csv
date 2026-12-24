@@ -240,3 +240,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 143,three_segments_469,0,4686,4686,253,9687
 520,three_segments_490,10,4912,4902,915,9902
 39,three_segments_389,14,3902,3888,61,8889
+19,loop_of_6_and_chains_357,3,3575,3572,374,78572
