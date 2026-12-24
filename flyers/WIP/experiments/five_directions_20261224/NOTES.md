@@ -175,6 +175,11 @@ makes. With 7 blocks that leaves room for 4 pushes. `five_segments_3p33` makes 5
 - Random loops with such a back (`cores.py .. 3 4`): PL22 and more.
 - **Two copies cut and joined** (`cut_join.py`, 104 of 185 cuts built): one cut is as light as the core itself. Segment 2 pulls 1 and pushes 4 of the *other* copy: PL16, 15 16 15 15 13 for each half, so only one kind of
   segment is at 16. Banked as `two_pulled_backs_joined`.
+- 12 builds of that with 800,000 steps: PL16, the best halves weigh 74 (`14 16 15 14 15`), as much as the core alone, but now in most only the **back** is at 16: 7 glue, no power, 9 pistons, `2 5 8 9` in its four moves.
+- Its own four pistons are spread evenly over its moves (2, 2, 2, 3). What piles up are the pistons for its 5 pushes, in its last two moves. Giving one of the 5 to another segment (`swap_moves.py`, both halves at once, 67 changes,
+  the best four at 300,000 steps): the back gets to 15 or 16, but another one goes up. PL16.
+- Pullers on odd ticks do not exist: no mmmmww, mmmwmw or mmwmmw segment an odd number of ticks away can pull a mmmmww back at all.
+- On paper: these five have 47 blocks, and their pistons, spread as evenly as possible, add 24: 71, and PL14 needs 70. So PL14 needs a block less here **and** a perfect spread. PL15 (75) is possible on paper.
 
 ## Later
 
