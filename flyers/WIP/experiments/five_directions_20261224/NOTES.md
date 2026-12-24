@@ -29,7 +29,7 @@
 | 2 | Q2. Which rule stops the core of three at 43? One rule off at a time | done: being in one piece |
 | 2 | Q4. Which graphs reach 14 on paper? A true minimum per segment, loops up to 6 | open: paper alone says nearly nothing, see 6 |
 | 2 | Q3. How far does help from the front travel: only to neighbours? | todo |
-| 2 | Q5. Does symmetry cost anything? | todo |
+| 2 | Q5. Does symmetry cost anything? | done for the bank: not at 3.33 bps, see 6 |
 
 ## 1. Why speed costs push limit
 
@@ -140,7 +140,7 @@ the loop weighs 46 to 48 with 3 pulls (the known graph, each of the three pulled
 ### A new way to search: light enough first, then in one piece
 
 As being in one piece is what costs, `exact_layout.py --pieces --rounds N` turns it around: it starts with a layout that keeps the push limit and falls apart, and then frees 1 to `--size` segments at a time and
-asks for fewer pieces, always within the push limit. The number of pieces too many says how far away it is, much finer than the PL.
+asks for fewer pieces, always within the push limit. The number of pieces too many says how far away it is. (A PL15 flyer with two segments at 15 is 2 away by itself: take one connecting block out of each. So only fewer than that is news.)
 
 | Flyer | Target | Pieces too many, after 90 s |
 | --- | --- | --- |
@@ -149,6 +149,14 @@ asks for fewer pieces, always within the push limit. The number of pieces too ma
 | `nineteen_segments_3bps` | **PL9 at 3 bps** | 35, down to 18 |
 
 For the 3 bps flyer PL9 is proven impossible within 1 block of it in one piece (45 s), and possible in pieces.
+
+**One chain for two laps does not pay either** (`few_chains.py`): a chain costs its segment 4 pistons, so a loop of 6 with one chain should have room for more blocks. In builds of 80,000 steps it weighs 46.5 to 50.5 per lap,
+the loop of 3 with its chain 46 to 48.
+
+### Q5. Symmetry
+
+The best flyers of the bank per speed, and those 1 PL above: at 3.33, 3.57, 3.75 and 4 bps some of the best ones are their own image (2 or 4 turns), so it costs nothing there. At 3 bps the best symmetric one is PL11
+and the best one PL10, and up to 2.73 bps none of the best is symmetric. So for PL14 it is safe to look at symmetric flyers first; for PL9 at 3 bps it is not.
 
 ## Later
 

@@ -325,7 +325,8 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
         else: M.add_exactly_one(root.values())
         for at in cells:
             source = M.new_int_var(0, a.pl + 1, ''); M.add(source <= (a.pl + 1) * root[at]); M.add(used[at] == 1).only_enforce_if(root[at]) if few else M.add_implication(root[at], core[s, at]); M.add(source + sum(flow[at]) == used[at])
-    if few: M.minimize(sum(len({g.names[s] for g in turns}) * r for s, r in pieces))
+    # besides that some places at random, so that it does not stay where it is
+    if few: M.minimize(sum(1000 * r for _, r in pieces) + sum(rng.randrange(8) * v for (s, _), v in glue.items() if s in free))
     for v, x in hint.items():
         if isinstance(v, cp_model.IntVar) : M.add_hint(v, int(x))
     if broken and not room: print('the flyer itself breaks', dict(broken))
@@ -339,7 +340,7 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
     if found and few:
         # what is too much here is not weight, but pieces
         loads = {s: a.pl + state['pieces'].get(s, 1) - 1 for s in rep} | {s: a.pl - 1 + sum(solver.value(r) for f, r in pieces if f == s) for s in free}; total = sum(l - a.pl for l in loads.values())
-        if not a.quiet: print('pieces too many:', total, {s: l - a.pl for s, l in loads.items() if l > a.pl}, 'of the free ones at least', round(solver.best_objective_bound) - len(free), flush=True)
+        if not a.quiet: print('pieces too many:', total, {s: l - a.pl for s, l in loads.items() if l > a.pl}, 'of the free ones at least', int(solver.best_objective_bound // 1000) - len(free), flush=True)
     if not found: return state, None, solver.status_name(status)
     cells, pistons, column = [], [], {}
     for g in turns:
@@ -400,7 +401,7 @@ def main():
     loads, near, best = {}, a.near, float('inf')
     if a.pieces:
         # first a layout that is light enough and falls apart, then fewer and fewer pieces
-        state, total, _ = solve(argparse.Namespace(**{**vars(a), 'off': [*a.off, 'whole'], 'hard': True, 'pieces': False}), rng, w, W, turns, rep, to_rep, state, rep)
+        state, total, _ = solve(argparse.Namespace(**{**vars(a), 'off': [*a.off, 'whole'], 'hard': True, 'pieces': False, 'time': 10 * a.time}), rng, w, W, turns, rep, to_rep, state, rep)
         if total is None: raise SystemExit('not even in pieces')
         state['pieces'] = {s: in_pieces([c[1:] for c in state['cells'] if c[0] == s]) for s in rep}; loads = {s: a.pl + n - 1 for s, n in state['pieces'].items()}; print('pieces to begin with:', state['pieces'])
     for k in range(max(1, a.rounds)):
