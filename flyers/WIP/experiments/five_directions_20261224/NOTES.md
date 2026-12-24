@@ -19,11 +19,12 @@
 
 | Direction | Question | Status |
 | --- | --- | --- |
-| 1 | What does one segment cost at least, by what it has to do? | open |
+| 1 | What does one segment cost at least, by what it has to do? | done: chain 2.5 per move, loop 3m + 4 |
 | 5 | The smallest flyer per speed: what is in the bank, then `small.py` for every speed | todo |
-| 3 | Which flyers have fewer pistons than 2v / (5 - v), and what does it cost them? | todo |
-| 4 | Cut and join the best flyers from 3.75 to 4.4 bps | todo |
+| 3 | Which flyers have fewer pistons than 2v / (5 - v), and what does it cost them? | done: it saves blocks, not push limit |
+| 4 | Cut and join the best flyers from 3.75 to 4.4 bps | open: PL36 at 4.17, PL44 at 4.29 |
 | 2 | Every small back with its price, only the light ones built | todo |
+| 1, 4 | **Pistons that fire twice per cycle in the builder**: speeds in between (2.14, 2.78, 3.18, 3.46 bps) are a short and a longer round in turns, and there a piston has time for a shot in each | open |
 
 ## 1. Why speed costs push limit
 
@@ -47,5 +48,21 @@ forward after going once around the cycle, with (m + 2) / 2 segments. So each se
 row of pistons on both sides. 1.5m for its own sheet, 0.5m for the second one, 4 to reach it, m pistons: 3m + 4. That is 16, 19, 22, 25, 28, 31, 34 for m = 4 to 10. The best flyers have
 15, 19, 22, 27, 30, 35, 38: up to 3.75 bps they are there, **above that there are 2 to 4 to gain**.
 
+## 3. One piston that moves two segments
+
+**PL >= m * (1 + blocks per piston)**, exactly. Every shot moves some segments, and the pistons and blocks of all of them count in it. Add up over a cycle: every segment is moved m times, so
+the shots carry m * (all pistons + all blocks) together. There are as many shots as pistons, and none carries more than PL. Holds for all 245 flyers of the bank that were tried, many are exactly on it.
+
+So a shot that moves two segments is no gain by itself: it carries both. It only helps if the flyer then has fewer blocks *per piston*, and with fewer pistons it has more. All the
+smallest flyers do share shots, though: fewer pistons and fewer blocks in all. It belongs to direction 5, not to low PL.
+
+What does help for low PL is a piston that fires **twice** per cycle: then there are more shots than pistons (the law has shots per piston in it). At 5 bps - v per cycle there is time for that only below about 2.5 bps.
+
+## 4. Longer builds
+
+The builder with many more steps (1,200,000 in place of 100,000, 2 to 4 minutes): **4.17 bps PL36 (was 38), 4.29 bps PL44 (was 45)**, both banked. 3.89 and 4.0 bps stay where they were. Other price growth: no difference.
+Polishing the old flyers with the solver (13 min each) makes segments lighter but not the heaviest.
+
 ## Later
+
 

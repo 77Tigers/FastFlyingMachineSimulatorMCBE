@@ -258,3 +258,5 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 11,three_bps_13_segments,7,3007,3000,136,39000
 11,three_bps_23_segments,3,3003,3000,213,67000
 16,v_ahead1_leaf,7,3340,3333,191,43332
+36,loop_of_6_and_chain_417_long,11,4177,4166,368,45832
+44,loop_of_7_and_chain_429_long,7,4291,4284,562,60000

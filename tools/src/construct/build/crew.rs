@@ -2,7 +2,7 @@
 //! others what it has, and goes on when it has heard from all of them. So nobody needs the memory of another one: they can be threads, or
 //! workers of a web page, which can only send messages.
 use super::{side_by_side, Placed, Source, State, Found, Layout, Cell, Bits, Kind, Few, Arc};
-use crate::construct::physics::{Carry, Joint, Link, On, Piston, Role, Track, World};
+use crate::construct::physics::{Carry, Joint, Link, On, Piston, Role, Shot, Track, World};
 use std::future::{poll_fn, Future};
 use std::ops::Range;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -125,7 +125,8 @@ parts! {
     Link { from on to ahead }
     Joint { of with tick blocks }
     Piston { sticky face victim column roles }
-    Role { track fire hold x carry wait shoves }
+    Role { track shots x carry wait shoves }
+    Shot { fire hold }
     Cell { segment kind lane x }
 }
 

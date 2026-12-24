@@ -83,7 +83,7 @@ fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
     let good = |names: &[Option<usize>]| (old.pistons.iter().zip(&carry).filter(|(q, carry)| names[q.victim].is_some_and(|to| {
         carry.iter().any(|&s| names[s].is_some_and(|from| into[to][usize::from(q.sticky)].has(from)))
     })).count(), usize::MAX - heavy(names));
-    let from = Graph::new(old.segments.iter(), old.pistons.iter().filter_map(|q| Some((q.roles[0].sources(q.victim)?.first()?, q.victim, q.sticky))));
+    let from = Graph::new(old.segments.iter(), old.pistons.iter().filter_map(|q| Some((q.roles[0].sources(q.victim, q.roles[0].shots[0])?.first()?, q.victim, q.sticky))));
     let to = Graph::new(new.segments.iter(), arrows.into_iter());
     let mut mixer = Mixer(0);
     let mut best: Option<((usize, usize), Vec<Option<usize>>)> = None;
@@ -271,7 +271,7 @@ impl Builder<'_> {
     fn same(&self, state: &State, layout: &Layout, q: usize, spots: &[usize], place: &dyn Fn(Lane, i32) -> At) -> Result<Placed, Reverse<(usize, &'static str)>> {
         let (plan, real) = (self.plan, &layout.world.pistons[q]);
         let lives = |p: &Piston| {
-            let mut all: Vec<_> = p.roles.iter().map(|r| (r.fire, r.track.moves.clone(), r.shoves.clone())).collect();
+            let mut all: Vec<_> = p.roles.iter().map(|r| (r.shots.clone(), r.track.moves.clone(), r.shoves.clone())).collect();
             all.sort();
             all
         };

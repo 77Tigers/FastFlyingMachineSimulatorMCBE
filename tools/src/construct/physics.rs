@@ -5,7 +5,7 @@
 //! Time is in ticks (1 rt). A position holds at the start of a tick; a block that starts a move in tick t is one
 //! further at the start of t+1, but still `moving` then. A piston that fires in tick e has its arm out at the start
 //! of e+1 and e+2, retracts (and pulls) in e+2 and can be moved again from e+4 on. If it still has power in e+2 it stays
-//! out until that is gone (`Role::hold` ticks), and all of that is so much later.
+//! out until that is gone (`Shot::hold` ticks), and all of that is so much later.
 
 /// A set of offsets is some numbers: the bit `offset + middle` says whether that one is in it.
 pub fn middle(words: usize) -> i32 {
@@ -121,13 +121,41 @@ pub fn since(ticks: i32, hold: i32) -> i32 {
     if ticks < 2 { ticks } else { (ticks - hold).max(1) }
 }
 
+/// A piston fires, and for so many ticks longer than it has to power keeps it out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Shot {
+    pub fire: i32,
+    pub hold: i32,
+}
+
+impl Shot {
+    /// The tick at which it retracts.
+    pub fn back(self) -> i32 {
+        self.fire + 2 + self.hold
+    }
+    /// The tick at which that moves the victim.
+    pub fn hits(self, pull: bool) -> i32 {
+        if pull { self.back() } else { self.fire }
+    }
+    /// The same on a clock that starts t ticks later.
+    #[must_use]
+    pub fn later(self, c: i32, t: i32) -> Self {
+        Shot { fire: (self.fire - t).rem_euclid(c), ..self }
+    }
+    /// All of these, in the order of that clock.
+    pub fn all_later(c: i32, shots: &[Shot], t: i32) -> Vec<Shot> {
+        let mut out: Vec<Shot> = shots.iter().map(|shot| shot.later(c, t)).collect();
+        out.sort_unstable();
+        out
+    }
+}
+
 /// One way a piston can spend a cycle.
 #[derive(Clone, Debug)]
 pub struct Role {
     pub track: Track,
-    pub fire: i32,
-    /// Ticks that power keeps it out longer than it has to be.
-    pub hold: i32,
+    /// In the order of the cycle. In a long cycle there is time for more than one, each time at the same block of its victim.
+    pub shots: Vec<Shot>,
     /// Where it is at tick 0, compared with the piston's own x.
     pub x: i32,
     /// For every tick: the segments that may carry it then.
@@ -146,19 +174,28 @@ impl Role {
     pub fn shoved(&self, behind: &Role, d: i32) -> Bits {
         (0..self.track.c).filter(|&t| self.track.goes(t) && behind.track.goes(t) && d + behind.at(t) == self.at(t) - 1).map(|t| t as usize).collect()
     }
-    /// The segments that bring it to its victim: the last ones other than that to carry it before it fires. If there are several, they move at the
+    /// The first tick at which it fires. No other piston of its column does so then.
+    pub fn fire(&self) -> i32 {
+        self.shots[0].fire
+    }
+    /// The last shot up to the start of tick t.
+    pub fn last(&self, t: i32) -> Shot {
+        *self.shots.iter().min_by_key(|shot| (t - shot.fire).rem_euclid(self.track.c)).expect("it fires")
+    }
+    /// The first shot after tick t.
+    pub fn next(&self, t: i32) -> Shot {
+        *self.shots.iter().min_by_key(|shot| (shot.fire - t - 1).rem_euclid(self.track.c)).expect("it fires")
+    }
+    /// The segments that bring it to its victim for this shot: the last ones other than that to carry it before. If there are several, they move at the
     /// same tick, and it depends on the order of updates which of them takes it along.
-    pub fn sources(&self, victim: usize) -> Option<Bits> {
-        let by = |back: i32| self.carry[(self.fire - back).rem_euclid(self.track.c) as usize].iter().filter(|&s| s != victim).collect::<Bits>();
+    pub fn sources(&self, victim: usize, shot: Shot) -> Option<Bits> {
+        let by = |back: i32| self.carry[(shot.fire - back).rem_euclid(self.track.c) as usize].iter().filter(|&s| s != victim).collect::<Bits>();
         (1..self.track.c).map(by).find(|all| !all.is_empty())
     }
     /// Ticks since it fired, 0..c, where it is still 1 for as long as power keeps it out.
     pub fn since(&self, t: i32) -> i32 {
-        since((t - self.fire).rem_euclid(self.track.c), self.hold)
-    }
-    /// The tick at which it retracts.
-    pub fn back(&self) -> i32 {
-        self.fire + 2 + self.hold
+        let shot = self.last(t);
+        since((t - shot.fire).rem_euclid(self.track.c), shot.hold)
     }
 }
 
@@ -177,17 +214,16 @@ pub struct Piston {
 impl Piston {
     /// Its roles, those with the same tick at which it fires together: they come one after the other.
     pub fn firings(&self) -> impl Iterator<Item = &[Role]> {
-        self.roles.chunk_by(|a, b| a.fire == b.fire)
+        self.roles.chunk_by(|a, b| a.fire() == b.fire())
     }
 
     /// At the start of tick t it may still be on its way, or not be back in yet. If something takes it along then, it depends on the order of updates
     /// whether it goes. Is that so for this role, and can it do the other thing as well?
     pub fn either(&self, role: &Role, t: i32) -> bool {
-        let c = role.track.c;
-        let ago = (t - role.fire).rem_euclid(c);
-        let before = |o: &Role| (0..ago).all(|k| o.track.goes(role.fire + k) == role.track.goes(role.fire + k));
+        let fire = role.last(t).fire;
+        let before = |o: &Role| (0..(t - fire).rem_euclid(role.track.c)).all(|k| o.track.goes(fire + k) == role.track.goes(fire + k));
         (role.since(t) == 3 || role.since(t) > 3 && role.track.goes(t - 1))
-            && self.roles.iter().any(|o| o.fire == role.fire && o.track.goes(t) != role.track.goes(t) && before(o))
+            && self.roles.iter().any(|o| o.fire() == role.fire() && o.track.goes(t) != role.track.goes(t) && before(o))
     }
 }
 
@@ -254,6 +290,16 @@ impl World {
             }
             _ => false,
         }
+    }
+
+    /// How often the pistons for segment s fire per cycle, if all that a column can do is done equally often.
+    pub fn shots(&self, s: usize) -> usize {
+        let mine: Vec<&Piston> = self.pistons.iter().filter(|q| q.victim == s).collect();
+        let first = |q: &&&Piston| mine.iter().find(|p| p.column == q.column).is_some_and(|p| std::ptr::eq(*p, **q));
+        mine.iter().filter(first).map(|q| {
+            let pistons = mine.iter().filter(|p| p.column == q.column).count();
+            pistons * q.firings().map(|roles| roles[0].shots.len()).sum::<usize>() / q.firings().count()
+        }).sum()
     }
 
     /// The moves that a segment makes per cycle.
@@ -475,24 +521,29 @@ impl World {
         })).collect()
     }
 
-    /// Does source `a` power the piston when it fires in this role, and as long as it has to stay out?
+    /// Does source `a` power the piston for all shots of this role?
     pub fn fires(&self, a: Atom, q: &Piston, role: &Role, side: bool, d: i32) -> bool {
+        role.shots.iter().all(|&shot| self.fires_for(shot, a, q, role, side, d))
+    }
+
+    /// Does it when the piston fires this shot, and as long as it has to stay out?
+    pub fn fires_for(&self, shot: Shot, a: Atom, q: &Piston, role: &Role, side: bool, d: i32) -> bool {
         let z = match a {
             Atom::Power(z, _) | Atom::Point(z, _) => z,
             Atom::Through(r) => self.relays[r].to,
             _ => return false,
         };
-        [role.fire].into_iter().chain(role.fire + 2..role.back()).all(|t| self.feeds(a, q.face, side, d + self.segments[z].made(t) - role.at(t), t))
+        [shot.fire].into_iter().chain(shot.fire + 2..shot.back()).all(|t| self.feeds(a, q.face, side, d + self.segments[z].made(t) - role.at(t), t))
     }
 
-    /// The x, compared with the piston's, both at tick 0, of a block of segment z that is `gap` further than the piston when that fires.
+    /// The x, compared with the piston's, both at tick 0, of a block of segment z that is `gap` further than the piston when that fires for the first time.
     pub fn beside(&self, z: usize, role: &Role, gap: i32) -> i32 {
-        gap + role.at(role.fire) - self.segments[z].made(role.fire)
+        gap + role.at(role.fire()) - self.segments[z].made(role.fire())
     }
 
     /// Where its victim must have a block, compared with the piston's x: both at tick 0.
     pub fn contact(&self, q: &Piston, role: &Role) -> i32 {
-        let (t, ahead) = if q.sticky { (role.back(), 2 * q.face) } else { (role.fire, q.face) };
+        let (t, ahead) = (role.shots[0].hits(q.sticky), if q.sticky { 2 * q.face } else { q.face });
         role.at(t) + ahead - self.segments[q.victim].made(t)
     }
 

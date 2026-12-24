@@ -20,9 +20,9 @@ def pistons(c, words, victim, sticky, most):
             out += [(sorted((f + back) % c for f in F), list(F), sorted(w)) for w in ways]
     return out
 
-def world(c, words, slime, most, kinds=(False, True)):
+def world(c, words, slime, most, kinds=(False, True), victims=None):
     spots, shares = [], []
-    for v in range(len(words)):
+    for v in range(len(words)) if victims is None else victims:
         for sticky in kinds:
             for moves, fires, own in pistons(c, words, v, sticky, most):
                 # x: so that the lists of roles start at 0. Anyone may carry it

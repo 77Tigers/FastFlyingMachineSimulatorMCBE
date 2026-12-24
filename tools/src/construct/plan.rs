@@ -109,8 +109,8 @@ pub struct Share {
 }
 
 impl Share {
-    fn key(&self) -> (usize, &Bits, &Bits, Option<usize>) {
-        (self.arrow, &self.moves, &self.shoves, self.by)
+    fn key(&self) -> (usize, &Bits, &Bits, Option<usize>, usize) {
+        (self.arrow, &self.moves, &self.shoves, self.by, self.pistons)
     }
 }
 
@@ -127,8 +127,8 @@ pub struct Group {
 }
 
 impl Group {
-    pub fn find(&self, arrow: usize, moves: &Bits, shoves: &Bits, by: Option<usize>) -> Option<usize> {
-        self.shares.binary_search_by(|share| share.key().cmp(&(arrow, moves, shoves, by))).ok()
+    pub fn find(&self, arrow: usize, moves: &Bits, shoves: &Bits, by: Option<usize>, pistons: usize) -> Option<usize> {
+        self.shares.binary_search_by(|share| share.key().cmp(&(arrow, moves, shoves, by, pistons))).ok()
     }
 }
 
@@ -273,7 +273,7 @@ impl Plan {
             let several = |share: &&Share| group.arrows.get(share.arrow).is_none_or(|arrow| arrow.0.count() > 1);
             for spot in group.shares.iter().filter(several).flat_map(|share| &share.spots) {
                 let q = &mut plan.world.pistons[*spot];
-                let roles: Vec<_> = q.roles.iter().map(|r| (r.fire, r.x, r.track.moves.clone(), r.wait.clone(), r.shoves.clone())).collect();
+                let roles: Vec<_> = q.roles.iter().map(|r| (r.shots.clone(), r.x, r.track.moves.clone(), r.wait.clone(), r.shoves.clone())).collect();
                 q.column = *columns.entry((q.sticky, q.face, roles)).or_insert(q.column);
             }
         }

@@ -1650,6 +1650,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl36/loop_of_6_and_chain_417_long.flyer": {
+      "sha256": "9fbae343171214ed6552a71576b6cc170655c69cbe70f27ed5bbf4ae16da0540",
+      "ticks": 10000,
+      "distance": 4166,
+      "speed_bps": 4.166,
+      "extensions": 45832,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl36/planar_mmwmmw.flyer": {
       "sha256": "30793bbea94549f6347680bfbef707cda5de8524bbabe7587c93c3ccb7d38470",
       "ticks": 10000,
@@ -1818,6 +1827,15 @@
       "distance": 4000,
       "speed_bps": 4.0,
       "extensions": 9000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl44/loop_of_7_and_chain_429_long.flyer": {
+      "sha256": "c0642c3032079fb690c7778e552b90d7eb34597f3974bf40c7cc2a6241bf6afe",
+      "ticks": 10000,
+      "distance": 4284,
+      "speed_bps": 4.284,
+      "extensions": 60000,
       "extension_failures": 0,
       "endpoint_conserved": true
     },

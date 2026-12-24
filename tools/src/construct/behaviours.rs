@@ -1,6 +1,6 @@
 //! What a piston can do between segments of which only the moves are known, whatever the order of updates within a tick.
 //!
-//! The search goes through the cycle tick by tick, from the one at which the piston fires. It does not choose blocks, only what the piston does: stay,
+//! The search goes through the cycle tick by tick, from the one at which the piston first fires. It does not choose blocks, only what the piston does: stay,
 //! or go along with something. What that takes is kept as sets of glue: one of these has to be there, none of those may be. So it is quick, also where
 //! many sets of glue would do, and `column` finds those later.
 //!
@@ -9,9 +9,11 @@
 //! Sometimes the order of updates decides: when it has just come in, or just made a move, something that wants to take it along may be too early. Then
 //! it does either, and all of its ways from there have to work out. A `Behaviour` has all of these ways, nearly always just one.
 //!
+//! In a long cycle it can fire more than once. Then it comes back to the same block of its victim in between.
+//!
 //! A shove: a pusher that is in, right behind its victim, goes along with another segment, and that stroke takes the victim along.
 use super::bits::Bits;
-use super::physics::{since, Track, World};
+use super::physics::{since, Shot, Track, World};
 use super::plan::{Feed, Near};
 use super::timing::Without;
 use std::collections::HashSet;
@@ -26,19 +28,37 @@ pub struct Job {
 }
 
 impl Job {
-    /// How many ticks longer than it has to a piston can stay out, and when it fires then. It is out for two ticks at least and comes in for two, and
-    /// every move of its victim takes two.
-    pub fn fires(self, victim: &Track) -> impl Iterator<Item = (i32, i32)> {
-        (0..=victim.c - 4 - 2 * victim.made(victim.c)).map(move |hold| (hold, self.tick - if self.pull { 2 + hold } else { 0 }))
+    /// When a piston can fire to make this move, and how long it can stay out then. It is out for two ticks at least and comes in for two, and every move
+    /// of its victim takes two.
+    pub fn shots(self, victim: &Track) -> impl Iterator<Item = Shot> {
+        (0..=victim.c - 4 - 2 * victim.made(victim.c)).map(move |hold| Shot { fire: self.tick - if self.pull { 2 + hold } else { 0 }, hold })
+    }
+
+    /// All that it can fire at in a cycle that starts with this move: only that, or others after it too.
+    pub fn volleys(self, victim: &Track) -> Vec<Vec<Shot>> {
+        let mut out: Vec<Vec<Shot>> = self.shots(victim).map(|shot| vec![shot]).collect();
+        // Every shot takes 4 ticks, and in between it has to come along as far as its victim.
+        let far = |shot: &Shot| victim.made(shot.hits(self.pull)) - victim.made(self.tick);
+        let time = |one: &Shot, two: &Shot| two.fire - one.fire >= 4 + one.hold + 2 * (far(two) - far(one));
+        let mut next = 0;
+        while let Some(shots) = out.get(next).cloned() {
+            let (first, last) = (shots[0], shots[shots.len() - 1]);
+            let again = Shot { fire: first.fire + victim.c, ..first };
+            for tick in (last.hits(self.pull) + 1..self.tick + victim.c).filter(|&t| victim.goes(t)) {
+                let new = Job { tick, ..self }.shots(victim).filter(|shot| time(&last, shot) && time(shot, &again));
+                out.extend(new.map(|shot| [&shots[..], &[shot]].concat()));
+            }
+            next += 1;
+        }
+        out
     }
 }
 
 /// What a piston does in a cycle.
 #[derive(Clone, Debug)]
 pub struct Behaviour {
-    /// The tick at which it fires, and how many ticks longer than it has to it stays out.
-    pub fire: i32,
-    pub hold: i32,
+    /// When it fires.
+    pub shots: Vec<Shot>,
     /// The ticks at which it moves: one set for every way in which it can go.
     pub courses: Vec<Bits>,
     /// The ticks at which it shoves its victim.
@@ -71,8 +91,9 @@ struct Pull {
 struct Search<'a> {
     victim: &'a Track,
     pull: bool,
+    /// The tick at which it first fires, and for every shot: how many ticks later that is, how far it is then, and how long it stays out.
     fire: i32,
-    hold: i32,
+    shots: Vec<(i32, i32, i32)>,
     /// The moves that it has to make in a cycle.
     all: i32,
     /// How much further the block of its victim is than the piston when it fires.
@@ -114,11 +135,14 @@ struct Trail<'s> {
 /// The glue that may still be there, and what can still power it.
 type Left = (Bits, Bits);
 
-/// Everything that a piston can do that makes this move, between these segments. `feeds`: one of these has to power it. None: something will.
-pub fn behaviours(world: &World, job: Job, feeds: Option<&[Feed]>) -> Vec<Behaviour> {
+/// Everything that a piston can do that makes this move, between these segments, if these are its shots. `feeds`: one of these has to power it. None:
+/// something will.
+pub fn behaviours(world: &World, job: Job, volleys: &[Vec<Shot>], feeds: Option<&[Feed]>) -> Vec<Behaviour> {
     let (words, victim) = (&world.segments, &world.segments[job.victim]);
     let (c, all) = (victim.c, victim.made(victim.c));
-    job.fires(victim).flat_map(|(hold, fire)| {
+    volleys.iter().flat_map(|shots| {
+        let mut search = Search::new(victim, job, shots);
+        let fire = search.fire;
         let made = |s: usize, tau: i32| words[s].made(fire + tau) - words[s].made(fire);
         // Every place of glue that touches it at some time gets a number.
         let mut cells: Vec<Near> = vec![];
@@ -140,10 +164,10 @@ pub fn behaviours(world: &World, job: Job, feeds: Option<&[Feed]>) -> Vec<Behavi
         // Those that power it for as long as it has to be out. Without a list: one that never does harm.
         let face = if job.pull { -1 } else { 1 };
         let at = |feed: &Feed, tau: i32, p: i32| (feed.atom(), face, feed.near.side, feed.gap(face) + made(feed.near.segment, tau) - p, fire + tau);
-        let good: Vec<&Feed> = feeds.unwrap_or_default().iter().filter(|feed| [0].into_iter().chain(2..2 + hold).all(|tau| {
-            let (atom, face, side, gap, t) = at(feed, tau, 0);
+        let good: Vec<&Feed> = feeds.unwrap_or_default().iter().filter(|feed| search.shots.iter().all(|&(start, p, hold)| [0].into_iter().chain(2..2 + hold).all(|tau| {
+            let (atom, face, side, gap, t) = at(feed, start + tau, p);
             world.feeds(atom, face, side, gap, t)
-        })).collect();
+        }))).collect();
         let wrong = (0..c).flat_map(|tau| (0..=all).map(move |p| (tau, p))).map(|(tau, p)| good.iter().enumerate().filter(|(_, feed)| {
             let (atom, face, side, gap, t) = at(feed, tau, p);
             world.wakes(atom, face, side, gap, t)
@@ -152,7 +176,7 @@ pub fn behaviours(world: &World, job: Job, feeds: Option<&[Feed]>) -> Vec<Behavi
         if feeds.is_empty() {
             return vec![];
         }
-        let mut search = Search { pulls, wrong, places: Arc::new(cells), ..Search::new(victim, job, fire, hold) };
+        search = Search { pulls, wrong, places: Arc::new(cells), ..search };
         let (left, mut trail) = ((Bits::all(search.places.len()), feeds), Trail::default());
         search.options = (0..c).flat_map(|tau| (0..=all).flat_map(move |p| [(tau, (p, false)), (tau, (p, true))])).map(|(tau, state)| if search.fits(tau, state) { search.steps(tau, state) } else { vec![] }).collect();
         search.tick(0, &[(0, false)], &left, &mut trail);
@@ -163,17 +187,17 @@ pub fn behaviours(world: &World, job: Job, feeds: Option<&[Feed]>) -> Vec<Behavi
 /// Could a piston make this move if there were something to carry it at any tick, and the source does so at least once? Much quicker than all it can do.
 pub fn reachable(victim: &Track, source: &Track, job: Job) -> bool {
     let (c, all) = (victim.c, victim.made(victim.c));
-    job.fires(victim).any(|(hold, fire)| {
-        let search = Search::new(victim, job, fire, hold);
+    job.shots(victim).any(|shot| {
+        let search = Search::new(victim, job, &[shot]);
         // From the end: the states from which all works out, and those from which the source carries it in one of the ways.
         let (mut good, mut carried) = (HashSet::from([(all, false)]), HashSet::new());
         for tau in (0..c).rev() {
             let (mut good_now, mut carried_now) = (HashSet::new(), HashSet::new());
             for state in (0..=all).flat_map(|p| [(p, false), (p, true)]).filter(|&state| search.fits(tau, state)) {
                 let (stay, go) = ((state.0, false), (state.0 + 1, true));
-                let choices: &[Choice] = if since(tau, hold) < 3 || !job.pull && search.gap(tau, state.0) == 1 && !victim.goes(fire + tau) {
+                let choices: &[Choice] = if since(tau, shot.hold) < 3 || !job.pull && search.gap(tau, state.0) == 1 && !victim.goes(shot.fire + tau) {
                     &[Choice::Stay]
-                } else if since(tau, hold) == 3 || state.1 {
+                } else if since(tau, shot.hold) == 3 || state.1 {
                     &[Choice::Stay, Choice::Either]
                 } else {
                     &[Choice::Stay, Choice::Go]
@@ -182,7 +206,7 @@ pub fn reachable(victim: &Track, source: &Track, job: Job) -> bool {
                     let next: Vec<State> = [(Choice::Go, stay), (Choice::Stay, go)].iter().filter(|one| one.0 != *choice).map(|one| one.1).collect();
                     if next.iter().all(|one| good.contains(one)) {
                         good_now.insert(state);
-                        if next.iter().any(|one| carried.contains(one)) || *choice != Choice::Stay && source.goes(fire + tau) {
+                        if next.iter().any(|one| carried.contains(one)) || *choice != Choice::Stay && source.goes(shot.fire + tau) {
                             carried_now.insert(state);
                         }
                     }
@@ -209,7 +233,8 @@ pub fn possible(words: &[Bits], c: i32, without: Without) -> bool {
         for tick in kinds[victim].iter() {
             for pull in [false, true].into_iter().filter(|&pull| !without.piston(pull)) {
                 if made.has(tick) { break; }
-                for does in behaviours(&world, Job { victim, tick: tick as i32, pull }, None) {
+                let job = Job { victim, tick: tick as i32, pull };
+                for does in behaviours(&world, job, &job.volleys(&world.segments[victim]), None) {
                     made.add(tick);
                     made = made.or(&does.shoves);
                 }
@@ -227,9 +252,17 @@ fn after(left: &Left, step: &Step) -> Option<Left> {
 
 impl<'a> Search<'a> {
     /// Without anything around it.
-    fn new(victim: &'a Track, job: Job, fire: i32, hold: i32) -> Self {
-        let contact = if job.pull { -2 - victim.made(fire + 2 + hold) + victim.made(fire) } else { 1 };
-        Search { victim, pull: job.pull, fire, hold, all: victim.made(victim.c), contact, pulls: vec![], wrong: vec![], places: Arc::default(), options: vec![] }
+    fn new(victim: &'a Track, job: Job, shots: &[Shot]) -> Self {
+        let (fire, made) = (shots[0].fire, victim.made(job.tick));
+        let contact = if job.pull { -2 - made + victim.made(fire) } else { 1 };
+        let shots = shots.iter().map(|shot| (shot.fire - fire, victim.made(shot.hits(job.pull)) - made, shot.hold)).collect();
+        Search { victim, pull: job.pull, fire, shots, all: victim.made(victim.c), contact, pulls: vec![], wrong: vec![], places: Arc::default(), options: vec![] }
+    }
+
+    /// See `since`.
+    fn since(&self, tau: i32) -> i32 {
+        let &(start, _, hold) = self.shots.iter().rfind(|shot| shot.0 <= tau).expect("it starts with one");
+        since(tau - start, hold)
     }
 
     /// How much further than the piston the block of its victim is.
@@ -240,9 +273,10 @@ impl<'a> Search<'a> {
     /// Can it be there at the start of this tick, and still make all moves that are left?
     fn fits(&self, tau: i32, (p, moved): State) -> bool {
         let ahead = if self.pull { -self.gap(tau, p) } else { self.gap(tau, p) };
-        let start = tau.max(4 + self.hold) + i32::from(moved);
+        let free = self.shots.iter().rfind(|shot| shot.0 < tau).map_or(0, |shot| shot.0 + 4 + shot.2);
+        let (until, there) = self.shots.iter().find(|shot| shot.0 >= tau).map_or((self.victim.c, self.all), |shot| (shot.0, shot.1));
         // From now on a move every other tick, and the last one is over when it fires again.
-        ahead >= 1 && p <= self.all && p + (self.victim.c - start).max(0) / 2 >= self.all
+        ahead >= 1 && p <= there && p + (until - tau.max(free) - i32::from(moved)).max(0) / 2 >= there && !(moved && until == tau)
     }
 
     /// The number of a state, and of one at some tick.
@@ -299,7 +333,7 @@ impl<'a> Search<'a> {
     fn steps(&self, tau: i32, (p, moved): State) -> Vec<Step> {
         let place = (tau * (self.all + 1) + p) as usize;
         let Pull { own, others, behind } = &self.pulls[place];
-        let (both, since, push) = (own.clone().or(others), since(tau, self.hold), !self.pull && self.gap(tau, p) == 1);
+        let (both, since, push) = (own.clone().or(others), self.since(tau), !self.pull && self.gap(tau, p) == 1);
         // Power matters when it starts to retract, and while it waits. But if it pushes its victim along when that goes anyway, another one of its
         // column may fire then.
         let step = |choice: Choice, need: Option<&Bits>, not: Bits, shove: bool| {
@@ -348,6 +382,7 @@ impl<'a> Search<'a> {
         }
         let mut courses: Vec<Bits> = ways.into_iter().map(|way| way.1).collect();
         courses.sort();
-        trail.out.push(Behaviour { fire: self.fire.rem_euclid(self.victim.c), hold: self.hold, courses, shoves, places: Arc::clone(&self.places), needs: trail.needs.iter().map(|need| (*need).clone().and(&left.0)).collect() });
+        let shots = self.shots.iter().map(|&(start, _, hold)| Shot { fire: self.fire + start, hold }).collect::<Vec<_>>();
+        trail.out.push(Behaviour { shots: Shot::all_later(self.victim.c, &shots, 0), courses, shoves, places: Arc::clone(&self.places), needs: trail.needs.iter().map(|need| (*need).clone().and(&left.0)).collect() });
     }
 }

@@ -2,7 +2,7 @@
 //! itself). The builder then only looks for a part of the flyer, the rest are its images.
 use super::crew::{parts, Pack};
 use super::{Lane, Bits, Plan, Mixer, Arc, State, At, lane, number, Builder, Job, Atom, Placed, Source, step, Kind};
-use crate::construct::physics::{Link, Track};
+use crate::construct::physics::{Link, Shot, Track};
 use std::collections::HashMap;
 
 pub(super) struct Symmetry {
@@ -172,16 +172,16 @@ impl Symmetry {
         }).collect::<Option<Vec<_>>>()?;
         let share = plan.groups.iter().enumerate().map(|(g, from)| from.shares.iter().map(|share| {
             let arrow: &Vec<usize> = &arrow[g];
-            plan.groups[group[g]].find(arrow[share.arrow], &later(&share.moves, tick, c), &later(&share.shoves, tick, c), share.by.map(|s| segment[s]))
+            plan.groups[group[g]].find(arrow[share.arrow], &later(&share.moves, tick, c), &later(&share.shoves, tick, c), share.by.map(|s| segment[s]), share.pistons)
         }).collect()).collect();
         // The image of a spot does the same with the other segments.
         let key = |i: usize, map: &dyn Fn(usize) -> usize, tick: i32| {
             let (spot, q) = (&plan.spots[i], &plan.world.pistons[i]);
-            let mut roles: Vec<_> = q.roles.iter().map(|r| ((r.fire + tick) % c, later(&r.track.moves, tick, c), later(&r.shoves, tick, c))).collect();
+            let mut roles: Vec<_> = q.roles.iter().map(|r| (Shot::all_later(c, &r.shots, -tick), later(&r.track.moves, tick, c), later(&r.shoves, tick, c))).collect();
             roles.sort();
             // Those that go along by chance differ in who carries them.
             let mut carry = vec![];
-            if q.roles.iter().any(|r| r.fire == q.roles[0].fire && r.track != q.roles[0].track) {
+            if q.roles.iter().any(|r| r.fire() == q.roles[0].fire() && r.track != q.roles[0].track) {
                 for (r, (t, one)) in q.roles.iter().flat_map(|r| r.carry.iter().enumerate().map(move |one| (r, one))) {
                     let mut by: Vec<usize> = one.iter().filter(|s| [spot.source, q.victim].contains(s)).map(map).collect();
                     by.sort_unstable();

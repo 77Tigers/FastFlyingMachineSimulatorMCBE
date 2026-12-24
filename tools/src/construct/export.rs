@@ -54,7 +54,7 @@ impl Layout {
             let (since, going) = (role.since(t), role.track.goes(t - 1));
             let x = x + role.x + role.track.made(t);
             let state = match since {
-                1 if t != (role.fire + 1).rem_euclid(world.c) => 2, // still out
+                1 if t != (role.last(t).fire + 1).rem_euclid(world.c) => 2, // still out
                 0..4 => since as u8,
                 _ => 0,
             };
