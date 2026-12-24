@@ -18,11 +18,11 @@ Slime and honey block flyers for Minecraft: a simulator, a builder that makes a 
 
 ## Quick start
 
-Build a flyer from a graph in which A pushes B three times per cycle, and so on round:
+Build a flyer from a graph in which A and B push each other twice per cycle (PL9, 2.5 bps):
 
 ```sh
 cargo build --release --manifest-path tools/Cargo.toml --target-dir target
-node tools/graph_build.mjs -o out.flyer "A>B 3" "B>C 3" "C>A 3"
+node tools/graph_build.mjs -o out.flyer "A>B 2" "B>A 2"
 target/release/fastflyer-research measure out.flyer 1000
 ```
 
