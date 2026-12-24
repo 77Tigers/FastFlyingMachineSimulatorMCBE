@@ -255,7 +255,8 @@ flyers tried. What it found on 2026-12-24:
   the pusher: the busy segment that brings them moves along with them, so its power would be there too early as well.
 - An early version of the solver said "infeasible" to everything with `--hard` (a bound of 0 on the size); nothing in these notes comes from that one.
 - **A gap in the physics of the constructor**: an observer or a rod right in front of a piston, facing it, counts as power for it. It is not: a piston gets none from its front.
-  The builder never places one like that. Not fixed there.
+  The builder never places one like that. Not fixed there. What it takes: `Atom::Point` has to know at which side its observer is, `World::feeds` then leaves out the
+  front, and the tables of `build/tables.rs` (one number per segment for a `Point`) need one per side.
 
 ### Where the weight comes from (10:40 to 12:00)
 
@@ -322,6 +323,10 @@ At 3.57 bps the rule with a chain of 9 in two copies (`o_5_9*2`, 26 segments) gi
 - A loop of 6 of which only one half starts a chain (`one_67`): PL16. The bare half does not relieve the other one.
 - Odd words in the core, as in the PL19 flyer at 3.57 bps: PL18 to PL23 with 8,000 steps, against PL16 for the usual graph.
 - A second pull instead of a push, a second or third chain: PL17 to PL19 with 20,000 steps.
+
+Five segments at once (the core, the start of the chain and the next one) and the whole of `j_join_busy_x4_21` at PL14: no answer after 400 s.
+
+More ways to join two copies at 3.57 bps (`o_5_N*2` with chains of 6, 8 and 10, 150,000 steps): PL20 to PL22, no PL18. Joining at the start of the chain (PL27), the late move or a pull (PL22, 12,000 steps) is worse.
 
 ## Next
 
