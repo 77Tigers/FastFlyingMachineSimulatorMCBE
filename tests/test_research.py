@@ -2,6 +2,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -102,6 +103,28 @@ class SampleAcceptanceTests(unittest.TestCase):
     def test_wrong_count_and_advance(self):
         self.assertTrue(bank_add.check_samples(sample_rows(79), 8))
         self.assertTrue(any("advance" in p for p in bank_add.check_samples(sample_rows(), 8, 3)))
+
+
+class OwnStateTests(unittest.TestCase):
+    CLEAN = {"limit": 8, "distance": 2500, "extension_failures": 0, "movement_failures": 0,
+             "conservation_mismatch_ticks": 0, "max_successful_action": 8}
+
+    def test_the_flyer_as_it_is_saved_has_to_be_clean_too(self):
+        self.assertEqual(bank_add.check_own(self.CLEAN, 8, 2500), [])
+        for change in ({"extension_failures": 1}, {"movement_failures": 2}, {"conservation_mismatch_ticks": 1},
+                       {"max_successful_action": 9}, {"distance": 2499}):
+            self.assertEqual(len(bank_add.check_own({**self.CLEAN, **change}, 8, 2500)), 1, change)
+
+    def test_it_measures_with_new_builds_and_stops_at_a_failure(self):
+        calls = []
+        measure = lambda *args, audit=False, **_: calls.append(("measure", audit)) or {**self.CLEAN, "extension_failures": 3}
+        flyer = next((research.BANK_DIR / "pl3").glob("*.flyer"))
+        with mock.patch.object(research, "binary", lambda name: calls.append(name)), \
+                mock.patch.object(research, "measure", measure), \
+                mock.patch.object(sys, "argv", ["bank_add.py", str(flyer), "--name", "x", "--dry-run"]):
+            with self.assertRaisesRegex(SystemExit, "3 extension_failures"):
+                bank_add.main()
+        self.assertEqual(calls, ["fastflyer-research", "fastsim-bank-stats", ("measure", True)])
 
 
 class CatalogueTests(unittest.TestCase):
