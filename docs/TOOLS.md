@@ -50,6 +50,9 @@ later and further on than the one before. That is the floor for the front of a f
 
 `exact_layout.py --off RULE` leaves out a rule (like `whole`: segments need not be in one piece) to see what it costs, and `--pieces --rounds N` starts light enough and in pieces and then joins them.
 
+[`tools/cases.py`](../tools/cases.py) `FLYER SEGMENT,SEGMENT.. --free 0,1 --near 2 --pl 14 [--time 30] [--seconds S] [--log FILE]` asks a hard question of `exact_layout.py` in parts, by where the pushers of those
+segments are, and splits what has no answer again. "there is none within that room" is a proof for the cells within `--near` of the flyer, with everything else as it is.
+
 [`tools/riders.py`](../tools/riders.py) `FLYER.. [--all]` says why a flyer weighs what it weighs: blocks per segment plus the pistons that it carries at each of its
 moves. The average is a lower bound for the push limit of that flyer; what is above it is a matter of balance.
 

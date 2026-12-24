@@ -6,7 +6,8 @@ from concurrent.futures import ThreadPoolExecutor
 import paper as P
 root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), *['..'] * 4)); P.exe = root + '/target/release/graph-construct.exe'
 out = sys.argv[1]; seconds, steps, seed, keep = map(int, sys.argv[2:6]); os.makedirs(out, exist_ok=True); end = time.time() + seconds; rng = random.Random(seed); lock = threading.Lock(); C = P.C
-cost = lambda l: sum(1.7 ** (x - 14) for x in l if x > 14) + .02 * len(l)
+# EVEN=1: the average over all segments, also those under 14. That climbs better with small graphs
+cost = (lambda l: sum(1.7 ** (x - 14) for x in l) / len(l)) if os.environ.get('EVEN') else (lambda l: sum(1.7 ** (x - 14) for x in l if x > 14) + .02 * len(l))
 def run(*a): return subprocess.run([P.exe, *map(str, a)], capture_output=True, text=True).stdout
 def name(words, arrows):
     look = list(words)

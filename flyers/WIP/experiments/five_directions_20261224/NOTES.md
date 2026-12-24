@@ -24,17 +24,19 @@
 
 | Lead | Where it stands |
 | --- | --- |
-| The solver knows how far a connected shape can stretch: 60 times faster or more | redo every question that had no answer: pairs and triples of `loop_of_12_quarter_turns`, `loop_of_3_two_at_15`, `loop_of_6_backs_at_15` with 2 and 3 blocks of room; PL15 and PL14 of the pulled back (72) |
-| More such facts for the solver: what a segment must carry, how many blocks its contacts need at least | not started |
-| A light back (PL13) that is only pulled, by light ones (PL13), the rest PL18 | first builds: back 14 to 15, pullers 14 to 16, rest 19 to 21, and the back is not behind the others yet |
-| Both kinds of back in one loop | not started |
-| Half mv4 (`0112`) that pulls a mmwmmw all four times | only the pistons were looked at, nothing built |
-| Pulls and pushes mixed in one segment (mmwmmw, 2 and 2, PL16): why is that so much better than one kind each (PL21)? | open |
-| Dots (any of several segments may bring a piston) in the searches | not used yet |
-| A segment that shoves near the back | not used yet |
-| 72 per five, two segments with 2 to spare | graph changes of one and two moves: nothing lighter. Not tried: other words for the two light ones, solver with the new fact |
-| PL9 at 3 bps in pieces is possible | the new fact makes `--pieces` and pairs worth another try |
-| PL3 with redstone only, with a reliable speed | needs a piston that two segments can carry; the solver had no answer for 16 of 40 sets of four segments |
+| **The new core** `six_segments_three_at_14` (A0 A4 A2 A2 A4 K2), PL15, 3 too many in all | its three heavy ones cannot reach 14 with the others as they are (proof, 2 blocks of room), nor with one other changed along (proof, 1 block). Open: two or three others changed along (`cases.py` logs: hundreds of parts left), and other graphs near it |
+| Climb (`climb.py`) from other families, longer, with 7 to 9 segments | 7 segments: falls back to 6; the scoring for larger graphs is not good yet |
+| Two copies of the new core half a cycle apart | 12 segments, 6 too many, nine at 14 (`offset_copies.py`, `ocN/F_1_33` seed 22) |
+| Two engines half a cycle apart whose chains end at one mmwmmw segment (user) | PL16 at 400,000 steps; the shared one weighs 9 to 15 and does nothing for the engines yet: they want pulls in their last move, a mmwmmw one can only pull in the first two |
+| A shared segment that does many jobs in 2 or 3 loops (user) | not written by hand yet. Pushes pile up in its last two moves, so mix in pulls that ride at other times |
+| The back and its pusher of `loop_of_12_quarter_turns` | 1302 parts impossible, 62 open (2 blocks of room) |
+| Prices for graphs (`learn.py`) | guesses graphs that it did not see with correlation 0.8; adds up single steps only, so it misses what goes together well. A model that sees pairs of steps is the next thing |
+| Pistons that go along by chance, shoving, odd ticks in `paper.py` | left out so far: only 981 of 6458 sets of six timings are possible without them |
+| A light back (PL13) that is only pulled, by light ones | first builds: back 14 to 15, pullers 14 to 16, rest 19 to 21, and the back is not behind the others yet |
+| Half mv4 (`0112`) that pulls a mmwmmw all four times | only the pistons were looked at |
+| The law of reaching back for mmwmmw, mmmwmw and mv4 | `paper.py` has it in numbers for even ticks, not written as a rule |
+| PL9 at 3 bps: the same tools (paper, learn, many, climb, cases) for 10 ticks | not started |
+| PL3 with redstone only, with a reliable speed | needs a piston that two segments can carry |
 
 ## Table
 
@@ -263,6 +265,32 @@ The solver obeys this law (it comes out of the pistons), but no tool used it to 
 
 **Splitting a question into parts** (`tools/cases.py`): the back and its pusher of `loop_of_12_quarter_turns` with 2 blocks of room, PL14: 1302 parts proven impossible, 62 not answered yet after 17 minutes (log in the scratchpad), after no answer
 in 500 s as one question. All sets that were asked with the back but without its pusher are proven impossible.
+
+## 8. Graphs written by the solver (20:30 to midnight)
+
+1. **Weight on paper** (`paper.py check`): the solver places every piston along x and picks who carries it. The pistons per segment come out as in the real flyers, and the reach obeys the law of section 7. The best flyers are 2 to 3 blocks
+   per segment heavier than on paper, random graphs 8 to 12. What makes the difference (`sideways.py`, 260 graphs): about 1.5 blocks per partner and 1.3 per pull.
+2. **Learned prices** (`learn.py`): a price for every kind of move and partner, fitted to the graphs built so far. Correlation 0.78 to 0.84 with graphs that it did not see.
+3. `paper.py find` lets the solver write the lightest graphs with those prices, for random timings or for **all** sets of timings: 224 of 1925 sets of five and 981 of 6458 sets of six can work (even ticks, nothing by chance).
+4. `many.py` writes many different graphs for the best sets, `longer.py` builds the best for longer.
+5. `climb.py` keeps the lightest flyers and changes one to three moves at a time.
+
+| Core, nothing in front | Loads | Above 14 | How |
+| --- | --- | --- | --- |
+| loop of three pushes | 16 16 17 | 7 | known |
+| `five_segments_3p33` | 16 16 15 14 13 | 5 | known |
+| `six_segments_333_pl15` (with its chain) | 15 15 15 15 13 14 | 4 | known |
+| `six_mixed_timings_by_solver` (mmmmww, mmmwmw and mmwmmw) | 12 16 16 14 14 17 | 7 | steps 3 to 4 |
+| `six_with_one_mmmwmw_by_solver` | 16 14 14 16 16 16 | 8 | steps 3 to 4 |
+| **`six_segments_three_at_14`** | **15 15 15 14 14 14** | **3** | climbed from the one above in 7 minutes, then polished |
+
+What did not help the new core: a chain in front (PL17 and more at 30,000 steps), two copies joined (4 per copy at best) or half a cycle apart (3 per copy), a seventh segment.
+
+**The solver got much faster**, which makes proofs possible: it is told how far a connected shape of n blocks can stretch (no answer in 180 s became a proof in 3 s), and `cases.py` splits what is left by where the pushers are. Three other
+facts (one pusher per block, every block has a neighbour, every piston is carried by somebody) made no difference and are not in it.
+
+**Large graphs**: the builder does get a bit worse with them. The same core with a longer chain in front weighs 47.0 with 3 more segments and 49.3 with 24 (20,000 steps), and 47.7 with as many steps per segment. So give large ones more steps.
+
 
 ## Later
 
