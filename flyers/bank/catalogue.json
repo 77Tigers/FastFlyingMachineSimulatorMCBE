@@ -615,6 +615,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl15/two_copies_half_a_cycle_apart.flyer": {
+      "sha256": "70195484af511672ef91037fbd9803fbc7fb714c458fc309ad282c2d3da0146c",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 40001,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl15/two_segments_3bps.flyer": {
       "sha256": "1fb52b1108263c9dee306e15a725fa529b1780d59de38c821d299073bd42650e",
       "ticks": 10000,
@@ -1809,6 +1818,15 @@
       "distance": 3888,
       "speed_bps": 3.888,
       "extensions": 8889,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl4/redstone_only.flyer": {
+      "sha256": "7d4af6ea01b446c243bf059543f8decb8fded550a74a5dc55046505493ebee6c",
+      "ticks": 10000,
+      "distance": 1667,
+      "speed_bps": 1.667,
+      "extensions": 6666,
       "extension_failures": 0,
       "endpoint_conserved": true
     },

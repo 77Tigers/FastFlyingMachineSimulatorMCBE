@@ -266,3 +266,5 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 24,mv4_and_two_mmwmmw,0,3333,3333,64,9999
 21,two_mmmmww_and_mmmwmw_odd,12,3344,3332,45,8333
 32,mv4_only_pulled,1,3334,3333,149,16668
+15,two_copies_half_a_cycle_apart,11,3344,3333,181,40001
+4,redstone_only,6,1673,1667,12,6666
