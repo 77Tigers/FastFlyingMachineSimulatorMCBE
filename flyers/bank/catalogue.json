@@ -471,6 +471,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl15/climbed_six_all_at_15.flyer": {
+      "sha256": "dae4fa86af1199bec739a8624bce1cef357af1bbadc1ca2ca16c9161a4735bbf",
+      "ticks": 10000,
+      "distance": 3332,
+      "speed_bps": 3.332,
+      "extensions": 20000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl15/exclusive_roles_3bps.flyer": {
       "sha256": "704171a1132fab0741ff95af57539a4b54eda99e34c534c43952032d97bdedac",
       "ticks": 10000,
@@ -642,6 +651,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl16/climbed_six_three_too_many.flyer": {
+      "sha256": "5b45262f9aaea3ebe7090f17e32b6024890d778e6d1da02bff1b93e802b4428f",
+      "ticks": 10000,
+      "distance": 3332,
+      "speed_bps": 3.332,
+      "extensions": 20000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl16/crossfeed_compact.flyer": {
       "sha256": "decbd1e516cfa63b4d7ce79c73eb106029feee2c7114a4912e7f5447cc41b481",
       "ticks": 10000,
@@ -755,6 +773,15 @@
       "ticks": 10000,
       "distance": 3333,
       "speed_bps": 3.333,
+      "extensions": 20000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl16/six_with_one_mmmwmw_by_solver.flyer": {
+      "sha256": "43bd9b4fd8d2d3a93d9371d8d7c25c402d32207e739d3635030c61ee98ca3be6",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
       "extensions": 20000,
       "extension_failures": 0,
       "endpoint_conserved": true
@@ -873,6 +900,15 @@
       "distance": 3000,
       "speed_bps": 3.0,
       "extensions": 10000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl17/six_mixed_timings_by_solver.flyer": {
+      "sha256": "54242b0e33ab4d57cc740c6a108ab342834482194f3b4c937f3d622c403aba69",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
+      "extensions": 20000,
       "extension_failures": 0,
       "endpoint_conserved": true
     },

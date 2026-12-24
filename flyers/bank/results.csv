@@ -269,3 +269,7 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 15,two_copies_half_a_cycle_apart,11,3344,3333,181,40001
 4,redstone_only,6,1673,1667,12,6666
 41,loop_of_13_and_chain_423_long,4,4234,4230,626,67691
+17,six_mixed_timings_by_solver,6,3340,3334,87,20000
+16,six_with_one_mmmwmw_by_solver,11,3345,3334,90,20000
+16,climbed_six_three_too_many,12,3344,3332,83,20000
+15,climbed_six_all_at_15,13,3345,3332,87,20000
