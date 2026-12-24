@@ -1,0 +1,24 @@
+# A new ring of three: A0 is pushed by K3, K3 by K4, K4 by A0
+r_akk: A0 K3 K4 : 1p4 / 2p4 / 0p3 0l1
+r_akk_pulls: A0 K3 K4 : 1p3 2l1 / 2p3 2l1 / 0p3 0l1
+r_akk_mutual: A0 K3 K4 : 1p3 1l1 / 2p3 0l1 / 0p3 1l1
+r_akk_chainA: A0 K3 K4 A4 A2 A0 : 1p4 / 2p4 / 0p3 5l1 / 0p4 / 3p4 / 4p4
+r_akk_chainA_pulls: A0 K3 K4 A4 A2 A0 : 1p3 3l1 / 2p3 3l1 / 0p3 5l1 / 0p4 / 3p4 / 4p4
+r_akk_chainA_pulls2: A0 K3 K4 A4 A2 A0 : 1p3 4l1 / 2p3 5l1 / 0p3 4l1 / 0p4 / 3p4 / 4p4
+r_akk_chainA_short: A0 K3 K4 A4 A2 : 1p3 3l1 / 2p3 4l1 / 0p3 4l1 / 0p4 / 3p4
+r_akk_chainK3: A0 K3 K4 A0 A4 A2 : 1p3 4l1 / 2p3 3l1 / 0p3 3l1 / 1p4 / 3p4 / 4p4
+r_akk_chainK4: A0 K3 K4 A1 A5 A3 : 1p3 3l1 / 2p3 4l1 / 0p3 3l1 / 2p4 / 3p4 / 4p4
+r_akk_chainK4_b: A0 K3 K4 A1 A5 A3 : 1p3 5l1 / 2p3 3l1 / 0p3 5l1 / 2p4 / 3p4 / 4p4
+r_akk_chainA_long: A0 K3 K4 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 3l1 / 0p3 5l1 / 0p4 / 3p4 / 4p4 / 5p4 / 6p4 / 7p4
+# Two mmmwmw segments that push each other, with a chain
+r_kk_chain: K0 K3 A3 A1 A5 : 1p3 2l1 / 0p3 4l1 / 0p4 / 2p4 / 3p4
+r_kk_two: K0 K3 A3 A0 A1 A4 : 1p3 2l1 / 0p3 3l1 / 0p4 / 1p4 / 2p4 / 3p4
+r_kk_two_cross: K0 K3 A3 A0 A1 A4 : 1p3 5l1 / 0p3 4l1 / 0p4 / 1p4 / 2p4 / 3p4
+# Two backs that are only pulled: the pulls spread over longer chains
+z_spread10: A0 A4 A2 A1 A5 A3 A0 A1 A4 A5 : 1l1 2l1 7l1 5l1 / 0p4 / 1p4 / 8l1 2l1 5l1 9l1 / 3p4 / 4p4 / 2p4 / 5p4 / 6p4 / 7p4
+z_near8: A0 A4 A2 A1 A5 A3 A0 A1 : 1l1 2l1 7l1 5l1 / 0p4 / 1p4 / 1l1 2l1 4l1 5l1 / 3p4 / 4p4 / 2p4 / 5p4
+z_spread12: A0 A4 A2 A1 A5 A3 A0 A1 A4 A5 A2 A3 : 1l1 2l1 3l1 5l1 / 0p4 / 1p4 / 8l1 10l1 4l1 11l1 / 3p4 / 4p4 / 2p4 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+z_back_push2: A0 A4 A2 A1 A5 A3 A0 A1 : 1l1 2p2 2l1 / 0p4 / 1p4 / 1l1 2l1 4l1 5l1 / 3p4 / 4p4 / 2p4 / 5p4
+z_front_push3: A0 A4 A2 A1 A5 A3 A0 A1 : 1l1 2l1 3l1 5l1 / 0p4 / 1p4 / 5p3 4l1 / 3p4 / 4p4 / 2p4 / 5p4
+z_front_push3b: A0 A4 A2 A1 A5 A3 A0 A1 : 1l1 2l1 3l1 5l1 / 0p4 / 1p4 / 5p3 2l1 / 3p4 / 4p4 / 2p4 / 5p4
+z_both_push3: A0 A4 A2 A1 A5 A3 A0 A1 : 2p3 3l1 / 0p4 / 1p4 / 5p3 2l1 / 3p4 / 4p4 / 2p4 / 5p4

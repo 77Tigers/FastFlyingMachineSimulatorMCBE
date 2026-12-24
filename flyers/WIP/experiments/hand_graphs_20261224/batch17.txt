@@ -1,0 +1,15 @@
+# The start of the chain is pulled too (c_4pulled, c_5pulled, c_4and5pulled): by whom, how far, and with which other change
+e_456: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4
+e_all: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p3 8l1 / 7p3 9l1 / 8p3 10l1 / 9p4
+e_4by8: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 8l1 / 4p4 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+e_5by9: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p3 9l1 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+e_4twice: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p2 5l1 6l1 / 4p4 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+e_6: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4
+e_45_3nopull: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p4 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+e_5_3nopull: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p4 / 3p4 / 4p3 6l1 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+e_5_0by2: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 2l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p3 6l1 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+e_45_short: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+e_5_short: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p3 6l1 / 5p4 / 6p4
+e_45_long: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4 / 10p4 / 11p4 / 12p4
+# the chain forks after the start: two light ends
+e_5_fork: A4 A0 A2 A2 A0 A4 A2 A0 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p3 6l1 / 5p4 / 6p4 / 5p4 / 8p4

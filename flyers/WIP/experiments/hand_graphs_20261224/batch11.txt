@@ -1,0 +1,9 @@
+# The user's two loops: which connection, how many, how far ahead, with longer chains
+v_ahead1_long: A4 A0 A2 A2 A0 A4 A5 A1 A3 A3 A1 A5 A2 A3 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p3 6l1 / 7p3 9l1 / 8p3 6l1 / 6p3 10l1 / 6p3 10l1 / 9p4 / 10p4 / 5p4 / 11p4
+v_ahead1_front_long: A4 A0 A2 A2 A0 A4 A5 A1 A3 A3 A1 A5 A3 A1 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p3 6l1 / 7p3 9l1 / 8p3 6l1 / 6p3 10l1 / 6p3 10l1 / 9p4 / 10p4 / 11p4 / 12p4
+v_ahead1_by_end: A4 A0 A2 A2 A0 A4 A5 A1 A3 A3 A1 A5 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p3 11l1 / 7p3 9l1 / 8p3 6l1 / 6p3 10l1 / 6p3 10l1 / 9p4 / 10p4
+v_ahead1_joins_4: A4 A0 A2 A2 A0 A4 A5 A1 A3 A3 A1 A5 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 10l1 / 4p4 / 7p3 9l1 / 8p3 6l1 / 6p3 10l1 / 6p3 10l1 / 9p4 / 10p4
+v_ahead1_ring_joined: A4 A0 A2 A2 A0 A4 A5 A1 A3 A3 A1 A5 : 1p3 6l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 7p3 9l1 / 8p3 6l1 / 6p3 10l1 / 6p3 10l1 / 9p4 / 10p4
+v_ahead3: A4 A0 A2 A2 A0 A4 A1 A3 A5 A5 A3 A1 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p3 6l1 / 7p3 9l1 / 8p3 6l1 / 6p3 10l1 / 6p3 10l1 / 9p4 / 10p4
+v_ahead1_leaf: A4 A0 A2 A2 A0 A4 A2 A5 A1 A3 A3 A1 A5 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p3 9l1 / 8p3 10l1 / 9p3 7l1 / 7p3 11l1 / 7p3 11l1 / 10p4 / 11p4
+v_two_tails_ahead1: A4 A0 A2 A2 A0 A4 A2 A0 A5 A1 A3 A3 A1 A5 A3 A1 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4 / 6p3 9l1 / 9p3 11l1 / 10p3 8l1 / 8p3 12l1 / 8p3 12l1 / 11p4 / 12p4 / 13p4 / 14p4

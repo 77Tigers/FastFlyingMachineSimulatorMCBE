@@ -1,0 +1,31 @@
+# A loop of six mmwmmw segments, each moved by the next one only: pushes go forward and pulls go back, so with some of both nothing has to reach around
+g6_pppppp: G0 G1 G2 G3 G4 G5 : 1p4 / 2p4 / 3p4 / 4p4 / 5p4 / 0p4
+g12_pppppp*2: G0 G1 G2 G3 G4 G5 : 1p4 / 2p4 / 3p4 / 4p4 / 5p4 / 0>p4
+g6_lppppp: G0 G1 G2 G3 G4 G5 : 1l4 / 2p4 / 3p4 / 4p4 / 5p4 / 0p4
+g12_lppppp*2: G0 G1 G2 G3 G4 G5 : 1l4 / 2p4 / 3p4 / 4p4 / 5p4 / 0>p4
+g6_llpppp: G0 G1 G2 G3 G4 G5 : 1l4 / 2l4 / 3p4 / 4p4 / 5p4 / 0p4
+g12_llpppp*2: G0 G1 G2 G3 G4 G5 : 1l4 / 2l4 / 3p4 / 4p4 / 5p4 / 0>p4
+g6_lplppp: G0 G1 G2 G3 G4 G5 : 1l4 / 2p4 / 3l4 / 4p4 / 5p4 / 0p4
+g12_lplppp*2: G0 G1 G2 G3 G4 G5 : 1l4 / 2p4 / 3l4 / 4p4 / 5p4 / 0>p4
+g6_lllppp: G0 G1 G2 G3 G4 G5 : 1l4 / 2l4 / 3l4 / 4p4 / 5p4 / 0p4
+g12_lllppp*2: G0 G1 G2 G3 G4 G5 : 1l4 / 2l4 / 3l4 / 4p4 / 5p4 / 0>p4
+g6_lpplpp: G0 G1 G2 G3 G4 G5 : 1l4 / 2p4 / 3p4 / 4l4 / 5p4 / 0p4
+g12_lpplpp*2: G0 G1 G2 G3 G4 G5 : 1l4 / 2p4 / 3p4 / 4l4 / 5p4 / 0>p4
+g6_llplpp: G0 G1 G2 G3 G4 G5 : 1l4 / 2l4 / 3p4 / 4l4 / 5p4 / 0p4
+g12_llplpp*2: G0 G1 G2 G3 G4 G5 : 1l4 / 2l4 / 3p4 / 4l4 / 5p4 / 0>p4
+g6_llpplp: G0 G1 G2 G3 G4 G5 : 1l4 / 2l4 / 3p4 / 4p4 / 5l4 / 0p4
+g12_llpplp*2: G0 G1 G2 G3 G4 G5 : 1l4 / 2l4 / 3p4 / 4p4 / 5l4 / 0>p4
+g6_llllpp: G0 G1 G2 G3 G4 G5 : 1l4 / 2l4 / 3l4 / 4l4 / 5p4 / 0p4
+g12_llllpp*2: G0 G1 G2 G3 G4 G5 : 1l4 / 2l4 / 3l4 / 4l4 / 5p4 / 0>p4
+g6_lplplp: G0 G1 G2 G3 G4 G5 : 1l4 / 2p4 / 3l4 / 4p4 / 5l4 / 0p4
+g12_lplplp*2: G0 G1 G2 G3 G4 G5 : 1l4 / 2p4 / 3l4 / 4p4 / 5l4 / 0>p4
+g6_lllplp: G0 G1 G2 G3 G4 G5 : 1l4 / 2l4 / 3l4 / 4p4 / 5l4 / 0p4
+g12_lllplp*2: G0 G1 G2 G3 G4 G5 : 1l4 / 2l4 / 3l4 / 4p4 / 5l4 / 0>p4
+g6_llpllp: G0 G1 G2 G3 G4 G5 : 1l4 / 2l4 / 3p4 / 4l4 / 5l4 / 0p4
+g12_llpllp*2: G0 G1 G2 G3 G4 G5 : 1l4 / 2l4 / 3p4 / 4l4 / 5l4 / 0>p4
+g6_lllllp: G0 G1 G2 G3 G4 G5 : 1l4 / 2l4 / 3l4 / 4l4 / 5l4 / 0p4
+g12_lllllp*2: G0 G1 G2 G3 G4 G5 : 1l4 / 2l4 / 3l4 / 4l4 / 5l4 / 0>p4
+g6_llllll: G0 G1 G2 G3 G4 G5 : 1l4 / 2l4 / 3l4 / 4l4 / 5l4 / 0l4
+g12_llllll*2: G0 G1 G2 G3 G4 G5 : 1l4 / 2l4 / 3l4 / 4l4 / 5l4 / 0>l4
+g6_open: G0 G1 G2 G3 G4 G5 : 1p 1l / 2p 2l / 3p 3l / 4p 4l / 5p 5l / 0p 0l
+g12_open*2: G0 G1 G2 G3 G4 G5 : 1p 1l / 2p 2l / 3p 3l / 4p 4l / 5p 5l / 0>p 0>l

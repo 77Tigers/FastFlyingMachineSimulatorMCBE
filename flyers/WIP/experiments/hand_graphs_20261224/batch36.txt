@@ -1,0 +1,45 @@
+# 3 bps. The back 0 = B0 is only pulled (slot 0 by a B1, 1 by a B2, 2 by a B3) and starts chains, each segment pushed twice by the one before and pulled
+# once by the one after. back3_CHAINS_BRANCH: the chains, as lengths; a chain a.b starts at segment b of the chain before. The pulls come from the first ones that can.
+# p: the pulls of the back come from different chains where possible. *2, *4: the pulls at slots 0 and 2 go to the back of the next copy.
+back3_4: B0 B3 B1 B4 B2 : 2l1 4l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p3
+back3_6: B0 B3 B1 B4 B2 B0 B3 : 2l1 4l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p3
+back3_8: B0 B3 B1 B4 B2 B0 B3 B1 B4 : 2l1 4l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3
+back3_10: B0 B3 B1 B4 B2 B0 B3 B1 B4 B2 B0 : 2l1 4l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p2 9l1 / 8p2 10l1 / 9p3
+back3_5_5p: B0 B3 B1 B4 B2 B0 B3 B1 B4 B2 B0 : 2l1 9l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p3 / 0p2 7l1 / 6p2 8l1 / 7p2 9l1 / 8p2 10l1 / 9p3
+back3_7_6p: B0 B3 B1 B4 B2 B0 B3 B1 B3 B1 B4 B2 B0 B3 : 2l1 11l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p3 / 0p2 9l1 / 8p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p3
+back3_9_8p: B0 B3 B1 B4 B2 B0 B3 B1 B4 B2 B3 B1 B4 B2 B0 B3 B1 B4 : 2l1 13l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p2 9l1 / 8p3 / 0p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p2 14l1 / 13p2 15l1 / 14p2 16l1 / 15p2 17l1 / 16p3
+back3_7_6at1: B0 B3 B1 B4 B2 B0 B3 B1 B1 B4 B2 B0 B3 B1 : 2l1 4l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p3 / 1p2 9l1 / 8p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p3
+back3_7_6at1p: B0 B3 B1 B4 B2 B0 B3 B1 B1 B4 B2 B0 B3 B1 : 2l1 10l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p3 / 1p2 9l1 / 8p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p3
+back3_9_8at1: B0 B3 B1 B4 B2 B0 B3 B1 B4 B2 B1 B4 B2 B0 B3 B1 B4 B2 : 2l1 4l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p2 9l1 / 8p3 / 1p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p2 14l1 / 13p2 15l1 / 14p2 16l1 / 15p2 17l1 / 16p3
+back3_9_8at1p: B0 B3 B1 B4 B2 B0 B3 B1 B4 B2 B1 B4 B2 B0 B3 B1 B4 B2 : 2l1 12l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p2 9l1 / 8p3 / 1p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p2 14l1 / 13p2 15l1 / 14p2 16l1 / 15p2 17l1 / 16p3
+back3_9_7at2: B0 B3 B1 B4 B2 B0 B3 B1 B4 B2 B4 B2 B0 B3 B1 B4 B2 : 2l1 4l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p2 9l1 / 8p3 / 2p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p2 14l1 / 13p2 15l1 / 14p2 16l1 / 15p3
+back3_9_7at2p: B0 B3 B1 B4 B2 B0 B3 B1 B4 B2 B4 B2 B0 B3 B1 B4 B2 : 2l1 11l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p2 9l1 / 8p3 / 2p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p2 14l1 / 13p2 15l1 / 14p2 16l1 / 15p3
+back3_9_7at3: B0 B3 B1 B4 B2 B0 B3 B1 B4 B2 B2 B0 B3 B1 B4 B2 B0 : 2l1 4l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p2 9l1 / 8p3 / 3p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p2 14l1 / 13p2 15l1 / 14p2 16l1 / 15p3
+back3_9_7at3p: B0 B3 B1 B4 B2 B0 B3 B1 B4 B2 B2 B0 B3 B1 B4 B2 B0 : 2l1 10l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p2 9l1 / 8p3 / 3p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p2 14l1 / 13p2 15l1 / 14p2 16l1 / 15p3
+back3_7_5at1: B0 B3 B1 B4 B2 B0 B3 B1 B1 B4 B2 B0 B3 : 2l1 4l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p3 / 1p2 9l1 / 8p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p3
+back3_7_5at1p: B0 B3 B1 B4 B2 B0 B3 B1 B1 B4 B2 B0 B3 : 2l1 10l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p3 / 1p2 9l1 / 8p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p3
+back3_nineteen: B0 B3 B1 B4 B2 B0 B3 B1 B4 B1 B4 B2 B0 B3 B1 B4 B2 B0 B2 : 2l1 4l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3 / 1p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p2 14l1 / 13p2 15l1 / 14p2 16l1 / 15p2 17l1 / 16p3 / 3p3
+back3_6a*2: B0 B3 B1 B4 B2 B0 B3 : 2>l1 4l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p3
+back3_8a*2: B0 B3 B1 B4 B2 B0 B3 B1 B4 : 2>l1 4l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3
+back3_7_5at1a*2: B0 B3 B1 B4 B2 B0 B3 B1 B1 B4 B2 B0 B3 : 2>l1 4l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p3 / 1p2 9l1 / 8p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p3
+back3_6c*2: B0 B3 B1 B4 B2 B0 B3 : 2l1 4l1 1>l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p3
+back3_8c*2: B0 B3 B1 B4 B2 B0 B3 B1 B4 : 2l1 4l1 1>l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3
+back3_7_5at1c*2: B0 B3 B1 B4 B2 B0 B3 B1 B1 B4 B2 B0 B3 : 2l1 4l1 1>l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p3 / 1p2 9l1 / 8p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p3
+back3_6ab*2: B0 B3 B1 B4 B2 B0 B3 : 2>l1 4>l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p3
+back3_8ab*2: B0 B3 B1 B4 B2 B0 B3 B1 B4 : 2>l1 4>l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3
+back3_7_5at1ab*2: B0 B3 B1 B4 B2 B0 B3 B1 B1 B4 B2 B0 B3 : 2>l1 4>l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p3 / 1p2 9l1 / 8p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p3
+back3_6abc*2: B0 B3 B1 B4 B2 B0 B3 : 2>l1 4>l1 1>l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p3
+back3_8abc*2: B0 B3 B1 B4 B2 B0 B3 B1 B4 : 2>l1 4>l1 1>l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3
+back3_7_5at1abc*2: B0 B3 B1 B4 B2 B0 B3 B1 B1 B4 B2 B0 B3 : 2>l1 4>l1 1>l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p3 / 1p2 9l1 / 8p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p3
+back3_6a*4: B0 B3 B1 B4 B2 B0 B3 : 2>l1 4l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p3
+back3_8a*4: B0 B3 B1 B4 B2 B0 B3 B1 B4 : 2>l1 4l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3
+back3_7_5at1a*4: B0 B3 B1 B4 B2 B0 B3 B1 B1 B4 B2 B0 B3 : 2>l1 4l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p3 / 1p2 9l1 / 8p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p3
+back3_6c*4: B0 B3 B1 B4 B2 B0 B3 : 2l1 4l1 1>l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p3
+back3_8c*4: B0 B3 B1 B4 B2 B0 B3 B1 B4 : 2l1 4l1 1>l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3
+back3_7_5at1c*4: B0 B3 B1 B4 B2 B0 B3 B1 B1 B4 B2 B0 B3 : 2l1 4l1 1>l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p3 / 1p2 9l1 / 8p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p3
+back3_6ab*4: B0 B3 B1 B4 B2 B0 B3 : 2>l1 4>l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p3
+back3_8ab*4: B0 B3 B1 B4 B2 B0 B3 B1 B4 : 2>l1 4>l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3
+back3_7_5at1ab*4: B0 B3 B1 B4 B2 B0 B3 B1 B1 B4 B2 B0 B3 : 2>l1 4>l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p3 / 1p2 9l1 / 8p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p3
+back3_6abc*4: B0 B3 B1 B4 B2 B0 B3 : 2>l1 4>l1 1>l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p3
+back3_8abc*4: B0 B3 B1 B4 B2 B0 B3 B1 B4 : 2>l1 4>l1 1>l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3
+back3_7_5at1abc*4: B0 B3 B1 B4 B2 B0 B3 B1 B1 B4 B2 B0 B3 : 2>l1 4>l1 1>l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p3 / 1p2 9l1 / 8p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p3

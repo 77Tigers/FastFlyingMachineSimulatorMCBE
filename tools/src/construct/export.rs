@@ -1,5 +1,5 @@
 //! Writes a layout as a `.flyer`, and runs it.
-use super::layout::{Kind, Layout};
+use super::layout::{Cell, Kind, Layout};
 use fastflyer::{Block, Coord, Flyer, Kind as Type};
 use std::collections::BTreeMap;
 
@@ -83,6 +83,19 @@ impl Layout {
         let (flyer, c) = (self.flyer(limit), self.world.c);
         let step = self.world.steps();
         (0..starts).all(|s| flies(&flyer, c, step, cycles, (s, (s * 5 % 16) as u8, (s * 3 % 16) as u8)))
+    }
+}
+
+impl Layout {
+    /// The first cell that is not where its timing says within so many cycles, and the tick.
+    pub fn stray(&self, limit: usize, cycles: i32) -> Option<(i32, Cell)> {
+        let (mut f, from) = (self.flyer(limit), self.quiet());
+        (from..from + cycles * self.world.c).find_map(|t| {
+            let there = |c: &&Cell| f.get(Coord::new((c.x + self.world.segments[c.segment].made(t)).into(), c.lane.0.into(), c.lane.1.into())).is_some_and(|b| b.kind() != Type::Piston);
+            let lost = self.cells.iter().find(|c| !there(c)).copied();
+            f.tick().ok();
+            lost.map(|c| (t, c))
+        })
     }
 }
 

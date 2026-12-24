@@ -1,0 +1,18 @@
+# A tadpole: a long open chain with a ring at its end. The chain is light (13), the ring is heavy: softer rings
+tadpole_ring6: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p4 / 2p4 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 10p3 8l1 / 11p3 9l1 / 12p3 10l1 / 7p3 11l1
+tadpole_ring6_shared: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p4 / 2p4 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p2 10p2 / 8p3 6l1 / 9p3 7l1 / 10p3 8l1 / 11p3 9l1 / 12p3 10l1 / 7p3 11l1
+tadpole_ring6_push: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p4 / 2p4 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p4 / 9p4 / 10p4 / 11p4 / 12p4 / 7p4
+tadpole_ring3_push: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p4 / 2p4 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 10p3 8l1 / 11p4 / 12p4 / 10p4
+tadpole_hub_no_pull: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p4 / 2p4 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 10p3 8l1 / 11p3 9l1 / 12p4 / 10p3 11l1
+tadpole_all_push: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p4 / 2p4 / 3p4 / 4p4 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4 / 10p4 / 11p4 / 12p4 / 10p4
+tadpole_ring9: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p4 / 2p4 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 10p3 8l1 / 11p3 9l1 / 12p3 10l1 / 13p3 11l1 / 14p3 12l1 / 15p3 13l1 / 7p3 14l1
+two_heads: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p3 2l1 / 2p3 0l1 / 0p3 1l1 / 4p3 5l1 / 5p3 3l1 / 3p3 4l1 / 1p2 4p2 / 2p2 5p2 / 6p4 / 7p2 13p2 / 8p4 / 9p4 / 13p4 / 14p4 / 12p4 / 10p4
+# The ring in the middle feeds three open chains, one from each of its segments
+squid_push: A0 A2 A4 A4 A0 A2 A2 A4 A0 : 1p4 / 2p4 / 0p4 / 0p4 / 1p4 / 2p4 / 3p4 / 4p4 / 5p4
+squid_ring6: A0 A2 A4 A0 A2 A4 A4 A0 A2 A2 A4 A0 : 1p3 5l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 0p3 4l1 / 0p4 / 4p4 / 2p4 / 6p4 / 7p4 / 8p4
+# The record breaker's family
+tails_5_5: A4 A0 A2 A4 A2 A0 A2 A0 A4 A4 A0 A2 A2 A2 A0 A0 A4 A4 : 1p3 6l1 / 0l1 2p3 / 3p3 10l1 / 5p3 11l1 / 0p3 7l1 / 3l1 4p3 / 0p3 7l1 / 6p4 / 7p4 / 10p4 / 11p4 / 3p3 10l1 / 8p4 / 9p4 / 12p4 / 13p4 / 14p4 / 15p4
+tails_4_3: A4 A0 A2 A4 A2 A0 A2 A0 A4 A4 A0 A2 A2 A2 A0 : 1p3 6l1 / 0l1 2p3 / 3p3 10l1 / 5p3 11l1 / 0p3 7l1 / 3l1 4p3 / 0p3 7l1 / 6p4 / 7p4 / 10p4 / 11p4 / 3p3 10l1 / 8p4 / 9p4 / 12p4
+tails_4_4_pulled: A4 A0 A2 A4 A2 A0 A2 A0 A4 A4 A0 A2 A2 A2 A0 A0 : 1p3 6l1 / 0l1 2p3 / 3p3 10l1 / 5p3 11l1 / 0p3 7l1 / 3l1 4p3 / 0p3 7l1 / 6p4 / 7p3 14l1 / 10p3 15l1 / 11p4 / 3p3 10l1 / 8p4 / 9p4 / 12p4 / 13p4
+tails_pulled_near: A4 A0 A2 A4 A2 A0 A2 A0 A4 A4 A0 A2 A2 A2 A0 A0 : 1p3 6l1 / 0l1 2p3 / 3p3 10l1 / 5p3 11l1 / 0p3 7l1 / 3l1 4p3 / 0p3 7l1 / 6p4 / 7p4 / 10p4 / 11p4 / 3p3 10l1 / 8p3 14l1 / 9p3 15l1 / 12p4 / 13p4
+tails_core_six: A0 A4 A2 A4 A2 A0 A4 A0 A2 A0 A2 A4 A4 A0 : 2p3 1l1 / 0p3 2l1 / 3p3 4l1 / 5p3 0l1 / 1p3 5l1 / 4p3 3l1 / 5p4 / 4p4 / 6p4 / 8p4 / 1p4 / 7p4 / 0p4 / 10p4

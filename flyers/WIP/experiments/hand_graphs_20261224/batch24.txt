@@ -1,0 +1,14 @@
+# A loop of 5 that goes around twice: A4 < A0 < K3 < A5 < K2 < A4 (each pushed by the next). 2.5 pushes per turn instead of 3: a shorter way back
+l5: A4 A0 K3 A5 K2 : 1p3 1l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 0p3 3l1
+l5_push: A4 A0 K3 A5 K2 : 1p4 / 2p4 / 3p3 1l1 / 4p4 / 0p3 3l1
+l5_one: A4 A0 K3 A5 K2 A2 A0 : 1p3 5l1 / 2p3 0l1 / 3p3 1l1 / 4p4 / 0p3 6l1 / 0p3 6l1 / 5p4
+l5_two: A4 A0 K3 A5 K2 A2 A0 A3 A1 : 1p3 5l1 / 2p3 0l1 / 3p3 8l1 / 4p3 7l1 / 0p3 6l1 / 0p3 6l1 / 5p4 / 3p3 8l1 / 7p4
+l5_two_long: A4 A0 K3 A5 K2 A2 A0 A3 A1 A4 A2 A5 A3 : 1p3 5l1 / 2p3 0l1 / 3p3 8l1 / 4p3 7l1 / 0p3 6l1 / 0p3 6l1 / 5p3 9l1 / 3p3 8l1 / 7p3 11l1 / 6p4 / 9p4 / 8p4 / 11p4
+l5_two_K_by_ring: A4 A0 K3 A5 K2 A2 A0 A3 A1 A4 A2 A5 A3 : 1p3 5l1 / 2p3 0l1 / 3p3 1l1 / 4p3 7l1 / 0p3 3l1 / 0p3 6l1 / 5p3 9l1 / 3p3 8l1 / 7p3 11l1 / 6p4 / 9p4 / 8p4 / 11p4
+l5_two_push: A4 A0 K3 A5 K2 A2 A0 A3 A1 A4 A2 A5 A3 : 1p4 / 2p3 0l1 / 3p3 8l1 / 4p4 / 0p3 6l1 / 0p3 6l1 / 5p3 9l1 / 3p3 8l1 / 7p3 11l1 / 6p4 / 9p4 / 8p4 / 11p4
+# the loop of 4 with one mmmwmw: A4 < A0 < K3 < A5, and A5 is pushed by a mmmmww chain that comes from .. itself: open, so A5 is pulled only
+# loop of 4 going around twice with mmwmmw: G1 pushes A0 four times and is pushed by A3 and A0
+l_G: A0 G1 A3 A4 A1 : 1p4 / 2p2 0p2 / 1p4 / 0p4 / 2p4
+l_G_pull: A0 G1 A3 A4 A1 : 1p3 3l1 / 2p2 0p2 / 1p3 4l1 / 0p4 / 2p4
+l_G_long: A0 G1 A3 A4 A1 A2 A5 A0 A3 : 1p3 3l1 / 2p2 0p2 / 1p3 4l1 / 0p3 5l1 / 2p3 6l1 / 3p4 / 4p4 / 5p4 / 6p4
+l_G_GG: A0 G1 A3 A4 A1 G1 A0 A3 : 1p3 3l1 / 2p2 6p2 / 5p3 4l1 / 0p4 / 2p4 / 7p2 0p2 / 1p4 / 5p4

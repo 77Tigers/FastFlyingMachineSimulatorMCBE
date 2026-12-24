@@ -1,0 +1,8 @@
+# sc_78 where the busy segments (0, 3) no longer pull the backs (1, 5), so that they can take the piston that weighs on 2 and 4
+t_back_by_chain: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A2 A0 A4 A2 A0 : 1p3 6l1 / 2p3 8l1 / 3p3 12l1 / 5p3 11l1 / 0p3 7l1 / 4p3 13l1 / 0p3 7l1 / 6p3 8l1 / 7p3 9l1 / 8p4 / 9p4 / 3p3 12l1 / 11p3 13l1 / 12p3 14l1 / 13p4 / 14p4
+t_back_by_chain_x: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A2 A0 A4 A2 A0 : 1p3 6l1 / 2p3 13l1 / 3p3 12l1 / 5p3 11l1 / 0p3 7l1 / 4p3 8l1 / 0p3 7l1 / 6p3 8l1 / 7p3 9l1 / 8p4 / 9p4 / 3p3 12l1 / 11p3 13l1 / 12p3 14l1 / 13p4 / 14p4
+t_back_by_start: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A2 A0 A4 A2 A0 : 1p3 6l1 / 2p3 6l1 / 3p3 12l1 / 5p3 11l1 / 0p3 7l1 / 4p3 11l1 / 0p3 7l1 / 6p3 8l1 / 7p3 9l1 / 8p4 / 9p4 / 3p3 12l1 / 11p3 13l1 / 12p3 14l1 / 13p4 / 14p4
+t_back_by_chain_7only: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A2 A0 A4 A2 A0 : 1p3 6l1 / 2p3 8l1 / 3p3 12l1 / 5p3 11l1 / 0p3 7l1 / 4p3 13l1 / 0p3 7l1 / 6p4 / 7p3 9l1 / 8p4 / 9p4 / 3p3 12l1 / 11p4 / 12p3 14l1 / 13p4 / 14p4
+# the start of the chain is pulled by a later one, or more of the chain is
+t_789own: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A2 A0 A4 A2 A0 : 1p3 11l1 / 2p3 0l1 / 3p3 7l1 / 5p3 6l1 / 0p3 12l1 / 4p3 3l1 / 0p3 7l1 / 6p3 8l1 / 7p3 9l1 / 8p4 / 9p4 / 3p3 12l1 / 11p3 13l1 / 12p3 14l1 / 13p4 / 14p4
+t_hubpull_len7: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 A2 A2 A0 A4 A2 A0 A4 A2 : 1p3 13l1 / 2p3 0l1 / 3p3 14l1 / 5p3 6l1 / 0p3 7l1 / 4p3 3l1 / 0p3 7l1 / 6p3 8l1 / 7p3 9l1 / 8p4 / 9p4 / 10p4 / 11p4 / 3p3 14l1 / 13p3 15l1 / 14p3 16l1 / 15p4 / 16p4 / 17p4 / 18p4

@@ -1,0 +1,17 @@
+# One copy: 0 busy, 1 back, 2 pusher (of the back of the next copy), 3 4 5 6 7 the chain. *4: four copies, a loop of 12. *2: a loop of 6
+j_base*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3l1 / 2<p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+# the start of the chain does one of the three pushes
+j_start_pushes*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3l1 / 2<p2 3<p1 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+j_start_pushes_own*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3l1 / 2<p2 3p1 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+j_two_pushers*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3l1 / 2<p2 2p1 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+# the pull of the pusher comes from another one, or it gets none
+j_pusher_by_next*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3l1 / 2<p3 0l1 / 0p3 4>l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+j_pusher_by_prev*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3l1 / 2<p3 0l1 / 0p3 4<l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+j_busy_by_prev*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3<l1 / 2<p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+j_busy_by_next*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3>l1 / 2<p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+j_back_by_prev*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3l1 / 2<p3 0<l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+j_busy_by_pusher*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 2<l1 / 2<p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+# the join is somewhere else: the busy one pushes the pusher, or the start, of the next copy
+j_join_busy*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0<p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+j_join_back*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1<p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+j_two_joins*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3l1 / 2<p3 0l1 / 0p3 4l1 / 0<p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4

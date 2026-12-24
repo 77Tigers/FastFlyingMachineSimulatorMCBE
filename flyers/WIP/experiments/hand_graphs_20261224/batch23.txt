@@ -1,0 +1,11 @@
+# 2 and 4 (they push the backs) are pulled at another moment, so another piston rides along: at slot 1 by the third of the chain or by the busy one itself
+w_slot1_own: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A2 A0 A4 A2 A0 : 1p3 6l1 / 2p3 0l1 / 3p3 13l1 / 5p3 11l1 / 0p3 8l1 / 4p3 3l1 / 0p3 7l1 / 6p3 8l1 / 7p3 9l1 / 8p4 / 9p4 / 3p3 12l1 / 11p3 13l1 / 12p3 14l1 / 13p4 / 14p4
+w_slot1_cross: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A2 A0 A4 A2 A0 : 1p3 6l1 / 2p3 0l1 / 3p3 8l1 / 5p3 11l1 / 0p3 13l1 / 4p3 3l1 / 0p3 7l1 / 6p3 8l1 / 7p3 9l1 / 8p4 / 9p4 / 3p3 12l1 / 11p3 13l1 / 12p3 14l1 / 13p4 / 14p4
+w_slot1_busy: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A2 A0 A4 A2 A0 : 1p3 6l1 / 2p3 0l1 / 3p3 3l1 / 5p3 11l1 / 0p3 0l1 / 4p3 3l1 / 0p3 7l1 / 6p3 8l1 / 7p3 9l1 / 8p4 / 9p4 / 3p3 12l1 / 11p3 13l1 / 12p3 14l1 / 13p4 / 14p4
+w_one_each: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A2 A0 A4 A2 A0 : 1p3 6l1 / 2p3 0l1 / 3p3 13l1 / 5p3 11l1 / 0p3 7l1 / 4p3 3l1 / 0p3 7l1 / 6p3 8l1 / 7p3 9l1 / 8p4 / 9p4 / 3p3 12l1 / 11p3 13l1 / 12p3 14l1 / 13p4 / 14p4
+# Two copies of e_456, the second one slot ahead: 8 9 10 = its loop of 3, 11.. = its chain. Different joins
+w_ahead_end: A4 A0 A2 A2 A0 A4 A2 A0 A5 A1 A3 A3 A1 A5 A3 A1 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p3 9l1 / 9p3 11l1 / 10p3 8l1 / 8p3 12l1 / 8p3 12l1 / 11p3 13l1 / 12p3 14l1 / 13p3 15l1 / 14p4
+w_ahead_C_by_busy: A4 A0 A2 A2 A0 A4 A2 A0 A5 A1 A3 A3 A1 A5 A3 A1 : 1p3 3l1 / 2p3 0l1 / 0p3 8l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 9p3 11l1 / 10p3 8l1 / 8p3 12l1 / 8p3 12l1 / 11p3 13l1 / 12p3 14l1 / 13p3 15l1 / 14p4
+w_ahead_C_by_start: A4 A0 A2 A2 A0 A4 A2 A0 A5 A1 A3 A3 A1 A5 A3 A1 : 1p3 3l1 / 2p3 0l1 / 0p3 11l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 9p3 11l1 / 10p3 8l1 / 8p3 12l1 / 8p3 12l1 / 11p3 13l1 / 12p3 14l1 / 13p3 15l1 / 14p4
+w_ahead_back_by_start: A4 A0 A2 A2 A0 A4 A2 A0 A5 A1 A3 A3 A1 A5 A3 A1 : 1p3 3l1 / 2p3 11l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 9p3 11l1 / 10p3 8l1 / 8p3 12l1 / 8p3 12l1 / 11p3 13l1 / 12p3 14l1 / 13p3 15l1 / 14p4
+w_ahead_back_by_12: A4 A0 A2 A2 A0 A4 A2 A0 A5 A1 A3 A3 A1 A5 A3 A1 : 1p3 3l1 / 2p3 12l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 9p3 11l1 / 10p3 8l1 / 8p3 12l1 / 8p3 12l1 / 11p3 13l1 / 12p3 14l1 / 13p3 15l1 / 14p4

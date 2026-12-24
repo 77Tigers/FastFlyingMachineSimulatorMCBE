@@ -331,7 +331,7 @@ impl Layout {
     }
 
     /// Finds the blocks that pass on the power of another segment.
-    fn relays(&mut self) {
+    pub fn relays(&mut self) {
         let (atoms, segments) = (self.atoms(), &self.world.segments);
         let mut relays = vec![];
         for &(from, lane, x) in &atoms {

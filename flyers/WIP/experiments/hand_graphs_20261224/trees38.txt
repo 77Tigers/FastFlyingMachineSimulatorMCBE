@@ -1,0 +1,25 @@
+# the PL10 one: r a, two branches from a; x is a leaf that pulls the back and b
+real : r>a>b>c>d>e>f>g>h  a>B>C>D>E>F>G>H  c>x : b d a
+t_19 : r>a>b>c>d>e>f>g>h>i a>B>C>D>E>F>G>H c>x : b x a : c~x
+# a leaf y for slot 0 as well
+t_xy : r>a>b>c>d>e>f>g>h a>B>C>D>E>F>G>H c>x a>y : y x a : c~x a~y
+t_y : r>a>b>c>d>e>f>g>h a>B>C>D>E>F>G>H a>y : y d a : a~y
+t_y1 : r>a>b>c>d>e>f>g>h a>y : y d a : a~y
+t_x1 : r>a>b>c>d>e>f>g>h c>x : b x a : c~x
+t_xy1 : r>a>b>c>d>e>f>g>h c>x a>y : y x a : c~x a~y
+# the leaves stay, the second branch starts later
+t_late : r>a>b>c>d>e>f>g>h b>C>D>E>F>G>H c>x : b x a : c~x
+t_late_y : r>a>b>c>d>e>f>g>h b>C>D>E>F>G>H a>y c>x : y x a : c~x a~y
+# two starts at the back, each with its leaf
+t_two : r>a>b>c>d>e>f>g r>A>B>C>D>E>F>G c>x : B x A : c~x
+t_two_xy : r>a>b>c>d>e>f>g r>A>B>C>D>E>F>G c>x A>y : y x A : c~x A~y
+# the second branch of the PL10 one relieves the first: its own pullers pull the first branch
+t_cross : r>a>b>c>d>e>f>g>h a>B>C>D>E>F>G>H c>x : b x a : c~x b~C d~E B~c
+t_cross2 : r>a>b>c>d>e>f>g>h a>B>C>D>E>F>G>H : b D a : b~C B~c c~D
+# copies in a round
+t_x_x2*2 : r>a>b>c>d>e>f>g c>x : b x> a : c~x
+t_x_x4*4 : r>a>b>c>d>e>f>g c>x : b x> a : c~x
+t_y_x4*4 : r>a>b>c>d>e>f>g a>y : y d> a : a~y
+t_xy_x4*4 : r>a>b>c>d>e>f>g a>y c>x : y x> a : a~y c~x
+t_19_x2*2 : r>a>b>c>d>e>f>g>h a>B>C>D>E>F>G>H c>x : b x> a : c~x
+t_19b_x2*2 : r>a>b>c>d>e>f>g>h a>B>C>D>E>F>G>H c>x : b> x a : c~x

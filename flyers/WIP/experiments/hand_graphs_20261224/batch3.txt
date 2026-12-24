@@ -1,0 +1,37 @@
+# Open chains that are pulled home, longer, with tails
+chain12_ends: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 2l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 10p3 8l1 / 11p3 9l1 / 9p3 10l1
+chain13_ends: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p3 2l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 10p3 8l1 / 11p3 9l1 / 12p3 10l1 / 10p3 11l1
+chain16_ends: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p3 2l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 10p3 8l1 / 11p3 9l1 / 12p3 10l1 / 13p3 11l1 / 14p3 12l1 / 15p3 13l1 / 13p3 14l1
+chain10_tail_front: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A4 A2 : 1p3 2l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 7p3 8l1 / 0p4 / 10p4
+chain10_start_open: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p4 / 2p4 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 7p3 8l1
+chain10_only_end_ring: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p4 / 2p4 / 3p4 / 4p4 / 5p4 / 6p4 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 7p3 8l1
+chain13_start_open: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p4 / 2p4 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 10p3 8l1 / 11p3 9l1 / 12p3 10l1 / 10p3 11l1
+chain10_two_tails: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A4 A2 A0 : 1p3 2l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 7p3 8l1 / 0p4 / 10p4 / 11p4
+chain7_tail: A0 A2 A4 A0 A2 A4 A0 A4 A2 : 1p3 2l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 4p3 5l1 / 0p4 / 7p4
+chain10_end_pulls_far: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p3 2l1 / 2p3 3l1 / 3p3 4l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 7p3 8l1
+chain10_end_4: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p3 2l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 7p4
+two_chains_one_hub: A0 A2 A4 A0 A2 A4 A0 A2 A4 A2 A4 A0 A2 : 1p3 2l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 6p3 7l1 / 10p3 0l1 / 11p3 9l1 / 12p3 10l1 / 10p3 11l1
+# The screw's core with tails of every length
+tails_4_4: A4 A0 A2 A4 A2 A0 A2 A0 A4 A4 A0 A2 A2 A2 A0 A0 : 1p3 6l1 / 0l1 2p3 / 3p3 10l1 / 5p3 11l1 / 0p3 7l1 / 3l1 4p3 / 0p3 7l1 / 6p4 / 7p4 / 10p4 / 11p4 / 3p3 10l1 / 8p4 / 9p4 / 12p4 / 13p4
+tails_3_2: A4 A0 A2 A4 A2 A0 A2 A0 A4 A4 A0 A2 A2 : 1p3 6l1 / 0l1 2p3 / 3p3 10l1 / 5p3 11l1 / 0p3 7l1 / 3l1 4p3 / 0p3 7l1 / 6p4 / 7p4 / 10p4 / 11p4 / 3p3 10l1 / 8p4
+tails_on_4_and_2: A4 A0 A2 A4 A2 A0 A2 A0 A4 A4 A0 A2 A4 : 1p3 6l1 / 0l1 2p3 / 3p3 10l1 / 5p3 11l1 / 0p3 7l1 / 3l1 4p3 / 0p3 7l1 / 6p4 / 7p4 / 10p4 / 11p4 / 3p3 10l1 / 1p4
+tails_return_pull: A4 A0 A2 A4 A2 A0 A2 A0 A4 A4 A0 A2 A2 A2 : 1p3 6l1 / 0l1 2p3 / 3p3 10l1 / 5p3 11l1 / 0p3 7l1 / 3l1 4p3 / 0p3 7l1 / 6p3 8l1 / 7p3 12l1 / 10p3 13l1 / 11p3 9l1 / 3p3 10l1 / 8p4 / 9p4
+tails_no_core_ring: A4 A0 A2 A4 A2 A0 A2 A0 A4 A4 A0 A2 A2 A2 : 1p3 12l1 / 0l1 2p3 / 3p3 13l1 / 5p3 11l1 / 0p3 7l1 / 3l1 4p3 / 0p3 7l1 / 6p4 / 7p4 / 10p4 / 11p4 / 3p3 10l1 / 8p4 / 9p4
+core_plain_ring_tails: A0 A2 A4 A0 A2 A4 A4 A2 A0 A4 A2 A0 : 1p3 5l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 0p3 4l1 / 0p4 / 6p4 / 7p4 / 3p4 / 9p4 / 10p4
+core_plain_ring_tails_pulling: A0 A2 A4 A0 A2 A4 A4 A2 A4 A2 : 1p3 5l1 / 2p3 7l1 / 3p3 1l1 / 4p3 2l1 / 5p3 9l1 / 0p3 4l1 / 0p4 / 6p4 / 3p4 / 8p4
+core_ring12_tails: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A4 A4 A4 A4 : 1p3 11l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 10p3 8l1 / 11p3 9l1 / 0p3 10l1 / 0p4 / 3p4 / 6p4 / 9p4
+# Hearts: a G segment between two rings that are half a cycle apart
+drive_big_rings: G0 A2 A4 A0 A2 A4 A0 A5 A1 A3 A5 A1 A3 : 1p2 7p2 / 2p2 0p2 / 3p4 / 4p4 / 5p4 / 6p4 / 1p4 / 8p2 0p2 / 9p4 / 10p4 / 11p4 / 12p4 / 7p4
+drive_two_g: G0 G0 A2 A4 A0 A5 A1 A3 : 2p2 5p2 / 2p2 5p2 / 3p2 0p1 1p1 / 4p4 / 2p4 / 6p2 0p1 1p1 / 7p4 / 5p4
+drive_two_g_apart: G0 G0 A2 A4 A0 A2 A4 A0 A5 A1 A3 A5 A1 A3 : 2p2 8p2 / 5p2 11p2 / 3p2 0p2 / 4p4 / 5p4 / 6p2 1p2 / 7p4 / 2p4 / 9p2 0p2 / 10p4 / 11p4 / 12p2 1p2 / 13p4 / 8p4
+drive_three_g: G0 G1 G2 A2 A4 A0 A5 A1 A3 : 3p2 6p2 / 8p2 5p2 / 4p2 7p2 / 4p2 0p2 / 5p2 2p2 / 3p2 1p2 / 7p2 0p2 / 8p2 2p2 / 6p2 1p2
+drive_soft: G0 A2 A4 A0 A5 A1 A3 : 1p2 4p2 / 2p3 0p1 / 3p4 / 1p4 / 5p3 0p1 / 6p4 / 4p4
+drive_pull_relief: G0 A2 A4 A0 A5 A1 A3 : 1p2 4p2 / 2p2 0p2 / 3p3 1l1 / 1p4 / 5p2 0p2 / 6p3 4l1 / 4p4
+drive_tails: G0 A2 A4 A0 A5 A1 A3 A0 A3 : 1p2 4p2 / 2p2 0p2 / 3p4 / 1p4 / 5p2 0p2 / 6p4 / 4p4 / 1p4 / 4p4
+g_rider: G0 A2 A4 A0 : 1p4 / 2p4 / 3p4 / 1p4
+g_belt_hanger: G0 A2 A4 A0 A5 A1 A3 : 1p2 4p2 / 2p4 / 3p4 / 1p4 / 5p4 / 6p4 / 4p4
+# K hung into an A ring: 3 pushes the A way, the last one by a K
+k_guest: A0 A2 A4 A0 A2 A4 K0 : 1p4 / 2p4 / 3p4 / 4p4 / 5p4 / 0p4 / 1p3 3p1
+k_guest_works: A0 A2 A4 A0 A2 A4 K0 : 1p4 / 2p4 / 3p4 / 4p3 6l1 / 5p4 / 0p4 / 1p3 3p1
+k_pair_between_rings: A0 A2 A4 A3 A5 A1 K0 K3 : 1p1 7p3 / 2p4 / 0p4 / 4p1 6p3 / 5p4 / 3p4 / 1p3 0p1 / 4p3 3p1
+k_pair_soft: A0 A2 A4 A3 A5 A1 K0 K3 : 1p3 7l1 / 2p4 / 0p4 / 4p3 6l1 / 5p4 / 3p4 / 7p2 1p2 / 6p2 4p2

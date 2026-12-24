@@ -1,6 +1,6 @@
 //! What the constructor knows about a flyer, a timing or a graph.
 use super::{open, options::Options, plan};
-use fastflyer_tools::construct::{behaviours::{behaviours, Job}, bits::Bits, build::{known, trial::Bench}, estimate::{self, Graph}, layout::Kind, physics::{Atom, Track, World}, schedule, timing::{word, Timing, Without}};
+use fastflyer_tools::construct::{behaviours::{behaviours, Job}, bits::Bits, build::{known, trial::Bench}, estimate::{self, Graph}, layout::{Cell, Kind}, physics::{Atom, Carry, Piston, Role, Track, World}, plan::Plan, schedule, timing::{word, Timing, Without}};
 use std::collections::BTreeSet;
 
 /// Stops with a reason when there is no answer.
@@ -129,6 +129,7 @@ pub fn pistons(options: &Options) {
         let own = |glue: bool| l.cells.iter().filter(|c| c.segment == s && (c.kind == Kind::Glue) == glue).count();
         println!("segment {s}: load {load} = {} glue + {} power + {} pistons, per move {:?}", own(true), own(false), load - own(true) - own(false),
             l.world.segments[s].moves.iter().map(|t| riders[s * c + t]).collect::<Vec<_>>());
+        println!("   word {}, cells {:?}", l.world.segments[s].moves.iter().map(|t| t.to_string()).collect::<Vec<_>>().join(" "), l.cells.iter().filter(|c| c.segment == s).map(|c| (c.kind == Kind::Glue, c.x, c.lane.0, c.lane.1)).collect::<Vec<_>>());
     }
     for (q, &(lane, x)) in l.world.pistons.iter().zip(&l.pistons) {
         println!("{} {} at {lane:?} x {x}", if q.sticky { "pull" } else { "push" }, q.victim);
@@ -141,6 +142,75 @@ pub fn pistons(options: &Options) {
             }
         }
     }
+}
+
+pub fn world(options: &Options) {
+    let layout = answer(open(options.word(0, "FLYER")));
+    let plan = answer(Timing::of(&layout).and_then(|timing| Plan::new(&timing)));
+    let list = |bits: &Bits| format!("{:?}", bits.iter().collect::<Vec<_>>());
+    let all = |parts: Vec<String>| format!("[{}]", parts.join(","));
+    let piston = |q: &Piston| {
+        let roles = q.roles.iter().map(|r| {
+            let carry = r.carry.iter().map(|c| format!("[{},{:?}]", c.any, c.iter().collect::<Vec<_>>())).collect();
+            format!(r#"{{"moves":{},"fire":{},"hold":{},"x":{},"carry":{},"wait":{},"shoves":{}}}"#, list(&r.track.moves), r.fire, r.hold, r.x, all(carry), list(&r.wait), list(&r.shoves))
+        }).collect();
+        format!(r#"{{"victim":{},"sticky":{},"face":{},"column":{},"roles":{}}}"#, q.victim, q.sticky, q.face, q.column, all(roles))
+    };
+    let shares = plan.groups.iter().flat_map(|g| g.shares.iter().map(move |s| (g, s))).map(|(g, s)| {
+        format!(r#"{{"victim":{},"arrow":{},"pull":{},"moves":{},"shoves":{},"pistons":{},"spots":{:?}}}"#, g.victim, s.arrow, plan.world.pistons[s.spots[0]].sticky, list(&s.moves), list(&s.shoves), s.pistons, s.spots)
+    }).collect();
+    let groups = plan.groups.iter().map(|g| format!(r#"{{"victim":{},"counts":{:?}}}"#, g.victim, g.counts)).collect();
+    println!(r#"{{"c":{},"segments":{},"slime":{:?},"cells":{},"pistons":{},"at":{},"spots":{},"plates":{:?},"shares":{},"groups":{}}}"#, layout.world.c,
+        all(layout.world.segments.iter().map(|s| list(&s.moves)).collect()), layout.world.slime,
+        all(layout.cells.iter().map(|c| format!(r#"[{},"{:?}",{},{},{}]"#, c.segment, c.kind, c.lane.0, c.lane.1, c.x)).collect()),
+        all(layout.world.pistons.iter().map(piston).collect()), all(layout.pistons.iter().map(|&((y, z), x)| format!("[{y},{z},{x}]")).collect()),
+        all(plan.world.pistons.iter().map(piston).collect()), plan.spots.iter().map(|s| s.plate).collect::<Vec<_>>(), all(shares), all(groups));
+}
+
+/// The other way: a flyer with the segments of FLYER and the blocks and pistons of TEXT, a line of words for each cell, each piston and each of its roles.
+pub fn arrange(options: &Options) {
+    let mut layout = answer(open(options.word(0, "FLYER")));
+    let c = layout.world.c;
+    let text = answer(std::fs::read_to_string(options.word(1, "TEXT")).map_err(|e| e.to_string()));
+    let number = |word: &str| word.parse::<i32>().unwrap_or_else(|_| panic!("{word} is no number"));
+    let list = |word: &str| word.split(',').filter(|w| *w != "-").map(|w| number(w) as usize).collect::<Bits>();
+    let carry = |word: &str| {
+        let mut out = Carry::default();
+        out.any = word == "*";
+        if !out.any { list(word).iter().for_each(|s| out.add(s)); }
+        out
+    };
+    (layout.cells, layout.pistons, layout.world.pistons, layout.world.relays, layout.counted) = (vec![], vec![], vec![], vec![], None);
+    for line in text.lines() {
+        match line.split(' ').collect::<Vec<_>>()[..] {
+            ["cell", segment, kind, y, z, x] => {
+                let kind = match kind.split_once(':') {
+                    None if kind == "Glue" => Kind::Glue,
+                    None if kind == "Terracotta" => Kind::Terracotta,
+                    None => Kind::Redstone,
+                    Some(("Rod", d)) => Kind::Rod(number(d) as u8),
+                    Some((_, d)) => Kind::Observer(number(d) as u8),
+                };
+                layout.cells.push(Cell { segment: number(segment) as usize, kind, lane: (number(y), number(z)), x: number(x) });
+            }
+            ["piston", victim, sticky, face, column, y, z, x] => {
+                layout.pistons.push(((number(y), number(z)), number(x)));
+                layout.world.pistons.push(Piston { sticky: sticky == "1", face: number(face), victim: number(victim) as usize, column: number(column) as usize, roles: vec![] });
+            }
+            ["role", fire, hold, x, moves, wait, shoves, ref by @ ..] => {
+                let role = Role { track: Track::new(c, list(moves)), fire: number(fire), hold: number(hold), x: number(x), carry: by.iter().map(|w| carry(w)).collect(), wait: list(wait), shoves: list(shoves) };
+                layout.world.pistons.last_mut().expect("a piston comes first").roles.push(role);
+            }
+            _ => panic!("what is this: {line}"),
+        }
+    }
+    layout.relays();
+    layout.carriers();
+    println!("loads {:?}", layout.loads());
+    layout.problems().iter().take(10).for_each(|p| println!("      {p}"));
+    let limit = options.maybe(3).map_or(layout.limit(), |n| number(n) as usize);
+    layout.flyer(limit).save(options.word(2, "OUT")).unwrap();
+    if let Some((tick, cell)) = layout.stray(limit, 4) { println!("does not fly: at tick {tick} this is not where it should be: {cell:?}"); }
 }
 
 pub fn spots(options: &Options) {

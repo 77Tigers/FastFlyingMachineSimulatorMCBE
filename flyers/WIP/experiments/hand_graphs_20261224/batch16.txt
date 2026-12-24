@@ -1,0 +1,18 @@
+# h1_len8 with one change each. Ring 0 1 2 (0 is busy), chain 3 4 5 .. 10
+c_base: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+c_2half: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p2 4l1 5l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+c_3half: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p2 4l1 5l1 / 3p4 / 4p4 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+c_0half: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p2 3l1 4l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+c_1half6: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p2 0l1 6l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+c_1by5half: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p2 5l1 3l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+c_4pulled: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p4 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+c_5pulled: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p3 6l1 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+c_4and5pulled: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+c_3by7: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 7l1 / 3p4 / 4p4 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+c_2by7: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 7l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+c_2nopull: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p4 / 0p3 4l1 / 3p4 / 4p4 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+c_3nopull: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p4 / 3p4 / 4p4 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+c_0by2: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 2l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4
+# rings of 6 and 9 with one chain, every pull at the same moment as in h1
+c_ring6: A4 A0 A2 A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 6l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 0p3 7l1 / 0p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4
+c_ring6_mid: A4 A0 A2 A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 5l1 / 2p3 0l1 / 3p3 1l1 / 4p3 6l1 / 5p3 3l1 / 0p3 4l1 / 3p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4

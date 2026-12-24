@@ -1,0 +1,24 @@
+# The user's idea: two whole loops, one slightly ahead of the other, with a few connections
+loops3_front_pulls_one: A0 A2 A4 A0 A2 A4 : 1p3 4l1 / 2p4 / 0p4 / 4p4 / 5p4 / 3p4
+loops3_front_pulls_all: A0 A2 A4 A0 A2 A4 : 1p3 4l1 / 2p3 5l1 / 0p3 3l1 / 4p4 / 5p4 / 3p4
+loops3_rear_pushes_one: A0 A2 A4 A0 A2 A4 : 1p4 / 2p4 / 0p4 / 4p3 1p1 / 5p4 / 3p4
+loops3_both_ways: A0 A2 A4 A0 A2 A4 : 1p3 4l1 / 2p4 / 0p4 / 4p4 / 5p3 2p1 / 3p4
+loops3_both_all: A0 A2 A4 A0 A2 A4 : 1p3 4l1 / 2p3 5l1 / 0p3 3l1 / 4p3 1p1 / 5p3 2p1 / 3p3 0p1
+loops3_ahead1: A0 A2 A4 A1 A3 A5 : 1p3 3l1 / 2p3 4l1 / 0p3 5l1 / 4p4 / 5p4 / 3p4
+loops3_ahead3: A0 A2 A4 A3 A5 A1 : 1p3 3l1 / 2p3 4l1 / 0p3 5l1 / 4p4 / 5p4 / 3p4
+loops3_ahead1_one: A0 A2 A4 A1 A3 A5 : 1p3 3l1 / 2p4 / 0p4 / 4p4 / 5p4 / 3p4
+loops3_ahead3_mutual: A0 A2 A4 A3 A5 A1 : 1p3 3l1 / 2p3 4l1 / 0p3 5l1 / 4p3 0l1 / 5p3 1l1 / 3p3 2l1
+loops6_front_pulls_two: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 7l1 / 2p4 / 3p4 / 4p3 10l1 / 5p4 / 0p4 / 7p4 / 8p4 / 9p4 / 10p4 / 11p4 / 6p4
+loops6_front_pulls_all: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 7l1 / 2p3 8l1 / 3p3 9l1 / 4p3 10l1 / 5p3 11l1 / 0p3 6l1 / 7p4 / 8p4 / 9p4 / 10p4 / 11p4 / 6p4
+loops6_mutual_two: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 7l1 / 2p4 / 3p4 / 4p3 10l1 / 5p4 / 0p4 / 7p4 / 8p3 2p1 / 9p4 / 10p4 / 11p3 5p1 / 6p4
+loops6_ahead1: A0 A2 A4 A0 A2 A4 A1 A3 A5 A1 A3 A5 : 1p3 6l1 / 2p4 / 3p4 / 4p3 9l1 / 5p4 / 0p4 / 7p4 / 8p4 / 9p4 / 10p4 / 11p4 / 6p4
+loops6_ahead3_all: A0 A2 A4 A0 A2 A4 A3 A5 A1 A3 A5 A1 : 1p3 6l1 / 2p3 7l1 / 3p3 8l1 / 4p3 9l1 / 5p3 10l1 / 0p3 11l1 / 7p4 / 8p4 / 9p4 / 10p4 / 11p4 / 6p4
+loops3_and_6: A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 7l1 / 2p3 8l1 / 0p3 6l1 / 4p4 / 5p4 / 6p4 / 7p4 / 8p4 / 3p4
+loops6_and_3: A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 7l1 / 2p4 / 3p4 / 4p3 7l1 / 5p4 / 0p4 / 7p4 / 8p4 / 6p4
+# the rear loop pulls itself together, the front loop does its last pull
+loops_pulling6: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 5l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 0p3 10l1 / 7p3 11l1 / 8p3 6l1 / 9p3 7l1 / 10p3 8l1 / 11p3 9l1 / 6p3 4l1
+loops_cross: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 10l1 / 2p3 0l1 / 3p3 1l1 / 4p3 7l1 / 5p3 3l1 / 0p3 4l1 / 7p3 4l1 / 8p3 6l1 / 9p3 7l1 / 10p3 1l1 / 11p3 9l1 / 6p3 10l1
+# three loops of three, one behind the other
+loops_three_row: A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 4l1 / 2p3 5l1 / 0p3 3l1 / 4p3 7l1 / 5p3 8l1 / 3p3 6l1 / 7p4 / 8p4 / 6p4
+# two loops swap one push each: a figure of eight
+loops_figure8: A0 A2 A4 A0 A2 A4 : 1p2 4p2 / 2p4 / 0p4 / 4p2 1p2 / 5p4 / 3p4

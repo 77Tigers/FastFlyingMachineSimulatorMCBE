@@ -1,0 +1,24 @@
+# Best so far: ring 0 1 2 with one chain 3.. . The gluey ones are 1 and 2 (3 pistons, 10 to 12 glue): the chain takes one of their pushes
+s_4helps0: A4 A0 A2 A2 A0 A4 : 1p2 4p1 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4
+s_4helps0_len5: A4 A0 A2 A2 A0 A4 A2 A0 : 1p2 4p1 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4 / 6p4
+s_7helps0_len5: A4 A0 A2 A2 A0 A4 A2 A0 : 1p2 7p1 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4 / 6p4
+s_3helps1: A4 A0 A2 A2 A0 A4 : 1p3 3l1 / 2p2 3p1 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4
+s_3helps1_len5: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p2 3p1 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4 / 6p4
+s_6helps1_len5: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p2 6p1 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4 / 6p4
+s_5helps2: A4 A0 A2 A2 A0 A4 : 1p3 3l1 / 2p3 0l1 / 0p2 5p1 4l1 / 0p3 4l1 / 3p4 / 4p4
+s_5helps3: A4 A0 A2 A2 A0 A4 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p2 5p1 4l1 / 3p4 / 4p4
+s_5helps3_len5: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p2 5p1 4l1 / 3p4 / 4p4 / 5p4 / 6p4
+s_3instead1: A4 A0 A2 A2 A0 A4 : 1p3 3l1 / 2p2 3p1 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4
+s_4and3_help: A4 A0 A2 A2 A0 A4 A2 : 1p2 4p1 3l1 / 2p2 3p1 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4
+s_no3l: A4 A0 A2 A2 A0 A4 A2 : 1p3 4p1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4
+s_3p_instead_0l: A4 A0 A2 A2 A0 A4 A2 : 1p3 3l1 / 2p3 3p1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4
+# the chain splits further down, or its later members pull too
+s_fork5: A4 A0 A2 A2 A0 A4 A2 A2 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4 / 5p4
+s_fork_deep: A4 A0 A2 A2 A0 A4 A2 A0 A0 A4 A4 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4 / 6p4 / 6p4 / 7p4 / 8p4
+s_pull_end: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p3 7l1 / 6p4
+s_len11: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4 / 10p4 / 11p4 / 12p4
+# the user's two loops, now with this flyer as the loop: a second one ahead, joined once
+u_two_h1_ahead1: A4 A0 A2 A2 A0 A4 A5 A1 A3 A3 A1 A5 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p3 6l1 / 7p3 9l1 / 8p3 6l1 / 6p3 10l1 / 6p3 10l1 / 9p4 / 10p4
+u_two_h1_same: A4 A0 A2 A2 A0 A4 A4 A0 A2 A2 A0 A4 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p3 7l1 / 7p3 9l1 / 8p3 6l1 / 6p3 10l1 / 6p3 10l1 / 9p4 / 10p4
+u_h1_chain_is_joined: A4 A0 A2 A2 A0 A4 A2 A0 A4 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p4 / 8p3 5p1 / 6p4 / 7p4
+u_ring_and_h1: A4 A0 A2 A2 A0 A4 A5 A1 A3 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p3 6l1 / 7p4 / 8p4 / 6p4

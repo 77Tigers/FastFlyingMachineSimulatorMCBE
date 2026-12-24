@@ -1,0 +1,4 @@
+# q_78_len7 with the pulls of the backs, of the busy ones, or both from the other copy
+x_len7_backpull: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 A2 A2 A0 A4 A2 A0 A4 A2 : 1p3 6l1 / 2p3 3l1 / 3p3 14l1 / 5p3 13l1 / 0p3 7l1 / 4p3 0l1 / 0p3 7l1 / 6p3 8l1 / 7p3 9l1 / 8p4 / 9p4 / 10p4 / 11p4 / 3p3 14l1 / 13p3 15l1 / 14p3 16l1 / 15p4 / 16p4 / 17p4 / 18p4
+x_len7_both: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 A2 A2 A0 A4 A2 A0 A4 A2 : 1p3 13l1 / 2p3 3l1 / 3p3 14l1 / 5p3 6l1 / 0p3 7l1 / 4p3 0l1 / 0p3 7l1 / 6p3 8l1 / 7p3 9l1 / 8p4 / 9p4 / 10p4 / 11p4 / 3p3 14l1 / 13p3 15l1 / 14p3 16l1 / 15p4 / 16p4 / 17p4 / 18p4
+x_len7_second: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 A2 A2 A0 A4 A2 A0 A4 A2 : 1p3 6l1 / 2p3 0l1 / 3p3 14l1 / 5p3 13l1 / 0p3 7l1 / 4p3 3l1 / 0p3 7l1 / 6p4 / 7p3 9l1 / 8p4 / 9p4 / 10p4 / 11p4 / 3p3 14l1 / 13p4 / 14p3 16l1 / 15p4 / 16p4 / 17p4 / 18p4

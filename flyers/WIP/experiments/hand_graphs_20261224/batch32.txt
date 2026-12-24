@@ -1,0 +1,20 @@
+# After batch31: four copies of the core, 0 busy, 1 back, 2 pusher, 3 start. Which other word or segment can take one block of work from the pusher?
+# a second start, pulling the pusher; the back gets its pushes from any of the three
+z_three_twins*4: A4 A0 A2 A2 A2 A0 A4 A2 : 1p3 3>l1 / 2<p 3<p 4<p 0l / 0p3 4l1 / 0p3 5l1 / 0p3 5l1 / 3p 4p 6l / 5p3 7l1 / 6p4
+# the chain start may push the back of the next copy too, and is pulled by what follows
+z_start_back*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3>l1 / 2<p2 3p1 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+z_start_back2*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3>l1 / 2<p1 3p2 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+# the pusher and the start share both jobs: each pushes a back and each pushes a chain
+z_same_jobs*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3>l1 / 2<p2 3<p1 0l1 / 0p3 4l1 / 0p3 4l1 / 3p2 2p1 5l1 / 4p3 6l1 / 5p4 / 6p4
+# the back is pulled twice (by the busy ones of two copies) and pushed twice
+z_back_2l*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3>l1 / 2<p 3<p 0l 0<l 0>l 5l / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+# the pusher is pulled by two different ones, so it gets less pistons of the busy one against it
+z_pusher_open*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3>l1 / 2<p3 0l1 / 0p 0>p 5p 4l 4>l 4<l / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+# mmmwmw in the core: the start is K1, the pusher stays
+z_K_start*4: A4 A0 A2 K2 A0 A4 A2 A0 : 1p3 3>l1 / 2<p3 0l1 / 0p 4l / 0p 4l / 3p 5l / 4p 6l / 5p4 / 6p4
+z_K_pusher*4: A4 A0 K2 A2 A0 A4 A2 A0 : 1p3 3>l1 / 2<p 3<p 0l / 0p 4l / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+z_K_busy*4: K4 A0 A2 A2 A0 A4 A2 A0 : 1p 3>l / 2<p 0l / 0p 4l / 0p 4l / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+# lengths of the chain with the open back
+z_len4*4: A4 A0 A2 A2 A0 A4 A2 : 1p3 3>l1 / 2<p 3<p 3p 2p 0l 0<l 0>l / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4
+z_len6*4: A4 A0 A2 A2 A0 A4 A2 A0 A4 : 1p3 3>l1 / 2<p 3<p 3p 2p 0l 0<l 0>l / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 7p4
+z_two*2: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3>l1 / 2<p 3<p 3p 2p 0l 0<l / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
