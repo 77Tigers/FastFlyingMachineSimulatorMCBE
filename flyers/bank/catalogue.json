@@ -435,6 +435,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl15/loop_of_12_quarter_turns.flyer": {
+      "sha256": "1f6b58da2605d4fe06db823f43b8053fe331041fe91824499c321b6ac3a708cf",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 106664,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl15/loop_of_3_two_at_15.flyer": {
       "sha256": "cf5ec0286f40cc28aa1ad8762ffc6698cc351de5f9939d303c258dc0f85db375",
       "ticks": 10000,

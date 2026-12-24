@@ -1,0 +1,18 @@
+# The back R = A0 (segment 0) is only pulled, as in the PL10 flyers at 3 bps, so nothing reaches around to it. It pushes 1 = A4 and 2 = K4.
+# Its pulls: A4 slot 3, K4 slot 2, A2 slot 1, A1 slot 0. K4 is the bridge to the odd words.
+r_base: A0 A4 K4 A2 A1 : 1l1 2l1 3l1 4l1 / 0p3 3l1 / 0p3 4l1 / 1p4 / 2p4
+r_1: A0 A4 K4 A2 A1 A0 A5 : 1l1 2l1 3l1 4l1 / 0p3 3l1 / 0p3 4l1 / 1p3 5l1 / 2p3 6l1 / 3p4 / 4p4
+r_2: A0 A4 K4 A2 A1 A0 A5 A4 A3 : 1l1 2l1 3l1 4l1 / 0p3 3l1 / 0p3 4l1 / 1p3 5l1 / 2p3 6l1 / 3p3 7l1 / 4p3 8l1 / 5p4 / 6p4
+r_3: A0 A4 K4 A2 A1 A0 A5 A4 A3 A2 A1 : 1l1 2l1 3l1 4l1 / 0p3 3l1 / 0p3 4l1 / 1p3 5l1 / 2p3 6l1 / 3p3 7l1 / 4p3 8l1 / 5p3 9l1 / 6p3 10l1 / 7p4 / 8p4
+# without the K: a second A4 and the way there through a mmwmmw one: G1 is pushed by A0 twice (rel 3,4) and by A3 twice
+r_open: A0 A4 K4 A2 A1 A0 A5 A4 A3 : 1l 2l 3l 4l / 0p 3l / 0p 4l 5l 3l / 1p3 5l1 / 2p3 6l1 / 3p3 7l1 / 4p3 8l1 / 5p4 / 6p4
+# the work of the back shared by two backs: each pushes one of the two
+r_two: A0 A0 A4 K4 A2 A1 A0 A5 A4 A3 : 2l1 3l1 4l1 5l1 / 2l1 3l1 4l1 5l1 / 0p3 4l1 / 1p3 5l1 / 2p3 6l1 / 3p3 7l1 / 4p3 8l1 / 5p3 9l1 / 6p4 / 7p4
+# the same, the chains relieve A4 and K4: they start at the back
+r_two_starts: A0 A4 K4 A2 A1 A0 A5 A4 A3 A2 : 1l1 2l1 9l1 4l1 / 0p3 3l1 / 0p3 4l1 / 1p3 5l1 / 2p3 6l1 / 3p3 7l1 / 4p3 8l1 / 5p4 / 6p4 / 1p4
+# several copies in a round, the pulls of the back go around
+r_x2*2: A0 A4 K4 A2 A1 A0 A5 : 1<l1 2l1 3<l1 4l1 / 0p3 3l1 / 0p3 4l1 / 1p3 5l1 / 2p3 6l1 / 3p4 / 4p4
+r_x2b*2: A0 A4 K4 A2 A1 A0 A5 A4 A3 : 1<l1 2l1 3<l1 4l1 / 0p3 3l1 / 0p3 4l1 / 1p3 5l1 / 2p3 6l1 / 3p3 7l1 / 4p3 8l1 / 5p4 / 6p4
+r_x4*4: A0 A4 K4 A2 A1 A0 A5 : 1<l1 2l1 3<l1 4l1 / 0p3 3l1 / 0p3 4l1 / 1p3 5l1 / 2p3 6l1 / 3p4 / 4p4
+r_x4b*4: A0 A4 K4 A2 A1 A0 A5 A4 A3 : 1<l1 2l1 3<l1 4l1 / 0p3 3l1 / 0p3 4l1 / 1p3 5l1 / 2p3 6l1 / 3p3 7l1 / 4p3 8l1 / 5p4 / 6p4
+r_x4c*4: A0 A4 K4 A2 A1 A0 A5 A4 A3 : 1l1 2<l1 3l1 4<l1 / 0p3 3l1 / 0p3 4l1 / 1p3 5l1 / 2p3 6l1 / 3p3 7l1 / 4p3 8l1 / 5p4 / 6p4

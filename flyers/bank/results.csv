@@ -206,3 +206,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 16,mmwmmw_core_two_chains,5,3339,3334,126,29998
 16,mmwmmw_core_seven_segments,7,3341,3334,102,23331
 15,loop_of_6_backs_at_15,4,3338,3334,262,66664
+15,loop_of_12_quarter_turns,8,3341,3333,440,106664

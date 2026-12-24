@@ -128,18 +128,43 @@ strict). A mmwmmw segment `G0` can be pulled twice by `A2` and twice by `A5`, an
   (`o_cross_short`) also PL16. The two heavy ones have 9 glue, 1 power and 6 pistons.
 - One back and one chain, nobody pushed from ahead (`oa5`): 5 segments, PL18. The chain goes through one mmmwmw segment.
 
-## Round 4: until 2026-12-25 00:00
+## Round 4: until 2026-12-24 12:00
 
 Goal (user): PL14 at 3.33 bps, then PL13, or PL9 at 3 bps; any interesting research progress counts. Rather improve the builder than
 build flyers by hand. Explore many directions. Merge into master only with the user.
 
 | Lead | Status |
 | --- | --- |
-| Why does the builder never get both pairs of `sc_78` at 14? Compare seeds 82 and 83 | open |
-| Improve the builder in general, measured with `graph-construct race` | todo |
-| PL14 at 3.33 bps with the better builder: `sc_78`, `q_78_len7`, `u_len6` | todo |
-| The mmwmmw core (`n_core`, `n_cross`) | todo |
-| PL9 at 3 bps: loop of 6 and pulled chains on the PL10 graphs | todo |
+| Why does the builder never get both pairs of `sc_78` at 14? Compare seeds 82 and 83 | done: back + pusher stay at 29, see below |
+| PL9 at 3 bps: several copies, a back that is only pulled (`batch34.txt`, `batch36.txt`) | open |
+| The mmwmmw core in several copies (`batch37.txt`) | open |
+| PL14 at 3.33 bps: move one block of work from the pusher of the back to the start of the chain | open |
+| Improve the builder in general, measured with `graph-construct race` | open |
+
+New in `run.py`: `name*4:` is four copies in a round (`2<p3`: segment 2 of the copy before, `2>p3`: of the next one); `3p` without a number
+leaves the count to the builder; B = mmmww and C = mmwmw are the words of 3 bps. `moves_table.py EXE 3` has the table for those.
+
+**Several copies.** One loop of 3 or 6 can be cut and joined to a loop of 12: four copies, each a quarter turn of the one before.
+The builder finds that symmetry by itself, so 32 segments build as fast as 8. `loop12_5_2` (32 segments): PL15 in 2 to 30 seconds,
+banked as `loop_of_12_quarter_turns`. The load per copy (busy, back, pusher | chain) is `14 14 15 | 13 14 14 13 13` at best.
+
+**Why not PL14.** The back and the segment that pushes it from ahead weigh 30 together in the loop of 3 and 29 in loops of 6 and 12, in
+every build. Either one can be 14. The start of the chain moves like the pusher and is at 13, so there is room, but:
+
+- Arrows without counts (`batch31.txt`), where the builder may share the pushes between the two: PL15 too, on average heavier.
+- The start does one or two of the pushes on the back, or the back gets a second pull (`batch32.txt`): PL15 to PL18.
+- mmmwmw for the pusher: PL18. For the busy one or the start those pushes are impossible.
+
+**More steps beat more seeds.** `j_base_x4`: 12 seeds of 10,000 steps gave PL15 once and PL16 to PL18 otherwise; 3 seeds of 60,000 steps
+gave PL15 three times.
+
+**A squeezer that takes out pistons of one heavy segment wherever they are** made no difference with 5, 15 or 40 turns. Dropped.
+
+**A loop of six mmwmmw segments** (`batch33.txt`), each moved by the next one only. All 14 ways to mix pushes and pulls fly, also only pulls
+(PL24, 20,000 steps). Only pushes is the lightest: PL20. The idea was that pulls go back and so save reaching around; they do not.
+
+**A back that is only pulled, at 3.33 bps** (`batch35.txt`): K4 is the bridge from even to odd slots, so one back can get all four
+pulls: PL18 with 11 segments. The early pulls are what makes it heavy.
 
 ## Next
 

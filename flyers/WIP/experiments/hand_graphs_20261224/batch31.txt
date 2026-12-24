@@ -1,0 +1,7 @@
+# The core with open arrows: the builder shares out the jobs of 0 busy, 1 back, 2 pusher, 3 start (2 and 3 move the same)
+open_back*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3>l1 / 2<p 3<p 3p 2p 0l 0<l 0>l / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+open_twins*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3>l1 / 2<p3 0l1 / 0p 0>p 0<p 4l 4>l 4<l / 0p 0>p 0<p 4l 4>l 4<l / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+open_busy*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p 1>p 1<p 4p 3l 3>l 3<l 2l 2<l / 2<p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4
+open_four*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p3 3>l1 / 2<p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p 2p 3<p 2<p 5l 5>l 5<l / 4p3 6l1 / 5p4 / 6p4
+open_all*4: A4 A0 A2 A2 A0 A4 A2 A0 : 1p 1>p 4p 3l 3>l 2l 2<l / 2<p 3<p 3p 0l 0<l / 0p 0>p 4l 4>l 4<l / 0p 0<p 4l 4>l 4<l / 3p 2p 5l / 4p3 6l1 / 5p4 / 6p4
+open_all*2: A4 A0 A2 A2 A0 A4 A2 A0 : 1p 1>p 4p 3l 3>l 2l 2<l / 2<p 3<p 3p 0l 0<l / 0p 0>p 4l 4>l / 0p 0<p 4l 4>l / 3p 2p 5l / 4p3 6l1 / 5p4 / 6p4

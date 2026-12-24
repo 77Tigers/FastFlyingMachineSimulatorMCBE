@@ -1,0 +1,15 @@
+# Copies of the mmwmmw core: 0 = A0, 1 = G1 pushes 0 and 2, 2 = A3; both push G1 twice. In the copies the mmwmmw segment pushes the A3 of the next one.
+gg_core*2: A0 G1 A3 : 1p4 / 0p2 2p2 / 1>p4
+gg_core*4: A0 G1 A3 : 1p4 / 0p2 2p2 / 1>p4
+gg_core_push*4: A0 G1 A3 : 1p4 / 0p2 2>p2 / 1p4
+gg_base*2: A0 G1 A3 A4 A1 A2 A5 : 1p3 3l1 / 2p2 0p2 / 1>p3 4l1 / 0p3 5l1 / 2p3 6l1 / 3p4 / 4p4
+gg_base*4: A0 G1 A3 A4 A1 A2 A5 : 1p3 3l1 / 2p2 0p2 / 1>p3 4l1 / 0p3 5l1 / 2p3 6l1 / 3p4 / 4p4
+gg_cross*2: A0 G1 A3 A4 A1 A2 A5 : 1p3 3l1 / 2p2 0p2 / 1>p3 4l1 / 0p2 5l1 4l1 / 2p2 6l1 3l1 / 3p4 / 4p4
+gg_cross*4: A0 G1 A3 A4 A1 A2 A5 : 1p3 3l1 / 2p2 0p2 / 1>p3 4l1 / 0p2 5l1 4l1 / 2p2 6l1 3l1 / 3p4 / 4p4
+gg_cross_next*4: A0 G1 A3 A4 A1 A2 A5 : 1p3 3l1 / 2p2 0p2 / 1>p3 4l1 / 0p2 5l1 4<l1 / 2p2 6l1 3>l1 / 3p4 / 4p4
+gg_cross_next*2: A0 G1 A3 A4 A1 A2 A5 : 1p3 3l1 / 2p2 0p2 / 1>p3 4l1 / 0p2 5l1 4<l1 / 2p2 6l1 3>l1 / 3p4 / 4p4
+gg_cross_long*2: A0 G1 A3 A4 A1 A2 A5 A0 A3 : 1p3 3l1 / 2p2 0p2 / 1>p3 4l1 / 0p2 5l1 4l1 / 2p2 6l1 3l1 / 3p4 / 4p4 / 5p4 / 6p4
+gg_cross_long*4: A0 G1 A3 A4 A1 A2 A5 A0 A3 : 1p3 3l1 / 2p2 0p2 / 1>p3 4l1 / 0p2 5l1 4l1 / 2p2 6l1 3l1 / 3p4 / 4p4 / 5p4 / 6p4
+# the copies only joined at the relief: the pulls of the starts come from the next copy
+gg_joined*4: A0 G1 A3 A4 A1 A2 A5 : 1p3 3l1 / 2p2 0p2 / 1p3 4l1 / 0p2 5l1 4>l1 / 2p2 6l1 3<l1 / 3p4 / 4p4
+gg_joined*2: A0 G1 A3 A4 A1 A2 A5 : 1p3 3l1 / 2p2 0p2 / 1p3 4l1 / 0p2 5l1 4>l1 / 2p2 6l1 3>l1 / 3p4 / 4p4
