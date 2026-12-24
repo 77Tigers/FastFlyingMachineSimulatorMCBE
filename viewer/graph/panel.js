@@ -394,7 +394,9 @@ const avoid=new Map(); // per flyer the timings that could not be built
 let estimator=null,working=null,waiting=0;
 function startEstimator(){
   const mine=estimator=new Worker(new URL('./estimator.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
-  load().then(module=>mine.postMessage({module}),()=>{});
+  const failed=({message})=>{if(mine===estimator)noEstimate(message);};
+  estimator.onerror=failed;
+  load().then(module=>mine.postMessage({module}),failed);
   estimator.onmessage=({data:{key,result}})=>{
     if(!result){working=key;return;}
     working=null;known.set(key,result);
@@ -402,6 +404,12 @@ function startEstimator(){
     update();showFacts();draw();wantAdvice();
     if(wish)start();
   };
+}
+/** The estimator did not load, or broke. The next change of the graph starts another one. */
+function noEstimate(why='the constructor did not load'){
+  estimator.terminate();estimator=working=null;
+  if(wish){wish=false;later=null;showSeeking();}
+  if(!make.busy&&!scout.busy)tell(`No timing: ${why}`,true);
 }
 /** Estimate these flyers, dropping any other that the worker is busy with. */
 function ask(jobs){
@@ -638,7 +646,7 @@ function start(on=false){
   wish=false;
   const [one]=now.flyers;
   if(fresh()&&!on)return tell('');
-  if(one&&(one.pending||one.nodes.some(i=>now.byName.get(graph.nodes[i].name)?.waiting!==undefined))){wish=true;return tell('Looking for a timing…');}
+  if(one&&(one.pending||one.nodes.some(i=>now.byName.get(graph.nodes[i].name)?.waiting!==undefined))){wish=true;tell('Looking for a timing…');if(!estimator)update();return;}
   const why=problem();if(why){later=null;showSeeking();return tell(why,true);}
   making={job:one.job,words:one.timing.words,names:one.nodes.map(i=>graph.nodes[i].name),graph:copyOf(graph),share:null};
   // Only what is lighter than the flyer in view may take its place.
@@ -784,9 +792,9 @@ function wantAdvice(){
       if(data.done){advice.done=true;adviser.terminate();adviser=null;}
       showAdvice();check();
     };
-    adviser.onerror=()=>{advice.done=true;advice.why='failed';adviser=null;showAdvice();};
-    const mine=adviser;
-    load().then(module=>mine.postMessage({module,key,graph:{count:one.nodes.length,dots:one.dots,arrows:one.arrows,moves:one.moves,cycle:one.cycle},prefer:one.job.prefer,budget:BUDGET,pl:Math.round(one.pl)}),()=>{});
+    const mine=adviser,failed=()=>{if(mine!==adviser)return;advice.done=true;advice.why='failed';adviser=null;showAdvice();};
+    adviser.onerror=failed;
+    load().then(module=>mine.postMessage({module,key,graph:{count:one.nodes.length,dots:one.dots,arrows:one.arrows,moves:one.moves,cycle:one.cycle},prefer:one.job.prefer,budget:BUDGET,pl:Math.round(one.pl)}),failed);
   }
   showAdvice();
 }
