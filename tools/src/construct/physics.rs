@@ -370,15 +370,9 @@ impl World {
         let beside = if side { gap == 0 } else { gap.abs() == 1 };
         match a {
             Atom::Power(..) | Atom::Point(..) | Atom::Through(_) => {
-                let hit = if matches!(a, Atom::Point(..)) { !side && gap == 0 } else { beside && (side || gap != q.face) };
-                // It may face the piston itself.
-                let faces = if let Atom::Through(r) = a {
-                    let Link { from, on, ahead, .. } = self.relays[r];
-                    !side && self.powers(from, on, t) && d + ahead + self.segments[from].made(t) == role.at(t)
-                } else { false };
                 // Power matters when it starts to retract, and while it waits.
                 let matters = since == 2 || (since > 3 && !role.wait.has(t as usize));
-                (hit && self.live(a, t) || faces) && matters && !role.track.goes(t - 1)
+                matters && !role.track.goes(t - 1) && self.wakes(a, q.face, side, gap, t)
             }
             _ => {
                 let (go, own) = (self.segments[seg].goes(t), seg == q.victim);
@@ -410,6 +404,25 @@ impl World {
         }
     }
 
+    /// Does `a` power a piston at tick t that faces this way, if it is `gap` further than that?
+    pub fn feeds(&self, a: Atom, face: i32, side: bool, gap: i32, t: i32) -> bool {
+        let hit = match a {
+            Atom::Point(..) => !side && gap == 0,
+            _ if side => gap == 0,
+            _ => gap.abs() == 1 && gap != face,
+        };
+        hit && self.live(a, t)
+    }
+
+    /// The same, also if it only does that by accident: what faces a `Through` may face the piston itself.
+    pub fn wakes(&self, a: Atom, face: i32, side: bool, gap: i32, t: i32) -> bool {
+        let faces = || if let Atom::Through(r) = a {
+            let Link { from, on, to, ahead } = self.relays[r];
+            !side && self.powers(from, on, t) && gap + ahead + self.segments[from].made(t) == self.segments[to].made(t)
+        } else { false };
+        self.feeds(a, face, side, gap, t) || faces()
+    }
+
     /// The same for one of its roles.
     pub fn trouble_in(&self, a: Atom, q: &Piston, role: &Role, side: bool, d: i32) -> Bits {
         (0..self.c).filter(|&t| self.piston_clash(a, q, role, side, d, t)).map(|t| t as usize).collect()
@@ -418,6 +431,23 @@ impl World {
     /// The ticks at which block `a` or power from it gets in the way of a piston, `d` as in `piston_clash`.
     pub fn trouble<'a>(&'a self, a: Atom, q: &'a Piston, side: bool, d: i32) -> impl Iterator<Item = usize> + 'a {
         (0..self.c).filter(move |&t| q.roles.iter().any(|role| self.piston_clash(a, q, role, side, d, t))).map(|t| t as usize)
+    }
+
+    /// For every offset from -reach on: does glue or any other block of segment s there get in the way of a piston?
+    pub fn hits(&self, a: Atom, q: &Piston, side: bool) -> Bits {
+        let (Atom::Glue(s) | Atom::Solid(s)) = a else { unreachable!("only for glue and solid blocks") };
+        let (reach, mut out) = (self.reach(), Bits::default());
+        for (role, t) in q.roles.iter().flat_map(|role| (0..self.c).map(move |t| (role, t))) {
+            // What is beside it only matters when it moves, and what is two blocks away when a piston pulls.
+            let far = if side { 0 } else { 1 + i32::from(q.sticky && role.since(t) == 2) };
+            for gap in if side && !self.segments[s].goes(t) { 0..0 } else { -far..far + 1 } {
+                let d = gap + role.at(t) - self.segments[s].made(t);
+                if d.abs() <= reach && !out.has((d + reach) as usize) && self.piston_clash(a, q, role, side, d, t) {
+                    out.add((d + reach) as usize);
+                }
+            }
+        }
+        out
     }
 
     /// Is the piston ever where a block of segment s is? `d` as in `piston_clash`.
@@ -436,18 +466,13 @@ impl World {
         }).map(|t| t as usize).collect()
     }
 
-    /// For every offset from -reach on: the ticks at which glue of segment s there carries the piston in this role.
-    pub fn carriers(&self, s: usize, role: &Role, side: bool) -> Vec<Bits> {
-        let mut out = vec![Bits::default(); 2 * self.reach() as usize + 1];
-        for t in (0..self.c).filter(|&t| self.segments[s].goes(t) && role.track.goes(t)) {
-            for gap in if side { &[0][..] } else { &[-1, 1] } {
-                let d = gap + role.at(t) - self.segments[s].made(t) + self.reach();
-                if let Some(ticks) = out.get_mut(d as usize) {
-                    ticks.add(t as usize);
-                }
-            }
-        }
-        out
+    /// Where glue of segment s carries the piston in this role, and when: offsets, counted from -reach, and ticks.
+    pub fn carriers(&self, s: usize, role: &Role, side: bool) -> Vec<(usize, usize)> {
+        let gaps = if side { &[0][..] } else { &[-1, 1] };
+        (0..self.c).filter(|&t| self.segments[s].goes(t) && role.track.goes(t)).flat_map(|t| gaps.iter().filter_map(move |gap| {
+            let d = gap + role.at(t) - self.segments[s].made(t);
+            (d.abs() <= self.reach()).then(|| ((d + self.reach()) as usize, t as usize))
+        })).collect()
     }
 
     /// Does source `a` power the piston when it fires in this role, and as long as it has to stay out?
@@ -457,15 +482,7 @@ impl World {
             Atom::Through(r) => self.relays[r].to,
             _ => return false,
         };
-        [role.fire].into_iter().chain(role.fire + 2..role.back()).all(|t| {
-            let gap = d + self.segments[z].made(t) - role.at(t);
-            let hit = match a {
-                Atom::Point(..) => !side && gap == 0,
-                _ if side => gap == 0,
-                _ => gap.abs() == 1 && gap != q.face,
-            };
-            hit && self.live(a, t)
-        })
+        [role.fire].into_iter().chain(role.fire + 2..role.back()).all(|t| self.feeds(a, q.face, side, d + self.segments[z].made(t) - role.at(t), t))
     }
 
     /// The x, compared with the piston's, both at tick 0, of a block of segment z that is `gap` further than the piston when that fires.

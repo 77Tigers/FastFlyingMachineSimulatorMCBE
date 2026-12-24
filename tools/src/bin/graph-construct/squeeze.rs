@@ -28,7 +28,7 @@ pub fn squeeze(options: &Options) {
     let number = |name: &str, usual: usize| options.number(name).unwrap_or(usual);
     let full = options.has("--full");
     let (seconds, seeds) = (number("--ms", 100) as f64 / 1000.0, number("--seeds", if full { 4 } else { 2 }));
-    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    let cores = fastflyer_tools::default_jobs();
     let usual = trial::squeezers();
     let mut mixes = vec![("usual".to_string(), usual.iter().map(|s| s.1).collect::<Vec<_>>())];
     for text in options.all("--mix") {

@@ -24,7 +24,7 @@ impl Clashing {
 
 /// A quick hash for a number.
 #[derive(Default)]
-struct Quick(u64);
+pub(in crate::construct) struct Quick(u64);
 impl Hasher for Quick {
     fn write(&mut self, _: &[u8]) {
         unreachable!("only for numbers")
@@ -99,7 +99,7 @@ pub(in crate::construct) struct Tables {
 }
 
 /// Number of an atom in the tables: the kinds of block per segment, then the pistons, so many, and then the relays.
-pub(super) fn code(n: usize, pistons: usize, atom: Atom) -> usize {
+pub(in crate::construct) fn code(n: usize, pistons: usize, atom: Atom) -> usize {
     match atom {
         Atom::Glue(s) => s,
         Atom::Solid(s) => n + s,

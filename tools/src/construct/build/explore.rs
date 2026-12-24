@@ -9,6 +9,7 @@ use super::{Layout, Bits, ranked, Mixer, score, Cell, Kind, Lane, Memory, Crew, 
 use crate::construct::{physics::{Track, World}, timing::{Arrow, Timing, Without}};
 use crate::construct::behaviours::possible;
 use std::collections::BTreeMap;
+use std::sync::Mutex;
 
 /// What exploring may change of the graph, and the segments that stay as they are: their blocks, their moves, and the pistons that move them.
 #[derive(Clone, Debug, Default)]
@@ -429,9 +430,7 @@ impl Explorer {
         let words: Vec<Bits> = layout.world.segments.iter().map(|w| w.moves.clone()).collect();
         let pairs = pairs(&layout, &mut self.desk.mixer);
         let timing = Timing::free(layout.world.segments.clone(), self.desk.without, |s, v| pairs[v].has(s));
-        if self.memory.full() {
-            self.memory = Memory::default();
-        }
+        self.memory.tidy();
         let Ok(plan) = Plan::with(&timing, &mut self.memory) else {
             *work += TRIAL * words.len();
             return (which, None);
@@ -463,8 +462,10 @@ impl Explorer {
 /// how often it tried each edit, kept the flyer, and that was the lightest one so far.
 pub fn explore(start: &Layout, without: Without, rules: &Rules, seconds: f64, seed: u64, watch: Watch) -> (Layout, String) {
     let began = std::time::Instant::now();
+    let memories = Mutex::new(Memory::shared(BUILDERS));
     let all = crew::threads(BUILDERS, async |crew| {
         let mut explorer = Explorer::new(start, without, rules, seed, crew.me);
+        explorer.memory = memories.lock().unwrap().pop().expect("one for each");
         explorer.until = Some(began + std::time::Duration::from_secs_f64(seconds));
         loop {
             explorer.go(&crew, 1, watch).await;

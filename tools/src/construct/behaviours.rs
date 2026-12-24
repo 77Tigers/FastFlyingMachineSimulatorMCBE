@@ -4,16 +4,18 @@
 //! or go along with something. What that takes is kept as sets of glue: one of these has to be there, none of those may be. So it is quick, also where
 //! many sets of glue would do, and `column` finds those later.
 //!
+//! The same goes for what powers it: something has to do that when it fires, and must not at the wrong time later. Most ways fail there.
+//!
 //! Sometimes the order of updates decides: when it has just come in, or just made a move, something that wants to take it along may be too early. Then
 //! it does either, and all of its ways from there have to work out. A `Behaviour` has all of these ways, nearly always just one.
 //!
 //! A shove: a pusher that is in, right behind its victim, goes along with another segment, and that stroke takes the victim along.
 use super::bits::Bits;
-use super::physics::{since, Track};
-use super::plan::Near;
+use super::physics::{since, Track, World};
+use super::plan::{Feed, Near};
 use super::timing::Without;
-use std::collections::{BTreeSet, HashSet};
-use std::rc::Rc;
+use std::collections::HashSet;
+use std::sync::Arc;
 
 /// A move of a segment that a piston has to make.
 #[derive(Clone, Copy, Debug)]
@@ -21,6 +23,14 @@ pub struct Job {
     pub victim: usize,
     pub tick: i32,
     pub pull: bool,
+}
+
+impl Job {
+    /// How many ticks longer than it has to a piston can stay out, and when it fires then. It is out for two ticks at least and comes in for two, and
+    /// every move of its victim takes two.
+    pub fn fires(self, victim: &Track) -> impl Iterator<Item = (i32, i32)> {
+        (0..=victim.c - 4 - 2 * victim.made(victim.c)).map(move |hold| (hold, self.tick - if self.pull { 2 + hold } else { 0 }))
+    }
 }
 
 /// What a piston does in a cycle.
@@ -35,7 +45,7 @@ pub struct Behaviour {
     pub shoves: Bits,
     /// The places of glue that may matter, from where it fires, and for each thing that has to be done the ones that do it. Those that would be in
     /// the way are not among them.
-    pub places: Rc<Vec<Near>>,
+    pub places: Arc<Vec<Near>>,
     pub needs: Vec<Bits>,
 }
 
@@ -67,47 +77,48 @@ struct Search<'a> {
     all: i32,
     /// How much further the block of its victim is than the piston when it fires.
     contact: i32,
-    /// Per tick and how far the piston is.
+    /// Per tick and how far the piston is: what would take it along, and which of the feeds would make it fire.
     pulls: Vec<Pull>,
-    places: Rc<Vec<Near>>,
-    out: Vec<Behaviour>,
+    wrong: Vec<Bits>,
+    places: Arc<Vec<Near>>,
+    /// What it can do per tick and state, see `number`.
+    options: Vec<Vec<Step>>,
 }
 
-/// What was decided so far.
-#[derive(Clone)]
-struct Trail {
-    free: Bits,
-    needs: Vec<Bits>,
-    choices: Vec<Decision>,
-}
-
-/// At some tick, in some state: what it does, and whether that is a shove.
-#[derive(Clone, Copy)]
-struct Decision {
-    tau: i32,
-    state: State,
+/// Something that it can do at some tick, in some state.
+struct Step {
     choice: Choice,
     shove: bool,
+    /// One of these has to be there for that, and none of those may be.
+    need: Option<Bits>,
+    not: Bits,
+    /// The feeds that would make it fire then.
+    wrong: Bits,
 }
 
-impl Trail {
-    /// None if there is no glue any more that can do all that has to be done.
-    fn with(&self, need: Option<&Bits>, not: &Bits, choice: Decision) -> Option<Self> {
-        let mut next = self.clone();
-        next.free = next.free.minus(not);
-        next.needs.extend(need.cloned());
-        next.choices.push(choice);
-        next.needs.iter().all(|need| need.meets(&next.free)).then_some(next)
+impl Step {
+    /// The states in which it can be a tick later.
+    fn next(&self, p: i32) -> impl Iterator<Item = State> + use<'_> {
+        [(Choice::Go, (p, false)), (Choice::Stay, (p + 1, true))].into_iter().filter(|one| one.0 != self.choice).map(|one| one.1)
     }
 }
 
-/// Everything that a piston can do that makes this move, between segments with these words.
-pub fn behaviours(words: &[Track], job: Job) -> Vec<Behaviour> {
-    let victim = &words[job.victim];
+/// What was decided so far, and what was found.
+#[derive(Default)]
+struct Trail<'s> {
+    needs: Vec<&'s Bits>,
+    steps: Vec<(i32, State, &'s Step)>,
+    out: Vec<Behaviour>,
+}
+
+/// The glue that may still be there, and what can still power it.
+type Left = (Bits, Bits);
+
+/// Everything that a piston can do that makes this move, between these segments. `feeds`: one of these has to power it. None: something will.
+pub fn behaviours(world: &World, job: Job, feeds: Option<&[Feed]>) -> Vec<Behaviour> {
+    let (words, victim) = (&world.segments, &world.segments[job.victim]);
     let (c, all) = (victim.c, victim.made(victim.c));
-    // It is out for two ticks at least and comes in for two, and every move takes two.
-    (0..=c - 4 - 2 * all).flat_map(|hold| {
-        let fire = job.tick - if job.pull { 2 + hold } else { 0 };
+    job.fires(victim).flat_map(|(hold, fire)| {
         let made = |s: usize, tau: i32| words[s].made(fire + tau) - words[s].made(fire);
         // Every place of glue that touches it at some time gets a number.
         let mut cells: Vec<Near> = vec![];
@@ -126,17 +137,33 @@ pub fn behaviours(words: &[Track], job: Job) -> Vec<Behaviour> {
             }
             pull
         }).collect();
-        let mut search = Search { pulls, places: Rc::new(cells), ..Search::new(victim, job, fire, hold) };
-        search.tick(0, &[(0, false)], &Trail { free: Bits::all(search.places.len()), needs: vec![], choices: vec![] });
-        search.out
+        // Those that power it for as long as it has to be out. Without a list: one that never does harm.
+        let face = if job.pull { -1 } else { 1 };
+        let at = |feed: &Feed, tau: i32, p: i32| (feed.atom(), face, feed.near.side, feed.gap(face) + made(feed.near.segment, tau) - p, fire + tau);
+        let good: Vec<&Feed> = feeds.unwrap_or_default().iter().filter(|feed| [0].into_iter().chain(2..2 + hold).all(|tau| {
+            let (atom, face, side, gap, t) = at(feed, tau, 0);
+            world.feeds(atom, face, side, gap, t)
+        })).collect();
+        let wrong = (0..c).flat_map(|tau| (0..=all).map(move |p| (tau, p))).map(|(tau, p)| good.iter().enumerate().filter(|(_, feed)| {
+            let (atom, face, side, gap, t) = at(feed, tau, p);
+            world.wakes(atom, face, side, gap, t)
+        }).map(|one| one.0).collect()).collect();
+        let feeds = Bits::all(if feeds.is_some() { good.len() } else { 1 });
+        if feeds.is_empty() {
+            return vec![];
+        }
+        let mut search = Search { pulls, wrong, places: Arc::new(cells), ..Search::new(victim, job, fire, hold) };
+        let (left, mut trail) = ((Bits::all(search.places.len()), feeds), Trail::default());
+        search.options = (0..c).flat_map(|tau| (0..=all).flat_map(move |p| [(tau, (p, false)), (tau, (p, true))])).map(|(tau, state)| if search.fits(tau, state) { search.steps(tau, state) } else { vec![] }).collect();
+        search.tick(0, &[(0, false)], &left, &mut trail);
+        trail.out
     }).collect()
 }
 
 /// Could a piston make this move if there were something to carry it at any tick, and the source does so at least once? Much quicker than all it can do.
 pub fn reachable(victim: &Track, source: &Track, job: Job) -> bool {
     let (c, all) = (victim.c, victim.made(victim.c));
-    (0..=c - 4 - 2 * all).any(|hold| {
-        let fire = job.tick - if job.pull { 2 + hold } else { 0 };
+    job.fires(victim).any(|(hold, fire)| {
         let search = Search::new(victim, job, fire, hold);
         // From the end: the states from which all works out, and those from which the source carries it in one of the ways.
         let (mut good, mut carried) = (HashSet::from([(all, false)]), HashSet::new());
@@ -177,12 +204,12 @@ pub fn possible(words: &[Bits], c: i32, without: Without) -> bool {
     (0..kinds.len()).all(|victim| {
         // Another one that moves the same may carry the pistons for this one.
         let twin = (words.iter().filter(|w| *w == kinds[victim]).count() > 1).then(|| tracks[victim].clone());
-        let tracks: Vec<Track> = tracks.iter().cloned().chain(twin).collect();
+        let world = World::new(c, tracks.iter().cloned().chain(twin).collect());
         let mut made = Bits::default();
         for tick in kinds[victim].iter() {
             for pull in [false, true].into_iter().filter(|&pull| !without.piston(pull)) {
                 if made.has(tick) { break; }
-                for does in behaviours(&tracks, Job { victim, tick: tick as i32, pull }) {
+                for does in behaviours(&world, Job { victim, tick: tick as i32, pull }, None) {
                     made.add(tick);
                     made = made.or(&does.shoves);
                 }
@@ -192,11 +219,17 @@ pub fn possible(words: &[Bits], c: i32, without: Without) -> bool {
     })
 }
 
+/// What is left after a step. None if nothing can power it any more.
+fn after(left: &Left, step: &Step) -> Option<Left> {
+    let feeds = left.1.clone().minus(&step.wrong);
+    (!feeds.is_empty()).then(|| (left.0.clone().minus(&step.not), feeds))
+}
+
 impl<'a> Search<'a> {
     /// Without anything around it.
     fn new(victim: &'a Track, job: Job, fire: i32, hold: i32) -> Self {
         let contact = if job.pull { -2 - victim.made(fire + 2 + hold) + victim.made(fire) } else { 1 };
-        Search { victim, pull: job.pull, fire, hold, all: victim.made(victim.c), contact, pulls: vec![], places: Rc::default(), out: vec![] }
+        Search { victim, pull: job.pull, fire, hold, all: victim.made(victim.c), contact, pulls: vec![], wrong: vec![], places: Arc::default(), options: vec![] }
     }
 
     /// How much further than the piston the block of its victim is.
@@ -212,40 +245,67 @@ impl<'a> Search<'a> {
         ahead >= 1 && p <= self.all && p + (self.victim.c - start).max(0) / 2 >= self.all
     }
 
-    /// Goes on from the start of a tick, at which it can be in any of these states.
-    fn tick(&mut self, tau: i32, states: &[State], trail: &Trail) {
-        if tau == self.victim.c {
-            if states == [(self.all, false)] { self.found(trail); }
-        } else {
-            self.choose(tau, states, trail, &BTreeSet::new());
-        }
+    /// The number of a state, and of one at some tick.
+    fn state(&self, (p, moved): State) -> usize {
+        (2 * p + i32::from(moved)) as usize
+    }
+    fn number(&self, tau: i32, state: State) -> usize {
+        (2 * tau * (self.all + 1)) as usize + self.state(state)
     }
 
-    /// Chooses what it does in the first of these states, and then in the others. `next`: the states in which it can be a tick later.
-    fn choose(&mut self, tau: i32, states: &[State], trail: &Trail, next: &BTreeSet<State>) {
+    /// The states at the start of a tick from which it can still get to the end with this glue, each on its own. Without this the search tries far
+    /// too much, as most of its trails end where glue that has to go is needed later.
+    fn hope(&self, from: i32, free: &Bits) -> Vec<bool> {
+        let size = self.number(1, (0, false));
+        let mut good = vec![false; size + 2]; // one move too many is never good
+        good[self.state((self.all, false))] = true;
+        for tau in (from..self.victim.c).rev() {
+            let now: Vec<bool> = (0..size).map(|k| self.options[self.number(tau, (0, false)) + k].iter().any(|step| {
+                step.next(k as i32 / 2).all(|next| good[self.state(next)]) && step.need.as_ref().is_none_or(|need| need.meets_without(free, &step.not))
+            })).collect();
+            good[..size].copy_from_slice(&now);
+        }
+        good
+    }
+
+    /// Goes on from the start of a tick, at which it can be in any of these states.
+    fn tick<'s>(&'s self, tau: i32, states: &[State], left: &Left, trail: &mut Trail<'s>) {
+        if tau == self.victim.c { self.found(left, trail); } else { self.choose(tau, states, &self.hope(tau + 1, &left.0), left, trail, &[]); }
+    }
+
+    /// Chooses what it does in the first of these states, and then in the others. `good`: the states in which it may be a tick later, `next`: those in
+    /// which it can be by now.
+    fn choose<'s>(&'s self, tau: i32, states: &[State], good: &[bool], left: &Left, trail: &mut Trail<'s>, next: &[State]) {
         let Some((&state, rest)) = states.split_first() else {
-            return self.tick(tau + 1, &next.iter().copied().collect::<Vec<_>>(), trail);
+            let mut next = next.to_vec();
+            next.sort_unstable();
+            next.dedup();
+            return self.tick(tau + 1, &next, left, trail);
         };
-        let (p, moved) = state;
-        for (choice, trail) in self.options(tau, state, trail) {
-            let mut next = next.clone();
-            if choice != Choice::Go { next.insert((p, false)); }
-            if choice != Choice::Stay { next.insert((p + 1, true)); }
-            debug_assert!(!moved || choice != Choice::Go);
-            if next.iter().all(|&state| self.fits(tau + 1, state)) {
-                self.choose(tau, rest, &trail, &next);
+        for step in self.options[self.number(tau, state)].iter().filter(|step| step.next(state.0).all(|next| good[self.state(next)])) {
+            let Some(left) = after(left, step) else { continue };
+            let count = trail.needs.len();
+            trail.needs.extend(&step.need);
+            if trail.needs.iter().all(|need| need.meets(&left.0)) {
+                trail.steps.push((tau, state, step));
+                self.choose(tau, rest, good, &left, trail, &next.iter().copied().chain(step.next(state.0)).collect::<Vec<_>>());
+                trail.steps.pop();
             }
+            trail.needs.truncate(count);
         }
     }
 
     /// What it can do at this tick in this state.
-    fn options(&self, tau: i32, state: State, trail: &Trail) -> Vec<(Choice, Trail)> {
-        let (p, moved) = state;
-        let Pull { own, others, behind } = &self.pulls[(tau * (self.all + 1) + p) as usize];
-        let both = own.clone().or(others);
-        let decide = |choice, need: Option<&Bits>, not: &Bits, shove| Some((choice, trail.with(need, not, Decision { tau, state, choice, shove })?));
-        let with = |choice, need, not: &Bits| decide(choice, need, not, false);
-        let since = since(tau, self.hold);
+    fn steps(&self, tau: i32, (p, moved): State) -> Vec<Step> {
+        let place = (tau * (self.all + 1) + p) as usize;
+        let Pull { own, others, behind } = &self.pulls[place];
+        let (both, since, push) = (own.clone().or(others), since(tau, self.hold), !self.pull && self.gap(tau, p) == 1);
+        // Power matters when it starts to retract, and while it waits. But if it pushes its victim along when that goes anyway, another one of its
+        // column may fire then.
+        let step = |choice: Choice, need: Option<&Bits>, not: Bits, shove: bool| {
+            let matters = (since == 2 || since > 3 && !moved) && (choice != Choice::Go || shove || !push);
+            Step { choice, shove, need: need.cloned(), not, wrong: if matters { self.wrong[place].clone() } else { Bits::default() } }
+        };
         if since < 3 {
             // It cannot move now. When it starts to fire it still could, so only what it pushes may touch it then.
             let not = match since {
@@ -253,34 +313,32 @@ impl<'a> Search<'a> {
                 0 => others.clone().or(behind),
                 _ => behind.clone(),
             };
-            return with(Choice::Stay, None, &not).into_iter().collect();
+            return vec![step(Choice::Stay, None, not, false)];
+        }
+        // Right behind its victim it can only go when that does, and with nothing else: that would be a shove.
+        if push && own.is_empty() {
+            return vec![step(Choice::Stay, None, others.clone(), false)];
         }
         let late = since == 3 || moved;
         let go = if late { Choice::Either } else { Choice::Go };
         let early = if since == 3 { behind.clone() } else { Bits::default() };
-        let stay = with(Choice::Stay, None, &both);
-        if self.pull || self.gap(tau, p) != 1 {
-            return stay.into_iter().chain(with(go, Some(&both), &early)).collect();
+        let mut out = vec![step(Choice::Stay, None, both.clone(), false)];
+        out.push(if push { step(go, Some(own), others.clone().or(&early), false) } else { step(go, Some(&both), early, false) });
+        if push && !late {
+            out.push(step(Choice::Go, Some(others), Bits::default(), true));
         }
-        // Right behind its victim it can only go when that does, and with nothing else: that would be a shove.
-        if own.is_empty() {
-            return with(Choice::Stay, None, others).into_iter().collect();
-        }
-        let shove = if late { None } else {
-            decide(Choice::Go, Some(others), &Bits::default(), true)
-        };
-        stay.into_iter().chain(with(go, Some(own), &others.clone().or(&early))).chain(shove).collect()
+        out
     }
 
-    fn found(&mut self, trail: &Trail) {
+    fn found(&self, left: &Left, trail: &mut Trail) {
         let mut ways = vec![((0, false), Bits::default(), Bits::default())];
         for tau in 0..self.victim.c {
             let tick = (self.fire + tau).rem_euclid(self.victim.c) as usize;
             ways = ways.into_iter().flat_map(|(state, moves, shoves)| {
-                let &Decision { choice, shove, .. } = trail.choices.iter().find(|one| (one.tau, one.state) == (tau, state)).expect("every state has a choice");
+                let Step { choice, shove, .. } = trail.steps.iter().find(|one| (one.0, one.1) == (tau, state)).expect("every state has a step").2;
                 let now = |yes: bool| if yes { Bits::one(tick) } else { Bits::default() };
-                let on = ((state.0 + 1, true), moves.clone().or(&now(true)), shoves.clone().or(&now(shove)));
-                [(choice != Choice::Go).then_some(((state.0, false), moves, shoves)), (choice != Choice::Stay).then_some(on)].into_iter().flatten()
+                let on = ((state.0 + 1, true), moves.clone().or(&now(true)), shoves.clone().or(&now(*shove)));
+                [(*choice != Choice::Go).then_some(((state.0, false), moves, shoves)), (*choice != Choice::Stay).then_some(on)].into_iter().flatten()
             }).collect();
         }
         // The victim cannot count on a shove that only happens now and then.
@@ -290,6 +348,6 @@ impl<'a> Search<'a> {
         }
         let mut courses: Vec<Bits> = ways.into_iter().map(|way| way.1).collect();
         courses.sort();
-        self.out.push(Behaviour { fire: self.fire.rem_euclid(self.victim.c), hold: self.hold, courses, shoves, places: Rc::clone(&self.places), needs: trail.needs.iter().map(|need| need.clone().and(&trail.free)).collect() });
+        trail.out.push(Behaviour { fire: self.fire.rem_euclid(self.victim.c), hold: self.hold, courses, shoves, places: Arc::clone(&self.places), needs: trail.needs.iter().map(|need| (*need).clone().and(&left.0)).collect() });
     }
 }

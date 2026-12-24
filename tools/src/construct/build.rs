@@ -44,8 +44,8 @@ pub use search::{build, build_in, usual_steps, Outcome, Search, Watch};
 use search::{build_with, Found, BUILDERS, GROWTH};
 use squeeze::{SQUEEZERS, SELDOM};
 use symmetry::Symmetry;
-pub(super) use tables::{Blocks, Clashing, Tables};
-use tables::{code, every, BLOCKS, RIDES, RIDE_BESIDE, RIDE_GLUE, RIDE_OTHER};
+pub(super) use tables::{code, Blocks, Clashing, Quick, Tables};
+use tables::{every, BLOCKS, RIDES, RIDE_BESIDE, RIDE_GLUE, RIDE_OTHER};
 use ties::Ties;
 
 /// A piston to place: its group, the share of the moves that it makes with the others of its column, and its number there.

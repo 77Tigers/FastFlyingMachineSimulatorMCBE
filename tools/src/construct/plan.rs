@@ -4,8 +4,9 @@ use super::bits::Bits;
 use super::physics::{Atom, Link, On, Piston, Role, World};
 use super::timing::{Timing, Without};
 use super::{column, side_by_side};
+use crate::default_jobs;
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 /// A block of a segment, seen from the piston: in a lane beside it or in its own, `dx` further (at tick 0).
@@ -36,6 +37,10 @@ pub struct Feed {
 }
 
 impl Feed {
+    /// How much further than the piston it is when that fires: beside it, behind it, or (an observer) facing it.
+    pub fn gap(&self, face: i32) -> i32 {
+        if self.near.side || self.direct { 0 } else { -face }
+    }
     pub fn atom(&self) -> Atom {
         if let Some(r) = self.relay { Atom::Through(r) } else if self.direct { Atom::Point(self.near.segment, self.on) } else { Atom::Power(self.near.segment, self.on) }
     }
@@ -127,6 +132,10 @@ impl Group {
     }
 }
 
+/// A memory with more clashes or roles of pistons than this starts over: that takes about 100 MB, or 500.
+const CLASHES: usize = 500_000;
+const ROLES: usize = 500_000;
+
 /// Moves that a group cannot make, with so many per arrow.
 pub type Never = HashSet<(Bits, Vec<usize>)>;
 
@@ -147,18 +156,45 @@ pub struct Plan {
 /// plan for almost the same graph takes little time.
 #[derive(Default)]
 pub struct Memory {
-    /// Per kind of arrow its plan and the number of its first spot, counted over all of them.
-    parts: HashMap<Timing, (usize, Arc<Plan>)>,
-    spots: usize,
+    parts: Arc<Parts>,
     /// For the tables of the builder: numbers for the kinds of blocks, and the offsets that clash per two kinds.
     pub(super) blocks: Arc<Mutex<super::build::Blocks>>,
     pub(super) clashes: Arc<Mutex<super::build::Clashing>>,
 }
 
+/// The plans of single arrows. Builders that are threads of one program share them.
+#[derive(Default)]
+struct Parts {
+    known: Mutex<HashMap<Timing, Arc<Part>>>,
+    /// So many spots there were in all of them.
+    spots: AtomicUsize,
+    /// So many others plan at the same time.
+    others: usize,
+}
+
+/// The plan for one kind of arrow and the number of its first spot, once some thread took it and is done.
+#[derive(Default)]
+struct Part {
+    taken: AtomicBool,
+    plan: OnceLock<(usize, Plan)>,
+}
+
 impl Memory {
-    /// Time to start over: it takes about 100 MB.
-    pub fn full(&self) -> bool {
-        self.clashes.lock().unwrap().count() > 500_000
+    /// One for each of so many builders that are threads of one program.
+    pub fn shared(builders: usize) -> Vec<Self> {
+        let parts = Arc::new(Parts { others: builders - 1, ..Parts::default() });
+        (0..builders).map(|_| Memory { parts: Arc::clone(&parts), ..Memory::default() }).collect()
+    }
+
+    /// Forgets everything when it gets large.
+    pub fn tidy(&mut self) {
+        let mut known = self.parts.known.lock().unwrap();
+        let roles = known.values().filter_map(|part| part.plan.get()).flat_map(|plan| &plan.1.world.pistons).map(|q| q.roles.len()).sum::<usize>();
+        if self.clashes.lock().unwrap().count() > CLASHES || roles > ROLES {
+            known.clear();
+            drop(known);
+            *self = Memory { parts: Arc::clone(&self.parts), ..Memory::default() };
+        }
     }
 }
 
@@ -179,25 +215,28 @@ impl Plan {
         let arrows: Vec<(_, Option<usize>, Vec<_>)> = timing.arrows.iter().map(|(&arrow, &count)| {
             (arrow, count, timing.bringers(arrow).iter().map(|source| timing.alone(arrow, source)).collect())
         }).collect();
-        let mut seen = HashSet::new();
-        let kinds: Vec<_> = arrows.iter().flat_map(|a| &a.2).map(|part| &part.1).filter(|&kind| !memory.parts.contains_key(kind) && seen.insert(kind)).collect();
-        let next = AtomicUsize::new(0);
-        let work = || std::iter::from_fn(|| {
-            let i = next.fetch_add(1, Ordering::Relaxed);
-            let kind = kinds.get(i)?;
-            let mut part = Plan::empty(kind);
-            column::arrow(&mut part, kind);
-            Some((i, part))
-        }).collect::<Vec<_>>();
-        let mut parts: Vec<(usize, Plan)> = side_by_side(vec![&work; 8.min(kinds.len())]).into_iter().flatten().collect();
-        parts.sort_by_key(|p| p.0);
-        for (i, part) in parts {
-            let count = part.spots.len();
-            memory.parts.insert(kinds[i].clone(), (memory.spots, Arc::new(part)));
-            memory.spots += count;
-        }
+        let parts: HashMap<&Timing, Arc<Part>> = {
+            let mut known = memory.parts.known.lock().unwrap();
+            arrows.iter().flat_map(|a| &a.2).map(|(_, kind)| (kind, Arc::clone(known.entry(kind.clone()).or_default()))).collect()
+        };
+        // In any order, so that builders that need the same ones do not all start with the same one.
+        let todo: Vec<(&Timing, &Part)> = parts.iter().filter(|part| part.1.plan.get().is_none()).map(|(&kind, part)| (kind, &**part)).collect();
+        let (next, known) = (AtomicUsize::new(0), column::Known::default());
+        let make = |(kind, part): (&Timing, &Part)| {
+            part.plan.get_or_init(|| {
+                let mut plan = Plan::empty(kind);
+                column::arrow(&mut plan, kind, &known);
+                (memory.parts.spots.fetch_add(plan.spots.len(), Ordering::Relaxed), plan)
+            });
+        };
+        let work = || while let Some(one) = todo.get(next.fetch_add(1, Ordering::Relaxed)) {
+            if !one.1.taken.swap(true, Ordering::Relaxed) { make(*one); }
+        };
+        side_by_side(vec![&work; (default_jobs() / (memory.parts.others + 1)).max(1).min(todo.len())]);
+        // Then waits for those that other builders took.
+        for one in &todo { make(*one); }
         let mut plan = Plan::empty(timing);
-        for (arrow, count, sources) in arrows {
+        for &(arrow, count, ref sources) in &arrows {
             let g = if let Some(g) = plan.groups.iter().position(|g| g.victim == arrow.0) { g } else {
                 plan.groups.push(Group { victim: arrow.0, moves: timing.words[arrow.0].moves.clone(), counts: vec![], arrows: vec![], shares: vec![] });
                 plan.groups.len() - 1
@@ -211,9 +250,9 @@ impl Plan {
                 None => to.counts = vec![to.moves.count()],
             }
             for (names, kind) in sources {
-                let ((first, part), from) = (&memory.parts[&kind], plan.spots.len());
+                let ((first, part), from) = (parts[kind].plan.get().expect("all are done"), plan.spots.len());
                 let relays = &mut plan.world.relays;
-                plan.spots.extend(part.spots.iter().enumerate().map(|(i, spot)| spot.renamed(&names, first + i, &part.world.relays, relays)));
+                plan.spots.extend(part.spots.iter().enumerate().map(|(i, spot)| spot.renamed(names, first + i, &part.world.relays, relays)));
                 plan.world.pistons.extend(part.world.pistons.iter().map(|p| Piston {
                     column: p.column + from,
                     victim: names[p.victim][0],

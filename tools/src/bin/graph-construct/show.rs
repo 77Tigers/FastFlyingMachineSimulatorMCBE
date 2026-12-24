@@ -1,6 +1,6 @@
 //! What the constructor knows about a flyer, a timing or a graph.
 use super::{open, options::Options, plan};
-use fastflyer_tools::construct::{behaviours::{behaviours, Job}, bits::Bits, build::{known, trial::Bench}, estimate::{self, Graph}, layout::Kind, physics::{Atom, Track}, schedule, timing::{word, Timing, Without}};
+use fastflyer_tools::construct::{behaviours::{behaviours, Job}, bits::Bits, build::{known, trial::Bench}, estimate::{self, Graph}, layout::Kind, physics::{Atom, Track, World}, schedule, timing::{word, Timing, Without}};
 use std::collections::BTreeSet;
 
 /// Stops with a reason when there is no answer.
@@ -25,9 +25,10 @@ fn bits(moves: &Bits, c: i32) -> String {
 
 pub fn behave(options: &Options) {
     let words = tracks(options.from(0));
-    for (victim, word) in words.iter().enumerate() {
+    let world = World::new(words[0].c, words);
+    for (victim, word) in world.segments.iter().enumerate() {
         for (tick, pull) in word.moves.iter().flat_map(|t| [(t as i32, false), (t as i32, true)]) {
-            for does in behaviours(&words, Job { victim, tick, pull }) {
+            for does in behaviours(&world, Job { victim, tick, pull }, None) {
                 println!("{victim} {tick:2} {}: fires at {:2}, stays out {} longer, moves {}{}", if pull { "pull" } else { "push" }, does.fire, does.hold,
                     does.courses.iter().map(|moves| bits(moves, word.c)).collect::<Vec<_>>().join(" or "),
                     if does.shoves.is_empty() { String::new() } else { format!(", shoves {}", bits(&does.shoves, word.c)) });
@@ -49,7 +50,7 @@ pub fn known(options: &Options) {
                 let mut courses: Vec<Bits> = roles.iter().map(|r| r.track.moves.clone()).collect();
                 courses.sort();
                 courses.dedup();
-                if behaviours(&world.segments, Job { victim: q.victim, tick, pull: q.sticky }).iter().any(|does| does.hold == roles[0].hold && does.courses == courses) {
+                if behaviours(world, Job { victim: q.victim, tick, pull: q.sticky }, None).iter().any(|does| does.hold == roles[0].hold && does.courses == courses) {
                     good += 1;
                 } else {
                     bad += 1;

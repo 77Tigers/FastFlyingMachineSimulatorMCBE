@@ -2,7 +2,7 @@
 //! the builder's pistons are, but without all that depends on what is around it.
 use super::behaviours::{behaviours, Behaviour, Job};
 use super::bits::{covers, Bits};
-use super::physics::Track;
+use super::physics::{Track, World};
 use super::plan::Near;
 use std::collections::HashSet;
 
@@ -106,7 +106,7 @@ fn contact(words: &[Track], pull: bool, hold: i32) -> Near {
 /// shove it at other moves.
 pub fn ways(words: &[Track], pull: bool, shoves: bool) -> Vec<Way> {
     let (mut out, mut seen) = (vec![], HashSet::new());
-    for does in behaviours(words, Job { victim: 0, tick: 0, pull }).into_iter().filter(|does| shoves || does.shoves.is_empty()) {
+    for does in behaviours(&World::new(words[0].c, words.to_vec()), Job { victim: 0, tick: 0, pull }, None).into_iter().filter(|does| shoves || does.shoves.is_empty()) {
         let room: Bits = (0..does.places.len()).filter(|&i| room(words, pull, &does, does.places[i])).collect();
         let needs: Vec<Bits> = does.needs.iter().map(|need| need.clone().and(&room)).collect();
         let sets = (GLUE..=needs.len().max(GLUE)).map(|most| covers(needs.clone(), most)).find(|sets| !sets.is_empty()).unwrap_or_default();

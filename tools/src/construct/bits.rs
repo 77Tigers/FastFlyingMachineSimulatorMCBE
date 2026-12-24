@@ -99,6 +99,10 @@ impl Bits {
     pub fn meets(&self, other: &Bits) -> bool {
         self.first & other.first != 0 || self.more.iter().zip(&other.more).any(|(a, b)| a & b != 0)
     }
+    /// Is there one in both that is not in the third?
+    pub fn meets_without(&self, other: &Bits, not: &Bits) -> bool {
+        (0..self.words().min(other.words())).any(|k| self.word(k) & other.word(k) & !not.word(k) != 0)
+    }
     /// Are all of these in the other one?
     pub fn within(&self, other: &Bits) -> bool {
         self.first & !other.first == 0 && (1..self.words()).all(|k| self.word(k) & !other.word(k) == 0)
