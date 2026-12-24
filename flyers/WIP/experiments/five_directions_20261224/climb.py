@@ -1,12 +1,12 @@
 """Climbs to lighter flyers by small changes to who makes which move: climb.py OUT SECONDS STEPS SEED KEEP FLYER..   Keeps the KEEP lightest flyers, each with another graph. Every turn takes one of them, gives one, two or three moves
-to other segments that can make them (sometimes changes the word of a segment, or lets a segment go), builds on from the flyer, and keeps it if it is light enough. Counts sum(1.7 ^ (load - 14)) per segment, so the heaviest count most.
+to other segments that can make them (sometimes changes the word of a segment, lets one go or adds one that takes over a move or two), builds on from the flyer, and keeps it if it is light enough. Counts 1.7 ^ (load - 14) for every segment above 14, so the heaviest count most.
 OUT/best.json holds the state; OUT/*.flyer the flyers that were kept."""
 import sys, os, re, json, random, subprocess, time, collections, threading, math
 from concurrent.futures import ThreadPoolExecutor
 import paper as P
 root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), *['..'] * 4)); P.exe = root + '/target/release/graph-construct.exe'
 out = sys.argv[1]; seconds, steps, seed, keep = map(int, sys.argv[2:6]); os.makedirs(out, exist_ok=True); end = time.time() + seconds; rng = random.Random(seed); lock = threading.Lock(); C = P.C
-cost = lambda l: sum(1.7 ** (x - 14) for x in l) / len(l)
+cost = lambda l: sum(1.7 ** (x - 14) for x in l if x > 14) + .02 * len(l)
 def run(*a): return subprocess.run([P.exe, *map(str, a)], capture_output=True, text=True).stdout
 def name(words, arrows):
     look = list(words)
@@ -32,11 +32,16 @@ def change(words, arrows, loads):
         x = rng.randrange(n); words[x] = rng.choice(sorted(P.NAMES))
     elif r < .12 and n > 3:  # one goes
         x = rng.randrange(n); words.pop(x); new = collections.Counter({(v - (v > x), k, s - (s > x) if s != x else -1): c for (v, k, s), c in new.items() if v != x}); n -= 1
+    elif r < .24 and n < 14:  # one more, that does a move or two of a heavy one
+        words.append(rng.choice(sorted(P.NAMES))); n += 1; loads = [*loads, 0]
+        for _ in range(rng.choice((1, 1, 2))):
+            some = [a for a in new if (loads[a[0]] > 14 or loads[a[2]] > 14 or rng.random() < .1) and any(True for _ in can(words[a[0]], words[-1]))]
+            if some: a = rng.choice(some); new[a] -= 1; new[a[0], rng.choice(sorted({k for k, _ in can(words[a[0]], words[-1])})), n - 1] += 1; new += collections.Counter()
     # what no longer works, and some more, goes to others
     sums = collections.Counter(); out_ = collections.Counter()
     for (v, k, s), c in new.items():
         if s >= 0 and any(k == kind for kind, _ in can(words[v], words[s])): out_[v, k, s] += c
-    if r >= .12:
+    if r >= .24:
         for _ in range(rng.choice((1, 1, 1, 2, 2, 3))):
             weights = [(1 + 3 * max(0, loads[v] - 14) + 3 * max(0, loads[s] - 14)) for v, k, s in out_]; a = rng.choices(list(out_), weights)[0]; out_[a] -= 1
             if not out_[a]: del out_[a]

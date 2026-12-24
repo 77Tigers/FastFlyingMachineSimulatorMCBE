@@ -426,7 +426,7 @@ def main():
         for r in q['roles']:
             for one in r['carry']:
                 for s in one[1]: links[home(s)].add(home(q['victim'])); links[home(q['victim'])].add(home(s))
-    loads, near, best = {}, a.near, float('inf')
+    loads, near, best, worst = {}, a.near, float('inf'), float('inf')
     if a.pieces:
         # first a layout that is light enough and falls apart, then fewer and fewer pieces
         state, total, _ = solve(argparse.Namespace(**{**vars(a), 'off': [*a.off, 'whole'], 'hard': True, 'pieces': False, 'time': 10 * a.time}), rng, w, W, turns, rep, to_rep, state, rep)
@@ -440,8 +440,10 @@ def main():
         else: free = rep if a.free == 'all' else {home(int(s)) for s in a.free.split(',')}
         found, total, new = solve(a, rng, w, W, turns, rep, to_rep, state, sorted(free))
         if total is None or total > best: continue
-        if a.out and total < best and not (a.pieces and total): write(a, found)
-        state, best, loads = found, total, new
+        # as heavy in all, but spread more evenly, is better too: then the flyer needs less
+        even = max(new.values()); better = (total, even) < (best, worst)
+        if a.out and better and not (a.pieces and total): write(a, found)
+        state, best, loads, worst = found, total, new, even
         if total == 0: print('DONE'); break
 
 if __name__ == '__main__': main()

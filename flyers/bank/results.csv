@@ -273,3 +273,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 16,six_with_one_mmmwmw_by_solver,11,3345,3334,90,20000
 16,climbed_six_three_too_many,12,3344,3332,83,20000
 15,climbed_six_all_at_15,13,3345,3332,87,20000
+15,six_segments_three_at_14,12,3344,3332,84,20000
