@@ -47,7 +47,7 @@ What the core of the screw costs: two busy segments make 7 moves per cycle for o
 | Graph | PL | Loads | Steps |
 | --- | --- | --- | --- |
 | `h1_len3`, **6 segments** | 15 | 15 x4, 14, 13 | 400,000 |
-| `h1_len8`, 11 segments | 15 | 15 x6, 13, 13, 12 x3 | 400,000 |
+| `h1_len8`, 11 segments | 15 | 15 x4, 14 x3, 13, 12, 11, 10 | 500,000 |
 | `base_tails_3_3`, 12 segments, to compare | 15 | 15 x6, 14 x4, 12, 12 | 400,000 |
 | `hubs1` (= length 4) | 16 | 16, 15, 14 x4, 13 | 400,000 |
 | `h1_len5` | 16 | 16, 15, 15, 14, 14, 13, 11, 10 | 400,000 |
@@ -60,7 +60,7 @@ What the core of the screw costs: two busy segments make 7 moves per cycle for o
   the segment after it pull the ring. The best shape found: only the ring and the start of the chain are heavy.
   Other seeds with 1 million steps: `h1_len3` twice PL16, `h1_len4`, `h1_len5` and `h1_len6` PL16, `h1_len8` PL15.
   Nine more builds of 300,000 steps: `h1_len3` and `h1_len4` three times PL16 each, `h1_len5` twice PL16, `h1_len8` PL15.
-  In most of them only one segment is at 16. `h1_len8` was PL15 in all three builds, `h1_len3` in one of six.
+  In most of them only one segment is at 16. `h1_len8` was PL15 in four of five builds (best: 15 x4, 14 x3, 13, 12, 11, 10), `h1_len3` in one of six.
 - **Three busy segments** (`hubs3`): PL16 with 80,000 steps. No better than one or two.
 - **The end of a chain does the push of a busy segment** (`b_*`, `c_*`): PL18 to PL20. Closing a chain into a loop costs more
   than the relief gives. The end doing one pull (`a_*`): PL17 to PL19. Most of these had 20,000 to 80,000 steps, but
