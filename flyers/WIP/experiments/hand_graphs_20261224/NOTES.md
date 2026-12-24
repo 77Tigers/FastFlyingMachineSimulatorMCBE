@@ -128,6 +128,19 @@ strict). A mmwmmw segment `G0` can be pulled twice by `A2` and twice by `A5`, an
   (`o_cross_short`) also PL16. The two heavy ones have 9 glue, 1 power and 6 pistons.
 - One back and one chain, nobody pushed from ahead (`oa5`): 5 segments, PL18. The chain goes through one mmmwmw segment.
 
+## Round 4: until 2026-12-25 00:00
+
+Goal (user): PL14 at 3.33 bps, then PL13, or PL9 at 3 bps; any interesting research progress counts. Rather improve the builder than
+build flyers by hand. Explore many directions. Merge into master only with the user.
+
+| Lead | Status |
+| --- | --- |
+| Why does the builder never get both pairs of `sc_78` at 14? Compare seeds 82 and 83 | open |
+| Improve the builder in general, measured with `graph-construct race` | todo |
+| PL14 at 3.33 bps with the better builder: `sc_78`, `q_78_len7`, `u_len6` | todo |
+| The mmwmmw core (`n_core`, `n_cross`) | todo |
+| PL9 at 3 bps: loop of 6 and pulled chains on the PL10 graphs | todo |
+
 ## Next
 
 - `sc_78` and `q_78_len7`: the back at 14 and its pusher at 14 in one flyer.
