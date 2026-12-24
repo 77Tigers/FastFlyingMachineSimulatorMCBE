@@ -768,6 +768,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl16/two_pulled_backs_72.flyer": {
+      "sha256": "d6cfae6bc29a917a91e42a6e49c64ab3cdcac6e80a3dcba5f0fe56ec4d2ab038",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 33338,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl16/two_pulled_backs_joined.flyer": {
       "sha256": "64dc6ef794c67d4079c867cd947ba8e8bbac6c3a30f741a5d971dbfa312d9b23",
       "ticks": 10000,

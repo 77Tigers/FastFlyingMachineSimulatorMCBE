@@ -262,3 +262,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 44,loop_of_7_and_chain_429_long,7,4291,4284,562,60000
 16,two_pulled_backs_joined,13,3346,3333,144,33338
 17,back_pulled_three_times,13,3346,3333,74,16667
+16,two_pulled_backs_72,15,3348,3333,140,33338
