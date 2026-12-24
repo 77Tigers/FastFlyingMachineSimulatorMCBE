@@ -432,6 +432,15 @@ fn options(a: &[String]) -> Result<Options> {
     Ok(o)
 }
 
+/// The arguments from the third on where only numbers can be, at most this many.
+fn numbers<T: std::str::FromStr>(a: &[String], most: usize) -> Result<Vec<T>> {
+    let rest = &a[3..];
+    if let Some(more) = rest.get(most) {
+        return Err(format!("unexpected argument: {more}\n{USAGE}").into());
+    }
+    rest.iter().map(|s| s.parse().map_err(|_| format!("not a number: {s}\n{USAGE}").into())).collect()
+}
+
 fn contract(o: &Options) -> Result<(usize, i64)> {
     let p = o.period.ok_or("--period is required")?;
     if p == 0 {
@@ -445,13 +454,19 @@ fn main() -> Result<()> {
     if a.len() < 3 {
         return Err(USAGE.into());
     }
-    let n = |i: usize, default: usize| a.get(i).and_then(|s| s.parse().ok()).unwrap_or(default);
     match a[1].as_str() {
-        "measure" | "audit" => run(&a[2], n(3, 10000), n(4, 0), a[1] == "audit")?,
-        "trace" => trace(&a[2], n(3, 0), n(4, 16), a.get(5).and_then(|s| s.parse().ok()))?,
+        "measure" | "audit" => {
+            let n = numbers(&a, 2)?;
+            run(&a[2], *n.first().unwrap_or(&10000), *n.get(1).unwrap_or(&0), a[1] == "audit")?;
+        }
+        "trace" => {
+            let n = numbers::<u64>(&a, 3)?;
+            trace(&a[2], *n.first().unwrap_or(&0) as usize, *n.get(1).unwrap_or(&16) as usize, n.get(2).copied())?;
+        }
         "batch" => {
+            let ticks = *numbers(&a, 1)?.first().unwrap_or(&160);
             for p in flyers_in(&a[2])? {
-                run(&p, n(3, 160), 0, false)?;
+                run(&p, ticks, 0, false)?;
             }
         }
         "screen" => {

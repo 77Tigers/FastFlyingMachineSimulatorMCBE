@@ -148,6 +148,15 @@ class BinaryTests(unittest.TestCase):
         self.assertEqual(d["ticks"], 40)
         self.assertIn("distance", d)
 
+    def test_arguments_that_are_no_numbers_are_mistakes(self):
+        flyer = next((research.BANK_DIR / "pl3").glob("*.flyer"))
+        if not research.binary("fastflyer-research", build=False).exists():
+            self.skipTest("no research binary built")
+        for args in (["measure", flyer, "--ticks", 40], ["audit", flyer, 40, "x"], ["measure", flyer, 40, 0, 5], ["trace", flyer, "0", "-"]):
+            proc = research._run("fastflyer-research", args)
+            self.assertNotEqual(proc.returncode, 0, args)
+            self.assertEqual(proc.stdout, "")
+
 
 if __name__ == "__main__":
     unittest.main()
