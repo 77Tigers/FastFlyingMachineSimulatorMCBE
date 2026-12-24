@@ -6,7 +6,8 @@ from concurrent.futures import ThreadPoolExecutor
 from words import turn
 exe,out,secs,c,m,n=sys.argv[1],sys.argv[2],float(sys.argv[3]),*map(int,sys.argv[4:7]); steps=sys.argv[7] if len(sys.argv)>7 else '3000'; only=sys.argv[8].split(',') if len(sys.argv)>8 else None
 os.makedirs(out,exist_ok=True); end=time.time()+secs
-kinds=sorted({min(g[i:]+g[:i] for i in range(m)) for g in itertools.product(range(2,c),repeat=m) if sum(g)==c})
+def gaps(k,total): return [(total,)] if k==1 else [(g,)+r for g in range(2,total-2*(k-1)+1) for r in gaps(k-1,total-g)]
+kinds=sorted({min(g[i:]+g[:i] for i in range(m)) for g in gaps(m,c)})
 if only: kinds=[k for k in kinds if ''.join(map(str,k)) in only]
 words=sorted({turn(''.join('1'+'0'*(g-1) for g in k),t) for k in kinds for t in range(c)})
 sets=set()

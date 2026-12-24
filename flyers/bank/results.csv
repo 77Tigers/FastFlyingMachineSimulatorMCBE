@@ -228,3 +228,15 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 45,loop_of_7_and_chain_429,5,4291,4286,596,60000
 51,loop_of_15_and_chain_433,5,4339,4334,973,86666
 53,loop_of_8_and_chain_437,7,4381,4374,653,56874
+27,loop_of_9_and_chain_389,7,3896,3889,346,54443
+34,smallest_357_two_segments,13,3584,3571,35,5000
+38,smallest_375_two_segments,3,3753,3750,40,5000
+29,smallest_308_three_segments,9,3086,3077,45,6156
+41,mmmmww_mmmww_318,11,3193,3182,442,35000
+43,three_segments_400,15,4015,4000,76,9000
+51,three_segments_417,13,4179,4166,92,9167
+76,three_segments_438,14,4388,4374,128,9375
+104,three_segments_455,15,4559,4544,173,9545
+143,three_segments_469,0,4686,4686,253,9687
+520,three_segments_490,10,4912,4902,915,9902
+39,three_segments_389,14,3902,3888,61,8889

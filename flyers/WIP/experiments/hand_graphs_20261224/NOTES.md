@@ -141,6 +141,7 @@ build flyers by hand. Explore many directions. Merge into master only with the u
 | PL14 at 3.33 bps: move one block of work from the pusher of the back to the start of the chain | stuck: 14 14 15 13 in 40 long builds |
 | The fewest blocks at 3.33 bps and 3 bps (`small.py`) | done: 25 and 23 |
 | m moves in 2m + 4 ticks with one rule (`nk.py`) | open |
+| Three segments for every m (`trio.py`) | done: up to m = 100, 4.90 bps, all banked ones 80/80 |
 | Improve the builder in general, measured with `graph-construct race` | todo |
 
 New in `run.py`: `name*4:` is four copies in a round (`2<p3`: segment 2 of the copy before, `2>p3`: of the next one); `3p` without a number
@@ -207,7 +208,7 @@ takes over the pulls of 2 or 3 segments of the loop. The loop closes after the f
 | --- | --- | --- | --- | --- | --- |
 | 5 | 3.57 | 20 | 20 | 24 to 28 | 200,000 |
 | 6 | 3.75 | 23 | **22** | 44 | 200,000 |
-| 7 | 3.89 | 30 | **28** | 14 | 120,000 |
+| 7 | 3.89 | 30 | **27** | 14 | 500,000 |
 | 8 | 4.00 | 33 | **30** | 12 | 120,000 |
 | 9 | 4.09 | 37 | **35** | 14 | 120,000 |
 | 10 | 4.17 | 42 | **38** | 11 | 120,000 |
@@ -217,8 +218,25 @@ takes over the pulls of 2 or 3 segments of the loop. The loop closes after the f
 | 14 | 4.37 | 57 | **53** | 13 | 120,000 |
 | 16 | 4.44 | 62 | 64 | 12 | 120,000 |
 
-The old ones have 460 to 3,000 blocks from m = 7 on, the new ones about 350 to 700. For m of 14 and more a price growth of 1.07 to 1.25 instead of 1.4 to 1.6
+The old ones have 460 to 3,000 blocks from m = 7 on, the new ones 350 to 980. For m of 14 and more a price growth of 1.07 to 1.25 instead of 1.4 to 1.6
 gives 2 to 3 PL less in short builds (6 seeds); for m = 12 it is 1 to 2 worse.
+
+**Three segments for every m** (`trio.py`). The lightest trio that `small.py` found at 7 moves in 18 ticks and at 8 in 20 is the same one, and it goes on for ever:
+A moves at 5, 7, .. 2m + 3; B at 1, 5, 7, .. 2m + 1; C at 1, 3, 9, 11, .. 2m + 3. `trio.py M` prints the timing with all arrows. It built for every m tried from 4 to 100. About 8 blocks per
+move, and PL about 5 m:
+
+| m | 4 | 7 | 8 | 10 | 14 | 20 | 30 | 100 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| bps | 3.33 | 3.89 | 4.00 | 4.17 | 4.38 | 4.55 | 4.69 | 4.90 |
+| blocks | 43 | 60 | 76 | 91 | 127 | 172 | 252 | |
+| PL | 24 | 39 | 43 | 51 | 76 | 104 | 143 | 520 |
+
+The fastest in the bank was 4.69 bps with 1,723 blocks. Two segments do this up to m = 6 (3.57 bps: 35 blocks, 3.75 bps: 40): both move with two
+pauses of 4 ticks that split the moves in about halves, the other one 4 ticks later. From m = 7 on two segments cannot carry each other's pistons.
+
+**Plans for long cycles** (branch `builder-long-cycles`). A pusher in a column may have power only while another one of the column fires. The planner tried
+every subset of the moves of an arrow and saw that at the end. Now it drops a subset once the ones that have to fire are not left. Trio, m = 16: 116 ms to 25,
+m = 20: 1.6 s to 46 ms, m = 25: 53 s to 84 ms, m = 100: 6 s. The same flyers in 70 other timings, no difference in time there.
 
 **Glass in the bar of the pusher** (`glass.py`): the pusher of the back has 14 blocks and a fourth piston that rides along at one tick, as it sits beside its bar
 then. Glass does not stick to pistons, but no glue block of that flyer can be glass: the bar is dragged from its front end, and glass does not pull.
