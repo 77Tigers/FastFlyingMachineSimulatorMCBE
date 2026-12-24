@@ -36,7 +36,7 @@ class ExtensionContractAssertionTests(unittest.TestCase):
         }
 
     def test_compiler_emits_assertions_and_standalone_contract_loads_them(self):
-        design_path = PROJECT / "flyers/WIP/experiments/extension_contract_20261011/prescribed_fixture/rear_cap/rear_cap_design.json"
+        design_path = PROJECT / "tests/fixtures/extension_contract/prescribed_fixture/rear_cap/rear_cap_design.json"
         raw = json.loads(design_path.read_text(encoding="utf-8"))
         result = compile_design(raw)
         contract = result["contract"]

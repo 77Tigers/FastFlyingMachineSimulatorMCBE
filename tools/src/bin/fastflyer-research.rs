@@ -1,4 +1,4 @@
-//! Research diagnostics: measure, audit, trace, screen, verify, samples.
+//! Research diagnostics: measure, audit, trace, screen, verify, samples, repeat, snapshot, cells.
 //! Successor of `flyers/WIP/experiments/research_runner.rs` with identical output
 //! formats; `screen` and `samples` now run cases in parallel (`--jobs N`).
 use fastflyer::{debug::TickTrace, Block, Coord, Flyer};
@@ -15,7 +15,10 @@ const USAGE: &str = "usage: fastflyer-research
   verify FILE [TICKS=10000] --period N --advance DX
   samples FILE --distance D --out CSV [--ticks 10000] [--jobs N]   (pass = clean and distance >= D)
   samples FILE --period N --advance DX --out CSV [--ticks 10000] [--jobs N]   (pass = exact recurrence)
-           add --period/--advance to --distance for the exact columns as extra information; --exact makes pass = exact";
+           add --period/--advance to --distance for the exact columns as extra information; --exact makes pass = exact
+  repeat FILE [TICKS=10000] --period N --advance DX   (after how many periods, up to 4, the flyer is exactly the same again, from which tick on)
+  snapshot FILE TICKS --out FLYER [--limit N] [--keep-rng]   (the flyer after so many ticks; --keep-rng: with the random state that it started with)
+  cells FILE TICKS   (every block at every even tick: t x y z cell)";
 
 fn run(file: &str, ticks: usize, period: usize, audit: bool) -> Result<()> {
     let loaded = Flyer::load(file)?;
@@ -254,6 +257,68 @@ fn verify(file: &str, ticks: usize, period: usize, advance: i64) -> Result<()> {
     Ok(())
 }
 
+/// The most periods after which `repeat` still looks for the same flyer.
+const MOST_PERIODS: usize = 4;
+
+fn repeat(file: &str, ticks: usize, period: usize, advance: i64) -> Result<()> {
+    let mut f = Flyer::load(file)?;
+    let mut states = vec![];
+    for t in 0..=ticks {
+        if t % period == 0 {
+            // Seen from where it should be by now.
+            let dx = advance * (t / period) as i64;
+            let mut state: Vec<(Coord, u16)> = f.blocks().into_iter().map(|(p, b)| (Coord::new(p.x - dx, p.y, p.z), b.cell())).collect();
+            state.sort();
+            states.push(state);
+        }
+        if t < ticks {
+            f.tick()?;
+        }
+    }
+    for k in 1..=MOST_PERIODS.min(states.len() - 1) {
+        let same = |i: usize| states[i] == states[i + k];
+        // From the first time that it is the same it has to stay so.
+        if let Some(start) = (0..states.len() - k).find(|&i| same(i)) {
+            if (start..states.len() - k).all(same) {
+                println!("repeat pass=true file={file} periods={k} ticks={} advance={} from_tick={} to_tick={ticks}", k * period, advance * k as i64, start * period);
+                return Ok(());
+            }
+        }
+    }
+    println!("repeat pass=false file={file} period={period} advance={advance} to_tick={ticks}");
+    Err(format!("not the same again after 1 to {MOST_PERIODS} periods").into())
+}
+
+fn snapshot(file: &str, ticks: usize, out: &str, limit: Option<u64>, keep_rng: bool) -> Result<()> {
+    let mut f = Flyer::load(file)?;
+    let rng = f.rng_state;
+    for _ in 0..ticks {
+        f.tick()?;
+    }
+    f.push_limit = limit.unwrap_or(f.push_limit);
+    if keep_rng {
+        f.rng_state = rng;
+    }
+    f.save(out)?;
+    Ok(())
+}
+
+fn cells(file: &str, ticks: usize) -> Result<()> {
+    let mut f = Flyer::load(file)?;
+    let mut out = std::io::BufWriter::new(std::io::stdout().lock());
+    for t in 0..=ticks {
+        if t % 2 == 0 {
+            for (p, b) in f.blocks() {
+                writeln!(out, "{t} {} {} {} {}", p.x, p.y, p.z, b.cell())?;
+            }
+        }
+        if t < ticks {
+            f.tick()?;
+        }
+    }
+    Ok(())
+}
+
 /// Which rule decides the `pass` column of `samples`.
 #[derive(Clone, Copy)]
 enum Criterion {
@@ -326,7 +391,9 @@ struct Options {
     out: Option<String>,
     jobs: Option<usize>,
     distance: Option<i64>,
+    limit: Option<u64>,
     exact: bool,
+    keep_rng: bool,
 }
 
 fn options(a: &[String]) -> Result<Options> {
@@ -334,7 +401,7 @@ fn options(a: &[String]) -> Result<Options> {
     let mut i = 0;
     while i < a.len() {
         let flag = a[i].as_str();
-        if matches!(flag, "--period" | "--advance" | "--out" | "--ticks" | "--jobs" | "--distance") {
+        if matches!(flag, "--period" | "--advance" | "--out" | "--ticks" | "--jobs" | "--distance" | "--limit") {
             let value = a.get(i + 1).ok_or("option requires a value")?;
             match flag {
                 "--period" => o.period = Some(value.parse()?),
@@ -342,11 +409,15 @@ fn options(a: &[String]) -> Result<Options> {
                 "--out" => o.out = Some(value.clone()),
                 "--jobs" => o.jobs = Some(value.parse()?),
                 "--distance" => o.distance = Some(value.parse()?),
+                "--limit" => o.limit = Some(value.parse()?),
                 _ => o.ticks = Some(value.parse()?),
             }
             i += 2;
         } else if flag == "--exact" {
             o.exact = true;
+            i += 1;
+        } else if flag == "--keep-rng" {
+            o.keep_rng = true;
             i += 1;
         } else if !flag.starts_with('-') && o.ticks.is_none() {
             o.ticks = Some(flag.parse()?);
@@ -425,6 +496,16 @@ fn main() -> Result<()> {
             let jobs = o.jobs.unwrap_or_else(default_jobs);
             samples(&a[2], o.ticks.unwrap_or(10000), contract, criterion, out, jobs)?;
         }
+        "repeat" => {
+            let o = options(&a[3..])?;
+            let (p, dx) = contract(&o)?;
+            repeat(&a[2], o.ticks.unwrap_or(10000), p, dx)?;
+        }
+        "snapshot" => {
+            let o = options(&a[3..])?;
+            snapshot(&a[2], o.ticks.ok_or("snapshot needs TICKS")?, o.out.as_deref().ok_or("--out is required")?, o.limit, o.keep_rng)?;
+        }
+        "cells" => cells(&a[2], options(&a[3..])?.ticks.ok_or("cells needs TICKS")?)?,
         _ => return Err(format!("unknown command\n{USAGE}").into()),
     }
     Ok(())

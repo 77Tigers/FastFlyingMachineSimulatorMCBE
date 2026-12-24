@@ -5,7 +5,7 @@
 By default it skips 200 ticks and measures 400. If any push count is not whole, the update order decides who
 brings some piston, so it measures 6000 ticks instead and the numbers are averages.
 
-Runs hoptrace (HOP_CENTRE=1) and reads, per piston, its owner (the body it pushes or pulls) and the
+Runs `flyer-trace hops --centres --slot 1` and reads, per piston, its owner (the body it pushes or pulls) and the
 bodies it rides (carriers). Edges carrier -> owner, separately for pushes and pulls, have:
   moves    pushes / pulls of the owner per cycle credited to this carrier: the last body other than the
            owner that the piston rode before firing. A body's incoming `moves` add up to its moves per
@@ -23,7 +23,7 @@ from collections import defaultdict
 from fractions import Fraction
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HOP = os.path.join(ROOT, 'target', 'release', 'hoptrace')
+TRACE = os.path.join(ROOT, 'target', 'release', 'flyer-trace')
 
 
 def period(words):
@@ -35,8 +35,8 @@ def period(words):
 
 
 def carry(path, warm=40, window=240, _again=False):
-    out = subprocess.run([HOP, path, str(warm + window), str(warm), str(window)],
-                         env={**os.environ, 'HOP_CENTRE': '1', 'HOP_SLOT': '1'}, capture_output=True, encoding='utf-8',
+    out = subprocess.run([TRACE, 'hops', path, str(warm + window), str(warm), str(window), '--centres', '--slot', '1'],
+                         capture_output=True, encoding='utf-8',
                          check=True).stdout
     cells, cen, words, rows, others = {}, {}, {}, [], []
     for ln in out.splitlines():
@@ -125,7 +125,7 @@ def carry(path, warm=40, window=240, _again=False):
     es = [dict(src=c, dst=o, w=round(float(e['w']), 2), pistons=e['pistons'],
                moves=round(float(e['moves']), 2), kind=k)
           for (c, o, k), e in sorted(edges.items())]
-    rank = {b: i for i, b in enumerate(cells)}  # hoptrace order = mean x
+    rank = {b: i for i, b in enumerate(cells)}  # flyer-trace order = mean x
     nm = lambda c: (lambda i: chr(65 + i) if i < 26 else chr(71 + i) if i < 52 else f'z{i - 51}')(rank[c])
     for n in nodes.values():
         n['id'] = nm(n['id'])
