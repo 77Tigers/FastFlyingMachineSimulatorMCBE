@@ -73,9 +73,8 @@ fn marks(layout: &Layout) -> Vec<[i32; 4]> {
 /// A layout as the output, if its flyer flies.
 fn output(layout: &Layout) -> Result<Output, String> {
     let loads = layout.loads();
-    let problem = layout.problems().into_iter().next();
-    if problem.is_some() || !layout.flies(layout.limit(), 4, 20) {
-        return Err(format!("the flyer does not fly, please report this graph ({})", problem.unwrap_or("no reason found".into())));
+    if let Some(problem) = layout.broken() {
+        return Err(format!("the flyer does not fly, please report this graph ({problem})"));
     }
     Ok(Output { bytes: layout.flyer(layout.limit()).to_bytes().map_err(|e| e.to_string())?, weight: build::score(&loads), marks: marks(layout), graph: vec![] })
 }

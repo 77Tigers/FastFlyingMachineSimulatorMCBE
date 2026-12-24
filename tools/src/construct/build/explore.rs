@@ -384,7 +384,7 @@ impl Explorer {
             while work < WORK && self.until.is_none_or(|until| std::time::Instant::now() < until) {
                 let (which, site) = self.change(&mut work);
                 self.used[which][0] += 1;
-                let Some(site) = site.filter(|site| site.size() >= self.least && self.pool.add(site.clone())) else { continue };
+                let Some(site) = site.filter(|site| site.size() >= self.least && self.sound(site) && self.pool.add(site.clone())) else { continue };
                 self.used[which][1] += 1;
                 if self.better(&site) {
                     self.used[which][2] += 1;
@@ -395,10 +395,17 @@ impl Explorer {
             }
             let news = crew.share(0..crew.count, new.iter().map(|site| site.layout.clone()).collect::<Vec<_>>()).await;
             for site in news.into_iter().enumerate().filter(|n| n.0 != crew.me).flat_map(|n| n.1).map(Site::new) {
-                self.better(&site);
-                self.pool.add(site);
+                if self.sound(&site) {
+                    self.better(&site);
+                    self.pool.add(site);
+                }
             }
         }
+    }
+
+    /// One that would be the lightest so far has to fly, or else it would stand in the way of all that do.
+    fn sound(&self, site: &Site) -> bool {
+        site.loads >= self.best.loads || site.layout.broken().is_none()
     }
 
     /// Is it the lightest so far?
@@ -588,6 +595,18 @@ mod tests {
             explorer.best.loads < ranked(&start.loads())
         };
         assert!([0, 1].into_iter().all(better));
+    }
+
+    #[test]
+    fn a_flyer_that_does_not_fly_is_never_the_lightest() {
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../flyers/bank/pl6/ring8_2p5.flyer");
+        let start = import::layout(&fastflyer::Flyer::load(file).unwrap()).unwrap();
+        let mut bad = start.clone();
+        bad.pistons.truncate(3);
+        bad.world.pistons.truncate(3);
+        let explorer = Explorer::new(&start, Without::default(), &Rules::default(), 1, 0);
+        assert!(Site::new(bad.clone()).loads < explorer.best.loads);
+        assert!(!explorer.sound(&Site::new(bad)) && explorer.sound(&Site::new(start)));
     }
 
     #[test]

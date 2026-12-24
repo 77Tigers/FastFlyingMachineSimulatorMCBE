@@ -84,6 +84,11 @@ impl Layout {
         let step = self.world.steps();
         (0..starts).all(|s| flies(&flyer, c, step, cycles, (s, (s * 5 % 16) as u8, (s * 3 % 16) as u8)))
     }
+
+    /// Why nobody should get to see this flyer, if it does not fly by the physics or in the simulator.
+    pub fn broken(&self) -> Option<String> {
+        self.problems().into_iter().next().or_else(|| (!self.flies(self.limit(), 4, 20)).then(|| "no reason found".into()))
+    }
 }
 
 impl Layout {
