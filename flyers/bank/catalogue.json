@@ -552,6 +552,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl15/nine_segments_two_at_15.flyer": {
+      "sha256": "6f9fc73a742e264dc01e186620f55f4c768f674b1aa20a0b28262cc3607cd820",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 30000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl15/nk_square_n3.flyer": {
       "sha256": "4bc232664954920db704f6296137db597e43bd0974aac9b57e36850bb476bb84",
       "ticks": 10000,

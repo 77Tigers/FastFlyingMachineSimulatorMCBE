@@ -29,6 +29,8 @@
 | Two copies of the new core half a cycle apart | 12 segments, 6 too many, nine at 14 (`offset_copies.py`, `ocN/F_1_33` seed 22) |
 | Two engines half a cycle apart whose chains end at one mmwmmw segment (user) | PL16 at 400,000 steps; the shared one weighs 9 to 15 and does nothing for the engines yet: they want pulls in their last move, a mmwmmw one can only pull in the first two |
 | A shared segment that does many jobs in 2 or 3 loops (user) | not written by hand yet. Pushes pile up in its last two moves, so mix in pulls that ride at other times |
+| **`nine_segments_two_at_15`** (climbed from `loop_of_3_two_at_15`, 11 segments before): 14 12 14 15 14 15 13 13 11, **2 too many** | the pair at 15 (segments 2 and 3): impossible with 1 block of room (proof); with 2 blocks 525 parts impossible, 952 open: go on with `cases.py flyers/bank/pl15/nine_segments_two_at_15.flyer 2,3 --free 2,3 --near 2 --shift 2 --pl 14 --time 25 --log flyers/WIP/experiments/five_directions_20261224/logs/nine_segments_2_3_near2.log` |
+| A plain mmmmww core of six from the climb: 15 14 16 14 15 13, 4 too many | a chain in front: 6 too many over 9 segments at 60,000 steps; not climbed for long |
 | The back and its pusher of `loop_of_12_quarter_turns` | 1302 parts impossible, 62 open (2 blocks of room) |
 | Prices for graphs (`learn.py`) | guesses graphs that it did not see with correlation 0.8; adds up single steps only, so it misses what goes together well. A model that sees pairs of steps is the next thing |
 | Pistons that go along by chance, shoving, odd ticks in `paper.py` | left out so far: only 981 of 6458 sets of six timings are possible without them |
@@ -54,7 +56,7 @@
 | 2 | Q3. How far does help from the front travel: only to neighbours? | todo |
 | 2 | Q5. Does symmetry cost anything? | done for the bank: not at 3.33 bps, see 6 |
 | 2 | **Q6 (user, 17:20). A back that is pulled 3 or 4 times** and pushes one or two others, 4 pushes in all at most | done: 72 per five, 70 needed |
-| 2 | **Q7. Can the back and its pusher together lose one connecting block?** Only those two redone, with 2 blocks of room, for every PL15 flyer | open |
+| 2 | **Q7. Can the back and its pusher together lose one connecting block?** Only those two redone, with 2 blocks of room, for every PL15 flyer | open: impossible for most pairs, see the open leads |
 | 2 | **Goal (user, 19:25): one segment at PL13 that is only pulled, only by segments at PL13, behind everything else. All others may be PL18.** Never give up on a lead: the next idea is tried at once | open |
 | 2 | Q8. One loop with both kinds of back | todo |
 
@@ -263,7 +265,7 @@ Around a closed loop these steps have to be made up for by its segments, each by
 
 The solver obeys this law (it comes out of the pistons), but no tool used it to choose graphs until now.
 
-**Splitting a question into parts** (`tools/cases.py`): the back and its pusher of `loop_of_12_quarter_turns` with 2 blocks of room, PL14: 1302 parts proven impossible, 62 not answered yet after 17 minutes (log in the scratchpad), after no answer
+**Splitting a question into parts** (`tools/cases.py`): the back and its pusher of `loop_of_12_quarter_turns` with 2 blocks of room, PL14: 1302 parts proven impossible, 62 not answered yet after 17 minutes (`logs/quarter_turns_1_0_near2.log`), after no answer
 in 500 s as one question. All sets that were asked with the back but without its pusher are proven impossible.
 
 ## 8. Graphs written by the solver (20:30 to midnight)
@@ -273,6 +275,7 @@ in 500 s as one question. All sets that were asked with the back but without its
 2. **Learned prices** (`learn.py`): a price for every kind of move and partner, fitted to the graphs built so far. Correlation 0.78 to 0.84 with graphs that it did not see.
 3. `paper.py find` lets the solver write the lightest graphs with those prices, for random timings or for **all** sets of timings: 224 of 1925 sets of five and 981 of 6458 sets of six can work (even ticks, nothing by chance).
 4. `many.py` writes many different graphs for the best sets, `longer.py` builds the best for longer.
+(`out/graphs_5000_steps.jsonl`, not in git: the graphs that the prices were learned from, except for those built with other steps.)
 5. `climb.py` keeps the lightest flyers and changes one to three moves at a time.
 
 | Core, nothing in front | Loads | Above 14 | How |
