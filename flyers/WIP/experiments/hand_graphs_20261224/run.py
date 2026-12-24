@@ -14,12 +14,12 @@ for f in files:
             ref=lambda x,c: re.sub(r'^(\d+)([<>]?)',lambda m: str(int(m[1])+size*((c+{'<':-1,'>':1,'':0}[m[2]])%many)),x)
             ar=[[ref(x,c) for x in a] for c in range(many) for a in ar]; ws=ws*many
         # 3p without a number: as often as the builder likes, then no arrow to this segment has one
-        many=[[re.match(r'\d+[pl](\d?)',x)[1] for x in a] for a in ar]
+        many=[[re.match(r'\d+[pl](\d*)',x)[1] for x in a] for a in ar]
         bad=[i for i,a in enumerate(many) if (any(a) and not all(a)) or (all(a) and sum(map(int,a))!=ws[i].count('1'))]
         if bad or len(ar)!=len(ws): print('TYPO',name,bad,len(ar),len(ws)); continue
         t=''.join(f'word {w}\n' for w in ws)
         for i,a in enumerate(ar):
-            for x in a: s,k,m=re.match(r'(\d+)([pl])(\d?)',x).groups(); t+=f"arrow {i} {'push' if k=='p' else 'pull'} {s} {m}\n"
+            for x in a: s,k,m=re.match(r'(\d+)([pl])(\d*)',x).groups(); t+=f"arrow {i} {'push' if k=='p' else 'pull'} {s} {m}\n"
         assert name not in G,name
         G[name]=t; open(f'{out}/{name}.t','w').write(t)
 best={}

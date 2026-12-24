@@ -214,3 +214,13 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 11,four_backs_quarter_turns_3bps,10,3010,3000,396,108000
 11,thirteen_segments_3bps,6,3006,3000,137,39000
 22,only_pulls_twelve_mmwmmw,15,3349,3334,248,40000
+23,smallest_333_two_mmwmmw,14,3347,3333,24,5000
+21,smallest_3bps_two_mmwmw,14,3014,3000,23,5000
+15,two_segments_3bps_pl15_low,11,3011,3000,28,6000
+22,four_loops_of_4_375,5,3755,3750,928,165000
+20,two_loops_of_7_357,7,3578,3571,524,99998
+28,loop_of_9_and_chain_389,3,3892,3889,364,54443
+30,loop_of_5_and_chain_400,4,4004,4000,348,48000
+30,two_loops_of_5_400,8,4008,4000,456,64000
+35,loop_of_11_and_chain_409,8,4098,4090,470,57271
+38,loop_of_6_and_chain_417,4,4170,4166,396,45832

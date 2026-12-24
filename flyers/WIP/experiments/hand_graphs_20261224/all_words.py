@@ -1,9 +1,9 @@
-"""All words of MOVES moves in TICKS ticks (moves at least 2 ticks apart), and who can make the moves of whom without shoving. all_words.py EXE TICKS MOVES
+"""All words of MOVES moves in TICKS ticks (moves at least 2 ticks apart), and who can make the moves of whom without shoving. all_words.py EXE TICKS MOVES [GAPS,GAPS]
 Per word: the movers that can make all its moves (alone), and in how many ways each move can be made. A word is written as its gaps: 2226 = mmmmww."""
 import re,subprocess,sys,itertools,json
 from concurrent.futures import ThreadPoolExecutor
-exe,c,m=sys.argv[1],int(sys.argv[2]),int(sys.argv[3])
-words=sorted({min(g[i:]+g[:i] for i in range(m)) for g in itertools.product(range(2,c),repeat=m) if sum(g)==c})
+exe,c,m=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]); only=sys.argv[4].split(',') if len(sys.argv)>4 else None
+words=sorted({min(g[i:]+g[:i] for i in range(m)) for g in itertools.product(range(2,c-2*m+3),repeat=m) if sum(g)==c}) if not only else [tuple(map(int,g)) for g in only]
 def text(g,t=0):
     on={(t+sum(g[:i]))%c for i in range(m)}; return ''.join('1' if s in on else '0' for s in range(c))
 name=lambda g:''.join(map(str,g))
