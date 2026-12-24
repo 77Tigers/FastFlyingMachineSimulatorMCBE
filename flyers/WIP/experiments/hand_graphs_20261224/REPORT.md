@@ -1,4 +1,4 @@
-# Report, 2026-12-24 (written 08:25)
+# Report, 2026-12-24 (08:25, extended 11:40)
 
 **PL14 at 3.33 bps**: still stuck. 40 long builds all stopped at PL15: the back or the segment that pushes it always ends at 15.
 
@@ -24,3 +24,16 @@
 flyers and the tests pass. Branch `builder-long-cycles`, not pushed or merged.
 
 **What did not work**: automatic changes to the hand-made graphs, a back that is only pulled (PL18 at 3.33 bps), glass instead of glue.
+
+## 08:50 to 12:00
+
+**3.57 bps at PL19** (before: 20), banked, 80/80: the loop at the back of the old record, cut and joined to a copy of itself. 22 segments.
+
+**PL14 at 3.33 bps**: not found. The three segments at the back weigh 43 in every build and 42 is needed. A solver (`tools/exact_layout.py`) shows for the four nearest flyers that
+changing the pusher of the back together with any one of its partners is not enough. It is not a matter of total weight: the average is 12.7 to 13.4 (`tools/riders.py`).
+
+**PL9 at 3 bps** looks further away: it needs 6 blocks per segment on average and the best ever is 6.05.
+
+**A short loop for every odd number of moves** (`odd.py`): flies for 3.57 to 4.41 bps after about 1,500 steps, but beats the long loop only at 3.57 bps.
+
+Void: "infeasible" answers of the solver from before 09:40, which were a mistake in the solver.
