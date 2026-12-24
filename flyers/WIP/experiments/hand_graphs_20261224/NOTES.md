@@ -138,8 +138,9 @@ build flyers by hand. Explore many directions. Merge into master only with the u
 | Why does the builder never get both pairs of `sc_78` at 14? Compare seeds 82 and 83 | done: back + pusher stay at 29, see below |
 | PL9 at 3 bps: several copies, a back that is only pulled (`batch34.txt`, `batch36.txt`) | done: PL11 |
 | The mmwmmw core in several copies (`batch37.txt`) | done: PL16 |
-| PL14 at 3.33 bps: move one block of work from the pusher of the back to the start of the chain | open |
-| The fewest blocks at 3.33 bps and 3 bps (`small.py`) | open |
+| PL14 at 3.33 bps: move one block of work from the pusher of the back to the start of the chain | stuck: 14 14 15 13 in 40 long builds |
+| The fewest blocks at 3.33 bps and 3 bps (`small.py`) | done: 25 and 23 |
+| m moves in 2m + 4 ticks with one rule (`nk.py`) | open |
 | Improve the builder in general, measured with `graph-construct race` | todo |
 
 New in `run.py`: `name*4:` is four copies in a round (`2<p3`: segment 2 of the copy before, `2>p3`: of the next one); `3p` without a number
@@ -193,6 +194,34 @@ what makes PL15: they take over the pulls and are light themselves.
 - 22 ticks, 3.18 bps (mmmmww mmmww): flies, PL41, 7 pistons and 7 power blocks per segment. **A gap in the builder**: a piston fires once per
   cycle there, but here the pistons of the first three moves could fire again 12 ticks later, so 4 would do. Not worth fixing for a low PL: with
   4 pistons per segment it still cannot be lighter than 3.33 bps, which is faster.
+
+**The fewest blocks** (`small.py`): every pair and every trio of segments with 4 moves in 12 ticks, with any arrows: 473 pairs, of which 4 fly, and 16,600
+trios, of which 53 fly (1,000 steps each, 2 minutes in all, so more may fly). The builder ran with a price growth of 1.05 instead of 1.4 to 1.6 and the total weight first,
+which is what makes flyers small. Two mmwmmw segments fly at **3.33 bps with 25 blocks** (before: 40), PL23; at 3 bps two segments with 23 (before: 25).
+
+**m moves in 2m + 4 ticks** (`nk.py`): one rule for every m, taken from the PL15 graphs at 3.33 bps (m = 4). A loop in which each segment is
+pushed m - 1 times by the one 4 ticks later and pulled for its last move by the one that it pushes itself; a chain starts beside the last but one and
+takes over the pulls of 2 or 3 segments of the loop. The loop closes after the first n for which 4n is a multiple of 2m + 4.
+
+| m | bps | lowest PL before | now | segments | steps |
+| --- | --- | --- | --- | --- | --- |
+| 5 | 3.57 | 20 | 20 | 24 to 28 | 200,000 |
+| 6 | 3.75 | 23 | **22** | 44 | 200,000 |
+| 7 | 3.89 | 30 | **28** | 14 | 120,000 |
+| 8 | 4.00 | 33 | **30** | 12 | 120,000 |
+| 9 | 4.09 | 37 | **35** | 14 | 120,000 |
+| 10 | 4.17 | 42 | **38** | 11 | 120,000 |
+| 11 | 4.23 | 44 | **42** | 16 | 120,000 |
+| 12 | 4.29 | 48 | **45** | 14 | 120,000 |
+| 13 | 4.33 | 52 | **51** | 20 | 120,000 |
+| 14 | 4.37 | 57 | **53** | 13 | 120,000 |
+| 16 | 4.44 | 62 | 64 | 12 | 120,000 |
+
+The old ones have 460 to 3,000 blocks from m = 7 on, the new ones about 350 to 700. For m of 14 and more a price growth of 1.07 to 1.25 instead of 1.4 to 1.6
+gives 2 to 3 PL less in short builds (6 seeds); for m = 12 it is 1 to 2 worse.
+
+**Glass in the bar of the pusher** (`glass.py`): the pusher of the back has 14 blocks and a fourth piston that rides along at one tick, as it sits beside its bar
+then. Glass does not stick to pistons, but no glue block of that flyer can be glass: the bar is dragged from its front end, and glass does not pull.
 
 ## Next
 

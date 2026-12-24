@@ -224,3 +224,7 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 30,two_loops_of_5_400,8,4008,4000,456,64000
 35,loop_of_11_and_chain_409,8,4098,4090,470,57271
 38,loop_of_6_and_chain_417,4,4170,4166,396,45832
+42,loop_of_13_and_chain_423,5,4235,4230,644,67691
+45,loop_of_7_and_chain_429,5,4291,4286,596,60000
+51,loop_of_15_and_chain_433,5,4339,4334,973,86666
+53,loop_of_8_and_chain_437,7,4381,4374,653,56874

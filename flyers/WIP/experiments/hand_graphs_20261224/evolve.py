@@ -31,7 +31,7 @@ def read(l):
     for v, arrows in enumerate(ar.split('/')):
         jobs = []
         for x in arrows.split():
-            m = re.match(r'(\d+)([<>]?)([pl])(\d)', x)
+            m = re.match(r'(\d+)([<>]?)([pl])(\d+)', x)
             if not m: return None  # the builder would choose how many
             jobs += [(int(m[1]), {'<': -1, '>': 1, '': 0}[m[2]], m[3] == 'l')] * int(m[4])
         left, own = slots(ws[v]), {}
