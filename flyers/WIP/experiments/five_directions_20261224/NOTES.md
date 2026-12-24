@@ -209,6 +209,16 @@ Two copies, the second some ticks later, and one or two segments may be moved by
 - `six_segments_333_pl15`, half a cycle apart, segment 3 may be helped: PL16 after 10,000 steps with `14 14 16 16 11 14` in both copies, 4 too many. 300,000 steps, 6 seeds: PL15 twice (15 in nearly all), the others PL16. The loop of
   three weighs 44 to 46 again. So these copies are one more PL15 flyer, not a step to PL14.
 
+### Forward with pushes, back with pulls (user, 18:30)
+
+A push moves what is in front and a pull what is behind, so a loop with a run of pushes and a run of pulls needs no segment that reaches far. Two questions: what does a link of an endless chain of pulls weigh, and what does the loop weigh?
+
+- **mmmmww, each pulled once by each of the four in front of it** (2, 4, 6 and 8 ticks later): no such chain with PL20 in any of 36 ways to line it up (`chain_twice.py --by pull`, steps 0 to 3, room 4 x 4 x 6), and
+  none with PL36 in the 2 ways that finished.
+- **mmwmmw, each pulled (or pushed) four times by the next one**, 2 ticks later: with PL14 no endless chain of pushes (30 of 30 ways impossible) and none of pulls (27 of 30, 3 open). The endless chain of mmmmww pushes weighs 10.
+- The loops themselves (`back_and_forth.py`: 3, 6 or 9 mmwmmw segments, any number of them pulled, the rest pushed): **PL21 to PL23** at 80,000 steps, about the same for every number of pulls. mmwmmw loops in which every segment gets
+  2 pushes **and** 2 pulls are PL16. So pulls do help, but mixed within one segment, not one after the other: a segment with one kind of partner needs all four contacts on one side.
+
 ## Later
 
 
