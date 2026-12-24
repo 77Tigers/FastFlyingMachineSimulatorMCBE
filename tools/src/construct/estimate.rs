@@ -624,10 +624,12 @@ impl<'a> Measure<'a> {
             words *= 4;
         }
         // Is it lighter with pistons that shove?
-        let best = timing.as_ref().map_or(f64::INFINITY, |timing| of(timing).0);
-        let shoves = find(Kinds { glue: true, odd: true, shoves: true, others: 0 }, WORDS, best, 1);
-        if shoves.is_ok() {
-            timing = shoves;
+        if all_whole {
+            let best = timing.as_ref().map_or(f64::INFINITY, |timing| of(timing).0);
+            let shoves = find(Kinds { glue: true, odd: true, shoves: true, others: 0 }, WORDS, best, 1);
+            if shoves.is_ok() {
+                timing = shoves;
+            }
         }
         let (mut sizes, parts, open) = self.weigh(timing.as_ref().ok());
         sizes.longer = longer(&timing.as_ref().map_or_else(|_| self.places().0, Self::reaches), &sizes);
@@ -930,6 +932,16 @@ mod tests {
         // mv4: each move is made by one of four pistons that take turns.
         let timing = estimate(&ring(3, '>', 1, 3), &Wish::default()).timing.unwrap();
         assert!(timing.rounds == 4 && timing.picks.iter().all(|p| p.way.courses.len() > 1));
+    }
+
+    #[test]
+    fn parts_of_moves_have_no_timing() {
+        let edges = |moves: [f64; 2]| {
+            let mut graph = graph(4, "0>1, 2<1, 1>0 2, 1>2 2, 2>3 2", 2, 8);
+            (graph.arrows[0].moves, graph.arrows[1].moves) = (moves[0], moves[1]);
+            estimate(&graph, &Wish::default()).timing.map_err(|failed| failed.reason)
+        };
+        assert!(edges([1.0, 1.0]).is_ok() && edges([1.5, 0.5]).is_err_and(|reason| reason == Reason::Input));
     }
 
     #[test]
