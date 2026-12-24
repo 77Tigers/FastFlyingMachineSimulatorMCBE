@@ -131,6 +131,25 @@ So needed glue is the same everywhere, and half of what the back and its pusher 
 `swap_moves.py` gives one move of a heavy segment to any other segment that can make it, and builds on from the flyer (8,000 to 10,000 steps, one seed): no change of `six_segments_333_pl15` (45) or
 `loop_of_3_two_at_15` (49) is lighter. Two of the six-segment ones come out as heavy in all as it was (4 too many), with one segment at 16.
 
+**A fourth pull does not pay** (`fourth_pull.py`: a loop of three pushes, one chain of 3, every way to share its pulls out). A segment carries in some move at least as many pistons as it makes pushes, so on paper
+one that only pushes twice can have 12 blocks. All 160 graphs with 3 pulls and all 240 with 4 were tried (10,000 steps; 88 and 240 of them built in the time), the best at 100,000 steps, 3 seeds each:
+the loop weighs 46 to 48 with 3 pulls (the known graph, each of the three pulled once in its last slot) and 49 to 52 with 4. The pull in the second slot costs more than it gives. So "46 less the pulls" is wrong past 3.
+
+`swap_moves.py` on `five_segments_3p33`: 47 single changes and 379 pairs, none is lighter.
+
+### A new way to search: light enough first, then in one piece
+
+As being in one piece is what costs, `exact_layout.py --pieces --rounds N` turns it around: it starts with a layout that keeps the push limit and falls apart, and then frees 1 to `--size` segments at a time and
+asks for fewer pieces, always within the push limit. The number of pieces too many says how far away it is, much finer than the PL.
+
+| Flyer | Target | Pieces too many, after 90 s |
+| --- | --- | --- |
+| `loop_of_3_two_at_15` | PL14 | 12, down to 2 |
+| `six_segments_333_pl15` | PL14 | 5, down to 3 |
+| `nineteen_segments_3bps` | **PL9 at 3 bps** | 35, down to 18 |
+
+For the 3 bps flyer PL9 is proven impossible within 1 block of it in one piece (45 s), and possible in pieces.
+
 ## Later
 
 

@@ -324,7 +324,7 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
         if few: M.add_at_least_one(root.values())
         else: M.add_exactly_one(root.values())
         for at in cells:
-            source = M.new_int_var(0, a.pl + 1, ''); M.add(source <= (a.pl + 1) * root[at]); M.add_implication(root[at], core[s, at]); M.add(source + sum(flow[at]) == used[at])
+            source = M.new_int_var(0, a.pl + 1, ''); M.add(source <= (a.pl + 1) * root[at]); M.add(used[at] == 1).only_enforce_if(root[at]) if few else M.add_implication(root[at], core[s, at]); M.add(source + sum(flow[at]) == used[at])
     if few: M.minimize(sum(len({g.names[s] for g in turns}) * r for s, r in pieces))
     for v, x in hint.items():
         if isinstance(v, cp_model.IntVar) : M.add_hint(v, int(x))
@@ -336,7 +336,10 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
     loads = {s: solver.value(l) for s, l, _ in over} if found else {}
     total = sum(max(0, l - a.pl) for l in loads.values())
     if not a.quiet: print(f'{time.time() - began:.0f} s: free {free}, {len(glue)} cells, {len(place)} pistons, {len(seen)} clashes:', solver.status_name(status), 'over', total, 'at least', max(0, int(-(-(solver.best_objective_bound - 3 * 40 * len(free)) // 100))) if found and not a.hard and not a.fewest else '', list(loads.values()), f'{solver.objective_value:.0f} blocks besides the pistons, at least {solver.best_objective_bound:.0f}' if found and a.fewest else '', flush=True)
-    if found and few: print('pieces', {s: sum(solver.value(r) for f, r in pieces if f == s) for s in free}, 'in all at least', round(solver.best_objective_bound))
+    if found and few:
+        # what is too much here is not weight, but pieces
+        loads = {s: a.pl + state['pieces'].get(s, 1) - 1 for s in rep} | {s: a.pl - 1 + sum(solver.value(r) for f, r in pieces if f == s) for s in free}; total = sum(l - a.pl for l in loads.values())
+        if not a.quiet: print('pieces too many:', total, {s: l - a.pl for s, l in loads.items() if l > a.pl}, 'of the free ones at least', round(solver.best_objective_bound) - len(free), flush=True)
     if not found: return state, None, solver.status_name(status)
     cells, pistons, column = [], [], {}
     for g in turns:
@@ -350,7 +353,19 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
             if solver.value(v): cells.append((g.names[s], 'Terracotta', *g.cell(s, at)))
         for v, q, at, _, _ in place:
             if solver.value(v): p = image(q, g); pistons.append(({**p.raw, 'column': column.setdefault(p.key, len(column))}, (*g.lane(*at[:2]), at[2] + g.ahead)))
-    return dict(cells=cells, pistons=pistons), total, loads
+    return dict(cells=cells, pistons=pistons, pieces={s: l - a.pl + 1 for s, l in loads.items()} if few else {}), total, loads
+
+def in_pieces(cells):
+    """How many pieces some blocks (kind, y, z, x) of a segment are: glue holds what touches it, and what is behind a block pushes it."""
+    kind = {tuple(at): k for k, *at in cells}; left, count = set(kind), 0
+    while left:
+        count += 1; todo = [left.pop()]
+        while todo:
+            y, z, x = todo.pop()
+            for dx, dy, dz in DIRS:
+                to = (y + dy, z + dz, x + dx)
+                if to in left and (dx or 'Glue' in (kind[to], kind[y, z, x])): left.discard(to); todo.append(to)
+    return count
 
 def write(a, state):
     """The layout as a flyer in a.out."""
@@ -366,7 +381,7 @@ def main():
     add('flyer'); add('--free', default='all'); add('--near', type=int, default=2); add('--shift', type=int, default=2); add('--pl', type=int, default=14); add('--time', type=float, default=60)
     add('--exe', default=str(ROOT / 'target/release/graph-construct.exe')); add('--jobs', type=int, default=8); add('--seed', type=int, default=0); add('--out'); add('--verbose', action='store_true'); add('--hard', action='store_true', help='only looks for a flyer without a block too many: much quicker to show that there is none')
     add('--fewest', action='store_true', help='the fewest blocks that stay under the push limit')
-    add('--pieces', action='store_true', help='segments may be in several pieces, but as few as possible: how far this is from a flyer with that push limit')
+    add('--pieces', action='store_true', help='segments may be in several pieces, but as few as possible: how far this is from a flyer with that push limit. With --rounds it goes on until every segment is in one piece')
     add('--slick', action='store_true', help='also with glazed terracotta'); add('--relays', action='store_true', help='also with power through the glue of another segment where the flyer does not have that yet'); add('--quiet', action='store_true'); add('--no-hint', action='store_true')
     add('--off', nargs='*', default=[], choices=RULES, help='leaves out rules, to see what they cost: ' + '; '.join(f'{k}: {v}' for k, v in RULES.items()))
     add('--set', default='', help='more parameters of the solver: NAME=NUMBER ..')
@@ -383,6 +398,11 @@ def main():
             for one in r['carry']:
                 for s in one[1]: links[home(s)].add(home(q['victim'])); links[home(q['victim'])].add(home(s))
     loads, near, best = {}, a.near, float('inf')
+    if a.pieces:
+        # first a layout that is light enough and falls apart, then fewer and fewer pieces
+        state, total, _ = solve(argparse.Namespace(**{**vars(a), 'off': [*a.off, 'whole'], 'hard': True, 'pieces': False}), rng, w, W, turns, rep, to_rep, state, rep)
+        if total is None: raise SystemExit('not even in pieces')
+        state['pieces'] = {s: in_pieces([c[1:] for c in state['cells'] if c[0] == s]) for s in rep}; loads = {s: a.pl + n - 1 for s, n in state['pieces'].items()}; print('pieces to begin with:', state['pieces'])
     for k in range(max(1, a.rounds)):
         if a.rounds:
             free = {rng.choice([s for s in rep if loads.get(s, 99) > a.pl] or rep)}
@@ -391,7 +411,7 @@ def main():
         else: free = rep if a.free == 'all' else {home(int(s)) for s in a.free.split(',')}
         found, total, new = solve(a, rng, w, W, turns, rep, to_rep, state, sorted(free))
         if total is None or total > best: continue
-        if a.out and total < best: write(a, found)
+        if a.out and total < best and not (a.pieces and total): write(a, found)
         state, best, loads = found, total, new
         if total == 0: print('DONE'); break
 
