@@ -138,6 +138,7 @@ impl Known {
 }
 
 /// Some moves and a way for each: what is being put together. Every part is the number of a move and of a way.
+#[derive(Clone)]
 struct Column {
     parts: Vec<(usize, usize)>,
     /// The cells that may have glue, and the feeds that work for all.
@@ -302,6 +303,11 @@ impl<'a> Arrow<'a> {
 
     /// Finds all columns that start with these parts and go on with some of `more`, for at most `most` moves.
     fn columns(&mut self, column: &Column, more: &[(usize, usize)], most: usize, found: &mut Found) {
+        // Some may only have power while another one fires. If no others that are left do so at the right ticks, no longer column works either.
+        let hope = Column { waits: self.waits(&column.parts, column.parts.iter().chain(more)), ..column.clone() };
+        if self.powers(&hope).is_empty() {
+            return;
+        }
         if !column.parts.is_empty() {
             let spots = self.spots(column);
             if !spots.is_empty() {
@@ -336,9 +342,14 @@ impl<'a> Arrow<'a> {
         if !(1 - usize::from(rows.has(0))..=plates).any(|row| all().all(|p| p.needs[row].iter().all(|cells| cells.meets(&free)))) {
             return None;
         }
-        let ticks: Bits = all().map(|p| p.tick).collect();
-        let waits = all().map(|p| p.touch.iter().map(|touch| touch.clone().and(&ticks)).collect()).collect();
-        Some(Column { feeds: column.feeds.clone().and(&new.feeds), free, rows, waits, parts })
+        Some(Column { feeds: column.feeds.clone().and(&new.feeds), free, rows, waits: self.waits(&parts, &parts), parts })
+    }
+
+    /// Per part and role: the ticks at which it may have power, if `others` make their moves.
+    fn waits<'p>(&self, parts: &[(usize, usize)], others: impl IntoIterator<Item = &'p (usize, usize)>) -> Vec<Vec<Bits>> {
+        let part = |&(m, way): &(usize, usize)| &self.parts[m][way];
+        let ticks: Bits = others.into_iter().map(|one| part(one).tick).collect();
+        parts.iter().map(|one| part(one).touch.iter().map(|touch| touch.clone().and(&ticks)).collect()).collect()
     }
 
     fn shoves(&self, column: &Column) -> Bits {
