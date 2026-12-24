@@ -335,7 +335,12 @@ impl Builder<'_> {
         self.remove(&mut next, |p| gone.iter().any(|g| g.job == p.job)).then_some(())?;
         self.rejoin(&mut next).ok()?;
         let mut atoms = self.atoms(&next);
+        // Numbers that no other orbit has, as few as possible: this is done over and over.
+        let mut orbits: Vec<usize> = come.iter().map(|p| p.orbit).collect();
+        orbits.sort_unstable();
+        orbits.dedup();
         let first = next.orbits + 1;
+        next.orbits += orbits.len();
         for p in come {
             let column = |p: &Placed| self.plan.world.pistons[p.spot].column;
             // Another builder may have shared out the moves of this segment in another way.
@@ -370,9 +375,8 @@ impl Builder<'_> {
                     atoms.push((Atom::Glue(s), at));
                 }
             }
-            next.pistons.push(Placed { orbit: first + p.orbit, source, blocks, ..p });
+            next.pistons.push(Placed { orbit: first + orbits.partition_point(|&o| o < p.orbit), source, blocks, ..p });
         }
-        next.orbits = first + new.orbits;
         for s in (0..self.n).filter(|&s| new.glue[s] != base.glue[s]) {
             for &at in &new.glue[s] {
                 if !next.glue[s].contains(&at) && self.put(&mut next, &atoms, s, at) {
@@ -385,5 +389,29 @@ impl Builder<'_> {
         self.join(&bare, &mut next, &leads)?;
         for &s in &leads { self.prune(&mut next, s); }
         Some(next)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::construct::timing::Timing;
+
+    #[test]
+    fn putting_changes_together_does_not_use_up_the_numbers_of_the_orbits() {
+        let timing = "word 10100000\nword 00101000\nword 00001010\nword 10000010\narrow 1 push 0 2\narrow 2 push 1 2\narrow 3 push 2 2\narrow 0 push 3 2\n";
+        let plan = Plan::new(&Timing::read(timing).unwrap()).unwrap();
+        let tables = Tables::new(&plan);
+        let mut b = Builder::new(&plan, &tables, &SQUEEZERS.map(|s| s.1), 5);
+        let mut found = b.first(100, None).unwrap();
+        let mut grafts = 0;
+        while grafts < 100 {
+            let Some(new) = b.turn(&found, 0.5) else { continue };
+            let base = found.state.clone();
+            let Some(both) = b.graft(&base, &base, &new) else { continue };
+            assert!(both.orbits <= base.orbits + both.pistons.len() && both.pistons.iter().all(|p| p.orbit <= both.orbits));
+            (found.state, grafts) = (both, grafts + 1);
+            found.energy = b.energy(&found.state);
+        }
     }
 }
