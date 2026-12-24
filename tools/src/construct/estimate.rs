@@ -626,10 +626,19 @@ impl<'a> Measure<'a> {
         // Is it lighter with pistons that shove?
         if all_whole {
             let best = timing.as_ref().map_or(f64::INFINITY, |timing| of(timing).0);
-            let shoves = find(Kinds { glue: true, odd: true, shoves: true, others: 0 }, WORDS, best, 1);
+            let all = Kinds { glue: true, odd: true, shoves: true, others: 0 };
+            let shoves = find(all, WORDS, best, 1);
             if shoves.is_ok() {
                 timing = shoves;
+            } else if timing.is_err() {
+                // Nothing worked: all kinds together have the last word.
+                timing = find(Kinds { others: usize::MAX, ..all }, words, best, 1);
             }
+        }
+        // A piston that has no power in one way may have it in one that is not tried: when more than one other segment carries it, or when those that take
+        // turns do not all do the same.
+        if let Err(Failed { reason: Reason::Power, complete, .. }) = &mut timing {
+            *complete = false;
         }
         let (mut sizes, parts, open) = self.weigh(timing.as_ref().ok());
         sizes.longer = longer(&timing.as_ref().map_or_else(|_| self.places().0, Self::reaches), &sizes);
@@ -942,6 +951,13 @@ mod tests {
             estimate(&graph, &Wish::default()).timing.map_err(|failed| failed.reason)
         };
         assert!(edges([1.0, 1.0]).is_ok() && edges([1.5, 0.5]).is_err_and(|reason| reason == Reason::Input));
+    }
+
+    #[test]
+    fn it_only_says_that_no_timing_works_if_that_is_certain() {
+        // This one was built, at PL27, from words that were found by trying them all.
+        let failed = estimate(&graph(3, "1>0, 2>0, 2>1, 0<1, 1>2 2", 2, 6), &Wish::default()).timing.unwrap_err();
+        assert_eq!((failed.reason, failed.complete), (Reason::Power, false));
     }
 
     #[test]
