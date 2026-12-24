@@ -1,0 +1,62 @@
+# Leaves: segments that move nobody and may only give power. The bank's best screw has two of them.
+ring3_one_leaf: A0 A2 A4 A4 : 1p4 / 2p4 / 0p4 / 0p4
+ring3_leaf_each: A0 A2 A4 A4 A0 A2 : 1p4 / 2p4 / 0p4 / 0p4 / 1p4 / 2p4
+ring6_leaf: A0 A2 A4 A0 A2 A4 A4 : 1p4 / 2p4 / 3p4 / 4p4 / 5p4 / 0p4 / 3p4
+ring6_two_leaves: A0 A2 A4 A0 A2 A4 A4 A4 : 1p4 / 2p4 / 3p4 / 4p4 / 5p4 / 0p4 / 3p4 / 0p4
+ring12_push: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p4 / 2p4 / 3p4 / 4p4 / 5p4 / 6p4 / 7p4 / 8p4 / 9p4 / 10p4 / 11p4 / 0p4
+# Two rings that hold on to each other with single pulls
+rings33_one_tie: A0 A2 A4 A0 A2 A4 : 1p3 4l1 / 2p4 / 0p4 / 4p3 1l1 / 5p4 / 3p4
+rings33_two_ties: A0 A2 A4 A0 A2 A4 : 1p3 4l1 / 2p3 5l1 / 0p4 / 4p3 1l1 / 5p3 2l1 / 3p4
+rings33_three_ties: A0 A2 A4 A0 A2 A4 : 1p3 4l1 / 2p3 5l1 / 0p3 3l1 / 4p3 1l1 / 5p3 2l1 / 3p3 0l1
+rings36_ties: A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 4l1 / 2p4 / 0p3 6l1 / 4p3 1l1 / 5p4 / 6p4 / 7p3 2l1 / 8p4 / 3p4
+rings66_ties: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 8l1 / 2p4 / 3p4 / 4p3 11l1 / 5p4 / 0p4 / 7p3 2l1 / 8p4 / 9p4 / 10p3 5l1 / 11p4 / 6p4
+rings66_every_other: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 8l1 / 2p4 / 3p3 7l1 / 4p4 / 5p3 6l1 / 0p4 / 7p3 2l1 / 8p4 / 9p3 1l1 / 10p4 / 11p3 0l1 / 6p4
+# Rings that pull themselves back over a longer way
+ring9_pullback1: A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 8l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 0p3 7l1
+ring9_pullback4: A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 5l1 / 2p3 6l1 / 3p3 7l1 / 4p3 8l1 / 5p3 0l1 / 6p3 1l1 / 7p3 2l1 / 8p3 3l1 / 0p3 4l1
+ring12_pull2: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 2l1 / 2p3 3l1 / 3p3 4l1 / 4p3 5l1 / 5p3 6l1 / 6p3 7l1 / 7p3 8l1 / 8p3 9l1 / 9p3 10l1 / 10p3 11l1 / 11p3 0l1 / 0p3 1l1
+ring15_pullback1: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 14l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 10p3 8l1 / 11p3 9l1 / 12p3 10l1 / 13p3 11l1 / 14p3 12l1 / 0p3 13l1
+ring18_pullback1: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 17l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 10p3 8l1 / 11p3 9l1 / 12p3 10l1 / 13p3 11l1 / 14p3 12l1 / 15p3 13l1 / 16p3 14l1 / 17p3 15l1 / 0p3 16l1
+ring12_half_back: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 11l1 / 2p4 / 3p3 1l1 / 4p4 / 5p3 3l1 / 6p4 / 7p3 5l1 / 8p4 / 9p3 7l1 / 10p4 / 11p3 9l1 / 0p4
+ring12_third_back: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 11l1 / 2p4 / 3p4 / 4p3 2l1 / 5p4 / 6p4 / 7p3 5l1 / 8p4 / 9p4 / 10p3 8l1 / 11p4 / 0p4
+# Chains that go out and are pulled home: only the ends push much
+chain7_ends: A0 A2 A4 A0 A2 A4 A0 : 1p3 2l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 1p3 5l1
+chain10_ends: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 : 1p3 2l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 7p3 8l1
+double_chain: A0 A2 A4 A0 A2 A4 A0 A2 : 1p3 2l1 / 2p3 0l1 / 0p2 3p2 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p4 / 5p3 6l1
+# The screw changed by hand
+screw_no_leaves: A4 A0 A2 A4 A2 A0 A2 A0 A0 A2 : 1p3 6l1 / 0l1 2p3 / 3p3 8l1 / 5p3 9l1 / 0p3 7l1 / 3l1 4p3 / 0p3 7l1 / 6p4 / 9p4 / 3p3 8l1
+screw_long_tails: A4 A0 A2 A4 A2 A0 A2 A0 A4 A4 A0 A2 A2 A2 : 1p3 6l1 / 0l1 2p3 / 3p3 10l1 / 5p3 11l1 / 0p3 7l1 / 3l1 4p3 / 0p3 7l1 / 6p4 / 7p4 / 10p4 / 11p4 / 3p3 10l1 / 8p4 / 9p4
+screw_leaf_shared: A4 A0 A2 A4 A2 A0 A2 A0 A4 A0 A2 : 1p3 6l1 / 0l1 2p3 / 3p3 9l1 / 5p3 10l1 / 0p3 7l1 / 3l1 4p3 / 0p3 7l1 / 6p4 / 7p2 9p2 / 10p4 / 3p3 9l1
+screw_tails_help: A4 A0 A2 A4 A2 A0 A2 A0 A4 A4 A0 A2 : 1p3 6l1 / 0l1 2p3 / 3p3 10l1 / 5p3 11l1 / 0p3 7l1 / 3l1 4p3 / 0p3 7l1 / 6p3 8l1 / 7p4 / 10p4 / 11p3 9l1 / 3p3 10l1
+screw_tails_push_core: A4 A0 A2 A4 A2 A0 A2 A0 A4 A4 A0 A2 : 1p3 6l1 / 0l1 2p3 / 9p3 10l1 / 5p3 11l1 / 8p3 7l1 / 3l1 4p3 / 0p3 7l1 / 6p4 / 7p4 / 10p4 / 11p4 / 3p3 10l1
+screw_tails_push_tails: A4 A0 A2 A4 A2 A0 A2 A0 A4 A4 A0 A2 : 1p3 6l1 / 0l1 2p3 / 3p3 10l1 / 5p3 11l1 / 0p3 7l1 / 3l1 4p3 / 9p3 7l1 / 6p4 / 7p4 / 10p4 / 11p4 / 8p3 10l1
+screw_three_arms: A0 A2 A4 A0 A2 A4 A0 A2 A4 A2 A4 A0 : 1p3 5l1 / 2p3 7l1 / 0p3 11l1 / 1p3 5l1 / 2p3 6l1 / 0p3 4l1 / 4p4 / 5p4 / 3p4 / 8p4 / 6p4 / 7p4
+three_arms_short: A0 A2 A4 A4 A0 A2 : 1p3 5l1 / 2p3 3l1 / 0p3 4l1 / 0p3 4l1 / 1p3 5l1 / 2p3 3l1
+three_arms_with_leaves: A0 A2 A4 A4 A0 A2 A2 A4 A0 : 1p3 5l1 / 2p3 3l1 / 0p3 4l1 / 0p3 4l1 / 1p3 5l1 / 2p3 3l1 / 3p4 / 4p4 / 5p4
+three_arms_cross_pull: A0 A2 A4 A4 A0 A2 : 1p3 3l1 / 2p3 4l1 / 0p3 5l1 / 0p3 5l1 / 1p3 3l1 / 2p3 4l1
+three_arms_long: A0 A2 A4 A4 A0 A2 A2 A4 A0 : 1p3 5l1 / 2p3 3l1 / 0p3 4l1 / 0p3 6l1 / 1p3 7l1 / 2p3 8l1 / 3p4 / 4p4 / 5p4
+three_arms_return: A0 A2 A4 A4 A0 A2 A2 A4 A0 : 1p2 5p2 / 2p2 3p2 / 0p2 4p2 / 0p4 / 1p4 / 2p4 / 3p4 / 4p4 / 5p4
+three_arms_closed: A0 A2 A4 A4 A0 A2 A2 A4 A0 : 6p3 5l1 / 7p3 3l1 / 8p3 4l1 / 0p3 6l1 / 1p3 7l1 / 2p3 8l1 / 3p4 / 4p4 / 5p4
+# The hourglass: two rings through one segment
+hourglass5: A0 A2 A4 A2 A4 : 1p2 3p2 / 2p4 / 0p4 / 4p4 / 0p4
+hourglass5_pull: A0 A2 A4 A2 A4 : 1p3 2l1 / 2p3 4l1 / 0p4 / 4p3 2l1 / 0p4
+hourglass8: A0 A2 A4 A0 A2 A4 A2 A4 : 1p2 6p2 / 2p4 / 3p4 / 4p4 / 5p4 / 0p4 / 7p4 / 0p4
+figure_eight_pull_belt: A0 A2 A4 A0 A2 A4 : 1p3 5l1 / 2p4 / 0p2 3p2 / 4p3 2l1 / 5p4 / 3p2 0p2
+# Hearts again
+heart3_even: G0 A2 A5 : 1p2 2p2 / 0p2 0l1 2l1 / 0p2 0l1 1l1
+heart_with_chain: G0 A2 A5 A4 A1 : 1p2 2p2 / 3p3 0l1 / 4p3 0l1 / 0l1 1l1 0p1 4l1 / 0p1 0l1 2l1 3l1
+heart_ring: G0 A2 A4 A0 A5 A1 A3 : 1p2 4p2 / 2p3 0l1 / 3p4 / 1p4 / 5p3 0l1 / 6p4 / 4p4
+heart_ring_drive: G0 A2 A4 A0 A5 A1 A3 : 1p2 4p2 / 2p2 0p2 / 3p4 / 1p4 / 5p2 0p2 / 6p4 / 4p4
+mutual2_pull4: K0 K3 : 1p2 1l2 / 0p2 0l2
+mutual_with_k_ring: K0 K3 K0 K3 : 1p2 3l1 1l1 / 2p2 0l1 2l1 / 3p2 1l1 3l1 / 0p2 2l1 0l1
+# Odd gaps between the moves: plain rings
+gaps2235_ring3: 101010010000 000010101001 100100001010 : 1p4 / 2p4 / 0p4
+gaps2325_ring3: 101001010000 000010100101 010100001010 : 1p4 / 2p4 / 0p4
+gaps3225_ring3: 100101010000 000010010101 010100001001 : 1p4 / 2p4 / 0p4
+gaps2334_ring3: 101001001000 100010100100 010010001010 : 1p4 / 2p4 / 0p4
+gaps3234_ring3: 100101001000 100010010100 010010001001 : 1p4 / 2p4 / 0p4
+gaps3324_ring3: 100100101000 100010010010 001010001001 : 1p4 / 2p4 / 0p4
+gaps2334_ring4: 101001001000 000101001001 001000101001 001001000101 : 1p4 / 2p4 / 3p4 / 0p4
+gaps3324_ring4: 100100101000 000100100101 101000100100 100101000100 : 1p4 / 2p4 / 3p4 / 0p4
+gaps2235_ring4: 101010010000 000101010010 010000101010 010010000101 : 1p4 / 2p4 / 3p4 / 0p4
+gaps2325_ring4: 101001010000 000101001010 010000101001 001010000101 : 1p4 / 2p4 / 3p4 / 0p4

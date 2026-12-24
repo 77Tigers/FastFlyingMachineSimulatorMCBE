@@ -1,0 +1,37 @@
+# A = mmmmww, K = mmmwmw, G = mmwmmw, the number: so many slots of 2 ticks later. Per segment who moves it: 3p2 = segment 3 pushes it twice, 3l1 = pulls.
+heart3: G0 A2 A5 : 1p2 2p2 / 0p2 0l1 2l1 / 0p2 0l1 1l1
+heart4_two_hearts: G0 A2 A5 G0 : 1p2 2p2 / 0p2 3l1 2l1 / 3p2 0l1 1l1 / 1p2 2p2
+heart5_shared: G0 A2 A5 A2 A5 : 1p2 2p2 / 0p2 0l1 4l1 / 0p2 0l1 3l1 / 0p2 0l1 2l1 / 0p2 0l1 1l1
+heart6_ring: G0 A2 A5 G0 A2 A5 : 1p2 5p2 / 0p2 3l1 2l1 / 3p2 0l1 4l1 / 4p2 2p2 / 3p2 0l1 5l1 / 0p2 3l1 1l1
+heart_split_beats: G0 G0 A2 A5 : 2p2 3p2 / 2p2 3p2 / 0p1 1p1 0l1 3l1 / 0p1 1p1 1l1 2l1
+heart6_two_g_two_pairs: G0 G0 A2 A5 A2 A5 : 2p2 3p2 / 4p2 5p2 / 1p2 0l1 5l1 / 1p2 0l1 4l1 / 0p2 1l1 3l1 / 0p2 1l1 2l1
+mutual2: K0 K3 : 1p2 1l1 / 0p2 0l1
+mutual4_ring: K0 K3 K0 K3 : 1p2 3p1 3l1 / 2p2 0p1 0l1 / 3p2 1p1 1l1 / 0p2 2p1 2l1
+mutual3_g: K0 K3 G1 : 1p2 1l1 2p1 / 0p2 0l1 2p1 / 0p1 1p1 0l1 1l1
+mutual4_g2: K0 K3 G1 G1 : 1p2 1l1 2p1 / 0p2 0l1 3p1 / 0p1 1p1 0l1 1l1 / 0p1 1p1 0l1 1l1
+mutual_a_feeds: K0 K3 A2 A5 : 2p3 1l1 / 3p3 0l1 / 3l1 1l1 0p1 1p1 / 2l1 0l1 1p1 0p1
+kfeed_ring3: A0 K3 A5 : 1p3 2l1 / 2p3 0l1 / 0l1 1p3
+ka_ladder: A0 K3 A5 K2 A4 K1 : 1p3 4l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 0l1 / 0p1 4p1 2l1 0l1
+ka_ring12: A0 K3 A5 K2 A4 K1 A3 K0 A2 K5 A1 K4 : 1p3 4l1 / 2p3 0l1 / 3p3 9l1 / 4p3 2l1 / 5p3 8l1 / 6p3 4l1 / 7p3 10l1 / 8p3 6l1 / 9p3 0l1 / 10p3 8l1 / 11p3 2l1 / 0p3 10l1
+ring3_push: A0 A2 A4 : 1p4 / 2p4 / 0p4
+ring6_push: A0 A2 A4 A0 A2 A4 : 1p4 / 2p4 / 3p4 / 4p4 / 5p4 / 0p4
+ring9_push: A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p4 / 2p4 / 3p4 / 4p4 / 5p4 / 6p4 / 7p4 / 8p4 / 0p4
+ring6_push3_pull: A0 A2 A4 A0 A2 A4 : 1p3 2l1 / 2p3 3l1 / 3p3 4l1 / 4p3 5l1 / 5p3 0l1 / 0p3 1l1
+ring6_push3_pullback: A0 A2 A4 A0 A2 A4 : 1p3 5l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 0p3 4l1
+ring12_push3_pullback: A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 11l1 / 2p3 0l1 / 3p3 1l1 / 4p3 2l1 / 5p3 3l1 / 6p3 4l1 / 7p3 5l1 / 8p3 6l1 / 9p3 7l1 / 10p3 8l1 / 11p3 9l1 / 0p3 10l1
+ring6_push2_push2: A0 A2 A4 A0 A2 A4 : 1p2 4p2 / 2p2 5p2 / 3p2 0p2 / 4p2 1p2 / 5p2 2p2 / 0p2 3p2
+ring9_push2_push2: A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p2 4p2 / 2p2 5p2 / 3p2 6p2 / 4p2 7p2 / 5p2 8p2 / 6p2 0p2 / 7p2 1p2 / 8p2 2p2 / 0p2 3p2
+six_plus_g: A2 A4 A0 A4 A0 A2 G0 : 1p3 2l1 / 2p3 5l1 / 0p3 3l1 / 2p3 5l1 / 5p4 / 3p2 6p2 / 0p2 0l1 5l1
+six_g_relief: A2 A4 A0 A4 A0 A2 G1 : 1p3 2l1 / 2p3 5l1 / 0p1 6p2 3l1 / 2p3 5l1 / 5p4 / 3p4 / 1p1 2p1 4p1 2l1
+screw12_tail_moved: A4 A0 A2 A4 A2 A0 A2 A0 A4 A4 A0 A2 : 1p3 6l1 / 0l1 2p3 / 3p3 10l1 / 5p3 11l1 / 0p3 7l1 / 3l1 4p3 / 9p3 7l1 / 6p4 / 7p4 / 5p4 / 11p4 / 3p3 10l1
+screw12_even: A4 A0 A2 A4 A0 A2 A4 A0 A2 A4 A0 A2 : 1p3 2l1 / 2p3 0l1 / 3p3 4l1 / 4p3 5l1 / 5p3 3l1 / 6p3 7l1 / 7p3 8l1 / 8p3 6l1 / 9p3 10l1 / 10p3 11l1 / 11p3 9l1 / 0p3 1l1
+three_loops_pull_cross: A0 A2 A4 A0 A2 A4 A0 A2 A4 : 1p3 5l1 / 2p3 3l1 / 0p3 4l1 / 4p3 8l1 / 5p3 6l1 / 3p3 7l1 / 7p3 2l1 / 8p3 0l1 / 6p3 1l1
+two_loops_pull_cross: A0 A2 A4 A0 A2 A4 : 1p3 5l1 / 2p3 3l1 / 0p3 4l1 / 4p3 2l1 / 5p3 0l1 / 3p3 1l1
+two_loops_swap_push: A0 A2 A4 A0 A2 A4 : 1p3 4p1 / 2p3 5p1 / 0p3 3p1 / 4p3 1p1 / 5p3 2p1 / 3p3 0p1
+star_backbone: A0 A2 A4 A0 A2 A4 A0 : 1p4 / 2p4 / 0p2 3p2 / 4p4 / 5p4 / 3p2 6p2 / 1p2 4p2
+odd_braid: A0 A2 A4 A1 A3 A5 : 1p3 3l1 / 2p3 4l1 / 0p3 5l1 / 4p3 1l1 / 5p3 2l1 / 3p3 0l1
+odd_braid_opposite: A0 A2 A4 A3 A5 A1 : 1p3 3l1 / 2p3 4l1 / 0p3 5l1 / 4p3 0l1 / 5p3 1l1 / 3p3 2l1
+g_trio: G0 G1 G2 A2 A4 A0 : 3p2 5l1 4l1 / 5p2 3p1 0l1 3l1 / 4p2 5l1 3l1 / 0p2 4p2 / 2p1 5p3 / 3p4
+g_bridge_two_loops: A0 A2 A4 A3 A5 A1 G1 : 1p2 6p2 / 2p3 4l1 / 0p3 5l1 / 4p2 6p2 / 5p3 1l1 / 3p3 2l1 / 0p2 3p2
+g_three_bridges: A0 A2 A4 A3 A5 A1 G1 G0 G2 : 1p2 6p2 / 2p2 7p2 / 0p2 8p2 / 4p2 6p2 / 5p2 7p2 / 3p2 8p2 / 0p2 3p2 / 1p2 4p2 / 2p2 5p2
+k_mix_loop: A0 K3 A5 A1 K0 A2 : 1p3 5l1 / 2p3 0l1 / 3p4 / 0l1 4p1 5l1 2l1 / 5p3 1l1 / 4l1 3l1 1p1 0l1
