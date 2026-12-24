@@ -1,7 +1,0 @@
-v11 compact 1 pulse n=10 L=6 exit 0 04:44
-v11 compact 1 pulse n=10 L=7 exit 0 04:56
-v11 compact 1 pulse n=10 L=8 exit 0 05:00
-v11 compact 1 pulse n=10 L=9 exit 0 05:05
-v11 compact 1 pulse n=10 L=10 exit 0 05:12
-v11 compact 1 pulse n=10 L=11 exit 0 05:13
-v11 compact 1 pulse n=10 L=12 exit 0 05:20

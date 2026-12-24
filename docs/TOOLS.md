@@ -1,0 +1,84 @@
+# Research tools
+
+Research diagnostics live in the separate cargo crate [`tools/`](../tools/), outside the
+root package: `scripts/update_bank.py` fingerprints `src/**/*.rs` and the root
+`Cargo.toml` (plus `fastsim/`, which runs the measurements) for
+`flyers/bank/catalogue.json`, so research tools must not be added to `src/`.
+The research tools simulate with `fastsim` too. Build from the repository root:
+
+```sh
+cargo build --release --manifest-path tools/Cargo.toml --target-dir target
+```
+
+The tools crate has clippy's `all` and `pedantic` lints on (`[lints.clippy]` in
+[`tools/Cargo.toml`](../tools/Cargo.toml), with the few allowed ones and why);
+`cargo clippy --all-targets --manifest-path tools/Cargo.toml` gives no warnings.
+The simulators (`src/`, `fastsim/`) are left as they are.
+
+The build produces `target/release/fastflyer-research` (`.exe` on Windows) with the
+subcommands `measure`, `audit`, `trace`, `batch`, `screen`, `verify` and `samples`
+(the standard 80 RNG/phase cases; `screen` and `samples` run in parallel, `--jobs N`,
+default all cores). Syntax and interpretation are in
+[`flyers/WIP/experiments/RESEARCH_RUNNER.md`](../flyers/WIP/experiments/RESEARCH_RUNNER.md).
+The Python wrappers in [`fastflyer/research.py`](../fastflyer/research.py) call the same binary.
+
+It also has `repeat` (after how many periods a flyer is exactly the same again), `snapshot` (the flyer after so many ticks)
+and `cells` (every block at every even tick).
+
+## What a flyer does
+
+`flyer-trace VIEW ..` says what the blocks of a flyer do; without a view it lists them all with their options.
+
+| view | shows |
+| --- | --- |
+| `bodies FILE TICKS FROM CYCLE` | blocks that move together, when they move and who pushes, pulls, carries and powers whom |
+| `hops FILE TICKS FROM CYCLE` | slot by slot what every piston and power block does or rides on; mv4 and odd cycles need `--slot 1` |
+| `actions FILE START END` | one line per action of a piston: place, load, materials, why it failed |
+| `moves FILE CYCLE` | which glue bodies each action moves, and which the piston is on |
+| `loads TICKS FROM LIMIT FILE..` | distance and a histogram of the loads, as CSV |
+| `rear FILE TICKS FROM [LIMIT] [DISTANCE]` | whether a heavy piston gets near the rear |
+
+[`tools/carry_graph.py`](../tools/carry_graph.py) `FILE.. [--json OUT]` gives the carry graph of a flyer: who brings the pistons that push and pull whom, with the riders and the load of every body.
+It skips 200 ticks and measures 400, or 6000 when the update order makes a number fractional (`--window` overrides).
+[`tools/flyer_slices.py`](../tools/flyer_slices.py) `FILE [--bodies]` prints a flyer as maps, one per x layer.
+[`tools/exact_layout.py`](../tools/exact_layout.py) `FLYER --pl N [--free 0,3 | all] [--near 1] [--shift 2] [--hard] [--relays] [--rounds N] [--out OUT.flyer]`
+asks a solver (`pip install ortools`) whether some segments of a flyer can change all at once so that none is over push limit N: any cell near them may be glue, power, a lightning
+rod or an observer, any piston may move nearby. With `--hard` it only answers yes or no, and INFEASIBLE is a proof for that neighbourhood; with `--rounds` it keeps changing a few
+segments at a time. It needs `graph-construct` (`--exe`), which reads and writes the flyers for it (`world`, `arrange`).
+[`tools/riders.py`](../tools/riders.py) `FLYER.. [--all]` says why a flyer weighs what it weighs: blocks per segment plus the pistons that it carries at each of its
+moves. The average is a lower bound for the push limit of that flyer; what is above it is a matter of balance.
+
+## Extensions
+
+[`tools/extension_contract.py`](../tools/extension_contract.py) checks a part of a flyer whose other moves are prescribed, [`tools/extension_explain.py`](../tools/extension_explain.py)
+says why a move is missing, and [`tools/extension_design.py`](../tools/extension_design.py) compiles a design into contracts ([EXTENSION_DESIGN.md](../flyers/docs/EXTENSION_DESIGN.md)).
+The stored ones are in the [extension bank](../flyers/extension_bank/README.md).
+
+## Proofs
+
+`pl1-movegame KINDS W H [D] [--strict] [--mindrops]` decides exactly whether a set of
+blocks can advance forever under the push limit 1 move law with power and timing relaxed (the PL1 move game,
+[`flyers/WIP/experiments/pl1_constructor_20261202/movegame/`](../flyers/WIP/experiments/pl1_constructor_20261202/movegame/README.md)), and prints a witness.
+`lean-replay-export` writes a run for the replay check of the [Lean formalisation](../formal/README.md).
+
+## Python packages and shells
+
+The Python editor and native solver need no third-party Python packages. For the
+optional offline synthesis scripts that use OR-Tools, NumPy or SciPy, install the
+research extra from the repository root:
+
+```sh
+python -m pip install -e ".[research]"
+```
+
+Run research commands from the repository root unless their usage says otherwise.
+Shell scripts with a `.sh` suffix require Bash (for example, Git Bash or WSL on
+Windows); Python entry points and the compiled tools select the host executable
+suffix automatically. Historical experiment outputs may require regeneration
+from their constructors; the supported test suite builds its own fixtures.
+The test workflow checks fresh checkouts on Windows and Linux.
+
+## Older tools
+
+The contract and column solver, the hand-design checkers (`spacetime.py`, `ticktime.py` and their routers), the slot and tick solvers and the one-off
+programs went on 2026-12-24. All are at the git tag `before-salvage`: `git show before-salvage:tools/spacetime.py`.

@@ -1,6 +1,6 @@
 """Build integration-test inputs from tracked bank files in an isolated tree.
 
-No test depends on an experiment's ignored outputs or rewrites its recorded
+No test depends on an experiment; the tracked parts are in tests/fixtures. No test rewrites its recorded
 contracts. The recipes match the corresponding experiment constructors.
 """
 
@@ -13,7 +13,7 @@ import tempfile
 from fastflyer import Block, Flyer, Kind
 
 PROJECT = Path(__file__).resolve().parents[1]
-EXPERIMENT = PROJECT / "flyers/WIP/experiments/extension_contract_20261011"
+FIXTURES = PROJECT / "tests/fixtures/extension_contract"
 
 
 @lru_cache(maxsize=1)
@@ -38,7 +38,7 @@ def fixture_root() -> Path:
     for name in files:
         destination = root / name
         destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(EXPERIMENT / name, destination)
+        shutil.copyfile(FIXTURES / name, destination)
 
     def save(flyer: Flyer, name: str) -> None:
         path = root / name

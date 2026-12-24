@@ -1,6 +1,6 @@
 # Observerless 1.666 bps — 2026-10-11
 
-**Result:** [`runs/shuttle11_L6.flyer`](runs/shuttle11_L6.flyer) flies 1.666 bps with **no observers**. It has 11 blocks and runs at **push limit 6**.
+**Result:** `runs/shuttle11_L6.flyer` flies 1.666 bps with **no observers**. It has 11 blocks and runs at **push limit 6**.
 - It passes 80/80 RNG × X/Z-phase cases at 1666/10000, with exact 6-tick, +1 recurrence at all 1666 boundaries.
 - The largest move is 6 blocks.
 - At PL5 it fails at tick 0 (the first push needs 6).
@@ -34,7 +34,7 @@ P0 does not need a pulse. A redstone block on B, next to P0, powers it only whil
 
 ## Layout
 
-The start state uses x = flight direction, y = up, and z = sideways. It is 11 of the 12 cells of a 3×2×2 box. [`build.py`](build.py) holds the same table.
+The start state uses x = flight direction, y = up, and z = sideways. It is 11 of the 12 cells of a 3×2×2 box. `build.py` holds the same table.
 
 Layer y = 0:
 
@@ -101,9 +101,9 @@ To go lower, P0's power would have to come from something other than the pushed 
 
 ## Files and evidence
 
-- [`build.py`](build.py) — design table, build, measure and trace. Usage: `python build.py shuttle11 6 [--trace N]`.
-- [`runs/shuttle11_L6.flyer`](runs/shuttle11_L6.flyer):
+- `build.py` — design table, build, measure and trace. Usage: `python build.py shuttle11 6 [--trace N]`.
+- `runs/shuttle11_L6.flyer`:
   - `measure`: distance 1666, 3334 extensions, 0 failures, conservation clean.
   - `verify --period 6 --advance 1`: pass, limit 6, max action 6, 1666/1666 exact boundaries.
-  - [`runs/shuttle11_L6.samples.csv`](runs/shuttle11_L6.samples.csv): 80/80, distance 1666, max action 6, exact recurrence in every case.
+  - `runs/shuttle11_L6.samples.csv`: 80/80, distance 1666, max action 6, exact recurrence in every case.
 - `runs/shuttle11_L5.flyer`: control. Distance 0; first failure at tick 0, `(1,1,1) push limit exceeded`.

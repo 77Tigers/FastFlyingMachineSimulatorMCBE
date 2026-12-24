@@ -1,5 +1,0 @@
-0 L 18 cells 76 new cuts 50 total 50 65s
-1 L 19 cells 84 new cuts 28 total 78 129s
-2 L 20 cells 88 new cuts 34 total 112 194s
-3 L 21 cells 92 new cuts 32 total 144 259s
-4 UNKNOWN

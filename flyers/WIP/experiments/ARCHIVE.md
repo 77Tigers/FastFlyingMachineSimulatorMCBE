@@ -42,3 +42,9 @@ Before deletion, every audit-set `.flyer` with PL<=20 was screened; none beats t
 ## Misc
 - `../astra_ringgen.py`, `_hex.py`, `_smart.py`, `_side.py`: superseded ring generator variants (safe and hexsmart kept).
 - `obsnap100.flyer`: tick-100 snapshot of bank pl9/human_observer_hop (10-03 stray).
+
+# Clean-up of 2026-12-24
+
+Every experiment that was finished before 2026-12-14 is cut to its notes. Names of scripts and results in those notes are at the git tag `before-salvage`:
+`git show before-salvage:flyers/WIP/experiments/PATH`. Files that were never in git went to `../FastFlyerPlayground_potentially_useful/experiments/PATH`, next to the repository.
+Of 12,584 different `.flyer` files in the old folders, about 1,100 pass the 80 cases (1,000 ticks): 17 more are in the bank, the others in `junk_flyer` there, with a table. Those that failed are gone.

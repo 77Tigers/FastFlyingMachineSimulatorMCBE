@@ -1,4 +1,0 @@
-DOOPPQU 4x4x1 relaxed: 13416480 states, 13919040 edges (4.3s)
-8655852 SCCs; 0 with a nonzero-shift cycle
-no advancing cycle
-time 4.8s

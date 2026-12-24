@@ -1,14 +1,14 @@
 # Round 6 results
 
-**PL15 remains the verified record.** Neither mixed screw closed within the PL14 back-body budgets. The towerless design exposed an update-order collision one slot before its mid-stroke push. Round 6 produced no flying candidate for the independent gate or the flight deletion check. The previous [282-block PL15 flyer](../round4/mixed_screw_pl15.flyer) holds the 80/80 result.
+**PL15 remains the verified record.** Neither mixed screw closed within the PL14 back-body budgets. The towerless design exposed an update-order collision one slot before its mid-stroke push. Round 6 produced no flying candidate for the independent gate or the flight deletion check. The previous 282-block PL15 flyer holds the 80/80 result.
 
 ## Double observers on B0 and B2
 
 The search tested all three requested offset triples, the six proposed B2 plate extensions, and three observer positions. It placed the rigid pushers, checked power from either same-phase donor and tested the complete six-body assembly in each motion slot. The 54 combinations produced 1,470 B0 pusher placements and 30,042 joins before final B0 power and glue routing. Zero routed within the respective B0, B1 and B2 glue-plus-redstone caps of 10, 11 and 6.
 
-Two further searches allowed staggered hopper planes. Joint routing connected B1's three hopper faces, B0 pickup sites and B1's pusher in one routing problem. It reached 7,241 joins. Assigning the pusher and pickup to different half-turn partners reached 1,013,410 joins across the selected stencils. Neither search yielded a PL14 back. These counts include repeated local placements across searches. [Search cases](sweep.py)
+Two further searches allowed staggered hopper planes. Joint routing connected B1's three hopper faces, B0 pickup sites and B1's pusher in one routing problem. It reached 7,241 joins. Assigning the pusher and pickup to different half-turn partners reached 1,013,410 joins across the selected stencils. Neither search yielded a PL14 back. These counts include repeated local placements across searches. Search cases
 
-A relaxed search at offsets `(0, −3, +1)` did close the back. With the same stencil search and B1 cap of 11, B0 caps of 12 and 13 produced zero rings. A B0 cap of 14 produced the saved ring below. It occupies 6 × 8 × 8 in the slot-zero design coordinates and has 86 component positions. The file holds the six back bodies. It has no encoded push limit. [Relaxed back geometry](relaxed_back.backs)
+A relaxed search at offsets `(0, −3, +1)` did close the back. With the same stencil search and B1 cap of 11, B0 caps of 12 and 13 produced zero rings. A B0 cap of 14 produced the saved ring below. It occupies 6 × 8 × 8 in the slot-zero design coordinates and has 86 component positions. The file holds the six back bodies. It has no encoded push limit. Relaxed back geometry
 
 | Body pair | Glue including observer center | Redstone | Observer | Rigid pusher | Rigid sticky | Peak riders with three loops | Projected peak |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -16,11 +16,11 @@ A relaxed search at offsets `(0, −3, +1)` did close the back. With the same st
 | B1, B4 | 9 | 2 | 0 | 1 | 0 | 2 | 14 |
 | B2, B5 | 5 | 1 | 1 | 0 | 1 | 6 | 14 |
 
-Each back carries two, three or two hopping pistons respectively. The peaks in the table come from the movement schedule. The tower search rejects this back at PL14 with both three and two loop hoppers. At PL18 it reaches the first level over B2 and generates zero layouts in either loop configuration. The tower checker also validates rigid pusher power and contact with the intended victim phase. [Tower search](towers.cpp)
+Each back carries two, three or two hopping pistons respectively. The peaks in the table come from the movement schedule. The tower search rejects this back at PL14 with both three and two loop hoppers. At PL18 it reaches the first level over B2 and generates zero layouts in either loop configuration. The tower checker also validates rigid pusher power and contact with the intended victim phase. Tower search
 
 ## Double observers on B0 and B1
 
-The B0 search started at the required B2 rear pickup and considered two gated hoppers on the same plane or on staggered planes. It tested separate pickup sites, six placements of B2's sticky and B0 center planes 0 through 6 relative to B2. It found 8,710,180 armed front placements, counting repeated poses. Zero joined a compatible opposite half within the B0 allowance. A second search used an ordinary three-hopper B2 with a side plate extension and tested B1 planes 1 through 3. Its 7,125,837 armed front placements also yielded zero compatible halves. [Rear search](backup.cpp) · [Alternate B2 plate](three.cpp)
+The B0 search started at the required B2 rear pickup and considered two gated hoppers on the same plane or on staggered planes. It tested separate pickup sites, six placements of B2's sticky and B0 center planes 0 through 6 relative to B2. It found 8,710,180 armed front placements, counting repeated poses. Zero joined a compatible opposite half within the B0 allowance. A second search used an ordinary three-hopper B2 with a side plate extension and tested B1 planes 1 through 3. Its 7,125,837 armed front placements also yielded zero compatible halves. Rear search · Alternate B2 plate
 
 A fresh audit of the judge's original `full-towers.fixture` at PL14 and seed 0 recorded 192 extensions in 10,000 ticks, zero movement failures and zero blocks of whole-fixture travel. The tower assembly performed a finite sequence of moves. That trace supplies no sustained-flight result for the missing rear connection.
 
@@ -35,9 +35,9 @@ The native replay isolates this contact. The carrier has seven honey blocks and 
 | (0,0) | Rod | Both bodies advanced one cell. The successful loads were 7 and 8. |
 | (7,7) | P2 carrier | Its pull failed at the Rod's extended arm, at construction coordinate (3,0,0). The Rod then advanced alone. |
 
-The simulator reported `immovable obstruction` at both PL14 and PL15. The fixture uses natural sticky retractions and no prescribed moves. A three-body search and six-body searches with half-turns, reflections and split hopper pickups produced zero complete units in the tested geometry. A design that presents a different target during the preceding slot requires a separate timing test. [Order replay](midstroke.rs) · [Six-body search](half.cpp)
+The simulator reported `immovable obstruction` at both PL14 and PL15. The fixture uses natural sticky retractions and no prescribed moves. A three-body search and six-body searches with half-turns, reflections and split hopper pickups produced zero complete units in the tested geometry. A design that presents a different target during the preceding slot requires a separate timing test. Order replay · Six-body search
 
-The saved fixture encodes **PL14**, starts at phase (0,0), and measures **6 × 7 × 1**. At both PL14 and PL13, the 10,000-tick distance was one block at (0,0) and zero at (7,7). All four runs missed all 833 whole-fixture translation boundaries. The 240-tick native audit recorded distance 1, zero conservation mismatches and a peak successful load of 8. The independent fast simulator recorded distance 1, zero extensions, zero extension failures and a matching final block signature. [Order fixture](midstroke_order.fixture)
+The saved fixture encodes **PL14**, starts at phase (0,0), and measures **6 × 7 × 1**. At both PL14 and PL13, the 10,000-tick distance was one block at (0,0) and zero at (7,7). All four runs missed all 833 whole-fixture translation boundaries. The 240-tick native audit recorded distance 1, zero conservation mismatches and a peak successful load of 8. The independent fast simulator recorded distance 1, zero extensions, zero extension failures and a matching final block signature. Order fixture
 
 ## Byte-for-byte reproduction
 

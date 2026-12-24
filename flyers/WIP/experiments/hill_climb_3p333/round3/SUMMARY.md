@@ -6,8 +6,8 @@ Both files are under `flyers/WIP/experiments/hill_climb_3p333/round3/`.
 
 | Flyer | Encoded PL | Starting blocks | X × Y × Z | SHA-256 |
 | --- | ---: | ---: | --- | --- |
-| [mixed_screw_pl16.flyer](mixed_screw_pl16.flyer) | 16 | 262 | 14 × 16 × 10 | `2b7b496eae6b6473889418495a89ca474e4e7aa989cf33e013d3ee8a82cecf45` |
-| [mixed_screw_pl17.flyer](mixed_screw_pl17.flyer) | 17 | 256 | 14 × 11 × 13 | `1af92ba8b2816e8b6339d3271e47ea8b27b6972d3d54eb229c6afd7058c8e726` |
+| mixed_screw_pl16.flyer | 16 | 262 | 14 × 16 × 10 | `2b7b496eae6b6473889418495a89ca474e4e7aa989cf33e013d3ee8a82cecf45` |
+| mixed_screw_pl17.flyer | 17 | 256 | 14 × 11 × 13 | `1af92ba8b2816e8b6339d3271e47ea8b27b6972d3d54eb229c6afd7058c8e726` |
 
 ## How the towers carry the load
 
@@ -48,7 +48,7 @@ Each row gives the result at both `(0,0)` and `(7,7)`. The failure count is the 
 | PL17 | 17 | 80 | 0 | 3,334 | 0 |
 | PL17 | 16 | 0 | 3,336 | 0 | 139,976 |
 
-At all 833 complete period boundaries in each phase, every non-piston block occupied its initial position translated by four blocks per period. The tracker checked 182 such blocks at PL16 and 176 at PL17. Both flyers start at construction slot 2. [PL16 audit](pl16.audit) · [PL17 audit](pl17.audit)
+At all 833 complete period boundaries in each phase, every non-piston block occupied its initial position translated by four blocks per period. The tracker checked 182 such blocks at PL16 and 176 at PL17. Both flyers start at construction slot 2. PL16 audit · PL17 audit
 
 ## Reproduction
 

@@ -1,6 +1,0 @@
-2550240 states, 2130240 edges
-no advancing cycle
-
-real	0m56.915s
-user	0m0.015s
-sys	0m0.015s

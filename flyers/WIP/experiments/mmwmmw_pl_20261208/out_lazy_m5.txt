@@ -1,5 +1,0 @@
-0 L 17 cells 74 new cuts 44 total 44 2s
-1 L 20 cells 84 new cuts 32 total 76 5s
-2 L 22 cells 100 new cuts 18 total 94 8s
-3 L 22 cells 104 new cuts 30 total 124 11s
-4 INFEASIBLE

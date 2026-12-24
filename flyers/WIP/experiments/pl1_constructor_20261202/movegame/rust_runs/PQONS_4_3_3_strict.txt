@@ -1,4 +1,0 @@
-NOPQS 4x3x3 strict: 35551440 states, 6107904 edges (5.3s)
-35551440 SCCs; 0 with a nonzero-shift cycle
-no advancing cycle
-time 5.8s

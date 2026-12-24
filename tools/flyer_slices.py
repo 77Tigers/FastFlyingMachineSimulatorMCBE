@@ -1,7 +1,7 @@
 """Lane maps of a flyer, one per x layer (x = the flight axis): python tools/flyer_slices.py FILE [--bodies]
 Glue bodies (same-material face-connected slime / honey components) are labelled A..Z, a..z, 0..9 by mean x (then y, z;
 bodies past the 62nd show as * in the maps and #i in --bodies),
-the same order hoptrace uses; other blocks: p = piston, s = sticky piston (upper case P / S when extended),
+the same order `flyer-trace hops` uses; other blocks: p = piston, s = sticky piston (upper case P / S when extended),
 r = redstone block, a = piston arm, o = observer, | = rod, # = other. Rows are y, columns z.
 --bodies also lists every body's cells per x layer as (y, z) lanes."""
 import sys, pathlib, collections

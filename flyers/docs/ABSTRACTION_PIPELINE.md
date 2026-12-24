@@ -105,7 +105,7 @@ Derive a before-action X table for bodies and hardware from the **initial** tabl
 
 Check both directions: lifecycle implies the positions, and positions satisfy actions. A numeric reference gauge is acceptable in a reconstruction, but disclose it. Missing Y/Z is intentional; inconsistent or absent phase obligations are defects.
 
-Prefer an executable check of the initial-state/passenger increments against the phase table before geometry. The Medium trial's small [contract check](../WIP/experiments/abstraction_medium_20260929/contracts/check_contract.py) demonstrates this for the chosen fixture and both movement words; it is not a general physical solver.
+Prefer an executable check of the initial-state/passenger increments against the phase table before geometry. The Medium trial's small contract check demonstrates this for the chosen fixture and both movement words; it is not a general physical solver.
 
 For route-heavy schedules, optimize each target's drive ports in the axial
 table before routing. Different member recovery histories can put their
@@ -129,7 +129,7 @@ Source ownership must also survive intermediate movement order. If a source
 and a foreign sticky body both move +X in a slot, test source-first and
 body-first placements before accepting that source owner. Legal endpoint
 positions can hide a temporary side contact that recruits the source into a
-second move. This was tested in the [overnight mixed3 witness](../WIP/experiments/overnight_20260930/mixed3_mandatory_witness.json):
+second move. This was tested in the overnight mixed3 witness:
 filtering such source choices changed64 mandatory-contact rejections into
 39 routed candidates, all clean over200 ticks. That bounded result validates
 the correction for this family, not a general order-independence theorem.

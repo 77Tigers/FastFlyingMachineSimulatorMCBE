@@ -5,7 +5,7 @@ Proof of concept for the graph editor's "twins": two bodies that carry and fire 
 
 - **Words** (2 rt slots, 5 per cycle, +3 per cycle): A `mmmww` (slime), B `wmwmm` (honey).
   A is pushed at 0 and 2 and pulled at 1; B is pulled at 1 and 4 and pushed at 3.  Six pistons, all hoppers.
-- **Why these words:** [timing.py](timing.py) checks every pair of 5-slot words with slot rules.  This pair, up to
+- **Why these words:** timing.py checks every pair of 5-slot words with slot rules.  This pair, up to
   rotation and swapping, is the only one where every move can be driven.  The editor's own words for the twins graph
   (`mmwmw` / `mwmwm`) fail: a carrier that keeps touching a piston into its fire slot drags it, and in a slot where
   both bodies move, a piston may touch only one of them.

@@ -1,11 +1,9 @@
 //! Shared helpers for the research tools. Uses only the public simulator API.
 use fastflyer::{Block, Coord, Flyer, Kind};
 use std::sync::mpsc;
-pub mod columns;
 pub mod construct;
-pub mod contract;
 pub mod power;
-pub mod solve;
+pub mod track;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub type Error = Box<dyn std::error::Error>;
