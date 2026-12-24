@@ -25,9 +25,9 @@
 | 4 | Cut and join the best flyers from 3.75 to 4.4 bps | open: PL36 at 4.17, PL44 at 4.29 |
 | 2 | Every small back with its price, only the light ones built | todo |
 | 1, 4 | Pistons that fire twice per cycle in the builder, for the speeds in between | paused: works, no record, see 5 |
-| 2 | **Q1. How light can the very back be, if everything else is free?** Per number of pulls, 0 to 4 | open |
-| 2 | Q2. Which rule stops the core of three at 43? One rule off at a time | todo |
-| 2 | Q4. Which graphs reach 14 on paper? A true minimum per segment, loops up to 6 | todo |
+| 2 | **Q1. How light can the very back be, if everything else is free?** Per number of pulls, 0 to 4 | done: see 6 |
+| 2 | Q2. Which rule stops the core of three at 43? One rule off at a time | done: being in one piece |
+| 2 | Q4. Which graphs reach 14 on paper? A true minimum per segment, loops up to 6 | open: paper alone says nearly nothing, see 6 |
 | 2 | Q3. How far does help from the front travel: only to neighbours? | todo |
 | 2 | Q5. Does symmetry cost anything? | todo |
 
@@ -84,6 +84,52 @@ The core of three (busy segment, back, pusher of the back) weighs 43 in the PL15
 fourth one, at slot 1, by a puller that reaches 3 blocks back. `core_hunt.py`, 17 graphs with random pulls: 46 at best in short builds (`0_6p_5_7p5p`: 15 15 16), more pulls made it heavier.
 
 A good question is about something that every PL14 flyer has, or makes the problem easier on purpose: a "no" then rules out a whole family. The five are Q1 to Q5 in the table (user, 16:10: start with the very back).
+
+### Q1. The very back (`backs.py`: all 3.33 bps flyers of the bank)
+
+Blocks + pistons of the segment that reaches furthest back, by how many of its moves are pulls. The best of each:
+
+| Pulls | Back | Those that move it | Flyer |
+| --- | --- | --- | --- |
+| 0 | 12+4 = 16 | 12+4 | `three_segments_333_pl17` |
+| 1 | **12+3 = 15** in nearly all PL15 flyers | 8+7 (pulls), 11+3 (pushes) | `screw_12_segments_333_pl15` |
+| 2 | 11+5 = 16 (mmwmmw) | 11+5, 11+5 | `six_segments_mmwmmw` |
+| 3 | **none in the bank** | | |
+| 4 | 7+9 = 16, only 7 blocks | 9+7, 9+6, 11+3, 11+2 | `five_segments_3p33` (5 segments, no front at all) |
+
+- The back is not light in any of them, but for other reasons: pushed, it has too much glue; only pulled, it has few blocks and too many pistons (2, 5, 8, 9 of them in its four moves).
+- `five_segments_3p33` alone weighs 74 for five, 4 more than 5 x 14. A loop of three pushes alone weighs 51, 9 too many, and a front brings it to 43, 1 too many. But a front does **not** help the five
+  (`helped.py`: every place for a chain, 1 or 2 chains): PL16 to PL17 at 120,000 steps. Nor the mmwmmw loop: PL20 at 15,000.
+
+### Q2. Which rule costs the blocks (`exact_layout.py --off RULE`)
+
+`six_segments_333_pl15`, target PL14, every other rule kept. **Being in one piece is what costs.** Without it (`--off whole`) the solver finds PL14 at once, and even PL13; PL12 is impossible within 2 blocks
+of the flyer. `carry` (pistons need no one to carry them) also gives PL14 at once, but that is most of the work. No answer in 25 to 50 s without `stick`, `blocks`, `power`, `quiet` or `near`; without
+`pistons` still impossible, with the core of three free and 1 block of room.
+
+Even the plain loop of three pushes (PL17) reaches PL13 when it may fall apart: connecting costs it 4 PL. In the PL15 flyers (`graph-construct parts`: needed glue, connecting glue, power, pistons):
+
+| | needed | connecting | power | pistons | in all |
+| --- | --- | --- | --- | --- | --- |
+| back | 5 | **6** | 1 | 3 | 15 |
+| its pusher | 5 | **4 to 5** | 2 | 3 | 14 to 15 |
+| busy one | 5 | 0 | 2 | 7 | 14 |
+| the front | 4 to 7 | 0 to 3 | 2 to 3 | 3 to 6 | 12 to 14 |
+
+So needed glue is the same everywhere, and half of what the back and its pusher have only connects. **PL14 needs one connecting block less in those two.**
+`exact_layout.py --pieces` says in how few pieces the segments can be at PL14, a measure of how far away a graph is. Often too slow to finish.
+
+### Q4. Limits on paper
+
+- *Pistons* (`riders_bound.py`): the solver spreads the pistons as evenly as the words allow, geometry left out. Close to real flyers (24 for 27, 46 for 48, 12 for 12), so the PL15 core (13 pistons) can hardly do better.
+  The mmwmmw loop has 5 per segment where 4 would be possible.
+- *Places along x* (`blocks_bound.py`): 21 to 28 blocks for graphs that have 47 to 60. Says nothing: distance along x is not what costs, going around other blocks sideways is.
+- 448 random graphs of 4 and 5 segments (`cores.py`): the number of pistons does not predict the PL. The best was PL19 to PL22, with 15.5 blocks per segment; the good flyers have 9.4 to 10. All the difference is blocks.
+
+### Q3. Does help from far away work? (first look)
+
+`swap_moves.py` gives one move of a heavy segment to any other segment that can make it, and builds on from the flyer (8,000 to 10,000 steps, one seed): no change of `six_segments_333_pl15` (45) or
+`loop_of_3_two_at_15` (49) is lighter. Two of the six-segment ones come out as heavy in all as it was (4 too many), with one segment at 16.
 
 ## Later
 
