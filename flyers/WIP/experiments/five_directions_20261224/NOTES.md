@@ -180,6 +180,19 @@ makes. With 7 blocks that leaves room for 4 pushes. `five_segments_3p33` makes 5
   the best four at 300,000 steps): the back gets to 15 or 16, but another one goes up. PL16.
 - Pullers on odd ticks do not exist: no mmmmww, mmmwmw or mmwmmw segment an odd number of ticks away can pull a mmmmww back at all.
 - On paper: these five have 47 blocks, and their pistons, spread as evenly as possible, add 24: 71, and PL14 needs 70. So PL14 needs a block less here **and** a perfect spread. PL15 (75) is possible on paper.
+- **The other cut** (`cut_join.py .. 2 2`: only segment 0 pushes 2 of the *other* copy): PL16 with **72 per core**, `16 16 16 12 12` (600,000 steps, seed 2 of 12). The lightest five so far; two of them have 2 to spare.
+  Single changes (116, 25,000 steps): no less than 73. Next: get some weight from the first three to the last two.
+
+### Other timings (user, 18:00)
+
+`who_can.py`: all 105 words of 4 moves in 12 ticks (10 kinds, by how the 4 ticks of rest are spread: `0004` is mmmmww, `0202` mmwmmw, `1111` mv4, the rest is in between), and who can make all four moves of whom alone.
+Only two segments are looked at, so what takes a third one to carry the pistons is missing, and neither glue nor power are checked.
+
+- **Pulled** all four times by one: only `0202`, by another `0202`, by `1111` (mv4) and by `0112` (half mv4). `0022` gets up to 3.
+- **Pushed** all four times by one: `0004` by all kinds but mv4; `0202` by `0202`, `1111` and `0112`; `0022` by `0022`, `0121`, `0211`.
+- So mmwmmw is the one that goes with both mmmmww and mv4, as the user says, and half mv4 (`0112`) can do the same for it as mv4.
+- mv4 that is only pulled: possible for the pistons when all three phases are there to carry them, but the builder finds no pistons with glue and power for it (`these pistons cannot make all moves`), not as the back of
+  a loop nor as an extension, nor for mmwmmw that three mv4 only pull. The builder lets sticky pistons not take turns (`column.rs`: a column of pullers has one piston): this may be what is missing.
 
 ## Later
 
