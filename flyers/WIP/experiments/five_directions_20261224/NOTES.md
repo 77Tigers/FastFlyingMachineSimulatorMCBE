@@ -193,8 +193,21 @@ Only two segments are looked at, so what takes a third one to carry the pistons 
 - **Pulled** all four times by one: only `0202`, by another `0202`, by `1111` (mv4) and by `0112` (half mv4). `0022` gets up to 3.
 - **Pushed** all four times by one: `0004` by all kinds but mv4; `0202` by `0202`, `1111` and `0112`; `0022` by `0022`, `0121`, `0211`.
 - So mmwmmw is the one that goes with both mmmmww and mv4, as the user says, and half mv4 (`0112`) can do the same for it as mv4.
-- mv4 that is only pulled: possible for the pistons when all three phases are there to carry them, but the builder finds no pistons with glue and power for it (`these pistons cannot make all moves`), not as the back of
-  a loop nor as an extension, nor for mmwmmw that three mv4 only pull. The builder lets sticky pistons not take turns (`column.rs`: a column of pullers has one piston): this may be what is missing.
+- **mv4 that is only pulled is possible, with two other timings near it.** Among mv4 segments only it is not: whatever can power such a piston also powers it at a wrong moment while it waits. One mmwmmw segment solves that for
+  the power, but then the power has no place beside the glue. Of 402 pairs of other words that gave a plan 45 allow all four pulls, like mmmmww with mmwmmw. 27 of them built. The best: three mv4 and two mmwmmw, PL31 to PL32 at 60,000 steps,
+  banked as `mv4_only_pulled` (PL32). (Sticky pistons cannot take turns like pushers do: powered together they all fire together.)
+- **mv4 with two mmwmmw segments: PL24 with 3 segments** (`mv4_and_two_mmwmmw`); three mv4 alone need PL33. Two mmmmww and one mmmwmw on odd ticks: PL21 (`two_mmmmww_and_mmmwmw_odd`). Both banked, found by `any_words.py`:
+  4088 random loops of 3 to 5 segments with any words, all arrows allowed, 2000 steps, 82 built. Nothing below PL21, so odd ticks and half mv4 are no way to PL14 by themselves.
+- **A helper with one job** (user, 18:25; `helper.py`): one more segment with any of the 105 words that takes over one move of a heavy segment. `loop_of_3_two_at_15`: 30 ways, only helpers with mmmmww and mmmwmw words can be moved by the
+  rest at all; 5 too many at best after 5,000 steps (the flyer itself 2).
+
+### Copies with an offset (user, 18:20; `offset_copies.py`)
+
+Two copies, the second some ticks later, and one or two segments may be moved by the other copy too.
+
+- `five_segments_3p33`: 6 too many per copy at best (10,000 steps), then PL16 with 400,000 steps, 73 to 78 per copy: no lighter than the cut without offset (72).
+- `six_segments_333_pl15`, half a cycle apart, segment 3 may be helped: PL16 after 10,000 steps with `14 14 16 16 11 14` in both copies, 4 too many. 300,000 steps, 6 seeds: PL15 twice (15 in nearly all), the others PL16. The loop of
+  three weighs 44 to 46 again. So these copies are one more PL15 flyer, not a step to PL14.
 
 ## Later
 

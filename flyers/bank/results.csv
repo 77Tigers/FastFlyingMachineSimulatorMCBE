@@ -263,3 +263,6 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 16,two_pulled_backs_joined,13,3346,3333,144,33338
 17,back_pulled_three_times,13,3346,3333,74,16667
 16,two_pulled_backs_72,15,3348,3333,140,33338
+24,mv4_and_two_mmwmmw,0,3333,3333,64,9999
+21,two_mmmmww_and_mmmwmw_odd,12,3344,3332,45,8333
+32,mv4_only_pulled,1,3334,3333,149,16668
