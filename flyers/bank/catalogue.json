@@ -444,6 +444,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl15/loop_of_6_backs_at_15.flyer": {
+      "sha256": "1b24518c945a0aea2c93591d6bc17b59cd001fd55dc67651aa401b7856a2fb02",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
+      "extensions": 66664,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl15/loop_of_6_two_at_15.flyer": {
       "sha256": "55f5801393bb4077d1f47d545dc07586d8cbcb610b902c59af91e3ddece8253e",
       "ticks": 10000,
@@ -579,6 +588,24 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl16/mmwmmw_core_seven_segments.flyer": {
+      "sha256": "096eab7648dd7bf75b120304bb9a610dac6afe763b80042a0c1102ec5dca438f",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
+      "extensions": 23331,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl16/mmwmmw_core_two_chains.flyer": {
+      "sha256": "1ca504646b571178ab8892c1e4ed6e8e941b5961f9ef0908384b6daf6176e0f4",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
+      "extensions": 29998,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl16/six_segments_3p33.flyer": {
       "sha256": "dfb7edf8608e7fc590441f7c4c46fd418711c371818753a277cee0eb8ec20d39",
       "ticks": 10000,
@@ -674,6 +701,15 @@
       "ticks": 10000,
       "distance": 3000,
       "speed_bps": 3.0,
+      "extensions": 10000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl17/three_segments_333_pl17.flyer": {
+      "sha256": "47f9fad83bde35a1ca54ad4a3db2417e2acbc1979f1c41eeb5479464343fc077",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
       "extensions": 10000,
       "extension_failures": 0,
       "endpoint_conserved": true

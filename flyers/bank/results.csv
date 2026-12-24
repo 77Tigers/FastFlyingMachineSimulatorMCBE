@@ -202,3 +202,7 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 18,back_only_pulled_five_segments,7,3341,3334,80,16667
 20,three_mmwmmw_push_ring_333,3,3337,3334,55,10000
 19,ring_mmmmww_mmmwmw_mmmwmw_333,3,3337,3334,56,10001
+17,three_segments_333_pl17,12,3346,3334,51,10000
+16,mmwmmw_core_two_chains,5,3339,3334,126,29998
+16,mmwmmw_core_seven_segments,7,3341,3334,102,23331
+15,loop_of_6_backs_at_15,4,3338,3334,262,66664

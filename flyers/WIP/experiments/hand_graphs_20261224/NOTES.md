@@ -87,15 +87,47 @@ What the core of the screw costs: two busy segments make 7 moves per cycle for o
 
 Goal: PL14 at 3.33 bps, and new shapes. Rules: graphs written by hand, bank what is novel after the 80 cases.
 
+194 graphs written (`batch13.txt` to `batch28.txt`), 191 built. PL14 not reached; ten new shapes banked.
+
 | Lead | Status |
 | --- | --- |
-| 4. mmwmmw (and mmmwmw) segments that pull more than once | open |
-| 1. The back pulled, the front pushed: spread the pulls | todo |
-| 2. The two backs share: the front one is pushed too | todo |
-| 3. The back of the PL15 flyers gets 2 pulls and 2 pushes | todo |
-| 5. The ring of three of `h1` at 14 | todo |
+| 4. mmwmmw (and mmmwmw) segments that pull more than once | done: 3 segments at PL17, a new core at PL16 |
+| 1. The back pulled, the front pushed: spread the pulls | done: PL17 stays the best |
+| 2. The two backs share: the front one is pushed too | done: PL18, worse |
+| 3. The back of the PL15 flyers gets 2 pulls and 2 pushes | done: worse, PL16 to PL17 |
+| 5. The ring of three of `h1` at 14 | half: only the back or its pusher at 15, see below |
+
+**The table of `moves_table.py`** says which moves one segment can push or pull of another (the earlier "a pull gives 1" was too
+strict). A mmwmmw segment `G0` can be pulled twice by `A2` and twice by `A5`, and all four times by `G1`.
+
+**mmmmww: the loop at the back**
+
+- *Pull the start of the chain too.* `h1_len8` with 3 pushes and 1 pull for the first segments of the chain (`e_456`): PL15 with
+  only two segments at 15 in all four builds. Always the same two: the back, and the one that pushes it from ahead.
+- *A loop of 6 instead of 3* (the user: cut a copy and join them back together). The screw is that. With the chains pulled
+  as above (`sc_78`): two at 15, eight at 14, six at 13, lighter than `e_456` as four core segments share the problem. Every
+  segment has the same kinds of partners as in the loop of 3, so the gain is room. Which arrow is crossed matters little: PL15
+  for most (`q_x_*`). A loop of 9 (`q_loop9`): PL17 after 200,000 steps. It is no longer: `sc_78` (two chains of 5) is
+  18 blocks long with 216 blocks, `e_456` (one chain of 8) 28 long with 147 blocks.
+- *What holds PL15.* The pusher of the back is a straight bar of 10 glue (2 behind, 4 between, 4 in front) with 1 power and 3
+  pistons: 14. In `sc_78` a fourth piston rides along at one moment, when the update order lets the bar move before the
+  busy segment. In `q_78_len7`, seed 47 it does not (14), but there the backs have 11 glue: 15. PL14 needs both at once.
+- Chains of 6 to 8 on the loop of 6 (`u_*`): PL15 in most, the core stays the only heavy part. Its pulls from the other copy with
+  chains of 7 (`x_*`): PL16, or PL15 with eight at 15.
+- Worse: a push less for one of the two (`i_*`), pulls at another moment than the last one (`w_slot1_*`, PL17 to PL20), pulls of
+  the backs by the chain (`t_*`, PL16 to PL18), two copies one slot apart with chains pulled (`w_ahead_*`, PL16 to PL17).
+
+**Rings with mmmwmw**: PL19 to PL24, a loop of 5 that goes around twice (`l5*`) PL19 to PL22.
+
+**mmwmmw**
+
+- `n_core`: **3 segments, PL17** (17, 16, 16). `G1` pushes `A0` and `A3` four times each, they push it twice each. Before: PL22
+  (`heart3`), PL19 (`g3`, where the mmwmmw segment is only pulled and the others are only pushed).
+- With two chains whose starts also pull each other (`n_cross`): PL16, 9 segments, two at 16, the middle at 14. 7 segments
+  (`o_cross_short`) also PL16. The two heavy ones have 9 glue, 1 power and 6 pistons.
+- One back and one chain, nobody pushed from ahead (`oa5`): 5 segments, PL18. The chain goes through one mmmwmw segment.
 
 ## Next
 
-- The ring of three in `h1` is the only heavy part. It has two gluey segments (10 to 12 glue) and one busy one. PL14 needs
-  that ring at 14; the chain can be any length.
+- `sc_78` and `q_78_len7`: the back at 14 and its pusher at 14 in one flyer.
+- `n_cross`: take one or two pistons from the segments next to the mmwmmw one.
