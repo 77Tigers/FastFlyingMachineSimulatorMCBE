@@ -1,5 +1,0 @@
-prescribed pieces 24 cells 48
-before_natural True
-front_power_pow12-before_natural: PASS (80/80 samples; 44.13s; prescribed input injection (before_natural); validated start/settlement ledger + sampled ports + exact translated state recurrence; does not establish natural driver realization)
-after_natural True
-front_power_pow12-after_natural: PASS (80/80 samples; 41.24s; prescribed input injection (after_natural); validated start/settlement ledger + sampled ports + exact translated state recurrence; does not establish natural driver realization)

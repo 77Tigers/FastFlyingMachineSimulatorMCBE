@@ -1,4 +1,0 @@
-DOPQUd 5x4x1 strict: 22141440 states, 11990400 edges (4.9s)
-22095360 SCCs; 0 with a nonzero-shift cycle
-no advancing cycle
-time 5.4s

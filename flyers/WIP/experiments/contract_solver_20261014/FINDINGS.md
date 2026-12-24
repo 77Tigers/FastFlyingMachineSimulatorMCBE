@@ -22,9 +22,9 @@ The complete20-body geometry of `human_3bps_original` was rebuilt from its strip
 
 ## Preserved result and checks
 
-- [Encoded-cell artifact](results/columns_reconstruction.json):200 occupied cells,194 permanent blocks plus6 arms, including60 pistons and25 power-source blocks. Nine glass cells were inherited with the required geometry. Includes parameters, owner lists, hashes, generation settings and validation summary.
+- Encoded-cell artifact:200 occupied cells,194 permanent blocks plus6 arms, including60 pistons and25 power-source blocks. Nine glass cells were inherited with the required geometry. Includes parameters, owner lists, hashes, generation settings and validation summary.
 
-- [Long-run samples](results/columns_reconstruction_samples.csv):80/80, exactly3000 blocks in10000 ticks for every case, maximum successful action12, zero extension/movement/conservation failures. Conservation is checked every tick. Exact nominal hardware recurrence is absent; the speed criterion is used.
+- Long-run samples:80/80, exactly3000 blocks in10000 ticks for every case, maximum successful action12, zero extension/movement/conservation failures. Conservation is checked every tick. Exact nominal hardware recurrence is absent; the speed criterion is used.
 
 - Independent `tools/extension_contract.py --samples`:80/80 natural cases, saved in ignored `out/columns/assembly_repair/python_samples.json`.
 
@@ -80,7 +80,7 @@ Reference-matching options were used ONLY as diagnostic controls: all20 prefixes
 
 The new portable wrapper rebuilt `human_tm_smol_3bps`'s different13-body geometry without reference hardware. All13 generated pools were nonempty;154/155 options survived80Ã—3 certification. Complete-selection repair took10383 candidate evaluations and4.531s. Independent Python80/80 and natural80Ã—10000 ticks passed:3000 blocks each, max12, zero movement/conservation failures. The final flyer has146 occupied cells. Total sequential stage time218.953s on this machine, including48.797s certification,13.297s independent checking, and121.062s long-run validation. These are observed timings, not a performance guarantee.
 
-Preserved [encoded artifact](results/columns_tm_smol_reconstruction.json) and [sample CSV](results/columns_tm_smol_samples.csv). Rebuild with `rebuild_columns_result.py OUTPUT.flyer --artifact results/columns_tm_smol_reconstruction.json` from this directory, or pass the artifact's repository-relative path from root. Content-hash round trip passed. Pipeline settings, source fingerprints and stage timings are in the artifact; bulk source/logs are under `out/transfer_tm_smol/`.
+Preserved encoded artifact and sample CSV. Rebuild with `rebuild_columns_result.py OUTPUT.flyer --artifact results/columns_tm_smol_reconstruction.json` from this directory, or pass the artifact's repository-relative path from root. Content-hash round trip passed. Pipeline settings, source fingerprints and stage timings are in the artifact; bulk source/logs are under `out/transfer_tm_smol/`.
 
 ### Next question
 

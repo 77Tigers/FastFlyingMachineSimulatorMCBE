@@ -1,9 +1,0 @@
-v5 --free-pulses n=9 L=6 exit 0 03:29
-sweep5 done 03:43
-v5 --free-pulses n=9 L=12 exit 127 03:43
-v5 --free-pulses n=9 L=11 exit 127 03:43
-v5 --free-pulses n=9 L=9 exit 127 03:43
-v5 --free-pulses n=9 L=8 exit 127 03:43
-v5 --free-pulses n=9 L=10 exit 127 03:43
-v5 --free-moves n=9 L=6 exit 127 03:43
-v5 --free-pulses n=9 L=7 exit 127 03:43

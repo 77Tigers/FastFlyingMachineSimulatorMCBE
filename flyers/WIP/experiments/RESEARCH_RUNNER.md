@@ -66,7 +66,7 @@ primitive. The `extension-drive` backend adds and removes temporary piston and
 redstone fixtures around each named input action, while the simulator still
 discovers adhesion and movement. It does not drive output ports or assert a
 listed passenger set. The three-glue calibration and its limits are recorded
-in [the external-drive results](extension_contract_20261011/external_drive/RESULTS.json).
+in the external-drive results.
 Build only the relevant binary and reproduce one sampled contract with:
 
 ```powershell
@@ -103,7 +103,7 @@ Validated on the banked PL11 machine: 10,000 ticks, distance 2,500, 5,000 extens
 
 Still useful to add: engine-level persistent block identities (the contract checker assigns only run-local temporary IDs), automated first-divergence comparison, and checkpoint metadata beyond the per-case flushed CSV. The former `astra_diagonal/verify.rs` (complete PL11/PL12 80-case audit) is archived; see [ARCHIVE.md](ARCHIVE.md), `git show 1222fbe:flyers/WIP/experiments/astra_diagonal/verify.rs`; `samples` now covers it.
 
-For the all-mv4 normal +X architecture, [the local core checker](../../../tools/src/bin/mv4-audit-cores.rs) checks every core cell's geometry, two-tick moving duration, permanent-kind conservation and extension failures across the same80 cases:
+For the all-mv4 normal +X architecture, the local core checker checks every core cell's geometry, two-tick moving duration, permanent-kind conservation and extension failures across the same80 cases:
 
 ```powershell
 & target/release/mv4-audit-cores flyers/bank/pl46/mv4_symmetric.flyer 10000 flyers/WIP/experiments/MY_EXPERIMENT/mv4.csv
@@ -112,7 +112,7 @@ For the all-mv4 normal +X architecture, [the local core checker](../../../tools/
 This checker treats observers as leaves attached to their glue component; adjacent observers alone do not join cores. It fixes a classification limitation in `tools/src/bin/mv4-audit-fast.rs`, which could report "Missing initial core phase" before simulation for such layouts. It rejects an observer attached to multiple cores or an untagged persistent block. `encoded_action_limit` is the simulated bound, not a measured maximum; pair it with `audit` for actual loads. Powered observer bits and full piston/owner-state recurrence are not compared. Core timing success must not be described as exact full-state recurrence. Source and compile instructions are in [the elegance findings](mv4_elegant_20261004/FINDINGS.md).
 
 For rear mv4 cores **without observers**, and experimental sticky banks,
-[mv4-audit-chain.rs](../../../tools/src/bin/mv4-audit-chain.rs) reads explicit core phase tags
+mv4-audit-chain.rs reads explicit core phase tags
 instead of inferring phases from observer leaves. Its Python wrapper rebuilds
 saved geometry, generates temporary tags/CSV and retains all80 rows in one JSON:
 
@@ -130,7 +130,7 @@ distinguish failing sticky attempts from the passing normal-piston control;
 none establishes a backwards tile. See [the handoff](mv4_tiles_20261004/HANDOFF.md).
 
 For cheap negative checks of an already routed mv4 candidate at a smaller limit,
-[mv4-audit-one.rs](../../../tools/src/bin/mv4-audit-one.rs) is the same core checker restricted
+mv4-audit-one.rs is the same core checker restricted
 to RNG5 and X/Z phase0. It stops at the first failure. Compile and run with:
 
 ```powershell

@@ -1,4 +1,0 @@
-DOPQU 4x4x2 strict: 19064640 states, 4335744 edges (2.9s)
-19053336 SCCs; 0 with a nonzero-shift cycle
-no advancing cycle
-time 3.2s

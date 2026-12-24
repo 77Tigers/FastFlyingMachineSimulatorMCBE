@@ -63,23 +63,6 @@ __pycache__/
 *.err
 /tools/target/
 *.egg-info/
-# Bulk enumeration output (summarised in REPORT.md)
-/flyers/WIP/experiments/topology_20261007/runs/enum_*.json
-
-# contract solver: regenerable benchmark outputs
-flyers/WIP/experiments/contract_solver_20261014/runs/
-flyers/WIP/experiments/contract_solver_20261014/flyerprobs/
-flyers/WIP/experiments/contract_solver_20261014/problems/
-/target-dev
-flyers/WIP/experiments/contract_solver_20261014/scratch/
-flyers/WIP/experiments/contract_solver_20261014/flyerprobs_ext/
-flyers/WIP/experiments/contract_solver_20261014/flyerprobs_bare/
-# contract solver design experiments: regenerable solver runs / logs (keep design.flyer + verify/solution.flyer)
-/flyers/WIP/experiments/contract_solver_20261014/designs/*.log
-/flyers/WIP/experiments/contract_solver_20261014/designs/*/bare_*/
-/flyers/WIP/experiments/contract_solver_20261014/designs/*/probs/
-/flyers/WIP/experiments/contract_solver_20261014/designs/*/verify/*.json
-/flyers/WIP/experiments/contract_solver_20261014/designs/_diag/
 
 # Claude Code personal settings and timed-session deadline
 .claude/settings.local.json

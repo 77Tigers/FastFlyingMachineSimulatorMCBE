@@ -23,7 +23,7 @@ checks in each of the three prescribed orders and native 80 × 3 × 10,000-tick
 verification. Its missing drives and closure remain unbuilt, so it is not a new
 complete flyer. PL11 also remains open. The [checkpoint](COLUMNS_CHECKPOINT.md)
 tracks ongoing research; [findings](FINDINGS.md) record its scope and limitations.
-The [preserved component artifact](results/quarter_H1_second_push_verified.json)
+The preserved component artifact
 contains encoded cells, piston ownership, contracts and completed proof results.
 
 Build all research binaries from the repository root with:

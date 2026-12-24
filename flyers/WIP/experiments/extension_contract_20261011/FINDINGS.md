@@ -22,7 +22,7 @@ word `mmmww` and actual whole-action source loads `[9,8,7,null,null]`. The
 downstream honey port at `(7,1,4)` has the different-phase word `wwmmm`; its
 measured action loads are `[null,null,10,11,12]`. The checker schema only allows
 load arrays on input ports, so output load measurements remain in
-[`build_summary.json`](build_summary.json), not in the output port contract.
+`build_summary.json`, not in the output port contract.
 
 The driver advances three blocks over each 10-tick cycle, but its complete
 hardware state does not recur exactly. The contract therefore uses bounded
@@ -38,7 +38,7 @@ at push limit 12. Its named `side_payload` output follows `mmmww`; the input
 loads rise to `[10,9,8,null,null]`, the downstream port keeps its schedule and
 measured loads, and the 30-tick trace has no failed moves.
 
-[`RESULTS.json`](RESULTS.json) records 80/80 passes for both the reference and
+`RESULTS.json` records 80/80 passes for both the reference and
 payload at 30 ticks per RNG/phase case (4,800 simulated ticks across those two
 batches), plus all expected negative outcomes. The refreshed result took 22.1
 seconds including the contact-plan checks. The wrong-phase fixture fails at tick 2 when
@@ -92,14 +92,14 @@ carries redstone from `(12,5,8)` to `(13,5,8)`. At tick 2, piston `(13,5,9)`
 uses that adjacent source to move the tagged block to `(15,4,7)`, while the
 previous actuator `(12,4,8)` retracts in the same tick. This is the corrected
 causal chain behind the missing-source failure. The reusable
-[`extension_explain.py`](../../../tools/extension_explain.py) helper reports
+`extension_explain.py` helper reports
 these tagged identities, actor states, geometric pushers, and source origins;
 its extension reach is diagnostic only, not a legality proof or full actuator
 inventory, and sticky pull reach is not enumerated.
 
 ## Scripted external-drive calibration
 
-The companion [external-drive builder](external_drive/build.py) saves a fresh
+The companion external-drive builder saves a fresh
 three-glue column at push limit 12. It drives only the two end glues, tagged as
 input ports with baseline load 3 and spare load 0; the middle glue is a tagged
 output passenger. The declared schedules are `mmmww` (10 ticks, +3), `mmmmww`
@@ -107,7 +107,7 @@ output passenger. The declared schedules are `mmmww` (10 ticks, +3), `mmmmww`
 The script lists target contacts and caps; the Rust adapter injects temporary
 fixtures and lets the simulator discover the actual movement set.
 
-[`external_drive/RESULTS.json`](external_drive/RESULTS.json) aggregates 80/80
+`external_drive/RESULTS.json` aggregates 80/80
 passes for each word, with exact translated candidate-state recurrence and
 tagged port schedules checked over 30 or 36 ticks per sample. This is 240
 cases and 8,160 sampled ticks, with measured whole-action maximum 3. The
@@ -149,7 +149,7 @@ fixture are in the [experiment README](README.md).
 ## Current results
 
 The prescribed primitive matrix passed 640/640 cases (21,120 ticks); see
-[prescribed results](prescribed_primitive/RESULTS.json). Multiple same-tick
+prescribed results. Multiple same-tick
 intents now use an ordered pending ledger. Tests cover complete settlement,
 forged/missing records, ordering against all natural actions, and valid reuse
 of a vacated source cell. The final Python suite passes 50 tests; the unchanged

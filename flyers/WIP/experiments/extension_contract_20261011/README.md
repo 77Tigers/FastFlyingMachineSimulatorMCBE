@@ -27,13 +27,13 @@ an existing trace API mismatch. Prescribed mode uses the opt-in
 `PrescribedSession` API in this checkout; rebuild its backend after simulator
 API changes.
 
-Calibration results are in [RESULTS.json](RESULTS.json), with interpretation
+Calibration results are in RESULTS.json, with interpretation
 and limits in [FINDINGS.md](FINDINGS.md). The human 3 bps reference and its
 tagged side-payload variant each passed 80/80 RNG/phase cases at 30 ticks.
 These are short bounded-hardware checks, not bank-standard runs or a controlled
 test of weaker-agent capability.
 
-The separate [external-drive fixture](external_drive/RESULTS.json) tests three
+The separate external-drive fixture tests three
 commanded glue-column schedules: `mmmww`, `mmmmww`, and `mmwmmw`, each over 80
 RNG/phase cases. Regression tests include real-backend integration. Rebuild it with
 `python flyers/WIP/experiments/extension_contract_20261011/external_drive/build.py`,

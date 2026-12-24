@@ -29,7 +29,7 @@ original slime at `[2,0,15]` and piston at `[2,1,15]`. At tick 0, N's sticky at
 `[2,1,15]` pulls K0 in a five-source action. After that move the N piston sits
 next to the moved K0 glue and is reset/movable, so the next pull recruits the
 whole two-block N identity. Full source coordinates and original identities
-are in [`rear_challenge/stroke_sources.json`](rear_challenge/stroke_sources.json).
+are in `rear_challenge/stroke_sources.json`.
 
 The existing extension contract passes the original witness for 3 bounded
 cycles, checking the original K0/N identities and words. Its observed K0

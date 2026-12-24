@@ -1,6 +1,6 @@
 # Round 4 results
 
-[mixed_screw_pl15.flyer](mixed_screw_pl15.flyer) encodes **PL15** and moves **3,333 blocks in 10,000 ticks** at phases `(0,0)` and `(7,7)` with simulator seed 0. At PL14 it travels zero blocks at either phase. The independent 80-case gate is pending.
+mixed_screw_pl15.flyer encodes **PL15** and moves **3,333 blocks in 10,000 ticks** at phases `(0,0)` and `(7,7)` with simulator seed 0. At PL14 it travels zero blocks at either phase. The independent 80-case gate is pending.
 
 | File | Starting blocks | X × Y × Z | SHA-256 |
 | --- | ---: | --- | --- |
@@ -29,7 +29,7 @@ The ledger observed four loaded moves per body in each 12-tick period, over two 
 
 ## Simulator checks
 
-Both phases gave the counts below. Each failure column gives the count for extension failures and for movement failures. All eight runs recorded zero conservation mismatches. The saved snapshot starts at construction slot 2. [Audit and per-body ledger](pl15.audit)
+Both phases gave the counts below. Each failure column gives the count for extension failures and for movement failures. All eight runs recorded zero conservation mismatches. The saved snapshot starts at construction slot 2. Audit and per-body ledger
 
 | Tested PL | 240-tick distance | Failures | 10,000-tick distance | Failures |
 | --- | ---: | ---: | ---: | ---: |
@@ -48,7 +48,7 @@ After local routing, the search had 107 first-body poses, 840 middle poses and 6
 
 ## Reproduction
 
-Run from the repository root. The saved coordinates are [mixed_screw_pl15.txt](mixed_screw_pl15.txt). The first comparison checks the complete routed geometry. The second checks the serialized flyer byte for byte.
+Run from the repository root. The saved coordinates are mixed_screw_pl15.txt. The first comparison checks the complete routed geometry. The second checks the serialized flyer byte for byte.
 
 ```sh
 set -eu

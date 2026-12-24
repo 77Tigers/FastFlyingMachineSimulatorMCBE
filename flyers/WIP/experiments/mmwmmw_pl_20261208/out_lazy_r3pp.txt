@@ -1,6 +1,0 @@
-0 L 17 cells 33 new cuts 21 total 21 126s
-1 L 18 cells 35 new cuts 22 total 43 252s
-2 L 17 cells 33 new cuts 20 total 63 375s
-3 L 18 cells 35 new cuts 20 total 83 501s
-4 L 18 cells 39 new cuts 24 total 107 624s
-5 L 17 cells 33 new cuts 22 total 129 747s

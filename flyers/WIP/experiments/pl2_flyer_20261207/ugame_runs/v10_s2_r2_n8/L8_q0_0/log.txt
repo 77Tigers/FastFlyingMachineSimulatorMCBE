@@ -1,6 +1,0 @@
-L=8 nmax=8 dim=3 grid=3 seed=Q visits=True glazed=True sym=2 radius=2 seed_row=(0, 0)
-root children 59 (symmetry-reduced)
-nodes 200000 finished 0 concrete 0 abstract_ok 0 hits 0 35s
-nodes 400000 finished 0 concrete 0 abstract_ok 0 hits 0 52s
-nodes 600000 finished 0 concrete 0 abstract_ok 0 hits 0 68s
-DONE nodes 732201 finished 0 concrete 0 abstract_ok 0 hits 0 real_ok 0 79s

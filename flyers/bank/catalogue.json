@@ -2037,15 +2037,6 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
-    "flyers/bank/pl68/nk_n16_slabP.flyer": {
-      "sha256": "a7b5b6e071b49740ff58799a7d8d4d021dd737812250bfeab82d368b06b6db93",
-      "ticks": 10000,
-      "distance": 4444,
-      "speed_bps": 4.444,
-      "extensions": 40000,
-      "extension_failures": 0,
-      "endpoint_conserved": true
-    },
     "flyers/bank/pl68/nk_square_n17.flyer": {
       "sha256": "790a7e774c40e8fa7c63c57edfbd1ea781cca8ad75c63cc9d4822855a563c65f",
       "ticks": 10000,
@@ -2109,15 +2100,6 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
-    "flyers/bank/pl70/nk_n17_slabP.flyer": {
-      "sha256": "c2ecce35e7396d020337e7db96d970a385df563dead7e89ef7c36b2da62a424a",
-      "ticks": 10000,
-      "distance": 4473,
-      "speed_bps": 4.473,
-      "extensions": 85000,
-      "extension_failures": 0,
-      "endpoint_conserved": true
-    },
     "flyers/bank/pl70/nk_terrace_n18.flyer": {
       "sha256": "46e059257bc6554a4165d9f9531449e96ed37c180e49982f0ef8f57edadd3390",
       "ticks": 10000,
@@ -2154,15 +2136,6 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
-    "flyers/bank/pl73/nk_n18_slabP.flyer": {
-      "sha256": "9d83985f48c3a1ab17eacbb297cb2389828565f6ab0992a782a3429f9cdaa83d",
-      "ticks": 10000,
-      "distance": 4500,
-      "speed_bps": 4.5,
-      "extensions": 45000,
-      "extension_failures": 0,
-      "endpoint_conserved": true
-    },
     "flyers/bank/pl75/nk_square_n19.flyer": {
       "sha256": "6b0cb1d06d8f6eef6a96f2f583bd58d9ab80420fed13cc4ccacffa84d1d9e170",
       "ticks": 10000,
@@ -2196,15 +2169,6 @@
       "distance": 4544,
       "speed_bps": 4.544,
       "extensions": 200000,
-      "extension_failures": 0,
-      "endpoint_conserved": true
-    },
-    "flyers/bank/pl79/nk_n20_slabP.flyer": {
-      "sha256": "673de87d7cdc1ad16f2dc25c6370cbd6bed61625aa43f11f511a543f447ebd41",
-      "ticks": 10000,
-      "distance": 4544,
-      "speed_bps": 4.544,
-      "extensions": 50000,
       "extension_failures": 0,
       "endpoint_conserved": true
     },

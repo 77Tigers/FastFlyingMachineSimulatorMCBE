@@ -4,7 +4,7 @@
 
 **Required: a working all-sticky mv4 flyer with backwards tileable extensions. No qualifying design has been found.** The driver must also use only sticky pistons. A closed loop alone does not meet the task. Push-limit optimization is deferred; fixed interior loads are sufficient, including a fixed end-to-interior hardware transition. Rear attachments and at least three usable low blocks remain desirable. Full piston-state recurrence is explicitly not a prerequisite.
 
-The editable continuation prompt is [HANDOFF.md](HANDOFF.md), with short Directions and longer Context. [BACKWARD_CHECKS.json](BACKWARD_CHECKS.json) consolidates all 80 sample rows for five saved interfaces. Simulator/library code and bank results were not changed.
+The editable continuation prompt is [HANDOFF.md](HANDOFF.md), with short Directions and longer Context. BACKWARD_CHECKS.json consolidates all 80 sample rows for five saved interfaces. Simulator/library code and bank results were not changed.
 
 ### Actual open-chain control, still normal pistons
 
@@ -32,7 +32,7 @@ Prove a small all-sticky bank's movement, selective-power and recovery contract 
 ## Earlier control: working normal-piston loop and low payload
 
 The user now prioritizes getting the mechanism working and explicitly defers
-push-limit optimization. The final artifact is [ring_payload.flyer](ring_payload.flyer),
+push-limit optimization. The final artifact is ring_payload.flyer,
 encoded PL64, with12 mv4 cores in four exact rotational copies of three phase
 templates. Slime/honey exchange under each quarter turn. All12 cores actively
 transport actuators. No helper bodies:48 normal +X pistons,24 observers,492 glue.
@@ -58,8 +58,8 @@ unestablished: the traced run found no repeated complete state at12-tick
 boundaries. Keep as a research mechanism, not a lower-PL record or fully
 certified flyer. Simulator/library code and the PL43 bank remain unchanged.
 
-Evidence: [VERIFICATION.json](VERIFICATION.json), [payload_full80.csv](payload_full80.csv),
-[ring_payload.json](ring_payload.json). One bounded replay of the37 collision-free
+Evidence: VERIFICATION.json, payload_full80.csv,
+ring_payload.json. One bounded replay of the37 collision-free
 interfaces routed the second case when connection size was relaxed: baseline
 glue39/38/43, then three low cells added to template0. Baseline and payload
 both passed80 short300-tick cases. The baseline long audit was stopped once

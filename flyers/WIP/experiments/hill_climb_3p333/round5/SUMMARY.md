@@ -14,11 +14,11 @@ The following B1 layout uses **five glue and two redstone blocks**. Coordinates 
 | Redstone | `(0,-2,1)`, `(0,-1,-1)` |
 | Honey | `(1,-1,0)`, `(1,-1,1)`, `(1,0,-1)`, `(1,-2,1)`, `(1,-1,-1)` |
 
-All three spent B1 hoppers returned two cells and finished retracted. The test covered both B2 hopper orders at chunk phases `(0,0)` and `(7,7)`. B2's last hopper drove the first movement. A prescribed input supplied the second movement in place of the tower pull. Each movement carried 11 blocks, comprising B2's five glue, observer, redstone and sticky, plus the three B1 hoppers. Tower riders were absent from the fixture. [Pickup test](pickup.rs)
+All three spent B1 hoppers returned two cells and finished retracted. The test covered both B2 hopper orders at chunk phases `(0,0)` and `(7,7)`. B2's last hopper drove the first movement. A prescribed input supplied the second movement in place of the tower pull. Each movement carried 11 blocks, comprising B2's five glue, observer, redstone and sticky, plus the three B1 hoppers. Tower riders were absent from the fixture. Pickup test
 
 The remaining gap is B0/B3. The search added backward glue stalks to B1 and placed B0's three hoppers on their pickup sites. With the supplied B2 footprint it tested 186 middle placements, 4,286 stalks and 655 three-hopper fronts. The half-turn construction produced 40,019 arrangements that passed pairwise clearance before B0 routing. Zero routed within B0's 11-cell glue-plus-redstone budget. Moving the rigid pusher back one plane produced 3,123,090 clear arrangements and zero routed backs in the same search.
 
-An independent check recovered the Round 4 `O3 → T3` handoff at `(2,3,1)`. For the named Round 5 templates, the first connected glue routes from T3 to O3 at `t0 = 0` used 15 glue plus redstone cells on the receiving body. T3 to T3 at `t0 = 1` used 14. Both exceed the allowance of 11 before three riders. These numbers apply to the fixed templates, side covers and connected glue routing used by the search. [Handoff enumeration](handoff.cpp)
+An independent check recovered the Round 4 `O3 → T3` handoff at `(2,3,1)`. For the named Round 5 templates, the first connected glue routes from T3 to O3 at `t0 = 0` used 15 glue plus redstone cells on the receiving body. T3 to T3 at `t0 = 1` used 14. Both exceed the allowance of 11 before three riders. These numbers apply to the fixed templates, side covers and connected glue routing used by the search. Handoff enumeration
 
 ## Six-body ring
 
@@ -26,7 +26,7 @@ The local nine-cell fixture completed the rigid push, two hopper pushes and stic
 
 | Artifact | Encoded PL | Starting blocks | X × Y × Z | SHA-256 |
 | --- | ---: | ---: | --- | --- |
-| [local_witness_pl13.fixture](local_witness_pl13.fixture) | 13 | 16 | 7 × 4 × 3 | `284bbee58360467fe48f4fab4819dd2fe28e84a380003994282e09e974edb538` |
+| local_witness_pl13.fixture | 13 | 16 | 7 × 4 × 3 | `284bbee58360467fe48f4fab4819dd2fe28e84a380003994282e09e974edb538` |
 
 The victim carries six slime blocks, one observer, two redstone blocks, two rigid pistons and two hopping pistons. The fixture also contains an external pusher, an external sticky and a honey pickup. Its four measured loads were **13, 12, 11 and 11**. The honey pickup was the one single glue, redstone or observer deletion that preserved the local four-cell translation.
 
@@ -36,7 +36,7 @@ The witness also fixes a ring offset. Its external pusher is at victim X = −1 
 
 For the shared diagonal pickup with a side observer, the six-body search used half-turn symmetry, six X offsets per link, Y and Z offsets from −6 to +6 and both same-phase partners for each rigid actuator. At PL14, 9,942 of 19,746 candidate triples had connected core routes before rigid actuators. None completed all six paired actuator placements. At PL13, 153 of 261 triples had connected core routes and none completed. Split pickups and opposite hopper lanes also produced no complete ring in the tested rotations. Other placements and routing families remain open.
 
-The [tower generator](towers.cpp) supports four levels on columns 1/4, five on columns 2/5, and an optional level-two hopper transfer to B1/B4. Tower completion and the independent 80-case gate require a closed back ring.
+The tower generator supports four levels on columns 1/4, five on columns 2/5, and an optional level-two hopper transfer to B1/B4. Tower completion and the independent 80-case gate require a closed back ring.
 
 ## Reproduction
 

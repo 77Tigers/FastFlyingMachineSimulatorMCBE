@@ -1,5 +1,7 @@
 # Shared extension designs
 
+`contract-search` and the designs of the experiments, which some examples below use, are at the git tag `before-salvage` (2026-12-24).
+
 `tools/extension_design.py` compiles one JSON design into a contact plan, physical
 contract, ordered prescribed schedule and readable runtime metadata. Its `--check` command
 runs contact preflight and simulation with the same named ports. `--samples`
@@ -10,7 +12,7 @@ From the repository root:
 
 ```powershell
 cargo build --release --manifest-path tools/Cargo.toml --target-dir target --bin extension-prescribe
-python tools/extension_design.py flyers/WIP/experiments/extension_contract_20261011/prescribed_fixture/rear_cap/rear_cap_design.json --out-dir target/rear-design --check
+python tools/extension_design.py tests/fixtures/extension_contract/prescribed_fixture/rear_cap/rear_cap_design.json --out-dir target/rear-design --check
 ```
 
 Use `--order before_natural`, `--order after_natural`, or `--order interleaved`
