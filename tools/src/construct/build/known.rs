@@ -335,6 +335,21 @@ mod tests {
     }
 
     #[test]
+    fn a_piston_fires_twice_in_a_cycle_of_two_rounds() {
+        // Two moves, a rest, one move and a rest: three moves for two pistons.
+        let ring: String = (0..7).map(|i| format!("word {}\n", (0..14).map(|t| if [0, 2, 8].contains(&((t + 14 * 2 - 4 * i) % 14)) { '1' } else { '0' }).collect::<String>())).collect();
+        let arrows: String = (0..7).map(|i| format!("arrow {i} push {} 2\narrow {i} pull {} 1\n", (i + 1) % 7, (i + 6) % 7)).collect();
+        let layout = built(&(ring + &arrows), 1);
+        let twice = |layout: &Layout| layout.world.pistons.iter().filter(|q| q.roles.iter().any(|role| role.shots.len() == 2)).count();
+        assert!(twice(&layout) > 0 && layout.pistons.len() < 21);
+        // They are read back as they are.
+        let again = import::layout(&layout.flyer(layout.limit())).unwrap();
+        assert_eq!((again.problems(), again.loads().len(), again.pistons.len()), (vec![], 7, layout.pistons.len()));
+        assert_eq!(twice(&again), twice(&layout));
+        assert_eq!(missing(&again).unwrap(), Vec::<String>::new());
+    }
+
+    #[test]
     fn pistons_that_go_along_by_chance_take_turns() {
         let layout = built("word 010010010010\nword 100100100100\nword 001001001001\n", 1);
         assert_eq!(layout.pistons.len(), 12);
