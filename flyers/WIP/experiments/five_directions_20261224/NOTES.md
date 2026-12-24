@@ -24,7 +24,12 @@
 | 3 | Which flyers have fewer pistons than 2v / (5 - v), and what does it cost them? | done: it saves blocks, not push limit |
 | 4 | Cut and join the best flyers from 3.75 to 4.4 bps | open: PL36 at 4.17, PL44 at 4.29 |
 | 2 | Every small back with its price, only the light ones built | todo |
-| 1, 4 | **Pistons that fire twice per cycle in the builder**: speeds in between (2.14, 2.78, 3.18, 3.46 bps) are a short and a longer round in turns, and there a piston has time for a shot in each | open |
+| 1, 4 | Pistons that fire twice per cycle in the builder, for the speeds in between | paused: works, no record, see 5 |
+| 2 | **Q1. How light can the very back be, if everything else is free?** Per number of pulls, 0 to 4 | open |
+| 2 | Q2. Which rule stops the core of three at 43? One rule off at a time | todo |
+| 2 | Q4. Which graphs reach 14 on paper? A true minimum per segment, loops up to 6 | todo |
+| 2 | Q3. How far does help from the front travel: only to neighbours? | todo |
+| 2 | Q5. Does symmetry cost anything? | todo |
 
 ## 1. Why speed costs push limit
 
@@ -56,12 +61,29 @@ the shots carry m * (all pistons + all blocks) together. There are as many shots
 So a shot that moves two segments is no gain by itself: it carries both. It only helps if the flyer then has fewer blocks *per piston*, and with fewer pistons it has more. All the
 smallest flyers do share shots, though: fewer pistons and fewer blocks in all. It belongs to direction 5, not to low PL.
 
-What does help for low PL is a piston that fires **twice** per cycle: then there are more shots than pistons (the law has shots per piston in it). At 5 bps - v per cycle there is time for that only below about 2.5 bps.
+What could help is a piston that fires **twice** per cycle: then there are more shots than pistons. There is only time for that in cycles with two rests of 4 ticks, see 5.
 
 ## 4. Longer builds
 
 The builder with many more steps (1,200,000 in place of 100,000, 2 to 4 minutes): **4.17 bps PL36 (was 38), 4.29 bps PL44 (was 45)**, both banked. 3.89 and 4.0 bps stay where they were. Other price growth: no difference.
 Polishing the old flyers with the solver (13 min each) makes segments lighter but not the heaviest.
+
+## 5. Pistons that fire twice per cycle
+
+A cycle of a short and a long round, like `mm ww m ww` (2.14 bps) or `mmm ww mm ww` (2.78), has time for two shots per piston. The builder, the import and the export now know roles
+with several shots (`physics.rs: Shot`), and so do `exact_layout.py` and `tiny.py`. A cycle of 2m + 4 ticks has time for one only, so nothing changes there.
+
+- It works: random phases with free arrows, 5 segments at 2.14 bps, 30 to 40 s: PL15 before, PL10 with it; the explorer made PL9 with 4 segments.
+- **No record.** 2.14 bps PL9 (2.5 bps has PL6), 2.78 bps PL14 (3 bps has PL10). A ring in which each segment is pushed by the one 4 ticks later and pulled once by the one before (`rounds.py`):
+  2.14 bps PL11, 2.78 bps PL14, but the same ring at 3 bps PL13. So the round trip is not lighter at the speeds in between. Chains hanging off the ring made it heavier in 30,000 steps.
+- Not tried: 3.18 and 3.46 bps. Not known to the estimate of the page. `cargo test` was not run yet after the change. 2.73 bps (`eight_segments_30_11`) is worse in a build of 2000 steps (PL16, was PL13), as there is more to choose from.
+
+## 6. PL14 at 3.33 bps: questions that make the search smaller
+
+The core of three (busy segment, back, pusher of the back) weighs 43 in the PL15 flyers and may weigh 42. On paper it is 46 less the pulls that the front does for it: three pulls at slot 3 give 43, 42 takes a
+fourth one, at slot 1, by a puller that reaches 3 blocks back. `core_hunt.py`, 17 graphs with random pulls: 46 at best in short builds (`0_6p_5_7p5p`: 15 15 16), more pulls made it heavier.
+
+A good question is about something that every PL14 flyer has, or makes the problem easier on purpose: a "no" then rules out a whole family. The five are Q1 to Q5 in the table (user, 16:10: start with the very back).
 
 ## Later
 

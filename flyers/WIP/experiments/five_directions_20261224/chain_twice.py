@@ -24,5 +24,5 @@ if __name__ == '__main__':
     with ProcessPoolExecutor(a.parallel) as pool:
         for j, (key, said, took, cells, pistons) in zip(jobs, pool.map(F.ask, jobs)):
             count[j[0].lag, said] += 1
-            if said == 'yes': print('lag', j[0].lag, *key, f'{took:.0f} s', cells, [('pull' if d['sticky'] else 'push', d['roles'][0]['fires'], at) for d, at in pistons], flush=True)
+            if said == 'yes': print('lag', j[0].lag, *key, f'{took:.0f} s', cells, [('pull' if d['sticky'] else 'push', [fire for fire, _ in d['roles'][0]['shots']], at) for d, at in pistons], flush=True)
     print(dict(count))

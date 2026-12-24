@@ -24,7 +24,7 @@ def one(f):
                 for t in W.carried('glue', s, r, side, x2 - x): only[t].add(at)
             else:
                 on = X.PULSE if k.startswith('Obs') else X.STILL
-                if (W.fires((X.POWER, on), s, q, r, side, x2 - x, r.fire)): fire[at] += 1; powered[id(d)] += 1
+                if (W.fires((X.POWER, on), s, q, r, side, x2 - x, r.shots[0])): fire[at] += 1; powered[id(d)] += 1
         for t in r.track.on:
             if len(only[t]) == 1: carry[next(iter(only[t]))] += 1
         carriers.append(len({s for t in r.track.on for _, _, _, s in only[t]}))

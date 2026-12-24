@@ -26,7 +26,7 @@ def world(c, words, slime, most, kinds=(False, True), victims=None):
         for sticky in kinds:
             for moves, fires, own in pistons(c, words, v, sticky, most):
                 # x: so that the lists of roles start at 0. Anyone may carry it
-                spots.append(dict(victim=v, sticky=sticky, face=-1 if sticky else 1, column=len(spots), roles=[dict(moves=own, fire=fires[0], fires=fires, hold=0, x=0, carry=[[True, []]] * c, wait=[], shoves=[])]))
+                spots.append(dict(victim=v, sticky=sticky, face=-1 if sticky else 1, column=len(spots), roles=[dict(moves=own, shots=[(f, 0) for f in fires], x=0, carry=[[True, []]] * c, wait=[], shoves=[])]))
                 shares.append(dict(victim=v, arrow=0, pull=sticky, moves=moves, shoves=[], pistons=1, spots=[len(spots) - 1]))
     return dict(c=c, segments=words, slime=slime, cells=[], pistons=[], at=[], spots=spots, plates=[0] * len(spots), shares=shares, groups=[dict(victim=v, counts=[len(w)]) for v, w in enumerate(words)])
 
@@ -35,12 +35,12 @@ def possible(w):
 
 def write(w, W, found, out, exe, limit):
     """As a flyer, and what the simulator thinks of it."""
-    c = w['c']; quiet = min(range(c), key=lambda t: sum(W.segments[s].goes(t - 1) for s, *_ in found['cells'])); listed = lambda these: ','.join(map(str, these)) or '-'
+    c = w['c']; listed = lambda these: ','.join(map(str, these)) or '-'
     lines = [f"word {''.join('1' if t in s else '0' for t in range(c))} {'slime' if g else 'honey'}" for s, g in zip(w['segments'], w['slime'])]
     lines += [f"cell {s} {k.replace('(', ':').replace(')', '')} {y} {z} {x}" for s, k, y, z, x in found['cells']]
     for i, (d, (y, z, x)) in enumerate(found['pistons']):
-        r = d['roles'][0]; fire = min(r['fires'], key=lambda f: (quiet - f) % c)  # what it did last is what counts for how it looks now
-        lines += [f"piston {d['victim']} {int(d['sticky'])} {d['face']} {i} {y} {z} {x}", f"role {fire} 0 0 {listed(r['moves'])} - - " + ' '.join(['*'] * c)]
+        r = d['roles'][0]; shots = ','.join(f'{fire}:{hold}' for fire, hold in r['shots'])
+        lines += [f"piston {d['victim']} {int(d['sticky'])} {d['face']} {i} {y} {z} {x}", f"role {shots} 0 {listed(r['moves'])} - - " + ' '.join(['*'] * c)]
     text = os.path.splitext(out)[0] + '.txt'; open(text, 'w').write('\n'.join(lines))
     return subprocess.run([exe, 'arrange', '-', text, out, str(limit)], capture_output=True, text=True)
 
@@ -54,7 +54,7 @@ def ask(words, slime, pl, out=None, seconds=60, jobs=1, side=3, long=8, most=9, 
     found, total, loads = X.solve(a, random.Random(1), w, W, [one], list(range(n)), {s: one for s in range(n)}, dict(cells=[], pistons=[]), list(range(n)), room)
     if total is None: return {'INFEASIBLE': 'none'}.get(loads, '?'), time.time() - began, '', []
     said = write(w, W, found, out, exe, pl) if out else None
-    return 'yes', time.time() - began, said and (said.stdout + said.stderr).strip(), found['cells'] + [(d['victim'], 'pull' if d['sticky'] else 'push', d['roles'][0]['fires'], *at) for d, at in found['pistons']]
+    return 'yes', time.time() - began, said and (said.stdout + said.stderr).strip(), found['cells'] + [(d['victim'], 'pull' if d['sticky'] else 'push', [fire for fire, _ in d['roles'][0]['shots']], *at) for d, at in found['pistons']]
 
 if __name__ == '__main__':
     arg = argparse.ArgumentParser(description=__doc__); add = arg.add_argument

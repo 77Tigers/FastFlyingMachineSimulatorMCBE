@@ -25,23 +25,25 @@ class Track:
 
 class Role:
     def __init__(self, c, d):
-        self.track, self.fire, self.hold, self.x, self.c = Track(c, d['moves']), d['fire'], d['hold'], d['x'], c
-        self.fires = tuple(d.get('fires', [self.fire]))  # a piston may fire more than once in a long cycle, each time at the same block of its victim
+        self.track, self.x, self.c = Track(c, d['moves']), d['x'], c
+        self.shots = tuple(map(tuple, d['shots']))  # when it fires, each time at the same block of its victim, and how much longer than it has to it stays out
+        self.fire = self.shots[0][0]
         self.any, self.by, self.wait, self.shoves = [k[0] for k in d['carry']], [frozenset(k[1]) for k in d['carry']], frozenset(d['wait']), frozenset(d['shoves'])
     def at(self, t): return self.x + self.track.made(t)
     def has(self, t, s): return self.any[t] or s in self.by[t]
     def alone(self, t): return None if self.any[t] or len(self.by[t]) != 1 else next(iter(self.by[t]))
     def since(self, t):
-        n = min((t - fire) % self.c for fire in self.fires)
-        return n if n < 1 else 1 if n < 2 + self.hold else n - self.hold
-    def back(self): return self.fire + 2 + self.hold
+        n, hold = min(((t - fire) % self.c, hold) for fire, hold in self.shots)
+        return n if n < 1 else 1 if n < 2 + hold else n - hold
+    def last(self, t): return min((fire for fire, _ in self.shots), key=lambda fire: (t - fire) % self.c)
+    def back(self): return self.fire + 2 + self.shots[0][1]
 
 class Piston:
     def __init__(self, c, d):
         self.victim, self.sticky, self.face, self.roles, self.c, self.raw = d['victim'], d['sticky'], d['face'], [Role(c, r) for r in d['roles']], c, d
     def either(self, role, t):
-        ago = (t - role.fire) % self.c
-        before = lambda o: all(o.track.goes(role.fire + k) == role.track.goes(role.fire + k) for k in range(ago))
+        fire = role.last(t)
+        before = lambda o: all(o.track.goes(fire + k) == role.track.goes(fire + k) for k in range((t - fire) % self.c))
         return (role.since(t) == 3 or role.since(t) > 3 and role.track.goes(t - 1)) and any(o.fire == role.fire and o.track.goes(t) != role.track.goes(t) and before(o) for o in self.roles)
 
 class World:
@@ -89,8 +91,9 @@ class World:
             if self.segments[s].goes(t) and (kind == GLUE and gap == 0 if side else gap == -1 or kind == GLUE and gap == 1): out.append(t)
         return out
     @functools.lru_cache(None)
-    def fires(self, kind, z, q, r, side, d, fire):
-        return all(self.feeds(kind, z, q.face, side, d + self.segments[z].made(t) - r.at(t), t) for t in [fire, *range(fire + 2, fire + 2 + r.hold)])
+    def fires(self, kind, z, q, r, side, d, shot):
+        fire, hold = shot
+        return all(self.feeds(kind, z, q.face, side, d + self.segments[z].made(t) - r.at(t), t) for t in [fire, *range(fire + 2, fire + 2 + hold)])
     @functools.lru_cache(None)
     def clash(self, a, s, b, f, side, d):
         """Two blocks of different segments, d: x of the second minus x of the first."""
@@ -217,7 +220,7 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
         place.append((v, q, at, plate, key)); hint[v] = was
     current = collections.defaultdict(list)
     for d, at in state['pistons']: current[d['victim']].append((W.piston(d, (d['victim'], 'now', d['column'])), tuple(at)))
-    shape = lambda q: (q.sticky, sorted((tuple(sorted(r.track.on)), r.fire, r.hold) for r in q.roles))
+    shape = lambda q: (q.sticky, sorted((tuple(sorted(r.track.on)), r.shots) for r in q.roles))
     first = lambda q, at: (*at[:2], at[2] + min(q.roles, key=lambda r: r.fire).x)  # the same piston may be written with another role first
     for v in rep:
         if v not in free:
@@ -267,11 +270,11 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
             for t in r.track.on:
                 one_of(f'carry {q.victim} {t}', ~v, *[u for _, u in can[t]])
                 for s, u in can[t]:
-                    y_ = riders.setdefault((q.victim, q.sticky, r.fires, r.hold, s, t), None)
-                    if y_ is None: y_ = riders[q.victim, q.sticky, r.fires, r.hold, s, t] = M.new_bool_var('')
+                    y_ = riders.setdefault((q.victim, q.sticky, r.shots, s, t), None)
+                    if y_ is None: y_ = riders[q.victim, q.sticky, r.shots, s, t] = M.new_bool_var('')
                     M.add_bool_or(~v, ~u, y_)
                     if hint[v] and hint[u]: hint[y_] = True
-            for fire in r.fires: one_of(f'power {q.victim} {q.sticky} {fire}', ~v, *[u for side, X, kind, s, u in near if kind not in BLOCKS and W.fires(kind, s, q, r, side, X - x, fire)])
+            for shot in r.shots: one_of(f'power {q.victim} {q.sticky} {shot[0]}', ~v, *[u for side, X, kind, s, u in near if kind not in BLOCKS and W.fires(kind, s, q, r, side, X - x, shot)])
         for g in turns: by_lane[g.lane(y, z)].append((x + g.ahead, v, q, g))
     def image(q, g):
         """The same piston for the image of its victim. Its place, unlike that of a block, has nothing to do with what a segment did before tick 0: that goes into its roles."""
@@ -279,8 +282,7 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
             d = json.loads(json.dumps(q.raw)); d['victim'] = g.names[q.victim]
             for r in d['roles']:
                 for what in ('moves', 'wait', 'shoves'): r[what] = g.late(r[what])
-                r['x'] -= Track(c, r['moves']).made(g.ticks); r['fire'] = (r['fire'] + g.ticks) % c
-                if 'fires' in r: r['fires'] = g.late(r['fires'])
+                r['x'] -= Track(c, r['moves']).made(g.ticks); r['shots'] = sorted([(fire + g.ticks) % c, hold] for fire, hold in r['shots'])
                 r['carry'] = [[any_, [g.names[s] for s in by]] for any_, by in (r['carry'][(t - g.ticks) % c] for t in range(c))]
             W.images[q, g.names[0]] = W.piston(d, (g.names[q.victim], *q.key[1:]))
         return W.images[q, g.names[0]]
@@ -293,7 +295,7 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
     for s in rep:
         own = [v for table in (glue, other, slick) for (f, _), v in table.items() if f == s]; same = {(g.names[s], *g.late([t])): t for g in turns for t in W.segments[s].on}
         size = M.new_int_var(0, 40, ''); M.add(size == sum(own)); sizes.append(len({g.names[s] for g in turns}) * size); load = M.new_int_var(0, 60, f'load{s}'); hint[size] = sum(hint[v] for v in own)
-        for t in W.segments[s].on: M.add(load >= size + sum(y for k, y in riders.items() if same.get(k[4:]) == t))
+        for t in W.segments[s].on: M.add(load >= size + sum(y for k, y in riders.items() if same.get(k[3:]) == t))
         e = M.new_int_var(0, 40, ''); M.add(e >= load - a.pl); over.append((s, load, e))
     # besides that something at random, so that rounds wander among the layouts that are as good
     if a.hard or a.fewest: M.add(sum(e for _, _, e in over) == 0)
@@ -346,7 +348,7 @@ def write(a, state):
     some = lambda these: ','.join(map(str, these)) or '-'; lines = [f"cell {s} {k.replace('(', ':').replace(')', '')} {y} {z} {x}" for s, k, y, z, x in state['cells']]
     for d, (y, z, x) in state['pistons']:
         lines.append(f"piston {d['victim']} {int(d['sticky'])} {d['face']} {d['column']} {y} {z} {x}")
-        for r in d['roles']: lines.append(f"role {r['fire']} {r['hold']} {r['x']} {some(r['moves'])} {some(r['wait'])} {some(r['shoves'])} " + ' '.join('*' if any_ else some(by) for any_, by in r['carry']))
+        for r in d['roles']: lines.append(f"role {','.join(f'{fire}:{hold}' for fire, hold in r['shots'])} {r['x']} {some(r['moves'])} {some(r['wait'])} {some(r['shoves'])} " + ' '.join('*' if any_ else some(by) for any_, by in r['carry']))
     text = Path(a.out).with_suffix('.txt'); text.write_text('\n'.join(lines))
     print(subprocess.run([a.exe, 'arrange', a.flyer, str(text), a.out], capture_output=True, text=True).stdout.strip())
 
