@@ -14,6 +14,27 @@
 - Searches in the background, 10 to 15 minutes each, half of the cores; think in the meantime. No subagents.
 - Bank after the 80 cases whatever is a record, smaller or a new graph within PL+2. Never edit the simulators. No merge into master without the user.
 - Commit after every row.
+- "Didn't work" means "not with this method". Only call something impossible with a proof, and say what the proof covers (user, 19:28).
+- When stuck: which fact is the tool missing, which assumption might be wrong? Then change the method, not just the seeds or the time.
+- A next step that has a name gets done, not suggested.
+- Every lead stays in the list of open leads until there is a proof, a result or a clear reason.
+- After every few failed tries one idea that seems silly.
+
+## Open leads
+
+| Lead | Where it stands |
+| --- | --- |
+| The solver knows how far a connected shape can stretch: 60 times faster or more | redo every question that had no answer: pairs and triples of `loop_of_12_quarter_turns`, `loop_of_3_two_at_15`, `loop_of_6_backs_at_15` with 2 and 3 blocks of room; PL15 and PL14 of the pulled back (72) |
+| More such facts for the solver: what a segment must carry, how many blocks its contacts need at least | not started |
+| A light back (PL13) that is only pulled, by light ones (PL13), the rest PL18 | first builds: back 14 to 15, pullers 14 to 16, rest 19 to 21, and the back is not behind the others yet |
+| Both kinds of back in one loop | not started |
+| Half mv4 (`0112`) that pulls a mmwmmw all four times | only the pistons were looked at, nothing built |
+| Pulls and pushes mixed in one segment (mmwmmw, 2 and 2, PL16): why is that so much better than one kind each (PL21)? | open |
+| Dots (any of several segments may bring a piston) in the searches | not used yet |
+| A segment that shoves near the back | not used yet |
+| 72 per five, two segments with 2 to spare | graph changes of one and two moves: nothing lighter. Not tried: other words for the two light ones, solver with the new fact |
+| PL9 at 3 bps in pieces is possible | the new fact makes `--pieces` and pairs worth another try |
+| PL3 with redstone only, with a reliable speed | needs a piston that two segments can carry; the solver had no answer for 16 of 40 sets of four segments |
 
 ## Table
 
@@ -30,7 +51,10 @@
 | 2 | Q4. Which graphs reach 14 on paper? A true minimum per segment, loops up to 6 | open: paper alone says nearly nothing, see 6 |
 | 2 | Q3. How far does help from the front travel: only to neighbours? | todo |
 | 2 | Q5. Does symmetry cost anything? | done for the bank: not at 3.33 bps, see 6 |
-| 2 | **Q6 (user, 17:20). A back that is pulled 3 or 4 times** and pushes one or two others, 4 pushes in all at most | open |
+| 2 | **Q6 (user, 17:20). A back that is pulled 3 or 4 times** and pushes one or two others, 4 pushes in all at most | done: 72 per five, 70 needed |
+| 2 | **Q7. Can the back and its pusher together lose one connecting block?** Only those two redone, with 2 blocks of room, for every PL15 flyer | open |
+| 2 | **Goal (user, 19:25): one segment at PL13 that is only pulled, only by segments at PL13, behind everything else. All others may be PL18.** Never give up on a lead: the next idea is tried at once | open |
+| 2 | Q8. One loop with both kinds of back | todo |
 
 ## 1. Why speed costs push limit
 

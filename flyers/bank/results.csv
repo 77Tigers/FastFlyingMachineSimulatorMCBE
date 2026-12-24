@@ -268,3 +268,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 32,mv4_only_pulled,1,3334,3333,149,16668
 15,two_copies_half_a_cycle_apart,11,3344,3333,181,40001
 4,redstone_only,6,1673,1667,12,6666
+41,loop_of_13_and_chain_423_long,4,4234,4230,626,67691

@@ -1830,6 +1830,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl41/loop_of_13_and_chain_423_long.flyer": {
+      "sha256": "7ac1654f87ae35569e63c3c4253064fdb5dbf8b29b9e5ed0520b5595cf866232",
+      "ticks": 10000,
+      "distance": 4230,
+      "speed_bps": 4.23,
+      "extensions": 67691,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl41/mmmmww_mmmww_318.flyer": {
       "sha256": "fcc3439dd6a1014d0e575769fb383730883c7f2d8083dff6bd00746d13c299a7",
       "ticks": 10000,

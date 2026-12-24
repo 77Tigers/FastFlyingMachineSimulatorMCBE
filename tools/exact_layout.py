@@ -309,6 +309,19 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
     else: M.minimize(sum(100 * e for _, _, e in over) + sum(rng.randrange(4) * load for s, load, _ in over if s in free))
     # one piece: glue takes along all that touches it, but slick blocks, and every block pushes what is in front of it. Something flows from one block
     # of the core along those ways, and each block uses up one. Only the core brings it to the core, by glue
+    # that alone the solver finds hard to reason with. What follows from it: from end to end along x, y and z together a piece of so many blocks is one shorter than that
+    sizes_of = {s: sum(v for table in (glue, other, slick) for (f, _), v in table.items() if f == s) for s in free}
+    for s in free if 'whole' not in off and not few else ():
+        cells, ends = [at for f, at in glue if f == s], []
+        for i in range(3):
+            low, high = min(at[i] for at in cells), max(at[i] for at in cells); first, last = M.new_int_var(low, high, ''), M.new_int_var(low, high, ''); ends.append(last - first)
+            for k in range(low, high + 1):
+                there = M.new_bool_var('')
+                for at in cells:
+                    if at[i] == k:
+                        for table in (glue, other, slick): M.add_implication(table[s, at], there)
+                M.add(first <= k).only_enforce_if(there); M.add(last >= k).only_enforce_if(there)
+        M.add(sum(ends) + 1 <= sizes_of[s])
     for s in free if 'whole' not in off else ():
         cells, flow = [at for f, at in glue if f == s], collections.defaultdict(list)
         used = {at: glue[s, at] + other[s, at] + slick[s, at] for at in cells}
