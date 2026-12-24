@@ -85,15 +85,18 @@ pub fn explore(options: &Options) {
         let _ = send.send((done.0, Some(done.1)));
     });
     let until = Instant::now() + Duration::from_secs_f64(seconds + LATE);
-    let mut best = layout;
+    // The flyer that it starts from may have the blocks that have to go.
+    let allowed = |layout: Layout| without.allows(&layout).then_some(layout);
+    let mut best = allowed(layout);
     let did = loop {
         let Ok((next, did)) = hear.recv_timeout(until.saturating_duration_since(Instant::now())) else { break None };
-        best = next;
+        best = allowed(next).or(best);
         if did.is_some() { break did; }
     };
     if options.has("--why") {
         print!("{}", did.as_deref().unwrap_or("the builders were not done in time\n"));
     }
+    let Some(best) = best else { return println!("nothing found without those blocks") };
     let mut loads = best.loads();
     loads.sort_by(|a, b| b.cmp(a));
     let words: Vec<String> = best.world.segments.iter().map(|w| (0..w.c).map(|t| if w.goes(t) { '1' } else { '0' }).collect()).collect();

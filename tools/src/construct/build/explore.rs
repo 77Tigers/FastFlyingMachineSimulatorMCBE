@@ -356,7 +356,7 @@ impl Explorer {
         });
         let start = first.as_ref().unwrap_or(start);
         let mut best = Site::new(start.clone());
-        if start.cells.iter().any(|c| without.bars(c.kind, start.world.slime[c.segment])) || start.world.pistons.iter().any(|p| without.piston(p.sticky)) {
+        if !without.allows(start) {
             best.loads.fill(NOTHING);
             best.energy = f64::INFINITY;
         }
@@ -623,8 +623,7 @@ mod tests {
             let (layout, loads) = (&best.layout, &best.loads);
             assert!(loads[0] < 30, "nothing without {blocks}");
             assert_eq!(layout.problems(), Vec::<String>::new());
-            assert!(layout.cells.iter().all(|c| !without.bars(c.kind, layout.world.slime[c.segment])));
-            assert!(layout.world.pistons.iter().all(|p| !without.piston(p.sticky)));
+            assert!(without.allows(layout) && !without.allows(&start));
             let (c, moves) = (layout.world.c, layout.world.segments[0].made(layout.world.c));
             assert!(layout.flies(loads[0], 1, 10));
             assert_eq!(moves * start.world.c, start.world.segments[0].made(start.world.c) * c);
