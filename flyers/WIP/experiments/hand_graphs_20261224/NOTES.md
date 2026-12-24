@@ -242,6 +242,21 @@ m = 20: 1.6 s to 46 ms, m = 25: 53 s to 84 ms, m = 100: 6 s. The same flyers in 
 **Glass in the bar of the pusher** (`glass.py`): the pusher of the back has 14 blocks and a fourth piston that rides along at one tick, as it sits beside its bar
 then. Glass does not stick to pistons, but no glue block of that flyer can be glass: the bar is dragged from its front end, and glass does not pull.
 
+**A solver instead of random changes** (`tools/exact_layout.py`). It takes a flyer, lets some segments change all at once (any cell near them may be glue,
+power, an observer or a rod, any piston of the plan may be anywhere near), and says whether they fit under a push limit. "INFEASIBLE" is a proof for that
+neighbourhood. It has the physics of `construct/physics.rs` (loads, power through others, terracotta), and gives the same loads as the simulator for all
+flyers tried. What it found on 2026-12-24:
+
+- **The wrap.** In any loop of pushes that goes once around the cycle, the segments together reach back 4 blocks, plus 1 per push: 7 for a loop of 3. That is
+  glue which does nothing but connect. Pulls go the other way, but are heavier for other reasons (`batch33.txt`).
+- **What holds PL15 is power, not room.** Near misses: `j_busy_by_next*4` (13 14 13 14 **15** 14 13 13) and `j_join_busy*4` (14 **15** 14 13 14 14 13 9), one
+  segment out of eight types at 15, the pusher. With one rule left out at a time, PL14 is possible at once without the rule that pistons need power, and still not when
+  blocks may touch each other, or pistons may get in the way. It is the power for the three pistons that push the pusher itself, which has to come from a block of
+  the pusher: the busy segment that brings them moves along with them, so its power would be there too early as well.
+- An early version of the solver said "infeasible" to everything with `--hard` (a bound of 0 on the size); nothing in these notes comes from that one.
+- **A gap in the physics of the constructor**: an observer or a rod right in front of a piston, facing it, counts as power for it. It is not: a piston gets none from its front.
+  The builder never places one like that. Not fixed there.
+
 ## Next
 
 - `sc_78` and `q_78_len7`: the back at 14 and its pusher at 14 in one flyer.

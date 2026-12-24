@@ -204,10 +204,13 @@ pub fn arrange(options: &Options) {
             _ => panic!("what is this: {line}"),
         }
     }
+    layout.relays();
     layout.carriers();
     println!("loads {:?}", layout.loads());
     layout.problems().iter().take(10).for_each(|p| println!("      {p}"));
-    layout.flyer(layout.limit()).save(options.word(2, "OUT")).unwrap();
+    let limit = options.maybe(3).map_or(layout.limit(), |n| number(n) as usize);
+    layout.flyer(limit).save(options.word(2, "OUT")).unwrap();
+    if let Some((tick, cell)) = layout.stray(limit, 4) { println!("does not fly: at tick {tick} this is not where it should be: {cell:?}"); }
 }
 
 pub fn spots(options: &Options) {

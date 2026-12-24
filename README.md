@@ -328,6 +328,10 @@ the mmwmmw floor note.
 outputs=[...])` writes a Design as an extension contract (inputs prescribed by `drive.txt`, outputs natural) and runs
 `tools/extension_contract.py` on both orders (`samples=True` for the 80-sample gate). Each input body must be one connected
 piece in the sim (the drive moves the port's cell and what sticks to it): split bodies with loose RBs first.
+[`tools/exact_layout.py`](tools/exact_layout.py) `FLYER --pl N [--free 0,3 | all] [--near 1] [--shift 2] [--hard] [--relays] [--rounds N] [--out OUT.flyer]`
+asks a solver (`pip install ortools`) whether some segments of a flyer can change all at once so that none is over push limit N: any cell near them may be glue, power, a lightning
+rod or an observer, any piston may move nearby. With `--hard` it only answers yes or no, and INFEASIBLE is a proof for that neighbourhood; with `--rounds` it keeps changing a few
+segments at a time. It needs `graph-construct` (`--exe`), which reads and writes the flyers for it (`world`, `arrange`).
 [`tools/spacetime_trace.py`](tools/spacetime_trace.py) `DESIGN.pkl OUT_DIR [before|after]` runs the prescribed sim
 of such an export and, at every slot start, compares each model cell and piston with the sim block there; it prints
 the first slot where they differ, with model names (to find why a design that passes `check()` fails in the sim).
