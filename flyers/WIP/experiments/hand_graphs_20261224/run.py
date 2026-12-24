@@ -1,11 +1,7 @@
 """Builds graphs that were written by hand. run.py EXE OUT SECONDS FILE..   The format is explained in batch1.txt. Short builds first, the best ones get longer ones."""
 import sys,re,subprocess,time,os,threading,concurrent.futures as cf
 exe,out,secs,*files=sys.argv[1:]; os.makedirs(out,exist_ok=True); end=time.time()+float(secs)
-base={'A':(0,1,2,3),'K':(0,1,2,4),'G':(0,1,3,4),'B':(0,1,2),'C':(0,1,3)}
-def word(n):
-    if set(n)<={'0','1'} and len(n)>4: return n
-    slots=5 if n[0] in 'BC' else 6  # 3 bps: 3 moves in 10 ticks
-    s={(k+int(n[1:]))%slots for k in base[n[0]]}; return ''.join('10' if k in s else '00' for k in range(slots))
+from words import text as word
 G={}
 for f in files:
     for l in open(f):

@@ -1,0 +1,14 @@
+# Words with odd gaps. W = 2325 (moves at 0, 2, 5, 7) can push all moves of a mmmmww segment that is 3 or 8 ticks earlier, and mmmmww segments that are
+# 4 and 9 ticks later push it twice each: those are the same two. So like the mmwmmw core, but with the two sides 5 and 7 ticks apart instead of 6.
+odd_core: 2226+0 2325+3 2226+7 : 1p4 / 0p2 2p2 / 1p4
+odd_base: 2226+0 2325+3 2226+7 2226+8 2226+3 2226+4 2226+11 : 1p3 3l1 / 2p2 0p2 / 1p3 4l1 / 0p3 5l1 / 2p3 6l1 / 3p4 / 4p4
+odd_base_long: 2226+0 2325+3 2226+7 2226+8 2226+3 2226+4 2226+11 2226+0 2226+7 : 1p3 3l1 / 2p2 0p2 / 1p3 4l1 / 0p3 5l1 / 2p3 6l1 / 3p4 / 4p4 / 5p4 / 6p4
+odd_core*2: 2226+0 2325+3 2226+7 : 1p4 / 0p2 2p2 / 1>p4
+odd_core*4: 2226+0 2325+3 2226+7 : 1p4 / 0p2 2p2 / 1>p4
+odd_base*2: 2226+0 2325+3 2226+7 2226+8 2226+3 2226+4 2226+11 : 1p3 3l1 / 2p2 0p2 / 1>p3 4l1 / 0p3 5l1 / 2p3 6l1 / 3p4 / 4p4
+odd_base*4: 2226+0 2325+3 2226+7 2226+8 2226+3 2226+4 2226+11 : 1p3 3l1 / 2p2 0p2 / 1>p3 4l1 / 0p3 5l1 / 2p3 6l1 / 3p4 / 4p4
+# only one chain: the side with 2226+7 has nothing else to push
+odd_one: 2226+0 2325+3 2226+7 2226+8 2226+4 2226+0 : 1p3 3l1 / 2p2 0p2 / 1p4 / 0p3 4l1 / 3p4 / 4p4
+odd_other: 2226+0 2325+3 2226+7 2226+3 2226+11 2226+7 : 1p4 / 2p2 0p2 / 1p3 3l1 / 2p3 4l1 / 3p4 / 4p4
+# two W, one at +3 and one at +8 of the same back
+odd_two: 2226+0 2325+3 2325+8 2226+7 2226+5 : 1p2 2p2 / 0p2 3p2 / 0p2 4p2 / 1p4 / 2p4

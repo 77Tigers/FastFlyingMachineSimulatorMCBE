@@ -1,0 +1,15 @@
+# Loops without any chain: each segment pushed 3 times by the next one and pulled once by the one that it pushes itself. All carry 4 and get 4.
+bare*1: A0 A2 A4 : 1p3 2l1 / 2p3 0l1 / 0p3 1l1
+bare*2: A0 A2 A4 : 1p3 2<l1 / 2p3 0l1 / 0>p3 1l1
+bare*4: A0 A2 A4 : 1p3 2<l1 / 2p3 0l1 / 0>p3 1l1
+bare_push*4: A0 A2 A4 : 1p4 / 2p4 / 0>p4
+bare_cross*4: A0 A2 A4 : 1p3 2l1 / 2p3 0l1 / 0>p3 1l1
+bare_all*4: A0 A2 A4 : 1>p3 2l1 / 2>p3 0l1 / 0>p3 1l1
+# every segment is busy: pushes the next one of the loop, and the start of a leaf that pulls it back
+leaf*4: A0 A2 A4 A4 A0 A2 : 1p3 4l1 / 2p3 5l1 / 0>p3 3l1 / 0p4 / 1p4 / 2p4
+leaf_mix*4: A0 A2 A4 A4 : 1p3 3l1 / 2p3 0l1 / 0>p3 1l1 / 0p4
+leaf_two*4: A0 A2 A4 A4 A0 : 1p3 3l1 / 2p3 4l1 / 0>p3 1l1 / 0p4 / 1p4
+# the leaf gets a pull too, by its own leaf
+leaf_mix2*4: A0 A2 A4 A4 A2 : 1p3 3l1 / 2p3 0l1 / 0>p3 1l1 / 0p3 4l1 / 3p4
+leaf_mix3*4: A0 A2 A4 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0>p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p4
+leaf_mix4*4: A0 A2 A4 A4 A2 A0 A4 A2 : 1p3 3l1 / 2p3 0l1 / 0>p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p4 / 6p4

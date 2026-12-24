@@ -1,0 +1,19 @@
+real: B0 B3 B1 B4 B2 B0 B3 B1 B4 B1 B4 B2 B0 B3 B1 B4 B2 : 2l1 4l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3 / 1p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p2 14l1 / 13p2 15l1 / 14p3 / 3p3
+t_19: B0 B3 B1 B4 B2 B0 B3 B1 B4 B2 B1 B4 B2 B0 B3 B1 B4 B2 : 2l1 17l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 17l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p2 9l1 / 8p3 / 1p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p2 14l1 / 13p2 15l1 / 14p2 16l1 / 15p3 / 3p3
+t_xy: B0 B3 B1 B4 B2 B0 B3 B1 B4 B1 B4 B2 B0 B3 B1 B4 B2 B1 : 17l1 16l1 1l1 / 0p2 17l1 / 1p2 3l1 / 2p2 16l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3 / 1p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p2 14l1 / 13p2 15l1 / 14p3 / 3p3 / 1p3
+t_y: B0 B3 B1 B4 B2 B0 B3 B1 B4 B1 B4 B2 B0 B3 B1 B4 B1 : 16l1 4l1 1l1 / 0p2 16l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3 / 1p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p2 14l1 / 13p2 15l1 / 14p3 / 1p3
+t_y1: B0 B3 B1 B4 B2 B0 B3 B1 B4 B1 : 9l1 4l1 1l1 / 0p2 9l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3 / 1p3
+t_x1: B0 B3 B1 B4 B2 B0 B3 B1 B4 B2 : 2l1 9l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 9l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3 / 3p3
+t_xy1: B0 B3 B1 B4 B2 B0 B3 B1 B4 B2 B1 : 10l1 9l1 1l1 / 0p2 10l1 / 1p2 3l1 / 2p2 9l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3 / 3p3 / 1p3
+t_late: B0 B3 B1 B4 B2 B0 B3 B1 B4 B4 B2 B0 B3 B1 B4 B2 : 2l1 15l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 15l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3 / 2p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p2 14l1 / 13p3 / 3p3
+t_late_y: B0 B3 B1 B4 B2 B0 B3 B1 B4 B4 B2 B0 B3 B1 B4 B1 B2 : 15l1 16l1 1l1 / 0p2 15l1 / 1p2 3l1 / 2p2 16l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3 / 2p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p2 14l1 / 13p3 / 1p3 / 3p3
+t_two: B0 B3 B1 B4 B2 B0 B3 B1 B3 B1 B4 B2 B0 B3 B1 B2 : 9l1 15l1 8l1 / 0p2 2l1 / 1p2 3l1 / 2p2 15l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p3 / 0p2 9l1 / 8p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p2 14l1 / 13p3 / 3p3
+t_two_xy: B0 B3 B1 B4 B2 B0 B3 B1 B3 B1 B4 B2 B0 B3 B1 B2 B1 : 16l1 15l1 8l1 / 0p2 2l1 / 1p2 3l1 / 2p2 15l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p3 / 0p2 16l1 / 8p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p2 14l1 / 13p3 / 3p3 / 8p3
+t_cross: B0 B3 B1 B4 B2 B0 B3 B1 B4 B1 B4 B2 B0 B3 B1 B4 B2 : 2l1 16l1 1l1 / 0p2 2l1 / 1p2 10l1 / 2p2 16l1 / 3p2 12l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3 / 1p2 3l1 / 9p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p2 14l1 / 13p2 15l1 / 14p3 / 3p3
+t_cross2: B0 B3 B1 B4 B2 B0 B3 B1 B4 B1 B4 B2 B0 B3 B1 B4 : 2l1 11l1 1l1 / 0p2 2l1 / 1p2 10l1 / 2p2 11l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3 / 1p2 3l1 / 9p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p2 14l1 / 13p2 15l1 / 14p3
+t_x_x2*2: B0 B3 B1 B4 B2 B0 B3 B1 B2 : 2l1 8>l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 8l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p3 / 3p3
+t_x_x4*4: B0 B3 B1 B4 B2 B0 B3 B1 B2 : 2l1 8>l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 8l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p3 / 3p3
+t_y_x4*4: B0 B3 B1 B4 B2 B0 B3 B1 B1 : 8l1 4>l1 1l1 / 0p2 8l1 / 1p2 3l1 / 2p2 4l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p3 / 1p3
+t_xy_x4*4: B0 B3 B1 B4 B2 B0 B3 B1 B1 B2 : 8l1 9>l1 1l1 / 0p2 8l1 / 1p2 3l1 / 2p2 9l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p3 / 1p3 / 3p3
+t_19_x2*2: B0 B3 B1 B4 B2 B0 B3 B1 B4 B1 B4 B2 B0 B3 B1 B4 B2 : 2l1 16>l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 16l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3 / 1p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p2 14l1 / 13p2 15l1 / 14p3 / 3p3
+t_19b_x2*2: B0 B3 B1 B4 B2 B0 B3 B1 B4 B1 B4 B2 B0 B3 B1 B4 B2 : 2>l1 16l1 1l1 / 0p2 2l1 / 1p2 3l1 / 2p2 16l1 / 3p2 5l1 / 4p2 6l1 / 5p2 7l1 / 6p2 8l1 / 7p3 / 1p2 10l1 / 9p2 11l1 / 10p2 12l1 / 11p2 13l1 / 12p2 14l1 / 13p2 15l1 / 14p3 / 3p3

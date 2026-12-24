@@ -136,10 +136,11 @@ build flyers by hand. Explore many directions. Merge into master only with the u
 | Lead | Status |
 | --- | --- |
 | Why does the builder never get both pairs of `sc_78` at 14? Compare seeds 82 and 83 | done: back + pusher stay at 29, see below |
-| PL9 at 3 bps: several copies, a back that is only pulled (`batch34.txt`, `batch36.txt`) | open |
-| The mmwmmw core in several copies (`batch37.txt`) | open |
+| PL9 at 3 bps: several copies, a back that is only pulled (`batch34.txt`, `batch36.txt`) | done: PL11 |
+| The mmwmmw core in several copies (`batch37.txt`) | done: PL16 |
 | PL14 at 3.33 bps: move one block of work from the pusher of the back to the start of the chain | open |
-| Improve the builder in general, measured with `graph-construct race` | open |
+| The fewest blocks at 3.33 bps and 3 bps (`small.py`) | open |
+| Improve the builder in general, measured with `graph-construct race` | todo |
 
 New in `run.py`: `name*4:` is four copies in a round (`2<p3`: segment 2 of the copy before, `2>p3`: of the next one); `3p` without a number
 leaves the count to the builder; B = mmmww and C = mmwmw are the words of 3 bps. `moves_table.py EXE 3` has the table for those.
@@ -165,6 +166,33 @@ gave PL15 three times.
 
 **A back that is only pulled, at 3.33 bps** (`batch35.txt`): K4 is the bridge from even to odd slots, so one back can get all four
 pulls: PL18 with 11 segments. The early pulls are what makes it heavy.
+
+### Rows done after that
+
+**3 bps** (`batch34.txt`, `batch36.txt`, `trees38.txt`). A back that is only pulled, at slots 0, 1 and 2 by three segments of the chain that it
+starts itself, beats a loop of five that is pushed all around: PL11 to PL12 against PL12 to PL13 at equal effort. Four copies (36 segments) and
+one with 13 segments get PL11 (banked). No PL10 or PL9. In the PL10 flyers all segments are at 7 to 10, 9.6 on average, so PL9
+needs another idea, not another round of these.
+
+**mmwmmw cores in copies** (`batch37.txt`): 2 and 4 copies, PL16 and PL17, the same as one. Two joined cores are a ring of 6 at PL17.
+
+**Changing graphs automatically** (`evolve.py`, `top.py`): changes the graph of one copy, builds all copies, keeps the light ones. 405 tries from the
+loop of 12 and 789 from the hand graphs of one copy: nothing lighter than the hand graphs, only the same graph with pulls to another copy. So these graphs
+are a local optimum for changes of one or two arrows, segments or words. At 3 bps (671 tries) the best has fewer pulls at the ends of the chains.
+
+**Words with odd gaps** (`all_words.py`, `batch39.txt`). All 10 words of 4 moves in 12 ticks, and who can move whom. 2325 (moves after 2, 3, 2 and
+5 ticks) can push all moves of a mmmmww segment 3 or 8 ticks earlier, and is pushed twice each by those 4 and 9 ticks later: the same two. That is a
+core of three like the mmwmmw one. PL20 with 3 segments, PL18 with 6 to 8 (`evolve.py`), 2 or 3 worse than mmwmmw. Two banked.
+
+**Loops without a chain** (`batch40.txt`): all segments carry 4 pistons and get 4. PL17 with only pushes (loop of 12), PL18 with a pull each. The chains are
+what makes PL15: they take over the pulls and are light themselves.
+
+**Between 3 and 3.33 bps** (`batch41.txt`, `batch42.txt`)
+
+- 13 ticks, 3.08 bps: the graph of the PL15 flyers with one lag of 5 ticks instead of 4: PL21, most lags cannot be built. The PL18 one stays the best.
+- 22 ticks, 3.18 bps (mmmmww mmmww): flies, PL41, 7 pistons and 7 power blocks per segment. **A gap in the builder**: a piston fires once per
+  cycle there, but here the pistons of the first three moves could fire again 12 ticks later, so 4 would do. Not worth fixing for a low PL: with
+  4 pistons per segment it still cannot be lighter than 3.33 bps, which is faster.
 
 ## Next
 

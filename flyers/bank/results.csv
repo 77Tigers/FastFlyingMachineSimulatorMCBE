@@ -207,3 +207,10 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 16,mmwmmw_core_seven_segments,7,3341,3334,102,23331
 15,loop_of_6_backs_at_15,4,3338,3334,262,66664
 15,loop_of_12_quarter_turns,8,3341,3333,440,106664
+20,three_segments_gaps_2325_333,14,3347,3333,54,9999
+19,gaps_2325_core_two_chains,9,3343,3334,148,29999
+16,four_mmwmmw_cores_quarter_turns,10,3344,3334,512,119992
+17,two_mmwmmw_cores_joined,12,3346,3334,104,20000
+11,four_backs_quarter_turns_3bps,10,3010,3000,396,108000
+11,thirteen_segments_3bps,6,3006,3000,137,39000
+22,only_pulls_twelve_mmwmmw,15,3349,3334,248,40000
