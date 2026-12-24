@@ -90,19 +90,22 @@ const fresh=()=>painting?.fresh??(!!flyer?.graph&&flyer.shape===shapeOf(graph));
 let painting=null; // {fresh} during a paint, which asks for it many times
 
 // ---- The flyer in view
-let worker=null,job=0;
+let worker=null,job=0,running=null; // running: the flyer that the worker has; another one may be in view by now
 function startWorker(){
   worker=new Worker(new URL('./worker.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
   worker.onerror=event=>{
-    worker.terminate();worker=null;if(flyer)flyer.asked=false;
+    worker.terminate();worker=running=null;
     say(`Could not read the flyer: ${event.message||'the code did not load. The site may be unreachable, or an ad blocker may be stopping it'}`);
   };
-  worker.onmessage=({data})=>{if(data.job===job)measured(data);};
+  worker.onmessage=({data})=>{
+    if(data.job!==job)return;
+    if(running===flyer)measured(data);else running=null; // so that it runs again when an undo brings it back
+  };
 }
 /** Runs the flyer in view if that is still to be done and the graph can be seen. */
 function examine(unseen=false){
-  if(!flyer||flyer.found||flyer.asked||!port.engine()||!board.clientWidth&&unseen!==true)return;
-  flyer.asked=true;
+  if(!flyer||flyer.done||running===flyer||!port.engine()||!board.clientWidth&&unseen!==true)return;
+  running=flyer;
   if(!worker)startWorker();
   worker.postMessage({job:++job,module:port.engine(),bytes:flyer.bytes});
   if(!graph.nodes.length)say('Simulating…');
@@ -125,7 +128,7 @@ function show(bytes,how={}){
     const was=graph;graph=copyOf(how.saved.graph);
     if(how.undone&&how.saved.drawing===drawing)stayPut(was);else drawing=how.saved.drawing??{};
     if(!how.undone){view.moved=false;selection=new Set();}
-    flyer=how.saved.flyer;flyer.asked=!!flyer.found;$('cycle').value=graph.cycle??'';wanted=shapeOf(graph);
+    flyer=how.saved.flyer;$('cycle').value=graph.cycle??'';wanted=shapeOf(graph);
     if(how.saved.locked)locked=new Set(how.saved.locked);
     refresh();examine();
     if(!view.moved)fit();
