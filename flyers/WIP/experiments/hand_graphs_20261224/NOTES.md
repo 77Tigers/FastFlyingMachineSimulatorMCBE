@@ -112,6 +112,7 @@ strict). A mmwmmw segment `G0` can be pulled twice by `A2` and twice by `A5`, an
 - *What holds PL15.* The pusher of the back is a straight bar of 10 glue (2 behind, 4 between, 4 in front) with 1 power and 3
   pistons: 14. In `sc_78` a fourth piston rides along at one moment, when the update order lets the bar move before the
   busy segment. In `q_78_len7`, seed 47 it does not (14), but there the backs have 11 glue: 15. PL14 needs both at once.
+  `sc_78` itself does both, in different builds: seeds 82 and 85 have the backs at 14, seed 83 the pushers (700,000 steps).
 - Chains of 6 to 8 on the loop of 6 (`u_*`): PL15 in most, the core stays the only heavy part. Its pulls from the other copy with
   chains of 7 (`x_*`): PL16, or PL15 with eight at 15.
 - Worse: a push less for one of the two (`i_*`), pulls at another moment than the last one (`w_slot1_*`, PL17 to PL20), pulls of
