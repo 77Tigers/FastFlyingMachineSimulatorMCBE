@@ -29,11 +29,11 @@ flyers and the tests pass. Branch `builder-long-cycles`, not pushed or merged.
 
 **3.57 bps at PL19** (before: 20), banked, 80/80: the loop at the back of the old record, cut and joined to a copy of itself. 22 segments.
 
-**PL14 at 3.33 bps**: not found. The three segments at the back weigh 43 in every build and 42 is needed. A solver (`tools/exact_layout.py`) shows for the four nearest flyers that
-changing the pusher of the back together with any one of its partners is not enough. It is not a matter of total weight: the average is 12.7 to 13.4 (`tools/riders.py`).
+**PL14 at 3.33 bps**: not found. The three segments at the back weigh 43 in every build and 42 is needed. A solver (`tools/exact_layout.py`) proves for the two nearest flyers that
+no layout close to them gets there, even when all three change at once. It is not a matter of total weight: the average is 12.7 to 13.4 (`tools/riders.py`).
 
 **PL9 at 3 bps** looks further away: it needs 6 blocks per segment on average and the best ever is 6.05.
 
-**A short loop for every odd number of moves** (`odd.py`): flies for 3.57 to 4.41 bps after about 1,500 steps, but beats the long loop only at 3.57 bps.
+**A short loop for every odd number of moves** (`odd.py`): flies for 3.57 to 4.41 bps after about 1,500 steps, but beats the long loop only at 3.57 bps. At 3 bps it gives PL12.
 
 Void: "infeasible" answers of the solver from before 09:40, which were a mistake in the solver.

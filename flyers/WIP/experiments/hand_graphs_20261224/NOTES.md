@@ -143,7 +143,7 @@ build flyers by hand. Explore many directions. Merge into master only with the u
 | m moves in 2m + 4 ticks with one rule (`nk.py`) | done: lower PL for m = 6 to 14, not for 15 and more |
 | Three segments for every m (`trio.py`) | done: up to m = 100, 4.90 bps, all banked ones 80/80 |
 | Improve the builder in general, measured with `graph-construct race` | todo |
-| **PL14 again (user, from 08:50 on): busy + back + pusher weigh 43 at least, 42 is needed.** 1. the piston that rides along; 2. a block that is no glue at that spot; 3. work for the glue that only connects; 4. split the busy job over copies; 5. solve the three exactly | open |
+| **PL14 again (user, from 08:50 on): busy + back + pusher weigh 43 at least, 42 is needed.** 1. the piston that rides along; 2. a block that is no glue at that spot; 3. work for the glue that only connects; 4. split the busy job over copies; 5. solve the three exactly | not reached: 5 is done for the two best near misses, PL14 is not possible near them; 1 to 4 did not get the core below 43 |
 
 New in `run.py`: `name*4:` is four copies in a round (`2<p3`: segment 2 of the copy before, `2>p3`: of the next one); `3p` without a number
 leaves the count to the builder; B = mmmww and C = mmwmw are the words of 3 bps. `moves_table.py EXE 3` has the table for those.
@@ -263,6 +263,8 @@ flyers tried. What it found on 2026-12-24:
 
 - 3.33 bps, PL14, the four near misses (`j_busy`, `j_join`, `g5`, `j_pusher`): the pusher with any one of its 7 partners: not possible. With two partners: not possible
   for the trios without the back (`j_pusher` not finished); open with the back.
+- **The whole core at once** (`j_join_busy_x4_21`, all four copies the same): busy + back + pusher: not possible (91 s). Pusher + back + chain start: not possible (64 s).
+  All four of them: not possible (105 s). The core of `j_busy_by_next_x4_22`: not possible (258 s).
 - 3.57 bps, PL19, `wave11_3p57`: the segment at 20 with any other one: not possible.
 - 3.89 bps, PL26, `loop_of_9_and_chain_389`: open after 6 minutes.
 
@@ -307,6 +309,19 @@ segment at 20 with 1.5 million steps (4 seeds). Joined at another arrow, or in f
 
 **A short loop for every odd number of moves** (`odd.py`), which is what `wave11_3p57` has: the back makes its last move 4 ticks late, so that the loop closes after (m + 1) / 2 segments
 instead of m + 2. It flies for m = 5, 7, 9, 11, 13 and 15 at the first try, after 1,500 to 3,000 steps.
+
+**The short loop at 3 bps** (m = 3, 92 builds, `short_loop_3bps.log`): PL12, against PL11 for the graphs of the PL10 flyers at equal effort. The rule itself needs a change there: the pull on
+segment 1 has to come from segment 2. The PL10 flyers cut and joined to a copy: PL11 to PL14, average load 10.0 or more, where PL9 needs 9 or less.
+
+At 3.57 bps the rule with a chain of 9 in two copies (`o_5_9*2`, 26 segments) gives PL19 again, in one build of five (250,000 steps). At the other speeds the short loop does not beat the bank:
+3.89 bps PL28 (27), 4.09 PL37 (35), 4.23 PL48 (42), 4.33 PL57 (51), 4.41 PL67 (60), all with 40,000 to 350,000 steps.
+
+**42 more graphs for PL14** (`batch43.txt`): PL15 at best.
+
+- One push of the pusher comes from the busy segment of the other copy (`split_pusher*2`): PL15 in 3 of 3 long builds, but the core is 15 15 15.
+- A loop of 6 of which only one half starts a chain (`one_67`): PL16. The bare half does not relieve the other one.
+- Odd words in the core, as in the PL19 flyer at 3.57 bps: PL18 to PL23 with 8,000 steps, against PL16 for the usual graph.
+- A second pull instead of a push, a second or third chain: PL17 to PL19 with 20,000 steps.
 
 ## Next
 
