@@ -66,7 +66,7 @@ const sameBytes=(a,b)=>a.length===b.length&&a.every((byte,i)=>byte===b[i]);
 
 /** The graph panel of the page. `port` is what the page does for it: engine(): the compiled simulator; install(bytes, how): puts a flyer in view,
  * which must come back as show(bytes, how); origin(bytes): where it would put that one; icon(label): a drawing of a block; remember(): an undo step before a change (moving segments is none); undo(), redo(), canUndo(); seen(bodies): how far
- * right (z) and up (y) the camera sees them; dragging(): whether the mouse holds the flyer; editing(): whether the graph may be changed; point(item), pick(item): {body} or {arrow} as numbered in the flyer, or null; choose(): the graph gets the keys, null if it had them, else {pulls: S is held}; bankPl(bps): the lowest PL in the bank for that speed, or null; save(): after a change;
+ * right (z) and up (y) the camera sees them; dragging(): whether the mouse holds the flyer; editing(): whether the graph may be changed; point(item), pick(item): {body} or {arrow} as numbered in the flyer, or null; choose(): the graph gets the keys, null if it had them, else {pulls: S is held}; bankPl(bps): the lowest PL in the bank for that speed, or null; edited(): the user changed something; save(): it only looks different;
  * measured(): the flyer in view has been run. */
 export function graphPanel(port){
 const board=$('board');
@@ -277,10 +277,10 @@ function changed(){
   [selection,locked]=[selection,locked].map(set=>new Set([...set].filter(name=>names.has(name))));
   refresh();
   if(shapeOf(graph)!==wanted)wantFlyer();
-  port.save();
+  port.edited();
 }
 /** Segments were moved: no undo step, and nothing to build. */
-function placed(){refresh();port.save();}
+function placed(){refresh();port.edited();}
 /** After anything that may change what is shown. */
 function refresh(){
   aim();update();showFacts();draw();wantAdvice();
@@ -834,7 +834,7 @@ function showAdvice(){
 /** Makes a suggestion: one undo step. Arrows keep their order, so that the drawing does not jump. A built one brings its flyer. */
 function take(one){
   if(!port.editing())return note('Switch to Edit mode to make a suggestion');
-  if(one.find){preview=null;takeFind(one);port.save();return showAdvice();}
+  if(one.find){preview=null;takeFind(one);port.edited();return showAdvice();}
   port.remember();
   const {nodes,arrows,added}=afterAdvice(one),key=arrow=>nameOf(arrow),next=new Map(arrows.map(arrow=>[key(arrow),arrow]));
   graph.nodes.push(...nodes.filter(node=>added.has(node.name)));
@@ -1276,7 +1276,7 @@ function lockHovered(){
   const names=(hover?.node&&!selection.has(hover.node)?[hover.node]:[...selection]).filter(name=>!isDot(name)),on=names.some(name=>!locked.has(name));
   if(!names.length)return;
   for(const name of names)if(on)locked.add(name);else locked.delete(name);
-  finds=[];again();refresh();port.save();
+  finds=[];again();refresh();port.edited();
 }
 function holdSticky(held){
   if(sticky===held)return;
