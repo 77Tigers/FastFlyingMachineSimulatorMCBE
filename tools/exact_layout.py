@@ -258,6 +258,20 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
                         put(var, q, at, plate, q.key, was)
                 M.add(sum(mine) == sh['pistons'] * use)
         for q, at in spare: print('segment', v, 'has a piston that the plan does not know', at, shape(q), 'contact', W.contact(q, q.roles[0]), [(k, x) for (y, z, x), k in now[v].items() if (y, z) == at[:2]])
+    # a part of the question: for each SEGMENT NUMBER in turn, the next of the places where a pusher of that segment can be that has one is this one, counted from the last one that was named. After all of them
+    # comes the part in which no other place has one. All parts together are the whole question
+    order, start = {}, collections.Counter()
+    for v, i in zip(*[iter(getattr(a, 'case', None) or ())] * 2):
+        if v not in order:
+            spots = collections.defaultdict(list)
+            for u, q, at, _, _ in place:
+                if q.victim == v and not q.sticky: spots[at].append(u)
+            order[v] = [spots[at] for at in sorted(spots, key=lambda at: (-len(spots[at]), at))]
+        rest = order[v][start[v]:]
+        if i > len(rest): print('no such case, there are', len(rest) + 1); return state, None, 'NO CASE'
+        M.add(sum(u for some in rest[:i] for u in some) == 0)
+        if i < len(rest): M.add(sum(rest[i]) >= 1)
+        start[v] += i + 1
     riders = {}
     for v, q, (y, z, x), plate, key in place:
         base = x + W.contact(q, q.roles[0]); near = [b for b in around(y, z) if abs(b[1] - x) <= FAR]
@@ -396,6 +410,7 @@ def main():
     add('--exe', default=str(ROOT / 'target/release/graph-construct.exe')); add('--jobs', type=int, default=8); add('--seed', type=int, default=0); add('--out'); add('--verbose', action='store_true'); add('--hard', action='store_true', help='only looks for a flyer without a block too many: much quicker to show that there is none')
     add('--fewest', action='store_true', help='the fewest blocks that stay under the push limit')
     add('--pieces', action='store_true', help='segments may be in several pieces, but as few as possible: how far this is from a flyer with that push limit. With --rounds it goes on until every segment is in one piece')
+    add('--case', type=int, nargs='+', metavar='SEGMENT NUMBER', help='only a part of the question, by where the pushers of these segments are: tools/cases.py asks them all')
     add('--slick', action='store_true', help='also with glazed terracotta'); add('--relays', action='store_true', help='also with power through the glue of another segment where the flyer does not have that yet'); add('--quiet', action='store_true'); add('--no-hint', action='store_true')
     add('--off', nargs='*', default=[], choices=RULES, help='leaves out rules, to see what they cost: ' + '; '.join(f'{k}: {v}' for k, v in RULES.items()))
     add('--set', default='', help='more parameters of the solver: NAME=NUMBER ..')

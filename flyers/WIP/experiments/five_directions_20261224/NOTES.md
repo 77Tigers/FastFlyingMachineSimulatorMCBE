@@ -243,6 +243,27 @@ A push moves what is in front and a pull what is behind, so a loop with a run of
 - The loops themselves (`back_and_forth.py`: 3, 6 or 9 mmwmmw segments, any number of them pulled, the rest pushed): **PL21 to PL23** at 80,000 steps, about the same for every number of pulls. mmwmmw loops in which every segment gets
   2 pushes **and** 2 pulls are PL16. So pulls do help, but mixed within one segment, not one after the other: a segment with one kind of partner needs all four contacts on one side.
 
+## 7. The law of reaching back (user's question, 20:20; `reach.py`)
+
+Every push or pull is a step from the glue that brings the piston to the block that it moves. As x, with every segment counted as if it moved evenly, and glue beside the piston:
+
+- a push by a segment that runs `lag` ticks later: **3 - lag / 6** forward (+2.33 for the normal push, 4 ticks later); glue right behind the piston: 1 more
+- a pull: **-1 - lag / 6**, so back (-2.33 for the pull in the last slot, 8 ticks later)
+
+Around a closed loop these steps have to be made up for by its segments, each by the distance between the blocks where it is moved and the glue with which it brings pistons. So for mmmmww:
+
+> **What a loop has to reach back = 3 x pushes - pulls - 2 x laps** (a lap is 12 ticks of lag)
+
+- Three pushes, one lap: 9 - 2 = **7**, always, also in longer loops: 7 per lap. The PL15 flyers spend 11 to 12 connecting blocks on it: 7 blocks of reach by two segments need 5 between, so **about half is sideways**.
+- One push there and one pull back (8 ticks later): 3 - 1 - 2 = **0**. Nobody has to reach at all.
+- Pulls only: negative, somebody has to reach *forward*.
+- So the best loops have 3 x pushes = pulls + 2 x laps. This is sharper than "no loop of pushes only", and holds for every loop in the graph at once.
+
+The solver obeys this law (it comes out of the pistons), but no tool used it to choose graphs until now.
+
+**Splitting a question into parts** (`tools/cases.py`): the back and its pusher of `loop_of_12_quarter_turns` with 2 blocks of room, PL14: 1302 parts proven impossible, 62 not answered yet after 17 minutes (log in the scratchpad), after no answer
+in 500 s as one question. All sets that were asked with the back but without its pusher are proven impossible.
+
 ## Later
 
 
