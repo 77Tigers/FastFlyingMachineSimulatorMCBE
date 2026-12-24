@@ -183,7 +183,7 @@ makes. With 7 blocks that leaves room for 4 pushes. `five_segments_3p33` makes 5
 - **The other cut** (`cut_join.py .. 2 2`: only segment 0 pushes 2 of the *other* copy): PL16 with **72 per core**, `16 16 16 12 12` (600,000 steps, seed 2 of 12). The lightest five so far; two of them have 2 to spare.
   Single changes (116, 25,000 steps): no less than 73. Banked as `two_pulled_backs_72`.
   The two best of those changes at 600,000 steps, 6 seeds each: 73 to 81 per core, one or two kinds of segment at 16 (`16 15 15 14 15`, `14 16 15 14 15`). The solver, 3 times 150 s, moves nothing: the first three
-  stay at 16. So the 2 to spare do not come over by single changes; open: two changes at once, and a third segment type that takes over a push.
+  stay at 16. So the 2 to spare do not come over by single changes; two changes at once (665 pairs, 267 built, 12,000 steps): none is lighter either.
 
 ### Other timings (user, 18:00)
 

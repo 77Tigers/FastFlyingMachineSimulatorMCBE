@@ -45,6 +45,11 @@ It skips 200 ticks and measures 400, or 6000 when the update order makes a numbe
 asks a solver (`pip install ortools`) whether some segments of a flyer can change all at once so that none is over push limit N: any cell near them may be glue, power, a lightning
 rod or an observer, any piston may move nearby. With `--hard` it only answers yes or no, and INFEASIBLE is a proof for that neighbourhood; with `--rounds` it keeps changing a few
 segments at a time. It needs `graph-construct` (`--exe`), which reads and writes the flyers for it (`world`, `arrange`).
+[`tools/chain_floor.py`](../tools/chain_floor.py) `MOVES CYCLE [--pl 14 12 10] [--steps=-2,0,1] [--turns same,quarter,half] [--pulls N]` asks the same solver for the lightest *endless chain*: all segments alike, each a bit
+later and further on than the one before. That is the floor for the front of a flyer. "none" is a proof for that way to line them up, within `--box`.
+
+`exact_layout.py --off RULE` leaves out a rule (like `whole`: segments need not be in one piece) to see what it costs, and `--pieces --rounds N` starts light enough and in pieces and then joins them.
+
 [`tools/riders.py`](../tools/riders.py) `FLYER.. [--all]` says why a flyer weighs what it weighs: blocks per segment plus the pistons that it carries at each of its
 moves. The average is a lower bound for the push limit of that flyer; what is above it is a matter of balance.
 
