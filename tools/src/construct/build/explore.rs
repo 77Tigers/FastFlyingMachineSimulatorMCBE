@@ -22,7 +22,8 @@ pub struct Rules {
     pub locked: Vec<usize>,
 }
 
-/// The blocks and the pistons of the first segments, wherever the flyer is.
+/// The blocks and the pistons of the first segments, wherever the flyer is. A piston is where the block is that it acts on: its own x depends on which of
+/// its roles comes first.
 type Look = (Vec<(usize, Kind, [i32; 3])>, Vec<(usize, bool, i32, [i32; 3])>);
 fn look(layout: &Layout, locked: usize) -> Look {
     let own = || layout.cells.iter().filter(|c| c.segment < locked);
@@ -30,7 +31,8 @@ fn look(layout: &Layout, locked: usize) -> Look {
     let corner = [least(|c| c.lane.0), least(|c| c.lane.1), least(|c| c.x)];
     let from = |lane: Lane, x: i32| [lane.0 - corner[0], lane.1 - corner[1], x - corner[2]];
     let mut cells: Vec<_> = own().map(|c| (c.segment, c.kind, from(c.lane, c.x))).collect();
-    let mut pistons: Vec<_> = layout.world.pistons.iter().zip(&layout.pistons).filter(|(p, _)| p.victim < locked).map(|(p, at)| (p.victim, p.sticky, p.face, from(at.0, at.1))).collect();
+    let mut pistons: Vec<_> = layout.world.pistons.iter().zip(&layout.pistons).filter(|(p, _)| p.victim < locked)
+        .map(|(p, at)| (p.victim, p.sticky, p.face, from(at.0, at.1 + layout.world.contact(p, &p.roles[0])))).collect();
     cells.sort_unstable();
     pistons.sort_unstable();
     (cells, pistons)
@@ -539,7 +541,8 @@ mod tests {
 
     #[test]
     fn locked_segments_and_the_graph_stay_as_they_are() {
-        for (file, locked, same) in [("pl11/nineteen_segments_3bps", vec![1, 0, 2], false), ("pl6/ring8_2p5", vec![2], false), ("pl6/ring8_2p5", vec![], true)] {
+        for (file, locked, same) in [("pl11/nineteen_segments_3bps", vec![1, 0, 2], false), ("pl6/ring8_2p5", vec![2], false), ("pl6/ring8_2p5", vec![], true),
+            ("pl6/ring8_2p5", vec![2], true), ("pl16/six_segments_3p33", vec![2, 1], true)] {
             let file = format!("{}/../flyers/bank/{file}.flyer", env!("CARGO_MANIFEST_DIR"));
             let start = import::layout(&fastflyer::Flyer::load(&file).unwrap()).unwrap();
             let rules = Rules { same, locked: locked.clone(), ..Rules::default() };
@@ -559,6 +562,7 @@ mod tests {
             let sites: Vec<&Site> = explorer.pool.0.values().flatten().collect();
             println!("{file} {locked:?}: {} sites, edits {:?}", sites.len(), explorer.used);
             assert!(same || sites.len() > 1, "it found nothing at all");
+            assert!(explorer.same.is_some() == same && ranked(&first.loads()) == ranked(&start.loads()));
             assert!(explorer.used[0][0] > 0);
             for site in sites {
                 assert_eq!(look(&site.layout, locked.len()), look(&first, locked.len()));
@@ -566,6 +570,24 @@ mod tests {
                 assert!(!same || arrows(&site.layout) == arrows(&first));
             }
         }
+    }
+
+    #[test]
+    fn a_flyer_gets_lighter_blocks_with_the_same_graph_and_a_locked_segment() {
+        // A quick build is never as light as it gets.
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../flyers/bank/pl16/six_segments_3p33.flyer");
+        let timing = Timing::of(&import::layout(&fastflyer::Flyer::load(file).unwrap()).unwrap()).unwrap();
+        let start = crate::construct::build::build(&Plan::new(&timing).unwrap(), 200, 1, None).unwrap();
+        let better = |locked: usize| {
+            let rules = Rules { same: true, locked: vec![locked], ..Rules::default() };
+            let explorer = crew::threads(2, async |crew| {
+                let mut explorer = Explorer::new(&start, Without::default(), &rules, 1, crew.me);
+                explorer.go(&crew, 2, &|_, _| ()).await;
+                explorer
+            }).remove(0);
+            explorer.best.loads < ranked(&start.loads())
+        };
+        assert!([0, 1].into_iter().all(better));
     }
 
     #[test]
