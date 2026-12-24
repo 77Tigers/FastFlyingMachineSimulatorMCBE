@@ -1,0 +1,5 @@
+f_4567: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p3 8l1 / 7p4 / 8p4 / 9p4
+f_456_long: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4 / 10p4 / 11p4 / 12p4
+f_456_10: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 7p4 / 8p4
+f_46: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p4 / 5p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4
+f_56: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p4 / 4p3 6l1 / 5p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4

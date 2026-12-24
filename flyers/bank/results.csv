@@ -196,3 +196,9 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 24,two_segments_333,11,3345,3334,42,6667
 16,long_chain_13_segments_333,0,3334,3334,188,43334
 17,back_pulled_front_pushed_333,5,3339,3334,121,26668
+15,loop_of_6_two_at_15,8,3341,3333,216,53332
+15,loop_of_3_two_at_15,2,3335,3333,147,36666
+19,three_segments_333_pl19,12,3345,3333,54,9999
+18,back_only_pulled_five_segments,7,3341,3334,80,16667
+20,three_mmwmmw_push_ring_333,3,3337,3334,55,10000
+19,ring_mmmmww_mmmwmw_mmmwmw_333,3,3337,3334,56,10001

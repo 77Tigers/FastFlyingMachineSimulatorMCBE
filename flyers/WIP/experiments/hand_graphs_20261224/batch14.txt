@@ -1,0 +1,25 @@
+# One back, one chain, nobody is pushed from ahead: the chain passes through a mmmwmw segment, so its members have all the phases that the back needs
+# back A0
+oa5: A0 A4 A2 K0 A3 : 1l1 2l1 3l1 4l1 / 0p4 / 1p4 / 2p3 4l1 / 3p4
+oa6: A0 A4 A2 K0 A3 A1 : 1l1 2l1 3l1 4l1 / 0p4 / 1p4 / 2p3 4l1 / 3p4 / 4p4
+oa6_b: A0 A4 A2 K0 A3 A1 : 1l1 2l1 5l1 4l1 / 0p4 / 1p4 / 2p3 4l1 / 3p4 / 4p4
+oa8: A0 A4 A2 K0 A3 A1 A5 A3 : 1l1 2l1 5l1 4l1 / 0p4 / 1p4 / 2p3 4l1 / 3p4 / 4p4 / 5p4 / 6p4
+oa8_far: A0 A4 A2 K0 A3 A1 A5 A3 : 1l1 2l1 5l1 7l1 / 0p4 / 1p4 / 2p3 4l1 / 3p4 / 4p4 / 5p4 / 6p4
+oa9: A0 A4 A2 A0 A4 A2 K0 A3 A1 : 1l1 2l1 8l1 7l1 / 0p4 / 1p4 / 2p4 / 3p4 / 4p4 / 5p3 7l1 / 6p4 / 7p4
+oa_early_K: A0 K4 A1 A5 A3 : 1l1 2l1 3p1 4l1 / 0p3 2l1 / 1p4 / 2p4 / 3p4
+# back K0
+ok4: K0 A3 K1 A4 : 1l1 2l3 / 0p4 / 1p3 3l1 / 2p4
+ok4_b: K0 A3 K1 A4 : 1l2 2l2 / 0p4 / 1p3 3l1 / 2p4
+ok6: K0 A3 K1 A4 A2 A0 : 1l2 2l2 / 0p4 / 1p3 3l1 / 2p4 / 3p4 / 4p4
+ok6_A2: K0 A3 K1 A4 A2 A0 : 1l2 2l1 4l1 / 0p4 / 1p3 3l1 / 2p4 / 3p4 / 4p4
+ok6_K3: K0 A3 A1 A5 K3 A0 : 1l2 2l1 4l1 / 0p4 / 1p4 / 2p4 / 3p3 5l1 / 4p4
+ok7_K3: K0 A3 A1 A5 K3 A0 A4 : 1l1 2l1 4l2 / 0p4 / 1p4 / 2p4 / 3p3 5l1 / 4p4 / 5p4
+ok8: K0 A3 K1 A4 A2 A0 A4 A2 : 1l2 2l1 4l1 / 0p4 / 1p3 3l1 / 2p4 / 3p4 / 4p4 / 5p4 / 6p4
+# back G0
+og6: G0 A5 A3 K1 A4 A2 : 1l2 5l2 / 0p4 / 1p4 / 2p3 4l1 / 3p4 / 4p4
+og4: G0 A5 A3 K1 A4 : 1l1 3l3 / 0p4 / 1p4 / 2p3 4l1 / 3p4
+og4_b: G0 A5 A3 K1 A4 : 1l2 3l2 / 0p4 / 1p4 / 2p3 4l1 / 3p4
+og8: G0 A5 A3 K1 A4 A2 A0 A4 : 1l2 5l2 / 0p4 / 1p4 / 2p3 4l1 / 3p4 / 4p4 / 5p4 / 6p4
+og6_spread: G0 A5 A3 K1 A4 A2 : 1l2 3l1 5l1 / 0p4 / 1p4 / 2p3 4l1 / 3p4 / 4p4
+# the back gives one push to the segment with the K so that it needs no pull... and the back is half pushed
+oa_half: A0 A4 A2 K0 A3 : 1l1 2p2 4l1 / 0p4 / 1p4 / 2p3 4l1 / 3p4

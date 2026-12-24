@@ -1,0 +1,17 @@
+# e_456, where only 1 (the back) and 2 (pushes the back from ahead) are at 15. Take one push from 1 ..
+i_1less_4pull: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p2 3l1 4l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4
+i_1less_7pull: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p2 3l1 7l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4
+i_1less_4push: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p2 4p1 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4
+i_1less_7push: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p2 7p1 3l1 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4
+# .. or from 2
+i_2less_3pull: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p2 0l1 3l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4
+i_2less_6pull: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p2 0l1 6l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4
+i_2less_3push: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p2 3p1 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4
+i_2less_6push: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p2 6p1 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4
+# other pullers for 1 and 2, or fewer partners
+i_2by1: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 1l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4
+i_2by3x: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 0l1 / 0p3 5l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4
+i_1by5: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 5l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4
+i_1by3: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p3 3l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4
+i_1push: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p3 3l1 / 2p4 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4
+i_0push: A4 A0 A2 A2 A0 A4 A2 A0 A4 A2 A0 : 1p4 / 2p3 0l1 / 0p3 4l1 / 0p3 4l1 / 3p3 5l1 / 4p3 6l1 / 5p3 7l1 / 6p4 / 7p4 / 8p4 / 9p4

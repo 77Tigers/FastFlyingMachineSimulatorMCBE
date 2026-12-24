@@ -83,6 +83,18 @@ What the core of the screw costs: two busy segments make 7 moves per cycle for o
   (17, 16 x6, 14), 8 segments, 400,000 steps. Separate roles before: PL22. Without the extra ends PL19, with longer chains PL18.
 - Half way (the back gets 2 pulls and 2 pushes): PL16 with 11 segments (80,000 steps), PL17 with 6.
 
+## Round 3: one hour (2026-12-24, 02:40 to 03:40)
+
+Goal: PL14 at 3.33 bps, and new shapes. Rules: graphs written by hand, bank what is novel after the 80 cases.
+
+| Lead | Status |
+| --- | --- |
+| 4. mmwmmw (and mmmwmw) segments that pull more than once | open |
+| 1. The back pulled, the front pushed: spread the pulls | todo |
+| 2. The two backs share: the front one is pushed too | todo |
+| 3. The back of the PL15 flyers gets 2 pulls and 2 pushes | todo |
+| 5. The ring of three of `h1` at 14 | todo |
+
 ## Next
 
 - The ring of three in `h1` is the only heavy part. It has two gluey segments (10 to 12 glue) and one busy one. PL14 needs

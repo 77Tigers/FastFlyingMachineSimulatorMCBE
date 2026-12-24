@@ -1,0 +1,16 @@
+# sc_78 is the h1 flyer twice, its loop of 3 cut and joined to a loop of 6 (the user's view). Cut other arrows instead. x = that arrow comes from the other copy
+# copy one: 0 1 4 6 7 8 9 10, copy two: 3 5 2 11 12 13 14 15 (busy, back, pusher of the back, chain); the pushes 2 > 1 and 4 > 5 are the crossed ones
+q_x_hubpull: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A2 A0 A4 A2 A0 : 1p3 11l1 / 2p3 0l1 / 3p3 12l1 / 5p3 6l1 / 0p3 7l1 / 4p3 3l1 / 0p3 7l1 / 6p3 8l1 / 7p3 9l1 / 8p4 / 9p4 / 3p3 12l1 / 11p3 13l1 / 12p3 14l1 / 13p4 / 14p4
+q_x_backpull: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A2 A0 A4 A2 A0 : 1p3 6l1 / 2p3 3l1 / 3p3 12l1 / 5p3 11l1 / 0p3 7l1 / 4p3 0l1 / 0p3 7l1 / 6p3 8l1 / 7p3 9l1 / 8p4 / 9p4 / 3p3 12l1 / 11p3 13l1 / 12p3 14l1 / 13p4 / 14p4
+q_x_chainstart: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A2 A0 A4 A2 A0 : 1p3 6l1 / 2p3 0l1 / 3p3 12l1 / 5p3 11l1 / 0p3 7l1 / 4p3 3l1 / 0p3 12l1 / 6p3 8l1 / 7p3 9l1 / 8p4 / 9p4 / 3p3 7l1 / 11p3 13l1 / 12p3 14l1 / 13p4 / 14p4
+q_x_7: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A2 A0 A4 A2 A0 : 1p3 6l1 / 2p3 0l1 / 3p3 12l1 / 5p3 11l1 / 0p3 7l1 / 4p3 3l1 / 0p3 7l1 / 6p3 13l1 / 7p3 9l1 / 8p4 / 9p4 / 3p3 12l1 / 11p3 8l1 / 12p3 14l1 / 13p4 / 14p4
+q_only_pull_crossed: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A2 A0 A4 A2 A0 : 1p3 6l1 / 4p3 3l1 / 3p3 12l1 / 5p3 11l1 / 0p3 7l1 / 2p3 0l1 / 0p3 7l1 / 6p3 8l1 / 7p3 9l1 / 8p4 / 9p4 / 3p3 12l1 / 11p3 13l1 / 12p3 14l1 / 13p4 / 14p4
+# half of the pushes crossed: each back is pushed by both pushers
+q_backs_shared: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A2 A0 A4 A2 A0 : 1p3 6l1 / 2p2 4p1 0l1 / 3p3 12l1 / 5p3 11l1 / 0p3 7l1 / 4p2 2p1 3l1 / 0p3 7l1 / 6p3 8l1 / 7p3 9l1 / 8p4 / 9p4 / 3p3 12l1 / 11p3 13l1 / 12p3 14l1 / 13p4 / 14p4
+q_78_len4: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A2 A0 A4 A2 : 1p3 6l1 / 2p3 0l1 / 3p3 11l1 / 5p3 10l1 / 0p3 7l1 / 4p3 3l1 / 0p3 7l1 / 6p3 8l1 / 7p3 9l1 / 8p4 / 3p3 11l1 / 10p3 12l1 / 11p3 13l1 / 12p4
+q_78_len7: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A4 A2 A2 A0 A4 A2 A0 A4 A2 : 1p3 6l1 / 2p3 0l1 / 3p3 14l1 / 5p3 13l1 / 0p3 7l1 / 4p3 3l1 / 0p3 7l1 / 6p3 8l1 / 7p3 9l1 / 8p4 / 9p4 / 10p4 / 11p4 / 3p3 14l1 / 13p3 15l1 / 14p3 16l1 / 15p4 / 16p4 / 17p4 / 18p4
+# the pusher of the back gets no pull or another one
+q_C_nopull: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A2 A0 A4 A2 A0 : 1p3 6l1 / 2p3 0l1 / 3p4 / 5p3 11l1 / 0p4 / 4p3 3l1 / 0p3 7l1 / 6p3 8l1 / 7p3 9l1 / 8p4 / 9p4 / 3p3 12l1 / 11p3 13l1 / 12p3 14l1 / 13p4 / 14p4
+q_C_by_backs: A4 A0 A2 A4 A2 A0 A2 A0 A4 A2 A0 A2 A0 A4 A2 A0 : 1p3 6l1 / 2p3 0l1 / 3p3 5l1 / 5p3 11l1 / 0p3 1l1 / 4p3 3l1 / 0p3 7l1 / 6p3 8l1 / 7p3 9l1 / 8p4 / 9p4 / 3p3 12l1 / 11p3 13l1 / 12p3 14l1 / 13p4 / 14p4
+# a loop of 9: three copies (busy 0 3 6, their chains 9.. 13.. 17..)
+q_loop9: A4 A0 A2 A4 A0 A2 A4 A0 A2 A2 A0 A4 A2 A2 A0 A4 A2 A2 A0 A4 A2 : 1p3 9l1 / 2p3 0l1 / 3p3 14l1 / 4p3 13l1 / 5p3 3l1 / 6p3 18l1 / 7p3 17l1 / 8p3 6l1 / 0p3 10l1 / 0p3 10l1 / 9p3 11l1 / 10p3 12l1 / 11p4 / 3p3 14l1 / 13p3 15l1 / 14p3 16l1 / 15p4 / 6p3 18l1 / 17p3 19l1 / 18p3 20l1 / 19p4

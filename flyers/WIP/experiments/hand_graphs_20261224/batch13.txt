@@ -1,0 +1,29 @@
+# The back is a mmwmmw segment: A5 pulls it twice, A2 pulls it twice, and it pushes A5 and A2 four times. moves_table.py has the table
+g3: G0 A5 A2 : 1l2 2l2 / 0p4 / 0p4
+g5: G0 A5 A2 A3 A0 : 1l2 2l2 / 0p4 / 0p4 / 1p4 / 2p4
+g7: G0 A5 A2 A3 A0 A1 A4 : 1l2 2l2 / 0p4 / 0p4 / 1p4 / 2p4 / 3p4 / 4p4
+g9: G0 A5 A2 A3 A0 A1 A4 A5 A2 : 1l2 2l2 / 0p4 / 0p4 / 1p4 / 2p4 / 3p4 / 4p4 / 5p4 / 6p4
+g9_far: G0 A5 A2 A3 A0 A1 A4 A5 A2 : 7l2 8l2 / 0p4 / 0p4 / 1p4 / 2p4 / 3p4 / 4p4 / 5p4 / 6p4
+g9_near_far: G0 A5 A2 A3 A0 A1 A4 A5 A2 : 1l2 8l2 / 0p4 / 0p4 / 1p4 / 2p4 / 3p4 / 4p4 / 5p4 / 6p4
+g9_spread: G0 A5 A2 A3 A0 A1 A4 A5 A2 : 1l1 2l1 7l1 8l1 / 0p4 / 0p4 / 1p4 / 2p4 / 3p4 / 4p4 / 5p4 / 6p4
+# Two mmwmmw backs, each pushes one chain, both chains pull both backs
+gg4: G0 G0 A5 A2 : 2l2 3l2 / 2l2 3l2 / 0p4 / 1p4
+gg6: G0 G0 A5 A2 A3 A0 : 2l2 3l2 / 2l2 3l2 / 0p4 / 1p4 / 2p4 / 3p4
+gg8: G0 G0 A5 A2 A3 A0 A1 A4 : 2l2 3l2 / 2l2 3l2 / 0p4 / 1p4 / 2p4 / 3p4 / 4p4 / 5p4
+gg10: G0 G0 A5 A2 A3 A0 A1 A4 A5 A2 : 2l2 3l2 / 8l2 9l2 / 0p4 / 1p4 / 2p4 / 3p4 / 4p4 / 5p4 / 6p4 / 7p4
+gg10_cross: G0 G0 A5 A2 A3 A0 A1 A4 A5 A2 : 2l2 9l2 / 8l2 3l2 / 0p4 / 1p4 / 2p4 / 3p4 / 4p4 / 5p4 / 6p4 / 7p4
+gg10_near: G0 G0 A5 A2 A3 A0 A1 A4 A5 A2 : 2l2 3l2 / 2l2 3l2 / 0p4 / 1p4 / 2p4 / 3p4 / 4p4 / 5p4 / 6p4 / 7p4
+# Rows of mmwmmw: G1 pushes or pulls G0 all four times
+gr2: G0 G2 : 1p4 / 0p4
+gr3_push: G0 G2 G1 : 2p4 / 0p4 / 1p4
+gr3_pull: G0 G2 G1 : 2l4 / 0p4 / 1p4
+gr3_half: G0 G2 G1 : 2p2 2l2 / 0p4 / 1p4
+gr6_pull: G0 G2 G1 G0 G2 G1 : 5l4 / 0p4 / 1p4 / 2p4 / 3p4 / 4p4
+gr6_pull2: G0 G2 G1 G0 G2 G1 : 2l4 / 0p4 / 1p4 / 2p4 / 3p4 / 4p4
+gr4_pull2: G0 G2 G1 G1 : 2l2 3l2 / 0p4 / 1p4 / 1p4
+# The back of G0 in front of a mmwmmw row, with mmmmww ends
+gga: G0 G2 A5 A2 A1 A4 : 2l2 3l2 / 0p4 / 0p4 / 5p4 / 1p4 / 1p4
+gga2: G0 G2 A1 A4 A5 A2 : 4l2 5l2 / 0p4 / 1p4 / 1p4 / 2p4 / 3p4
+gga2_long: G0 G2 A1 A4 A5 A2 A3 A0 : 4l2 5l2 / 0p4 / 1p4 / 1p4 / 2p4 / 3p4 / 4p4 / 5p4
+# A mmmmww back that one mmwmmw pushes: mixed roles, the heart with pulls
+heart_pull_chain: G0 A2 A5 A0 A3 : 1l2 2l2 / 0p2 3l1 0p1 / 0p4 / 1p4 / 2p4
