@@ -14,6 +14,9 @@ STILL, PULSE = 'still', 'pulse'  # when redstone and rods give power, and when o
 POWER, POINT = 'power', 'point'  # power for all around it, and for a piston in this very cell; as a kind of block: (POWER, STILL), and (POINT, STILL, 1) from behind it in x, as no piston gets power from its front
 FACING = {STILL: 'Rod', PULSE: 'Observer'}
 THROUGH = 'through'  # glue that a rod or an observer of another segment faces now and then: (THROUGH, when that gives power, its segment, how much further what it faces is)
+# Rules that can be left out, to see which one costs the blocks (--off): what comes out of that does not fly
+RULES = dict(stick='glue of two segments does not stick together', blocks='blocks of two segments may be in the same place', power='pistons need no power', quiet='power at the wrong time does no harm',
+    carry='nothing has to carry the pistons', near='blocks do not get in the way of pistons', pistons='pistons do not get in the way of each other', whole='segments need not be in one piece')
 BLOCKS = GLUE, SOLID, SLICK; LIVE = [(POWER, on) for on in (STILL, PULSE)] + [(POINT, on, dx) for on in (STILL, PULSE) for dx in (-1, 0, 1)]
 
 class Track:
@@ -48,7 +51,7 @@ class Piston:
 
 class World:
     def __init__(self, w):
-        self.c, self.slime = w['c'], w['slime']; self.segments = [Track(self.c, m) for m in w['segments']]; self.known, self.images = {}, {}
+        self.c, self.slime = w['c'], w['slime']; self.segments = [Track(self.c, m) for m in w['segments']]; self.known, self.images, self.apart = {}, {}, False
     def piston(self, d, key):
         """Pistons with the same key take turns in their roles. The same one is the same object, so that the caches below last."""
         name = json.dumps({**d, 'column': 0}), key
@@ -97,7 +100,7 @@ class World:
     @functools.lru_cache(None)
     def clash(self, a, s, b, f, side, d):
         """Two blocks of different segments, d: x of the second minus x of the first."""
-        sticks = lambda x, i, y, j: x == GLUE and (y == SOLID or self.slime[i] == self.slime[j])
+        sticks = lambda x, i, y, j: not self.apart and x == GLUE and (y == SOLID or self.slime[i] == self.slime[j])
         for t in range(self.c):
             one, two = self.segments[s], self.segments[f]; gap, go, too = d + two.made(t) - one.made(t), one.goes(t), two.goes(t)
             touch = gap == 0 if side else abs(gap) == 1
@@ -138,7 +141,8 @@ def symmetry(w, W):
 
 def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
     """room: per free segment the cells that it may have, instead of those near what it has now."""
-    began, c = time.time(), W.c
+    began, c, off = time.time(), W.c, getattr(a, 'off', ())
+    W.apart = 'stick' in off
     M = cp_model.CpModel(); hint = {}
     now = collections.defaultdict(dict)
     for s, k, y, z, x in state['cells']: now[s][y, z, x] = k
@@ -199,7 +203,7 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
     for kind, table in ((GLUE, glue), (SOLID, other), (SLICK, slick)):
         for (s, (y, z, x)), v in table.items():
             for side, X, k, f, u in around(y, z):
-                if k in BLOCKS and f != s and abs(X - x) <= FAR and W.clash(kind, s, k, f, side, X - x): never(v, u) if v.index != u.index else M.add(v == 0)
+                if k in BLOCKS and f != s and 'blocks' not in off and abs(X - x) <= FAR and W.clash(kind, s, k, f, side, X - x): never(v, u) if v.index != u.index else M.add(v == 0)
     # what a rod or an observer faces: glue of another segment passes the power on. Without --relays only where the flyer has that now
     relays = []
     for (s, (y, z, x), on, d), v in face.items():
@@ -261,20 +265,20 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
             M.add_implication(v, core[q.victim, (y, z, base + plate)])
             for j in range(plate): M.add_implication(v, other[q.victim, (y, z, base + j)])
         for side, X, kind, s, u in near:
-            if W.trouble(kind, s, q, side, X - x): never(v, u, why=f'trouble {kind}')
+            if ('near' if kind in BLOCKS else 'quiet') not in off and W.trouble(kind, s, q, side, X - x): never(v, u, why=f'trouble {kind}')
         for j, r in enumerate(q.roles):
             can = collections.defaultdict(list)
             for side, X, kind, s, u in near:
                 if kind not in BLOCKS: continue
                 for t in W.carried(kind, s, r, side, X - x): can[t].append((s, u))
             for t in r.track.on:
-                one_of(f'carry {q.victim} {t}', ~v, *[u for _, u in can[t]])
+                if 'carry' not in off: one_of(f'carry {q.victim} {t}', ~v, *[u for _, u in can[t]])
                 for s, u in can[t]:
                     y_ = riders.setdefault((q.victim, q.sticky, r.shots, s, t), None)
                     if y_ is None: y_ = riders[q.victim, q.sticky, r.shots, s, t] = M.new_bool_var('')
                     M.add_bool_or(~v, ~u, y_)
                     if hint[v] and hint[u]: hint[y_] = True
-            for shot in r.shots: one_of(f'power {q.victim} {q.sticky} {shot[0]}', ~v, *[u for side, X, kind, s, u in near if kind not in BLOCKS and W.fires(kind, s, q, r, side, X - x, shot)])
+            for shot in r.shots if 'power' not in off else (): one_of(f'power {q.victim} {q.sticky} {shot[0]}', ~v, *[u for side, X, kind, s, u in near if kind not in BLOCKS and W.fires(kind, s, q, r, side, X - x, shot)])
         for g in turns: by_lane[g.lane(y, z)].append((x + g.ahead, v, q, g))
     def image(q, g):
         """The same piston for the image of its victim. Its place, unlike that of a block, has nothing to do with what a segment did before tick 0: that goes into its roles."""
@@ -286,7 +290,7 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
                 r['carry'] = [[any_, [g.names[s] for s in by]] for any_, by in (r['carry'][(t - g.ticks) % c] for t in range(c))]
             W.images[q, g.names[0]] = W.piston(d, (g.names[q.victim], *q.key[1:]))
         return W.images[q, g.names[0]]
-    for v, q, (y, z, x), plate, key in place:
+    for v, q, (y, z, x), plate, key in place if 'pistons' not in off else ():
         for X, u, p, g in by_lane[y, z]:
             if abs(X - x) > FAR or u.index == v.index and X == x and g.names[q.victim] == q.victim: continue
             if W.pistons_clash(q, image(p, g), X - x): never(v, u, why='pistons') if u.index != v.index else M.add(v == 0)
@@ -298,13 +302,14 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
         for t in W.segments[s].on: M.add(load >= size + sum(y for k, y in riders.items() if same.get(k[3:]) == t))
         e = M.new_int_var(0, 40, ''); M.add(e >= load - a.pl); over.append((s, load, e))
     # besides that something at random, so that rounds wander among the layouts that are as good
-    if a.hard or a.fewest: M.add(sum(e for _, _, e in over) == 0)
+    pieces, few = [], getattr(a, 'pieces', False)  # where each piece of a segment starts
+    if a.hard or a.fewest or few: M.add(sum(e for _, _, e in over) == 0)
     if a.fewest: M.minimize(sum(sizes))
-    elif a.hard: pass
+    elif a.hard or few: pass
     else: M.minimize(sum(100 * e for _, _, e in over) + sum(rng.randrange(4) * load for s, load, _ in over if s in free))
     # one piece: glue takes along all that touches it, but slick blocks, and every block pushes what is in front of it. Something flows from one block
     # of the core along those ways, and each block uses up one. Only the core brings it to the core, by glue
-    for s in free:
+    for s in free if 'whole' not in off else ():
         cells, flow = [at for f, at in glue if f == s], collections.defaultdict(list)
         used = {at: glue[s, at] + other[s, at] + slick[s, at] for at in cells}
         for at in cells:
@@ -315,9 +320,12 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
                 M.add(used[to] == 1).only_enforce_if(way); M.add_bool_or(~way, ~core[s, to], core[s, at])
                 if dx == 1: M.add(used[at] == 1).only_enforce_if(way)
                 else: M.add_implication(way, glue[s, at]); M.add_implication(way, ~slick[s, to])
-        root = {at: M.new_bool_var('') for at in cells}; M.add_exactly_one(root.values())
+        root = {at: M.new_bool_var('') for at in cells}; pieces += [(s, r) for r in root.values()]
+        if few: M.add_at_least_one(root.values())
+        else: M.add_exactly_one(root.values())
         for at in cells:
             source = M.new_int_var(0, a.pl + 1, ''); M.add(source <= (a.pl + 1) * root[at]); M.add_implication(root[at], core[s, at]); M.add(source + sum(flow[at]) == used[at])
+    if few: M.minimize(sum(len({g.names[s] for g in turns}) * r for s, r in pieces))
     for v, x in hint.items():
         if isinstance(v, cp_model.IntVar) : M.add_hint(v, int(x))
     if broken and not room: print('the flyer itself breaks', dict(broken))
@@ -328,6 +336,7 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
     loads = {s: solver.value(l) for s, l, _ in over} if found else {}
     total = sum(max(0, l - a.pl) for l in loads.values())
     if not a.quiet: print(f'{time.time() - began:.0f} s: free {free}, {len(glue)} cells, {len(place)} pistons, {len(seen)} clashes:', solver.status_name(status), 'over', total, 'at least', max(0, int(-(-(solver.best_objective_bound - 3 * 40 * len(free)) // 100))) if found and not a.hard and not a.fewest else '', list(loads.values()), f'{solver.objective_value:.0f} blocks besides the pistons, at least {solver.best_objective_bound:.0f}' if found and a.fewest else '', flush=True)
+    if found and few: print('pieces', {s: sum(solver.value(r) for f, r in pieces if f == s) for s in free}, 'in all at least', round(solver.best_objective_bound))
     if not found: return state, None, solver.status_name(status)
     cells, pistons, column = [], [], {}
     for g in turns:
@@ -357,7 +366,9 @@ def main():
     add('flyer'); add('--free', default='all'); add('--near', type=int, default=2); add('--shift', type=int, default=2); add('--pl', type=int, default=14); add('--time', type=float, default=60)
     add('--exe', default=str(ROOT / 'target/release/graph-construct.exe')); add('--jobs', type=int, default=8); add('--seed', type=int, default=0); add('--out'); add('--verbose', action='store_true'); add('--hard', action='store_true', help='only looks for a flyer without a block too many: much quicker to show that there is none')
     add('--fewest', action='store_true', help='the fewest blocks that stay under the push limit')
+    add('--pieces', action='store_true', help='segments may be in several pieces, but as few as possible: how far this is from a flyer with that push limit')
     add('--slick', action='store_true', help='also with glazed terracotta'); add('--relays', action='store_true', help='also with power through the glue of another segment where the flyer does not have that yet'); add('--quiet', action='store_true'); add('--no-hint', action='store_true')
+    add('--off', nargs='*', default=[], choices=RULES, help='leaves out rules, to see what they cost: ' + '; '.join(f'{k}: {v}' for k, v in RULES.items()))
     add('--set', default='', help='more parameters of the solver: NAME=NUMBER ..')
     add('--rounds', type=int, default=0, help='so many rounds, each with 1 to --size segments free that touch each other, one of them too heavy; one on its own gets one more of --near'); add('--size', type=int, default=3)
     a = arg.parse_args(); rng = random.Random(a.seed)
