@@ -144,6 +144,8 @@ build flyers by hand. Explore many directions. Merge into master only with the u
 | Three segments for every m (`trio.py`) | done: up to m = 100, 4.90 bps, all banked ones 80/80 |
 | Improve the builder in general, measured with `graph-construct race` | todo |
 | **PL14 again (user, from 08:50 on): busy + back + pusher weigh 43 at least, 42 is needed.** 1. the piston that rides along; 2. a block that is no glue at that spot; 3. work for the glue that only connects; 4. split the busy job over copies; 5. solve the three exactly | not reached: 5 is done for the two best near misses, PL14 is not possible near them; 1 to 4 did not get the core below 43 |
+| **A different kind of back at 3.33 bps**: not the loop of three pushes (43), whose neighbourhood is proven empty. First: write down every core of up to five segments with its bridge (3a - b - 2w) and its pistons per move, and only build those whose pistons are level | open |
+| PL18 at 3.57 bps: the core of the PL19 flyer is 19 19 19 18; ask the solver about it first | open |
 
 New in `run.py`: `name*4:` is four copies in a round (`2<p3`: segment 2 of the copy before, `2>p3`: of the next one); `3p` without a number
 leaves the count to the builder; B = mmmww and C = mmwmw are the words of 3 bps. `moves_table.py EXE 3` has the table for those.
