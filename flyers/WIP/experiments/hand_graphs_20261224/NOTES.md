@@ -140,9 +140,10 @@ build flyers by hand. Explore many directions. Merge into master only with the u
 | The mmwmmw core in several copies (`batch37.txt`) | done: PL16 |
 | PL14 at 3.33 bps: move one block of work from the pusher of the back to the start of the chain | stuck: 14 14 15 13 in 40 long builds |
 | The fewest blocks at 3.33 bps and 3 bps (`small.py`) | done: 25 and 23 |
-| m moves in 2m + 4 ticks with one rule (`nk.py`) | open |
+| m moves in 2m + 4 ticks with one rule (`nk.py`) | done: lower PL for m = 6 to 14, not for 15 and more |
 | Three segments for every m (`trio.py`) | done: up to m = 100, 4.90 bps, all banked ones 80/80 |
 | Improve the builder in general, measured with `graph-construct race` | todo |
+| **PL14 again (user, from 08:50 on): busy + back + pusher weigh 43 at least, 42 is needed.** 1. the piston that rides along; 2. a block that is no glue at that spot; 3. work for the glue that only connects; 4. split the busy job over copies; 5. solve the three exactly | open |
 
 New in `run.py`: `name*4:` is four copies in a round (`2<p3`: segment 2 of the copy before, `2>p3`: of the next one); `3p` without a number
 leaves the count to the builder; B = mmmww and C = mmwmw are the words of 3 bps. `moves_table.py EXE 3` has the table for those.
