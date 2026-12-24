@@ -1,9 +1,10 @@
-"""Random small cores at 3.33 bps: cores.py EXE OUT SECONDS STEPS SEED SEGMENTS [MOST]   Every segment is moved four times, each time by one that can, in a loop that takes in all segments.
-Works out how evenly the pistons can be spread (riders_bound.py), leaves out those with more than MOST pistons on a segment, and builds the rest. A line of JSON per graph in OUT/log.jsonl."""
+"""Random small cores at 3.33 bps: cores.py EXE OUT SECONDS STEPS SEED SEGMENTS [MOST] [PULLS PUSHES]   Every segment is moved four times, each time by one that can, in a loop that takes in all segments.
+Works out how evenly the pistons can be spread (riders_bound.py), leaves out those with more than MOST pistons on a segment, and builds the rest. A line of JSON per graph in OUT/log.jsonl.
+PULLS PUSHES: segment 0 is pulled so many times at least, and makes so many pushes and pulls for others at most."""
 import sys, os, re, json, random, subprocess, time, collections
 from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor
 import riders_bound as R
-exe, out, seconds, steps, seed = os.path.abspath(sys.argv[1]), sys.argv[2], int(sys.argv[3]), sys.argv[4], int(sys.argv[5]); sizes = list(map(int, sys.argv[6].split(','))); most = int(sys.argv[7]) if sys.argv[7:] else 99
+exe, out, seconds, steps, seed = os.path.abspath(sys.argv[1]), sys.argv[2], int(sys.argv[3]), sys.argv[4], int(sys.argv[5]); sizes = list(map(int, sys.argv[6].split(','))); most = int(sys.argv[7]) if sys.argv[7:] else 99; pulls, gives = map(int, sys.argv[8:10]) if sys.argv[9:] else (0, 99)
 R.exe = exe; base = {'A': (0, 1, 2, 3), 'K': (0, 1, 2, 4), 'G': (0, 1, 3, 4)}
 word = lambda b, k: ''.join('10' if (s - k) % 6 in base[b] else '00' for s in range(6))
 WORDS = sorted({word(b, k) for b in base for k in range(6)})
@@ -22,7 +23,7 @@ def closed(n, pairs):
         return seen
     return len(reach(0, pairs)) == n and len(reach(0, [(y, x) for x, y in pairs])) == n
 def one(rng, does):
-    n = rng.choice(sizes); words = [word('A', 0)] + [rng.choice(WORDS) for _ in range(n - 1)]; arrows = collections.Counter()
+    n = rng.choice(sizes); words = [word(rng.choice('AAKG'), 0)] + [rng.choice(WORDS) for _ in range(n - 1)]; arrows = collections.Counter()
     for v in range(n):
         few = rng.randint(1, n - 1); by = rng.sample([s for s in range(n) if s != v], few)
         for t in (t for t, b in enumerate(words[v]) if b == '1'):
@@ -30,6 +31,7 @@ def one(rng, does):
             if not can: return None
             arrows[(v, *rng.choice(can))] += 1
     arrows = [(v, k, s, c) for (v, k, s), c in sorted(arrows.items())]
+    if sum(c for v, k, _, c in arrows if (v, k) == (0, 'pull')) < pulls or sum(c for *_, s, c in arrows if s == 0) > gives: return None
     return (words, arrows) if closed(n, {(s, v) for v, k, s, c in arrows}) else None
 def rate(graph): return graph, R.bound(*graph, 3)
 def build(i, graph, bound):

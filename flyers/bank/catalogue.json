@@ -768,6 +768,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl16/two_pulled_backs_joined.flyer": {
+      "sha256": "64dc6ef794c67d4079c867cd947ba8e8bbac6c3a30f741a5d971dbfa312d9b23",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 33338,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl16/v_ahead1_leaf.flyer": {
       "sha256": "0491d78829b3a426d5b5ae2afc0c5d6e44a0a0c792dfa2a7aa931cd0f6cca9f0",
       "ticks": 10000,
@@ -783,6 +792,15 @@
       "distance": 3334,
       "speed_bps": 3.334,
       "extensions": 26668,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl17/back_pulled_three_times.flyer": {
+      "sha256": "ec67f342da7e3116b35234aebea8b45115f795fc77047ca69c9886839c5b6671",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 16667,
       "extension_failures": 0,
       "endpoint_conserved": true
     },

@@ -30,6 +30,7 @@
 | 2 | Q4. Which graphs reach 14 on paper? A true minimum per segment, loops up to 6 | open: paper alone says nearly nothing, see 6 |
 | 2 | Q3. How far does help from the front travel: only to neighbours? | todo |
 | 2 | Q5. Does symmetry cost anything? | done for the bank: not at 3.33 bps, see 6 |
+| 2 | **Q6 (user, 17:20). A back that is pulled 3 or 4 times** and pushes one or two others, 4 pushes in all at most | open |
 
 ## 1. Why speed costs push limit
 
@@ -157,6 +158,23 @@ the loop of 3 with its chain 46 to 48.
 
 The best flyers of the bank per speed, and those 1 PL above: at 3.33, 3.57, 3.75 and 4 bps some of the best ones are their own image (2 or 4 turns), so it costs nothing there. At 3 bps the best symmetric one is PL11
 and the best one PL10, and up to 2.73 bps none of the best is symmetric. So for PL14 it is safe to look at symmetric flyers first; for PL9 at 3 bps it is not.
+
+### Q2, more: no three segments of the best symmetric flyer can fix it
+
+`loop_of_12_quarter_turns` has only one kind of segment at 15 (the back). All 21 sets of that one and two others, redone with room 1 block around for glue and 2 for pistons, target PL14: **15 are proven impossible**. The 6 that
+are open after 200 s all have the pusher of the back in them (segment 0). So if PL14 is near there, the back and its pusher have to change together.
+
+### Q6. A back that is pulled 3 or 4 times (user, 17:20)
+
+On paper: the sticky piston of a pull is right in front of the back afterwards and rides along for the rest of its moves. So in its last move the back has 3 of those (with 4 pulls), and one piston for every push that it
+makes. With 7 blocks that leaves room for 4 pushes. `five_segments_3p33` makes 5, and has 7+9 = 16.
+
+- `pulled_back.py`: back A0, pullers of slot 1 and 3 A2 and A4, any others, the builder picks the rest. The best of all graphs with 5 segments is **A0 K0 A2 K4 A4**, which is `five_segments_3p33` itself. With 6 segments: heavier in 6,000 steps.
+- 3 pulls and 1 push (A0 A2 K4 A4 K2, and with K0): PL17 with 60,000 steps, the back 9+8. No better than 4 pulls. Banked as `back_pulled_three_times`, the first of its kind.
+- Twins (`twins.py`: a heavy segment shares its work with a second one that moves the same): worse, PL17 to PL18 at 200,000 steps. More pullers around the same back get in each other's way.
+- Random loops with such a back (`cores.py .. 3 4`): PL22 and more.
+- **Two copies cut and joined** (`cut_join.py`, 104 of 185 cuts built): one cut is as light as the core itself. Segment 2 pulls 1 and pushes 4 of the *other* copy: PL16, 15 16 15 15 13 for each half, so only one kind of
+  segment is at 16. Banked as `two_pulled_backs_joined`.
 
 ## Later
 
