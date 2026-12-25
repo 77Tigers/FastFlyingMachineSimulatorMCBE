@@ -67,13 +67,19 @@ impl Builder<'_> {
 
     /// Puts a piston where it costs least: tries the `tries` places that look cheapest. Nothing if the energy would get above `most`.
     pub(super) fn insert(&mut self, state: &Weighed, job: Job, tries: usize, most: f64) -> Option<Weighed> {
+        self.inserts(state, job, tries, 1, most).pop()
+    }
+
+    /// The same, but the lightest `count` of the flyers that come from that, the lightest first.
+    pub(super) fn inserts(&mut self, state: &Weighed, job: Job, tries: usize, count: usize, most: f64) -> Vec<Weighed> {
         self.steps += 1;
         self.settled = false;
-        self.insert_near(state, job, tries, SHORT, most).or_else(|| if self.settled { None } else { self.insert_near(state, job, tries, FAR - 2, most) })
+        let close = self.insert_near(state, job, tries, count, SHORT, most).unwrap_or_default();
+        if self.settled || !close.is_empty() { close } else { self.insert_near(state, job, tries, count, FAR - 2, most).unwrap_or_default() }
     }
 
     /// The same, with no new glue further than `deep` from what is there.
-    fn insert_near(&mut self, (state, weights): &Weighed, job: Job, tries: usize, deep: u16, most: f64) -> Option<Weighed> {
+    fn insert_near(&mut self, (state, weights): &Weighed, job: Job, tries: usize, count: usize, deep: u16, most: f64) -> Option<Vec<Weighed>> {
         let (plan, prices) = (self.plan, self.price.clone());
         let atoms = self.atoms(state);
         let mut area = Area::new(&atoms);
@@ -142,26 +148,27 @@ impl Builder<'_> {
         self.free = places;
         let looked = best.len();
         self.settled |= looked == 0 && filled;
-        let (mut found, mut heavy): (Option<(f64, Weighed)>, bool) = (None, false);
+        let (mut found, mut heavy): (Vec<(f64, Weighed)>, bool) = (vec![], false);
         for (cost, o, at) in best {
-            if found.as_ref().is_some_and(|f| f.0 - before <= cost * state.order() as f64) {
+            if found.get(count - 1).is_some_and(|f| f.0 - before <= cost * state.order() as f64) {
                 break; // it cannot get better
             }
             if let Some(next) = self.place(state, &atoms, job, options[o].0, at, &costs, &loads, &riding[options[o].2]) {
                 let next = self.weigh(next);
                 let energy = self.energy(&next.1);
                 heavy |= energy > most;
-                if energy <= most && found.as_ref().is_none_or(|f| energy < f.0) {
-                    found = Some((energy, next));
+                if energy <= most {
+                    found.insert(found.partition_point(|f| f.0 <= energy), (energy, next));
+                    found.truncate(count);
                 }
             }
         }
         self.costs = costs;
         self.settled |= heavy || looked == tries;
-        if found.is_none() {
+        if found.is_empty() {
             self.misses[if heavy || looked == 0 && self.settled { Miss::Heavy } else if looked == 0 { Miss::Place } else { self.why } as usize] += 1;
         }
-        found.map(|f| f.1)
+        Some(found.into_iter().map(|f| f.1).collect())
     }
 
     /// The column of a piston, if another one of it is there.

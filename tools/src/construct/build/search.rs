@@ -112,6 +112,10 @@ pub type Watch<'a> = &'a (dyn Fn(&[usize], &dyn Fn() -> Layout) + Sync);
 /// The same, with other turns for the squeezers and another number of builders.
 pub(super) fn build_with(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix: &[usize], count: usize, watch: Option<Watch>) -> Option<Layout> {
     let known = known.and_then(|layout| known::fit(plan, layout));
+    if super::lab::knob("one", 0.0) > 0.0 {
+        super::lab::one(plan, seed, known.as_ref());
+        return None;
+    }
     crew::threads(count, async |crew| work(plan, steps, seed, known.as_ref(), mix, &crew, watch).await).swap_remove(0)
 }
 

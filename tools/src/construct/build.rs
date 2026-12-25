@@ -22,6 +22,7 @@ pub mod explore;
 mod free;
 mod glue;
 mod joints;
+pub mod lab;
 pub mod known;
 mod lists;
 mod mates;
@@ -210,11 +211,12 @@ struct Builder<'a> {
     why: Miss,
     misses: [usize; MISSES.len()],
     watch: Option<Watch<'a>>,
+    old: Vec<Vec<At>>,
 }
 
 impl<'a> Builder<'a> {
     fn new(plan: &'a Plan, tables: &'a Tables, mix: &[usize], seed: u64) -> Self {
-        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, alike: seed % 2 == 1, rich: false, points: false, loose: false, settled: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
+        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: SQUEEZERS.iter().zip(mix).map(|(s, &turns)| lab::knob(s.0, turns as f64) as usize).collect(), used: 0, symmetric: seed % 8 < 4, alike: seed % 2 == 1, rich: false, points: false, loose: false, settled: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None, old: vec![] }
     }
 
     fn atoms(&self, state: &State) -> Vec<(Atom, At)> {

@@ -599,7 +599,9 @@ impl Builder<'_> {
         }
         // Power blocks only hang on the glue, so they come last.
         let hung = state.sources.iter().flatten().filter(|o| o.segment == s && (o.through.is_none() || o.relay.is_some())).map(|o| (true, o.at));
-        let mut blocks = state.glue[s].iter().map(|&at| (false, at)).chain(hung);
+        if let Some(old) = self.old.get(s) { out.extend(old.iter().copied().filter(|at| !state.glue[s].contains(at))); }
+        let old = out.clone();
+        let mut blocks = state.glue[s].iter().chain(&old).map(|&at| (false, at)).chain(hung);
         let Some((_, first)) = blocks.next() else { return out };
         // The blocks that are left, with the closest one that is connected and how far that is.
         let mut left: Vec<((bool, i32), At, At)> = blocks.map(|(hung, at)| ((hung, apart(first, at)), first, at)).collect();
@@ -627,6 +629,18 @@ impl Builder<'_> {
         out
     }
 
+    /// Connects these segments of a loose flyer one after the other, and it is not loose any more. Else the one that gets stuck.
+    pub(super) fn tie_up(&mut self, loose: &State, order: &[usize]) -> Result<State, usize> {
+        self.loose = false;
+        let mut next = loose.clone();
+        for &s in order {
+            let before = next.clone();
+            self.join(&before, &mut next, &[s]).ok_or(s)?;
+        }
+        for &s in order { self.prune(&mut next, s); }
+        Ok(next)
+    }
+
     /// Connects all segments of a loose flyer, the heavy ones first. One that gets stuck goes first the next time; when that does not help,
     /// one of its pistons goes out and is put in at the end.
     pub(super) fn route(&mut self, loose: &State) -> Option<State> {
@@ -636,14 +650,9 @@ impl Builder<'_> {
             let mut order: Vec<usize> = (0..self.n).filter(|&s| base.leads(s)).collect();
             self.mixer.shuffle(&mut order);
             order.sort_by_key(|&s| std::cmp::Reverse((first[s], loads[s])));
-            let mut next = base.clone();
-            self.loose = false;
-            let Some(&stuck) = order.iter().find(|&&s| {
-                let before = next.clone();
-                self.join(&before, &mut next, &[s]).is_none()
-            }) else {
-                for &s in &order { self.prune(&mut next, s); }
-                return self.finish(next, left, 3, usize::MAX);
+            let stuck = match self.tie_up(&base, &order) {
+                Ok(next) => return self.finish(next, left, 3, usize::MAX),
+                Err(stuck) => stuck,
             };
             self.loose = true;
             first[stuck] = k;
