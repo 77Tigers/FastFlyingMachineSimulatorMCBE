@@ -11,7 +11,7 @@ def bad(r):
     loop = {x for q in r['reach'] for x in q[:2]}; return sum(max(0, x - 14) for x in r['loads']) + .1 * sum(r['loads'][i] - 14 for i in loop) + .05 * max(r['loads']) + .01 * (sum(r['loads']) - 14 * len(r['loads'])) - .3 * r['rung'] * (r['rung'] < 0)
 def kind(r): m = max((abs(x) for *_, x in r['reach']), default=0); return sum(m >= x for x in CUT)
 def words(r):
-    if 'w' not in r: r['w'], r['a'], _ = bank.graph(r['file'])
+    if not r.get('own'): r['w'], r['a'], _ = bank.graph(r['file']); r['own'] = True  # the builder numbers the segments anew, and loads and reach are in its order: never the graph that was asked for
     return r['w'], [tuple(x) for x in r['a']]
 def job():
     if rng.random() < .45:
@@ -35,9 +35,9 @@ def work(j):
         p = f'{out}/{int(time.time() * 100)}{j}.flyer'
         try:
             if not hunt.build(w, a, RUNG[g], s, p, src): continue
-            l, e = profiles.profile(p)
+            l, e = profiles.profile(p); w, a, _ = bank.graph(p)
         except Exception as x: print(repr(x)[:100]); continue
-        with lock: q = dict(file=p, parent=r['file'] if how == 'on' else 'x' + r['file'], rung=g, loads=l, reach=[[*x, y] for x, y in sorted(e.items())], graph=r['graph'] + ('*' if how == 'changed' else ''), how=how, w=w, a=a); R.append(q); open(log, 'a').write(json.dumps(q) + '\n')
+        with lock: q = dict(file=p, parent=r['file'] if how == 'on' else 'x' + r['file'], rung=g, loads=l, reach=[[*x, y] for x, y in sorted(e.items())], graph=r['graph'] + ('*' if how == 'changed' else ''), how=how, w=w, a=a, own=True); R.append(q); open(log, 'a').write(json.dumps(q) + '\n')
 def show():
     print(len(R), 'builds'); seen = 0
     for k in range(len(CUT) + 1):
