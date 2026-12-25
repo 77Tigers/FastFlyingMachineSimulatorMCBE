@@ -15,7 +15,7 @@ def shape(blocks, ps):
         b = [(*go(b[2], b[3]), b[4], b[1]) for b in blocks]; p = [(*go(*p[2]), p[0], p[1], p[3]) for p in ps]; y0, z0 = min(x[0] for x in b), min(x[1] for x in b); alls.append((sorted((y - y0, z - z0, *r) for y, z, *r in b), sorted((y - y0, z - z0, *r) for y, z, *r in p)))
     return json.dumps(min(alls))
 def worker(j):
-    rng = random.Random(j * 1000 + int(time.time())); end = time.time() + sec; w, W = V.world(f); every = V.freed(w, W, V.pistons(w, W)); feeds = [V.feeder(W, w, q) for q in V.pistons(w, W)]; by = dict(m.split(':') for m in os.environ.get('SLIDE', '').split()); every = [(q, x + int(by.get(f"{q.victim}{'l' if q.sticky else 'p'}", 0)), who, l) for q, x, who, l in every]; n = 0; seen = set(); deep = {}
+    rng = random.Random(j * 1000 + int(time.time())); end = time.time() + sec; w, W = V.world(f); every = V.freed(w, W, V.pistons(w, W)); feeds = [V.feeder(W, w, q, True) for q in V.pistons(w, W)]; by = dict(m.split(':') for m in os.environ.get('SLIDE', '').split()); every = [(q, x + int(by.get(f"{q.victim}{'l' if q.sticky else 'p'}", 0)), who, l) for q, x, who, l in every]; n = 0; seen = set(); deep = {}
     a = argparse.Namespace(near=0, margin=int(os.environ.get('MARGIN', 1)), below=2, shift=0, loose=False, verbose=False, off=os.environ.get('OFF', '').split(), hard=True, plain=True, jobs=1, pl=int(os.environ.get('PL', 14)), aim={}, time=float(os.environ.get('TIME', 12)), extra=None)
     flat = {s: {tuple(c[2:]): C.KIND.get(c[1], 'R') for c in w['cells'] if c[0] == s} for s in range(len(W.segments))}; boxes = [tuple(map(int, b.split('x'))) for b in os.environ.get('BOX', '1x5,2x3,2x4,3x3,1x4').split(',')]; avoid = {b: [] for b in boxes}
     while time.time() < end and boxes:

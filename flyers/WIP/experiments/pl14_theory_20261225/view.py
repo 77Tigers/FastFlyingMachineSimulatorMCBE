@@ -145,16 +145,39 @@ def need_power(M, W, S, mine, place, glue, solid, around, power):
             for r in q.roles:
                 for shot in r.shots:
                     M.add_bool_or(~v, *[u for side, (s, x, on, how, u) in near if W.fires((E.POINT, on, 0) if how == 'p' else (E.POWER, on), s, q, r, side, x - x0, shot)])
-def feeder(W, w, p):
-    """The segments that power this piston in the flyer (the first that does so for all of its shots; else all that do for some)."""
-    q, x, _, (y, z) = p; kinds = collections.defaultdict(list); own = {(c[2], c[3], c[4]): c for c in w['cells']}
-    for s, k, cy, cz, cx in w['cells']:
-        if k == 'Redstone': kinds[s].append((cy, cz, cx, (E.POWER, E.STILL)))
-        elif '(' in k:
-            on = E.STILL if k[0] == 'R' else E.PULSE; d = E.DIRS[int(k[-2])]; to = (cy + d[1], cz + d[2], cx + d[0]); g = own.get(to); kinds[s].append((*to, (E.POWER if g and g[0] == s and g[1] == 'Glue' else E.POINT, on, 0)))
-    def lit(s, r, shot): return any(((cy, cz) == (y, z) or abs(cy - y) + abs(cz - z) == 1) and W.fires(kind if kind[0] == E.POINT else kind[:2], s, q, r, (cy, cz) != (y, z), cx - x, shot) for cy, cz, cx, kind in kinds[s])
-    n = len(W.segments); shots = [(r, shot) for r in q.roles for shot in r.shots]
-    return next(({s} for s in range(n) if all(lit(s, *one) for one in shots)), {s for s in range(n) if any(lit(s, *one) for one in shots)} or {-1})
+KIND = {'Glue': 'G', 'Redstone': 'R'} | {f'{what}({d})': f'{short}{d}' for what, short in (('Rod', 'S'), ('Observer', 'P')) for d in range(6)}  # how a state names its blocks
+ON = {'S': E.STILL, 'P': E.PULSE}
+def source(k, cell, own):
+    """What gives power because of a block of this kind: the cell and the kind of power (a rod does so besides that where it is itself, as redstone). own: is there glue of the same segment at a cell?"""
+    if k == 'R': return cell, (E.POWER, E.STILL)
+    d = E.DIRS[int(k[1])]; to = (cell[0] + d[1], cell[1] + d[2], cell[2] + d[0]); return to, ((E.POWER, ON[k[0]]) if own(to) else (E.POINT, ON[k[0]], d[0]))
+def through(W, z, on, x, f, X):
+    """The power that glue of f at X passes on when a rod or an observer of z faces x in the same lane, or None (`relays` in exact_layout.py)"""
+    return (E.THROUGH, on, z, x - X) if abs(X - x) <= E.FAR and W.faces(z, on, f, X - x) else None
+def sources(W, cells, relays=True):
+    """All that gives power, cells: {segment: {(y, z, x): kind}}: (the segment and block it comes from, the segments it takes, the segment it moves with, its lane, x, kind)"""
+    out = []; lanes = collections.defaultdict(list)
+    for s, v in cells.items():
+        for (y, z, x), k in v.items():
+            if k == 'G': lanes[y, z].append((s, x))
+    for s, v in cells.items():
+        for c, k in v.items():
+            if k == 'G': continue
+            if k[0] == 'S': out.append(((s, c), {s}, s, c[:2], c[2], (E.POWER, E.STILL)))
+            to, kind = source(k, c, lambda at: v.get(at) == 'G'); out.append(((s, c), {s}, s, to[:2], to[2], kind))
+            if k != 'R' and relays: out += [((s, c), {s, f}, f, to[:2], X, kind2) for f, X in lanes.get(to[:2], ()) if f != s and (kind2 := through(W, s, ON[k[0]], to[2], f, X))]
+    return out
+def lights(W, src, q, x, lane, r, shot):
+    """Those of `sources` that give this piston power for this shot"""
+    return [one for one in src if (d := abs(one[3][0] - lane[0]) + abs(one[3][1] - lane[1])) <= 1 and W.fires(one[5], one[2], q, r, d == 1, one[4] - x, shot)]
+def feeder(W, w, p, relays=False):
+    """The fewest segments that power this piston in the flyer, for all of its shots; {-1}: none that this knows. relays: also through glue of another segment (core.py knows that, `need_power` does not)."""
+    q, x, _, lane = p; cells = collections.defaultdict(dict)
+    for s, k, *c in w['cells']: cells[s][tuple(c)] = KIND.get(k, 'G')  # terracotta passes power on as glue does
+    src = sources(W, cells, relays); sets = {frozenset()}
+    for r in q.roles:
+        for shot in r.shots: sets = {a | b for a in sets for b in {frozenset(one[1]) for one in lights(W, src, q, x, lane, r, shot)}}
+    return set(min(sets, key=lambda s: (len(s), sorted(s)), default={-1}))
 def climb(W, S, some, start, seconds, **more):
     """Asks for start blocks in all, then one more each time, until there is a layout: much quicker than asking for the fewest. Returns (what is proven: at least so many, the layout or None)."""
     end = time.time() + seconds; k = start

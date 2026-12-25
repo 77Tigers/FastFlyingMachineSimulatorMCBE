@@ -6,16 +6,16 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)) + '/../pl14_theory_20
 PL = int(os.environ.get('PL', 14)); TIME = float(os.environ.get('TIME', 10)); FAM = {}; SLIDES = float(os.environ.get('SLIDES', .15)); K = {}
 def world(f, core):
     if (f, tuple(core)) not in K:
-        w, W = V.world(f); P = V.pistons(w, W); every = V.freed(w, W, P); index = [i for i, p in enumerate(every) if p[2] & set(core)]; F = [V.feeder(W, w, p) for p in P]; kind = lambda p: (p[0].victim, p[0].sticky)
-        for i, p in enumerate(P):  # power through the glue of another segment is not known here: then the same as those beside it
+        w, W = V.world(f); P = V.pistons(w, W); every = V.freed(w, W, P); index = [i for i, p in enumerate(every) if p[2] & set(core)]; F = [V.feeder(W, w, p, True) for p in P]; kind = lambda p: (p[0].victim, p[0].sticky)
+        for i, p in enumerate(P):  # it does not know what powers it: then the same as those beside it
             if F[i] == {-1}: F[i] = next((F[j] for j, o in enumerate(P) if kind(o) == kind(p) and F[j] != {-1}), F[i])
         cells = {s: {tuple(c[2:]): C.KIND.get(c[1], 'R') for c in w['cells'] if c[0] == s} for s in core}; K[f, tuple(core)] = W, [every[i] for i in index], [F[i] for i in index], cells
     return K[f, tuple(core)]
 def value(l): return sum(max(0, x - PL) for x in l) + .05 * sum(l)
 def dark(W, core, cells, some, feeds):
     """Pistons without power for some shot, though the segment is there that should give it"""
-    src = [(s, *C.source(k, c, lambda at: cells[s].get(at) == 'G')) for s in core for c, k in cells[s].items() if k != 'G']; near = lambda to, l: abs(to[0] - l[0]) + abs(to[1] - l[1])
-    return [i for i, (q, x, _, l) in enumerate(some) if feeds[i] <= set(core) and not all(any(near(to, l) <= 1 and W.fires(kind, s, q, r, near(to, l) == 1, to[2] - x, shot) for s, to, kind in src) for r in q.roles for shot in r.shots)]
+    src = V.sources(W, {s: cells[s] for s in core})
+    return [i for i, (q, x, _, l) in enumerate(some) if feeds[i] <= set(core) and not all(V.lights(W, src, q, x, l, r, shot) for r in q.roles for shot in r.shots)]
 def load(n):
     d = json.load(open(n)); W, some, feeds, _ = world(d['file'], d['core']); return d, W, [(p[0], x, p[2], tuple(l)) for p, x, l in zip(some, d['xs'], d['lanes'])], feeds, {int(s): {tuple(c): k for c, k in v} for s, v in d['cells'].items()}
 def save(out, f, core, cells, some, l, up, no=0): 

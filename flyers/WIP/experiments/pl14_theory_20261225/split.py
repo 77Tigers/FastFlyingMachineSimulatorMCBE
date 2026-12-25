@@ -11,7 +11,7 @@ KEEP = {}
 def load(a):
     if not KEEP:
         w, W = V.world(a.flyer); free = list(map(int, a.segments.split(','))); core = sorted(set(free) | set(a.beside)); by = {m.split(':')[0]: int(m.split(':')[1]) for m in a.moved}; every = V.pistons(w, W); index = [i for i, p in enumerate(every) if p[2] & set(core)]
-        feeds = [V.feeder(W, w, every[i]) for i in index]; some = [V.freed(w, W, every)[i] for i in index]; some = [(q, x + by.get(f"{q.victim}{'l' if q.sticky else 'p'}", 0), who, l) for q, x, who, l in some]
+        feeds = [V.feeder(W, w, every[i], True) for i in index]; some = [V.freed(w, W, every)[i] for i in index]; some = [(q, x + by.get(f"{q.victim}{'l' if q.sticky else 'p'}", 0), who, l) for q, x, who, l in some]
         cells = {s: {tuple(c[2:]): C.KIND.get(c[1], 'R') for c in w['cells'] if c[0] == s} for s in core}; lanes = {c[:2] for s in free for c in cells[s]} | {p[3] for p in some if p[2] & set(free)}
         for _ in range(a.near): lanes |= {(y + p, z + r) for y, z in lanes for p, r in C.E.SIDES}
         kinds = collections.defaultdict(list)

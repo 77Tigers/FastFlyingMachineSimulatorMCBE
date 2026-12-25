@@ -3,13 +3,8 @@ Only the blocks of SEGMENTS (the core) are there, and all pistons that move or a
 What every piston does and its place along x stay. 0 too many: the core alone can do it, and only the front is in the way. The state is kept in FILE, so that a next run goes on."""
 import view as V, exact_layout as E, near as N, argparse, collections, time, itertools, random, json, os
 from ortools.sat.python import cp_model
-KIND = {'Glue': 'G', 'Redstone': 'R'} | {f'{what}({d})': f'{short}{d}' for what, short in (('Rod', 'S'), ('Observer', 'P')) for d in range(6)}  # how a state names its blocks
+KIND, ON, source, through = V.KIND, V.ON, V.source, V.through
 ALL = list(KIND.values())[1:]
-ON = {'S': E.STILL, 'P': E.PULSE}
-def source(k, cell, own):
-    """What gives power because of a block of this kind: the cell and the kind of power. own: is there glue of the same segment at a cell?"""
-    if k == 'R': return cell, (E.POWER, E.STILL)
-    d = E.DIRS[int(k[1])]; to = (cell[0] + d[1], cell[1] + d[2], cell[2] + d[0]); return to, ((E.POWER, ON[k[0]]) if own(to) else (E.POINT, ON[k[0]], d[0]))
 def loads(W, S, cells, some):
     out = {}
     for s in S:
@@ -22,29 +17,43 @@ def loads(W, S, cells, some):
     return out
 def power(a, M, W, core, free, cells, some, mine, rest, place, glue, solid, around, feeds, hint):
     """Which way everything faces, that every piston gets power when it fires (if the segment that does that in the flyer is there), and that none gets it at a wrong time."""
-    where = collections.defaultdict(list); lit = collections.defaultdict(list); both = {}; faces = hint['faces'] = {}
+    where = collections.defaultdict(list); lit = collections.defaultdict(list); both = {}; facing = collections.defaultdict(list); faces = hint['faces'] = {}
     for f in core:
         if f in free: continue
         for c, k in cells[f].items():
             if k != 'G': to, kind = source(k, c, lambda at: cells[f].get(at) == 'G'); where[to[:2]].append((f, to[2], kind, None))
-            if k[0] in ON:  # what it faces must not be glue of another one at a moment when it gives power
-                for side, x2, kind2, s, u in around(*to[:2]):
-                    if not side and kind2 == E.GLUE and W.faces(f, ON[k[0]], s, x2 - to[2]): M.add(u == 0)
+            if k[0] in ON: facing[f, to, ON[k[0]]].append(None)
+            if k[0] == 'S': where[c[:2]].append((f, c[2], (E.POWER, E.STILL), None))
     for (s, *c), v in solid.items():
-        c = tuple(c); red = M.new_bool_var(''); some_ = [red]; now = cells[s].get(c); hint[red] = now == 'R'; where[c[:2]].append((s, c[2], (E.POWER, E.STILL), red))
+        c = tuple(c); red = M.new_bool_var(''); some_ = [red]; now = cells[s].get(c); hint[red] = now == 'R'; still_ = M.new_bool_var(''); hint[still_] = now is not None and now[0] in 'RS'; where[c[:2]].append((s, c[2], (E.POWER, E.STILL), still_)); pulse = []  # a rod gives power around itself too
         for short, on in ON.items():
             for d, (dx, dy, dz) in enumerate(E.DIRS):
-                f = M.new_bool_var(''); some_.append(f); hint[f] = now == f'{short}{d}'; to = (c[0] + dy, c[1] + dz, c[2] + dx); faces[s, c, short + str(d)] = f
+                f = M.new_bool_var(''); some_.append(f); pulse += [f] if short == 'P' else []; hint[f] = now == f'{short}{d}'; to = (c[0] + dy, c[1] + dz, c[2] + dx); faces[s, c, short + str(d)] = f
                 if (s, *to) in glue:
                     lit[s, to, (E.POWER, on)].append(f); M.add_bool_or(~f, ~glue[s, *to], both[s, to, on] if (s, to, on) in both else both.setdefault((s, to, on), M.new_bool_var(''))); g = glue[s, *to]
                     p = M.new_bool_var(''); M.add_bool_or(~f, g, p); M.add_implication(p, f); M.add_implication(p, ~g); where[to[:2]].append((s, to[2], (E.POINT, on, dx), p)); hint[p] = hint[f] and not hint[g]
                 else: where[to[:2]].append((s, to[2], (E.POINT, on, dx), f))
-                for side, x2, kind2, z, u in around(*to[:2]):
-                    if not side and kind2 == E.GLUE and z != s and W.faces(s, on, z, x2 - to[2]): M.add_bool_or(~f, ~u)
-                for z in core:
-                    if z not in free and any((to[0], to[1], x2) in cells[z] and cells[z][to[0], to[1], x2] == 'G' and W.faces(s, on, z, x2 - to[2]) for x2 in range(to[2] - E.FAR, to[2] + E.FAR + 1)): M.add(f == 0)
-        M.add(sum(some_) == v)
+                facing[s, to, on].append(f)
+        M.add(sum(some_) == v); M.add(still_ + sum(pulse) == v)
     for (s, to, on), v in both.items(): M.add_implication(v, glue[s, *to]); M.add_bool_or(~v, *lit[s, to, (E.POWER, on)]); where[to[:2]].append((s, to[2], (E.POWER, on), v)); hint[v] = hint[glue[s, *to]] and any(hint[f] for f in lit[s, to, (E.POWER, on)])
+    # glue of another segment that a rod or an observer faces passes the power on; as in exact_layout.py at most one segment for each
+    still = collections.defaultdict(list)
+    for f in core:
+        if f not in free:
+            for c, k in cells[f].items():
+                if k == 'G': still[c[:2]].append((f, c[2]))
+    for (s, to, on), some_ in facing.items():
+        by = None if some_[0] is None else some_[0] if len(some_) == 1 else M.new_bool_var('')
+        if by is not None and len(some_) > 1: M.add_max_equality(by, some_); hint[by] = any(hint[f] for f in some_)
+        faced = []
+        for z, x2, u in [(z, x2, None) for z, x2 in still.get(to[:2], ())] + [(z, x2, u) for side, x2, k, z, u in around(*to[:2]) if not side and k == E.GLUE]:
+            kind = z != s and through(W, s, on, to[2], z, x2)
+            if not kind: continue
+            both_ = [v for v in (by, u) if v is not None]
+            if len(both_) < 2: r = both_[0] if both_ else None
+            else: r = M.new_bool_var(''); M.add_implication(r, by); M.add_implication(r, u); M.add_bool_or(~by, ~u, r); hint[r] = bool(hint[by] and hint[u])
+            where[to[:2]].append((z, x2, kind, r)); faced.append(1 if u is None else u)
+        if len(faced) > 1: M.add(sum(faced) <= 1).only_enforce_if(*([by] if by is not None else []))
     def one(q, x, l, v, need, deaf=False):
         near = [(side, *b) for side, lane in [(False, l)] + [(True, (l[0] + p, l[1] + r)) for p, r in E.SIDES] for b in where.get(lane, ())]
         for side, s, x2, kind, u in near:
@@ -211,7 +220,7 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
     return sol.status_name(st), new, moved
 if __name__ == '__main__':
     a = argparse.ArgumentParser(); add = a.add_argument; add('flyer'); add('segments'); add('--pl', type=int, default=14); add('--near', type=int, default=1); add('--margin', type=int, default=1); add('--time', type=float, default=12); add('--seconds', type=float, default=100); add('--jobs', type=int, default=6); add('--size', type=int, default=2); add('--seed', type=int, default=0); add('--shift', type=int, default=0, help='pistons may be so much further along x too'); add('--off', nargs='*', default=[], choices=['stick', 'push', 'power', 'clash', 'touch'], help='rules left out, to see what they cost: stick (glue of two segments does not stick), push (blocks may be in each other\'s way), power (no piston needs any), clash (pistons are not in each other\'s way), touch (blocks may be in the way of pistons)'); add('--helped', nargs='*', default=[], help='pistons that get power from outside the core: VICTIM, or VICTIM:N for only the first N of its pushers; VICTIMl: the pistons that pull it'); add('--free', type=lambda t: list(map(int, t.split(','))), default=[], help='always among the free ones'); add('--aim', type=lambda t: {int(p.split(':')[0]): int(p.split(':')[1]) for p in t.split(',')}, default={}, help='another limit for some: SEGMENT:LOAD,..'); add('--drop', type=lambda t: list(map(int, t.split(','))), default=[], help='the core does not push these at all'); add('--move', nargs='*', default=[], help='SEGMENT:BLOCKS, before it begins'); add('--freed', action='store_true', help='who carries a piston may change (recommended)'); add('--slide', nargs='*', default=[], help='before it begins, the pushers or pullers of a segment so many planes further: 2p:-3 2l:-3; then --free has to have all that are around them'); add('--once', action='store_true', help='solve --free even if nothing is too heavy'); add('--hard', action='store_true', help='only segments that are light enough'); add('--state'); add('--loose', action='store_true', help='power at a wrong time is not looked at, nor which way things face'); add('--verbose', action='store_true'); a = a.parse_args(); rng = random.Random(a.seed + int(time.time()) % 1000 * 7)
-    w, W = V.world(a.flyer); core = list(map(int, a.segments.split(','))); W.apart = 'stick' in a.off; some = [p for p in (V.freed(w, W, V.pistons(w, W)) if a.freed else V.pistons(w, W)) if p[2] & set(core) and not (p[0].victim in a.drop and not p[0].sticky)]; feeds = [V.feeder(W, w, p) for p in some]
+    w, W = V.world(a.flyer); core = list(map(int, a.segments.split(','))); W.apart = 'stick' in a.off; some = [p for p in (V.freed(w, W, V.pistons(w, W)) if a.freed else V.pistons(w, W)) if p[2] & set(core) and not (p[0].victim in a.drop and not p[0].sticky)]; feeds = [V.feeder(W, w, p, not a.loose) for p in some]
     for one in a.helped:
         v, _, n = one.partition(':'); its = [i for i, p in enumerate(some) if p[0].victim == int(v.rstrip('l')) and p[0].sticky == v.endswith('l') and feeds[i] <= set(core)]
         for i in its[:int(n) if n else None]: feeds[i] = {-1}
