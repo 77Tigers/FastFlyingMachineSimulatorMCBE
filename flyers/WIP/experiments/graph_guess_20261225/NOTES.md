@@ -89,6 +89,19 @@ A4 of the front (5). What is heavy in the 17 is glue: it alone does the reaching
 - All families in one climb (`out/c_all`, at most 5 per family, `SUM=1`): **`best/nine_segments_one_at_16.flyer`: 13 14 14 14 16 13 11 14 12, 2 too many and only one segment above 14**, 121 in all of 126.
 - `cycles.py`: mmmwmw loops have to reach less (1.4 to 1.7 per segment, mmmmww 2.3), but `kinds.py` says that all loops with mmmwmw or mmwmmw segments weigh 1 to 3 more per segment in the 7,500 builds so far.
 
+### Sharing the reach (branch `lab-reach`, 12:45 to 13:55; `hood.py`, `sharing.py`, `parts.py`, `ask.py`)
+
+- `nine_segments_one_at_16` is a loop of **three**, not of four: reaches -0.6 (hub, 14), 5.7 (16), 2.0 (14). In all flyers with 2 too many it is 0, 5, 2.
+- **`ladder.py` with these loops of three** (it had mostly asked loops of four): 2 too many from nothing within 83 builds of 110 s, and shared reaches come by themselves (-0.3, 3.3, 4). They are 15 15 15, against 14 15 15 unshared: sharing makes the arms no lighter
+  (both still 11 connecting blocks between them) and the hub, at -0.3, one heavier. In all of them the loop weighs 44 or 45, where 42 is needed.
+- By the floors of lab-theory (3 planes: 14, 4: 15) a flat hub at 14 gives 14 + 14 + 15 = 43. So the hub has to reach 1 itself or the arms have to lose power blocks or riders.
+- `HUB=6` (the hub moves others 6 times instead of 7): the job goes to an arm, 6 too many at best.
+- **`TOTAL=12` (the loop as a whole moves others 12 times, not 13) gives the first loop of three that weighs 42 = 3 x 14: `best/nine_segments_loop_of_three_at_42.flyer`, 12 15 16 14 14 14 14 11 13** (3 too many; loop 12 16 14; 123 in all of 126).
+  The arm (A0, 16: 4 needed glue, 9 connecting, no power, 3 riders) reaches all 7; its twin in the front (segment 1, 15) powers all of it. Known loops of three: 43 at least.
+- That graph shares its reach even from nothing (`out/l8`: 3.7 / 0 / 3.3, also with a hub that reaches 1), but 5 too many at best so far.
+- **The solver on it** (`ask.py`, PL14): no answer possible for the arm with one or two others free within 1 lane (also PL15 within 2 lanes, pairs), nor with its pushers 1 or 2 blocks back (`move_reach.py`, S twin hub free, 1 to 2 lanes). For the twin (segment 1)
+  alone, and with 0, 3, 4, 5 or 0+3: impossible within 2 lanes. On `nine_segments_one_at_16`: segment 3 at 15 alone impossible, at 14 with one other (1 lane) or two impossible, but for `2,3,4` and a few sets of three or four that ran out of time.
+
 ## What went wrong
 
 - "How long the builder works" is an input of the network, but there are hardly any long builds in the log, so guesses for 40,000 steps (`FAR=40000`) were nonsense. Leave FAR at 5000 until there are some hundred.

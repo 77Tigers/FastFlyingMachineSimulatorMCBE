@@ -6,7 +6,7 @@ RUNG = [20000, 60000, 180000, 540000]; out, seconds = sys.argv[1], float(sys.arg
 LEN = list(map(int, os.environ.get('LEN', '3,4').split(',')))  # how long the loop of a changed graph may be
 HUB = int(os.environ.get('HUB', 99)); BEND = int(os.environ.get('BEND', 1))  # HUB=6: no segment of the loop may move others more often than this, so no more pistons ride with it. BEND: so many changes at once
 TOTAL = int(os.environ.get('TOTAL', 99))  # TOTAL=12: all segments of the loop together move others at most so often (13 in the PL15 flyers)
-def light(w, a): return all(sum(c for *_, s, c in a if s in L) <= TOTAL for L in family.loops(w, a)) and all(sum(c for *_, s, c in a if s == x) <= HUB for L in family.loops(w, a) for x in L)
+def light(w, a): return max(max(v, s) for v, _, s, _ in a) < len(w) and all(sum(c for *_, s, c in a if s in L) <= TOTAL for L in family.loops(w, a)) and all(sum(c for *_, s, c in a if s == x) <= HUB for L in family.loops(w, a) for x in L)
 def bad(r):
     loop = {x for q in r['reach'] for x in q[:2]}; return sum(max(0, x - 14) for x in r['loads']) + .1 * sum(r['loads'][i] - 14 for i in loop) + .05 * max(r['loads']) + .01 * (sum(r['loads']) - 14 * len(r['loads'])) - .3 * r['rung'] * (r['rung'] < 0)
 def kind(r): m = max((abs(x) for *_, x in r['reach']), default=0); return sum(m >= x for x in CUT)
@@ -17,9 +17,9 @@ def job():
     if rng.random() < .45:
         for g in rng.sample(range(3), 3):
             for k in rng.sample(range(len(CUT) + 1), len(CUT) + 1):
-                here = sorted((r for r in R if light(*words(r)) and r['rung'] == g and kind(r) == k), key=bad); top = [r for r in here[:max(1, len(here) // 5)] if r['file'] not in went and bad(r) < 8 and light(*words(r))]
+                here = sorted((r for r in R if light(*words(r)) and r['rung'] == g and kind(r) == k), key=bad); top = [r for r in here[:max(1, len(here) // 5)] if r['file'] not in went and bad(r) < 9.5 and light(*words(r))]
                 if top: went.add(top[0]['file']); return g + 1, top[0], words(top[0]), top[0]['file'], 'on'
-    k = rng.randrange(len(CUT) + 1); some = [r for r in R if light(*words(r))] if rng.random() < .8 else R; pool = sorted((r for r in some if kind(r) == k), key=bad) or R; r = pool[min(len(pool) - 1, int(rng.expovariate(1 / 6)))]; w, a = words(r)
+    k = rng.randrange(len(CUT) + 1); some = [r for r in R if light(*words(r))] or [r for r in R if len(words(r)[0]) == len(r['loads'])]; pool = sorted((r for r in some if kind(r) == k), key=bad) or R; r = pool[min(len(pool) - 1, int(rng.expovariate(1 / 6)))]; w, a = words(r)
     if rng.random() < .25 and light(w, a): return 0, r, (w, a), None, 'again'
     for _ in range(3000):
         g = w, a
