@@ -4,7 +4,7 @@ all graphs in turns."""
 import json, os, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import flyers
-STAGES = [0, 4, 12, 36]; STEPS = 40000  # per 10 segments, for a build
+STAGES = [0] + [float(x) for x in os.environ.get('STAGES', '1,3,9,27').split(',')]; STEPS = int(os.environ.get('STEPS', 2000))  # per 10 segments, for a build: rough, else there is nothing left to choose
 def main():
     exe, out, end, number = os.path.abspath(sys.argv[1]), sys.argv[2], time.time() + 60 * float(sys.argv[3]), int(sys.argv[4]); keep = out[:-6] + '_flyers'; os.makedirs(keep, exist_ok=True); graphs = {}
     for f in sys.argv[5:]:
@@ -23,7 +23,7 @@ def main():
             if s == 0: loads = flyers.build(exe, g, STEPS, seed, path(0))
             else:
                 said = subprocess.run([exe, 'explore', path(s - 1) + '.flyer', str(seconds), str(seed), path(s) + '.flyer', '--same'], capture_output=True, text=True).stdout; m = re.findall(r'loads \[(.*?)\]', said); loads = [int(x) for x in m[-1].split(',')] if m else None
-            add(graph=name, speed=speed, seed=seed, stage=s, seconds=round(time.time() - began, 1), loads=loads)
+            add(graph=name, speed=speed, seed=seed, stage=s, steps=STEPS, given=seconds, seconds=round(time.time() - began, 1), loads=loads)
             if not loads: return
     with ThreadPoolExecutor(3) as pool: list(pool.map(one, [(n, s) for s in range(1, number + 1) for n in graphs]))
 if __name__ == '__main__': main()

@@ -33,11 +33,13 @@ class Graph:
         """The score of polishing for each of these flyers: the best of its times (one row per flyer). price: PL per second."""
         n = np.array([f.n for f in flyers])[:, None, :]; p = reach(np.broadcast_to(n, (len(flyers), len(times[0]), DEEP)), np.array(times, float), self.belief.rate)  # rate, other, flyer, time, limit
         p = np.einsum('i,fij,ijftk->ftk', self.rates(), np.array([f.own for f in flyers]), p); top = np.array([f.top for f in flyers]); return top + edge(p, price * np.array(times, float)).min(1)
-    def new_score(self, times, price, rng, samples=24):
+    def new_score(self, times, price, rng, samples=16):
         """The score of one more flyer from nothing, that is polished if that pays. What comes out is taken from what came out before; with little of that also from the estimate, that may be wrong by some PL in both directions."""
         some = [f.first for f in self.flyers]
         if len(some) > samples: some = [some[i] for i in rng.choice(len(some), samples, replace=False)]
         weight = [1.0] * len(some)
+        # The next one may well be lighter than all so far: 1 PL away from one that was seen about a tenth as often as just like it (spread.py: 50 graphs, 698 builds).
+        away = .1 + .1 / max(1, len(some)); some, weight = [[x + d for x in l] for l in some for d in (-1, 0, 1)], [w * (1.0 if d == 0 else away) for w in weight for d in (-1, 0, 1)]
         if len(self.flyers) < 6 and self.guess:
             for shift in (-1, 0, 1, 2, 3, 5): some.append([max(1, round(x + shift)) for x in self.guess]); weight.append(2.0 / 6)
         if not some: return -1e9
@@ -70,7 +72,7 @@ def learn(rows, passes=1):
         for (g, _), steps in by.items():
             f = Flyer(Graph(None, b), steps[0]['loads']) if 0 in steps else None
             if f is None: continue
-            for s in sorted(steps)[1:]: f.saw(STAGE_SECONDS[s], steps[s]['loads'])
+            for s in [s for s in sorted(steps) if s and s - 1 in steps]: f.saw(steps[s].get('given', OLD.get(s)), steps[s]['loads'])
             groups[g].append(f.how_likely)
         for L in groups.values(): total += (lambda t: float(np.log(b.prior @ np.exp(t - t.max()) + 1e-300) + t.max()))(sum(L))
         return total
@@ -82,4 +84,4 @@ def learn(rows, passes=1):
         how = np.maximum(.01, b.how * np.exp(rng.normal(0, .5, len(b.how)))); c = Belief.__new__(Belief); c.prior, c.other, c.how, c.rate = b.prior, b.other, how / how.sum(), b.rate; f = fits(c)
         if f > keep: keep, b = f, c
     return b
-STAGE_SECONDS = {1: 4, 2: 12, 3: 36}
+OLD = {1: 4, 2: 12, 3: 36}  # seconds of the stages in recordings that do not say them

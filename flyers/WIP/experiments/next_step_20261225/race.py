@@ -5,13 +5,14 @@ import collections, json, os, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import chances, flyers
-STAGES = [chances.STAGE_SECONDS[s] for s in (1, 2, 3)]
+def stages_of(rows): return [next((r['given'] for r in rows if r['stage'] == s and 'given' in r), chances.OLD.get(s)) for s in range(1, 1 + max(r['stage'] for r in rows))]
+STAGES = stages_of(flyers.rows_of(sys.argv[1])) if len(sys.argv) > 2 else []; LAST = len(STAGES)
 class Track:
     def __init__(self, rows, graphs, rng):
         self.steps = {g: collections.defaultdict(dict) for g in graphs}; [self.steps[r['graph']][r['seed']].__setitem__(r['stage'], r) for r in rows if r['graph'] in self.steps]
         self.order = {}; self.seconds = {}
         for g in graphs:
-            full = [s for s, st in self.steps[g].items() if len(st) == 4 or 0 in st and not st[0]['loads']]; self.order[g] = [full[i] for i in rng.permutation(len(full))]; self.seconds[g] = float(np.median([st[0]['seconds'] for st in self.steps[g].values() if 0 in st]))
+            full = [s for s, st in self.steps[g].items() if len(st) == LAST + 1 or 0 in st and not st[0]['loads']]; self.order[g] = [full[i] for i in rng.permutation(len(full))]; self.seconds[g] = float(np.median([st[0]['seconds'] for st in self.steps[g].values() if 0 in st]))
         self.at, self.open = {g: 0 for g in graphs}, []
     def can_build(self, g): return self.at[g] < len(self.order[g])
     def build(self, g): s = self.order[g][self.at[g]]; self.at[g] += 1; return s, self.steps[g][s][0]['loads'], self.seconds[g]
@@ -22,12 +23,12 @@ def by_rule(value):
     class Way:
         def __init__(self, graphs, guess, rng): self.graphs, self.pool, self.many = graphs, [], collections.Counter()
         def next(self, track):
-            for s in (3, 2, 1):
+            for s in range(LAST, 0, -1):
                 ready = [f for f in self.pool if f[2] == s - 1]
                 if ready and self.many[s] < self.many[s - 1] / 3 - .5: return ('polish', min(ready, key=lambda f: value(f[3])))
             can = [g for g in self.graphs if track.can_build(g)]
             if can: return ('build', min(can, key=lambda g: track.at[g]))
-            ready = [f for f in self.pool if f[2] < 3]; return ('polish', min(ready, key=lambda f: value(f[3]))) if ready else None
+            ready = [f for f in self.pool if f[2] < LAST]; return ('polish', min(ready, key=lambda f: value(f[3]))) if ready else None
         def built(self, g, seed, loads, seconds): self.pool.append([g, seed, 0, loads]); self.many[0] += 1
         def polished(self, f, loads, seconds): f[2] += 1; f[3] = loads; self.many[f[2]] += 1
     return Way
@@ -43,7 +44,7 @@ def by_score(price, belief):
             best = (1e9, None)
             for g, G in self.G.items():
                 if self.known.get(g, (None,))[0] != G.version:
-                    open_ = [f for f in self.pool[g] if f[2] < 3]; new = G.new_score(TIMES, price, self.rng); old = G.scores([f[3] for f in open_], [LEFT[f[2]] for f in open_], price) if open_ else []; i = int(np.argmin(old)) if open_ else 0
+                    open_ = [f for f in self.pool[g] if f[2] < LAST]; new = G.new_score(TIMES, price, self.rng); old = G.scores([f[3] for f in open_], [LEFT[f[2]] for f in open_], price) if open_ else []; i = int(np.argmin(old)) if open_ else 0
                     self.known[g] = (G.version, new, float(old[i]) if open_ else 1e9, open_[i] if open_ else None)
                 _, new, old, f = self.known[g]
                 if track.can_build(g) and new < best[0]: best = (new, ('build', g))
@@ -76,7 +77,7 @@ def some_races(job):
     return s, dict(got)
 def main():
     path, races = sys.argv[1], int(sys.argv[2]); rows = flyers.rows_of(path); seconds = float((sys.argv[3:] or [600])[0]); marks = [seconds / 8, seconds / 4, seconds / 2, seconds * .999]; jobs = []
-    speed = {r['graph']: r['speed'] for r in rows}; sets = collections.defaultdict(list); [sets[s].append(g) for g, s in speed.items()]; whole = collections.Counter(r['graph'] for r in rows if r['stage'] == 3); print({s: {g[:26]: whole[g] for g in G} for s, G in sets.items()})
+    speed = {r['graph']: r['speed'] for r in rows}; sets = collections.defaultdict(list); [sets[s].append(g) for g, s in speed.items()]; whole = collections.Counter(r['graph'] for r in rows if r['stage'] == LAST); print({s: {g[:26]: whole[g] for g in G} for s, G in sets.items()})
     for s, G in sorted(sets.items()):
         G = [g for g in G if whole[g] >= 4]; others = [r for r in rows if r['speed'] != s]
         if G: belief = chances.learn(others) if len({r['graph'] for r in others}) > 2 else chances.BELIEF; print(s, 'rates learned from other speeds: faster or slower', dict(zip(np.round(belief.other, 1).tolist(), np.round(belief.how, 2).tolist())), flush=True); jobs += [(path, s, belief, range(j, races, 4), seconds, marks, G) for j in range(4)]

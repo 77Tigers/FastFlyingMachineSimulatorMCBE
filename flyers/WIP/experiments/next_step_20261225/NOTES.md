@@ -17,3 +17,10 @@ Out of bounds: pieces cut from bank flyers (the user's veto). The bank graphs in
 
 **Later, from the user (20:50):** pieces of any size with the same rules, also a chain at the end or one segment. Power as a third kind of connection beside pushes and pulls (a piston needs power at a tick, a segment can give it): it hardly reaches, so pieces have to know their blocks for that. Steps
 with pieces only change what is around the connection: a way to very large graphs.
+
+## First results (21:15 to 21:35)
+
+- **A made-up world** where the chances are as assumed (`out/fake`, 20 graphs, 32 races of 600 s): 0.59 +- 0.15 PL lighter than the factory with `worth` after 75 s, 0.50 +- 0.14 after 150 s, 0.2 after 300 s, equal at 600 s, when all are at the floor. The price of time (1, 5 or 20 PL per hour) hardly matters.
+- **Real recordings, first track** (`steps.jsonl`, 16 graphs, builds of 40,000 steps per 10 segments, polishing 4, 12, 36 s): no difference after 200 s, a little behind before (0.2 PL). The track was too easy: only building, never polishing, was as good as anything. Second track: rough builds (2,000 steps), polishing 1, 3, 9, 27 s, 19 graphs (`rough.jsonl`).
+- **How much builds differ** (`spread.py`, 50 graphs, 698 builds): sd 0.43 PL within a graph. 1 PL away from a build that was seen comes about a tenth as often as just like it; with that the chance of a new best is right (said 4 and 6 %, came 6 and 3 % after 3 and 6 builds). Before, the score thought that nothing
+  lighter than what was seen could come: wrong, as the pulling flyer showed (12, 13, 13, 14 and then 11).
