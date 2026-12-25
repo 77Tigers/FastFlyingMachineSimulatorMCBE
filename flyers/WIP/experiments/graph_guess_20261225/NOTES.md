@@ -176,15 +176,20 @@ A4 of the front (5). What is heavy in the 17 is glue: it alone does the reaching
 
 | | hub, S, arm | too many | pistons without power |
 | --- | --- | --- | --- |
-| power of two or three pistons not asked | **13 14 14** | 0 | 2 or 3 |
-| all power asked | 14 15 15 | 2 | 0 |
-| all power asked | 13 14 15 | 1 | 1 |
+| power of two or three pistons not asked | **13 14 14** | 0 | 3 |
+| all power asked | **14 14 15** | **1** | 0 |
+| all power asked, other start | 13 14 15 | 1 | 1 |
+| all power asked, other start | 14 15 15 | 2 | 0 |
 
-  So the even reach itself fits in 14 14 14 with one to spare; what is missing is the power for the three pistons that push the arm.
+  So the even reach itself fits in 14 14 14 with one to spare; what costs the last block is power: hub, S and arm of the 14 14 15 have two power blocks each.
+  The states: `best/loop_alone_14_14_15_even_reach_all_power.json` (only the arm at 15) and `best/loop_alone_13_14_14_..json`, with the flyers that they began with. The start matters much: 17 were tried, this one came within 6 minutes from 15 15 16, and from there 20 more layouts at 14 14 15 but none lighter in 8 minutes. All three free at once, limit 14: open after 95 s.
+  `lighten.py` first moved too little (the solver gave the same layout back); since 19:35 it has to move 1 to 4 blocks (`leave`).
 - **A trap in core.py:** power that goes through the glue of another segment is unknown to it, and such pistons were then not asked to have power at all. `lighten.py` now asks (what the pistons beside them have) and counts the "dark" ones. The first results (a loop at 13 14 14, and whole flyers with 1 too many) were due to this and do not fly.
 - With the twin of S in the front too: 13 14 15 15 without that power, 15 14 15 15 and 1 dark with it.
 - **`exact_layout.py --lazy`**: in one piece by cuts, not by flows. In core.py it found in 85 s seven lighter loops where flows found none. On one question of exact_layout.py (arm of the best flyer at 15, near 2, shift 1) flows were better: proof in 44 s, cuts open after 47 s. `--aim 1:15`: limits instead of a goal.
-- **`whole.py`** (all rules, whole flyers): 700 s on the three flyers with 2 too many and the 17 with 14 to spare: nothing lighter, over all five flyers about 100 of 180 steps to lose a block proven impossible. Only a flyer with 7 too many got to 6. They are dead ends for steps of one to three segments.
+- **`whole.py`** (all rules, whole flyers): 700 s on the three flyers with 2 too many and the 17 with 14 to spare: nothing lighter, over all five flyers 102 of 153 steps to lose a block proven impossible. Only a flyer with 7 too many got to 6. They are dead ends for steps of one to three segments.
+- `front.py` adds the next segment to such a loop (the twin at 18 beside 13 14 14, 45 s per try); not done yet for the loop with all power. The builder can not go on from a loop alone: it wants a flyer that flies.
+- **Next:** (1) `lighten.py` from the other 18 even builds and from new ones of `share.py` (LOW=1.8), power asked, core of three; 5 minutes each. (2) With the twin in the core from the start, as it can give some of that power. (3) Power through the glue of another segment in core.py (as `relays` in exact_layout.py): real flyers save blocks that way, here it is not allowed, so the last block may be there. (4) Then `front.py` for the rest at 16 to 18, `finish.py`, and the builder.
 
 ## What went wrong
 
