@@ -207,6 +207,7 @@ A4 of the front (5). What is heavy in the 17 is glue: it alone does the reaching
 - **Moving the pushers of the arm towards the hub in the light loops of real flyers** (loads 41 and 42, S only 10 to 13; `slide.py` all at once, `creep.py` one at a time): no layout found. From 14 10 17 with the hub fixed: 1, 2 or 3 planes are impossible (6 to 18 s, blocks at most one lane from where they are); the others open after 50 s, also with 2 to 3 blocks more allowed.
 - One segment free, one lane further: about 5 s per question with the computer full, half of that is making the model; core.py makes it twice as fast since 21:12. Pairs in `lighten.py` are a waste (of 45 that had to lose a block 43 stayed open).
 
+- `walk.py`, 330 s, one process each on five loops of real flyers at 41 and 42 (arm at 16 or 17): none got lighter.
 - **Next:** (1) ask the arm of the 41 again (`split.py`), as its proof does not count any more; the 41 has 10 14 17, so S has 4 and only the arm is too heavy. (2) `tees.py` with the lanes of two groups given (hub to S and S to arm) and all three free: that is what is left when two at a time are proven impossible. With the lanes given the third segment should not make it much harder. (3) The hub brings 6 pistons and is at 14 with 6 glue: another graph in which it brings only S gives it 3 to spare, which it could use for power of S and the arm. (4) With the twin of S: only torn states so far, so not known.
 
 ## What went wrong
