@@ -5,7 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 RUNG = [20000, 60000, 180000, 540000]; out, seconds = sys.argv[1], float(sys.argv[2]); os.makedirs(out, exist_ok=True); end = time.time() + seconds; log = out + '/log.jsonl'; R = [json.loads(l) for l in open(log)]; went = {r['parent'] for r in R}; lock = threading.Lock(); JOBS = int(os.environ.get('JOBS', 4)); FROM = float(os.environ.get('FROM', .5)); CUT = list(map(float, os.environ.get('CUT', '4.7').split(','))); rng = random.Random(time.time())
 LEN = list(map(int, os.environ.get('LEN', '3,4').split(',')))  # how long the loop of a changed graph may be
 HUB = int(os.environ.get('HUB', 99)); BEND = int(os.environ.get('BEND', 1))  # HUB=6: no segment of the loop may move others more often than this, so no more pistons ride with it. BEND: so many changes at once
-def light(w, a): return all(sum(c for *_, s, c in a if s == x) <= HUB for L in family.loops(w, a) for x in L)
+TOTAL = int(os.environ.get('TOTAL', 99))  # TOTAL=12: all segments of the loop together move others at most so often (13 in the PL15 flyers)
+def light(w, a): return all(sum(c for *_, s, c in a if s in L) <= TOTAL for L in family.loops(w, a)) and all(sum(c for *_, s, c in a if s == x) <= HUB for L in family.loops(w, a) for x in L)
 def bad(r):
     loop = {x for q in r['reach'] for x in q[:2]}; return sum(max(0, x - 14) for x in r['loads']) + .1 * sum(r['loads'][i] - 14 for i in loop) + .05 * max(r['loads']) + .01 * (sum(r['loads']) - 14 * len(r['loads'])) - .3 * r['rung'] * (r['rung'] < 0)
 def kind(r): m = max((abs(x) for *_, x in r['reach']), default=0); return sum(m >= x for x in CUT)
