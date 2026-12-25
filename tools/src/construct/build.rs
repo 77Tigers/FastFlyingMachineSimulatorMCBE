@@ -41,7 +41,7 @@ use free::{Clashes, AT_HAND};
 use joints::{Joined, Shove};
 use lists::Lists;
 use price::{ranked, Price, Weighed, Weights};
-pub use price::{score, weight};
+pub use price::{score, weight, worth};
 pub use search::{build, build_in, usual_steps, Outcome, Search, Watch};
 use search::{build_with, Found, BUILDERS, GROWTH};
 use squeeze::{SQUEEZERS, SELDOM};

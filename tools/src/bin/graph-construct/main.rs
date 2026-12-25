@@ -44,6 +44,10 @@ const COMMANDS: &[Command] = &[
         flags: &[], values: &[], run: show::options,
     },
     Command { name: "timing", usage: "FLYER", help: "the timing of a flyer, as `build` reads it", flags: &[], values: &[], run: show::timing },
+    Command {
+        name: "worth", usage: "FLYER...", help: "the push limit that each flyer is worth, with a fraction (at that one only about 2 blocks would be too many), the lowest first",
+        flags: &[], values: &[], run: show::ranking,
+    },
     Command { name: "check", usage: "FLYER...", help: "does the constructor's physics accept these flyers?", flags: &[], values: &[], run: show::check },
     Command {
         name: "read", usage: "FLYER...", help: "can the builder go on from these flyers? If not, what it would have to build anew, and why",

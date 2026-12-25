@@ -1,49 +1,69 @@
-"""Looks through many graphs of mmmmww segments: the estimate sorts them, then the best are built, a few of every family in turns. A graph is (starts, {(victim, kind, source): moves}).
-`run(exe, out, minutes, graphs)`, with graphs = {'FAMILY: NAME': (starts, arrows, how many engines are in it)}. OUT/log.jsonl keeps all builds and goes on where it stopped; flyers with at most 4 blocks above 14 per engine stay in OUT.
-All is per engine and never per segment: a mean over the segments gets better by light segments far in front that do nothing."""
+"""Graphs of any timing: reads them from flyers, puts them in order by the estimate, builds the best of every family in turns. For all speeds, and there is no push limit to aim for.
+A graph is (words, {(victim, kind, source): moves}): a word has a 1 for every tick at which its segment starts a move. `run(exe, out, minutes, graphs)`, with graphs = {'FAMILY: NAME': graph}. OUT/log.jsonl keeps all builds and goes on where it stopped,
+OUT/flyers the KEEP best flyers of every run."""
 import collections, json, os, re, statistics as st, subprocess, time
 from concurrent.futures import ThreadPoolExecutor
-word = lambda s: ''.join('1' if (t - s) % 12 in (0, 2, 4, 6) else '0' for t in range(12))
-def text(g): return ''.join(f'word {word(s)}\n' for s in g[0]) + ''.join(f'arrow {v} {k} {s} {m}\n' for (v, k, s), m in sorted(g[1].items()))
+KEEP = 30
+def worth(loads, left=2):
+    """The push limit that a flyer is worth, with a fraction: at that one only about `left` blocks would be too many. The same as `worth` in tools/src/construct/build/price.rs. Never the mean of the segments: see CLAUDE.md."""
+    low, high = min(loads) - 20.0, max(loads) + 20.0
+    while high - low > 1e-6:
+        at = (low + high) / 2
+        if sum(max(0, x - at) + .1 * 2 ** (x - at) for x in loads) > left: low = at
+        else: high = at
+    return low
+def read(exe, flyer):
+    lines = subprocess.run([exe, 'timing', flyer], capture_output=True, text=True, check=True).stdout.splitlines()
+    return [l.split()[1] for l in lines if l.startswith('word')], {(int(p[1]), p[2], int(p[3])): int(p[4]) for p in map(str.split, lines) if p[0] == 'arrow'}
+def text(g): return ''.join(f'word {w}\n' for w in g[0]) + ''.join(f'arrow {v} {k} {s} {m}\n' for (v, k, s), m in sorted(g[1].items()))
+def later(word, ticks): ticks %= len(word); return word[-ticks:] + word[:-ticks] if ticks else word
+def join(*parts):
+    """Several flyers in one graph, one after the other: (graph, ticks later)."""
+    words, arrows = [], {}
+    for (w, a), ticks in parts:
+        arrows.update({(v + len(words), k, s + len(words)): m for (v, k, s), m in a.items()}); words += [later(x, ticks) for x in w]
+    return words, arrows
+def give(g, victim, kind, old, new, moves):
+    """From now on `new` makes so many of the moves that `old` made: possible in any timing if the two move at the same ticks."""
+    words, a = g; assert words[old] == words[new] and new != victim; a[victim, kind, old] -= moves; a[victim, kind, new] = a.get((victim, kind, new), 0) + moves
+    if not a[victim, kind, old]: del a[victim, kind, old]
 def whole(g):
-    """Every segment gets its four moves, at most one of them a pull, and it is one flyer."""
-    n = len(g[0]); got, pulls, near = [0] * n, [0] * n, collections.defaultdict(set)
-    for (v, k, s), m in g[1].items():
-        got[v] += m; pulls[v] += m * (k == 'pull'); near[v].add(s); near[s].add(v)
-        if (g[0][s] - g[0][v]) % 12 != (8 if k == 'pull' else 4): return False
-    seen, walk = {0}, [0]
+    near, seen, walk = collections.defaultdict(set), {0}, [0]
+    for v, _, s in g[1]: near[v].add(s); near[s].add(v)
     while walk:
         for b in near[walk.pop()] - seen: seen.add(b); walk.append(b)
-    return got == [4] * n and max(pulls) <= 1 and len(seen) == n
-over = lambda l, engines: sum(max(0, x - 14) for x in l) / engines
-def price(loads, engines):
-    """What is above 14, and a little for how close the others are: a segment more always costs something, so nothing is gained by adding light ones."""
-    return over(loads, engines) + .3 * sum(1.6 ** (x - 14) for x in loads) / engines
-def run(exe, out, minutes, graphs, steps=200000, seeds=2):
-    exe = os.path.abspath(exe); os.makedirs(out, exist_ok=True); log, end = os.path.join(out, 'log.jsonl'), time.time() + 60 * minutes; path = os.path.join(out, 'estimates.json')
-    def estimate(g):
-        if time.time() > end: return None
-        lines = text(g).splitlines(); words = [l.split()[1] for l in lines if l[0] == 'w']
-        said = subprocess.run([exe, 'estimate'], input='\n'.join([f'graph {len(words)} 4 12', *(l for l in lines if l[0] == 'a'), 'steps 100', 'prefer ' + ' '.join(words)]) + '\n', capture_output=True, text=True).stdout
-        try: e = json.loads(said); return [price(e['loads'], g[2]) + .3 * e['expected'], sum(e['extra'])]
-        except json.JSONDecodeError: return [99, 0]
+    return len(seen) == len(g[0])
+def estimate(exe, g):
+    lines = text(g).splitlines(); words = g[0]; ask = [f"graph {len(words)} {words[0].count('1')} {len(words[0])}", *(l for l in lines if l[0] == 'a'), 'steps 100', 'prefer ' + ' '.join(words)]
+    said = subprocess.run([exe, 'estimate'], input='\n'.join(ask) + '\n', capture_output=True, text=True).stdout
+    try: return worth(json.loads(said)['loads'])
+    except json.JSONDecodeError: return 999
+def build(exe, g, steps, seed, path):
+    """`steps`: per segment, as `graph-construct` counts them for a flyer of 10."""
+    open(path + '.t', 'w').write(text(g)); said = subprocess.run([exe, 'build', '--timing', path + '.t', '--steps', str(steps * len(g[0]) // 10), '--seed', str(seed), '-o', path + '.flyer'], capture_output=True, text=True).stdout
+    os.remove(path + '.t'); m = re.search(r'loads \[(.*?)\]', said); return [int(x) for x in m[1].split(',')] if m and '(0 problems)' in said else None
+def rows_of(log): return [json.loads(l) for l in open(log)] if os.path.exists(log) else []
+def run(exe, out, minutes, graphs, steps=110000, seeds=2):
+    exe = os.path.abspath(exe); os.makedirs(out + '/flyers', exist_ok=True); log, end = os.path.join(out, 'log.jsonl'), time.time() + 60 * minutes; path = os.path.join(out, 'estimates.json')
     known = json.load(open(path)) if os.path.exists(path) else {}; new = [g for g in graphs if g not in known]; print(len(graphs), 'graphs,', len(new), 'to estimate', flush=True)
-    with ThreadPoolExecutor(5) as pool:
-        for name, e in zip(new, pool.map(lambda g: estimate(graphs[g]), new)):
+    with ThreadPoolExecutor(5) as pool:  # at most a third of the time
+        for name, e in zip(new, pool.map(lambda g: estimate(exe, graphs[g]) if time.time() < end - 40 * minutes else None, new)):
             if e: known[name] = e
-    json.dump(known, open(path, 'w')); rows = [json.loads(l) for l in open(log)] if os.path.exists(log) else []; done = {(r['name'], r['seed']) for r in rows}
-    queue = collections.defaultdict(list); [queue[g.split(':')[0]].append(g) for g in sorted((g for g in graphs if g in known), key=lambda g: known[g][0]) if (g, seeds) not in done]
+    json.dump(known, open(path, 'w')); rows = rows_of(log); done = {(r['name'], r['seed']) for r in rows}; queue = collections.defaultdict(list)
+    for g in sorted((g for g in graphs if g in known and (g, seeds) not in done), key=known.get): queue[g.split(':')[0]].append(g)
+    print(len(known), 'estimated', flush=True)
     while time.time() < end and any(queue.values()):
-        for family in list(queue):
-            if not queue[family] or time.time() > end: continue
+        for family in [f for f in queue if queue[f]]:
+            if time.time() > end: break
             name = queue[family].pop(0)
             for s in range(1, seeds + 1):
-                f = os.path.join(out, re.sub(r'\W+', '_', name) + f'_{s}'); open(f + '.t', 'w').write(text(graphs[name]))
-                said = subprocess.run([exe, 'build', '--timing', f + '.t', '--steps', str(steps * len(graphs[name][0]) // 18), '--seed', str(s), '-o', f + '.flyer'], capture_output=True, text=True).stdout; os.remove(f + '.t'); m = re.search(r'loads \[(.*?)\]', said)
-                rows.append(dict(name=name, engines=graphs[name][2], seed=s, loads=[int(x) for x in m[1].split(',')] if m and '(0 problems)' in said else None)); open(log, 'a').write(json.dumps(rows[-1]) + '\n')
-                if rows[-1]['loads'] and over(rows[-1]['loads'], graphs[name][2]) > 4 and os.path.exists(f + '.flyer'): os.remove(f + '.flyer')
+                f = os.path.join(out, 'flyers', re.sub(r'\W+', '_', name) + f'_{s}'); rows.append(dict(name=name, seed=s, loads=build(exe, graphs[name], steps, s, f), file=f + '.flyer')); open(log, 'a').write(json.dumps(rows[-1]) + '\n')
+            kept = sorted((r for r in rows if r['loads'] and os.path.exists(r['file'])), key=lambda r: worth(r['loads'])); [os.remove(r['file']) for r in kept[KEEP:]]
     show(rows, known)
-def show(rows, known):
-    G = collections.defaultdict(list); [G[r['name']].append((r['loads'], r['engines'])) for r in rows if r['loads']]; F = collections.defaultdict(list); [F[g.split(':')[0]].extend(over(*l) for l in L) for g, L in G.items()]; print(len(G), 'graphs built')
-    for f, L in sorted(F.items(), key=lambda x: st.mean(x[1])): print(f'{f:90} {len(L):3} builds, above 14 per engine: mean {st.mean(L):.1f}, best {min(L):.1f}')
-    for g, L in sorted(G.items(), key=lambda x: st.mean(price(*l) for l in x[1]))[:14]: b = min(L, key=lambda l: price(*l))[0]; print(f'{g}: {[round(over(*l), 1) for l in L]} | {sorted(b, reverse=True)} {sum(b)} of {14 * len(b)}, estimate {known.get(g, [0])[0]:.1f}')
+def show(rows, known={}):
+    G, F = collections.defaultdict(list), collections.defaultdict(list)
+    for r in rows:
+        if r['loads']: G[r['name']].append(r['loads']); F[r['name'].split(':')[0]].append(worth(r['loads']))
+    print(len(G), 'graphs built. What the flyers are worth, per family:')
+    for f, L in sorted(F.items(), key=lambda x: st.median(x[1])): print(f'  {f:80} {len(L):3} builds: middle {st.median(L):.2f}, best {min(L):.2f}')
+    for g, L in sorted(G.items(), key=lambda x: st.mean(map(worth, x[1])))[:14]: b = min(L, key=worth); print(f'{g}: {[round(worth(l), 2) for l in L]} | PL {max(b)} {sorted(b, reverse=True)}, estimate {known.get(g, 0):.2f}')

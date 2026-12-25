@@ -1,7 +1,7 @@
 """Climbs through graphs of two equal engines that grow together: grow.py run EXE LOG MINUTES STEPS SEED FLYER.. | show LOG
 A graph is half a flyer: per segment who makes its moves, and whether that is one of its own copy or of the twin. The other half is the same with the copies exchanged, so the flyer may have half a turn of symmetry.
 One change: a move (or all that one other segment makes) comes from somebody else who moves at the right time; or a segment that moves nobody goes; or one more that only helps comes. Every graph is built from nothing,
-2 seeds at first and 6 if they look good. Its price is the mean of `screen.price`. LOG keeps every build, so a stopped climb goes on. The best flyers are beside the log.
+2 seeds at first and 6 if they look good. Its price is the mean of `screen.worth`. (Only for mmmmww at 12 ticks; lego.py is for all timings.) LOG keeps every build, so a stopped climb goes on. The best flyers are beside the log.
 All segments make their moves in a row (mmmmww, 12 ticks): a push comes from one that starts 4 ticks later, a pull of the last move from one that starts 8 ticks later (rows.rs). MOST=12 in the environment: only graphs whose loops of pushes make at most 12 moves per lap."""
 import collections, json, math, os, random, re, statistics as st, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
@@ -70,7 +70,7 @@ def change(g, rng):
             new = rng.choice(who); j[old] -= many; j[new] = j.get(new, 0) + many; jobs[v] = {k: m for k, m in j.items() if m}
         if good((starts, jobs)) and key((starts, jobs)) != key(g): return starts, jobs
     return None
-def price(loads): return screen.price(loads, 2)
+def price(loads): return screen.worth(loads)
 def estimate(exe, g):
     """What the constructor thinks of a graph, with the timing that is known: numbers that go with the price of its builds (rank correlation 0.84 over 101 graphs)."""
     lines = text(g).splitlines(); words = [l.split()[1] for l in lines if l.startswith('word')]

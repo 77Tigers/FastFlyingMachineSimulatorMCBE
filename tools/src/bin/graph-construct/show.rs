@@ -1,6 +1,6 @@
 //! What the constructor knows about a flyer, a timing or a graph.
 use super::{open, options::Options, plan};
-use fastflyer_tools::construct::{behaviours::{behaviours, Job}, bits::Bits, build::{known, trial::Bench}, estimate::{self, Graph}, layout::{Cell, Kind, Layout}, physics::{Atom, Carry, Piston, Role, Shot, Track, World}, plan::Plan, schedule, timing::{word, Timing, Without}};
+use fastflyer_tools::construct::{behaviours::{behaviours, Job}, bits::Bits, build::{known, trial::Bench, worth}, estimate::{self, Graph}, layout::{Cell, Kind, Layout}, physics::{Atom, Carry, Piston, Role, Shot, Track, World}, plan::Plan, schedule, timing::{word, Timing, Without}};
 use std::collections::BTreeSet;
 
 /// Stops with a reason when there is no answer.
@@ -87,6 +87,18 @@ pub fn options(options: &Options) {
 pub fn timing(options: &Options) {
     let layout = answer(open(options.word(0, "FLYER")));
     print!("loads {:?}\n{}", layout.loads(), answer(Timing::of(&layout)).write());
+}
+
+pub fn ranking(options: &Options) {
+    let mut found: Vec<(f64, Vec<usize>, &str)> = options.from(0).iter().map(|file| {
+        let mut loads = answer(open(file)).loads();
+        loads.sort_unstable_by(|a, b| b.cmp(a));
+        (worth(&loads), loads, file.as_str())
+    }).collect();
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for (worth, loads, file) in found {
+        println!("{worth:.2} PL {} {loads:?} {file}", loads[0]);
+    }
 }
 
 pub fn check(options: &Options) {

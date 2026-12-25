@@ -129,9 +129,27 @@ Two engines exchange the sources of one arrow each, everything from nothing, 200
 So small engines grow together best, and two different ones are no better than the same one twice so far. The best single exchange: a pull that is one move anyway (`1<3 with 1<3`).
 
 **A mistake in this run and in the climb of 14:25 (the user saw it):** both looked at means over the segments. The estimates were put in order by the mean load (it ranked 101 twins as well as anything else, 0.84, but those all had 18 segments), and the price of the climb had
-0.9 of the mean load in it. A mean gets better by long chains far in front that do nothing but be light. Now `screen.price` is used everywhere: what is above 14 per engine, and a little for every segment, more for the heavy ones. The results in the table count only what is above 14.
+0.9 of the mean load in it. A mean gets better by long chains far in front that do nothing but be light. The results in the table count only what is above 14. Now everything uses `worth`, see below.
 
 ## Lego (the user's idea, 19:15)
 
 A piece is an engine with a gap (a segment lacks N moves) and a plug (a segment that can move something N times). The total may go up as long as it gets even: the best twins have 22 blocks to spare. `lego.py`: rings of 2 and 3 copies, the copies of three also a third of a cycle apart, so that the plug is another
 segment than the one that it replaces; engines that fill a gap for nothing in return; with `--more` two gaps and two plugs per engine.
+
+## What is a flyer worth? One score for every speed (19:35 to 20:00, asked for by the user)
+
+`worth` (`graph-construct worth FLYER..`, `tools/src/construct/build/price.rs`): the push limit, with a fraction, at which only about 2 blocks would be too many. No goal, no speed in it. A first version counted the distance to PL14; that was too special.
+
+`closeness.py`: of two flyers of one graph that were polished the same way, how often does the one with the better number also end better? In %, the mean of three ways to say 'better' (PL; PL and then all; blocks above a limit).
+
+| | 11 graphs, 2.5 to 3.9 bps, 208 flyers, 5 s of polishing (`other_speeds_pairs.jsonl`) | 3.33 bps, 371 flyers, 75 to 180 s (`polished_pairs.jsonl`) |
+| --- | --- | --- |
+| **worth** | 76.3 | 87.3 |
+| the builder's score (PL first, then all) | 76.6 | 85.8 |
+| sum of 2^load | 75.1 | 84.1 |
+| blocks above the next limit | 73.5 | 67.2 |
+| PL alone | 71.2 | 69.5 |
+
+So `worth` is as good as the builder's score, a little better near a hard limit, and the PL alone is poor. How many blocks are left (1 to 3) hardly matters. By `worth` the closest whole flyers to PL14 at 3.33 bps are `eight_segments_two_at_15` (14.32) and `nine_segments_written_by_guess` (14.38); the twins with three at 15 are at 14.64.
+
+`screen.py`, `lego.py` (which now also does what `mixes.py` did), `factory.py` and `polish.py` work for any speed and timing: a segment can stand in for another one if it moves at the same ticks.
