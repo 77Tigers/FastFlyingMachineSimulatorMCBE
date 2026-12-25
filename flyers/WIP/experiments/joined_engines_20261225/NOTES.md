@@ -104,3 +104,11 @@ So 1.5 per engine; a single engine never got below 2. And a loop that makes 13 m
 The solver (`solve.py`): each segment at 15 alone or with one neighbour, one block of room: all 10 impossible at 14, 7 s each. Larger sets are being asked.
 
 `factory.py` makes many of these flyers and polishes the promising ones longer and longer.
+
+## Three at 15 is where this graph ends (17:40 to 18:40)
+
+- The solver on `twins_18_segments_three_at_15`: each segment at 15 with up to three neighbours, one block of room: 55 of 58 sets impossible at 14, 3 open after 60 s. With one neighbour and two blocks of room: 6 of 10 impossible, 4 open after 100 s.
+- Four more polishing runs from it with other seeds, 420 s each: the same.
+- `factory.py`, 35 minutes: 22 flyers from nothing, **8 of them with 4 above 14 in 18 segments at once** (600,000 steps). 7 polished for 60 s: one gets to 3 (`15 15 15`, 230 of 252, another layout), the others stay at 4; 180 and 480 s more add nothing.
+
+So the graph gives 3 or 4 again and again, always with about 230 in all. More flyers of it will not reach PL14; other graphs may. `mixes.py` makes them from two different engines.
