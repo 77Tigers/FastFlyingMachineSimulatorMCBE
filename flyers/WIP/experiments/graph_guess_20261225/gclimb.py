@@ -31,10 +31,14 @@ def four(w, a):
     L = family.loops(w, a)
     if os.environ['ONLY'] == '0': return not L
     return len(L) == 1 and len(L[0]) == int(os.environ['ONLY']) and len({w[x] for x in L[0]}) == 3
+def far(f):
+    """REACH=4.5: a block and a bit too many for every block that a segment of the loop reaches further than that."""
+    if not os.environ.get('REACH'): return 0
+    import profiles; _, r = profiles.profile(f); return 1.2 * max(0, max(map(abs, r.values()), default=0) - float(os.environ['REACH']))
 def families(names): return {tuple(tuple(tuple(x) for x in L) for L in f) for f in json.load(open(hunt.here + '/known_families.json'))} if names else set()
 if __name__ == '__main__':
     out = sys.argv[1]; seconds, steps, seed, look = float(sys.argv[2]), *map(int, sys.argv[3:6]); os.makedirs(out, exist_ok=True); rng = random.Random(seed + int(time.time())); state = out + '/state.json'; pool = json.load(open(state)) if os.path.exists(state) else []; log = open(out + '/log.jsonl', 'a'); tried = {tuple(json.loads(l)['key']) for l in open(out + '/log.jsonl')}; done = [len(tried)]; away = families(os.environ.get('AWAY')); lock = threading.Lock()
-    for f in sys.argv[6:]: w, a, l = bank.graph(f); ok = l and all(max(v, s) < len(w) for v, _, s, _ in a); pool.append([value(w, a, l), f, w, a, l]) if ok and (not os.environ.get('ONLY') or os.environ.get('START') or four(w, a)) else None
+    for f in sys.argv[6:]: w, a, l = bank.graph(f); ok = l and all(max(v, s) < len(w) for v, _, s, _ in a); pool.append([value(w, a, l) + far(f), f, w, a, l]) if ok and (not os.environ.get('ONLY') or os.environ.get('START') or four(w, a)) else None
     G = pickle.load(open(os.environ.get('MODEL', hunt.OUT + '/model.pkl'), 'rb')) if look > 1 else None; end = time.time() + seconds; guess = []; start = done[0]
     def pick():
         """A changed graph to build next: what it comes from, the graph, the guess."""
@@ -62,11 +66,12 @@ if __name__ == '__main__':
             f, w, a, l, g, key, mine = got; p = f'{out}/{int(time.time() * 100)}{j}.flyer'
             if not os.path.exists(f): continue
             got = hunt.build(g[0], g[1], steps, s, p, f)
+            extra = far(p) if got else 0
             with lock:
                 log.write(json.dumps(dict(key=key, words=g[0], arrows=g[1], loads=got, steps=steps, parent=l, old=g[2], pw=w, pa=a, guess=mine and [round(float(x), 2) for x in mine])) + '\n'); log.flush()
                 if got is None: continue
                 if mine: guess.append((worth(mine), worth(got)))
-                c = value(g[0], g[1], got)
+                c = value(g[0], g[1], got) + extra
                 if c < min(q[0] for q in pool): print(f'build {number}: {c:.2f}', 'too many', sum(max(0, x - 14) for x in got), got, os.path.basename(p), flush=True)
                 pool.append([c, p, g[0], g[1], got]); pool.sort(key=lambda q: q[0]); same = [name(q[2], [tuple(x) for x in q[3]]) for q in pool]; pool = [q for i, q in enumerate(pool) if same[i] not in same[:i]]
                 # not all of one family
