@@ -372,7 +372,7 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
     for one in a.set.split(): name, value = one.split('='); setattr(solver.parameters, name, type(getattr(solver.parameters, name))(int(value)))
     status = solver.solve(M); end = time.time() + a.time - solver.wall_time
     while lazy and status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        cuts = apart(M, solver, free, glue, other, slick)
+        cuts = apart(M, solver, free, glue)
         if not cuts: break
         if time.time() > end: status = cp_model.UNKNOWN; break
         M.clear_hints(); [M.add_hint(v, solver.value(v)) for v in hint if isinstance(v, cp_model.IntVar)]
@@ -400,22 +400,22 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
             if solver.value(v): p = image(q, g); pistons.append(({**p.raw, 'column': column.setdefault(p.key, len(column))}, (*g.lane(*at[:2]), at[2] + g.ahead)))
     return dict(cells=cells, pistons=pistons, pieces={s: l - a.pl + 1 for s, l in loads.items()} if few else {}), total, loads
 
-def apart(M, solver, free, glue, other, slick):
-    """For every free segment that is in pieces: from a block of a piece to one of another there is only a way through a block around the first piece. Returns how many such cuts it added."""
-    cuts, all_of = 0, lambda key: glue[key] + other[key] + slick[key]
+def apart(M, solver, free, glue):
+    """For every free segment whose glue is in pieces: from glue of a piece to glue of another there is only a way through more glue around the first piece, as a block that is no glue takes nothing along behind it. (That
+    every block touches glue is asked from the start.) Returns how many such cuts it added."""
+    cuts = 0
     for s in free:
-        put = {at: bool(solver.value(v)) for (f, at), v in glue.items() if f == s and solver.value(all_of((f, at)))}; near = lambda at: [(at[0] + dy, at[1] + dz, at[2] + dx) for dx, dy, dz in DIRS]; left, pieces = set(put), []
+        left, pieces = {at for (f, at), v in glue.items() if f == s and solver.value(v)}, []; near = lambda at: [(at[0] + dy, at[1] + dz, at[2] + dx) for dx, dy, dz in DIRS]
         while left:
-            at = max(left, key=lambda at: put[at]); left.discard(at); piece, todo = {at}, [at]
+            todo = [left.pop()]; piece = set(todo)
             while todo:
-                at = todo.pop()
-                for to in near(at):
-                    if to in left and (put[at] or put[to]): left.discard(to); piece.add(to); todo.append(to)
+                for to in near(todo.pop()):
+                    if to in left: left.discard(to); piece.add(to); todo.append(to)
             pieces.append(piece)
         for piece in pieces if len(pieces) > 1 else ():
-            wall = sum(all_of((s, at)) for at in {to for at in piece for to in near(at) if (s, to) in glue} - piece)
+            wall = sum(glue[s, at] for at in {to for at in piece for to in near(at) if (s, to) in glue} - piece)
             for u in piece:
-                for v in put.keys() - piece: M.add(wall >= all_of((s, u)) + all_of((s, v)) - 1); cuts += 1
+                for v in set().union(*pieces) - piece: M.add(wall >= glue[s, u] + glue[s, v] - 1); cuts += 1
     return cuts
 
 def in_pieces(cells):
