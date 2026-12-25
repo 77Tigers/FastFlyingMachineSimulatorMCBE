@@ -252,7 +252,7 @@ impl Builder<'_> {
         let price = |i: usize, lane: usize, x: i32, at: At| {
             let want = &around.wants[i];
             if let Some((from, ahead)) = want.from {
-                return places(at, &want.near).into_iter().map(|glue| {
+                return places(at, &want.near).map(|glue| {
                     let block = (0..6).map(|d| costs[from].at(OBSERVER, beyond((glue.0, glue.1 + ahead), d))).min().unwrap();
                     extra(want.near.segment, costs[want.near.segment].at(GLUE, glue)) + extra(from, block)
                 }).fold(f64::INFINITY, f64::min);
@@ -403,7 +403,8 @@ impl Builder<'_> {
         let none = around.wants.len();
         let segment = |i: usize| if i == none { usize::MAX } else { around.wants[i].near.segment };
         let mut count = vec![0u16; c];
-        let mut known: HashMap<(usize, Vec<u64>), f64> = HashMap::new();
+        // What it costs that a segment carries the piston at these ticks: the segment, the ticks and the price. There are only a few different ones.
+        let mut known: Vec<(usize, Vec<u64>, f64)> = vec![];
         let mut key = vec![];
         needs.sets.chunks_exact(needs.long).map(|set| {
             let all = || [needs.contact].into_iter().chain(set.iter().map(|&i| i as usize)).filter(|&i| i != none);
@@ -417,11 +418,12 @@ impl Builder<'_> {
                 for i in all().filter(|&i| segment(i) == s) {
                     key.iter_mut().zip(&ticks[i * size..]).for_each(|(to, ticks)| *to |= ticks);
                 }
-                let known = known.entry((s, std::mem::take(&mut key)));
-                sum += *known.or_insert_with_key(|(_, ticks)| {
+                sum += known.iter().find(|k| k.0 == s && k.1 == key).map(|k| k.2).unwrap_or_else(|| {
                     count.copy_from_slice(&ride[s * c..(s + 1) * c]);
-                    ticks.iter().enumerate().for_each(|(w, &ticks)| loads::each(ticks, |t| count[64 * (w % clock) + t] += 1));
-                    self.price.of(own[s] + *count.iter().max().unwrap() as usize + self.press(s)) - self.price.of(loads[s])
+                    key.iter().enumerate().for_each(|(w, &ticks)| loads::each(ticks, |t| count[64 * (w % clock) + t] += 1));
+                    let price = self.price.of(own[s] + *count.iter().max().unwrap() as usize + self.press(s)) - self.price.of(loads[s]);
+                    known.push((s, key.clone(), price));
+                    price
                 });
             }
             sum

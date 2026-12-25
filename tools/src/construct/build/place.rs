@@ -204,7 +204,7 @@ impl Builder<'_> {
         let mut covers: Vec<(f64, &Vec<Near>, Option<&Near>)> = vec![];
         for (set, ride) in want.covers.iter().zip(riding) {
             let least = |n: &Near, kind: usize| {
-                let c = places(n).into_iter().map(|p| costs[n.segment].at(kind, p)).min().unwrap();
+                let c = places(n).map(|p| costs[n.segment].at(kind, p)).min().unwrap();
                 prices.extra(loads, n.segment, c)
             };
             let cost: f64 = set.iter().map(|n| least(n, if n.behind() { ANY } else { GLUE })).sum::<f64>() + ride;
@@ -225,11 +225,11 @@ impl Builder<'_> {
             atoms.truncate(there);
             let mut touched = vec![];
             for (i, n) in [&front].into_iter().chain(set).enumerate() {
-                let s = n.segment;
-                if i > 0 && n.behind() && !next.glue[s].contains(&places(n)[0]) {
-                    let block = match self.block(&next, s, places(n)[0]) {
+                let (s, back) = (n.segment, (at.0, at.1 + n.dx));
+                if i > 0 && n.behind() && !next.glue[s].contains(&back) {
+                    let block = match self.block(&next, s, back) {
                         None if both == Some(n) => {
-                            let block = self.source(&mut next, &mut atoms, Source { segment: s, kind: Kind::Redstone, at: places(n)[0], through: None, relay: None })?;
+                            let block = self.source(&mut next, &mut atoms, Source { segment: s, kind: Kind::Redstone, at: back, through: None, relay: None })?;
                             atoms.extend(Self::source_atoms(&block));
                             touched.push(s);
                             Some(Self::add(&mut next, block))
@@ -242,7 +242,7 @@ impl Builder<'_> {
                     }
                 }
                 // Every block on the cheapest side that still has room.
-                let mut sides: Vec<_> = places(n).into_iter().map(|p| (costs[s].at(GLUE, p), self.mixer.below(16), p)).collect();
+                let mut sides: Vec<_> = places(n).map(|p| (costs[s].at(GLUE, p), self.mixer.below(16), p)).collect();
                 sides.sort_unstable();
                 let &(_, _, p) = sides.iter().find(|&&(c, _, p)| next.glue[s].contains(&p) || (c != FAR && self.put(&mut next, &atoms, s, p)))?;
                 atoms.push((Atom::Glue(s), p));
@@ -280,7 +280,7 @@ impl Builder<'_> {
     /// The observers or lightning rods for this power of a piston in this place, on every side of the glue that they face.
     pub(super) fn facing(&self, at: At, feed: &Feed, relay: usize) -> Vec<Source> {
         let link = self.plan.world.relays[relay];
-        places(at, &feed.near).into_iter().flat_map(|glue| (0..6u8).map(move |d| {
+        places(at, &feed.near).flat_map(|glue| (0..6u8).map(move |d| {
             let kind = if link.on == On::Still { Kind::Rod(d ^ 1) } else { Kind::Observer(d ^ 1) };
             Source { segment: link.from, kind, at: beyond((glue.0, glue.1 + link.ahead), d), through: Some(glue), relay: Some(relay) }
         })).collect()

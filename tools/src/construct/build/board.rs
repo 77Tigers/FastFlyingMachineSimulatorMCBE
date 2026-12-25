@@ -360,8 +360,9 @@ pub(super) fn around(at: At) -> [At; 6] {
 }
 
 /// The cells where a block would be `n` for a piston at `at`.
-pub(super) fn places(at: At, n: &Near) -> Vec<At> {
-    if n.side { SIDE.iter().map(|&d| (at.0.wrapping_add(d), at.1 + n.dx)).collect() } else { vec![(at.0, at.1 + n.dx)] }
+pub(super) fn places(at: At, n: &Near) -> impl Iterator<Item = At> + Clone {
+    let (sides, x): (&[usize], i32) = (if n.side { &SIDE } else { &[0] }, at.1 + n.dx);
+    sides.iter().map(move |&d| (at.0.wrapping_add(d), x))
 }
 
 /// Places for an observer that faces the cell `dx` before or behind a piston, with its direction. (In front of the piston it would not work.)

@@ -490,7 +490,7 @@ impl Builder<'_> {
             let (mut sum, mut cells) = (0.0, vec![]);
             for n in set {
                 let s = n.segment;
-                let p = places(at, n)[0];
+                let p = places(at, n).next()?;
                 if n.behind() && self.block(&next, s, p).is_some() {
                     cells.push((s, p, false));
                     continue;
@@ -500,7 +500,7 @@ impl Builder<'_> {
                     cells.push((s, p, false));
                     continue;
                 }
-                let free: Vec<At> = places(at, n).into_iter().filter(|p| next.glue[s].contains(p) || self.allowed(&next, &atoms, Atom::Glue(s), *p)).collect();
+                let free: Vec<At> = places(at, n).filter(|p| next.glue[s].contains(p) || self.allowed(&next, &atoms, Atom::Glue(s), *p)).collect();
                 let cheap = free.into_iter().map(|p| (far(&next, s, p) + self.mixer.below(64) as f64 / 256.0, p)).min_by(|a, b| a.0.total_cmp(&b.0));
                 let Some((blocks, p)) = cheap else {
                     sum = f64::INFINITY;

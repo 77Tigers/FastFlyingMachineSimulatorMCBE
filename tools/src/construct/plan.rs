@@ -7,7 +7,7 @@ use super::{column, side_by_side};
 use crate::default_jobs;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 /// A block of a segment, seen from the piston: in a lane beside it or in its own, `dx` further (at tick 0).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -159,7 +159,7 @@ pub struct Memory {
     parts: Arc<Parts>,
     /// For the tables of the builder: numbers for the kinds of blocks, and the offsets that clash per two kinds.
     pub(super) blocks: Arc<Mutex<super::build::Blocks>>,
-    pub(super) clashes: Arc<Mutex<super::build::Clashing>>,
+    pub(super) clashes: Arc<RwLock<super::build::Clashing>>,
 }
 
 /// The plans of single arrows. Builders that are threads of one program share them.
@@ -190,7 +190,7 @@ impl Memory {
     pub fn tidy(&mut self) {
         let mut known = self.parts.known.lock().unwrap();
         let roles = known.values().filter_map(|part| part.plan.get()).flat_map(|plan| &plan.1.world.pistons).map(|q| q.roles.len()).sum::<usize>();
-        if self.clashes.lock().unwrap().count() > CLASHES || roles > ROLES {
+        if self.clashes.read().unwrap().count() > CLASHES || roles > ROLES {
             known.clear();
             drop(known);
             *self = Memory { parts: Arc::clone(&self.parts), ..Memory::default() };

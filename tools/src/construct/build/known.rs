@@ -286,10 +286,11 @@ impl Builder<'_> {
             for k in 0..want.plate {
                 placed.blocks.push(self.block(state, real.victim, (hit.0, hit.1 + k)).ok_or((1, "it pushes something else"))?);
             }
-            let there = |n: &Near| places(at, n).into_iter().find(|p| state.glue[n.segment].contains(p)).map(|p| (n.segment, p));
+            let there = |n: &Near| places(at, n).find(|p| state.glue[n.segment].contains(p)).map(|p| (n.segment, p));
+            let here = |n: &Near| (at.0, at.1 + n.dx);
             placed.needs.push(there(&Near { segment: real.victim, side: false, dx: want.contact + want.plate }).ok_or((1, "it pushes something else"))?);
             let cover = want.covers.iter().find_map(|set| set.iter().map(|n| match there(n) {
-                None if n.behind() => self.block(state, n.segment, places(at, n)[0]).map(Err),
+                None if n.behind() => self.block(state, n.segment, here(n)).map(Err),
                 glue => glue.map(Ok),
             }).collect::<Option<Vec<_>>>());
             for block in cover.ok_or((2, "other glue carries it"))? {
