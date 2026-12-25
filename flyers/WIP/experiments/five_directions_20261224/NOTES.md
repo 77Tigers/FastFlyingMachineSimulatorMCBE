@@ -334,3 +334,18 @@ Same builder, 60,000 steps, 3 or 4 seeds, average load of a loop segment:
 - At 3 bps the pull more than pays for pushing a chain, at 3.33 bps it does not: that is the difference between PL10 and our PL15. So: get the pull without a chain per segment (one chain that pulls several).
 - **Wrong in an earlier answer:** the law of reaching back counts segments that push, not moves pushed. A third push of the same segment does not change the reach.
 - Not tried: a second pull in the first or third move, and other pullers for the second move.
+
+### One chain that pulls the whole loop (`shared_chain.py`, user, 03:50)
+
+A chain of three pushed by one loop segment; every loop segment is pulled once, in its last slot. Steps in proportion to the size (60,000 / 150,000 / 240,000), 4 seeds, middle value:
+
+| Loop | each chain segment pulls | loop, per segment | chain, per segment | above 14, per lap |
+|---|---|---|---|---|
+| 3 | 1 | **16.2** | 16.2 | 11.5 |
+| 6 | 2 | 17.0 | 17.5 | 13.8 |
+| 9 | 3 | 17.6 | 18.0 | 14.5 |
+
+- Same loop of 3: bare 16.6, a chain per segment that pulls it 18.1 to 18.3, **one chain for all 16.2**. So sharing the chain is right, up to one pull per chain segment.
+- Longer loops with the same chain are heavier, also with 6 chain segments or with 2 to 4 loop segments that push the chain together (all with 60,000 steps only).
+- **The user's torus** (`flyers/bank/pl23/torus_24_segments_333`, mmwmmw, 4 rings of 6): the rear ring pushes itself twice and is pulled twice by the next ring, which again is pulled twice by the third.
+  So every segment has its own puller, and that one pulls it twice: the dear version of the idea on both counts. Rings 1 to 3 have 5 to 7 pistons and mostly 11 to 16 glue. Start over, do not repair.
