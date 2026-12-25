@@ -153,3 +153,11 @@ cross_2A = x:A0 y:A3 g:G1 h:A4 j:A1 f:A2 e:A5; g p x 2, h l x 1, j l x 1, g p y 
 # h pulls both x and y, j is not there or only holds f
 one_h = x:A0 y:A3 g:G1 h:A4; g p x 3, h l x 1, g p y 3, h l y 1, y p g 2, x p g 2, x p h 4
 half_f = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2; g p x 3, h l x 1, g p y 2, h l y 1, j l y 1, y p g 2, x p g 2, x p h 4, y p j 4, h p f 2, j p f 2
+# from g1_hh_b (6 too many after a climb: only x and y, 17 each): an idle end that has the phase for the pulls inside the chains, one mmwmmw for both or one mmmmww each
+hb_G = x:A0 y:A3 g:G1 h:A4 j:A1 h2:A2 j2:A5 e:G0; g p x 3, h l x 1, g p y 3, j l y 1, y p g 2, x p g 2, x p h 3, h2 l h 1, y p j 3, j2 l j 1, h p h2 4, j p j2 4, h2 p e 2, j2 p e 2
+hb_2A = x:A0 y:A3 g:G1 h:A4 j:A1 h2:A2 j2:A5 e:A0 f:A3; g p x 3, h l x 1, g p y 3, j l y 1, y p g 2, x p g 2, x p h 3, h2 l h 1, y p j 3, j2 l j 1, h p h2 4, j p j2 4, h2 p e 4, j2 p f 4
+# and crossed pulls on it, or an idle G2 for the pulls of x and y
+hb_cross = x:A0 y:A3 g:G1 h:A4 j:A1 h2:A2 j2:A5; g p x 2, h l x 1, j l x 1, g p y 2, j l y 1, h l y 1, y p g 2, x p g 2, x p h 3, h2 l h 1, y p j 3, j2 l j 1, h p h2 4, j p j2 4
+hb_f = x:A0 y:A3 g:G1 h:A4 j:A1 h2:A2 j2:A5 f:G2; g p x 3, h l x 1, g p y 3, j l y 1, y p g 2, x p g 2, x p h 3, h2 l h 1, y p j 3, j2 l j 1, h p h2 4, j p j2 4, h p f 2, j p f 2
+# the loop of three of the bank's kind with both ends the same (control for the hub with two chains: 7 mmmmww)
+bank7 = a0:A0 a4:A4 a2:A2 h2:A2 h4:A4 h0:A0 i4:A4; a2 p a0 3, h4 l a0 1, a0 p a4 3, h2 l a4 1, a0 l a2 1, a4 p a2 3, h4 p h2 3, h0 l h2 1, a0 p h4 3, h2 l h4 1, h2 p h0 4, h0 p i4 4
