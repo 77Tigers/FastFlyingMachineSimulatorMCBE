@@ -43,6 +43,9 @@ Two builds of the same graph agree with 0.92, so more than about 0.95 is not pos
   after 20 builds, also seven and nine segments with 4. No flyer of the bank was used. Known best: 3 with six.
 - `hunt.py learn` now also learns from the climbs, with what the flyer weighed before and what changed as input.
 
+- After learning from its own climb: 15 14 16 14 13 12 11 (seven segments, **3 too many**, 150 builds after the start), after a longer build 15 14 15 15 13 14 13 12 (eight, 3 too many).
+  **This is the family of `nine_segments_two_at_15`, found again without having seen it** (the same loop of three pushes, the same pulls, the same chain in front), about 350 builds from nothing and 200 of climbing.
+
 ## What went wrong
 
 - "How long the builder works" is an input of the network, but there are hardly any long builds in the log, so guesses for 40,000 steps (`FAR=40000`) were nonsense. Leave FAR at 5000 until there are some hundred.
