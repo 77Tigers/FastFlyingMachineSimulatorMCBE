@@ -46,3 +46,10 @@ PL14 allows 42. (12 is needed, not enough: the user's double helix has 12 as wel
 
 With the timing given (`prefer`, `steps 100`) it takes about 1 s per graph of 18 segments, and ranks 101 graphs of twins with 0.84 (mean load or `expected`; 0.78 without the timing). `grow.py` thinks up 10 changes, guesses the price of each with a fit on
 all that was built, and builds only the best one.
+
+## The climb over twins with loops that make 12 (`grow.py`, `MOST=12`, 14:25 to 15:30)
+
+233 graphs (217 with 12 moves), 491 builds of 120,000 steps per 9 segments. The best with 12 is at 5.8 above 14 per copy on average, least 4; the best with 13 at 4.0, least 3, though only 16 of those were built. So for graphs grown from nothing in short builds
+12 is not lighter: it is a chance for a light loop, that long builds or polishing have to take. The filter had little to choose from: at 10 to 20 changes per build all of them came from the same two engines.
+
+Next: `twins2.py`, the twins of `ten_segments_only_the_arm_at_17` (its loop weighs 41 and it has 11 to spare, from `lab-reach`), longer builds, and `explore --same` on the best, which gave most of the gains of `lab-reach`.
