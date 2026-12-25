@@ -97,3 +97,40 @@ g1_fl = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2; g p x 3, h l x 1, g p y 3, j l y 1, y p g
 g1_hh = x:A0 y:A3 g:G1 h:A4 j:A1 h2:A2 j2:A5; g p x 3, h l x 1, g p y 3, j l y 1, y p g 2, x p g 2, x p h 4, y p j 4, h p h2 4, j p j2 4
 # helix2_a4 with a pull inside the front: this is the graph of six_segments_333_pl15 of the bank, the best with mmmmww only
 bank6 = a0:A0 a4:A4 a2:A2 h2:A2 h4:A4 h0:A0; a2 p a0 3, h4 l a0 1, a0 p a4 3, h2 l a4 1, a0 l a2 1, a4 p a2 3, h4 p h2 4, a0 p h4 3, h2 l h4 1, h2 p h0 4
+# hub with a mmmwmw k that is pushed by x, pulls x in its THIRD move and is pulled by x in its lone move: both pulls fire just when g starts (g*), and all fit without reach. q the same for y. Controls: g1_h1, g1_h
+g1_k = x:A0 y:A3 g:G1 k:K4; g p x 3, k l x 1, g p y 4, y p g 2, x p g 2, x p k 3, x l k 1
+g1_kk = x:A0 y:A3 g:G1 k:K4 q:K1; g p x 3, k l x 1, g p y 3, q l y 1, y p g 2, x p g 2, x p k 3, x l k 1, y p q 3, y l q 1
+g1_kh = x:A0 y:A3 g:G1 k:K4 h:A4; g p x 2, k l x 1, h l x 1, g p y 4, y p g 2, x p g 2, x p k 3, x l k 1, x p h 4
+g1_k_j = x:A0 y:A3 g:G1 k:K4 j:A1; g p x 3, k l x 1, g p y 3, j l y 1, y p g 2, x p g 2, x p k 3, x l k 1, y p j 4
+# the one that pushes also pulls (second move, own power), and the loop of three with the same
+g1_s = x:A0 y:A3 g:G1; g p x 3, g l x 1, g p y 3, g l y 1, y p g 2, x p g 2
+g1_s1 = x:A0 y:A3 g:G1; g p x 3, g l x 1, g p y 4, y p g 2, x p g 2
+loop3_s = a0:A0 a2:A2 a4:A4; a2 p a0 3, a2 l a0 1, a4 p a2 3, a4 l a2 1, a0 p a4 3, a0 l a4 1
+# the chains pull the hub's middle
+g1_jg = x:A0 y:A3 g:G1 h:A4 j:A1; g p x 4, g p y 4, y p g 1, j l g 1, x p g 1, h l g 1, x p h 4, y p j 4
+# idle ends on both chains, that pull the chain as in bank6
+g1_hh_b = x:A0 y:A3 g:G1 h:A4 j:A1 h2:A2 j2:A5; g p x 3, h l x 1, g p y 3, j l y 1, y p g 2, x p g 2, x p h 3, h2 l h 1, y p j 3, j2 l j 1, h p h2 4, j p j2 4
+# a mmmmww beside x, that shares the pushes of g
+g1_x2 = x:A0 y:A3 g:G1 z:A0; g p x 4, g p y 4, g p z 4, y p g 2, x p g 1, z p g 1
+# single changes that show who pays. A: pull of k's lone move away from its pusher; B: idle K behind an idle K (one partner makes all four); C: idle A made by a K or a G alone
+loop3_idA = a0:A0 a2:A2 a4:A4 p:A4; a2 p a0 4, a4 p a2 4, a0 p a4 4, a0 p p 4
+loop3_idK = a0:A0 a2:A2 a4:A4 k:K4; a2 p a0 4, a4 p a2 4, a0 p a4 4, a0 p k 3, a4 p k 1
+loop3_idKK = a0:A0 a2:A2 a4:A4 k:K4 m:K3; a2 p a0 4, a4 p a2 4, a0 p a4 4, a0 p k 3, a4 p k 1, k p m 4
+loop3_idAA = a0:A0 a2:A2 a4:A4 p:A4 q:A2; a2 p a0 4, a4 p a2 4, a0 p a4 4, a0 p p 4, p p q 4
+# hub: idle mmmmww, idle mmwmmw (one partner makes all four)
+g1_idA = x:A0 y:A3 g:G1 h:A4; g p x 4, g p y 4, y p g 2, x p g 2, x p h 4
+g1_idG = x:A0 y:A3 g:G1 f:G0; g p x 4, g p y 4, y p g 2, x p g 2, g p f 4
+# hub with the chain on one side longer
+g1_h_e = x:A0 y:A3 g:G1 h:A4 j:A1 h2:A2; g p x 3, h l x 1, g p y 3, j l y 1, y p g 2, x p g 2, x p h 4, y p j 4, h p h2 4
+# hub as a member of a loop of three: x pushed by g for two and by a loop mate for two
+hubloop = x:A0 y:A3 g:G1 h:A4 t:A2; g p x 2, t p x 2, g p y 4, y p g 2, x p g 2, x p h 4, h p t 4
+# A second mmwmmw e of the same phase as g, in front: x and y push it as they push g, and it pulls both in their SECOND move, with the victim's own power and without reach (a mmmmww that does this would be 3 off)
+ge = x:A0 y:A3 g:G1 e:G1; g p x 3, e l x 1, g p y 3, e l y 1, y p g 2, x p g 2, y p e 2, x p e 2
+ge1 = x:A0 y:A3 g:G1 e:G1; g p x 3, e l x 1, g p y 4, y p g 2, x p g 2, y p e 2, x p e 2
+ge_h = x:A0 y:A3 g:G1 e:G1 h:A4 j:A1; g p x 2, e l x 1, h l x 1, g p y 2, e l y 1, j l y 1, y p g 2, x p g 2, y p e 2, x p e 2, x p h 4, y p j 4
+ge_idle = x:A0 y:A3 g:G1 e:G1; g p x 4, g p y 4, y p g 2, x p g 2, y p e 2, x p e 2
+# The front mmwmmw f pulls the hub g two or four times from one place, without reach; no mmmmww can be pulled more than once from one place
+fg2 = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2; g p x 4, g p y 4, y p g 1, x p g 1, f l g 2, x p h 4, y p j 4, h p f 2, j p f 2
+fg4 = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2; g p x 4, g p y 4, f l g 4, x p h 4, y p j 4, h p f 2, j p f 2
+fg2h = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2; g p x 3, h l x 1, g p y 3, j l y 1, y p g 1, x p g 1, f l g 2, x p h 4, y p j 4, h p f 2, j p f 2
+fg4h = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2; g p x 3, h l x 1, g p y 3, j l y 1, f l g 4, x p h 4, y p j 4, h p f 2, j p f 2
