@@ -1,21 +1,37 @@
 # What every flyer at 3.33 bps has to pay (theory for PL14, 2026-12-25)
 
-Branch `lab-theory`. Question: why do segments need so many blocks that only connect, and what must a PL14 flyer look like? Work in progress: results first, then the plan.
+Branch `lab-theory`. Question: why do segments need so many blocks that only connect, and what must a PL14 flyer look like? Work in progress. **State: no PL14, no proof that rules out a kind of graph; a budget that says where the one block too many is.**
 
-## Most important so far (02:00): the core of three CAN be at PL14, the front is in its way
+## Correction (02:20): the "PL14 core" was a mistake of the model, there is no PL14 yet
 
-`loop_of_3_two_at_15` has a core (segments 3, 4, 5) of 15 14 15. `core.py` takes away the blocks of all other segments, but keeps every piston that moves the core or is carried by it, at the same x and with the same timing, only
-in any lane. Then the core comes down to **13 14 14** in one round of 13 s: one block less than PL14 needs. Two heavy ones alone or in pairs (`near.py`) are possible at PL14 too. So the loop of three itself is not what costs PL15.
-What costs it is that the front has to get at the same pistons. `grow.py` puts the front back one segment at a time onto the light core: segment 2 fits with a load of 11, segment 0 came to 16 so far (needs 14), then 1, 6, 7, 9, 10, 8
-are left. State files in `out/` (core3.json, core5.json). Only seen by the solver so far: no flyer, not checked with the simulator.
+At 02:00 these notes said that the core of `loop_of_3_two_at_15` (segments 3, 4, 5) can be at 13 14 14 without the front, and at 02:05 all eleven segments were at 14 or less (`states/WRONG_RULE_*.json`). **Those layouts do not fly.** `finish.py`, which gives them to
+`exact_layout.py`, finds them impossible: the first `core.py` let a piston push a redstone block or observer that only has glue beside or behind it, and such a block does not take the segment along. In 8 places a piston did that. It also did not look
+at power at a wrong time. So `states/WRONG_RULE_*.json` are only good as a picture of what the wrong rule would save.
 
-How to go on: `python core.py FLYER 0,2,3,4,5 --near 1 --seconds 92 --time 20 --state out/core5.json` until 0 too many, then `grow.py` with 1, then the chain.
+With the right rule for contacts (`core.py` now has it; `--loose` leaves out only power at a wrong time), the same core without the front stays at 15 14 15:
+
+- 0 lanes of room around it: pair 4+5 no better than 15 14 15 (solver finished), with and without the power rule; pair 3+4 the same with the power rule (finished), segment 3 alone too. Pair 3+5: open (20 s each, no better one found).
+- 1 lane of room: open (47 s, no answer).
+- All three at once: not asked with the right rule.
+
+"Finished" is within its limits: same pistons at the same x with the same timing, the lanes of the core as it is now, 1 plane more along x, the third segment fixed, blocks of the front gone, no power through glue of another segment. A solid block passing a
+push on to the block in front of it is left out as well (the first block behind the contact glue is allowed).
+So it is **open** whether the front or the core costs the one block. The earlier `near.py` answers (one or two segments "possible at PL14") have the same mistake and count for nothing until asked again.
+
+## Next (for whoever goes on)
+
+1. `python core.py FLYER 3,4,5 --near 1 --loose --seconds 90 --time 40 --state out/l3.json`, then all three free (`--size 3`). FLYER is `flyers/bank/pl15/loop_of_3_two_at_15.flyer`. 0 too many: `grow.py` puts the front back
+   (order 2, 0, 1, 6, 7, 9, 10, 8), `core.py` with all segments repairs what is too heavy, `finish.py` makes the flyer; only the simulator (80 cases) then says that it flies.
+2. The same for the cores of `loop_of_6_two_at_15` and `loop_of_6_backs_at_15`.
+3. Fix `near.py` and `view.py` in the same way: contact = glue, or a solid block with glue in front of it. In `view.py` the mistake only makes the bound lower, so its bounds stay true, but weaker than they could be.
+4. The graph with one root for two laps (see the budget): on paper 41 per lap where 42 are allowed, if the blocks per lap stay at 30. `few_chains.py` built such ones before, at 46.5 per lap or more in short builds.
+5. The bound for a graph (free places along x) is not started, nor the check against the 7000 built graphs.
 
 ## The budget of the back (`budget.py`, `ride.py`)
 
 All PL15 flyers have a loop of three pushes per lap: a busy one X that also pushes the front (7 blocks + 7 pistons) and two that reach back. PL14 allows 42 per lap, all of them have 43 or more:
 
-- 29 blocks + 14 pistons (`loop_of_6_two_at_15`, `loop_of_3_two_at_15`: 30 + 14) or 30 + 13 (`loop_of_6_backs_at_15`). 29 + 13 would be PL14.
+- 29 blocks + 14 pistons (`loop_of_6_two_at_15`, `loop_of_3_two_at_15`: 30 + 14) or 30 + 13 (`loop_of_6_backs_at_15`). 29 + 13 would be PL14. (Counted in the bank, not a proven floor.)
 - The 14th piston: the bar with which segment 4 reaches back lies beside two of the lanes from which it is pushed. The piston of slot 2 is then beside the bar in slot 4 as well, and rides with it for nothing. **Rule: the bar may lie beside
   only the lane of the piston of slot 3**, else a rider more; going around costs a block more. That is the 1 too many.
 - X can not get lighter: its two bundles of 3 pushes, a pull and its own pistons make 7 at two of its moves.
@@ -53,12 +69,4 @@ First reading (one flyer only, not a rule yet): segment 2 has 2 blocks above its
 ## Proven / failed
 
 - Proven: only the finished numbers of the table, within the limits above. Nothing about PL14 yet.
-- Failed: nothing yet. One segment with 9 pistons is slow (no answer in 20 s).
-
-## Next
-
-1. Faster: a better start for the solver, fewer cells, equal pistons sorted.
-2. Two segments at once (a segment and its pusher), to see how much of the sideways cost comes from pairs.
-3. The same for the backs of `loop_of_3_two_at_15`, `six_segments_333_pl15`, `two_pulled_backs_72`, `nine_segments_two_at_15`.
-4. Free places along x, tied together by the reach law: then it is a bound for a graph. Check that it is never above a built flyer (`five_directions_20261224/out/graphs_5000_steps.jsonl`, about 7000).
-5. List the graphs that can still be at 14 everywhere, build the lightest few for a short time.
+- Failed: the PL14 core, see the correction. One segment with 9 pistons is slow (no answer in 20 s).
