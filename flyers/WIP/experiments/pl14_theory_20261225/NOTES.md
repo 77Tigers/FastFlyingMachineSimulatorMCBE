@@ -34,6 +34,11 @@ Core 3 4 5 of `loop_of_3_two_at_15`, all three free, no room outside its own lan
 So the front is not in the way (nothing gets better when it is gone), it could **help**: a front segment with load to spare that powers the pushers of the two heavy ones. That is a new lead, not a flyer. Not checked: whether any front segment
 can be there with power at the right moments and not at the wrong ones. The ring core of `loop_of_6_two_at_15` without its front shows the same: 15 15 stays (sets of up to three free).
 
+**Second half of that lead (02:45).** Helped only for the pushers of 5: 15 14 **13** (42 in all, that is enough for PL14, but the spare block sits in 5 and the one too many in 3; moving a block of reach from 3 to 5 with `--shift 1` was
+not found in 4 minutes). Helped for 3 and 5: 14 14 13. By phase, who can give that power with redstone: it has to move along with the victim during the victim's first two moves, so for a mmmmww victim another of the same phase, or one that
+started 4 ticks earlier (the phase of the busy one for 5, of the first front segment and of 3 for the busy one). So a chain of help is thinkable: the first front segment powers the busy one's pushers (2 blocks less there), the busy one those
+of 5. Reasoned from the timing, not built.
+
 ## Next (for whoever goes on)
 
 1. `python core.py FLYER 3,4,5 --near 1 --loose --seconds 90 --time 40 --state out/l3.json`, then all three free (`--size 3`). FLYER is `flyers/bank/pl15/loop_of_3_two_at_15.flyer`. 0 too many: `grow.py` puts the front back
