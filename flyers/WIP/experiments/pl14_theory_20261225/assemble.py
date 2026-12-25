@@ -1,5 +1,5 @@
 """Puts segments together one after the other, each light enough, and begins again when one does not fit: assemble.py FLYER FIRST ORDER OUT [2p:-3 ..] --seconds 160
-FIRST: segments that stay as they are in the flyer (like 1), or a state file. ORDER like 2/0/3 or 2/0,3: what is added, a group at a time. What every step can be is drawn at random (another weight for every cell), so each try is another one; the furthest state
+FIRST: segments that stay as they are in the flyer (like 1), or a state file, or - for none. ORDER like 2/0/3 or 2/0,3: what is added, a group at a time. What every step can be is drawn at random (another weight for every cell), so each try is another one; the furthest state
 goes to OUT. The pistons keep what they do and their x, but for the slides (2p: the pushers of 2, 2l: its pullers); lanes and blocks are free."""
 import argparse, json, os, random, subprocess, sys, time
 import core as C, view as V
@@ -8,7 +8,7 @@ a.shift, a.loose, a.verbose, a.off, a.hard = 0, False, False, [], True
 rng = random.Random(a.seed or int(time.time())); w, W = V.world(a.flyer); every = V.freed(w, W, V.pistons(w, W)); slid = {m.split(':')[0]: int(m.split(':')[1]) for m in a.moved}; feeds = [V.feeder(W, w, q) for q in V.pistons(w, W)]
 flat = lambda s: {tuple(c[2:]): C.KIND.get(c[1], 'R') for c in w['cells'] if c[0] == s}
 if os.path.exists(a.first): old = json.load(open(a.first)); cells = {int(s): {tuple(c): k for c, k in v} for s, v in old['cells'].items()}; slid = {**old.get('slide', {}), **slid}
-else: old, cells = None, {int(s): flat(int(s)) for s in a.first.split(',')}
+else: old, cells = None, {int(s): flat(int(s)) for s in a.first.split(',') if s != '-'}
 every = [(q, x + slid.get(f"{q.victim}{'l' if q.sticky else 'p'}", 0), who, l) for q, x, who, l in every]; pinned = {i for i, p in enumerate(every) if p[2] & set(cells)}
 if old:
     for i, l, x in zip([i for i in range(len(every)) if i in pinned], old['lanes'], old['xs']): every[i] = (every[i][0], x, every[i][2], tuple(l))

@@ -68,7 +68,7 @@ Segments: X 0, B 1, S 4 (15), first front 2, second front 3, S pushes 9. **Prove
 The loop of six with one chain, the pulls of the second lap from any segment with the right timing or a fourth push. On paper 2 blocks to spare; built (300,000 steps) 9 to 11 too many, the loop weighs 88 to 90 where 84 are allowed and the usual one has 86.
 The second lap's light X (13 to 15) does not take over any reach. No gain so far.
 
-## Where it stands (08:25): two cores without a front at PL14 exist, right rules; none with a front
+## Where it stands (08:55): two cores without a front at PL14 exist, right rules; none with a front
 
 "Right rules" = contacts, one piece, power at the right and never at a wrong time, all clashes, who carries is free (`--freed`). Still only the solver of `core.py`: blocks of the other segments are gone, their pistons may be in any lane.
 
@@ -77,8 +77,9 @@ The second lap's light X (13 to 15) does not take over any reach. No gain so far
    The question for both laps and both first front segments at once, with symmetry and all rules (`cases.py`, 0 1 2 3 free, 1 lane of room, 2 for pistons): 522 parts impossible, about 100 open.
 2. **The loop of four of lab-graphs** (`from_lab_graphs/nine_segments_one_at_17.flyer`: X 1, arm B 2, the two that push B: S 0 and T 3). On paper only one split of the 7 planes works: **X 0, S and T 3 each, B 4** (S and T have to reach alike, else B still
    reaches for both). Alone (blocks above what the solver found, limits 1 lane): B at 4 planes 14; T at 3 14; S at 2 14, at 3 15 with its four pushes; X at 1 plane 17, so X stays flat. X and B together: **14 and 13** with B at 4 planes
-   (`states/loop4_X_B_e4.json`). Then neither S nor T fits at 14 with that X and B: impossible (4 to 8 s, 2 lanes of room). The other 17 of B does not move by one plane either: S, T and B free, no room, impossible at 14 14 16.
-3. Loop of three (`loop_of_3_two_at_15`) with B at 3 and S at 4 planes, X as it is: X 14, S 14 found; B is being tried against many such S (`assemble.py`). B at 4 planes against X as it is: impossible (2 s, 2 lanes of room).
+   (`states/loop4_X_B_e4.json`). Then neither S nor T fits with that X and B: impossible at 14 and also at 16 (2 lanes of room), so each is at least **3 over**. In `nine_segments_light_loop` with its X as it is, T at 3 planes is impossible too (1 lane). The other 17 of B does not move by one plane either: S, T and B free, no room, impossible at 14 14 16.
+3. Loop of three (`loop_of_3_two_at_15`) with B at 3 and S at 4 planes, X as it is: X 14, S 14 found; against 24 different such S no B fitted (each impossible in 1 s). B at 4 planes against X as it is: impossible (2 s, 2 lanes of room).
+   Same with B and S free together and X as it is, B 3 and S 4 planes, 1 lane of room (`split.py`): 183 parts impossible, 39 open.
 
 New tools: `assemble.py` puts segments together one by one, each light enough, with other draws each time. `split.py` asks a whole core in parts, by the lanes of the pistons, so that "none" is a proof (for all possible fronts).
 
