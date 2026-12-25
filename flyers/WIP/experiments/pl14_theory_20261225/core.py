@@ -80,6 +80,7 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
     for s in free:
         lo, hi = spans[s] if spans else (min(c[2] for c in cells[s]) - a.margin, max(c[2] for c in cells[s]) + a.margin)
         for (y, z), x in itertools.product(lanes, range(lo, hi + 1)):
+            if (y, z) not in getattr(a, 'only', {}).get(s, lanes): continue  # only: a segment that may use some lanes only
             k = (s, y, z, x); glue[k], solid[k] = M.new_bool_var(''), M.new_bool_var(''); M.add_at_most_one(glue[k], solid[k]); hint[glue[k]] = cells[s].get(k[1:]) == 'G'; hint[solid[k]] = cells[s].get(k[1:], 'G') != 'G'
     by_lane = collections.defaultdict(list)
     for kind, table in ((E.GLUE, glue), (E.SOLID, solid)):
