@@ -1,5 +1,5 @@
 //! What a flyer weighs, and what it costs to make a segment heavier.
-use super::{Shove, Arc, FAR, Builder, State, Riders, Lanes, every, Placed, SIDE, RIDE_BESIDE, RIDE_GLUE, RIDE_OTHER, RIDES, Near, loads};
+use super::{Shove, Arc, FAR, Builder, State, Riders, Lanes, Lists, Placed, SIDE, RIDE_BESIDE, RIDE_GLUE, RIDE_OTHER, RIDES, Near, loads};
 
 /// What a segment costs, by its weight. The more a next block costs compared with the last one, the more it counts how heavy the
 /// heaviest segments are, and the less how heavy all of them are together.
@@ -30,6 +30,11 @@ impl Price {
     }
 }
 
+/// The blocks of each segment, and the pistons that it carries at each tick.
+pub(super) type Weights = (Vec<usize>, Vec<u16>);
+/// A state with its weights.
+pub(super) type Weighed = (State, Weights);
+
 /// So many blocks more a segment seems to have if it is always one of the heaviest.
 const PRESS: f64 = 13.0;
 /// The number of turns that count as lately.
@@ -56,8 +61,10 @@ pub fn score(loads: &[usize]) -> f64 {
 impl Builder<'_> {
     /// Blocks that each segment moves.
     pub(super) fn loads(&self, state: &State) -> Vec<usize> {
-        let (own, ride) = self.weights(state);
-        (0..self.n).map(|s| own[s] + self.riders(&ride, s)).collect()
+        self.sums(&self.weights(state))
+    }
+    pub(super) fn sums(&self, (own, ride): &Weights) -> Vec<usize> {
+        (0..self.n).map(|s| own[s] + self.riders(ride, s)).collect()
     }
 
     /// Blocks that a segment only seems to have, for its price: the more, the more often it was one of the heaviest lately. So the segment that
@@ -66,12 +73,12 @@ impl Builder<'_> {
         (PRESS * self.heaviest[s]).round() as usize
     }
     /// How heavy each segment seems.
-    pub(super) fn felt(&self, (own, ride): &(Vec<usize>, Vec<u16>)) -> Vec<usize> {
+    pub(super) fn felt(&self, (own, ride): &Weights) -> Vec<usize> {
         (0..self.n).map(|s| own[s] + self.riders(ride, s) + self.press(s)).collect()
     }
     /// Looks which segments are the heaviest now.
-    pub(super) fn notice(&mut self, state: &State) {
-        let loads = self.loads(state);
+    pub(super) fn notice(&mut self, weights: &Weights) {
+        let loads = self.sums(weights);
         let most = loads.iter().max().copied();
         for (often, &load) in self.heaviest.iter_mut().zip(&loads) {
             *often += (f64::from(u8::from(Some(load) == most)) - *often) / LATELY;
@@ -79,7 +86,7 @@ impl Builder<'_> {
     }
 
     /// Every shove with these shares of the moves: a segment brings a piston and that takes its victim along.
-    pub(super) fn shoves(&self, choice: &[Vec<usize>]) -> Vec<Shove> {
+    pub(super) fn shoves(&self, choice: &Lists<usize>) -> Vec<Shove> {
         choice.iter().zip(&self.plan.groups).flat_map(|(shares, group)| shares.iter().map(move |&share| (group.victim, &group.shares[share])))
             .flat_map(|(victim, share)| {
                 share.shoves.iter().filter_map(move |tick| Some(Shove { of: share.by?, with: victim, tick }))
@@ -101,8 +108,8 @@ impl Builder<'_> {
         }).collect()
     }
 
-    /// The blocks of each segment, and the pistons that it carries at each tick.
-    pub(super) fn weights(&self, state: &State) -> (Vec<usize>, Vec<u16>) {
+    /// See `Weights`. It takes long, so whoever goes on from a state keeps them.
+    pub(super) fn weights(&self, state: &State) -> Weights {
         let chains = Self::chains(&self.shoves(&state.choice));
         let mut ride = if self.tables.clock == 1 { self.ride::<true>(state, &chains) } else { self.ride::<false>(state, &chains) };
         let mut own: Vec<usize> = state.glue.iter().zip(&self.plan.extra).map(|(glue, extra)| glue.len() + extra).collect();
@@ -118,7 +125,7 @@ impl Builder<'_> {
     fn ride<const SMALL: bool>(&self, state: &State, chains: &[Shove]) -> Vec<u16> {
         let (long, clock) = (2 * self.tables.near as usize + 1, if SMALL { 1 } else { self.tables.clock });
         let mut riders = Riders::new(self.n, self.plan.world.c as usize);
-        let (glue, others) = (Lanes::new(every(&state.glue)), Lanes::new(state.sources.iter().flatten().map(|o| (o.segment, o.at))));
+        let (glue, others) = (Lanes::new(state.glue.every()), Lanes::new(state.sources.iter().flatten().map(|o| (o.segment, o.at))));
         // With the glue of all pistons of a column, as they take turns.
         let mut pistons: Vec<(usize, &Placed)> = state.pistons.iter().map(|p| (self.plan.world.pistons[p.spot].column, p)).collect();
         pistons.sort_unstable_by_key(|p| p.0);
@@ -175,7 +182,12 @@ impl Builder<'_> {
         }
     }
 
-    pub(super) fn energy(&self, state: &State) -> f64 {
-        self.price.all(&self.felt(&self.weights(state)))
+    pub(super) fn weigh(&self, state: State) -> Weighed {
+        let weights = self.weights(&state);
+        (state, weights)
+    }
+
+    pub(super) fn energy(&self, weights: &Weights) -> f64 {
+        self.price.all(&self.felt(weights))
     }
 }

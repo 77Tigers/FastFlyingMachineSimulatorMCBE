@@ -1,25 +1,22 @@
 //! How many new blocks it takes to get a block of a segment to each place.
-use super::{Builder, State, Area, Window, KINDS, Costs, GLUE, ANY, PULSE, ROD, spread, OBSERVER, BLOCK, Kind};
+use super::{Builder, State, At, Area, Window, KINDS, Costs, GLUE, ANY, PULSE, ROD, spread, OBSERVER, BLOCK, Kind};
 
 impl Builder<'_> {
-    /// Fills `out` for segment s, for the kinds that it wants. `free`: where its glue, any block, still and pulsing power may be.
+    /// Fills `out` for segment s, for the kinds that it wants. `there`: its glue, and after that its ghosts. `free`: where its glue, any block, still
+    /// and pulsing power may be. `boards`: room to work in, all 0 before and after.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn costs(&self, state: &State, s: usize, area: &Area, w: &Window, free: [&[u64]; 4], want: [bool; KINDS], deep: u16, out: &mut Costs) {
-        out.want = want;
-        out.want[GLUE] = true;
+    pub(super) fn costs(&self, state: &State, s: usize, there: &[At], area: &Area, w: &Window, boards: &mut [Vec<u64>; 4], free: [&[u64]; 4], want: [bool; KINDS], deep: u16, out: &mut Costs) {
         // With so many new blocks it can only be in these lanes.
-        let ghosts = self.ghosts(state, s);
-        let there = [&state.glue[s][..], &ghosts].concat();
+        let ghosts = &there[state.glue[s].len()..];
         let within = |blocks: u16| {
             let mut near = area.clone();
-            near.close(&there, i32::from(blocks), None);
+            near.close(there, i32::from(blocks), None);
             near
         };
         let mut near = within(0);
-        within(deep + 1).each(w, |i| out.used.push(i));
         let [free, solid, still, pulse] = free;
-        let mut front = w.board();
-        state.glue[s].iter().for_each(|&at| w.set(&mut front, at));
+        let [front, next, seen, hung] = boards;
+        state.glue[s].iter().for_each(|&at| w.set(front, at));
         let mut cost = 0;
         if state.glue[s].is_empty() {
             area.each(w, |i| front[i] = free[i]);
@@ -30,17 +27,15 @@ impl Builder<'_> {
             w.set(&mut out.glue, at);
         }
         let any_block = want[ANY];
-        for &at in &ghosts {
-            w.set(&mut front, at);
+        for &at in ghosts {
+            w.set(front, at);
             if let Some((i, bit)) = w.find(at) {
-                out.glue[i] |= 1 << bit & free[i];
-                out.any[i] |= 1 << bit & free[i];
-                out.used.push(i);
+                out.maybe(i, 1 << bit & free[i]);
             }
         }
-        let mut seen = front.clone();
-        let mut hung = w.board();
-        let mut next = w.board();
+        // Without glue the first one may go anywhere, also where there are no ghosts.
+        let anywhere = state.glue[s].is_empty();
+        (if anywhere { area } else { &near }).each(w, |i| seen[i] = front[i]);
         let mut any = true;
         while cost <= deep && any {
             near.each(w, |i| {
@@ -65,7 +60,7 @@ impl Builder<'_> {
             });
             near = within(cost + 1);
             any = false;
-            spread(w, &front, &near, |i, cells| {
+            spread(w, front, &near, |i, cells| {
                 next[i] = cells & free[i] & !seen[i];
                 any |= next[i] != 0;
                 let solid = cells & solid[i] & !hung[i];
@@ -82,8 +77,13 @@ impl Builder<'_> {
                 hung[i] |= solid;
             });
             near.each(w, |i| seen[i] |= next[i]);
-            std::mem::swap(&mut front, &mut next);
+            std::mem::swap(front, next);
             cost += 1;
+        }
+        for board in [front, next, seen, hung] {
+            (if anywhere { area } else { &near }).each(w, |i| board[i] = 0);
+            // Not all of this has to be near the area.
+            there.iter().filter_map(|&at| w.find(at)).for_each(|(i, _)| board[i] = 0);
         }
         for o in state.sources.iter().flatten().filter(|o| want[BLOCK] && o.segment == s && o.kind == Kind::Redstone) {
             out.put(BLOCK, o.at, 0);

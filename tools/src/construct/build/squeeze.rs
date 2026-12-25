@@ -1,8 +1,8 @@
 //! What changes a flyer: the squeezers, and what they need.
-use super::{Builder, State, At, Group, Bits, Job, Never, Placed, lane};
+use super::{Builder, State, Weighed, Weights, At, Group, Bits, Job, Never, Placed, lane};
 
 /// Changes a flyer near a place to make it lighter. Nothing if that does not work out, or if the energy would get above the last number.
-type Squeezer = fn(&mut Builder, &State, At, f64) -> Option<State>;
+type Squeezer = fn(&mut Builder, &State, At, f64) -> Option<Weighed>;
 /// All squeezers: the name, how many of the turns it gets, and what it does.
 pub(super) const SQUEEZERS: [(&str, usize, Squeezer); 3] = [
     ("replace", 49, |b, state, at, most| b.replace(state, at, most)),
@@ -62,7 +62,7 @@ impl Builder<'_> {
                 if let Some(source) = self.tables.apart[group][share] {
                     state.ties.tie(plan.groups[group].victim, &[source as u32]).then_some(())?;
                 }
-                state.choice[group].push(share);
+                state.choice.push(group, share);
             }
         }
     }
@@ -79,8 +79,8 @@ impl Builder<'_> {
     }
 
     /// A place in the flyer, mostly near one of the heavy segments.
-    pub(super) fn somewhere(&mut self, state: &State) -> At {
-        let loads = self.felt(&self.weights(state));
+    pub(super) fn somewhere(&mut self, state: &State, weights: &Weights) -> At {
+        let loads = self.felt(weights);
         let mut left = self.price.all(&loads) * self.mixer.below(1 << 20) as f64 / f64::from(1 << 20);
         let heavy = (0..self.n).find(|&s| { left -= self.price.of(loads[s]); left < 0.0 }).unwrap_or(0);
         let own: Vec<&Placed> = state.pistons.iter().filter(|p| self.plan.world.pistons[p.spot].victim == heavy || p.needs.iter().any(|n| n.0 == heavy)).collect();
@@ -100,7 +100,7 @@ impl Builder<'_> {
     }
 
     /// Lets one of the squeezers change the flyer near a place.
-    pub(super) fn change(&mut self, state: &State, at: At, most: f64) -> Option<State> {
+    pub(super) fn change(&mut self, state: &State, at: At, most: f64) -> Option<Weighed> {
         let mut turn = self.mixer.below(self.mix.iter().sum());
         let which = self.mix.iter().position(|&turns| {
             let own = turn < turns;
@@ -118,16 +118,17 @@ impl Builder<'_> {
     }
 
     /// Puts these pistons in, in any order.
-    pub(super) fn insert_all(&mut self, mut state: State, mut jobs: Vec<Job>, most: f64) -> Option<State> {
+    pub(super) fn insert_all(&mut self, state: State, mut jobs: Vec<Job>, most: f64) -> Option<Weighed> {
         self.mixer.shuffle(&mut jobs);
+        let mut now = self.weigh(state);
         for job in jobs {
-            state = self.insert(&state, job, 4, most)?;
+            now = self.insert(&now, job, 4, most)?;
         }
-        Some(state)
+        Some(now)
     }
 
     /// Takes some neighbouring pistons out and puts them back.
-    fn replace(&mut self, state: &State, mut at: At, most: f64) -> Option<State> {
+    fn replace(&mut self, state: &State, mut at: At, most: f64) -> Option<Weighed> {
         if self.mixer.below(2) == 0 {
             at = self.close(state, at).at;
         }
@@ -138,14 +139,14 @@ impl Builder<'_> {
     }
 
     /// Shares out some of the moves of a segment another way.
-    fn reshare(&mut self, state: &State, at: At, most: f64) -> Option<State> {
+    fn reshare(&mut self, state: &State, at: At, most: f64) -> Option<Weighed> {
         let g = self.close(state, at).job.0;
-        let mut gone = state.choice[g].clone();
+        let mut gone = state.choice[g].to_vec();
         self.mixer.shuffle(&mut gone);
         gone.truncate(1 + self.mixer.below(gone.len()));
         let gone: Vec<(usize, usize)> = gone.into_iter().filter_map(|share| state.shares(g, share)).flatten().collect();
         let mut next = state.clone();
-        next.choice.iter_mut().enumerate().for_each(|(g, shares)| shares.retain(|&share| !gone.contains(&(g, share))));
+        next.choice.retain(|g, share| !gone.contains(&(g, share)));
         self.remove(&mut next, |p| gone.contains(&(p.job.0, p.job.1)));
         let jobs = self.share(&mut next, g)?;
         self.rejoin(&mut next).ok()?;
@@ -153,7 +154,7 @@ impl Builder<'_> {
     }
 
     /// The same pistons, other glue between them.
-    fn reglue(&mut self, state: &State, at: At, most: f64) -> Option<State> {
+    fn reglue(&mut self, state: &State, at: At, most: f64) -> Option<Weighed> {
         if self.loose {
             return self.replace(state, at, most);
         }
@@ -162,13 +163,12 @@ impl Builder<'_> {
         let s = if self.mixer.below(2) == 0 { close.needs.last().unwrap().0 } else { self.plan.world.pistons[close.spot].victim };
         let mut next = state.clone();
         for s in state.segments(s) {
-            let keep = self.needed(&next, s);
-            next.glue[s].retain(|at| keep.contains(at));
+            self.bare(&mut next, s);
         }
         let bare = next.clone();
         self.join(&bare, &mut next, &[s])?;
-        let s = *next.segments(s).iter().min().unwrap();
+        let s = next.segments(s).min().unwrap();
         self.prune(&mut next, s);
-        Some(next)
+        Some(self.weigh(next))
     }
 }

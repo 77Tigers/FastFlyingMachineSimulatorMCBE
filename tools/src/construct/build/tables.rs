@@ -1,10 +1,10 @@
 //! What can be worked out once for a plan, for all its builders: which blocks clash at which offsets, and when a block takes a piston along.
-use super::{Bits, Around, Symmetry, mates, MISSES, Atom, On, At, Plan, Memory, Role, middle, Job};
+use super::{Bits, Around, Symmetry, mates, MISSES, Atom, On, Plan, Memory, Role, middle, Job};
 use super::joints::{AllJoints, Joints};
 use crate::construct::physics::World;
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 /// Per two kinds of atoms, and which segments they share, all in one number: the offsets that clash, in the same lane and beside it.
 #[derive(Default)]
@@ -73,7 +73,7 @@ pub(in crate::construct) struct Tables {
     spots: usize,
     /// Atoms in the order of `code`. The offsets that clash only have to be found once per two kinds and the segments that they share.
     kinds: Vec<Sort>,
-    found: Arc<Mutex<Clashing>>,
+    found: Arc<RwLock<Clashing>>,
     blocks: Arc<Mutex<Blocks>>,
     pub(super) joined: Mutex<AllJoints>,
     /// Numbers per set of offsets, and the bit that stands for 0 there.
@@ -120,11 +120,6 @@ pub(super) const RIDE_GLUE: usize = 0;
 pub(super) const RIDE_BESIDE: usize = 1;
 pub(super) const RIDE_OTHER: usize = 2;
 pub(super) const RIDES: usize = 3;
-
-/// All blocks of lists per segment.
-pub(super) fn every(glue: &[Vec<At>]) -> impl Iterator<Item = (usize, At)> + Clone + '_ {
-    glue.iter().enumerate().flat_map(|(s, own)| own.iter().map(move |&at| (s, at)))
-}
 
 impl Tables {
     pub(super) fn new(plan: &Plan) -> Self {
@@ -176,8 +171,8 @@ impl Tables {
         let around = plan.groups.iter().map(|g| g.shares.iter().map(|_| [OnceLock::new(), OnceLock::new()]).collect()).collect();
         // What is known from a plan with shorter or longer sets does not help.
         let words = plan.world.words();
-        if memory.clashes.lock().unwrap().words != words {
-            memory.clashes = Arc::new(Mutex::new(Clashing { words, ..Clashing::default() }));
+        if memory.clashes.read().unwrap().words != words {
+            memory.clashes = Arc::new(RwLock::new(Clashing { words, ..Clashing::default() }));
         }
         let mut tables = Tables { n, spots: plan.spots.len(), kinds, found: memory.clashes.clone(), blocks: memory.blocks.clone(), joined: Mutex::default(), words, middle: middle(words), rides, clock, near, touch: vec![], apart, around, symmetries: OnceLock::new(), mates: OnceLock::new(), misses: Mutex::default() };
         tables.touch = tables.touches(plan, None);
@@ -208,7 +203,7 @@ impl Tables {
 
     /// Bad offsets `x of b - x of a`, in the same lane and beside it, looked up or worked out. Both stick to each other. The first: from `key`.
     pub(super) fn clash(&self, &Look { world, a, b, key, .. }: &Look, out: &mut [u64]) {
-        let found = self.found.lock().unwrap();
+        let found = self.found.read().unwrap();
         if let Some(&from) = found.known.get(&key) {
             out.copy_from_slice(&found.sets[from..from + out.len()]);
             return;
@@ -217,7 +212,7 @@ impl Tables {
         let (here, beside) = out.split_at_mut(self.words);
         world.clash(a, b, false, here);
         world.clash(a, b, true, beside);
-        let mut found = self.found.lock().unwrap();
+        let mut found = self.found.write().unwrap();
         let from = found.sets.len();
         found.sets.extend_from_slice(out);
         found.known.insert(key, from);
@@ -225,7 +220,7 @@ impl Tables {
 
     pub(super) fn around(&self, plan: &Plan, job: Job, rich: bool) -> &Around {
         let share = &plan.groups[job.0].shares[job.1];
-        self.around[job.0][job.1][usize::from(rich)].get_or_init(|| Around::new(plan, &share.spots, rich))
+        self.around[job.0][job.1][usize::from(rich)].get_or_init(|| Around::new(plan, &share.spots, rich, &self.rides))
     }
 
     /// The offsets at which glue of these segments sticks together only if it is the same, in the same lane and beside it.
