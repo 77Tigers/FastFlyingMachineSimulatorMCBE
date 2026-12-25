@@ -31,6 +31,7 @@ def loops(g):
         reach.append(seen)
     groups = {frozenset(j for j in range(2 * n) if j in reach[i] and i in reach[j]) for i in range(2 * n) if i in reach[i]}
     return [(len(group), sum(m for a, _, _, m in arrows if a in group)) for group in groups]
+THINK = 10  # of so many changes the one with the best guess is built
 MOST = float(os.environ.get('MOST', 99))  # so many moves may the loops make per lap (3 segments): 13 weigh 44 per lap, 12 weigh 42, and PL14 allows 42
 def good(g):
     starts, jobs = g; n = len(starts); joined = {0}; walk = [0]
@@ -69,6 +70,27 @@ def change(g, rng):
         if good((starts, jobs)) and key((starts, jobs)) != key(g): return starts, jobs
     return None
 def price(loads): return sum(max(0, l - LIMIT) for l in loads) / 2 + sum(loads) / 20 / (len(loads) / 18)
+def estimate(exe, g):
+    """What the constructor thinks of a graph, with the timing that is known: numbers that go with the price of its builds (rank correlation 0.84 over 101 graphs)."""
+    lines = text(g).splitlines(); words = [l.split()[1] for l in lines if l.startswith('word')]
+    ask = '\n'.join([f'graph {len(words)} 4 {CYCLE}', *(l for l in lines if l.startswith('arrow')), 'steps 100', 'prefer ' + ' '.join(words)]) + '\n'
+    try: e = json.loads(subprocess.run([exe, 'estimate'], input=ask, capture_output=True, text=True, check=True).stdout)
+    except (subprocess.CalledProcessError, json.JSONDecodeError): return None
+    return [1, sum(e['loads']) / len(words), sum(max(0, l - LIMIT) for l in e['loads']) / len(words), sum(e['extra']) / len(words), e['expected'], max(n * 0 + m * 3 / n for n, m in loops(g))]
+class Guess:
+    """The price of a graph from its estimate, learned from all that was built. The estimates are kept beside the log."""
+    def __init__(self, exe, log):
+        self.exe, self.path = exe, log + '.estimates'; self.known = dict(map(json.loads, open(self.path))) if os.path.exists(self.path) else {}
+    def ask(self, keys):
+        new = [k for k in dict.fromkeys(keys) if k not in self.known]
+        with ThreadPoolExecutor(4) as pool:
+            for k, e in zip(new, pool.map(lambda k: estimate(self.exe, unkey(k)), new)): self.known[k] = e; open(self.path, 'a').write(json.dumps([k, e]) + '\n')
+        return [self.known[k] for k in keys]
+    def best(self, keys, rows):
+        import numpy as np
+        old = [k for k in rows if self.known.get(k)]; X = np.array([self.known[k] for k in old], float); y = np.array([st.mean(map(price, rows[k])) for k in old]); mean = X.mean(0); mean[0] = 0
+        w = np.linalg.solve((X - mean).T @ (X - mean) + .3 * np.eye(X.shape[1]), (X - mean).T @ y); got = [(float((np.array(e) - mean) @ w), k) for k, e in zip(keys, self.ask(keys)) if e]
+        return min(got)[1] if got else None
 def table(log):
     rows = collections.defaultdict(list)
     if os.path.exists(log):
@@ -81,6 +103,7 @@ def show(log):
         best = min(L, key=price); print(f'{[f"{m * 3 / n:.0f}" for n, m in loops(unkey(k))]} {st.mean(sum(max(0, x - LIMIT) for x in l) / 2 for l in L):.2f} above per copy, least {min(sum(max(0, x - LIMIT) for x in l) / 2 for l in L)}, weight {st.mean(sum(l) / 2 for l in L):.1f}, {len(L)} builds, {len(best) // 2} segments | {sorted(best, reverse=True)}')
 def run():
     exe, log, minutes, steps, seed = os.path.abspath(sys.argv[2]), sys.argv[3], float(sys.argv[4]), int(sys.argv[5]), int(sys.argv[6]); rng = random.Random(seed); end = time.time() + 60 * minutes; rows = table(log)
+    guess = Guess(exe, log)
     least = min((price(l) for L in rows.values() for l in L), default=99); top = min((sum(max(0, x - LIMIT) for x in l) for L in rows.values() for l in L), default=99)
     def build(g, seeds):
         nonlocal least, top
@@ -112,7 +135,13 @@ def run():
     while time.time() < end:
         pool = sorted((k for k in rows if rows[k] and good(unkey(k))), key=lambda k: mean(k) + .15 * tried[k])[:8]
         if len(rows[pool[0]]) < 6: build(unkey(pool[0]), range(len(rows[pool[0]]) + 1, 7)); continue
-        k = rng.choice(pool[:4] if rng.random() < .7 else pool); tried[k] += 1; new = change(unkey(k), rng)
-        if new and rng.random() < .3: new = change(new, rng) or new
-        if new and key(new) not in rows: build(new, [1, 2])
+        k = rng.choice(pool[:4] if rng.random() < .7 else pool); tried[k] += 1; news = set()
+        for _ in range(THINK):
+            new = change(unkey(k), rng)
+            for _ in range(2):
+                if new and rng.random() < .35: new = change(new, rng) or new
+            if new and key(new) not in rows: news.add(key(new))
+        if len(guess.known) < 40: guess.ask([k for k in list(rows)[-120:]])
+        k = guess.best(sorted(news), rows) if news else None
+        if k: build(unkey(k), [1, 2])
 if __name__ == '__main__': run() if sys.argv[1] == 'run' else show(sys.argv[2])

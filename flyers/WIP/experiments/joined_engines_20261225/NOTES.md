@@ -31,7 +31,18 @@ All grown twins stop at four segments at 15, whatever the rest weighs, and these
 
 | moves that the loop makes for anyone, per lap | flyers | weight per lap |
 | --- | --- | --- |
-| 13: 3 x 3 in the loop, 4 for the head of the chain | the three best grown twins, one copy alone, `nine_segments_one_at_16` | 44 in all five |
-| 12: the head of the chain gets 3 pushes, and its last move is a pull by the next segment of the chain | `nine_segments_loop_of_three_at_42` | 42 |
+| 13: 3 x 3 in the loop, 3 for the head of the chain, and the hub pulls one of the loop itself | the three best grown twins, one copy alone, `nine_segments_one_at_16` | 44 in all five |
+| 12: the same, but all three pulls of the loop come from the front | `nine_segments_loop_of_three_at_42` | 42 |
 
 PL14 allows 42. (12 is needed, not enough: the user's double helix has 12 as well, and its ring is at 16.) So: `MOST=12 grow.py`, twins of the engines whose loops make 12.
+
+## Ways to 12 that did not work (14:35 to 14:50, short builds: 80,000 to 150,000 steps, 2 seeds)
+
+- `relieve.py`: the pull that the hub makes on its own loop goes to another segment (13 of 48 ways built): 18 to 48 above 14 in all, where the plain twins get 8 to 10. In the loop of 42 that pull fits by itself.
+- `one_hub.py`: a loop of six with one hub, the front drives the second chain (11.5 per lap; 7 of 36 ways built): 27 to 45. The loop comes down to 44 per lap at best, the front has to reach back and goes to 17. Same reason as in
+  `../two_helixes_20261225/NOTES.md`.
+
+## The estimate as a filter
+
+With the timing given (`prefer`, `steps 100`) it takes about 1 s per graph of 18 segments, and ranks 101 graphs of twins with 0.84 (mean load or `expected`; 0.78 without the timing). `grow.py` thinks up 10 changes, guesses the price of each with a fit on
+all that was built, and builds only the best one.
