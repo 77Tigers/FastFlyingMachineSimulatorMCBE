@@ -4,6 +4,9 @@
 import {suggest} from './suggest.js?v=__GRAPH_HASH__';
 import {instance,estimator} from './constructor.js?v=__GRAPH_HASH__';
 
+// An error in here that nobody waits for goes to the page.
+addEventListener('unhandledrejection',event=>{throw event.reason;});
+
 onmessage=async({data:{module,key,graph,prefer,budget,pl}})=>{
   const estimate=estimator(await instance(module));
   for(const {graph:{count,arrows,moves,cycle},did,by} of suggest(graph,{estimate,prefer,budget})){

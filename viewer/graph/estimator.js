@@ -2,6 +2,9 @@
 // constructor}; every message after that is the whole list of flyers still wanted, in order.
 import {instance,estimator} from './constructor.js?v=__GRAPH_HASH__';
 
+// An error in here that nobody waits for goes to the page.
+addEventListener('unhandledrejection',event=>{throw event.reason;});
+
 let queue=[],running=false,estimate=null;
 function next(){
   if(running||!estimate)return;

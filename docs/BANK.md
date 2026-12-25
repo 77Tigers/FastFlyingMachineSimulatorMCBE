@@ -45,4 +45,4 @@ the updater, but only standard 10,000-tick measurements appear in the chart.
 
 The bank standard is speed: 80/80 RNG/phase cases clean and reaching the flyer's distance at 10,000 ticks
 (exact recurrence is optional extra evidence, `samples --distance D`). To bank a flyer:
-`python scripts/bank_add.py FLYER --name NAME [--samples CSV] [--dry-run]`.
+`python scripts/bank_add.py FLYER --name NAME [--dry-run]`.

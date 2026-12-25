@@ -1,7 +1,7 @@
 //! A flyer as segments and pistons, all placed as they are at tick 0 of the cycle.
 use super::bits::Bits;
 use super::loads::Riders;
-use super::physics::{middle, Atom, Link, On, Piston, Shot, Track, World};
+use super::physics::{middle, Atom, Joint, Link, On, Piston, Role, Shot, Track, World};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// (y, z): blocks never leave their lane.
@@ -170,11 +170,16 @@ impl Layout {
         let mut world = World::new(self.world.c, words.to_vec());
         (0..new.len()).for_each(|s| if let Some(to) = new[s] { world.slime[to] = self.world.slime[s] });
         let cells = self.cells.iter().filter_map(|c| Some(Cell { segment: new[c.segment]?, ..*c })).collect();
+        let roles = |p: &Piston| p.roles.iter().map(|r| Role { carry: r.carry.iter().map(|c| c.renamed(|s| new[s])).collect(), ..r.clone() }).collect();
         let (pistons, places) = self.world.pistons.iter().zip(&self.pistons)
-            .filter_map(|(p, &at)| Some((Piston { victim: new[p.victim]?, ..p.clone() }, at))).unzip();
+            .filter_map(|(p, &at)| Some((Piston { victim: new[p.victim]?, roles: roles(p), ..*p }, at))).unzip();
         world.pistons = pistons;
+        world.together = self.world.together.iter().filter_map(|j| Some(Joint { of: new[j.of]?, with: new[j.with]?, ..*j })).collect();
         world.relays = self.world.relays.iter().filter_map(|l| Some(Link { from: new[l.from]?, to: new[l.to]?, ..*l })).collect();
-        Layout { world, cells, pistons: places, counted: None }
+        // What was counted holds as long as all of it is still there and moves the same.
+        let old = |to: usize| new.iter().position(|&s| s == Some(to)).filter(|&s| words[to] == self.world.segments[s]);
+        let counted = self.counted.as_ref().filter(|_| words.len() == new.len()).and_then(|loads| (0..words.len()).map(|to| Some(loads[old(to)?])).collect());
+        Layout { world, cells, pistons: places, counted }
     }
 
     /// The same flyer on a clock that starts t ticks later.
@@ -267,5 +272,32 @@ impl Layout {
             riders.done();
         }
         riders.most()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{import, timing::Timing};
+    use super::*;
+
+    #[test]
+    fn it_is_the_same_flyer_when_its_segments_have_other_numbers() {
+        // The last three: a stroke that moves two segments whole, one that takes some blocks of another one, and pistons that go along by chance.
+        for name in ["pl6/ring8_2p5", "pl16/six_segments_3p33", "pl34/ab_push_pull_7body", "pl43/mv4_symmetric_easy"] {
+            let file = format!("{}/../flyers/bank/{name}.flyer", env!("CARGO_MANIFEST_DIR"));
+            let layout = import::layout(&fastflyer::Flyer::load(&file).unwrap()).unwrap();
+            let n = layout.world.segments.len();
+            // Segment s becomes the one after it, and back.
+            let turned = |layout: &Layout, by: usize| {
+                let words: Vec<Track> = (0..n).map(|to| layout.world.segments[(to + n - by) % n].clone()).collect();
+                layout.onto(&words, &(0..n).map(|s| Some((s + by) % n)).collect::<Vec<_>>())
+            };
+            let other = turned(&layout, 1);
+            assert_eq!(other.problems(), Vec::<String>::new(), "{name}");
+            assert_eq!((0..n).map(|s| other.loads()[(s + 1) % n]).collect::<Vec<_>>(), layout.loads(), "{name}");
+            assert_eq!(turned(&other, n - 1).world.together, layout.world.together, "{name}");
+            assert!(Timing::of(&turned(&other, n - 1)).unwrap() == Timing::of(&layout).unwrap(), "{name}");
+            assert!(other.flies(other.limit(), 1, 10), "{name}");
+        }
     }
 }

@@ -43,10 +43,12 @@ impl Carry {
     pub fn alone(&self) -> Option<usize> {
         if self.any || self.count != 1 { None } else { Some(self.by[0] as usize) }
     }
-    /// The same with other numbers for the segments.
+    /// The same with other numbers for the segments. Those without one are gone.
     #[must_use]
-    pub fn renamed(self, names: impl Fn(usize) -> usize) -> Self {
-        Carry { by: self.by.map(|s| names(s as usize) as u32), ..self }
+    pub fn renamed(self, names: impl Fn(usize) -> Option<usize>) -> Self {
+        let mut out = Carry { any: self.any, ..Carry::default() };
+        self.iter().filter_map(names).for_each(|s| out.add(s));
+        out
     }
 }
 

@@ -295,7 +295,7 @@ let loadedBaseline=null;
 let sourceOrigin=[0,0,0],editorMode='view',editFlyer=null,selectedSlot=1;
 let undoStack=[],redoStack=[]; // the flyer and its graph before each edit since the flyer was loaded, and after those that were undone
 let recentDbPromise=null,recentWrite=Promise.resolve(),restoringRecent=false;
-// Multiplayer: 'solo', 'host' or 'guest'. Joining as a guest turns autosave off
+// Multiplayer: 'solo', 'host' or 'guest'. The flyer of a host turns autosave off
 // for the rest of the page's life so it never overwrites the guest's own flyer.
 let multiplayerRole='solo',autosaveEnabled=true;
 const isGuest=()=>multiplayerRole==='guest';
@@ -1237,12 +1237,13 @@ function setEditorMode(mode,{remote=false}={}){
   rememberFlyer();
   emitApp('mode');
 }
+/** After a change by the user: it is no longer the flyer that the link of the page leads to, so a reload has to open what is saved here. */
+function saveOwn(){setFlyerLink(null);rememberFlyer();}
 function saveEditedFlyer(){
   const {bytes,shift}=serializeFlyer(editFlyer);
   remember();
   installFlyer(bytes,sourceTitle,shift.map(value=>-value),true,{edited:true});
-  setFlyerLink(null);
-  rememberFlyer();
+  saveOwn();
 }
 // One undo step holds the flyer and the graph: they can differ while a flyer is being built.
 const present=()=>({bytes:sourceBytes,origin:sourceOrigin,graph:graphs.snapshot()});
@@ -1270,7 +1271,7 @@ function installBuilt(bytes,how){
   // It may be larger than the one before: a few steps back then.
   for(let i=0;whole&&i<60&&!wholeInView();i++)camera.translateZ(.5);
   if(wasPlaying)startPlayback();
-  setFlyerLink(null);rememberFlyer();
+  saveOwn();
 }
 function removeCell(pos){
   if(!editFlyer)return;
@@ -1367,7 +1368,7 @@ const graphs=graphPanel({
     if(!chooseHalf('graph'))return null;
     return {pulls:heldKeys.delete('s')};
   },
-  save:rememberFlyer,measured:renewPistonInfo,
+  edited:saveOwn,save:rememberFlyer,measured:renewPistonInfo,
 });
 // Pointing at the push limit shows the heaviest move: its blocks, its piston, and its arrow in the graph.
 for(const box of [$('push-limit').parentElement,$('pl')]){
@@ -1415,7 +1416,7 @@ function finishRename(save){
       input.setCustomValidity('Use a name of up to 80 characters without file-path punctuation.');
       input.reportValidity();return;
     }
-    sourceTitle=candidate;$('run-title').textContent=candidate;rememberFlyer();emitApp('flyer');
+    sourceTitle=candidate;$('run-title').textContent=candidate;saveOwn();emitApp('flyer');
   }
   input.hidden=true;$('run-title').hidden=false;
 }
@@ -2275,7 +2276,6 @@ requestAnimationFrame(animate);
 const hostOnlyControls=['new-flyer','open-bank','file','mode-view','mode-edit'];
 function setMultiplayerRole(role){
   multiplayerRole=role;
-  if(role==='guest')autosaveEnabled=false;
   for(const id of hostOnlyControls)$(id).disabled=role==='guest'||(id==='open-bank'&&!bankLoaded);
   $('file').closest('label').classList.toggle('disabled',role==='guest');
   $('push-limit').disabled=editorMode!=='edit'||role==='guest';
@@ -2298,6 +2298,7 @@ const multiplayerPort={
   getPlayback:()=>({tick:tickIndex,playing,direction,speed:Number($('game-speed').value)}),
   applyEdit:applyRemoteEdit,
   loadFlyer({bytes,title,origin},{first}){
+    autosaveEnabled=false;
     try{seekTarget=null;installFlyer(bytes,title,origin,!first);captureBaseline();}
     catch(error){showError(error);}
   },

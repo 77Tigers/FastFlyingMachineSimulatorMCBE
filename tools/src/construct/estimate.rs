@@ -425,7 +425,7 @@ impl<'a> Measure<'a> {
             self.apart(&links, &mut sizes, &mut parts);
             // Pushers stand around power of the segment that they push, if that can fire them.
             for (i, part) in parts.iter_mut().enumerate().filter(|(_, part)| part.redstone > 0.0) {
-                let now = (timing.picks.iter().filter(|pick| pick.victim() == i && timing.own(pick)).count() as f64 / 2.0).ceil();
+                let now = (timing.picks.iter().filter(|pick| pick.victim() == i && timing.own(pick)).count() as f64 * self.rounds / 2.0).ceil();
                 sizes.loads[i] += now - part.redstone;
                 part.redstone = now;
             }
@@ -544,10 +544,11 @@ impl<'a> Measure<'a> {
             low: f64,
             high: f64,
         }
+        let rounds = self.rounds as usize;
         let mut needs: Vec<Vec<Place>> = match timing {
             None => self.graph.arrows.iter().filter(|e| self.alone(e)).flat_map(|e| {
                 let anywhere = (0..self.graph.count).map(|z| Place { z, observer: false, far: 0.0, low: 0.0, high: 0.0 }).collect();
-                vec![anywhere; e.moves.ceil() as usize]
+                vec![anywhere; e.moves.ceil() as usize * rounds]
             }).collect(),
             // A power block sits beside the piston when that fires. If its segment does not reach to within a block of there, it needs that much more
             // glue. An observer faces glue beside the piston: glue that is there anyway, if it is of one of the two segments of the arrow.
@@ -561,7 +562,7 @@ impl<'a> Measure<'a> {
                     let far = facing + (sizes.back[s.z] - high - 1.0).max(low - sizes.front[s.z] - 1.0).max(0.0);
                     Place { z: s.z, observer: s.observer, far, low: low - f64::from(u8::from(!pick.pull)), high: high + f64::from(u8::from(pick.pull)) }
                 }).collect()
-            }).filter(|list: &Vec<Place>| !list.is_empty()).collect(),
+            }).filter(|list: &Vec<Place>| !list.is_empty()).flat_map(|list| vec![list; rounds]).collect(),
         };
         needs.sort_by_key(Vec::len);
         // Each power block, its pistons, and all places that do for those. A piston can be a block further from it: few segments are as short as they
@@ -595,7 +596,7 @@ impl<'a> Measure<'a> {
             from.iter().map(|src| Arrow { src, dst: e.dst, pull: e.pull, moves: e.moves as usize, of, sure: from.count() == 1 }).collect::<Vec<_>>()
         }).collect();
         let finished = (0..count).all(|i| self.pushed[i] + self.pulled[i] == moves);
-        let alone: f64 = arrows.iter().filter(|e| self.alone(e)).map(|e| e.moves).sum();
+        let alone: f64 = arrows.iter().filter(|e| self.alone(e)).map(|e| e.moves * self.rounds).sum();
         let of = |timing: &Schedule| {
             let sizes = self.weigh(Some(timing)).0;
             (sizes.pl(), sizes.loads.iter().map(|load| 1.6_f64.powf(*load)).sum()) // all segments count a bit
@@ -623,10 +624,21 @@ impl<'a> Measure<'a> {
             words *= 4;
         }
         // Is it lighter with pistons that shove?
-        let best = timing.as_ref().map_or(f64::INFINITY, |timing| of(timing).0);
-        let shoves = find(Kinds { glue: true, odd: true, shoves: true, others: 0 }, WORDS, best, 1);
-        if shoves.is_ok() {
-            timing = shoves;
+        if all_whole {
+            let best = timing.as_ref().map_or(f64::INFINITY, |timing| of(timing).0);
+            let all = Kinds { glue: true, odd: true, shoves: true, others: 0 };
+            let shoves = find(all, WORDS, best, 1);
+            if shoves.is_ok() {
+                timing = shoves;
+            } else if timing.is_err() {
+                // Nothing worked: all kinds together have the last word.
+                timing = find(Kinds { others: usize::MAX, ..all }, words, best, 1);
+            }
+        }
+        // A piston that has no power in one way may have it in one that is not tried: when more than one other segment carries it, or when those that take
+        // turns do not all do the same.
+        if let Err(Failed { reason: Reason::Power, complete, .. }) = &mut timing {
+            *complete = false;
         }
         let (mut sizes, parts, open) = self.weigh(timing.as_ref().ok());
         sizes.longer = longer(&timing.as_ref().map_or_else(|_| self.places().0, Self::reaches), &sizes);
@@ -654,7 +666,7 @@ impl Schedule {
     }
     /// Is this a pusher in the row around power of its victim?
     fn own(&self, pick: &Pick) -> bool {
-        !pick.pull && pick.sources.iter().any(|s| s.z == pick.victim() && !s.observer) && self.picks.iter().filter(|p| !p.pull && p.victim() == pick.victim()).count() > 1
+        !pick.pull && pick.sources.iter().any(|s| s.z == pick.victim() && !s.observer) && self.rounds as usize * self.picks.iter().filter(|p| !p.pull && p.victim() == pick.victim()).count() > 1
     }
     /// The pistons that each segment moves along, per tick. Of one that can go in several ways a part.
     fn riding(&self) -> Vec<Vec<f64>> {
@@ -901,6 +913,15 @@ mod tests {
     }
 
     #[test]
+    fn in_a_short_cycle_every_piston_needs_power() {
+        // Two sticky pistons take turns to make each move, and at best two share a power block.
+        let got = estimate(&ring(4, '<', 1, 4), &Wish::default());
+        assert_eq!((got.timing.unwrap().rounds, got.parts.iter().map(|part| part.power).sum::<f64>()), (2, 4.0));
+        // It was built at PL9: bank/pl9/pulling_loop4.
+        assert_eq!(got.sizes.pl(), 8.0);
+    }
+
+    #[test]
     fn pistons_are_carried_by_others_or_stay_out_where_it_does_not_work_without() {
         let timing = estimate(&graph(3, "1>0 2, 0>1, 2>1, 0>2 2", 2, 8), &Wish::default()).timing.unwrap();
         let pick = timing.picks.iter().find(|p| p.way.blocks(2) > 0).unwrap();
@@ -920,6 +941,23 @@ mod tests {
         // mv4: each move is made by one of four pistons that take turns.
         let timing = estimate(&ring(3, '>', 1, 3), &Wish::default()).timing.unwrap();
         assert!(timing.rounds == 4 && timing.picks.iter().all(|p| p.way.courses.len() > 1));
+    }
+
+    #[test]
+    fn parts_of_moves_have_no_timing() {
+        let edges = |moves: [f64; 2]| {
+            let mut graph = graph(4, "0>1, 2<1, 1>0 2, 1>2 2, 2>3 2", 2, 8);
+            (graph.arrows[0].moves, graph.arrows[1].moves) = (moves[0], moves[1]);
+            estimate(&graph, &Wish::default()).timing.map_err(|failed| failed.reason)
+        };
+        assert!(edges([1.0, 1.0]).is_ok() && edges([1.5, 0.5]).is_err_and(|reason| reason == Reason::Input));
+    }
+
+    #[test]
+    fn it_only_says_that_no_timing_works_if_that_is_certain() {
+        // This one was built, at PL27, from words that were found by trying them all.
+        let failed = estimate(&graph(3, "1>0, 2>0, 2>1, 0<1, 1>2 2", 2, 6), &Wish::default()).timing.unwrap_err();
+        assert_eq!((failed.reason, failed.complete), (Reason::Power, false));
     }
 
     #[test]

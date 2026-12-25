@@ -1,14 +1,14 @@
 """Bank one verified flyer: copy to flyers/bank/pl<PL>/, append results.csv, refresh its catalogue.json entry.
 
 usage: python scripts/bank_add.py FLYER --name NAME [--distance D] [--period P --advance DX --exact]
-           [--limit PL] [--samples CSV] [--dry-run] [--force]
+           [--limit PL] [--dry-run] [--force]
 
 Bank standard: 80/80 cases (RNG x phase_x x phase_z) clean (no extension/movement failures, permanent kinds
 conserved) with distance >= D at 10,000 ticks (D defaults to the flyer's own 10,000-tick measured distance), each
-with max_successful_action <= limit and the expected limit. Exact cell/owner recurrence is optional extra evidence:
-give --period and --advance with --exact to require it instead. The samples audit is run unless --samples gives an
-existing CSV. Refuses to overwrite a different bank file without --force and
-refuses to touch a catalogue made by a different engine (run scripts/update_bank.py instead).
+with max_successful_action <= limit and the expected limit, and the flyer as it is saved, with its own random state,
+as clean. Exact cell/owner recurrence is optional extra evidence: give --period and --advance with --exact to require
+it instead. Everything is measured here, with the simulator as it is now: an older result would not say which flyer
+and which simulator it is from. Refuses to overwrite a different bank file without --force and refuses to touch a catalogue made by a different engine (run scripts/update_bank.py instead).
 """
 from __future__ import annotations
 
@@ -56,6 +56,18 @@ def check_samples(rows: list[dict], limit: int, advance: int | None = None,
     return problems
 
 
+def check_own(row: dict, limit: int, distance: int) -> list[str]:
+    """Return the reasons the flyer as it is saved, with its own random state, is not acceptable (empty list = accepted).
+    ``row``: what ``research.measure(..., audit=True)`` says about it."""
+    problems = [f"{row[key]} {key} with the flyer's own random state"
+                for key in ("extension_failures", "movement_failures", "conservation_mismatch_ticks") if row[key]]
+    if row["max_successful_action"] > limit:
+        problems.append(f"max_successful_action exceeds limit {limit} with the flyer's own random state")
+    if row["distance"] < distance:
+        problems.append(f"own distance {row['distance']} < required {distance}")
+    return problems
+
+
 def append_csv_row(path: Path, row: str) -> bool:
     """Append ``row`` to a CSV ledger, binary-safe, matching its line-ending style. False if already present."""
     data = path.read_bytes() if path.exists() else b""
@@ -99,7 +111,6 @@ def main() -> None:
     ap.add_argument("--advance", type=int, help="exact mode: X advance per period")
     ap.add_argument("--exact", action="store_true", help="require exact recurrence (needs --period and --advance)")
     ap.add_argument("--limit", type=int, help="expected push limit (default: the limit encoded in the flyer)")
-    ap.add_argument("--samples", type=Path, help="reuse an existing 80-row samples CSV")
     ap.add_argument("--dry-run", action="store_true", help="check everything and print the plan, write nothing")
     ap.add_argument("--force", action="store_true", help="overwrite a different existing bank file")
     args = ap.parse_args()
@@ -111,20 +122,20 @@ def main() -> None:
         ap.error("--exact needs --period and --advance")
     if not args.exact and (args.period is not None) != (args.advance is not None):
         ap.error("--period and --advance go together")
-    row_measure = research.measure(src, TICKS, args.period or 0)
+    for tool in ("fastflyer-research", "fastsim-bank-stats"):
+        research.binary(tool)  # what is there already may be an older simulator
+    row_measure = research.measure(src, TICKS, args.period or 0, audit=True)
     limit = row_measure["limit"]
     if args.limit is not None and args.limit != limit:
         raise SystemExit(f"--limit {args.limit} but the flyer encodes push limit {limit}")
 
     required = args.distance if args.distance is not None else row_measure["distance"]
-    if args.samples:
-        rows = research._read_rows(args.samples.resolve())
-        if src.stat().st_mtime > args.samples.stat().st_mtime:
-            print(f"warning: {src.name} is newer than {args.samples.name}; make sure the CSV is for this file")
-    else:
-        with tempfile.TemporaryDirectory() as tmp:
-            rows = research.samples(src, args.period, args.advance, Path(tmp) / "samples.csv", TICKS,
-                                    distance=None if args.exact else required, exact=args.exact)
+    problems = check_own(row_measure, limit, required)
+    if problems:
+        raise SystemExit("flyer not acceptable:\n  " + "\n  ".join(problems))
+    with tempfile.TemporaryDirectory() as tmp:
+        rows = research.samples(src, args.period, args.advance, Path(tmp) / "samples.csv", TICKS,
+                                distance=None if args.exact else required, exact=args.exact)
     if args.exact:
         problems = check_samples(rows, limit, args.advance)
         if rows and rows[0].get("distance") != row_measure["distance"]:

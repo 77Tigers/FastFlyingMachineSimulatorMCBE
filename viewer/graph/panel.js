@@ -66,7 +66,7 @@ const sameBytes=(a,b)=>a.length===b.length&&a.every((byte,i)=>byte===b[i]);
 
 /** The graph panel of the page. `port` is what the page does for it: engine(): the compiled simulator; install(bytes, how): puts a flyer in view,
  * which must come back as show(bytes, how); origin(bytes): where it would put that one; icon(label): a drawing of a block; remember(): an undo step before a change (moving segments is none); undo(), redo(), canUndo(); seen(bodies): how far
- * right (z) and up (y) the camera sees them; dragging(): whether the mouse holds the flyer; editing(): whether the graph may be changed; point(item), pick(item): {body} or {arrow} as numbered in the flyer, or null; choose(): the graph gets the keys, null if it had them, else {pulls: S is held}; bankPl(bps): the lowest PL in the bank for that speed, or null; save(): after a change;
+ * right (z) and up (y) the camera sees them; dragging(): whether the mouse holds the flyer; editing(): whether the graph may be changed; point(item), pick(item): {body} or {arrow} as numbered in the flyer, or null; choose(): the graph gets the keys, null if it had them, else {pulls: S is held}; bankPl(bps): the lowest PL in the bank for that speed, or null; edited(): the user changed something; save(): it only looks different;
  * measured(): the flyer in view has been run. */
 export function graphPanel(port){
 const board=$('board');
@@ -90,19 +90,22 @@ const fresh=()=>painting?.fresh??(!!flyer?.graph&&flyer.shape===shapeOf(graph));
 let painting=null; // {fresh} during a paint, which asks for it many times
 
 // ---- The flyer in view
-let worker=null,job=0;
+let worker=null,job=0,running=null; // running: the flyer that the worker has; another one may be in view by now
 function startWorker(){
   worker=new Worker(new URL('./worker.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
   worker.onerror=event=>{
-    worker.terminate();worker=null;if(flyer)flyer.asked=false;
+    worker.terminate();worker=running=null;
     say(`Could not read the flyer: ${event.message||'the code did not load. The site may be unreachable, or an ad blocker may be stopping it'}`);
   };
-  worker.onmessage=({data})=>{if(data.job===job)measured(data);};
+  worker.onmessage=({data})=>{
+    if(data.job!==job)return;
+    if(running===flyer)measured(data);else running=null; // so that it runs again when an undo brings it back
+  };
 }
 /** Runs the flyer in view if that is still to be done and the graph can be seen. */
 function examine(unseen=false){
-  if(!flyer||flyer.found||flyer.asked||!port.engine()||!board.clientWidth&&unseen!==true)return;
-  flyer.asked=true;
+  if(!flyer||flyer.done||running===flyer||!port.engine()||!board.clientWidth&&unseen!==true)return;
+  running=flyer;
   if(!worker)startWorker();
   worker.postMessage({job:++job,module:port.engine(),bytes:flyer.bytes});
   if(!graph.nodes.length)say('Simulating…');
@@ -125,7 +128,7 @@ function show(bytes,how={}){
     const was=graph;graph=copyOf(how.saved.graph);
     if(how.undone&&how.saved.drawing===drawing)stayPut(was);else drawing=how.saved.drawing??{};
     if(!how.undone){view.moved=false;selection=new Set();}
-    flyer=how.saved.flyer;flyer.asked=!!flyer.found;$('cycle').value=graph.cycle??'';wanted=shapeOf(graph);
+    flyer=how.saved.flyer;$('cycle').value=graph.cycle??'';wanted=shapeOf(graph);
     if(how.saved.locked)locked=new Set(how.saved.locked);
     refresh();examine();
     if(!view.moved)fit();
@@ -274,10 +277,10 @@ function changed(){
   [selection,locked]=[selection,locked].map(set=>new Set([...set].filter(name=>names.has(name))));
   refresh();
   if(shapeOf(graph)!==wanted)wantFlyer();
-  port.save();
+  port.edited();
 }
 /** Segments were moved: no undo step, and nothing to build. */
-function placed(){refresh();port.save();}
+function placed(){refresh();port.edited();}
 /** After anything that may change what is shown. */
 function refresh(){
   aim();update();showFacts();draw();wantAdvice();
@@ -391,7 +394,9 @@ const avoid=new Map(); // per flyer the timings that could not be built
 let estimator=null,working=null,waiting=0;
 function startEstimator(){
   const mine=estimator=new Worker(new URL('./estimator.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
-  load().then(module=>mine.postMessage({module}),()=>{});
+  const failed=({message})=>{if(mine===estimator)noEstimate(message);};
+  estimator.onerror=failed;
+  load().then(module=>mine.postMessage({module}),failed);
   estimator.onmessage=({data:{key,result}})=>{
     if(!result){working=key;return;}
     working=null;known.set(key,result);
@@ -399,6 +404,12 @@ function startEstimator(){
     update();showFacts();draw();wantAdvice();
     if(wish)start();
   };
+}
+/** The estimator did not load, or broke. The next change of the graph starts another one. */
+function noEstimate(why='the constructor did not load'){
+  estimator.terminate();estimator=working=null;
+  if(wish){wish=false;later=null;showSeeking();}
+  if(!make.busy&&!scout.busy)tell(`No timing: ${why}`,true);
 }
 /** Estimate these flyers, dropping any other that the worker is busy with. */
 function ask(jobs){
@@ -635,7 +646,7 @@ function start(on=false){
   wish=false;
   const [one]=now.flyers;
   if(fresh()&&!on)return tell('');
-  if(one&&(one.pending||one.nodes.some(i=>now.byName.get(graph.nodes[i].name)?.waiting!==undefined))){wish=true;return tell('Looking for a timing…');}
+  if(one&&(one.pending||one.nodes.some(i=>now.byName.get(graph.nodes[i].name)?.waiting!==undefined))){wish=true;tell('Looking for a timing…');if(!estimator)update();return;}
   const why=problem();if(why){later=null;showSeeking();return tell(why,true);}
   making={job:one.job,words:one.timing.words,names:one.nodes.map(i=>graph.nodes[i].name),graph:copyOf(graph),share:null};
   // Only what is lighter than the flyer in view may take its place.
@@ -781,9 +792,9 @@ function wantAdvice(){
       if(data.done){advice.done=true;adviser.terminate();adviser=null;}
       showAdvice();check();
     };
-    adviser.onerror=()=>{advice.done=true;advice.why='failed';adviser=null;showAdvice();};
-    const mine=adviser;
-    load().then(module=>mine.postMessage({module,key,graph:{count:one.nodes.length,dots:one.dots,arrows:one.arrows,moves:one.moves,cycle:one.cycle},prefer:one.job.prefer,budget:BUDGET,pl:Math.round(one.pl)}),()=>{});
+    const mine=adviser,failed=()=>{if(mine!==adviser)return;advice.done=true;advice.why='failed';adviser=null;showAdvice();};
+    adviser.onerror=failed;
+    load().then(module=>mine.postMessage({module,key,graph:{count:one.nodes.length,dots:one.dots,arrows:one.arrows,moves:one.moves,cycle:one.cycle},prefer:one.job.prefer,budget:BUDGET,pl:Math.round(one.pl)}),failed);
   }
   showAdvice();
 }
@@ -831,7 +842,7 @@ function showAdvice(){
 /** Makes a suggestion: one undo step. Arrows keep their order, so that the drawing does not jump. A built one brings its flyer. */
 function take(one){
   if(!port.editing())return note('Switch to Edit mode to make a suggestion');
-  if(one.find){preview=null;takeFind(one);port.save();return showAdvice();}
+  if(one.find){preview=null;takeFind(one);port.edited();return showAdvice();}
   port.remember();
   const {nodes,arrows,added}=afterAdvice(one),key=arrow=>nameOf(arrow),next=new Map(arrows.map(arrow=>[key(arrow),arrow]));
   graph.nodes.push(...nodes.filter(node=>added.has(node.name)));
@@ -1273,7 +1284,7 @@ function lockHovered(){
   const names=(hover?.node&&!selection.has(hover.node)?[hover.node]:[...selection]).filter(name=>!isDot(name)),on=names.some(name=>!locked.has(name));
   if(!names.length)return;
   for(const name of names)if(on)locked.add(name);else locked.delete(name);
-  finds=[];again();refresh();port.save();
+  finds=[];again();refresh();port.edited();
 }
 function holdSticky(held){
   if(sticky===held)return;

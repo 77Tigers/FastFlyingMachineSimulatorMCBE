@@ -256,7 +256,7 @@ impl Plan {
                 plan.world.pistons.extend(part.world.pistons.iter().map(|p| Piston {
                     column: p.column + from,
                     victim: names[p.victim][0],
-                    roles: p.roles.iter().map(|r| Role { carry: r.carry.iter().map(|c| c.renamed(|s| names[s][0])).collect(), ..r.clone() }).collect(),
+                    roles: p.roles.iter().map(|r| Role { carry: r.carry.iter().map(|c| c.renamed(|s| Some(names[s][0]))).collect(), ..r.clone() }).collect(),
                     ..*p
                 }));
                 for share in &part.groups[0].shares {

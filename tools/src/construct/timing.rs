@@ -34,6 +34,10 @@ impl Without {
             Kind::Rod(_) => "rod",
         })
     }
+    /// Can this flyer be made without them?
+    pub fn allows(self, layout: &Layout) -> bool {
+        !layout.cells.iter().any(|c| self.bars(c.kind, layout.world.slime[c.segment])) && !layout.world.pistons.iter().any(|p| self.piston(p.sticky))
+    }
     /// If only one kind of glue is left: whether that is slime.
     pub fn glue(self) -> Option<bool> {
         (self.has("slime") != self.has("honey")).then(|| self.has("honey"))
