@@ -362,7 +362,7 @@ impl Builder<'_> {
             middles.into_iter().find_map(|middle| self.with(state, y, middle))
         })?;
         self.remove(&mut next, |_| false).then_some(())?;
-        (self.energy(&next) <= self.energy(state) + 1e-9).then_some(next)
+        (self.energy(&self.weights(&next)) <= self.energy(&self.weights(state)) + 1e-9).then_some(next)
     }
 
     fn with(&self, state: &State, y: &Arc<Symmetry>, middle: Lane) -> Option<State> {

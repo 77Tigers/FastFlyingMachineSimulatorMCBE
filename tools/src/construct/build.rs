@@ -38,7 +38,7 @@ use board::{around, behind, lane, moved, number, places, spread, stamp, Area, At
 use crew::Crew;
 use free::{Clashes, AT_HAND};
 use joints::{Joined, Shove};
-use price::{ranked, Price};
+use price::{ranked, Price, Weighed, Weights};
 pub use price::{score, weight};
 pub use search::{build, build_in, usual_steps, Outcome, Search, Watch};
 use search::{build_with, Found, BUILDERS, GROWTH};
@@ -254,18 +254,20 @@ impl<'a> Builder<'a> {
     }
 
     /// Places the pistons that are still to do.
-    fn finish(&mut self, mut state: State, mut todo: Vec<Job>, tries: usize) -> Option<State> {
+    fn finish(&mut self, state: State, mut todo: Vec<Job>, tries: usize) -> Option<State> {
         let plan = self.plan;
+        let mut now = self.weigh(state);
         let mut failed = 0;
         while !todo.is_empty() {
+            let state = &now.0;
             // First what hangs on segments that are there.
             let there = |s: usize| !state.glue[s].is_empty();
             let sources = |job: &Job| plan.groups[job.0].shares[job.1].spots.iter().map(|&s| plan.spots[s].source);
             let near = |job: &Job| usize::from(there(plan.groups[job.0].victim)) + usize::from(sources(job).any(there));
             let i = (0..todo.len()).max_by_key(|&i| near(&todo[i]))?;
             let job = todo.swap_remove(i);
-            if let Some(next) = self.insert(&state, job, tries, f64::INFINITY) {
-                state = next;
+            if let Some(next) = self.insert(&now, job, tries, f64::INFINITY) {
+                now = next;
                 continue;
             }
             // No room: take out some pistons that are in the way, and do those later.
@@ -281,11 +283,13 @@ impl<'a> Builder<'a> {
             }).collect();
             self.mixer.shuffle(&mut close);
             let close = Self::some(close.into_iter(), 1 + self.mixer.below(3));
+            let mut state = now.0;
             self.remove(&mut state, |p| close.iter().any(|c| c.0 == p.orbit));
+            now = self.weigh(state);
             todo.push(job);
             todo.extend(close.into_iter().map(|c| c.1));
         }
-        Some(state)
+        Some(now.0)
     }
 
     fn layout(&self, state: &State) -> Layout {

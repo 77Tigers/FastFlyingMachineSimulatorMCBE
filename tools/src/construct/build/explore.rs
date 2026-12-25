@@ -5,7 +5,7 @@
 //!
 //! Flyers of another size are hard to compare: a segment more makes a flyer heavier at first. So the lightest one of every size is kept, and all
 //! of them are changed on and on.
-use super::{Layout, Bits, ranked, Mixer, score, Cell, Kind, Lane, Memory, Crew, Watch, Plan, Tables, Builder, SQUEEZERS, Found, crew, BUILDERS, State};
+use super::{Layout, Bits, ranked, Mixer, score, Cell, Kind, Lane, Memory, Crew, Watch, Plan, Tables, Builder, SQUEEZERS, crew, BUILDERS, State};
 use crate::construct::{physics::{Track, World}, timing::{Arrow, Timing, Without}};
 use crate::construct::behaviours::possible;
 use std::collections::BTreeMap;
@@ -452,11 +452,10 @@ impl Explorer {
         let state = state.filter(|state| locked == 0 || look(&b.layout(state), locked) == was);
         let site = state.map(|state| {
             let was = b.held(&state, locked);
-            let loads = b.loads(&state);
-            let mut found = Found { energy: b.energy(&state), rank: ranked(&loads), best: state.clone(), state };
+            let mut found = b.found(state);
             while b.steps < first + TRIAL {
                 let heat = HEAT * (1.0 - (b.steps - first) as f64 / TRIAL as f64);
-                if let Some(next) = b.turn(&found, heat).filter(|next| locked == 0 || b.held(next, locked) == was) {
+                if let Some(next) = b.turn(&found, heat).filter(|next| locked == 0 || b.held(&next.0, locked) == was) {
                     b.accept(&mut found, next, f64::INFINITY);
                 }
             }

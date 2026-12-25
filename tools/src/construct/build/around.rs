@@ -1,6 +1,6 @@
 //! What the pistons of a share need around them. There may be more than a hundred sets of glue that can carry a piston, but they are made of the
 //! same few dozen blocks. So every block gets its price once per place, and then a set only costs some additions.
-use super::{Near, Atom, ANY, GLUE, Plan, BLOCK, HashMap, At, Mixer, Costs, Builder, State, Job, Area, Window, moved, behind, SIDE, number, MIDDLE, loads, OBSERVER, FAR, places, beyond};
+use super::{Near, Atom, ANY, GLUE, Plan, BLOCK, HashMap, At, Mixer, Costs, Builder, State, Weights, Job, Area, Window, moved, behind, SIDE, number, MIDDLE, loads, OBSERVER, FAR, places, beyond};
 
 /// A block near a piston, and what it has to be. `face`: an observer that faces the place, for a piston that faces this way.
 #[derive(Clone, Copy, PartialEq)]
@@ -292,7 +292,7 @@ impl Builder<'_> {
     }
 
     /// What a piston costs as a rider, with each set of glue that can carry it.
-    pub(super) fn riding(&self, spot: usize, around: &Around, needs: &Needs, (own, ride): &(Vec<usize>, Vec<u16>), loads: &[usize]) -> Vec<f64> {
+    pub(super) fn riding(&self, spot: usize, around: &Around, needs: &Needs, (own, ride): &Weights, loads: &[usize]) -> Vec<f64> {
         let (c, clock) = (self.plan.world.c as usize, self.tables.clock);
         let rides = &self.tables.rides[spot];
         // Per block and role: the ticks at which it carries the piston.

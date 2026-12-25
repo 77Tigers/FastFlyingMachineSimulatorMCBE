@@ -88,7 +88,7 @@ macro_rules! numbers {
         }
     })*};
 }
-numbers!(u8 u32 i32 usize u64 f64);
+numbers!(u8 u16 u32 i32 usize u64 f64);
 
 macro_rules! tuples {
     ($($($t:ident)*;)*) => {$(impl<$($t: Pack),*> Pack for ($($t,)*) {
@@ -119,7 +119,7 @@ parts! {
     Placed { job orbit spot at needs source blocks }
     Source { segment kind at through relay }
     State { choice ties joined glue sources pistons orbits symmetry middle }
-    Found { state energy best rank }
+    Found { state weights energy best rank }
     Layout { world cells pistons counted }
     World { c segments slime pistons together relays }
     Link { from on to ahead }

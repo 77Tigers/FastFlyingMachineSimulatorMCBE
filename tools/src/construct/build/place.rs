@@ -1,5 +1,5 @@
 //! Puts a piston where it costs least, with its glue and power, and takes pistons out.
-use super::{Spot, Near, At, Atom, SIDE, Feed, OBSERVER, On, BLOCK, ROD, PULSE, Builder, State, Placed, Job, FAR, Area, Window, KINDS, Market, Miss, Costs, places, Few, ANY, GLUE, Source, Kind, behind, beyond};
+use super::{Spot, Near, At, Atom, SIDE, Feed, OBSERVER, On, BLOCK, ROD, PULSE, Builder, State, Weighed, Placed, Job, FAR, Area, Window, KINDS, Market, Miss, Costs, places, Few, ANY, GLUE, Source, Kind, behind, beyond};
 
 /// A piston is first looked a place for with no longer path of new glue than this, which is nearly always enough, and then with any.
 const SHORT: u16 = 6;
@@ -63,14 +63,14 @@ impl Builder<'_> {
     }
 
     /// Puts a piston where it costs least: tries the `tries` places that look cheapest. Nothing if the energy would get above `most`.
-    pub(super) fn insert(&mut self, state: &State, job: Job, tries: usize, most: f64) -> Option<State> {
+    pub(super) fn insert(&mut self, state: &Weighed, job: Job, tries: usize, most: f64) -> Option<Weighed> {
         self.steps += 1;
         self.full = false;
         self.insert_near(state, job, tries, SHORT, most).or_else(|| if self.full { None } else { self.insert_near(state, job, tries, FAR - 2, most) })
     }
 
     /// The same, with no new glue further than `deep` from what is there.
-    fn insert_near(&mut self, state: &State, job: Job, tries: usize, deep: u16, most: f64) -> Option<State> {
+    fn insert_near(&mut self, (state, weights): &Weighed, job: Job, tries: usize, deep: u16, most: f64) -> Option<Weighed> {
         let (plan, prices) = (self.plan, self.price.clone());
         let atoms = self.atoms(state);
         let mut area = Area::new(&atoms);
@@ -79,8 +79,7 @@ impl Builder<'_> {
         let column = self.column(state, job);
         let around = self.tables.around(plan, job, self.rich);
         let options: Vec<(usize, usize)> = self.spots(state, job, column).map(|(k, spot)| (spot, around.of[k])).collect();
-        let weights = self.weights(state);
-        let loads = self.felt(&weights);
+        let loads = self.felt(weights);
         let before = self.price.all(&loads);
         let room = (most - before) / state.order() as f64;
         // So many blocks of a segment still fit in the energy that is left.
@@ -127,20 +126,21 @@ impl Builder<'_> {
         }
         // Of a column the first piston pays for all.
         let riding: Vec<Vec<f64>> = options.iter().map(|&(spot, needs)| {
-            if column.is_some() { vec![0.0; plan.spots[spot].covers.len()] } else { self.riding(spot, around, &around.needs[needs], &weights, &loads) }
+            if column.is_some() { vec![0.0; plan.spots[spot].covers.len()] } else { self.riding(spot, around, &around.needs[needs], weights, &loads) }
         }).collect();
         let market = Market { around, wants: &wants, options: &options, riding: &riding, costs: &costs, loads: &loads, room, tries };
         let (best, filled) = self.cheapest(state, job, &atoms, &area, &w, &market);
         self.free = boards;
         let looked = best.len();
         self.full |= looked == 0 && filled;
-        let (mut found, mut heavy): (Option<(f64, State)>, bool) = (None, false);
+        let (mut found, mut heavy): (Option<(f64, Weighed)>, bool) = (None, false);
         for (cost, o, at) in best {
             if found.as_ref().is_some_and(|f| f.0 - before <= cost * state.order() as f64) {
                 break; // it cannot get better
             }
             if let Some(next) = self.place(state, job, options[o].0, at, &costs, &loads, &riding[o]) {
-                let energy = self.energy(&next);
+                let next = self.weigh(next);
+                let energy = self.energy(&next.1);
                 heavy |= energy > most;
                 if energy <= most && found.as_ref().is_none_or(|f| energy < f.0) {
                     found = Some((energy, next));
