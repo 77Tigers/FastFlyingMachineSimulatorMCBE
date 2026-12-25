@@ -16,7 +16,7 @@ def pistons(w, W):
     for d, (y, z, x) in zip(w['pistons'], w['at']):
         q = W.piston(d, (d['victim'], 'now', d['column'])); who = {q.victim} | {s for r in q.roles for by in r.by for s in by}; out.append((q, x, who, (y, z)))
     return out
-def solve(W, S, some, size=5, seconds=20, workers=4, power=None, margin=1, weigh=False, seed=0, limit=None, at_least=None):
+def solve(W, S, some, size=5, seconds=20, workers=4, power=None, margin=1, weigh=False, seed=0, limit=None, at_least=None, most=None):
     """some: (piston, x, who, ..). power: per piston the segments of S that have to power it one way or another (None: nobody has to). Returns (status, blocks per segment, bound, layout)."""
     M = cp_model.CpModel(); lanes = list(itertools.product(range(size), repeat=2)); mine = [p for p in some if p[2] & set(S)]
     xs = {s: [] for s in S}
@@ -55,7 +55,10 @@ def solve(W, S, some, size=5, seconds=20, workers=4, power=None, margin=1, weigh
                     can = [(s, u) for side, x2, kind, s, u in near if s in by and t in W.carried(kind, s, r, side, x2 - x)]
                     if not r.by[t] - set(S): M.add_bool_or(~v, *[u for _, u in can])
                     if weigh:
-                        for s, u in can: y_ = riders.setdefault((q.victim, q.sticky, r.shots, s, t), None) or riders.setdefault((q.victim, q.sticky, r.shots, s, t, 'v'), M.new_bool_var('')); riders[q.victim, q.sticky, r.shots, s, t] = y_; M.add_bool_or(~v, ~u, y_)
+                        for s, u in can:
+                            k = (q.key, r.shots, s, t)
+                            if k not in riders: riders[k] = M.new_bool_var('')
+                            M.add_bool_or(~v, ~u, riders[k])
     for i, j in itertools.combinations(range(len(mine)), 2):
         (q, x, *_), (p, x2, *_) = mine[i], mine[j]
         if q is p and x == x2:  # they look the same: the first one in the first lane
@@ -86,11 +89,12 @@ def solve(W, S, some, size=5, seconds=20, workers=4, power=None, margin=1, weigh
     if weigh:
         for s in S:
             top = M.new_int_var(0, 24, '')
-            for t in W.segments[s].on: M.add(top >= sum(v for k, v in riders.items() if len(k) == 5 and k[3:] == (s, t)))
+            for t in W.segments[s].on: M.add(top >= sum(v for k, v in riders.items() if k[2:] == (s, t)))
             sizes[s] = sizes[s] + top
     if limit:
         for s in S: M.add(sizes[s] <= limit[s])
-    else: M.minimize(sum(sizes.values()))
+    elif most is None: M.minimize(sum(sizes.values()))
+    if most is not None: M.add(sum(sizes.values()) <= most)
     if at_least: M.add(sum(sizes.values()) >= at_least)
     sol = cp_model.CpSolver(); sol.parameters.max_time_in_seconds = seconds; sol.parameters.num_workers = workers; sol.parameters.random_seed = seed; st = sol.solve(M)
     if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE): return sol.status_name(st), None, sol.best_objective_bound, None
@@ -130,6 +134,15 @@ def feeder(W, w, p):
     def lit(s, r, shot): return any(((cy, cz) == (y, z) or abs(cy - y) + abs(cz - z) == 1) and W.fires(kind if kind[0] == E.POINT else kind[:2], s, q, r, (cy, cz) != (y, z), cx - x, shot) for cy, cz, cx, kind in kinds[s])
     n = len(W.segments); shots = [(r, shot) for r in q.roles for shot in r.shots]
     return next(({s} for s in range(n) if all(lit(s, *one) for one in shots)), {s for s in range(n) if any(lit(s, *one) for one in shots)} or {-1})
+def climb(W, S, some, start, seconds, **more):
+    """Asks for start blocks in all, then one more each time, until there is a layout: much quicker than asking for the fewest. Returns (what is proven: at least so many, the layout or None)."""
+    end = time.time() + seconds; k = start
+    while time.time() < end:
+        st, got, _, layout = solve(W, S, some, seconds=end - time.time(), most=k, **more)
+        if st == 'INFEASIBLE': k += 1
+        elif got: return sum(got.values()), got, layout
+        else: break
+    return k, None, None
 def show(layout):
     blocks, pistons = layout; ys = sorted({b[2] for b in blocks} | {p[2][0] for p in pistons}); zs = sorted({b[3] for b in blocks} | {p[2][1] for p in pistons}); xs = sorted({b[4] for b in blocks} | {p[3] for p in pistons})
     for y in ys:
@@ -141,6 +154,6 @@ if __name__ == '__main__':
         S = list(map(int, S.split(','))); mine = [p for p in some if p[2] & set(S)]; power = None
         if a.power:  # those that are powered by one of S in the flyer
             power = {i for i, p in enumerate(mine) if feeder(W, w, p) <= set(S)}
-        began = time.time(); st, got, low, layout = solve(W, S, some, a.size, a.time, power=power, weigh=a.weigh, margin=a.margin)
-        print(f"{S}: {st} {got} at least {low:.0f}, real {[real[s] for s in S]}, {len(mine)} pistons, {len(power or ())} to power, {time.time() - began:.1f} s", flush=True)
+        began = time.time(); low, got, layout = climb(W, S, some, 1, a.time, size=a.size, power=power, weigh=a.weigh, margin=a.margin)
+        print(f"{S}: {got or 'open'}, at least {low}, real {[real[s] for s in S]}, {len(mine)} pistons, {len(power or ())} to power, {time.time() - began:.1f} s", flush=True)
         if a.show and layout: show(layout)
