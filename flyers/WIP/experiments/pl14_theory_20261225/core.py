@@ -119,8 +119,8 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
                             if (u := table2.get((f, y + p, z + q, x + d))) is not None: M.add_bool_or(~v, ~u)
     place, riders = [], {}
     for i in mine:
-        q, x0, who, now = some[i]; slide = getattr(a, 'slides', {}).get(i, range(-a.shift, a.shift + 1)); at = {(*l, x0 + d): M.new_bool_var('') for l in lanes for d in slide}; M.add_exactly_one(at.values()); place.append(at)
-        if who & set(fixed): M.add(at[*now, x0] == 1)
+        q, x0, who, now = some[i]; slide = getattr(a, 'slides', {}).get(i, range(-a.shift, a.shift + 1)); at = {(*l, x0 + d): M.new_bool_var('') for l in (getattr(a, 'pins', {}).get(i) or lanes) for d in slide}; M.add_exactly_one(at.values()); place.append(at)
+        if who & set(fixed): M.add(at[*now, x0] == 1)  # pins (above): the only lanes for some pistons
         for (*l, x), v in at.items():
             l = tuple(l); same = l == now and x == x0; hint[v] = same; near = around(*l)
             if who & set(fixed) and not same: continue
