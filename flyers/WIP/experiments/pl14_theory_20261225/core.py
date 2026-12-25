@@ -1,7 +1,7 @@
 """The back of a flyer without its front, made lighter step by step: core.py FLYER SEGMENTS --pl 14 --seconds 100 [--time 12] [--size 2] [--state FILE]
 Only the blocks of SEGMENTS (the core) are there, and all pistons that move or are carried by them. Each round frees one or two of them (blocks and pistons, any lane near) and asks the solver for the fewest blocks above PL.
 What every piston does and its place along x stay. 0 too many: the core alone can do it, and only the front is in the way. The state is kept in FILE, so that a next run goes on."""
-import view as V, exact_layout as E, near as N, argparse, collections, time, itertools, random, json, os
+import view as V, exact_layout as E, near as N, argparse, collections, functools, time, itertools, random, json, os
 from ortools.sat.python import cp_model
 KIND, ON, source, through = V.KIND, V.ON, V.source, V.through
 ALL = list(KIND.values())[1:]
@@ -15,6 +15,12 @@ def loads(W, S, cells, some):
                     if s in r.by[t] and any(abs(cy - y) + abs(cz - z) <= 1 and t in W.carried(k, s, r, (cy, cz) != (y, z), cx - x) for k, cy, cz, cx in own): ride[t].add((q.key, r.shots))
         out[s] = len(own) + max((len(v) for v in ride.values()), default=0)
     return out
+@functools.lru_cache(None)
+def felt(W, kind, s, q, side, d):
+    """What power d planes from a piston does to it: whether it comes at a wrong time, and the numbers of the shots (of all roles in turn) for which it is there"""
+    return W.trouble(kind, s, q, side, d), [i for i, (r, shot) in enumerate((r, shot) for r in q.roles for shot in r.shots) if W.fires(kind, s, q, r, side, d, shot)]
+@functools.lru_cache(None)
+def apart(W, k, s, k2, f, side): return [d for d in range(-2 * E.FAR, 2 * E.FAR + 1) if W.clash(k, s, k2, f, side, d)]
 def power(a, M, W, core, free, cells, some, mine, rest, place, glue, solid, around, feeds, hint):
     """Which way everything faces, that every piston gets power when it fires (if the segment that does that in the flyer is there), and that none gets it at a wrong time."""
     where = collections.defaultdict(list); lit = collections.defaultdict(list); both = {}; facing = collections.defaultdict(list); faces = hint['faces'] = {}
@@ -55,17 +61,16 @@ def power(a, M, W, core, free, cells, some, mine, rest, place, glue, solid, arou
             where[to[:2]].append((z, x2, kind, r)); faced.append(1 if u is None else u)
         if len(faced) > 1: M.add(sum(faced) <= 1).only_enforce_if(*([by] if by is not None else []))
     def one(q, x, l, v, need, deaf=False):
-        near = [(side, *b) for side, lane in [(False, l)] + [(True, (l[0] + p, l[1] + r)) for p, r in E.SIDES] for b in where.get(lane, ())]
-        for side, s, x2, kind, u in near:
-            if deaf: break
-            if W.trouble(kind, s, q, side, x2 - x):
-                if u is None: M.add(v == 0) if v is not None else None
-                else: M.add_bool_or(~u, *([~v] if v is not None else []))
-        if not need: return
-        for r in q.roles:
-            for shot in r.shots:
-                ways = [u for side, s, x2, kind, u in near if W.fires(kind, s, q, r, side, x2 - x, shot)]
-                if all(u is not None for u in ways): M.add_bool_or(*ways, *([~v] if v is not None else []))
+        ways = [[] for r in q.roles for _ in r.shots]; no = [] if v is None else [~v]
+        for side, lane in [(False, l)] + [(True, (l[0] + p, l[1] + r)) for p, r in E.SIDES]:
+            for s, x2, kind, u in where.get(lane, ()):
+                bad, fires = felt(W, kind, s, q, side, x2 - x)
+                if bad and not deaf:
+                    if u is not None: M.add_bool_or(~u, *no)
+                    elif no: M.add(v == 0)
+                for i in fires: ways[i].append(u)
+        for some_ in ways if need else ():
+            if all(u is not None for u in some_): M.add_bool_or(*some_, *no)
     for at, i in zip(place, mine):
         for (*l, x), v in at.items(): one(some[i][0], x, tuple(l), v, feeds[i] <= set(core), i in getattr(a, 'deaf', ()))
     for i in rest: one(*some[i][:2], some[i][3], None, feeds[i] <= set(core))
@@ -104,10 +109,14 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
         q, x, who, now = some[i]
         for side, x2, kind, s, u in around(*now):
             if W.trouble(kind, s, q, side, x2 - x): M.add(u == 0)
-    for (y, z), blocks in by_lane.items():
-        for x, k, s, v in blocks:
-            for side, x2, k2, f, u in around(y, z):
-                if s < f and 'push' not in a.off and W.clash(k, s, k2, f, side, x2 - x): M.add_bool_or(~v, ~u)
+    for kind, table in ((E.GLUE, glue), (E.SOLID, solid)) if 'push' not in a.off and len(free) > 1 else ():
+        for (s, y, z, x), v in table.items():
+            for f in free:
+                if s >= f: continue
+                for kind2, table2 in ((E.GLUE, glue), (E.SOLID, solid)):
+                    for side, p, q in ((False, 0, 0), *((True, *d) for d in E.SIDES)):
+                        for d in apart(W, kind, s, kind2, f, side):
+                            if (u := table2.get((f, y + p, z + q, x + d))) is not None: M.add_bool_or(~v, ~u)
     place, riders = [], {}
     for i in mine:
         q, x0, who, now = some[i]; slide = getattr(a, 'slides', {}).get(i, range(-a.shift, a.shift + 1)); at = {(*l, x0 + d): M.new_bool_var('') for l in lanes for d in slide}; M.add_exactly_one(at.values()); place.append(at)
@@ -201,7 +210,7 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
     if getattr(a, 'limit', None): M.add(sum_loads <= a.limit)
     elif not getattr(a, 'plain', False): M.minimize(sum(cost) + sum(rng.randrange(5) * v for v in glue.values() if rng.random() < .3))
     faces = hint.pop('faces')
-    for v, h in hint.items(): M.add_hint(v, int(h))
+    M.proto.solution_hint.vars.extend([v.index for v in hint]); M.proto.solution_hint.values.extend([int(h) for h in hint.values()])
     if a.verbose: print('model ready', len(M.proto.variables), len(M.proto.constraints), f'{time.time() - clock:.0f} s', flush=True)
     sol = cp_model.CpSolver(); sol.parameters.max_time_in_seconds = a.time; sol.parameters.num_workers = a.jobs; sol.parameters.random_seed = rng.randrange(1 << 30); sol.parameters.hint_conflict_limit = 100 if how == 'cuts' else 1000
     if getattr(a, 'plain', False): sol.parameters.randomize_search = True  # any answer will do
