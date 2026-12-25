@@ -402,7 +402,8 @@ def write(a, state):
         lines.append(f"piston {d['victim']} {int(d['sticky'])} {d['face']} {d['column']} {y} {z} {x}")
         for r in d['roles']: lines.append(f"role {','.join(f'{fire}:{hold}' for fire, hold in r['shots'])} {r['x']} {some(r['moves'])} {some(r['wait'])} {some(r['shoves'])} " + ' '.join('*' if any_ else some(by) for any_, by in r['carry']))
     text = Path(a.out).with_suffix('.txt'); text.write_text('\n'.join(lines))
-    print(subprocess.run([a.exe, 'arrange', a.flyer, str(text), a.out], capture_output=True, text=True).stdout.strip())
+    made = subprocess.run([a.exe, 'arrange', a.flyer, str(text), a.out], capture_output=True, text=True); print(made.stdout.strip())
+    if made.returncode: raise SystemExit(f'the layout was found, but {a.out} could not be written: {made.stderr.strip()}')
 
 def main():
     arg = argparse.ArgumentParser(description=__doc__); add = arg.add_argument
