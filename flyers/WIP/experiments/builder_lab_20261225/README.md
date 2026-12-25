@@ -14,6 +14,16 @@ on these graphs and on a second set that no agent has seen, and only what clearl
 | `lab-theory` | why glue goes sideways, and what a PL14 flyer has to look like (`../pl14_theory_20261225`) | a bound that is never wrong, and what follows from it |
 | `lab-graphs` | guess which graphs end light, and write new ones with that (`../graph_guess_20261225`) | better guesses with fewer builds, closer to PL14 |
 
+## State (03:15)
+
+- **In `builder-lab`:** `lab-inner`, 0.85 times the CPU time on both sets of graphs, always the same flyers (measured while the computer was quiet). `gc-round2.exe` in target/release is this builder.
+- `lab-tricks` is done: no local trick makes flyers lighter in the same time (terracotta, glass, power blocks in the bar, pistons back to back). Rules left out one at a time: power at a wrong time costs 1.3 to 1.6 blocks per segment at
+  3.33 bps, glue against glue 0.2.
+- `lab-skip` is done: one commit (`b53578c9`, cheapest places first, x0.96, same flyers) that still has to be put on top of `lab-inner`. Failing tries are cheap, that idea was wrong.
+- `lab-when` is done: heat, rounds, dropping, teams, starts, the mix of the squeezers and the dear tricks all sit at their best place already. Twice the time is worth 0.8 per segment. Its sharp test is `lab_when/one.py` on its branch.
+- `lab-hubs` is done for now: a hub can only pull the ones that push it, and a third one that it pushes costs 3 pistons more. The closest is PL16 with 7 to 8 above 14.
+- Round two: `lab-theory`, `lab-graphs` and `lab-shape` go on; new are `lab-power` (power at the wrong time) and `lab-crew` (waiting of the builders, and `lab-skip` on top of `lab-inner`).
+
 Read before starting: `docs/CONSTRUCTOR.md`, `../builder_speed_20261219/NOTES.md` and its `point_layout/NOTES.md`, `../graph_constructor_20261216/GAPS.md`, and sections 4 to 8 of `../five_directions_20261224/NOTES.md`.
 
 ## Rules
