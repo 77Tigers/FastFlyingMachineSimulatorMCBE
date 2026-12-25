@@ -43,7 +43,7 @@ index b30591fb..d270876a 100644
                  }
              }
 diff --git a/tools/src/construct/build/place.rs b/tools/src/construct/build/place.rs
-index 18cc307e..1d183352 100644
+index 18cc307e..1e8be7d4 100644
 --- a/tools/src/construct/build/place.rs
 +++ b/tools/src/construct/build/place.rs
 @@ -116,6 +116,8 @@ impl Builder<'_> {
@@ -55,8 +55,17 @@ index 18cc307e..1d183352 100644
          let mut places = std::mem::take(&mut self.free);
          self.free(state, &atoms, &news, &area, &w, &mut places);
          let free: Vec<&[u64]> = places.chunks(w.size()).collect();
+@@ -157,7 +159,7 @@ impl Builder<'_> {
+             }
+         }
+         self.costs = costs;
+-        self.full |= heavy;
++        self.full |= heavy || looked == tries && std::env::var("FARX").is_ok();
+         if found.is_none() {
+             self.misses[if heavy || looked == 0 && self.full { Miss::Heavy } else if looked == 0 { Miss::Place } else { self.why } as usize] += 1;
+         }
 diff --git a/tools/src/construct/build/search.rs b/tools/src/construct/build/search.rs
-index e3489d30..a5d506e3 100644
+index e3489d30..f3dfb7ac 100644
 --- a/tools/src/construct/build/search.rs
 +++ b/tools/src/construct/build/search.rs
 @@ -3,6 +3,7 @@ use super::{Plan, Layout, SQUEEZERS, SELDOM, score, known, crew, Crew, Builder,
@@ -146,13 +155,18 @@ index e3489d30..a5d506e3 100644
              let Some(new) = new.map(|(new, weights)| (State { symmetry: base.symmetry.clone(), ..new }, weights)) else { continue };
              let most = if team.len() > 1 { b.most(found.energy, heat) } else { f64::INFINITY };
              let next = if first { Some(new) } else { b.graft(&found.state, &base, &new.0).map(|next| b.weigh(next)) };
-@@ -234,10 +247,12 @@ impl Builder<'_> {
+@@ -234,10 +247,17 @@ impl Builder<'_> {
      /// The best of a few starts.
      pub(super) fn first(&mut self, end: usize, known: Option<&Layout>) -> Option<Found> {
          let mut found: Option<Found> = None;
 +        let limit = match knob("START", 0.0) { _ if self.points || known.is_some() => f64::INFINITY, 0.0 => f64::INFINITY, x => x * self.plan.groups.iter().map(|g| g.moves.count()).sum::<usize>() as f64 };
          for k in 0.. {
 +            self.until = if found.is_some() { limit } else { f64::INFINITY };
++            let again = knob("RESTART", 0.0);
++            if again > 0.0 && known.is_none() && !self.points {
++                let all = self.plan.groups.iter().map(|g| g.moves.count()).sum::<usize>() as f64;
++                self.until = self.until.min(self.steps as f64 + again * all * (1.0 + k as f64 / 4.0));
++            }
              // Not every graph has a symmetry that works.
              self.symmetric &= k < 10;
 -            if (found.is_some() && (k >= 5 || self.points)) || (found.is_none() && k >= 50 && (known.is_some() || self.steps >= end)) {
@@ -160,7 +174,7 @@ index e3489d30..a5d506e3 100644
                  break;
              }
              self.rich = self.mixer.below(SELDOM) == 0;
-@@ -258,6 +273,7 @@ impl Builder<'_> {
+@@ -258,6 +278,7 @@ impl Builder<'_> {
                  found = Some(new);
              }
          }
@@ -168,7 +182,7 @@ index e3489d30..a5d506e3 100644
          found
      }
  
-@@ -283,11 +299,13 @@ impl Builder<'_> {
+@@ -283,11 +304,13 @@ impl Builder<'_> {
      }
  
      /// A few changes near one place; the heat says how much heavier it may get on the way. Nothing if none worked.
@@ -185,7 +199,7 @@ index e3489d30..a5d506e3 100644
              let most = self.most(energy, heat);
              let Some(next) = self.change(now.as_ref().map_or(&found.state, |now| &now.0), at, most) else { continue };
              let new = self.energy(&next.1);
-@@ -411,7 +429,7 @@ mod tests {
+@@ -411,7 +434,7 @@ mod tests {
          let mut found = b.first(100, None).unwrap();
          let mut grafts = 0;
          while grafts < 100 {
