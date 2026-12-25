@@ -196,3 +196,8 @@ model `core.py` from before 20:27 had the same wrong rule.
 The score of a flyer, a graph or a piece of lego is the push limit z at which one could not decide between taking a finished flyer with z and working on: the improvement below z that more work is expected to give is worth just what the work costs, `E[max(0, z - result)] = cost` (the reservation value of 'Pandora's
 problem', Weitzman 1979; always taking the lowest one is optimal if the chances are right and the options are independent). One number, in PL, for any speed; it has the chances, the work done so far and the kind of the next step in it. What has to be learned are the chances: how much a flyer improves, from all speeds together.
 A plug and a gap have a score only together, as the distance between them costs blocks.
+
+## The factory on lego graphs (20:02 to 20:45): no better than the single engine
+
+`eight_gives_six`: 18 flyers from nothing, worth 14.61 in the middle, best after polishing 14.38. The single engine `eight_segments_two_at_15`: 17 flyers, 14.57 in the middle, best **14.30** (`lego_best/eight_106_of_112`: 15 15 14 14 13 13 12 10). The first lego flyers were lucky. A family needs ten
+or more builds before it says anything.
