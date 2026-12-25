@@ -69,6 +69,14 @@ A4 of the front (5). What is heavy in the 17 is glue: it alone does the reaching
 - "Split the loop at another place" is the same graph: turned by 4 ticks A0 becomes A2, A2 becomes A4, and who pushes whom stays the same. What does differ is where the front joins.
 - Split in another way: `A0 A2 A4 A2` with 18 15 14 13 | 14 14 14 13 (`out/c_twin`), 5 too many.
 
+### Inside the family (`four.py`: 750 builds, 67 ways to share the work; `gclimb.py` with `ONLY=4 SUM=1`)
+
+- The best way by far is the one in `best/`: the arm (A0) pushed 2 + 1 times by the two A2 and pulled by the front A4; the A4 pushed 3 times by the arm and once pulled by the A2 that pushes the arm once. Without the pull on the arm: 18 instead of 17,
+  5 too many at best. Pulled by the A4 of the loop: 8. The arm pushed 2 + 2: 15. The A4 pushed 4 times: 14.
+- The arm weighed 16 at least in all those builds, never 15. So who pushes and pulls does not make the arm light; it is about where its reach goes.
+- **Two arms** (loop of five, `ONLY=5`: also the A0 twice, each pushes the A4): both arms come out at 16 and nearly everything else at 14 or less: 14 **16** 13 13 **16** 14 12 12 14 13 **16**, 6 too many, but only 153 of 154 in all
+  (`best/eleven_segments_loop_of_five.flyer`). Half the jobs save the arm only one block, as its glue is reach.
+
 ## What went wrong
 
 - "How long the builder works" is an input of the network, but there are hardly any long builds in the log, so guesses for 40,000 steps (`FAR=40000`) were nonsense. Leave FAR at 5000 until there are some hundred.

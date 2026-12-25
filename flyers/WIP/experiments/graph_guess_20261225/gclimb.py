@@ -32,7 +32,7 @@ def four(w, a):
 def families(names): return {tuple(tuple(tuple(x) for x in L) for L in f) for f in json.load(open(hunt.here + '/known_families.json'))} if names else set()
 if __name__ == '__main__':
     out = sys.argv[1]; seconds, steps, seed, look = float(sys.argv[2]), *map(int, sys.argv[3:6]); os.makedirs(out, exist_ok=True); rng = random.Random(seed + int(time.time())); state = out + '/state.json'; pool = json.load(open(state)) if os.path.exists(state) else []; log = open(out + '/log.jsonl', 'a'); tried = {tuple(json.loads(l)['key']) for l in open(out + '/log.jsonl')}; done = [len(tried)]; away = families(os.environ.get('AWAY')); lock = threading.Lock()
-    for f in sys.argv[6:]: w, a, l = bank.graph(f); pool.append([value(w, a, l), f, w, a, l]) if not os.environ.get('ONLY') or four(w, a) else None
+    for f in sys.argv[6:]: w, a, l = bank.graph(f); ok = l and all(max(v, s) < len(w) for v, _, s, _ in a); pool.append([value(w, a, l), f, w, a, l]) if ok and (not os.environ.get('ONLY') or os.environ.get('START') or four(w, a)) else None
     G = pickle.load(open(os.environ.get('MODEL', hunt.OUT + '/model.pkl'), 'rb')) if look > 1 else None; end = time.time() + seconds; guess = []; start = done[0]
     def pick():
         """A changed graph to build next: what it comes from, the graph, the guess."""
