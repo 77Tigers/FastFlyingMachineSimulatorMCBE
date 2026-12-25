@@ -57,7 +57,7 @@ def power(M, W, core, free, cells, some, mine, rest, place, glue, solid, around,
                 ways = [u for side, s, x2, kind, u in near if W.fires(kind, s, q, r, side, x2 - x, shot)]
                 if all(u is not None for u in ways): M.add_bool_or(*ways, *([~v] if v is not None else []))
     for at, i in zip(place, mine):
-        for l, v in at.items(): one(*some[i][:2], l, v, feeds[i] <= set(core))
+        for (*l, x), v in at.items(): one(some[i][0], x, tuple(l), v, feeds[i] <= set(core))
     for i in rest: one(*some[i][:2], some[i][3], None, feeds[i] <= set(core))
 def hang(cells):
     """From one block of glue to all others of a segment: that block, and how many hang on each step."""
@@ -95,14 +95,14 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
     for (y, z), blocks in by_lane.items():
         for x, k, s, v in blocks:
             for side, x2, k2, f, u in around(y, z):
-                if s < f and W.clash(k, s, k2, f, side, x2 - x): M.add_bool_or(~v, ~u)
+                if s < f and 'push' not in a.off and W.clash(k, s, k2, f, side, x2 - x): M.add_bool_or(~v, ~u)
     place, riders = [], {}
     for i in mine:
-        q, x, who, now = some[i]; at = {l: M.new_bool_var('') for l in lanes}; M.add_exactly_one(at.values()); place.append(at)
-        if who & set(fixed): M.add(at[now] == 1)
-        for l, v in at.items():
-            hint[v] = l == now; near = around(*l)
-            if who & set(fixed) and l != now: continue
+        q, x0, who, now = some[i]; at = {(*l, x0 + d): M.new_bool_var('') for l in lanes for d in range(-a.shift, a.shift + 1)}; M.add_exactly_one(at.values()); place.append(at)
+        if who & set(fixed): M.add(at[*now, x0] == 1)
+        for (*l, x), v in at.items():
+            l = tuple(l); same = l == now and x == x0; hint[v] = same; near = around(*l)
+            if who & set(fixed) and not same: continue
             if q.victim in free:
                 k = (q.victim, *l, x + W.contact(q, q.roles[0]))
                 if k not in glue: M.add(v == 0); continue
@@ -110,15 +110,15 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
                 if q.sticky or ahead not in glue: M.add_implication(v, glue[k])
                 else: M.add_bool_or(~v, glue[k], solid[k]); M.add_bool_or(~v, glue[k], glue[ahead])
             else:  # its contact is a block of a fixed one, which must not change: the lane is pinned
-                if not who & set(fixed) and q.victim in core: M.add(v == 0) if l != now else None
+                if not who & set(fixed) and q.victim in core: M.add(v == 0) if not same else None
             for f in fixed:  # the blocks of the fixed ones near a lane it might go to
                 for (cy, cz, cx), k in cells[f].items():
                     d = abs(cy - l[0]) + abs(cz - l[1])
-                    if l != now and d <= 1 and W.trouble(E.GLUE if k == 'G' else E.SOLID, f, q, d == 1, cx - x): M.add(v == 0); break
+                    if not same and d <= 1 and W.trouble(E.GLUE if k == 'G' else E.SOLID, f, q, d == 1, cx - x): M.add(v == 0); break
             for j in rest:
                 if some[j][3] == l and W.pistons_clash(q, some[j][0], some[j][1] - x): M.add(v == 0)
             for side, x2, kind, s, u in near:
-                if W.trouble(kind, s, q, side, x2 - x): M.add_bool_or(~v, ~u)
+                if 'touch' not in a.off and W.trouble(kind, s, q, side, x2 - x): M.add_bool_or(~v, ~u)
             for r in q.roles:
                 for t in r.track.on:
                     by = r.by[t] & set(free)
@@ -131,9 +131,11 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
                         if k not in riders: riders[k] = M.new_bool_var(''); hint[riders[k]] = False
                         hint[riders[k]] |= bool(hint[v] and hint[u]); M.add_bool_or(~v, ~u, riders[k])
     for i, j in itertools.combinations(range(len(mine)), 2):
-        if W.pistons_clash(some[mine[i]][0], some[mine[j]][0], some[mine[j]][1] - some[mine[i]][1]):
-            for l in lanes: M.add_bool_or(~place[i][l], ~place[j][l])
-    if a.loose: V.need_power(M, W, free, [some[i] for i in mine], place, glue, solid, around, {k for k, i in enumerate(mine) if feeds[i] <= set(free)}); hint['faces'] = {}
+        q, p, d = some[mine[i]][0], some[mine[j]][0], some[mine[j]][1] - some[mine[i]][1]
+        for m, n in itertools.product(range(-a.shift, a.shift + 1), repeat=2):
+            if 'clash' not in a.off and W.pistons_clash(q, p, d + n - m):
+                for l in lanes: M.add_bool_or(~place[i][*l, some[mine[i]][1] + m], ~place[j][*l, some[mine[j]][1] + n])
+    if a.loose: V.need_power(M, W, free, [some[i] for i in mine], place, glue, solid, around, {k for k, i in enumerate(mine) if feeds[i] <= set(free) and 'power' not in a.off}); hint['faces'] = {}
     else: power(M, W, core, free, cells, some, mine, rest, place, glue, solid, around, feeds, hint)
     cost = []; was = loads(W, core, cells, some)
     for s in free:
@@ -170,15 +172,19 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
         if sol.value(v): new[s][tuple(c)] = 'G'
         elif sol.value(solid[s, *c]): new[s][tuple(c)] = next((k for k in ALL if k != 'R' and not a.loose and sol.value(faces[s, tuple(c), k])), 'R')
     moved = list(some)
-    for at, i in zip(place, mine): moved[i] = (*some[i][:3], next(l for l in at if sol.value(at[l])))
+    for at, i in zip(place, mine): l = next(l for l in at if sol.value(at[l])); moved[i] = (some[i][0], l[2], some[i][2], l[:2])
     return sol.status_name(st), new, moved
 if __name__ == '__main__':
-    a = argparse.ArgumentParser(); add = a.add_argument; add('flyer'); add('segments'); add('--pl', type=int, default=14); add('--near', type=int, default=1); add('--margin', type=int, default=1); add('--time', type=float, default=12); add('--seconds', type=float, default=100); add('--jobs', type=int, default=6); add('--size', type=int, default=2); add('--seed', type=int, default=0); add('--state'); add('--loose', action='store_true', help='power at a wrong time is not looked at, nor which way things face'); add('--verbose', action='store_true'); a = a.parse_args(); rng = random.Random(a.seed + int(time.time()) % 1000 * 7)
-    w, W = V.world(a.flyer); core = list(map(int, a.segments.split(','))); some = [p for p in V.pistons(w, W) if p[2] & set(core)]; feeds = [V.feeder(W, w, p) for p in some]; cells = {s: {} for s in core}
+    a = argparse.ArgumentParser(); add = a.add_argument; add('flyer'); add('segments'); add('--pl', type=int, default=14); add('--near', type=int, default=1); add('--margin', type=int, default=1); add('--time', type=float, default=12); add('--seconds', type=float, default=100); add('--jobs', type=int, default=6); add('--size', type=int, default=2); add('--seed', type=int, default=0); add('--shift', type=int, default=0, help='pistons may be so much further along x too'); add('--off', nargs='*', default=[], choices=['stick', 'push', 'power', 'clash', 'touch'], help='rules left out, to see what they cost: stick (glue of two segments does not stick), push (blocks may be in each other\'s way), power (no piston needs any), clash (pistons are not in each other\'s way), touch (blocks may be in the way of pistons)'); add('--helped', nargs='*', default=[], help='pistons that get power from outside the core: VICTIM, or VICTIM:N for only the first N of its pushers'); add('--state'); add('--loose', action='store_true', help='power at a wrong time is not looked at, nor which way things face'); add('--verbose', action='store_true'); a = a.parse_args(); rng = random.Random(a.seed + int(time.time()) % 1000 * 7)
+    w, W = V.world(a.flyer); core = list(map(int, a.segments.split(','))); W.apart = 'stick' in a.off; some = [p for p in V.pistons(w, W) if p[2] & set(core)]; feeds = [V.feeder(W, w, p) for p in some]
+    for one in a.helped:
+        v, _, n = one.partition(':'); its = [i for i, p in enumerate(some) if p[0].victim == int(v) and not p[0].sticky and feeds[i] <= set(core)]
+        for i in its[:int(n) if n else None]: feeds[i] = {-1}
+    cells = {s: {} for s in core}
     for s, k, y, z, x in w['cells']:
         if s in core: cells[s][y, z, x] = KIND[k]
     if a.state and os.path.exists(a.state):
-        old = json.load(open(a.state)); cells = {int(s): {tuple(c): k for c, k in v} for s, v in old['cells'].items()}; some = [(*p[:3], tuple(l)) for p, l in zip(some, old['lanes'])]
+        old = json.load(open(a.state)); cells = {int(s): {tuple(c): k for c, k in v} for s, v in old['cells'].items()}; some = [(p[0], x, p[2], tuple(l)) for p, l, x in zip(some, old['lanes'], old.get('xs') or [p[1] for p in some])]
     began = time.time(); now = loads(W, core, cells, some); print('begins with', now, flush=True); over = lambda l: sum(max(0, v - a.pl) for v in l.values())
     while time.time() < began + a.seconds and over(now):
         heavy = [s for s in core if now[s] > a.pl]; free = {rng.choice(heavy)}
@@ -187,6 +193,6 @@ if __name__ == '__main__':
         if new is None: print(sorted(free), st, f'{time.time() - t:.0f} s', flush=True); continue
         got = loads(W, core, new, moved); print(sorted(free), st, got, f'{time.time() - t:.0f} s', flush=True)
         if over(got) <= over(now): cells, some, now = new, moved, got
-        if a.state: json.dump(dict(cells={s: [[c, k] for c, k in v.items()] for s, v in cells.items()}, lanes=[p[3] for p in some], loads=now), open(a.state, 'w'))
+        if a.state: json.dump(dict(cells={s: [[c, k] for c, k in v.items()] for s, v in cells.items()}, lanes=[p[3] for p in some], xs=[p[1] for p in some], loads=now), open(a.state, 'w'))
     if not over(now): print('DONE')
     V.show(([(s, k, *c) for s, v in cells.items() for c, k in v.items()], [(q.victim, q.sticky, l, x) for q, x, _, l in some]))

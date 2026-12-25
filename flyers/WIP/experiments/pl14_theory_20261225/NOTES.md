@@ -18,6 +18,22 @@ With the right rule for contacts (`core.py` now has it; `--loose` leaves out onl
 push on to the block in front of it is left out as well (the first block behind the contact glue is allowed).
 So it is **open** whether the front or the core costs the one block. The earlier `near.py` answers (one or two segments "possible at PL14") have the same mistake and count for nothing until asked again.
 
+## Power is what costs the core its last block (02:35, `core.py` with the right contact rule, front gone, `--loose`)
+
+Core 3 4 5 of `loop_of_3_two_at_15`, all three free, no room outside its own lanes, one run of about 30 s each. "No better found" is not a proof.
+
+| Left out or changed | Best loads (3 4 5) |
+| --- | --- |
+| nothing | 15 14 15, no better found; also not with 1 step more along x, nor pairs with 1 lane of room |
+| glue of two segments does not stick (`--off stick`) | 15 14 15, no better found |
+| blocks may be in each other's way (`--off push`) | 15 14 13 |
+| **no piston needs power (`--off power`)** | **14 11 14** |
+| the pushers of 3 get power from outside the core (`--helped 3`) | 14 14 15 |
+| the pushers of 4 (`--helped 4`) | 15 12 15 |
+
+So the front is not in the way (nothing gets better when it is gone), it could **help**: a front segment with load to spare that powers the pushers of the two heavy ones. That is a new lead, not a flyer. Not checked: whether any front segment
+can be there with power at the right moments and not at the wrong ones. The ring core of `loop_of_6_two_at_15` without its front shows the same: 15 15 stays (sets of up to three free).
+
 ## Next (for whoever goes on)
 
 1. `python core.py FLYER 3,4,5 --near 1 --loose --seconds 90 --time 40 --state out/l3.json`, then all three free (`--size 3`). FLYER is `flyers/bank/pl15/loop_of_3_two_at_15.flyer`. 0 too many: `grow.py` puts the front back

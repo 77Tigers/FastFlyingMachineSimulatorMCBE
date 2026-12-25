@@ -119,8 +119,8 @@ def need_power(M, W, S, mine, place, glue, solid, around, power):
     for i, at in enumerate(place):
         q, x0, *_ = mine[i]
         if i not in power: continue
-        for (y, z), v in at.items():
-            near = [(False, b) for b in where.get((y, z), ())] + [(True, b) for p, r in E.SIDES for b in where.get((y + p, z + r), ())]
+        for (y, z, *more), v in at.items():
+            x0 = more[0] if more else x0; near = [(False, b) for b in where.get((y, z), ())] + [(True, b) for p, r in E.SIDES for b in where.get((y + p, z + r), ())]
             for r in q.roles:
                 for shot in r.shots:
                     M.add_bool_or(~v, *[u for side, (s, x, on, how, u) in near if W.fires((E.POINT, on, 0) if how == 'p' else (E.POWER, on), s, q, r, side, x - x0, shot)])
