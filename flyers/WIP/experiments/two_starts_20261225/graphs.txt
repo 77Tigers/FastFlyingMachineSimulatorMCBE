@@ -134,3 +134,22 @@ fg2 = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2; g p x 4, g p y 4, y p g 1, x p g 1, f l g 2
 fg4 = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2; g p x 4, g p y 4, f l g 4, x p h 4, y p j 4, h p f 2, j p f 2
 fg2h = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2; g p x 3, h l x 1, g p y 3, j l y 1, y p g 1, x p g 1, f l g 2, x p h 4, y p j 4, h p f 2, j p f 2
 fg4h = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2; g p x 3, h l x 1, g p y 3, j l y 1, f l g 4, x p h 4, y p j 4, h p f 2, j p f 2
+# hub: j (pushed by y) also pulls x in its first move and h pulls y in its first; g' and f* have the right phase for all four pulls (slots 2 and 5)
+cross = x:A0 y:A3 g:G1 h:A4 j:A1; g p x 2, h l x 1, j l x 1, g p y 2, j l y 1, h l y 1, y p g 2, x p g 2, x p h 4, y p j 4
+cross_f = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2; g p x 2, h l x 1, j l x 1, g p y 2, j l y 1, h l y 1, y p g 2, x p g 2, x p h 4, y p j 4, h p f 2, j p f 2
+cross_only = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2; g p x 3, j l x 1, g p y 3, h l y 1, y p g 2, x p g 2, x p h 4, y p j 4, h p f 2, j p f 2
+# f pulls g once: then x or y pushes it only once
+fg1 = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2; g p x 3, h l x 1, g p y 3, j l y 1, y p g 2, x p g 1, f l g 1, x p h 4, y p j 4, h p f 2, j p f 2
+# K beside the hub whose lone move is pulled by f: all without reach, both pulls fire with g
+hub_kf = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2 k:K4; g p x 2, h l x 1, k l x 1, g p y 3, j l y 1, y p g 2, x p g 2, x p h 4, y p j 4, h p f 2, j p f 2, x p k 3, f l k 1
+hub_kf_id = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2 k:K4; g p x 3, h l x 1, g p y 3, j l y 1, y p g 2, x p g 2, x p h 4, y p j 4, h p f 2, j p f 2, x p k 3, f l k 1
+# only one side of the hub has a chain and f stands on both x's chain and y
+g1_f_h2 = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2 u:A2 v:A5; g p x 3, h l x 1, g p y 3, j l y 1, y p g 2, x p g 2, x p h 4, y p j 4, h p f 2, j p f 2, f p u 4, f p v 4
+# power givers for the pulls of the hub: one mmwmmw (g1_f, cross_f) against one mmmmww (.._1A) or two (.._2A)
+g1_1A = x:A0 y:A3 g:G1 h:A4 j:A1 f:A2; g p x 3, h l x 1, g p y 3, j l y 1, y p g 2, x p g 2, x p h 4, y p j 4, h p f 4
+g1_2A = x:A0 y:A3 g:G1 h:A4 j:A1 f:A2 e:A5; g p x 3, h l x 1, g p y 3, j l y 1, y p g 2, x p g 2, x p h 4, y p j 4, h p f 4, j p e 4
+cross_1A = x:A0 y:A3 g:G1 h:A4 j:A1 f:A2; g p x 2, h l x 1, j l x 1, g p y 2, j l y 1, h l y 1, y p g 2, x p g 2, x p h 4, y p j 4, h p f 4
+cross_2A = x:A0 y:A3 g:G1 h:A4 j:A1 f:A2 e:A5; g p x 2, h l x 1, j l x 1, g p y 2, j l y 1, h l y 1, y p g 2, x p g 2, x p h 4, y p j 4, h p f 4, j p e 4
+# h pulls both x and y, j is not there or only holds f
+one_h = x:A0 y:A3 g:G1 h:A4; g p x 3, h l x 1, g p y 3, h l y 1, y p g 2, x p g 2, x p h 4
+half_f = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2; g p x 3, h l x 1, g p y 2, h l y 1, j l y 1, y p g 2, x p g 2, x p h 4, y p j 4, h p f 2, j p f 2
