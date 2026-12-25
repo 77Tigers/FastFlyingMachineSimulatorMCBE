@@ -155,7 +155,8 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
         q, p, d = some[mine[i]][0], some[mine[j]][0], some[mine[j]][1] - some[mine[i]][1]
         for m, n in itertools.product(*({k[2] - some[mine[z]][1] for k in place[z]} for z in (i, j))):
             if 'clash' not in a.off and W.pistons_clash(q, p, d + n - m):
-                for l in lanes: M.add_bool_or(~place[i][*l, some[mine[i]][1] + m], ~place[j][*l, some[mine[j]][1] + n])
+                for l in lanes:
+                    if (u := place[i].get((*l, some[mine[i]][1] + m))) is not None and (v := place[j].get((*l, some[mine[j]][1] + n))) is not None: M.add_bool_or(~u, ~v)
     if a.loose: V.need_power(M, W, free, [some[i] for i in mine], place, glue, solid, around, {k for k, i in enumerate(mine) if feeds[i] <= set(free) and 'power' not in a.off}); hint['faces'] = {}
     else: power(a, M, W, core, free, cells, some, mine, rest, place, glue, solid, around, feeds, hint)
     cost = []; was = loads(W, core, cells, some)
