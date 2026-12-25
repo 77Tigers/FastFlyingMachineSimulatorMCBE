@@ -34,4 +34,12 @@ Load of a segment in the chain (`strands.py`, engines in front do not count, 2 o
 | one partner, two chains | 8 | 17 | 24 |
 
 - So partners are not what costs, and chains beside each other do not help. **About 7 blocks per move that is pulled**: glue to touch, glue to hold, power, and the pistons that ride (4 pistons per segment at 3.33 bps, 6 at once). One piston pulls once per cycle at these speeds (`behaviours`: nothing fires twice).
-- The solver (`chain_twice.py --by pull`, endless chain, lag 2): mwmw at 7 exists (3 of 30 ways), 4 glue, 1 observer, 2 pistons. More in `out/floor.log`.
+- **How light can a link be?** The solver (`five_directions_20261224/chain_twice.py --by pull --lags 2 --steps=-2,-1,0`, an endless chain in which each segment is pulled by the next one, 30 ways to line up two neighbours, each within 4 x 4 x 6, 40 s each; `out/floor.log`):
+
+| | exists | impossible in all 30 ways | open |
+| --- | --- | --- | --- |
+| 2.5 bps, mwmw | **7** (3 ways: 4 glue, 1 observer, 2 pistons) | 6 | |
+| 3 bps, mmwmw | the builder's 16 | 11 | 13 (19 impossible, 11 open) |
+| 3.33 bps, mmwmmw | the builder's 23 | | 16 (20 impossible, 10 open), 19 (15, 15) |
+
+  So at 2.5 bps 7 is the lightest, 1 or 2 below what the builder makes. At 3 bps it is 12 or more. Only for neighbours as close as asked, and for the timings with one partner; mmww, mmmww and mmmmww were not asked.
