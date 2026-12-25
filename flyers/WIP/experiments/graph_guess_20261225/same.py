@@ -10,6 +10,8 @@ def root(f):
 seen = {root(r['parent']) for r in share.R if r.get('how') == 'same'}; todo = []  # only one of those that come from the same build from nothing
 for r in sorted((r for r in share.R if r.get('how') != 'same' and (share.shares(r) or os.environ.get('ALL'))), key=share.bad):
     if root(r['file']) not in seen: seen.add(root(r['file'])); todo.append(r)
+if os.environ.get('GOOD'):  # GOOD=13: only those whose arm could weigh so little alone (screen.py)
+    good = {r['key'] for r in map(json.loads, open('out/screen.jsonl')) if r['load'] <= int(os.environ['GOOD']) and r['is'] == 'yes'}; keys = json.load(open('out/keys.json')); todo = [r for r in todo if r['file'] in keys and keys[r['file']][2] in good]
 print(len(todo), 'left', flush=True)
 def one(r):
     if time.time() + each > end + 5: return

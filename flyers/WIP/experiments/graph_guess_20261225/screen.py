@@ -33,7 +33,7 @@ if __name__ == '__main__':
         for i, name in enumerate(('hub', 'S', 'arm')):
             if name in who:
                 k = keys[r['file']][i]; d = info.setdefault(k, dict(who=name, n=0, reach=c[3 + i], best=99)); d['n'] += 1; d['best'] = min(d['best'], r['loads'][c[i]])
-                if (k, LOAD) not in K and k not in J: J[k] = (k, r['file'], c[i])
+                if (k, LOAD) not in K and k not in J and K.get((k, LOAD + 1)) in (None, 'yes') and not (os.environ.get('YES') and (k, LOAD + 1) not in K): J[k] = (k, r['file'], c[i])
     json.dump(keys, open(kf, 'w')); print(len(info), 'arrangements,', len(J), 'not asked yet', flush=True)
     with ProcessPoolExecutor(int(os.environ.get('JOBS', 4))) as ex:
         todo = list(J.values()); busy = set()

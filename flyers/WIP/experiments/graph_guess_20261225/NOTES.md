@@ -135,6 +135,28 @@ A4 of the front (5). What is heavy in the 17 is glue: it alone does the reaching
 - Both `only_the_arm` flyers pass the bank check as a dry run; not banked. Climbs with changed fronts from them: 145 s with 3 jobs and about 135 s with 1: nothing lighter.
 - **A mistake in `hood.py` until 14:00:** the builder numbers the segments of its flyer anew and the log had the graph in the old numbering. Building was not touched, but which segment to relieve was a random hint.
 
+### The arm (branch `lab-arm`, 15:45 to 18:00; `share.py`, `same.py`, `armbox.py`, `arms.py`, `pair.py`, `screen.py`)
+
+- **Builds of the graph of the 41 that share the reach are not rare**: of some 1,900 builds of 5,000 steps from nothing, about 3 in 10 have an S that reaches 2 or more. `share.py` goes on only with those. No start of our own was needed.
+- **Sharing half and half does not pay.** Loop after polishing: 45 to 46 with 0 / 3.3 / 3.7 (4 too many at best), 44 with 0 / 1 / 6, 41 to 45 with 0 / 0 / 7.
+- **Why: what each weighs all alone** (`floors.py`: x and time as in a flyer, one arrangement per line of the table, any lanes, nothing of others, own power not asked; load with the pistons that ride along):
+
+| reach | 0 | 1 | 2 | 3.3 | 3.7 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| S | 8 | 8 | 10 | 12 | 12 | 12 (4.7) | 13 (5.7) | 14 (6.7) | |
+| arm | 12 (0.3) | 13 | 13 (2.3) | 14 or less | 14 | 13 | 13 | 14 | 15 |
+| hub | 9 | 11 | 13 (1.7) | | | | | | |
+
+  The arm is hardly lighter with less to reach, S gets heavier, and one plane by the hub costs 2. So on paper: 0/0/7 31 in all, **0/1/6 30**, 0/2/5 about 32, 0/3.3/3.7 35. The best place is S 1 and the arm 6. The arm at 7 has nothing to spare at 14, at 6 one block.
+  Other arrangements with the same reach differ by a block: some at 3.3 and 3.7 allow 13 (`out/screen.jsonl`), and those are the ones with an arm that was built at 15.
+- **`best/ten_segments_two_too_many_reach_1_and_6.flyer`: 14 16 14 14 14 14 13 13 13 11, 2 too many, only the arm.** From 6 too many in 105 s of `explore --same`. As good as the best before, but another layout and the arm has one block to spare on paper.
+- `best/ten_segments_only_the_arm_at_17_14_spare.flyer`: 14 11 13 14 17 10 11 13 11 12, 3 too many, 14 below the total allowed (11 before), loop 41.
+- `explore --same` (150 s) on 20 flyers with 2 to 4 too many: one went from 4 to 3, none below 2; the others only lose blocks where there was room. (75 to 105 s) on builds with 4 to 8 too many: usually 1 to 3 less, now and then 4.
+- **The solver on the arm of the 41, alone in the lanes it has: 14 and 15 impossible (proof).** With one lane of room (15 lanes) at 14: 183 parts impossible, 27 split further, 7 left (`split.py .. out/split_arm41_14.log`, the same command goes on). At 15 with one lane: 52 impossible, 24 left.
+- **Arm and S of the 41 together at 14** (`pair.py`, power and clashes included, nothing of others): impossible if the arm fits in 1x4, 1x5 or 2x3 lanes (8 to 38 s); 2x4 and 3x3 open after 92 s. The arm with only few blocks to spare can only be in such small boxes, that is why this is quick.
+- **A mistake of mine**: the first version of `screen.py` said "impossible" for arms and hubs that had been built, as it counted the pistons twice. Fixed, the answers thrown away.
+- **Next:** (1) `share.py` with `LOW=.9 HIGH=1.6` (S 1, arm 6), then `same.py` on every root, as the best came from one with 6 too many: the result can not be seen beforehand. (2) `pair.py` on the arm and S of the new flyer in the boxes 2x4 and 3x3, longer. (3) A graph in which the arm is pulled by nobody or by the hub: its floor of 12 at no reach, against 8 for S, is not explained yet, and is 4 blocks.
+
 ## What went wrong
 
 - "How long the builder works" is an input of the network, but there are hardly any long builds in the log, so guesses for 40,000 steps (`FAR=40000`) were nonsense. Leave FAR at 5000 until there are some hundred.
