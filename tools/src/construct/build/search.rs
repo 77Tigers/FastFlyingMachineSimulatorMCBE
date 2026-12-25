@@ -396,7 +396,14 @@ impl Builder<'_> {
             }
         }
         let bare = next.clone();
-        let leads: Vec<usize> = (0..self.n).filter(|&s| next.leads(s)).collect();
+        // The others are connected already, and have nothing to spare.
+        let mut touched: Vec<bool> = (0..self.n).map(|s| next.glue[s] != state.glue[s]).collect();
+        for p in next.pistons.iter().filter(|p| p.orbit >= first) {
+            for source in p.blocks.iter().chain([&p.source]).filter_map(|&i| next.sources[i].as_ref()) {
+                (touched[source.segment], touched[self.passer(source)]) = (true, true);
+            }
+        }
+        let leads: Vec<usize> = (0..self.n).filter(|&s| next.leads(s) && next.segments(s).any(|s| touched[s])).collect();
         self.join(&bare, &mut next, &leads)?;
         for &s in &leads { self.prune(&mut next, s); }
         Some(next)

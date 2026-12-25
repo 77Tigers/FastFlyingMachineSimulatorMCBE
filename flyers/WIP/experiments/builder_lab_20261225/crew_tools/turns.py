@@ -1,9 +1,12 @@
 """turns.py STEPS SEEDS OLD NEW.. [--only REGEX] [--first SEED] [--args "..."]: builds the graphs with every exe in turns (old, new, new, old) and compares
-processor cycles (all threads), clock time and weight per segment (clock: with an exe made by span.py what it would be if nothing else ran: the cycles of the slowest chain of builders that wait for each other), paired per graph and seed. An exe is a path, with settings in front if wanted: NAME=1,OTHER=2@path."""
+processor cycles (all threads), clock time and weight per segment (clock: with an exe made by span.py what it would be if nothing else ran: the cycles of the slowest chain of builders that wait for each other), paired per graph and seed. An exe is a path, with settings in front if wanted: NAME=1,OTHER=2@path.
+CORES=f000 in the environment: only these processors (a bit each)."""
 import argparse, ctypes, glob, hashlib, json, math, os, re, statistics as st, subprocess, sys, tempfile, time
 here = os.path.dirname(os.path.abspath(__file__))
 arg = argparse.ArgumentParser(description=__doc__); arg.add_argument('steps', type=int); arg.add_argument('seeds', type=int); arg.add_argument('exes', nargs='+')
 arg.add_argument('--only', default=''); arg.add_argument('--first', type=int, default=1); arg.add_argument('--args', default=''); arg.add_argument('--rows', help='append every build to this file, for show.py'); arg.add_argument('--once', action='store_true', help='every exe once per seed, in an order that changes'); a = arg.parse_args()
+arg_cores = os.environ.get('CORES')
+if arg_cores: ctypes.windll.kernel32.SetProcessAffinityMask(ctypes.c_void_p(-1), ctypes.c_size_t(int(arg_cores, 16)))  # the builds inherit it
 def run(exe, graph, seed, folder):
     sets, path = exe.rsplit('@', 1) if '@' in exe else ('', exe); out = os.path.join(folder, 'x.flyer')
     if os.path.exists(out): os.remove(out)
