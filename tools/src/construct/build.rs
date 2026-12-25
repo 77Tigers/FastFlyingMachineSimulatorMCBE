@@ -70,6 +70,11 @@ impl Mixer {
     pub fn below(&mut self, n: usize) -> usize {
         (((self.next() >> 32) * n as u64) >> 32) as usize
     }
+    /// The number of one of these, each as likely as it says.
+    fn weighted(&mut self, likely: &[f64]) -> usize {
+        let mut left = likely.iter().sum::<f64>() * self.below(1 << 20) as f64 / f64::from(1 << 20);
+        likely.iter().position(|one| { left -= one; left < 0.0 }).unwrap_or(0)
+    }
     pub(super) fn shuffle<T>(&mut self, list: &mut [T]) {
         for i in (1..list.len()).rev() {
             list.swap(i, self.below(i + 1));

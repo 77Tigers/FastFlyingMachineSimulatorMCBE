@@ -1,0 +1,48 @@
+# lab-power: power at the wrong time
+
+2026-12-25, from 03:15. Errors are one standard error, weights are per segment, builds of 2500 steps unless it says otherwise. "Three cores" are five_segments, six_segments and mmwmmw_core (all 3.33 bps).
+
+## Where power hurts (upper bounds: a part of the rule left out, those flyers do not fly; three cores, 20 seeds)
+
+| Power does no harm to a piston that | gain |
+| --- | --- |
+| has to retract | +0.03 +- 0.05 |
+| **is a pusher that waits right behind the block that it will push** | **-1.21 +- 0.39** (-0.44, -1.51, -1.67) |
+| is a pusher that waits somewhere else | -0.16 +- 0.17 |
+| is a puller that waits right in front of its block | -0.08 +- 0.09 |
+| is a puller that waits somewhere else | -0.07 +- 0.29 |
+| all of them | -1.51 +- 0.13 |
+
+So it is one case. And in 799 of 807 wrong moments counted in such flyers the power is a block of the victim itself, and another *pusher* (of another column) moves the victim at that tick; only 24 of them beside a puller. The
+piston would do the work of the other one: two columns with the same power are really one column, in which everyone must be able to take every turn.
+
+## Follows from that
+
+- The price of the rule is that a segment that powers its own pushers must have them in one column. Flyers that keep to that are lighter: the lightest quarter of 48 builds has fewer and larger columns, and fewer power blocks (2.5 against 3.2).
+- The builder chose the shares evenly among those that have the first move: a column of all four pushers in 1 of 8 cases.
+
+## Idea 1: shares by their price (in the builder)
+
+A share is as likely as `8^-(blocks that it takes)`: a power block per column, one per piston more if neither the victim nor the bringer can power it, and the glue beyond one block per piston. `likely` in `build/tables.rs`.
+
+| Graph, steps, seeds | weight | time |
+| --- | --- | --- |
+| five_segments, 2500, 16 | -0.45 +- 0.20 | x0.86 |
+| mmwmmw_core, 2500, 24 | -1.08 +- 0.32 | x0.93 |
+| seven_segments, 2500, 24 | -1.15 +- 0.20 | x0.92 |
+| six_segments, 2500, 24 | -1.35 +- 0.28 | x0.76 |
+| wave7, 2500, 16 | -2.35 +- 0.53 | x1.22 |
+| ring8, mv4, 16 | the same flyers | x1.0 |
+| the first four, 10000, 12 | -0.26 +- 0.10 (0.00, -0.31, -0.25, -0.50) | x0.88 |
+| loop_of_3_two_at_15, 4000, 24 | -0.12 +- 0.09 | x0.89 |
+| mixed_screw, 4000, 14 | -0.18 +- 0.20 | x0.90 |
+| thirteen_segments, 4000, 8 | -0.07 +- 0.19 | x0.95 |
+
+On the way: only "large columns first" (8 per move) gives the same at 3.33 bps but +1.55 +- 0.46 on seven_segments, where a column of three can only be powered by a third segment. 3 instead of 8: -0.80 instead of -1.01 on the four. 64: no
+difference on the large ones.
+
+## Gave nothing
+
+- One column of pistons that different segments bring (two arrows made one dot): +0.02 +- 0.03 (four graphs that have such arrows, 24 seeds).
+- A push that is too heavy or blocked does no harm in the simulator (the piston stays in and forgets it at the next tick without power). But the wrong moments are ticks at which the victim does move, and a failed push is not clean by the standard of
+  the bank (`bank_add.py`: no extension failures). Dropped.
