@@ -33,6 +33,22 @@ Two builds of the same graph agree with 0.92, so more than about 0.95 is not pos
 - From nothing, `six_segments_three_at_14` comes out at 16.2 to 17.3 on average with 5,000 steps (15 15 15 14 14 14 after polishing): what a short build says is about 2 above what is possible.
 - The log: 6,984 built graphs, 4,078 with 5 segments, 2,349 with 6, 435 with 7, 15 with 8, none above. It has no graphs that could not be built.
 
-## Next
+- After those 100, rounds for 6 to 12 segments: what it writes weighs 16.4 on average with 12 segments (best 16.0), 17.7 with 6, about 18.4 with 8 to 11, after 5,000 steps.
+- Longer builds of the first graphs it wrote (40,000 steps, one seed): six segments 15 15 13 16 16 15 (6 too many), five segments 15 14 15 16 17 (6 too many). **Nothing yet that is closer to PL14 than what was known**
+  (six segments: 3 too many, nine: 2).
 
-Rounds for 6 to 12 segments; the best again with 40,000 steps (`hunt.py again`); climb from the best with the guess choosing the changes and compare with `climb.py`; ask the network what makes graphs light.
+## What went wrong
+
+- "How long the builder works" is an input of the network, but there are hardly any long builds in the log, so guesses for 40,000 steps (`FAR=40000`) were nonsense. Leave FAR at 5000 until there are some hundred.
+- The computer is so full that a build takes 1.5 to 2.7 s. One graph per process, so 40 to 60 builds per command of 100 s.
+- `nine_segments_two_at_15` without its front plate (segment 6, that moves nobody): 30,000 steps from the flyer, 2 seeds: 9 and 12 too many. So plates that move nobody may be useful, and the rules of `hunt.py` allow them.
+
+## Next (for whoever goes on)
+
+All in this folder, in the worktree on branch `lab-graphs`. The log of the new builds is `out/hunt/log.jsonl` (not in git, keep it), the last model `out/hunt/model.pkl`.
+
+1. A round: `python -u hunt.py think 95 SEED 6,7,8,9,10,11,12 84` (learns 26 s, then looks at 30,000 graphs), then `python -u hunt.py build 100 5000` until nothing is left. Both stay under 2 minutes. `hunt.py show 2` lists the best.
+2. After every two or three rounds `python -u hunt.py again 85 40000 12 SIZES`: do the graphs that are light after 5,000 steps stay the lightest? That is not measured yet.
+3. Not written yet: a climb in which the guess chooses one of twenty changes, against `climb.py`, with the same number of builds and the same start. That gives the number of builds saved.
+4. `known.py` again: does it now guess the large bank flyers right? `bank.py`: did it write any of them by itself?
+5. Ask the network what makes graphs light: change one thing in many graphs and look at the guess.
