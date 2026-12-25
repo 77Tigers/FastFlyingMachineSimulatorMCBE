@@ -366,3 +366,23 @@ A chain of three pushed by one loop segment; every loop segment is pulled once, 
 - Helix segments that pull each other as well (3 pushes + 1 pull, both links), 250,000 steps, 4 seeds: 94.0 in all against 94.5, the best 8 above 14 against 10. Equal within the noise, but worth a place in the next climbs.
 - **The estimate of the page** (`estimate_order.py`) counts pistons per moment, a row of glue per victim, shared power (2 pistons per block) and partners past 3. It is right within 1 block per segment for most of these graphs, but
   too light for chains that do not pull back (2.6 at 3 bps, 3.4 at 3.33), and for a second pull at 3.33 bps (1.9). It does not charge for pushes of one victim that come from several segments, unless there are more than 3 partners.
+
+### A second pull that needs no reach (04:10 to 04:25; `second_pull.py`, `one_puller.py`, `two_strands.py`, `double_pull.py`)
+
+On paper, all 105 words of 4 moves in 12 ticks:
+- mmmmww pulled in its **third** move: a mmmwmw segment that starts 8 ticks later and is pushed three times by the same back segment stands exactly right (0.0 off). In the second move the best is 1 off, in the first 1 off.
+- **One** front segment that pulls the back **twice** from the place where the back pushes it four times: only mmmwmw by mmmwmw and mmwmmw by mmwmmw, 2 ticks apart. Never mmmmww.
+
+Built (100,000 steps, 3 or 4 seeds, best; in all / above 14):
+
+| Graph | Loads |
+|---|---|
+| helix that pulls once (the known core, 6 segments) | 93 / 10, back 49 |
+| the same with one mmmwmw segment that gives a second pull, on R, Q or P | 119 / 21 to 136 / 24, back 53 at best |
+| two or three such segments in a row | no timing: mmmwmw segments push each other 2 ticks apart, not 4 |
+| mmwmmw loop of 3, neighbours push twice and pull twice, no front | **50 / 8** (PL17; longer builds: PL16) |
+| the same loop with a helix that pulls twice | 111 / 27, PL20 |
+| mmmwmw loop of 6, neighbours push twice and pull twice | 111 / 27, PL19 |
+
+So reach was not the only cost: a second puller costs more than it gives, also where it fits, and a pull by a neighbour that is there anyway is what pays (mmwmmw: 16.7 per segment instead of 19.3).
+Not tried: long builds of these, and a mmwmmw loop of 3 as the back of something else than its own helix.
