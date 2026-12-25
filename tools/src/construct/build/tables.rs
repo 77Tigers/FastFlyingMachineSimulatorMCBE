@@ -1,7 +1,7 @@
 //! What can be worked out once for a plan, for all its builders: which blocks clash at which offsets, and when a block takes a piston along.
 use super::{Bits, Around, Symmetry, mates, MISSES, Atom, On, Plan, Memory, Role, middle, Job};
 use super::joints::{AllJoints, Joints};
-use crate::construct::physics::World;
+use crate::construct::{physics::World, plan::Share};
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
@@ -89,6 +89,8 @@ pub(in crate::construct) struct Tables {
     touch: Vec<u64>,
     /// Per group and share: the segment that brings its pistons, if those only work when that is of another material.
     pub(super) apart: Vec<Vec<Option<usize>>>,
+    /// Per group and share: how likely a builder tries it, compared with the others, see `likely`.
+    pub(super) likely: Vec<Vec<f64>>,
     /// Per group and share: what its pistons need around them, without power through glue of another segment and with it.
     pub(super) around: Vec<Vec<[OnceLock<Around>; 2]>>,
     /// See `Symmetry::round`.
@@ -120,6 +122,19 @@ pub(super) const RIDE_GLUE: usize = 0;
 pub(super) const RIDE_BESIDE: usize = 1;
 pub(super) const RIDE_OTHER: usize = 2;
 pub(super) const RIDES: usize = 3;
+
+/// A share that takes a block more is so many times less likely.
+const DEARER: f64 = 8.0;
+
+/// How likely a share is a good one, by the blocks that it takes besides one of glue per piston. A segment that powers its own pushers has to have them in one column, as each of them would fire
+/// at the first chance: so every column takes a power block of its own, and every move that a column makes besides its first one saves one. If only a third segment can power it, that has to come
+/// to every piston.
+fn likely(plan: &Plan, share: &Share) -> f64 {
+    let spots = || share.spots.iter().map(|&s| (&plan.spots[s], plan.world.pistons[s].victim));
+    let near = spots().any(|(spot, victim)| spot.feeds.iter().any(|f| f.relay.is_none() && [spot.source, victim].contains(&f.near.segment)));
+    let glue = spots().flat_map(|(spot, _)| spot.covers.iter().map(Vec::len)).min().unwrap_or(0).max(1);
+    DEARER.powi(share.moves.count() as i32 - (share.pistons * (glue - usize::from(near))) as i32)
+}
 
 impl Tables {
     pub(super) fn new(plan: &Plan) -> Self {
@@ -168,13 +183,14 @@ impl Tables {
             let source = plan.spots[*share.spots.first()?].source;
             share.spots.iter().all(|&s| !plan.spots[s].same && plan.spots[s].source == source).then_some(source)
         }).collect()).collect();
+        let likely = plan.groups.iter().map(|g| g.shares.iter().map(|share| likely(plan, share)).collect()).collect();
         let around = plan.groups.iter().map(|g| g.shares.iter().map(|_| [OnceLock::new(), OnceLock::new()]).collect()).collect();
         // What is known from a plan with shorter or longer sets does not help.
         let words = plan.world.words();
         if memory.clashes.read().unwrap().words != words {
             memory.clashes = Arc::new(RwLock::new(Clashing { words, ..Clashing::default() }));
         }
-        let mut tables = Tables { n, spots: plan.spots.len(), kinds, found: memory.clashes.clone(), blocks: memory.blocks.clone(), joined: Mutex::default(), words, middle: middle(words), rides, clock, near, touch: vec![], apart, around, symmetries: OnceLock::new(), mates: OnceLock::new(), misses: Mutex::default() };
+        let mut tables = Tables { n, spots: plan.spots.len(), kinds, found: memory.clashes.clone(), blocks: memory.blocks.clone(), joined: Mutex::default(), words, middle: middle(words), rides, clock, near, touch: vec![], apart, likely, around, symmetries: OnceLock::new(), mates: OnceLock::new(), misses: Mutex::default() };
         tables.touch = tables.touches(plan, None);
         tables
     }
