@@ -80,6 +80,13 @@ def chain(words, arrows, rng):
     for _ in range(rng.choice((0, 1, 1, 1, 1, 1, 1, 2, 2))):
         x = rng.choice([x for x in new if x[0] == a and new[x] > 0]); new[x] -= 1; new[a, rng.choice(KIND[words[a], w]), n] += 1
     return words, [(v, k, s, c) for (v, k, s), c in sorted(new.items()) if c]
+def twin(words, arrows, rng):
+    """One segment becomes two that move the same: each gets moved alike (now and then by another one), and the jobs are shared out."""
+    n = len(words); x = rng.randrange(n); words = list(words) + [words[x]]; new = collections.Counter()
+    for v, k, s, c in arrows:
+        if v == x: new[n, k, s] += c
+        for _ in range(c): new[v, k, n if s == x and rng.random() < .5 else s] += 1
+    got = [(v, k, s, c) for (v, k, s), c in sorted(new.items())]; return (words, got) if fine(words, got) else None
 def copies(words, arrows, rng, k=2):
     """Copies, each some ticks later (0 mostly), some arrows cut and joined to the next copy."""
     n = len(words); d = rng.choice((0, 0, 2, 4, 6)); w = [F.turned(x, (12 - d * j) % 12) for j in range(k) for x in words]; out = []

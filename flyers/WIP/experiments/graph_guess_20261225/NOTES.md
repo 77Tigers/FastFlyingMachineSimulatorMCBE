@@ -63,6 +63,12 @@ loop of **four** that weighs **56 = 4 x 14, nothing too much**, in `best/nine_se
 The loop: A0 (1) pushes A4 (2) 3 times; A4 pushes **two** A2, segment 0 (4 times) and 3 (3 times); these two together push A0, 2 and 1 times. So the A2 of the usual loop is split over two light segments. A0 gets two pulls, from 3 and from the
 A4 of the front (5). What is heavy in the 17 is glue: it alone does the reaching (7 blocks, the law of reach). **What is left to do is to move weight from this arm to the others**, not to find weight.
 
+- `best/nine_segments_light_loop.flyer`: the same loop at **53** (11 13 17 12, rest 14 12 13 15 13; 4 too many, all of them together 120, and 126 are allowed).
+- Built from nothing (`seeds.py`, 100,000 and 200,000 steps, 80 builds): the loop comes out at 57 to 60, 5 too many at best, but without a 17 (14 16 16 13 15 12 15 14 14). So the light loop is a special layout that only the climb found.
+- The solver, with the segments of the loop free, 1 block of room and PL16: no answer in 160 s; one or two segments free: nothing lighter.
+- "Split the loop at another place" is the same graph: turned by 4 ticks A0 becomes A2, A2 becomes A4, and who pushes whom stays the same. What does differ is where the front joins.
+- Split in another way: `A0 A2 A4 A2` with 18 15 14 13 | 14 14 14 13 (`out/c_twin`), 5 too many.
+
 ## What went wrong
 
 - "How long the builder works" is an input of the network, but there are hardly any long builds in the log, so guesses for 40,000 steps (`FAR=40000`) were nonsense. Leave FAR at 5000 until there are some hundred.

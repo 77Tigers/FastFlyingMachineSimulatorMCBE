@@ -5,15 +5,16 @@ import sys, os, re, json, random, time, math, pickle, glob, collections, threadi
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import feats as F, hunt, bank, family
-from hunt import name, cost, fine, change, grow, chain
+from hunt import name, cost, fine, change, grow, chain, twin
 KEEP = int(os.environ.get('KEEP', 12)); EACH = int(os.environ.get('EACH', 99)); GROW = float(os.environ.get('GROW', .1)); MOST = int(os.environ.get('MOST', 12)); worth = lambda l: float(np.sum(1.7 ** (np.maximum(np.asarray(l, float), 14) - 14) - 1) + .02 * len(l) + .01 * np.sum(l) / len(l))
 def value(w, a, l):
-    """LOOP=1: also how light the loop of pushes is by itself, as weight can perhaps go from the arm to the others, but never out of the loop."""
+    """SUM=1: all that is above 14 counts the same, and a little the loop. LOOP=1: also how light the loop of pushes is by itself, as weight can perhaps go from the arm to the others, but never out of the loop."""
+    if os.environ.get('SUM'): return float(sum(max(0, x - 14) for x in l) + .1 * max([-7, *(sum(l[x] - 14 for x in L) for L in family.loops(w, a))]) + .02 * max(l) + .003 * sum(l))
     if not os.environ.get('LOOP'): return worth(l)
     return .6 * worth(l) + .4 * max([-7, *(sum(l[x] - 14 for x in L) for L in family.loops(w, a))])
 def child(w, a, l, rng):
     r = rng.random()
-    if r < GROW and len(w) < MOST: g = (chain if rng.random() < .5 else grow)(w, a, rng); return g and (*g, [*range(len(w)), None])
+    if r < GROW and len(w) < MOST: g = rng.choice((chain, grow, twin, twin))(w, a, rng); return g and (*g, [*range(len(w)), None])
     if r < 1.6 * GROW and len(w) > 3:  # one goes, its jobs to others
         x = rng.randrange(len(w)); old = [i for i in range(len(w)) if i != x]; at = {i: j for j, i in enumerate(old)}; new = collections.Counter(); w2 = [w[i] for i in old]
         for v, k, s, c in a:
@@ -25,10 +26,13 @@ def child(w, a, l, rng):
                 q, y = rng.choice(some); new[at[v], q, y] += 1
         a2 = [(*k, c) for k, c in sorted(new.items())]; return (w2, a2, old) if fine(w2, a2) else None
     g = change(w, a, rng, l); return g and (*g, list(range(len(w))))
+def four(w, a):
+    """ONLY=4: one loop of pushes, of four segments, two of them at the same time (ONLY=5: of five)."""
+    L = family.loops(w, a); return len(L) == 1 and len(L[0]) == int(os.environ['ONLY']) and len({w[x] for x in L[0]}) == 3
 def families(names): return {tuple(tuple(tuple(x) for x in L) for L in f) for f in json.load(open(hunt.here + '/known_families.json'))} if names else set()
 if __name__ == '__main__':
     out = sys.argv[1]; seconds, steps, seed, look = float(sys.argv[2]), *map(int, sys.argv[3:6]); os.makedirs(out, exist_ok=True); rng = random.Random(seed + int(time.time())); state = out + '/state.json'; pool = json.load(open(state)) if os.path.exists(state) else []; log = open(out + '/log.jsonl', 'a'); tried = {tuple(json.loads(l)['key']) for l in open(out + '/log.jsonl')}; done = [len(tried)]; away = families(os.environ.get('AWAY')); lock = threading.Lock()
-    for f in sys.argv[6:]: w, a, l = bank.graph(f); pool.append([value(w, a, l), f, w, a, l])
+    for f in sys.argv[6:]: w, a, l = bank.graph(f); pool.append([value(w, a, l), f, w, a, l]) if not os.environ.get('ONLY') or four(w, a) else None
     G = pickle.load(open(os.environ.get('MODEL', hunt.OUT + '/model.pkl'), 'rb')) if look > 1 else None; end = time.time() + seconds; guess = []; start = done[0]
     def pick():
         """A changed graph to build next: what it comes from, the graph, the guess."""
@@ -37,7 +41,7 @@ if __name__ == '__main__':
             g = child(w, a, l, rng)
             if not g or F.feats(*g[:2]) is None: continue
             key = name(*g[:2])
-            if key in tried or key in kids or away and family.family(*g[:2]) in away: continue
+            if key in tried or key in kids or away and family.family(*g[:2]) in away or os.environ.get('ONLY') and not four(*g[:2]): continue
             kids[key] = g
             if len(kids) >= look: break
         if not kids: return None
