@@ -105,7 +105,7 @@ macro_rules! tuples {
 tuples!(A B; A B C;);
 
 macro_rules! parts {
-    ($($name:ident { $($part:ident)* })*) => {$(impl Pack for $name {
+    ($($name:ident $(<$t:ident>)? { $($part:ident)* })*) => {$(impl$(<$t: Pack>)? Pack for $name$(<$t>)? {
         fn pack(&self, to: &mut Vec<u8>) {
             $(self.$part.pack(to);)*
         }

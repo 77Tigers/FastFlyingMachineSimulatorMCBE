@@ -1,6 +1,6 @@
 //! Where things are. A lane is one number, and everything is somewhere near `MIDDLE`, with room on all sides for a flyer of any size. A search for
 //! places only looks at a box around the flyer (`Window`): its boards have 64 bits per number along x, and as many numbers per lane as the flyer is long.
-use super::{beyond, Atom};
+use super::{beyond, loads, Atom};
 use crate::construct::layout::Lane;
 use crate::construct::plan::Near;
 
@@ -236,18 +236,18 @@ pub(super) const KINDS: usize = 6;
 pub(super) struct Costs {
     window: Window,
     reach: [Vec<u16>; KINDS],
-    pub want: [bool; KINDS],
     /// Where its glue can be.
     pub glue: Vec<u64>,
     /// Where any block can be, if that matters.
     pub any: Vec<u64>,
-    /// The numbers (of a board) that are not all FAR.
-    pub used: Vec<usize>,
+    /// The numbers (of a board) that are not all FAR, and per number for which kinds, a bit each.
+    used: Vec<usize>,
+    kinds: Vec<u8>,
 }
 
 impl Costs {
     pub fn new() -> Self {
-        Costs { window: Window { y: 0, z: 0, high: 0, wide: 0, x: 0, words: 1 }, reach: Default::default(), want: [false; KINDS], glue: vec![], any: vec![], used: vec![] }
+        Costs { window: Window { y: 0, z: 0, high: 0, wide: 0, x: 0, words: 1 }, reach: Default::default(), glue: vec![], any: vec![], used: vec![], kinds: vec![] }
     }
     pub fn at(&self, what: usize, at: At) -> u16 {
         self.window.find(at).map_or(FAR, |(i, bit)| self.reach[what][64 * i + bit as usize])
@@ -264,6 +264,10 @@ impl Costs {
     }
     #[inline(always)]
     pub fn set(&mut self, what: usize, i: usize, mut cells: u64, value: u16) {
+        if cells == 0 {
+            return;
+        }
+        self.note(i, 1 << what);
         let to = &mut self.reach[what][64 * i..64 * i + 64];
         while cells != 0 {
             to[cells.trailing_zeros() as usize] = value;
@@ -274,19 +278,31 @@ impl Costs {
     pub fn put(&mut self, what: usize, at: At, value: u16) {
         if let Some((i, bit)) = self.window.find(at) {
             self.set(what, i, 1 << bit, value);
-            self.used.push(i);
         }
+    }
+    /// From now on number `i` has something of these kinds, or at least a place for glue or any block (then `kinds` may be 0).
+    #[inline(always)]
+    fn note(&mut self, i: usize, kinds: u8) {
+        if self.kinds[i] == 0 { self.used.push(i); }
+        self.kinds[i] |= kinds;
+    }
+    /// Glue may be in these places, for some price that is not known yet.
+    pub fn maybe(&mut self, i: usize, cells: u64) {
+        self.note(i, 0);
+        self.glue[i] |= cells;
+        self.any[i] |= cells;
     }
     /// Makes all of it FAR again, for another window.
     pub fn clear(&mut self, w: &Window) {
         for i in self.used.drain(..) {
-            self.reach.iter_mut().zip(self.want).filter(|r| r.1).for_each(|r| r.0[64 * i..64 * i + 64].fill(FAR));
-            (self.glue[i], self.any[i]) = (0, 0);
+            loads::each(self.kinds[i].into(), |what| self.reach[what][64 * i..64 * i + 64].fill(FAR));
+            (self.glue[i], self.any[i], self.kinds[i]) = (0, 0, 0);
         }
         self.window = *w;
         if self.glue.len() < w.size() {
             self.glue.resize(w.size(), 0);
             self.any.resize(w.size(), 0);
+            self.kinds.resize(w.size(), 0);
             self.reach.iter_mut().for_each(|r| r.resize(64 * w.size(), FAR));
         }
     }

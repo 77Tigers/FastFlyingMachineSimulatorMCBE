@@ -1,7 +1,7 @@
 //! Flyers that look the same after a turn or a mirror and a shift in time: every segment becomes another one (or
 //! itself). The builder then only looks for a part of the flyer, the rest are its images.
 use super::crew::{parts, Pack};
-use super::{Lane, Bits, Plan, Mixer, Arc, State, At, lane, number, Builder, Job, Atom, Placed, Source, step, Kind};
+use super::{Lane, Bits, Plan, Mixer, Arc, State, At, Lists, lane, number, Builder, Job, Atom, Placed, Source, step, Kind};
 use crate::construct::physics::{Link, Shot, Track};
 use std::collections::HashMap;
 
@@ -208,34 +208,25 @@ impl State {
         self.symmetry.as_ref().map_or(1, |s| s.order)
     }
     /// All images of a segment, itself first.
-    pub(super) fn segments(&self, s: usize) -> Vec<usize> {
+    pub(super) fn segments(&self, s: usize) -> impl Iterator<Item = usize> + '_ {
         self.images(s, |y, s| y.segment[s])
     }
     /// Is this the segment that its images are made from?
     pub(super) fn leads(&self, s: usize) -> bool {
-        self.segments(s).iter().all(|&other| s <= other)
+        self.segments(s).all(|other| s <= other)
     }
     /// All images of a share of a group, itself first. None if one of them is not possible.
     pub(super) fn shares(&self, group: usize, share: usize) -> Option<Vec<(usize, usize)>> {
         let images = self.images((group, Some(share)), |y, (g, share)| (y.group[g], share.and_then(|share| y.share[g][share])));
-        images.into_iter().map(|(g, share)| Some((g, share?))).collect()
+        images.map(|(g, share)| Some((g, share?))).collect()
     }
     /// All images of a block of segment s, itself first.
-    pub(super) fn blocks(&self, s: usize, at: At) -> Vec<(usize, At)> {
-        self.images((s, at), |y, (s, at)| (y.segment[s], self.place(y, s, at)))
+    pub(super) fn blocks(&self, s: usize, at: At) -> impl Iterator<Item = (usize, At)> + '_ {
+        self.images((s, at), move |y, (s, at)| (y.segment[s], self.place(y, s, at)))
     }
-    fn images<T: PartialEq + Copy>(&self, first: T, image: impl Fn(&Symmetry, T) -> T) -> Vec<T> {
-        let mut out = vec![first];
-        if let Some(y) = &self.symmetry {
-            while out.len() < y.order {
-                let next = image(y, out[out.len() - 1]);
-                if next == first {
-                    break;
-                }
-                out.push(next);
-            }
-        }
-        out
+    fn images<'s, T: PartialEq + Copy + 's>(&'s self, first: T, image: impl Fn(&Symmetry, T) -> T + 's) -> impl Iterator<Item = T> + 's {
+        let next = move |now: &T| self.symmetry.as_ref().map(|y| image(y, *now)).filter(|next| *next != first);
+        std::iter::successors(Some(first), next).take(self.order())
     }
     fn place(&self, y: &Symmetry, s: usize, at: At) -> At {
         let (a, b) = turned(y.turn, lane(at.0));
@@ -302,7 +293,7 @@ impl Builder<'_> {
         };
         let new: Vec<(usize, At)> = (0..self.n).flat_map(|s| next.glue[s][before.glue[s].len()..].iter().map(move |&at| (s, at)).collect::<Vec<_>>()).collect();
         for (s, at) in new {
-            for &(s, at) in &next.blocks(s, at)[1..] {
+            for (s, at) in next.blocks(s, at).skip(1).collect::<Vec<_>>() {
                 if !next.glue[s].contains(&at) {
                     self.put(next, &atoms, s, at).then_some(())?;
                     atoms.push((Atom::Glue(s), at));
@@ -313,8 +304,8 @@ impl Builder<'_> {
             // The piston is its own image, so the blocks that power it must be too.
             let last = &next.pistons[first];
             for &i in [last.source].iter().chain(last.blocks.iter()) {
-                let old = next.sources[i].as_ref()?;
-                let image = images.iter().try_fold(old.clone(), |image, _| y.source(next, &image))?;
+                let old = next.sources[i]?;
+                let image = images.iter().try_fold(old, |image, _| y.source(next, &image))?;
                 if (image.segment, image.kind, image.at) != (old.segment, old.kind, old.at) {
                     return None;
                 }
@@ -327,7 +318,7 @@ impl Builder<'_> {
             }
             atoms.push((Atom::Piston(spot), at));
             let mut source = |i: usize| {
-                let old = next.sources[i].clone().unwrap();
+                let old = next.sources[i].unwrap();
                 let image = y.source(next, &old)?;
                 if let Some(i) = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| o.segment == image.segment && o.at == image.at && o.kind == image.kind)) {
                     return Some(i);
@@ -366,8 +357,8 @@ impl Builder<'_> {
     }
 
     fn with(&self, state: &State, y: &Arc<Symmetry>, middle: Lane) -> Option<State> {
-        let mut next = State { symmetry: Some(y.clone()), middle, pistons: vec![], choice: vec![vec![]; state.choice.len()], ..state.clone() };
-        self.repeat(&State { glue: vec![vec![]; self.n], ..next.clone() }, &mut next)?;
+        let mut next = State { symmetry: Some(y.clone()), middle, pistons: vec![], choice: Lists::new(self.plan.groups.len()), ..state.clone() };
+        self.repeat(&State { glue: Lists::new(self.n), ..next.clone() }, &mut next)?;
         for p in &state.pistons {
             if next.pistons.iter().all(|q| (q.spot, q.at) != (p.spot, p.at)) {
                 let before = next.clone();
@@ -380,7 +371,7 @@ impl Builder<'_> {
         let mut jobs: Vec<Job> = next.pistons.iter().map(|p| p.job).collect();
         jobs.sort_unstable();
         jobs.dedup();
-        jobs.iter().filter(|job| job.2 == 0).for_each(|job| next.choice[job.0].push(job.1));
+        jobs.iter().filter(|job| job.2 == 0).for_each(|job| next.choice.push(job.0, job.1));
         let whole = next.choice.iter().zip(&self.plan.groups).all(|(choice, group)| Self::left(group, choice).is_some_and(|left| left.0.is_empty()));
         if !whole || jobs.len() != next.pistons.len() || jobs.len() != state.pistons.len() {
             return None;

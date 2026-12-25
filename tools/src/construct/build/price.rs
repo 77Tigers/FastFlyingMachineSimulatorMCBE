@@ -1,5 +1,5 @@
 //! What a flyer weighs, and what it costs to make a segment heavier.
-use super::{Shove, Arc, FAR, Builder, State, Riders, Lanes, every, Placed, SIDE, RIDE_BESIDE, RIDE_GLUE, RIDE_OTHER, RIDES, Near, loads};
+use super::{Shove, Arc, FAR, Builder, State, Riders, Lanes, Lists, Placed, SIDE, RIDE_BESIDE, RIDE_GLUE, RIDE_OTHER, RIDES, Near, loads};
 
 /// What a segment costs, by its weight. The more a next block costs compared with the last one, the more it counts how heavy the
 /// heaviest segments are, and the less how heavy all of them are together.
@@ -86,7 +86,7 @@ impl Builder<'_> {
     }
 
     /// Every shove with these shares of the moves: a segment brings a piston and that takes its victim along.
-    pub(super) fn shoves(&self, choice: &[Vec<usize>]) -> Vec<Shove> {
+    pub(super) fn shoves(&self, choice: &Lists<usize>) -> Vec<Shove> {
         choice.iter().zip(&self.plan.groups).flat_map(|(shares, group)| shares.iter().map(move |&share| (group.victim, &group.shares[share])))
             .flat_map(|(victim, share)| {
                 share.shoves.iter().filter_map(move |tick| Some(Shove { of: share.by?, with: victim, tick }))
@@ -125,7 +125,7 @@ impl Builder<'_> {
     fn ride<const SMALL: bool>(&self, state: &State, chains: &[Shove]) -> Vec<u16> {
         let (long, clock) = (2 * self.tables.near as usize + 1, if SMALL { 1 } else { self.tables.clock });
         let mut riders = Riders::new(self.n, self.plan.world.c as usize);
-        let (glue, others) = (Lanes::new(every(&state.glue)), Lanes::new(state.sources.iter().flatten().map(|o| (o.segment, o.at))));
+        let (glue, others) = (Lanes::new(state.glue.every()), Lanes::new(state.sources.iter().flatten().map(|o| (o.segment, o.at))));
         // With the glue of all pistons of a column, as they take turns.
         let mut pistons: Vec<(usize, &Placed)> = state.pistons.iter().map(|p| (self.plan.world.pistons[p.spot].column, p)).collect();
         pistons.sort_unstable_by_key(|p| p.0);

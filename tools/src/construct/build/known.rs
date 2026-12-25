@@ -1,5 +1,5 @@
 //! Reads a flyer that exists as a state, so that the builder can go on from there.
-use super::{On, Plan, Layout, Bits, Mixer, HashSet, Tables, Builder, State, Job, Cell, Lane, number, MIDDLE, Kind, beyond, Source, Placed, glue, At, Few, Near, places};
+use super::{On, Plan, Layout, Bits, Mixer, HashSet, Tables, Builder, State, Lists, Job, Cell, Lane, number, MIDDLE, Kind, beyond, Source, Placed, glue, At, Few, Near, places};
 use crate::construct::{physics::{Piston, Track}, timing::Timing};
 use std::cmp::Reverse;
 
@@ -171,8 +171,8 @@ impl Builder<'_> {
         // Where two materials are not enough for all segments, the glue of some is put in again.
         let mut loose = loose;
         let mut state = self.empty(None);
-        let mut glue = vec![vec![]; self.n];
-        layout.cells.iter().filter(|c| c.kind == Kind::Glue).for_each(|c| glue[c.segment].push(place(c.lane, c.x)));
+        let mut glue = Lists::new(self.n);
+        layout.cells.iter().filter(|c| c.kind == Kind::Glue).for_each(|c| glue.push(c.segment, place(c.lane, c.x)));
         state.joined = self.joined_in(layout);
         let touching = self.touching(&state.joined, &glue);
         let mut order: Vec<usize> = (0..self.n).filter(|&s| !loose.has(s)).collect();
@@ -187,7 +187,7 @@ impl Builder<'_> {
         let fixed = |c: &&Cell| !loose.has(c.segment);
         for c in layout.cells.iter().filter(fixed) {
             if c.kind == Kind::Glue {
-                state.glue[c.segment].push(place(c.lane, c.x));
+                state.glue.push(c.segment, place(c.lane, c.x));
             }
         }
         for c in layout.cells.iter().filter(fixed) {
@@ -216,7 +216,7 @@ impl Builder<'_> {
                 if found.len() < count || Self::left(group, &with).is_none() {
                     continue;
                 }
-                state.choice[g] = with;
+                state.choice.set(g, &with);
                 for (i, (q, placed)) in found.into_iter().enumerate() {
                     taken[q] = true;
                     state.pistons.push(Placed { job: (g, k, i), orbit: state.orbits, ..placed });
@@ -239,17 +239,17 @@ impl Builder<'_> {
             let _ = self.glue(&mut state, &mut atoms, c.segment, place(c.lane, c.x));
         }
         // Of those only the largest piece stays.
-        for (_, glue) in state.glue.iter_mut().enumerate().filter(|(s, _)| loose.has(*s)) {
-            let pieces = glue::pieces(glue);
+        for s in (0..self.n).filter(|&s| loose.has(s)) {
+            let pieces = glue::pieces(&state.glue[s]);
             let count = |k: usize| pieces.iter().filter(|&&piece| piece == k).count();
             let Some(largest) = pieces.iter().copied().max_by_key(|&k| (count(k), Reverse(k))) else { continue };
-            let mut of = pieces.iter();
-            glue.retain(|_| of.next() == Some(&largest));
+            let stay: Vec<At> = state.glue[s].iter().zip(&pieces).filter(|p| *p.1 == largest).map(|p| *p.0).collect();
+            state.glue.set(s, &stay);
         }
         let mut todo = vec![];
         for g in 0..plan.groups.len() {
             let new = self.share(&mut state, g).or_else(|| {
-                state.choice[g].clear();
+                state.choice.set(g, &[]);
                 state.pistons.retain(|p| p.job.0 != g);
                 self.share(&mut state, g)
             })?;

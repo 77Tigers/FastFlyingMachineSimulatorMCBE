@@ -494,7 +494,7 @@ impl Builder<'_> {
     /// The blocks of the first segments and the pistons that move them.
     fn held(&self, state: &State, locked: usize) -> Look {
         let place = |at: &super::At| [at.0 as i32, at.1, 0];
-        let mut cells: Vec<_> = state.glue[..locked].iter().enumerate().flat_map(|(s, glue)| glue.iter().map(move |at| (s, Kind::Glue, place(at)))).collect();
+        let mut cells: Vec<_> = state.glue.every().filter(|g| g.0 < locked).map(|(s, at)| (s, Kind::Glue, place(&at))).collect();
         cells.extend(state.sources.iter().flatten().filter(|o| o.segment < locked).map(|o| (o.segment, o.kind, place(&o.at))));
         let world = |p: &super::Placed| &self.plan.world.pistons[p.spot];
         let mut pistons: Vec<_> = state.pistons.iter().filter(|p| world(p).victim < locked).map(|p| (world(p).victim, world(p).sticky, world(p).face, place(&p.at))).collect();

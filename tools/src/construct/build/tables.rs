@@ -1,5 +1,5 @@
 //! What can be worked out once for a plan, for all its builders: which blocks clash at which offsets, and when a block takes a piston along.
-use super::{Bits, Around, Symmetry, mates, MISSES, Atom, On, At, Plan, Memory, Role, middle, Job};
+use super::{Bits, Around, Symmetry, mates, MISSES, Atom, On, Plan, Memory, Role, middle, Job};
 use super::joints::{AllJoints, Joints};
 use crate::construct::physics::World;
 use std::collections::HashMap;
@@ -120,11 +120,6 @@ pub(super) const RIDE_GLUE: usize = 0;
 pub(super) const RIDE_BESIDE: usize = 1;
 pub(super) const RIDE_OTHER: usize = 2;
 pub(super) const RIDES: usize = 3;
-
-/// All blocks of lists per segment.
-pub(super) fn every(glue: &[Vec<At>]) -> impl Iterator<Item = (usize, At)> + Clone + '_ {
-    glue.iter().enumerate().flat_map(|(s, own)| own.iter().map(move |&at| (s, at)))
-}
 
 impl Tables {
     pub(super) fn new(plan: &Plan) -> Self {

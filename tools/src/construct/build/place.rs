@@ -1,5 +1,6 @@
 //! Puts a piston where it costs least, with its glue and power, and takes pistons out.
 use super::{Spot, Near, At, Atom, SIDE, Feed, OBSERVER, On, BLOCK, ROD, PULSE, Builder, State, Weighed, Placed, Job, FAR, Area, Window, KINDS, Market, Miss, Costs, places, Few, ANY, GLUE, Source, Kind, behind, beyond};
+use std::borrow::Cow;
 
 /// A piston is first looked a place for with no longer path of new glue than this, which is nearly always enough, and then with any.
 const SHORT: u16 = 6;
@@ -51,8 +52,10 @@ impl Builder<'_> {
             }
             !gone
         });
-        for i in 0..state.sources.len() {
-            if !state.pistons.iter().any(|p| p.source == i || p.blocks.contains(&i)) {
+        let mut used = vec![false; state.sources.len()];
+        state.pistons.iter().flat_map(|p| p.blocks.iter().chain([&p.source])).for_each(|&i| used[i] = true);
+        for i in 0..used.len() {
+            if !used[i] {
                 state.sources[i].take().iter().for_each(|o| [o.segment, self.passer(o)].iter().for_each(|&s| touched[s] = true));
             }
         }
@@ -88,7 +91,7 @@ impl Builder<'_> {
         self.full |= deep.iter().any(|&d| d < limit);
         // It touches both segments, so it is close to the glue that they have.
         let far = options.iter().map(|o| around.needs[o.1].far).max()?;
-        let there: Vec<Vec<At>> = (0..self.n).map(|s| [&state.glue[s][..], &self.ghosts(state, s)].concat()).collect();
+        let there: Vec<Cow<[At]>> = (0..self.n).map(|s| self.there(state, s)).collect();
         let close = |area: &mut Area, s: usize| area.close(&there[s], i32::from(deep[s]) + 2, Some(i32::from(deep[s]) + far));
         if !close(&mut area, group.victim) {
             return None;
@@ -113,24 +116,27 @@ impl Builder<'_> {
             news.extend(want(&[BLOCK, ROD]).then_some(Atom::Power(s, On::Still)));
             news.extend(want(&[PULSE]).then_some(Atom::Power(s, On::Pulse)));
         }
-        let mut boards = std::mem::take(&mut self.free);
-        self.free(state, &atoms, &news, &area, &w, &mut boards);
-        let free: Vec<&[u64]> = boards.chunks(w.size()).collect();
+        let mut places = std::mem::take(&mut self.free);
+        self.free(state, &atoms, &news, &area, &w, &mut places);
+        let free: Vec<&[u64]> = places.chunks(w.size()).collect();
         let none = w.board();
         let mut costs = std::mem::take(&mut self.costs);
         for c in &mut costs { c.clear(&w); }
+        let mut boards = std::mem::take(&mut self.boards);
+        for board in &mut boards { board.resize(board.len().max(w.size()), 0); }
         for &s in &wanted {
             let free = [Atom::Glue(s), Atom::Solid(s), Atom::Power(s, On::Still), Atom::Power(s, On::Pulse)]
                 .map(|atom| news.iter().position(|&new| new == atom).map_or(&none[..], |i| free[i]));
-            self.costs(state, s, &area, &w, free, asked[s], deep[s], &mut costs[s]);
+            self.costs(state, s, &there[s], &area, &w, &mut boards, free, asked[s], deep[s], &mut costs[s]);
         }
+        self.boards = boards;
         // Of a column the first piston pays for all.
         let riding: Vec<Vec<f64>> = options.iter().map(|&(spot, needs)| {
             if column.is_some() { vec![0.0; plan.spots[spot].covers.len()] } else { self.riding(spot, around, &around.needs[needs], weights, &loads) }
         }).collect();
         let market = Market { around, wants: &wants, options: &options, riding: &riding, costs: &costs, loads: &loads, room, tries };
         let (best, filled) = self.cheapest(state, job, &atoms, &area, &w, &market);
-        self.free = boards;
+        self.free = places;
         let looked = best.len();
         self.full |= looked == 0 && filled;
         let (mut found, mut heavy): (Option<(f64, Weighed)>, bool) = (None, false);
@@ -138,7 +144,7 @@ impl Builder<'_> {
             if found.as_ref().is_some_and(|f| f.0 - before <= cost * state.order() as f64) {
                 break; // it cannot get better
             }
-            if let Some(next) = self.place(state, job, options[o].0, at, &costs, &loads, &riding[o]) {
+            if let Some(next) = self.place(state, &atoms, job, options[o].0, at, &costs, &loads, &riding[o]) {
                 let next = self.weigh(next);
                 let energy = self.energy(&next.1);
                 heavy |= energy > most;
@@ -169,10 +175,12 @@ impl Builder<'_> {
     }
 
     /// Puts a piston in this very place, with the cheapest glue and power around it.
-    fn place(&mut self, state: &State, job: Job, spot: usize, at: At, costs: &[Costs], loads: &[usize], riding: &[f64]) -> Option<State> {
+    fn place(&mut self, state: &State, atoms: &[(Atom, At)], job: Job, spot: usize, at: At, costs: &[Costs], loads: &[usize], riding: &[f64]) -> Option<State> {
         let (plan, prices) = (self.plan, self.price.clone());
         let (want, victim) = (&plan.spots[spot], plan.world.pistons[spot].victim);
         let mut next = state.clone();
+        let mut atoms = atoms.to_vec();
+        atoms.push((Atom::Piston(spot), at));
         let places = |n: &Near| places(at, n);
         next.orbits += 1;
         next.pistons.push(Placed { job, orbit: next.orbits, spot, at, needs: Few::default(), source: usize::MAX, blocks: Few::default() });
@@ -180,7 +188,8 @@ impl Builder<'_> {
             let place = (at.0, at.1 + want.contact + k);
             let there = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| o.at == place));
             let i = if let Some(i) = there { i } else {
-                let block = self.plate(&mut next, victim, place)?;
+                let block = self.plate(&mut next, &atoms, victim, place)?;
+                atoms.extend(Self::source_atoms(&block));
                 Self::add(&mut next, block)
             };
             next.pistons.last_mut().unwrap().blocks.push(i);
@@ -207,16 +216,17 @@ impl Builder<'_> {
         let front = Near { segment: victim, side: false, dx: want.contact + want.plate };
         self.why = Miss::Glue;
         // Every set twice: it is different blocks if there is a choice.
+        let there = atoms.len();
         let (mut next, mut touched) = covers.iter().flat_map(|one| [one; 2]).find_map(|&(_, set, both)| {
             let mut next = next.clone();
-            let mut atoms = self.atoms(&next);
+            atoms.truncate(there);
             let mut touched = vec![];
             for (i, n) in [&front].into_iter().chain(set).enumerate() {
                 let s = n.segment;
                 if i > 0 && n.behind() && !next.glue[s].contains(&places(n)[0]) {
                     let block = match self.block(&next, s, places(n)[0]) {
                         None if both == Some(n) => {
-                            let block = self.source(&mut next, Source { segment: s, kind: Kind::Redstone, at: places(n)[0], through: None, relay: None })?;
+                            let block = self.source(&mut next, &atoms, Source { segment: s, kind: Kind::Redstone, at: places(n)[0], through: None, relay: None })?;
                             atoms.extend(Self::source_atoms(&block));
                             touched.push(s);
                             Some(Self::add(&mut next, block))
@@ -240,7 +250,7 @@ impl Builder<'_> {
             let have = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).any(|a| want.fed(at, a))));
             let source = if let Some(i) = have { i } else {
                 self.why = Miss::Power;
-                let source = power.iter().find_map(|o| self.source(&mut next, o.2.clone()))?;
+                let source = power.iter().find_map(|o| self.source(&mut next, &atoms, o.2))?;
                 touched.extend([source.segment, self.passer(&source)]);
                 Self::add(&mut next, source)
             };
@@ -252,7 +262,7 @@ impl Builder<'_> {
         self.mixer.shuffle(&mut touched);
         self.why = Miss::Join;
         self.join(state, &mut next, &touched)?;
-        let mut touched: Vec<usize> = touched.iter().map(|&s| *next.segments(s).iter().min().unwrap()).collect();
+        let mut touched: Vec<usize> = touched.iter().filter_map(|&s| next.segments(s).min()).collect();
         touched.sort_unstable();
         touched.dedup();
         for &s in &touched { self.prune(&mut next, s); }
@@ -320,30 +330,30 @@ impl Builder<'_> {
     }
 
     /// A block for a piston to push where glue would stick to it: redstone, or glass where the power of that is in the way.
-    pub(super) fn plate(&mut self, state: &mut State, segment: usize, at: At) -> Option<Source> {
-        [Kind::Redstone, Kind::Glass].into_iter().find_map(|kind| self.source(state, Source { segment, kind, at, through: None, relay: None }))
+    pub(super) fn plate(&mut self, state: &mut State, atoms: &[(Atom, At)], segment: usize, at: At) -> Option<Source> {
+        [Kind::Redstone, Kind::Glass].into_iter().find_map(|kind| self.source(state, atoms, Source { segment, kind, at, through: None, relay: None }))
     }
 
-    /// Checks that a source may be where it is; an observer also gets its glue and a place behind that.
-    pub(super) fn source(&mut self, state: &mut State, mut source: Source) -> Option<Source> {
-        let (s, atoms) = (source.segment, self.atoms(state));
+    /// Checks that a source may be where it is, among these atoms of the state; an observer also gets its glue and a place behind that.
+    pub(super) fn source(&mut self, state: &mut State, atoms: &[(Atom, At)], mut source: Source) -> Option<Source> {
+        let s = source.segment;
         let Some(glue) = source.through else {
-            return Self::source_atoms(&source).all(|(a, at)| self.allowed(state, &atoms, a, at)).then_some(source);
+            return Self::source_atoms(&source).all(|(a, at)| self.allowed(state, atoms, a, at)).then_some(source);
         };
         if source.relay.is_some() {
-            let mut atoms = atoms;
+            let mut atoms = atoms.to_vec();
             self.glue(state, &mut atoms, self.passer(&source), glue)?;
             return Self::source_atoms(&source).all(|(a, at)| self.allowed(state, &atoms, a, at)).then_some(source);
         }
         let new = !state.glue[s].contains(&glue);
         let still = matches!(source.kind, Kind::Rod(_));
-        let touched = if new { self.room(state, &atoms, Atom::Glue(s), glue)? } else { vec![] };
-        self.allowed(state, &atoms, Atom::Power(s, if still { On::Still } else { On::Pulse }), glue).then_some(())?;
+        let touched = if new { self.room(state, atoms, Atom::Glue(s), glue)? } else { vec![] };
+        self.allowed(state, atoms, Atom::Power(s, if still { On::Still } else { On::Pulse }), glue).then_some(())?;
         let mut faces: Vec<u8> = (0..6).collect();
         self.mixer.shuffle(&mut faces);
         let face = faces.into_iter().find(|&d| {
             let at = beyond(glue, d);
-            self.allowed(state, &atoms, Atom::Solid(s), at) && (!still || self.allowed(state, &atoms, Atom::Power(s, On::Still), at))
+            self.allowed(state, atoms, Atom::Solid(s), at) && (!still || self.allowed(state, atoms, Atom::Power(s, On::Still), at))
         })?;
         (source.at, source.kind) = (beyond(glue, face), if still { Kind::Rod(face ^ 1) } else { Kind::Observer(face ^ 1) });
         if new {

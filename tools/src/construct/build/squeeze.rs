@@ -62,7 +62,7 @@ impl Builder<'_> {
                 if let Some(source) = self.tables.apart[group][share] {
                     state.ties.tie(plan.groups[group].victim, &[source as u32]).then_some(())?;
                 }
-                state.choice[group].push(share);
+                state.choice.push(group, share);
             }
         }
     }
@@ -141,12 +141,12 @@ impl Builder<'_> {
     /// Shares out some of the moves of a segment another way.
     fn reshare(&mut self, state: &State, at: At, most: f64) -> Option<Weighed> {
         let g = self.close(state, at).job.0;
-        let mut gone = state.choice[g].clone();
+        let mut gone = state.choice[g].to_vec();
         self.mixer.shuffle(&mut gone);
         gone.truncate(1 + self.mixer.below(gone.len()));
         let gone: Vec<(usize, usize)> = gone.into_iter().filter_map(|share| state.shares(g, share)).flatten().collect();
         let mut next = state.clone();
-        next.choice.iter_mut().enumerate().for_each(|(g, shares)| shares.retain(|&share| !gone.contains(&(g, share))));
+        next.choice.retain(|g, share| !gone.contains(&(g, share)));
         self.remove(&mut next, |p| gone.contains(&(p.job.0, p.job.1)));
         let jobs = self.share(&mut next, g)?;
         self.rejoin(&mut next).ok()?;
@@ -163,12 +163,11 @@ impl Builder<'_> {
         let s = if self.mixer.below(2) == 0 { close.needs.last().unwrap().0 } else { self.plan.world.pistons[close.spot].victim };
         let mut next = state.clone();
         for s in state.segments(s) {
-            let keep = self.needed(&next, s);
-            next.glue[s].retain(|at| keep.contains(at));
+            self.bare(&mut next, s);
         }
         let bare = next.clone();
         self.join(&bare, &mut next, &[s])?;
-        let s = *next.segments(s).iter().min().unwrap();
+        let s = next.segments(s).min().unwrap();
         self.prune(&mut next, s);
         Some(self.weigh(next))
     }
