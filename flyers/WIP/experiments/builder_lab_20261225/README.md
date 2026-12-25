@@ -37,6 +37,19 @@ on these graphs and on a second set that no agent has seen, and only what clearl
   Crew alone may make known graphs a little heavier; on top of power it costs nothing that can be measured. `gc-both.exe` is this builder.
 - `lab-review` is done: `REVIEW.md`. Its points are being tried by `lab-glue` (free glue of several segments at once) and `lab-rank` (the order of the flyers after a round).
 
+## State (13:00)
+
+Measured against the builder of 08:00 (`gc-round4.exe`), 4000 steps, 6 seeds, 12 hidden and 12 known graphs:
+
+| | hidden | known | verdict |
+| --- | --- | --- | --- |
+| `lab-crew` e9cae7c7, only connects what a change touched | -0.072 +- 0.035, x0.981 | -0.021 +- 0.052, x0.990 | in `builder-lab` |
+| `lab-shape` 73570755 on top, points for small graphs, heat 2 / segments | +0.069 +- 0.164, x1.068 | -0.310 +- 0.132, x1.159 | no: only on graphs that were looked at |
+| the same, heat 0.5 for small graphs | +0.105 +- 0.118, x1.070 | -0.369 +- 0.169, x1.169 | no |
+| `lab-crew` 75c160bb, all news of a segment at once (WIP) | same flyers, x1.03 | same flyers, x1.02 | no |
+
+(lab-shape is compared with the builder that has e9cae7c7.) Trap: without CARGO_TARGET_DIR the executable is in `tools/target`, not in `target`. Look at the hash before a test.
+
 Read before starting: `docs/CONSTRUCTOR.md`, `../builder_speed_20261219/NOTES.md` and its `point_layout/NOTES.md`, `../graph_constructor_20261216/GAPS.md`, and sections 4 to 8 of `../five_directions_20261224/NOTES.md`.
 
 ## Rules

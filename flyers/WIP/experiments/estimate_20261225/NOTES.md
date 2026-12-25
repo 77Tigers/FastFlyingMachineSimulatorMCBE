@@ -33,4 +33,14 @@ Together the error on the bank goes from 1.87 to 1.72 (left out of the fit).
 
 ## Open
 
-At 3.33 bps the error is still 1.7 PL, and two builds of one graph differ by 0.9. The estimate also still does not see that a chain that pulls a whole loop is cheaper per segment than one chain for each (16.2 against 18.1 built).
+At 3.33 bps the error is still 1.7 PL, and two builds of one graph differ by 0.9.
+
+**Corrected (13:00):** an earlier version said that the estimate does not see that one chain for a whole loop is cheaper than a chain per segment. That was not checked, and it is wrong. Loop of three mmmmww, load per loop segment:
+
+| | built | estimate | expected PL | built PL |
+| --- | --- | --- | --- | --- |
+| one chain of three pulls all | 16.1 | 15.3 | 17.5 | 17 |
+| a chain for each | 18.1 to 18.2 | 18.3 | 19.2 to 19.9 | 18 to 19 |
+
+What it does **not** see is that the same chain gets worse for a longer loop (each chain segment pulls two or three): built 17.7 (6 segments) and 18.6 (9), estimate 15.7 and 16.0. It also thinks that some loops with only pushes, or with a chain that pulls once
+(`G_3_0_0`, `G_6_6_1`, `K_6_6_1`), weigh 15 to 16, while they build at 19 to 22. Perhaps both are about room: the estimate counts blocks and lengths, but not whether the arms of many partners get past each other. That is a guess.
