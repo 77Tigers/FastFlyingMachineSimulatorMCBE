@@ -184,3 +184,15 @@ Engines of 9, 8 and 6 segments, the best graph of each family by the estimate, 2
 
 The best graph is `eight gives eight: 5 for 2>4, 4 ticks`: the engine of `eight_segments_two_at_15` twice, one a third of a cycle later. A segment of the second one, that has room, makes the three pushes of segment 2 on 4 in the first one, and gets nothing for it. Both builds are at
 `15 15 15` and 14 or less, 218 and 219 of 224, without any polishing. So a complete engine beside one with a gap, as the user drew it. Only one or two graphs per family were built, so the order of the families is a first look. `lego_best/` has the flyers, `factory.py` goes on with three of them.
+
+## The solver on the first lego flyer, and a wrong rule in it (20:10 to 20:30)
+
+`lego_best/eight_gives_six_two_at_15` (14 segments, two at 15). The old way (flows): 24 of 31 questions impossible at 14, the others open; the open ones all free both heavy segments. The new way (`--lazy`, one piece by cuts) then gave a layout with every segment at 14 that does not fly: it took
+glue - observer - glue for one piece, but a block that is no glue does not take the glue behind it along. With the right rule: `0,1,3,6` impossible in 165 s, `0,2,3,6` in 74 s (one block of room). So this layout is a dead end too, and the cuts are now much faster than the flows for such proofs. Results of the partial
+model `core.py` from before 20:27 had the same wrong rule.
+
+## A score for what to do next (being discussed with the user, 20:35)
+
+The score of a flyer, a graph or a piece of lego is the push limit z at which one could not decide between taking a finished flyer with z and working on: the improvement below z that more work is expected to give is worth just what the work costs, `E[max(0, z - result)] = cost` (the reservation value of 'Pandora's
+problem', Weitzman 1979; always taking the lowest one is optimal if the chances are right and the options are independent). One number, in PL, for any speed; it has the chances, the work done so far and the kind of the next step in it. What has to be learned are the chances: how much a flyer improves, from all speeds together.
+A plug and a gap have a score only together, as the distance between them costs blocks.
