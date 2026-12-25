@@ -153,3 +153,34 @@ segment than the one that it replaces; engines that fill a gap for nothing in re
 So `worth` is as good as the builder's score, a little better near a hard limit, and the PL alone is poor. How many blocks are left (1 to 3) hardly matters. By `worth` the closest whole flyers to PL14 at 3.33 bps are `eight_segments_two_at_15` (14.32) and `nine_segments_written_by_guess` (14.38); the twins with three at 15 are at 14.64.
 
 `screen.py`, `lego.py` (which now also does what `mixes.py` did), `factory.py` and `polish.py` work for any speed and timing: a segment can stand in for another one if it moves at the same ticks.
+
+## Lego, first run (19:34 to 20:02): giving for nothing is best, rings of three are worst
+
+Engines of 9, 8 and 6 segments, the best graph of each family by the estimate, 2 builds of 200,000 steps per 18 segments, what the flyers are worth:
+
+| family | builds | middle | best |
+| --- | --- | --- | --- |
+| eight_two_at_15 gives eight_two_at_15 | 3 | 14.65 | 14.61 |
+| nine_one_at_16 gives eight_two_at_15 | 2 | 14.76 | 14.72 |
+| eight_two_at_15 gives mmmmww_only_from_nothing | 2 | 14.79 | 14.73 |
+| nine_one_at_16 ring of 2, 0 ticks | 2 | 14.85 | 14.77 |
+| nine_one_at_16 gives mmmmww_only_from_nothing | 2 | 14.87 | 14.82 |
+| nine_one_at_16 gives nine_one_at_16 | 2 | 15.00 | 14.99 |
+| mmmmww_only_from_nothing gives nine_one_at_16 | 2 | 15.11 | 14.82 |
+| eight_two_at_15 ring of 2, 0 ticks | 2 | 15.14 | 14.84 |
+| mmmmww_only_from_nothing gives mmmmww_only_from_nothing | 2 | 15.15 | 14.94 |
+| mmmmww_only_from_nothing gives eight_two_at_15 | 2 | 15.17 | 14.98 |
+| mmmmww_only_from_nothing ring of 2, 0 ticks | 2 | 15.39 | 15.39 |
+| eight_two_at_15 ring of 3, 0 ticks | 2 | 15.68 | 15.55 |
+| eight_two_at_15 gives nine_one_at_16 | 2 | 15.74 | 15.61 |
+| nine_one_at_16 ring of 3, 0 ticks | 2 | 15.74 | 15.61 |
+| mmmmww_only_from_nothing ring of 3, 0 ticks | 2 | 15.81 | 15.78 |
+| nine_one_at_16 ring of 3, 4 ticks | 2 | 15.90 | 15.85 |
+| eight_two_at_15 ring of 3, 8 ticks | 2 | 16.13 | 15.96 |
+| eight_two_at_15 ring of 3, 4 ticks | 4 | 16.28 | 15.84 |
+| mmmmww_only_from_nothing ring of 3, 4 ticks | 2 | 16.32 | 15.88 |
+| nine_one_at_16 ring of 3, 8 ticks | 2 | 16.45 | 16.31 |
+| mmmmww_only_from_nothing ring of 3, 8 ticks | 2 | 16.68 | 16.66 |
+
+The best graph is `eight gives eight: 5 for 2>4, 4 ticks`: the engine of `eight_segments_two_at_15` twice, one a third of a cycle later. A segment of the second one, that has room, makes the three pushes of segment 2 on 4 in the first one, and gets nothing for it. Both builds are at
+`15 15 15` and 14 or less, 218 and 219 of 224, without any polishing. So a complete engine beside one with a gap, as the user drew it. Only one or two graphs per family were built, so the order of the families is a first look. `lego_best/` has the flyers, `factory.py` goes on with three of them.
