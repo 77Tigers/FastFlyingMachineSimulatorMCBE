@@ -1,0 +1,42 @@
+A1
+   for A0: pull0@0(-1.3 by -)
+   by A0:  
+A2
+   for A0: push0@0(+2.3 by V*); push1@1(+2.3 by V'); push2@2(+2.3 by S*); push3@3(+0.3/+2.3 by S'); pull1@1(-1.7 by V*)
+   by A0:  pull5@5(-2.3 by A4*)
+A3
+   for A0: pull2@2(-2.0 by -)
+   by A0:  pull3@5(-2.0 by -)
+A4
+   for A0: pull3@3(-2.3 by A2*)
+   by A0:  push0@0(+2.3 by S*); push1@1(+0.3/+2.3 by S'); push2@4(+2.3 by V*); push3@5(+2.3 by V'); pull3@5(-1.7 by V*)
+A5
+   for A0: 
+   by A0:  pull3@5(-1.3 by -)
+K0
+   for A0: pull0@0(-1.8/-0.8 by -)
+   by A0:  push3@4(+1.8 by -); pull0@0(-1.2 by -)
+K1
+   for A0: push3@3(+0.8/+1.8 by A2')
+   by A0:  pull5@5(-1.8 by -)
+K2
+   for A0: pull0@0(-1.5 by -)
+   by A0:  pull0@0(-1.5 by A4')
+K3
+   for A0: push0@0(+2.2 by V*); push1@1(+2.2 by S* V'); push2@2(+1.2/+2.2 by S'); push3@3(+1.2/+2.2 by A2' S*); pull1@1(-1.8 by V*)
+   by A0:  pull1@1(-1.2 by S*); pull5@5(-2.2 by A4* V')
+K4
+   for A0: pull2@2(-2.2 by -)
+   by A0:  push0@0(+2.2 by S*); push2@4(+2.2 by A4* V*); push3@5(+2.2 by A4' V'); pull1@2(-2.8/-0.8 by S'); pull3@5(-1.8 by A4* V*)
+K5
+   for A0: 
+   by A0:  pull3@5(-1.5 by -)
+G0
+   for A0: pull0@0(-1.7/-0.7 by -)
+   by A0:  pull0@0(-1.3 by -)
+G1
+   for A0: push0@0(+2.0/+3.0 by V*); push1@1(+2.0 by S* V'); push2@2(+1.0/+2.0 by S'); push3@3(+1.0/+2.0 by A2'); pull1@1(-2.0/-1.0 by V*)
+   by A0:  push4@4(+2.0 by -); push5@5(+2.0 by -); pull1@1(-1.0 by -); pull5@5(-2.0 by -)
+G2
+   for A0: 
+   by A0:  pull3@5(-1.7 by -)

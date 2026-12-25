@@ -1,0 +1,66 @@
+# The plain loop of three, and with a front of mmmmww only
+loop3 = a0:A0 a2:A2 a4:A4; a2 p a0 4, a4 p a2 4, a0 p a4 4
+helix3 = a0:A0 a2:A2 a4:A4 h4:A4 h2:A2 h0:A0; a2 p a0 3, a4 p a2 3, a0 p a4 3, h4 l a0 1, h0 l a2 1, h2 l a4 1, a0 p h4 4, h4 p h2 4, h2 p h0 4
+helix1 = a0:A0 a2:A2 a4:A4 h4:A4; a2 p a0 3, a4 p a2 4, a0 p a4 4, h4 l a0 1, a0 p h4 4
+helix2 = a0:A0 a2:A2 a4:A4 h4:A4 h2:A2; a2 p a0 3, a4 p a2 4, a0 p a4 3, h4 l a0 1, h2 l a4 1, a0 p h4 4, h4 p h2 4
+# One mmmwmw beside the loop: pushed by a4 and a2, pulls 1, 2 or all 3
+k1_a0 = a0:A0 a2:A2 a4:A4 k:K2; a2 p a0 3, k l a0 1, a4 p a2 4, a0 p a4 4, a4 p k 3, a2 p k 1
+k1_a2 = a0:A0 a2:A2 a4:A4 k:K2; a2 p a0 4, a4 p a2 3, k l a2 1, a0 p a4 4, a4 p k 3, a2 p k 1
+k1_a4 = a0:A0 a2:A2 a4:A4 k:K2; a2 p a0 4, a4 p a2 4, a0 p a4 3, k l a4 1, a4 p k 3, a2 p k 1
+k1_all = a0:A0 a2:A2 a4:A4 k:K2; a2 p a0 3, k l a0 1, a4 p a2 3, k l a2 1, a0 p a4 3, k l a4 1, a4 p k 3, a2 p k 1
+# the same, k pulled by a0 instead of pushed by a2 for its lone move
+k1_all_pulled = a0:A0 a2:A2 a4:A4 k:K2; a2 p a0 3, k l a0 1, a4 p a2 3, k l a2 1, a0 p a4 3, k l a4 1, a4 p k 3, a0 l k 1
+# two of them, a third of a cycle apart
+k2_two = a0:A0 a2:A2 a4:A4 k:K2 q:K0; a2 p a0 3, k l a0 1, a4 p a2 3, k l a2 1, a0 p a4 3, q l a4 1, a4 p k 3, a2 p k 1, a2 p q 3, a0 p q 1
+# one for every segment of the loop
+k3_first = a0:A0 a2:A2 a4:A4 k:K2 q:K0 r:K4; a2 p a0 3, k l a0 1, a4 p a2 3, r l a2 1, a0 p a4 3, q l a4 1, a4 p k 3, a2 p k 1, a2 p q 3, a0 p q 1, a0 p r 3, a4 p r 1
+# the front of mmmmww with a mmmwmw in place of its end (the graph of the best core has more changes)
+helix2_k = a0:A0 a2:A2 a4:A4 h4:A4 h2:A2 k:K2; a2 p a0 3, a4 p a2 3, a0 p a4 3, h4 l a0 1, k l a2 1, h2 l a4 1, a0 p h4 4, h4 p h2 4, a4 p k 3, a2 p k 1
+helix2_k_on_front = a0:A0 a2:A2 a4:A4 h4:A4 h2:A2 k:K2; a2 p a0 3, a4 p a2 3, a0 p a4 3, h4 l a0 1, k l a2 1, h2 l a4 1, a0 p h4 4, h4 p h2 4, h4 p k 3, h2 p k 1
+core_climbed = a0:A0 a4:A4 a2:A2 h2:A2 h4:A4 k:K2; a2 p a0 3, h4 l a0 1, a0 p a4 3, h2 l a4 1, a0 l a2 1, a4 p a2 2, k l a2 1, h4 p h2 4, a0 p h4 3, h2 l h4 1, a4 p k 3, a2 p k 1
+core_climbed_no_k = a0:A0 a4:A4 a2:A2 h2:A2 h4:A4 h0:A0; a2 p a0 3, h4 l a0 1, a0 p a4 3, h2 l a4 1, a0 l a2 1, a4 p a2 2, h0 l a2 1, h4 p h2 4, a0 p h4 3, h2 l h4 1, h2 p h0 4
+# mmmwmw as members: two of them half a cycle apart push each other three times and pull each other once
+kk = a:K0 b:K3; b p a 3, b l a 1, a p b 3, a l b 1
+kk_a = a:K0 b:K3 x:A0; b p a 3, x p a 1, a p b 3, a l b 1, b p x 4
+kk_aa = a:K0 b:K3 x:A0 y:A3; b p a 3, x p a 1, a p b 3, y p b 1, b p x 4, a p y 4
+kk_aa_pull = a:K0 b:K3 x:A0 y:A3; b p a 2, x l a 1, x p a 1, a p b 2, y l b 1, y p b 1, b p x 4, a p y 4
+# mmwmmw between two mmmmww half a cycle apart: one, and two that share
+g1 = x:A0 y:A3 g:G1; g p x 4, g p y 4, y p g 2, x p g 2
+g2 = x:A0 y:A3 g:G1 f:G1; g p x 2, f p x 2, g p y 2, f p y 2, y p g 2, x p g 2, y p f 2, x p f 2
+g_loop3 = a0:A0 a2:A2 a4:A4 g:G1; a2 p a0 2, g p a0 2, a4 p a2 4, a0 p a4 4, a0 p g 2, a0 l g 1, a2 l g 1
+# A mmmwmw k turns the chain in front by an odd number of slots: then the chain (x, y, z) stands exactly right to pull the loop in its THIRD move, and x pulls k in its lone move
+odd1 = a0:A0 a2:A2 a4:A4 k:K2 x:A5; a2 p a0 4, a4 p a2 3, x l a2 1, a0 p a4 4, a4 p k 3, x l k 1, k p x 4
+odd2 = a0:A0 a2:A2 a4:A4 k:K2 x:A5 y:A3; a2 p a0 3, y l a0 1, a4 p a2 3, x l a2 1, a0 p a4 4, a4 p k 3, x l k 1, k p x 4, x p y 4
+odd3 = a0:A0 a2:A2 a4:A4 k:K2 x:A5 y:A3 z:A1; a2 p a0 3, y l a0 1, a4 p a2 3, x l a2 1, a0 p a4 3, z l a4 1, a4 p k 3, x l k 1, k p x 4, x p y 4, y p z 4
+odd3_a2pushes = a0:A0 a2:A2 a4:A4 k:K2 x:A5 y:A3 z:A1; a2 p a0 3, y l a0 1, a4 p a2 3, x l a2 1, a0 p a4 3, z l a4 1, a4 p k 3, a2 p k 1, k p x 4, x p y 4, y p z 4
+odd3_pulls = a0:A0 a2:A2 a4:A4 k:K2 x:A5 y:A3 z:A1; a2 p a0 3, y l a0 1, a4 p a2 3, x l a2 1, a0 p a4 3, z l a4 1, a4 p k 3, x l k 1, k p x 3, y l x 1, x p y 3, z l y 1, y p z 4
+# the same length with mmmmww only
+helix4 = a0:A0 a2:A2 a4:A4 h4:A4 h2:A2 h0:A0 i4:A4; a2 p a0 3, a4 p a2 3, a0 p a4 3, h4 l a0 1, h0 l a2 1, h2 l a4 1, a0 p h4 4, h4 p h2 4, h2 p h0 4, h0 p i4 4
+# both fronts: every segment of the loop is pushed twice and pulled in its third and in its fourth move
+both = a0:A0 a2:A2 a4:A4 h4:A4 h2:A2 h0:A0 k:K2 x:A5 y:A3 z:A1; a2 p a0 2, h4 l a0 1, y l a0 1, a4 p a2 2, h0 l a2 1, x l a2 1, a0 p a4 2, h2 l a4 1, z l a4 1, a0 p h4 4, h4 p h2 4, h2 p h0 4, a4 p k 3, x l k 1, k p x 4, x p y 4, y p z 4
+# one front of each kind, sharing the three pulls
+mix_xh = a0:A0 a2:A2 a4:A4 h4:A4 h2:A2 k:K2 x:A5; a2 p a0 3, h4 l a0 1, a4 p a2 3, x l a2 1, a0 p a4 3, h2 l a4 1, a0 p h4 4, h4 p h2 4, a4 p k 3, x l k 1, k p x 4
+mix_hyx = a0:A0 a2:A2 a4:A4 h4:A4 k:K2 x:A5; a2 p a0 3, h4 l a0 1, a4 p a2 3, x l a2 1, a0 p a4 4, a0 p h4 4, a4 p k 3, x l k 1, k p x 4
+# the mmwmmw hub with help: x and y pull each other's third move; x and y pull g; chains of mmmmww behind x and y; and a chain of one for each
+g1_xy = x:A0 y:A3 g:G1; g p x 3, y l x 1, g p y 3, x l y 1, y p g 2, x p g 2
+g1_lg = x:A0 y:A3 g:G1; g p x 4, g p y 4, y p g 1, y l g 1, x p g 1, x l g 1
+g1_h = x:A0 y:A3 g:G1 h:A4 j:A1; g p x 3, h l x 1, g p y 3, j l y 1, y p g 2, x p g 2, x p h 4, y p j 4
+g1_h1 = x:A0 y:A3 g:G1 h:A4; g p x 3, h l x 1, g p y 4, y p g 2, x p g 2, x p h 4
+# the hub with one mmwmmw front p for both x and y: g' powers both pulls; p pulls g as well; with chains too
+g1_p = x:A0 y:A3 g:G1 p:G0; g p x 3, p l x 1, g p y 3, p l y 1, g p p 4, y p g 2, x p g 2
+g1_p_onlyg = x:A0 y:A3 g:G1 p:G0; g p x 4, g p y 4, g p p 4, y p g 1, x p g 1, p l g 2
+g1_p_both = x:A0 y:A3 g:G1 p:G0; g p x 3, p l x 1, g p y 3, p l y 1, g p p 4, y p g 1, x p g 1, p l g 2
+g1_hp = x:A0 y:A3 g:G1 h:A4 j:A1 p:G0; g p x 2, h l x 1, p l x 1, g p y 2, j l y 1, p l y 1, y p g 2, x p g 2, x p h 4, y p j 4, g p p 4
+# a loop of three with ONE mmmmww: a pushes k, k pushes m, m pushes a; whoever is in front may pull (0 reach)
+akk = a:A0 k:K4 m:K3; m p a 4, a p k 3, m l k 1, k p m 4
+akk_apulls = a:A0 k:K4 m:K3; m p a 4, a p k 3, m l k 1, k p m 3, a l m 1
+akk_apulls2 = a:A0 k:K4 m:K3; m p a 4, a p k 3, m l k 1, k p m 2, a l m 2
+akk_h = a:A0 k:K4 m:K3 h:A4; m p a 3, h l a 1, a p k 3, m l k 1, k p m 3, a l m 1, a p h 4
+# a loop of five, two mmmwmw as members, each with its lone move pulled by the one that it pushes
+loop5 = a0:A0 a4:A4 k2:K2 a5:A5 k3:K3; k3 p a0 4, a5 p k3 3, a0 l k3 1, k2 p a5 4, a4 p k2 3, a5 l k2 1, a0 p a4 4
+# the best core of the bank's graph with less: only the double pull of a2 (by a0 and k), only the helix' own pull
+core_a = a0:A0 a4:A4 a2:A2 h2:A2 h4:A4 k:K2; a2 p a0 3, h4 l a0 1, a0 p a4 3, h2 l a4 1, a0 l a2 1, a4 p a2 2, k l a2 1, h4 p h2 4, a0 p h4 4, a4 p k 3, a2 p k 1
+core_b = a0:A0 a4:A4 a2:A2 h2:A2 h4:A4 k:K2; a2 p a0 3, h4 l a0 1, a0 p a4 3, h2 l a4 1, a4 p a2 3, k l a2 1, h4 p h2 4, a0 p h4 3, h2 l h4 1, a4 p k 3, a2 p k 1
+helix3_b = a0:A0 a2:A2 a4:A4 h4:A4 h2:A2 h0:A0; a2 p a0 3, a4 p a2 3, a0 p a4 3, h4 l a0 1, h0 l a2 1, h2 l a4 1, a0 p h4 3, h2 l h4 1, h4 p h2 4, h2 p h0 4
+helix3_a = a0:A0 a2:A2 a4:A4 h4:A4 h2:A2 h0:A0; a2 p a0 3, a4 p a2 2, a0 l a2 1, a0 p a4 3, h4 l a0 1, h0 l a2 1, h2 l a4 1, a0 p h4 4, h4 p h2 4, h2 p h0 4
+helix3_ab = a0:A0 a2:A2 a4:A4 h4:A4 h2:A2 h0:A0; a2 p a0 3, a4 p a2 2, a0 l a2 1, a0 p a4 3, h4 l a0 1, h0 l a2 1, h2 l a4 1, a0 p h4 3, h2 l h4 1, h4 p h2 4, h2 p h0 4
