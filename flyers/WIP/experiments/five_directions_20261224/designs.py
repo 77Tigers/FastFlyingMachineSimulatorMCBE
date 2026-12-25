@@ -13,5 +13,5 @@ def build(job):
     said = subprocess.run([L.exe, 'build', '--timing', p + '.t', '--steps', str(steps), '--seed', str(seed), '-o', p + '.flyer'], capture_output=True, text=True); said = said.stdout or said.stderr; m = re.search(r'loads \[(.*?)\]', said)
     if not m: return 999, 999, name, seed, said.strip()[:130]
     got = list(map(int, m[1].split(', '))); return sum(max(0, l - 14) for l in got), max(got), name, seed, sum(got), ' '.join(f'{n} {l}' for n, l in zip(names, got))
-with ThreadPoolExecutor(8) as pool: got = [g for g in pool.map(build, [(*a.split('=', 1), s) for s in range(1, seeds + 1) for a in sys.argv[5:]]) if g]
+with ThreadPoolExecutor(int(os.environ.get("JOBS", 8))) as pool: got = [g for g in pool.map(build, [(*a.split('=', 1), s) for s in range(1, seeds + 1) for a in sys.argv[5:]]) if g]
 for g in sorted(got, key=lambda g: (g[0], g[1], g[2], g[3])): print(*g)
