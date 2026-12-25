@@ -16,6 +16,9 @@ def dark(W, core, cells, some, feeds):
     """Pistons without power for some shot, though the segment is there that should give it"""
     src = V.sources(W, {s: cells[s] for s in core})
     return [i for i, (q, x, _, l) in enumerate(some) if feeds[i] <= set(core) and not all(V.lights(W, src, q, x, l, r, shot) for r in q.roles for shot in r.shots)]
+def torn(cells):
+    """How many pieces of glue each segment has too many: only glue takes along what is behind it"""
+    return sum(C.E.in_pieces([('Glue', *c) for c, k in v.items() if k == 'G']) - 1 for v in cells.values())
 def load(n):
     d = json.load(open(n)); W, some, feeds, _ = world(d['file'], d['core']); return d, W, [(p[0], x, p[2], tuple(l)) for p, x, l in zip(some, d['xs'], d['lanes'])], feeds, {int(s): {tuple(c): k for c, k in v} for s, v in d['cells'].items()}
 def save(out, f, core, cells, some, l, up, no=0): 

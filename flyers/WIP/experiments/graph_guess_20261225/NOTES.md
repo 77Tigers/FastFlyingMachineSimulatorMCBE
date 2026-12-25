@@ -191,6 +191,11 @@ A4 of the front (5). What is heavy in the 17 is glue: it alone does the reaching
 - `front.py` adds the next segment to such a loop (the twin at 18 beside 13 14 14, 45 s per try); not done yet for the loop with all power. The builder can not go on from a loop alone: it wants a flyer that flies.
 - **Next:** (1) `lighten.py` from the other 18 even builds and from new ones of `share.py` (LOW=1.8), power asked, core of three; 5 minutes each. (2) With the twin in the core from the start, as it can give some of that power. (3) Power through the glue of another segment in core.py (as `relays` in exact_layout.py): real flyers save blocks that way, here it is not allowed, so the last block may be there. (4) Then `front.py` for the rest at 16 to 18, `finish.py`, and the builder.
 
+### Power in core.py, and a mistake in its cuts (branch `lab-power2`, 20:09 to 22:40; `goal.py`, `loop3.py`, `repair.py`)
+
+- **core.py now knows two more ways to power a piston**: through the glue of another segment (`through` and `sources` in view.py, the rules of exact_layout.py), and a lightning rod gives power around itself, not only at what it faces. Check: of the 2,747 pistons of 60 flyers (40 of the bank, 20 of `best/`) 176 had no power that core.py knew; with the first 129, with both **0**. With every single segment free the solver finds a layout as light as the flyer again, on 11 of 12 flyers (not on `human_original_victim_observer`, not looked into).
+- **The loops 14 14 15 and 13 14 14 of the section above are torn**: the cuts (`--lazy`) took glue - rod - glue for one piece. Glue in pieces: 1, 2, 2 in both. They do not fly, so "the even reach fits in 14 14 14 but for power" is not shown. Fixed: core.py now uses `apart` of exact_layout.py. `repair.py` puts such states right, with as little more weight as it takes.
+
 ## What went wrong
 
 - "How long the builder works" is an input of the network, but there are hardly any long builds in the log, so guesses for 40,000 steps (`FAR=40000`) were nonsense. Leave FAR at 5000 until there are some hundred.

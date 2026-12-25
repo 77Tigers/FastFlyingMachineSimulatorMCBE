@@ -190,22 +190,7 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
     if getattr(a, 'plain', False): sol.parameters.randomize_search = True  # any answer will do
     st = sol.solve(M); end = time.time() + a.time - sol.wall_time; a.rounds = 1
     while getattr(a, 'lazy', False) and st in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        cuts = 0
-        for s in free:
-            put = {k: bool(sol.value(glue[k])) for k in glue if k[0] == s and (sol.value(glue[k]) or sol.value(solid[k]))}; left = set(put); near = lambda k: [(s, k[1] + d[1], k[2] + d[2], k[3] + d[0]) for d in E.DIRS]; pieces = []
-            while left:
-                k = max(left, key=lambda k: put[k]); piece, more = {k}, [k]; left.discard(k)
-                while more:
-                    k = more.pop()
-                    for to in near(k):
-                        if to in left and (put[k] or put[to]): left.discard(to); piece.add(to); more.append(to)
-                pieces.append(piece)
-            if len(pieces) > 1:
-                for one in pieces:  # from inside a piece to a block of another one only through a block around it
-                    wall = {to for k in one for to in near(k) if (s, *to[1:]) in glue} - one; wall = [glue[k] + solid[k] for k in wall]
-                    for u in one:
-                        for v in put:
-                            if v not in one: M.add(sum(wall) >= glue[u] + solid[u] + glue[v] + solid[v] - 1); cuts += 1
+        cuts = E.apart(M, sol, free, {(k[0], k[1:]): v for k, v in glue.items()})
         if not cuts: break
         if time.time() >= end: st = cp_model.UNKNOWN; break
         M.clear_hints(); [M.add_hint(v, sol.value(v)) for v in (*glue.values(), *solid.values(), *(v for at in place for v in at.values()))]
