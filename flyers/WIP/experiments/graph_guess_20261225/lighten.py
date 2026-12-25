@@ -3,7 +3,7 @@ core.py in small steps from what is there already: one or two (three) segments f
 import sys, os, json, time, random, glob, argparse
 from concurrent.futures import ProcessPoolExecutor
 sys.path.append(os.path.dirname(os.path.abspath(__file__)) + '/../pl14_theory_20261225'); import core as C, view as V
-PL = int(os.environ.get('PL', 14)); TIME = float(os.environ.get('TIME', 10)); SLIDES = float(os.environ.get('SLIDES', .15)); K = {}
+PL = int(os.environ.get('PL', 14)); TIME = float(os.environ.get('TIME', 10)); FAM = {}; SLIDES = float(os.environ.get('SLIDES', .15)); K = {}
 def world(f, core):
     if (f, tuple(core)) not in K:
         w, W = V.world(f); P = V.pistons(w, W); every = V.freed(w, W, P); index = [i for i, p in enumerate(every) if p[2] & set(core)]; cells = {s: {tuple(c[2:]): C.KIND.get(c[1], 'R') for c in w['cells'] if c[0] == s} for s in core}; K[f, tuple(core)] = W, [every[i] for i in index], [V.feeder(W, w, P[i]) for i in index], cells
@@ -16,13 +16,15 @@ def save(out, f, core, cells, some, l, up):
 def worker(a):
     out, sec, j = a; rng = random.Random(j + time.time()); end = time.time() + sec; count = {}
     while time.time() < end:
-        names = glob.glob(out + '/*.json'); names.sort(key=lambda n: (*map(int, os.path.basename(n).split('_')[:2]), rng.random())); n = names[min(len(names) - 1, int(rng.expovariate(1 / 5)))]
+        fam = {}
+        for n in glob.glob(out + '/*.json'): fam.setdefault(FAM.get(n) or FAM.setdefault(n, open(n).read(120).split('"')[3]), []).append(n)
+        names = rng.choice(list(fam.values())); names.sort(key=lambda n: (*map(int, os.path.basename(n).split('_')[:2]), rng.random())); n = names[min(len(names) - 1, int(rng.expovariate(1 / 5)))]
         try: d, W, some, feeds, cells = load(n)
         except ValueError: continue
         core = d['core']; l = dict(zip(core, d['loads'])); hot = [s for s in core if l[s] > PL]; aim = {s: max(PL, l[s]) for s in core}; down = bool(hot) and rng.random() < .6
-        s = rng.choice(hot or core); free = {s} | set(rng.sample(core, rng.choice([0, 1, 1, 2])))
+        s = rng.choice(hot or core); free = {s} | set(rng.sample(core, rng.choice([0, 0, 0, 1, 1, 1, 2] if down else [0, 0, 1])))
         if down: aim[s] -= 1
-        slide = rng.random() < SLIDES; o = argparse.Namespace(near=2 if len(free) == 1 else 1, margin=1, below=2, shift=int(slide), loose=False, verbose=False, off=[], hard=True, plain=down or rng.random() < .3, lazy=os.environ.get('LAZY', '1') == '1', jobs=1, pl=PL, aim=aim, time=TIME, extra=None)
+        slide = rng.random() < SLIDES; o = argparse.Namespace(near=2 if len(free) == 1 or rng.random() < .2 else 1, margin=rng.choice([1, 1, 2]), below=2, shift=int(slide), loose=False, verbose=False, off=[], hard=True, plain=True, lazy=os.environ.get('LAZY', '1') == '1', jobs=1, pl=PL, aim=aim, time=TIME, extra=None)
         st, new, moved = C.step(W, core, sorted(free), cells, some, feeds, o, rng); k = ('down' if down else 'same') + str(len(free)) + ('s' if slide else ''), st; count[k] = count.get(k, 0) + 1
         if new is None: continue
         g = C.loads(W, core, new, moved)

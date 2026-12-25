@@ -1,0 +1,2 @@
+# stops the python programs of this worktree whose command line has this text, and what they started: sh stop.sh "lighten.py out/t4"
+powershell -NoProfile -Command "\$n=0; Get-CimInstance Win32_Process -Filter \"name='python.exe'\" | Where-Object { \$_.CommandLine -like '*$1*' } | ForEach-Object { \$i=\$_.ProcessId; Get-CimInstance Win32_Process -Filter \"ParentProcessId=\$i\" | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force -ErrorAction SilentlyContinue }; Stop-Process -Id \$i -Force -ErrorAction SilentlyContinue; \$n++ }; \"\$n stopped\""
