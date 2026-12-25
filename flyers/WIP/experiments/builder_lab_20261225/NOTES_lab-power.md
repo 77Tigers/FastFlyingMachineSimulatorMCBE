@@ -41,7 +41,26 @@ A share is as likely as `8^-(blocks that it takes)`: a power block per column, o
 On the way: only "large columns first" (8 per move) gives the same at 3.33 bps but +1.55 +- 0.46 on seven_segments, where a column of three can only be powered by a third segment. 3 instead of 8: -0.80 instead of -1.01 on the four. 64: no
 difference on the large ones.
 
+On graphs of the bank that were not looked at before (5000 steps, 4 seeds): the blocks above 14, summed over the segments, and the weight, before and after.
+
+| Graph | above 14 | weight |
+| --- | --- | --- |
+| climbed_six_all_at_15 | 22.2 -> 17.2 | 17.71 -> 16.88 |
+| loop_of_3_two_at_15 | 5.0 -> 3.5 | 13.89 -> 13.73 |
+| loop_of_6_backs_at_15 | 15.5 -> 8.5 | 14.34 -> 13.80 |
+| loop_of_6_two_at_15 | 12.2 -> 12.0 | 14.41 -> 14.38 |
+| nine_segments_two_at_15 | 30.2 -> 15.8 | 17.31 -> 15.58 |
+| one_chain_11_segments_333 | 7.5 -> 6.8 | 14.20 -> 14.00 |
+| six_segments_333_pl15 | 12.2 -> 9.8 | 16.00 -> 15.58 |
+
+The PL15 flyers of the bank mostly share out their moves like that too: three or four pushers in one column with a redstone block of the victim. The exception is always the first push on its own (by a third segment or the own redstone) and the
+others by an own observer.
+
+**What is left of the upper bound** with this (three cores, 24 seeds): waiting pushers -0.39 +- 0.23 (was -1.21), everything about power at a wrong time -0.66 +- 0.33 (was -1.51).
+
 ## Gave nothing
+
+- Taking out all pistons of one power block together in a quarter of the "replace" turns: +0.12 +- 0.10 (seven graphs, 20 seeds).
 
 - One column of pistons that different segments bring (two arrows made one dot): +0.02 +- 0.03 (four graphs that have such arrows, 24 seeds).
 - A push that is too heavy or blocked does no harm in the simulator (the piston stays in and forgets it at the next tick without power). But the wrong moments are ticks at which the victim does move, and a failed push is not clean by the standard of
