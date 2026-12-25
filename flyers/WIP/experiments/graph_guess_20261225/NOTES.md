@@ -46,6 +46,13 @@ Two builds of the same graph agree with 0.92, so more than about 0.95 is not pos
 - After learning from its own climb: 15 14 16 14 13 12 11 (seven segments, **3 too many**, 150 builds after the start), after a longer build 15 14 15 15 13 14 13 12 (eight, 3 too many).
   **This is the family of `nine_segments_two_at_15`, found again without having seen it** (the same loop of three pushes, the same pulls, the same chain in front), about 350 builds from nothing and 200 of climbing.
 
+- Polished with 100,000 steps: **`best/eight_segments_two_at_15.flyer`: 15 14 15 14 13 14 13 11, 2 too many**, as good as the best known one with nine segments, and one segment smaller. Same family.
+- **Do graphs that are light after 5,000 steps stay the lightest?** (`stay.py`, 300 graphs built with 5,000 and 40,000 steps) Mostly: correlation 0.76 within one size, but only about half of the best quarter is the same.
+  40,000 steps cost about twice the time of 5,000 (starting the program is most of it), so from here on everything is built with 40,000 and the network guesses those (`FAR=40000`).
+- With that, what the guess writes weighs 15.5 to 15.8 on average (6 to 9 segments, all families) and 16.3 (`AWAY=1`: none of the known families).
+- `family.py`: the family of a graph is its loop of pushes, with the pushes inside and the pulls that every segment gets. Best of each family found so far: run `family.py 20`. New ones (nothing of them in the bank):
+  `A0:2p2l A2:2p2l A4:3p1l` 16 11 12 17 17 (8 too many, but 5 to spare), `A0:1p3l A2:3p1l A4:2p2l` 15 14 15 16 17, `A0:2p2l A2:2p2l A4:2p2l` 16 15 15 17 15, `A0:3p1l A3:4p0l G1:4p0l` 14 16 16 14 15 17.
+
 ## What went wrong
 
 - "How long the builder works" is an input of the network, but there are hardly any long builds in the log, so guesses for 40,000 steps (`FAR=40000`) were nonsense. Leave FAR at 5000 until there are some hundred.

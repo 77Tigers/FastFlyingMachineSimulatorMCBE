@@ -1,11 +1,13 @@
 """Learns, writes graphs that the guess likes, builds them, and so on: every part a short command.
 hunt.py think SECONDS SEED SIZES [N]   learns from all logs, changes graphs step by step (only guessing) and writes the N best to out/next.json, the same number for every size (SIZES like 5,6,7)
 hunt.py spread SEED SIZES N            instead of think: light graphs with chains in front and as copies, not chosen by the guess
+FAR=40000: what the guess is about, builds of so many steps. AWAY=1: no graphs of known_families.json
 hunt.py build SECONDS STEPS            builds those of out/next.json one at a time and adds them to out/log.jsonl
 hunt.py again SECONDS STEPS TOP [SIZES]  builds the TOP best graphs of the log for longer
+hunt.py long SECONDS STEPS SEED        builds light and not so light graphs of the logs for longer, to learn from
 hunt.py learn [SEED]                    only learns, also from the climbs (out/c_*/log.jsonl)
 hunt.py show [N]                       the best so far"""
-import sys, os, re, json, random, subprocess, time, collections, pickle, math
+import sys, os, re, json, random, subprocess, time, collections, pickle, math, threading
 import numpy as np
 import feats as F, data
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.abspath(here + '/../../../..'); exe = root + '/target/release/graph-construct.exe'; OUT = here + '/' + os.environ.get('OUT', 'out/hunt'); LOG = OUT + '/log.jsonl'; os.makedirs(OUT, exist_ok=True); FAR = int(os.environ.get('FAR', 5000))
@@ -111,6 +113,7 @@ def learn(seed=0):
     t = time.time(); R, K = rows(), data.climbs(glob.glob(here + '/out/c_*/log.jsonl')); G = net.Guess(members=5, epochs=int(os.environ.get('EPOCHS', 18)), light=3.).fit(R + K, seed); pickle.dump(G, open(OUT + '/model.pkl', 'wb')); print(len(R), 'graphs and', len(K), 'steps of climbs learned from,', round(time.time() - t), 's', flush=True); return G
 def think(seconds, seed, sizes, N):
     import net
+    import gclimb, family; away = gclimb.families(os.environ.get('AWAY'))
     began = time.time(); R = rows(); rng = random.Random(seed); model = OUT + '/model.pkl'
     G = pickle.load(open(model, 'rb')) if os.environ.get('SAME') and os.path.exists(model) else learn(seed)
     known = {name(r['words'], r['arrows']) for r in R}; per = 480 // len(sizes); chains = []; best = {}
@@ -130,7 +133,7 @@ def think(seconds, seed, sizes, N):
         heat = .12 * (1 - (time.time() - began) / seconds) ** 2 + .005; tries = []
         for i, c in enumerate(chains):
             for _ in range(2):
-                g = (c[1], c[2]) if c[4] is None else change(c[1], c[2], rng, c[4]); f = g and F.feats(*g, FAR)
+                g = (c[1], c[2]) if c[4] is None else change(c[1], c[2], rng, c[4]); f = g and (not away or c[4] is None or family.family(*g) not in away) and F.feats(*g, FAR)
                 if f: tries.append((i, *g, f))
         P = G.loads([t[3] for t in tries]); looked += len(tries)
         for (i, w, a, f), p in zip(tries, P):
@@ -144,8 +147,10 @@ def think(seconds, seed, sizes, N):
         words_seen = collections.Counter(); got = 0
         for (w, a), (v, p, u) in sorted(best.get(n, {}).items(), key=lambda x: x[1][0]):
             k = name(w, a); ws = min(tuple(sorted(F.turned(x, j) for x in w)) for j in range(0, 12, 2))
-            if k in known or words_seen[ws] >= 4: continue
-            known.add(k); words_seen[ws] += 1; got += 1; picked.append(dict(words=list(w), arrows=list(a), guess=[round(float(x), 1) for x in p], value=round(v, 3), unsure=round(u, 3)))
+            if k in known or words_seen[ws] >= 4 or away and family.family(w, a) in away: continue
+            fam = family.family(w, a)
+            if words_seen[fam] >= max(2, N // len(sizes) // 4): continue
+            words_seen[fam] += 1; known.add(k); words_seen[ws] += 1; got += 1; picked.append(dict(words=list(w), arrows=list(a), guess=[round(float(x), 1) for x in p], value=round(v, 3), unsure=round(u, 3)))
             if got >= N // len(sizes): break
         if got: print(n, 'segments: best guess', round(min(p['value'] for p in picked if len(p['words']) == n), 2), next(p['guess'] for p in picked if len(p['words']) == n))
     rng.shuffle(picked); json.dump(picked, open(OUT + '/next.json', 'w')); print(turn, 'turns,', looked, 'guesses,', len(picked), 'picked', round(time.time() - began), 's')
@@ -161,11 +166,17 @@ def report(done):
     if len(ok) > 3 and len(ok[0]['guess']) > 1: print('guess and build go together:', np.corrcoef([np.mean(r['guess']) for r in ok], [np.mean(r['loads']) for r in ok])[0, 1].round(2), '; middle of the average load', np.median([np.mean(r['loads']) for r in ok]).round(1))
     for n in sorted({len(r['words']) for r in ok}):
         x = sorted((r for r in ok if len(r['words']) == n), key=lambda r: cost(r['loads'])); print(n, 'segments: average', np.mean([np.mean(r['loads']) for r in x]).round(2), 'best', *[(round(float(np.mean(r['loads'])), 1), r['loads']) for r in x[:2]])
-def go(todo, seconds, steps):
-    began = time.time(); done = []
-    for p in todo:
-        if time.time() > began + seconds: break
-        nm = f'9_{int(time.time() * 100)}'; l = build(p['words'], p['arrows'], steps, p.get('seed', 1), f'{OUT}/{nm}.flyer' if steps > 5000 else None); r = dict(name=nm, words=p['words'], arrows=p['arrows'], loads=l, steps=steps, guess=p.get('guess', [0]), unsure=p.get('unsure')); note(r); done.append(r)
+def go(todo, seconds, steps, jobs=int(os.environ.get('JOBS', 2))):
+    from concurrent.futures import ThreadPoolExecutor
+    end = time.time() + seconds; lock = threading.Lock()
+    def one(j):
+        i, p = j
+        if time.time() > end: return
+        nm = f'9_{int(time.time() * 100)}{i % 10}'; out = f'{OUT}/{nm}.flyer'; l = build(p['words'], p['arrows'], steps, p.get('seed', 1), out); r = dict(name=nm, words=p['words'], arrows=p['arrows'], loads=l, steps=steps, guess=p.get('guess', [0]), unsure=p.get('unsure'))
+        if os.path.exists(out) and (steps <= 5000 or cost(l) > 2): os.remove(out)
+        with lock: note(r)
+        return r
+    with ThreadPoolExecutor(jobs) as pool: done = [r for r in pool.map(one, enumerate(todo)) if r]
     report(done); return done
 def ranked():
     """Every graph once, its best builds first; longer builds count as they are."""
@@ -178,6 +189,12 @@ if __name__ == '__main__':
     elif what == 'learn': learn(int(sys.argv[2]) if sys.argv[2:] else 0)
     elif what == 'spread': spread(int(sys.argv[2]), list(map(int, sys.argv[3].split(','))), int(sys.argv[4]))
     elif what == 'build': todo = json.load(open(OUT + '/next.json')); done = go(todo, float(sys.argv[2]), int(sys.argv[3])); json.dump(todo[len(done):], open(OUT + '/next.json', 'w')); print(len(todo) - len(done), 'left')
+    elif what == 'long':
+        # light and not so light graphs of all logs, to learn what long builds do
+        rng = random.Random(int(sys.argv[4])); sizes = range(5, 15); pools = {n: [rs[0] for rs in ranked() if len(rs[0]['words']) == n and all(x['steps'] <= 5000 for x in rs)] for n in sizes}; todo = []
+        for _ in range(400):
+            n = rng.choice([n for n in sizes if pools[n]]); r = pools[n].pop(min(int(rng.expovariate(1 / (15 + .03 * len(pools[n])))), len(pools[n]) - 1)); todo.append(dict(words=r['words'], arrows=r['arrows'], guess=[float(x) for x in r['loads']]))
+        go(todo, float(sys.argv[2]), int(sys.argv[3]))
     elif what == 'again':
         sizes = set(map(int, sys.argv[5].split(','))) if sys.argv[5:] else None; steps = int(sys.argv[3]); todo = []
         for rs in ranked():
