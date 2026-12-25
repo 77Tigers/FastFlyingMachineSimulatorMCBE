@@ -308,8 +308,7 @@ impl Builder<'_> {
         let plan = self.plan;
         let top = lay.loads.iter().copied().fold(0.0, f64::max);
         let parts: Vec<f64> = lay.loads.iter().map(|l| 1.3f64.powf(l - top)).collect();
-        let mut left = parts.iter().sum::<f64>() * self.part();
-        let s = (0..self.n).find(|&s| { left -= parts[s]; left < 0.0 }).unwrap_or(0);
+        let s = self.mixer.weighted(&parts);
         let touches = |p: &Point| p.ends.iter().any(|e| e.0 == s);
         // The first point of every orbit stands for all of it.
         let first = |orbit: &Range<usize>| (lay.points[orbit.start].job, lay.points[orbit.start].spot);

@@ -56,7 +56,8 @@ impl Builder<'_> {
             if options.iter().any(|images| !shoves(images)) && options.iter().any(shoves) {
                 options.retain(|images| shoves(images) == self.rich);
             }
-            let images = options.swap_remove(self.mixer.below(options.len()));
+            let likely: Vec<f64> = options.iter().map(|images| self.tables.likely[group][images[0].1]).collect();
+            let images = options.swap_remove(self.mixer.weighted(&likely));
             jobs.extend((0..g.shares[images[0].1].pistons).map(|i| (group, images[0].1, i)));
             for (group, share) in images {
                 if let Some(source) = self.tables.apart[group][share] {
@@ -81,8 +82,8 @@ impl Builder<'_> {
     /// A place in the flyer, mostly near one of the heavy segments.
     pub(super) fn somewhere(&mut self, state: &State, weights: &Weights) -> At {
         let loads = self.felt(weights);
-        let mut left = self.price.all(&loads) * self.mixer.below(1 << 20) as f64 / f64::from(1 << 20);
-        let heavy = (0..self.n).find(|&s| { left -= self.price.of(loads[s]); left < 0.0 }).unwrap_or(0);
+        let prices: Vec<f64> = loads.iter().map(|&load| self.price.of(load)).collect();
+        let heavy = self.mixer.weighted(&prices);
         let own: Vec<&Placed> = state.pistons.iter().filter(|p| self.plan.world.pistons[p.spot].victim == heavy || p.needs.iter().any(|n| n.0 == heavy)).collect();
         let mut any = || if own.is_empty() { state.pistons[self.mixer.below(state.pistons.len())].at } else { own[self.mixer.below(own.len())].at };
         (any().0, any().1)
