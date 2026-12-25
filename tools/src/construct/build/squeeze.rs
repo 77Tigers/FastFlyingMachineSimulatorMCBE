@@ -4,13 +4,10 @@ use super::{Builder, State, Weighed, Weights, At, Group, Bits, Job, Never, Place
 /// Changes a flyer near a place to make it lighter. Nothing if that does not work out, or if the energy would get above the last number.
 type Squeezer = fn(&mut Builder, &State, At, f64) -> Option<Weighed>;
 /// All squeezers: the name, how many of the turns it gets, and what it does.
-pub(super) const SQUEEZERS: [(&str, usize, Squeezer); 6] = [
+pub(super) const SQUEEZERS: [(&str, usize, Squeezer); 3] = [
     ("replace", 49, |b, state, at, most| b.replace(state, at, most)),
     ("share", 7, |b, state, at, most| b.reshare(state, at, most)),
     ("glue", 8, |b, state, at, most| b.reglue(state, at, most)),
-    ("untangle", 0, |b, state, at, _| b.untangle(state, at)),
-    ("loosen", 0, |b, state, at, most| b.loosen(state, at, most)),
-    ("beam", 0, |b, state, at, most| b.renew(state, at, most)),
 ];
 
 /// One in so many turns goes with what is seldom better and takes long to look through, see `Builder::rich`.
@@ -174,138 +171,5 @@ impl Builder<'_> {
         let s = next.segments(s).min().unwrap();
         self.prune(&mut next, s);
         Some(self.weigh(next))
-    }
-
-    /// So many segments that have pistons closest to a place, one of those that are images of each other.
-    fn crowd(&mut self, state: &State, at: At, count: usize) -> Vec<usize> {
-        let mut out = vec![];
-        for p in self.near(state, at) {
-            for s in p.needs.iter().map(|n| n.0) {
-                let s = state.segments(s).min().unwrap();
-                if out.len() < count && !out.contains(&s) {
-                    out.push(s);
-                }
-            }
-        }
-        out
-    }
-
-    /// The same pistons, other glue between them, for some segments at once.
-    fn untangle(&mut self, state: &State, at: At) -> Option<Weighed> {
-        self.steps += 1;
-        let count = 2 + self.mixer.below(3);
-        let mut all = self.crowd(state, at, count);
-        self.mixer.shuffle(&mut all);
-        let mut next = state.clone();
-        for s in all.iter().flat_map(|&s| state.segments(s)) { self.bare(&mut next, s); }
-        let bare = next.clone();
-        self.join(&bare, &mut next, &all)?;
-        for &s in &all { self.prune(&mut next, s); }
-        Some(self.weigh(next))
-    }
-
-    /// Takes pistons out and puts them back while what connects the segments around them is in nobody's way, and then connects those.
-    fn loosen(&mut self, state: &State, at: At, most: f64) -> Option<Weighed> {
-        use super::lab::knob;
-        let count = knob("lo_segs", 2.0) as usize + self.mixer.below(1 + knob("lo_more", 2.0) as usize);
-        let all = self.crowd(state, at, count);
-        let gone = Self::some(self.near(state, at).into_iter(), 1 + self.mixer.below(knob("lo_pist", 6.0) as usize));
-        let mut next = state.clone();
-        self.remove(&mut next, |p| gone.iter().any(|g| g.0 == p.orbit));
-        let old: Vec<Vec<At>> = (0..self.n).map(|s| next.glue[s].to_vec()).collect();
-        for s in all.iter().flat_map(|&s| state.segments(s)) { self.bare(&mut next, s); }
-        self.old.clone_from(&old);
-        self.loose = true;
-        let loose = self.insert_all(next, gone.into_iter().map(|g| g.1).collect(), most);
-        self.loose = false;
-        let old = std::mem::take(&mut self.old);
-        let c = &super::lab::COUNT;
-        let count = |i: usize| { c[i].fetch_add(1, std::sync::atomic::Ordering::Relaxed); };
-        count(0);
-        let next = loose?.0;
-        count(1);
-        let out = self.settle(next, &old)?;
-        count(2);
-        if self.energy(&out.1) > most { return None; }
-        count(3);
-        Some(out)
-    }
-
-    /// Connects a loose flyer with what connected it before, as far as that still fits.
-    fn settle(&mut self, mut next: State, old: &[Vec<At>]) -> Option<Weighed> {
-        let before = next.clone();
-        let keep = self.mixer.below(1000) < (1000.0 * super::lab::knob("lo_keep", 1.0)) as usize;
-        let mut order: Vec<usize> = (0..self.n).filter(|&s| next.leads(s)).collect();
-        self.mixer.shuffle(&mut order);
-        for &s in order.iter().filter(|_| keep) {
-            let atoms = self.atoms(&next);
-            for &at in &old[s] {
-                if !next.glue[s].contains(&at) { self.put(&mut next, &atoms, s, at); }
-            }
-        }
-        self.repeat(&before, &mut next)?;
-        self.tight(&next)
-    }
-
-    /// Connects a loose flyer. Who gets stuck goes first the next time.
-    fn tight(&mut self, loose: &State) -> Option<Weighed> {
-        let mut order: Vec<usize> = (0..self.n).filter(|&s| loose.leads(s)).collect();
-        self.mixer.shuffle(&mut order);
-        for _ in 0..super::lab::knob("lo_tries", 4.0) as usize {
-            match self.tie_up(loose, &order) {
-                Ok(next) => return Some(self.weigh(next)),
-                Err(stuck) => {
-                    order.retain(|&s| s != stuck);
-                    order.insert(0, stuck);
-                }
-            }
-        }
-        None
-    }
-
-    /// Takes all pistons of a segment out and puts them back, with several half-built flyers at a time.
-    fn renew(&mut self, state: &State, at: At, most: f64) -> Option<Weighed> {
-        use super::lab::knob;
-        let (wide, each, pist) = (knob("be_wide", 8.0) as usize, knob("be_each", 3.0) as usize, knob("be_pist", 10.0) as usize);
-        let s = self.crowd(state, at, 1)[0];
-        let near = self.near(state, at);
-        let own = near.into_iter().filter(|p| p.needs.iter().any(|n| n.0 == s));
-        let gone = Self::some(own, pist);
-        let mut next = state.clone();
-        let anew = self.mixer.below(1000) < (1000.0 * knob("be_share", 0.0)) as usize;
-        let groups: Vec<usize> = (0..self.plan.groups.len()).filter(|&g| anew && self.plan.groups[g].victim == s).collect();
-        let shares: Vec<(usize, usize)> = groups.iter().flat_map(|&g| state.choice[g].iter().filter_map(move |&share| state.shares(g, share))).flatten().collect();
-        next.choice.retain(|g, share| !shares.contains(&(g, share)));
-        let soft = knob("be_loose", 0.0) > 0.0;
-        self.remove(&mut next, |p| gone.iter().any(|g| g.0 == p.orbit) || shares.contains(&(p.job.0, p.job.1)));
-        let mut jobs: Vec<Job> = gone.into_iter().map(|g| g.1).filter(|job| !shares.contains(&(job.0, job.1))).collect();
-        for g in groups {
-            let new = self.share(&mut next, g)?;
-            jobs.extend(new);
-        }
-        if anew { self.rejoin(&mut next).ok()?; }
-        if soft {
-            self.old = (0..self.n).map(|s| next.glue[s].to_vec()).collect();
-            let all = self.crowd(state, at, 3);
-            for s in all.iter().flat_map(|&s| state.segments(s)) { self.bare(&mut next, s); }
-            self.loose = true;
-        }
-        self.mixer.shuffle(&mut jobs);
-        let mut beam = vec![self.weigh(next)];
-        for job in jobs {
-            let mut new: Vec<(f64, Weighed)> = vec![];
-            for one in &beam {
-                new.extend(self.inserts(one, job, 4, each, most).into_iter().map(|next| (self.energy(&next.1), next)));
-            }
-            new.sort_by(|a, b| a.0.total_cmp(&b.0));
-            new.truncate(wide);
-            beam = new.into_iter().map(|n| n.1).collect();
-        }
-        if !self.loose { return beam.into_iter().next(); }
-        self.loose = false;
-        let old = std::mem::take(&mut self.old);
-        let mut done: Vec<(f64, Weighed)> = beam.into_iter().filter_map(|b| self.settle(b.0, &old).map(|n| (self.energy(&n.1), n))).collect();
-        done.sort_by(|a, b| a.0.total_cmp(&b.0));
-        done.into_iter().next().map(|n| n.1)
     }
 }
