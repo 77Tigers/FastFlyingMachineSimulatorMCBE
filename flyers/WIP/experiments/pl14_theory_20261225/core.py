@@ -153,15 +153,18 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
                     if k[i] == c: M.add_implication(glue[k], there); M.add_implication(solid[k], there)
                 M.add(p <= c).only_enforce_if(there); M.add(q >= c).only_enforce_if(there)
         M.add(sum(ends) + 1 <= n)
-        for k in own:
+        for k in own if not getattr(a, 'lazy', False) else ():
             for d in E.DIRS:
                 to = (s, k[1] + d[1], k[2] + d[2], k[3] + d[0])
                 if to not in used: continue
                 way, f = M.new_bool_var(''), M.new_int_var(0, top, ''); M.add(f <= top * way); hint[f] = tree[1].get((k[1:], to[1:]), 0); hint[way] = hint[f] > 0; flow[to].append(f); flow[k].append(-f)
                 M.add_implication(solid[k], ~way)
                 M.add(used[to] == 1).only_enforce_if(way); M.add(used[k] == 1).only_enforce_if(way)
-        root = {k: M.new_bool_var('') for k in own}; M.add_exactly_one(root.values())
-        for k in own: src = M.new_int_var(0, top + 1, ''); hint[root[k]] = k[1:] == tree[0]; hint[src] = len(cells[s]) if hint[root[k]] else 0; M.add(src <= (top + 1) * root[k]); M.add_implication(root[k], glue[k]); M.add(src + sum(flow[k]) == used[k])
+        if getattr(a, 'lazy', False):  # in one piece only as far as it goes wrong (the cuts below); every block at least touches glue
+            for k in own: M.add(sum(glue[to] for d in E.DIRS if (to := (s, k[1] + d[1], k[2] + d[2], k[3] + d[0])) in used) >= used[k])
+        else:
+            root = {k: M.new_bool_var('') for k in own}; M.add_exactly_one(root.values())
+            for k in own: src = M.new_int_var(0, top + 1, ''); hint[root[k]] = k[1:] == tree[0]; hint[src] = len(cells[s]) if hint[root[k]] else 0; M.add(src <= (top + 1) * root[k]); M.add_implication(root[k], glue[k]); M.add(src + sum(flow[k]) == used[k])
         load, e = M.new_int_var(0, 40, ''), M.new_int_var(0, 12, ''); aim = a.aim.get(s, a.pl); M.add(e >= load - aim); M.add(e == 0) if getattr(a, 'hard', False) else None; hint[load] = was[s]; hint[e] = max(0, was[s] - aim)
         for t in W.segments[s].on: M.add(load >= n + sum(v for k, v in riders.items() if k[2:] == (s, t)))
         sum_loads = load; cost.append(200 * e + rng.randrange(1, 12) * load)
@@ -172,9 +175,30 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
     faces = hint.pop('faces')
     for v, h in hint.items(): M.add_hint(v, int(h))
     if a.verbose: print('model ready', len(M.proto.variables), len(M.proto.constraints), f'{time.time() - clock:.0f} s', flush=True)
-    sol = cp_model.CpSolver(); sol.parameters.max_time_in_seconds = a.time; sol.parameters.num_workers = a.jobs; sol.parameters.random_seed = rng.randrange(1 << 30); sol.parameters.hint_conflict_limit = 1000
+    sol = cp_model.CpSolver(); sol.parameters.max_time_in_seconds = a.time; sol.parameters.num_workers = a.jobs; sol.parameters.random_seed = rng.randrange(1 << 30); sol.parameters.hint_conflict_limit = 100 if getattr(a, 'lazy', False) else 1000
     if getattr(a, 'plain', False): sol.parameters.randomize_search = True  # any answer will do
-    st = sol.solve(M)
+    st = sol.solve(M); end = time.time() + a.time - sol.wall_time; a.rounds = 1
+    while getattr(a, 'lazy', False) and st in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        cuts = 0
+        for s in free:
+            put = {k: bool(sol.value(glue[k])) for k in glue if k[0] == s and (sol.value(glue[k]) or sol.value(solid[k]))}; left = set(put); near = lambda k: [(s, k[1] + d[1], k[2] + d[2], k[3] + d[0]) for d in E.DIRS]; pieces = []
+            while left:
+                k = max(left, key=lambda k: put[k]); piece, more = {k}, [k]; left.discard(k)
+                while more:
+                    k = more.pop()
+                    for to in near(k):
+                        if to in left and (put[k] or put[to]): left.discard(to); piece.add(to); more.append(to)
+                pieces.append(piece)
+            if len(pieces) > 1:
+                for one in pieces:  # from inside a piece to a block of another one only through a block around it
+                    wall = {to for k in one for to in near(k) if (s, *to[1:]) in glue} - one; wall = [glue[k] + solid[k] for k in wall]
+                    for u in one:
+                        for v in put:
+                            if v not in one: M.add(sum(wall) >= glue[u] + solid[u] + glue[v] + solid[v] - 1); cuts += 1
+        if not cuts: break
+        if time.time() >= end: st = cp_model.UNKNOWN; break
+        M.clear_hints(); [M.add_hint(v, sol.value(v)) for v in (*glue.values(), *solid.values(), *(v for at in place for v in at.values()))]
+        sol.parameters.max_time_in_seconds = max(1, end - time.time()); a.rounds += 1; st = sol.solve(M)
     if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE): return sol.status_name(st), None, None
     new = {s: ({} if s in free else dict(cells[s])) for s in core}
     for (s, *c), v in glue.items():
