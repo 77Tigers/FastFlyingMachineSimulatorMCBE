@@ -114,9 +114,9 @@ loop_of_3_two_at_15 3.0, **2** (as good as the flyer of the bank); six_segments_
 ### Pulls at the second move, with the victim's own power (no)
 
 In loop_of_3_two_at_15 one or two pulls at the fourth move became pulls at the second move by the own pusher, so that only two segments meet (11 graphs, 10,000 steps, 4 seeds): 25 blocks above 14 at best, 57 at worst, 15.9 to 18.9 per segment. The same graph
-unchanged has 5 above 14 after 4000 to 5000 steps. So what a pull is good for is the reaching back, not its power.
+unchanged has 3.5 above 14 on average after 5000 steps (4 seeds, before the merge). So what a pull is good for is the reaching back, not its power.
 
-## State at the end (08:40)
+## State at the end (08:30)
 
 One change is in the builder: a59b45e7, already in lab-round3. Nothing after it helped, and `tools/` here is the same as in lab-round3.
 
