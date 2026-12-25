@@ -46,6 +46,8 @@ fn change(l: &mut Layout, random: &mut Random) -> &'static str {
             "add power"
         }
     };
+    // What was counted while it flew says nothing about the changed one.
+    l.counted = None;
     l.settle();
     name
 }
