@@ -349,3 +349,20 @@ A chain of three pushed by one loop segment; every loop segment is pulled once, 
 - Longer loops with the same chain are heavier, also with 6 chain segments or with 2 to 4 loop segments that push the chain together (all with 60,000 steps only).
 - **The user's torus** (`flyers/bank/pl23/torus_24_segments_333`, mmwmmw, 4 rings of 6): the rear ring pushes itself twice and is pulled twice by the next ring, which again is pulled twice by the third.
   So every segment has its own puller, and that one pulls it twice: the dear version of the idea on both counts. Rings 1 to 3 have 5 to 7 pistons and mostly 11 to 16 glue. Start over, do not repair.
+
+### Helix or loop in front? (user, 04:00; `designs.py`, 3.33 bps, loop of 3 with 3 segments in front that pull it, 60,000 steps, 5 seeds, middle)
+
+| In front | back, per segment | front, per segment |
+|---|---|---|
+| **helix** (chain that starts at one point of the back) | **16.0** | 16.0 |
+| closed loop, pushed by the back at one point (2 + 2) | 17.7 | 18.3 |
+| closed loop, every segment pushed by the back too (2 + 2) | 19.7 | 19.7 |
+| nothing, bare loop | 16.7 | |
+| nothing, neighbours in the loop pull each other | 17.7 | |
+
+- They differ in one link: whether the front closes. By the law of reaching back every closed lap of pushes has to reach back 7; a helix has none in front, and all its pulls fit without reach.
+- mmmmww segments can only push each other with 4 ticks between them, so a segment that starts k pushes further is 2.33 k blocks ahead. The pull of the last move (8 ticks) needs 2.33: fits. The pull of the second move
+  (4 ticks later) needs 1.67, and the places are -2.33 and 4.67: 3 or 4 blocks off. **A second helix has the same places**, so it does not help either, unless it is hung on by another word or odd ticks.
+- Helix segments that pull each other as well (3 pushes + 1 pull, both links), 250,000 steps, 4 seeds: 94.0 in all against 94.5, the best 8 above 14 against 10. Equal within the noise, but worth a place in the next climbs.
+- **The estimate of the page** (`estimate_order.py`) counts pistons per moment, a row of glue per victim, shared power (2 pistons per block) and partners past 3. It is right within 1 block per segment for most of these graphs, but
+  too light for chains that do not pull back (2.6 at 3 bps, 3.4 at 3.33), and for a second pull at 3.33 bps (1.9). It does not charge for pushes of one victim that come from several segments, unless there are more than 3 partners.
