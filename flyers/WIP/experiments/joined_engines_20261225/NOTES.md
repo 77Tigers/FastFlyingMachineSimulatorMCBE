@@ -1,0 +1,26 @@
+# Two engines in one flyer (the user's idea, 2026-12-25)
+
+An engine that almost works (one segment two blocks too heavy, blocks to spare elsewhere), twice, or two different ones, so that they sort out each other's problems. All at 3.33 bps, mmmmww.
+
+## Merging finished engines: they do not bond (14:10 to 14:25)
+
+`join.py` puts two flyers side by side, as close as the constructor's physics accepts, and ranks the places: does each heavy segment have one of the other engine close to its jobs, that moves at the same ticks and has blocks to spare? Then `explore.py`
+lets `graph-construct explore --keep` work on them, and `links.py` counts what goes on between the two halves.
+
+- `nine_segments_one_at_16` twice, 6 places (2 by most lanes that are close, 240 s each; 4 of the best by the ranking, 50 s each): always 4 -> 4 too many. After it 0 or 4 moves go across, in 0 or 1 arrows. Bad places as a control were not run to the end.
+- Helpers are 5 to 6 blocks away even in the best places: packed engines have their glue around the busy ones, so nobody else gets near.
+
+## Growing together: they do (`../two_helixes_20261225/twins.py`, `grow.py`)
+
+The graph of the same engine twice, one arrow shared with the twin, built from nothing. 300,000 steps per copy, 6 seeds, blocks above 14 per copy:
+
+| | above 14 | weight per copy | highest |
+| --- | --- | --- | --- |
+| one copy alone | 3.5 +- 0.6, least 2 | 124.7 | 16 (15.7 on average) |
+| the twin makes 1 of the 3 pushes on the heavy one | 3.0 +- 0.3, least 2 | 122.5 | 15 in all six |
+| the twin makes 2 of the 3 pushes that the heavy one makes | 3.8 +- 0.3, least 3 | 122.4 | 15.5 |
+| the twin makes all 3 of them: the loops become one of six | see `out/`, least 2 twice | 119 and 120 for these two | 15 |
+
+The best: `14 15 14 14 15 15 14 14 14 15 12 13 12 11 13 12 11 12`, four of 18 segments one block too heavy, 14 blocks to spare. The explorer (120 s) got one to 15 15 15 15 14 14 13 13 13 13 13 13 12 12 12 12 11 11: 234 of 252.
+
+`grow.py` climbs through such graphs, see its head.

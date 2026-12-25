@@ -1,0 +1,101 @@
+"""Climbs through graphs of two equal engines that grow together: grow.py run EXE LOG MINUTES STEPS SEED FLYER.. | show LOG
+A graph is half a flyer: per segment who makes its moves, and whether that is one of its own copy or of the twin. The other half is the same with the copies exchanged, so the flyer may have half a turn of symmetry.
+One change: a move (or all that one other segment makes) comes from somebody else who moves at the right time; or a segment that moves nobody goes; or one more that only helps comes. Every graph is built from nothing,
+2 seeds at first and 6 if they look good. Its price is the mean number of blocks above 14 per copy, plus a tenth of its weight. LOG keeps every build, so a stopped climb goes on. The best flyers are beside the log.
+All segments make their moves in a row (mmmmww, 12 ticks): a push comes from one that starts 4 ticks later, a pull of the last move from one that starts 8 ticks later (rows.rs)."""
+import collections, json, math, os, random, re, statistics as st, subprocess, sys, tempfile, time
+from concurrent.futures import ThreadPoolExecutor
+LIMIT, CYCLE = 14, 12
+def start(word): return next(t for t in range(CYCLE) if word[t] == '1' and word[t - 2] == '0')
+# A graph: (starts, jobs) with jobs[v] = sorted ((kind, s, twin), moves)
+def read(exe, flyer):
+    """A flyer as half of a doubled one; if it is a double already (`half` says so by its name N.half) that is not looked for."""
+    text = subprocess.run([exe, 'timing', flyer], capture_output=True, text=True).stdout.splitlines(); starts = [start(l.split()[1]) for l in text if l.startswith('word')]
+    jobs = [{} for _ in starts]
+    for p in map(str.split, text):
+        if p[0] == 'arrow': jobs[int(p[1])][p[2], int(p[3]), 0] = int(p[4])
+    return starts, jobs
+def key(g): return json.dumps([g[0], [sorted([*k, m] for k, m in j.items()) for j in g[1]]])
+def unkey(k): starts, jobs = json.loads(k); return starts, [{(a, b, c): m for a, b, c, m in j} for j in jobs]
+def text(g):
+    starts, jobs = g; n = len(starts); word = lambda s: ''.join('1' if (t - s) % CYCLE in (0, 2, 4, 6) else '0' for t in range(CYCLE))
+    return ''.join(f'word {word(s)}\n' for s in starts * 2) + ''.join(f'arrow {v + n * c} {kind} {s + n * (c ^ twin)} {m}\n' for c in (0, 1) for v, j in enumerate(jobs) for (kind, s, twin), m in sorted(j.items()))
+def good(g):
+    starts, jobs = g; n = len(starts); joined = {0}; walk = [0]
+    if any(sum(j.values()) != 4 or sum(m for (k, _, _), m in j.items() if k == 'pull') > 1 for j in jobs): return False
+    near = collections.defaultdict(set)
+    for c in (0, 1):
+        for v, j in enumerate(jobs):
+            for _, s, twin in j: near[v + n * c].add(s + n * (c ^ twin)); near[s + n * (c ^ twin)].add(v + n * c)
+    while walk:
+        for b in near[walk.pop()] - joined: joined.add(b); walk.append(b)
+    return len(joined) == 2 * n
+def change(g, rng):
+    for _ in range(100):
+        starts, jobs = list(g[0]), [dict(j) for j in g[1]]; n = len(starts); kind = rng.random()
+        if kind < .06:  # one that moves nobody goes
+            idle = [i for i in range(n) if not any(s == i for j in jobs for _, s, _ in j)]
+            if not idle or n < 6: continue
+            i = rng.choice(idle); del starts[i], jobs[i]; jobs = [{(k, s - (s > i), t): m for (k, s, t), m in j.items()} for j in jobs]
+        elif kind < .12:  # a new one, pushed by one there is; it pulls the last move of that or of another one
+            s = rng.randrange(n); starts.append((starts[s] - 4) % CYCLE); jobs.append({('push', s, 0): 4})
+            v = [i for i in range(n) if (starts[n] - starts[i]) % CYCLE == 8]
+            if v:
+                v = rng.choice(v); j = jobs[v]
+                if not any(k == 'pull' for k, _, _ in j):
+                    a = rng.choice(list(j)); j[a] -= 1; j = {k: m for k, m in j.items() if m}
+                else: j = {(('pull', n, 0) if k[0] == 'pull' else k): m for k, m in j.items()}
+                if not any(k == 'pull' for k, _, _ in j): j['pull', n, 0] = 1
+                jobs[v] = j
+        else:
+            v = rng.randrange(n); j = jobs[v]; old = rng.choice(list(j)); many = j[old] if rng.random() < .5 else rng.randint(1, j[old])
+            pull = many == 1 and rng.random() < .4; later = 8 if pull else 4
+            who = [('pull' if pull else 'push', s, t) for s in range(n) for t in (0, 1) if (starts[s] - starts[v]) % CYCLE == later and ((('pull' if pull else 'push'), s, t) != old)]
+            if not who: continue
+            new = rng.choice(who); j[old] -= many; j[new] = j.get(new, 0) + many; jobs[v] = {k: m for k, m in j.items() if m}
+        if good((starts, jobs)) and key((starts, jobs)) != key(g): return starts, jobs
+    return None
+def price(loads): return sum(max(0, l - LIMIT) for l in loads) / 2 + sum(loads) / 20 / (len(loads) / 18)
+def table(log):
+    rows = collections.defaultdict(list)
+    if os.path.exists(log):
+        for r in map(json.loads, open(log)):
+            if r['loads']: rows[r['graph']].append(r['loads'])
+    return rows
+def show(log):
+    rows = table(log); print(len(rows), 'graphs,', sum(map(len, rows.values())), 'builds')
+    for k, L in sorted(rows.items(), key=lambda r: st.mean(map(price, r[1])) + (len(r[1]) < 6))[:12]:
+        best = min(L, key=price); print(f'{st.mean(sum(max(0, x - LIMIT) for x in l) / 2 for l in L):.2f} above per copy, least {min(sum(max(0, x - LIMIT) for x in l) / 2 for l in L)}, weight {st.mean(sum(l) / 2 for l in L):.1f}, {len(L)} builds, {len(best) // 2} segments | {sorted(best, reverse=True)}')
+def run():
+    exe, log, minutes, steps, seed = os.path.abspath(sys.argv[2]), sys.argv[3], float(sys.argv[4]), int(sys.argv[5]), int(sys.argv[6]); rng = random.Random(seed); end = time.time() + 60 * minutes; rows = table(log)
+    least = min((price(l) for L in rows.values() for l in L), default=99); top = min((sum(max(0, x - LIMIT) for x in l) for L in rows.values() for l in L), default=99)
+    def build(g, seeds):
+        nonlocal least, top
+        k = key(g); d = os.path.dirname(os.path.abspath(log)); path = os.path.join(d, f'now{seed}.t'); open(path, 'w').write(text(g))
+        def one(s):
+            out = os.path.join(d, f'now{seed}_{s}.flyer'); said = subprocess.run([exe, 'build', '--timing', path, '--steps', str(steps * 2 * len(g[0]) // 18), '--seed', str(s), '-o', out], capture_output=True, text=True).stdout
+            m = re.search(r'loads \[(.*?)\]', said); return s, out, [int(x) for x in m[1].split(',')] if m and '(0 problems)' in said else None
+        with ThreadPoolExecutor(2) as pool:
+            for s, out, loads in pool.map(one, seeds):
+                open(log, 'a').write(json.dumps(dict(graph=k, seed=s, loads=loads)) + '\n')
+                if not loads: continue
+                rows[k].append(loads); over = sum(max(0, x - LIMIT) for x in loads)
+                if over < top or over == top and price(loads) < least or over <= 3:
+                    name = os.path.join(d, f'over{over}_weight{sum(loads)}_{len(loads)}_{abs(hash(k)) % 9999}_{s}.flyer'); os.replace(out, name)
+                if over < top: top = over; print(f'{time.strftime("%H:%M")} {over} above 14 in all: {sorted(loads, reverse=True)} {os.path.basename(name)}', flush=True)
+                least = min(least, price(loads))
+    first = [read(exe, f) for f in sys.argv[7:]]
+    for g in first:  # the doubles that come of one loop out of two: all moves of one arrow by the twin
+        for v, j in enumerate(g[1]):
+            for a in j:
+                if time.time() > end: return
+                jobs = [dict(x) for x in g[1]]; m = jobs[v].pop(a); jobs[v][a[0], a[1], 1] = m; new = (g[0], jobs)
+                if good(new) and len(rows.get(key(new), [])) < 2: build(new, [1, 2])
+    mean = lambda k: st.mean(map(price, rows[k])) + 1.5 / len(rows[k]); tried = collections.Counter()
+    while time.time() < end:
+        pool = sorted((k for k in rows if rows[k]), key=lambda k: mean(k) + .15 * tried[k])[:8]
+        if len(rows[pool[0]]) < 6: build(unkey(pool[0]), range(len(rows[pool[0]]) + 1, 7)); continue
+        k = rng.choice(pool[:4] if rng.random() < .7 else pool); tried[k] += 1; new = change(unkey(k), rng)
+        if new and rng.random() < .3: new = change(new, rng) or new
+        if new and key(new) not in rows: build(new, [1, 2])
+if __name__ == '__main__': run() if sys.argv[1] == 'run' else show(sys.argv[2])
