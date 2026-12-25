@@ -64,3 +64,34 @@ core_b = a0:A0 a4:A4 a2:A2 h2:A2 h4:A4 k:K2; a2 p a0 3, h4 l a0 1, a0 p a4 3, h2
 helix3_b = a0:A0 a2:A2 a4:A4 h4:A4 h2:A2 h0:A0; a2 p a0 3, a4 p a2 3, a0 p a4 3, h4 l a0 1, h0 l a2 1, h2 l a4 1, a0 p h4 3, h2 l h4 1, h4 p h2 4, h2 p h0 4
 helix3_a = a0:A0 a2:A2 a4:A4 h4:A4 h2:A2 h0:A0; a2 p a0 3, a4 p a2 2, a0 l a2 1, a0 p a4 3, h4 l a0 1, h0 l a2 1, h2 l a4 1, a0 p h4 4, h4 p h2 4, h2 p h0 4
 helix3_ab = a0:A0 a2:A2 a4:A4 h4:A4 h2:A2 h0:A0; a2 p a0 3, a4 p a2 2, a0 l a2 1, a0 p a4 3, h4 l a0 1, h0 l a2 1, h2 l a4 1, a0 p h4 3, h2 l h4 1, h4 p h2 4, h2 p h0 4
+# k1_all, k2_two and k3_first had the pulls at the wrong place: a mmmwmw pushed by a4 stands right for the first move of a2 (0.9 off), not of a0 (4 off). Right:
+k2r = a0:A0 a2:A2 a4:A4 k:K2 r:K4; a2 p a0 4, a4 p a2 3, k l a2 1, a0 p a4 3, r l a4 1, a4 p k 3, a2 p k 1, a0 p r 3, a4 p r 1
+k3r = a0:A0 a2:A2 a4:A4 k:K2 r:K4 q:K0; a2 p a0 3, q l a0 1, a4 p a2 3, k l a2 1, a0 p a4 3, r l a4 1, a4 p k 3, a2 p k 1, a0 p r 3, a4 p r 1, a2 p q 3, a0 p q 1
+k3r_d = a0:A0 a2:A2 a4:A4 k:K2 r:K4 q:K0; a2 p a0 2, q l a0 1, a4 l a0 1, a4 p a2 2, k l a2 1, a0 l a2 1, a0 p a4 2, r l a4 1, a2 l a4 1, a4 p k 3, a2 p k 1, a0 p r 3, a4 p r 1, a2 p q 3, a0 p q 1
+# the lone move of k pulled by a0
+k1_a2_l = a0:A0 a2:A2 a4:A4 k:K2; a2 p a0 4, a4 p a2 3, k l a2 1, a0 p a4 4, a4 p k 3, a0 l k 1
+k1_a2_d = a0:A0 a2:A2 a4:A4 k:K2; a2 p a0 4, a4 p a2 2, k l a2 1, a0 l a2 1, a0 p a4 4, a4 p k 3, a2 p k 1
+k1_a2_dl = a0:A0 a2:A2 a4:A4 k:K2; a2 p a0 4, a4 p a2 2, k l a2 1, a0 l a2 1, a0 p a4 4, a4 p k 3, a0 l k 1
+core_l = a0:A0 a4:A4 a2:A2 h2:A2 h4:A4 k:K2; a2 p a0 3, h4 l a0 1, a0 p a4 3, h2 l a4 1, a0 l a2 1, a4 p a2 2, k l a2 1, h4 p h2 4, a0 p h4 4, a4 p k 3, a0 l k 1
+# the core with a second mmmwmw, for a4 or for a0
+core_r = a0:A0 a4:A4 a2:A2 h2:A2 h4:A4 k:K2 r:K4; a2 p a0 3, h4 l a0 1, a0 p a4 2, h2 l a4 1, r l a4 1, a0 l a2 1, a4 p a2 2, k l a2 1, h4 p h2 4, a0 p h4 4, a4 p k 3, a2 p k 1, a0 p r 3, a4 p r 1
+core_q = a0:A0 a4:A4 a2:A2 h2:A2 h4:A4 k:K2 q:K0; a2 p a0 2, h4 l a0 1, q l a0 1, a0 p a4 3, h2 l a4 1, a0 l a2 1, a4 p a2 2, k l a2 1, h4 p h2 4, a0 p h4 4, a4 p k 3, a2 p k 1, a2 p q 3, a0 p q 1
+# controls without mmmwmw
+helix2_a = a0:A0 a4:A4 a2:A2 h2:A2 h4:A4; a2 p a0 3, h4 l a0 1, a0 p a4 3, h2 l a4 1, a0 l a2 1, a4 p a2 3, h4 p h2 4, a0 p h4 4
+helix2_a4 = a0:A0 a4:A4 a2:A2 h2:A2 h4:A4 h0:A0; a2 p a0 3, h4 l a0 1, a0 p a4 3, h2 l a4 1, a0 l a2 1, a4 p a2 3, h4 p h2 4, a0 p h4 4, h2 p h0 4
+# an idle segment in front only gives power (helix2_a against helix2_a4: 20 -> 7). With two starts one such segment has the right phase for two pulls
+pw_k2 = a0:A0 a4:A4 a2:A2 h2:A2 h4:A4 k:K2; a2 p a0 3, h4 l a0 1, a0 p a4 3, h2 l a4 1, a0 l a2 1, a4 p a2 3, h4 p h2 4, a0 p h4 4, h4 p k 3, h2 p k 1
+pw_k0 = a0:A0 a4:A4 a2:A2 h2:A2 h4:A4 k:K0; a2 p a0 3, h4 l a0 1, a0 p a4 3, h2 l a4 1, a0 l a2 1, a4 p a2 3, h4 p h2 4, a0 p h4 4, h2 p k 3, h4 l k 1
+pw_k0_p = a0:A0 a4:A4 a2:A2 h2:A2 h4:A4 k:K0; a2 p a0 3, h4 l a0 1, a0 p a4 3, h2 l a4 1, a0 l a2 1, a4 p a2 3, h4 p h2 4, a0 p h4 4, h2 p k 3, a0 p k 1
+helix3_pw_k4 = a0:A0 a2:A2 a4:A4 h4:A4 h2:A2 h0:A0 k:K4; a2 p a0 3, a4 p a2 3, a0 p a4 3, h4 l a0 1, h0 l a2 1, h2 l a4 1, a0 p h4 4, h4 p h2 4, h2 p h0 4, h0 p k 3, h4 p k 1
+helix3_pw_k2 = a0:A0 a2:A2 a4:A4 h4:A4 h2:A2 h0:A0 k:K2; a2 p a0 3, a4 p a2 3, a0 p a4 3, h4 l a0 1, h0 l a2 1, h2 l a4 1, a0 p h4 4, h4 p h2 4, h2 p h0 4, h4 p k 3, h2 p k 1
+core_a_h0 = a0:A0 a4:A4 a2:A2 h2:A2 h4:A4 k:K2 h0:A0; a2 p a0 3, h4 l a0 1, a0 p a4 3, h2 l a4 1, a0 l a2 1, a4 p a2 2, k l a2 1, h4 p h2 4, a0 p h4 4, a4 p k 3, a2 p k 1, h2 p h0 4
+# loop whose neighbours pull each other, with one power giver pushed by a loop segment: mmmmww, or mmmwmw
+self3 = a0:A0 a2:A2 a4:A4; a2 p a0 3, a4 l a0 1, a4 p a2 3, a0 l a2 1, a0 p a4 3, a2 l a4 1
+self3_a = a0:A0 a2:A2 a4:A4 p:A4; a2 p a0 3, a4 l a0 1, a4 p a2 3, a0 l a2 1, a0 p a4 3, a2 l a4 1, a0 p p 4
+self3_k = a0:A0 a2:A2 a4:A4 p:K4; a2 p a0 3, a4 l a0 1, a4 p a2 3, a0 l a2 1, a0 p a4 3, a2 l a4 1, a0 p p 3, a4 p p 1
+# the hub with a mmwmmw in front of both chains: it starts exactly when both pulls fire. It may pull them too
+g1_f = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2; g p x 3, h l x 1, g p y 3, j l y 1, y p g 2, x p g 2, x p h 4, y p j 4, h p f 2, j p f 2
+g1_fl = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2; g p x 3, h l x 1, g p y 3, j l y 1, y p g 2, x p g 2, x p h 3, f l h 1, y p j 3, f l j 1, h p f 2, j p f 2
+# the same with a mmmmww in front of each
+g1_hh = x:A0 y:A3 g:G1 h:A4 j:A1 h2:A2 j2:A5; g p x 3, h l x 1, g p y 3, j l y 1, y p g 2, x p g 2, x p h 4, y p j 4, h p h2 4, j p j2 4
