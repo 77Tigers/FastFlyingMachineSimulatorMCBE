@@ -77,6 +77,18 @@ A4 of the front (5). What is heavy in the 17 is glue: it alone does the reaching
 - **Two arms** (loop of five, `ONLY=5`: also the A0 twice, each pushes the A4): both arms come out at 16 and nearly everything else at 14 or less: 14 **16** 13 13 **16** 14 12 12 14 13 **16**, 6 too many, but only 153 of 154 in all
   (`best/eleven_segments_loop_of_five.flyer`). Half the jobs save the arm only one block, as its glue is reach.
 
+### Where the reach sits (`reach.py`, after 07:50, with the law and `view.py` of lab-theory)
+
+- In `nine_segments_one_at_17` and `nine_segments_light_loop` the arm does **all 7** of the reach, the others 0. In `eight_segments_two_at_15`: 5, 2 and 0. In `eleven_segments_loop_of_five` both arms 7.
+- The arm with 7 weighs 17 = a bar of 8, a block at the back, a plate of 4 or 5 in front, 1 power, 3 pistons that ride. It can hardly be below 15. lab-theory: a segment with 2 or 3 of reach can weigh 14 at best. So the loop of four needs its
+  reach shared, like 1 (hub) 3 (arm) 3 (both A2).
+- **Moving reach by hand, exactly** (`move_reach.py`: the pushers of the arm go 1, 2 or 3 blocks back, the two A2 and the arm get new blocks): impossible for 2 and 3, also at PL20 and with pistons free to move one block: the lanes are full, the pushers of
+  the arm come where those of the two A2 are. For 1 block no layout either. So it needs other lanes, not a small change.
+- From nothing (`profiles.py`, `ladder.py`: 150 builds with 20,000 steps, the best third goes on for 60,000, 180,000, 540,000): 7 too many at best, nearly always 6 or 7 of the reach in one segment. One with 4.7 and 3.3: 15 15 13 14 16 15 11 14 14, 5 too many.
+- From `eight_segments_two_at_15` by splitting a segment of its loop (`out/c_split`): two A4 with one arm of 6: 13 15 16 13 15 13 13 13 13 14 11 13, 4 too many (`best/twelve_segments_two_hubs.flyer`).
+- All families in one climb (`out/c_all`, at most 5 per family, `SUM=1`): **`best/nine_segments_one_at_16.flyer`: 13 14 14 14 16 13 11 14 12, 2 too many and only one segment above 14**, 121 in all of 126.
+- `cycles.py`: mmmwmw loops have to reach less (1.4 to 1.7 per segment, mmmmww 2.3), but `kinds.py` says that all loops with mmmwmw or mmwmmw segments weigh 1 to 3 more per segment in the 7,500 builds so far.
+
 ## What went wrong
 
 - "How long the builder works" is an input of the network, but there are hardly any long builds in the log, so guesses for 40,000 steps (`FAR=40000`) were nonsense. Leave FAR at 5000 until there are some hundred.
