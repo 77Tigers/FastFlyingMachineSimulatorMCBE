@@ -316,3 +316,21 @@ Only 3 segments push exactly twice, so this does NOT answer 3 against 2. And the
 for a low PL: a segment with more pistons has to have less glue to be in the list at all.
 The one comparison we have (lab-hubs): a back with 2 pushes has one piston less, one or two blocks more.
 A fair test: the same graph with a push taken away and given to another segment.
+
+### The user's case: the front takes over one push (`loop_with_chains.py`, 03:45)
+
+The user compared the 3 bps loop of five (3 pushes each) with the loop of five that has a chain in front of every segment, which pulls it once. In the bank: `pushing_only_3bps` 13 to 14 per segment
+(10 to 11 blocks + 3 pistons); the loop of five in `human_3bps_original` 11 to 12, though it pushes a chain as well (7 to 8 blocks + 4 pistons); segments of `nineteen_segments_3bps` with 2 pushes and 1 pull: 7 + 3.
+
+Same builder, 60,000 steps, 3 or 4 seeds, average load of a loop segment:
+
+| Loop | bare loop | pushes a chain, no pull back | chain pulls it once | chain pulls it twice |
+|---|---|---|---|---|
+| 3 bps, five | 13.9 | 16.0 | **12.8** | 13.0 |
+| 3.33 bps, three | 16.6 | 20.5 | **18.1** | 20.3 |
+| 3.33 bps, six | 16.8 | 20.2 | **18.2** | 20.6 |
+
+- The first pull takes 2 to 3 off every loop segment. The second one (second move, by the second segment of the chain) gives nothing at 3 bps and costs 2 at 3.33 bps.
+- At 3 bps the pull more than pays for pushing a chain, at 3.33 bps it does not: that is the difference between PL10 and our PL15. So: get the pull without a chain per segment (one chain that pulls several).
+- **Wrong in an earlier answer:** the law of reaching back counts segments that push, not moves pushed. A third push of the same segment does not change the reach.
+- Not tried: a second pull in the first or third move, and other pullers for the second move.
