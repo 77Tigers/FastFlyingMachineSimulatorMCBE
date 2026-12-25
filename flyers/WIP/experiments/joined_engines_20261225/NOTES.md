@@ -76,3 +76,15 @@ Built (`first_pull.py`): six segments that all play the same part, one every 2 t
 | all others | 23.3 to 32.1 | 20.5 to 28.5 |
 
 Here the estimate ranks nearly perfectly, but it is 1 to 7 too low where there are many pulls.
+
+## Three arms for two loops (`third_arm.py`, 16:05 to 16:27)
+
+The arm is a bar of 8, more glue at both ends, and the pistons that it carries. With a third arm for the twins each makes 2 pushes in place of 3. 300,000 steps per 18 segments, 6 seeds, blocks above 14 in all:
+
+| | engine with the loop of 41 | engine with the loop of 44 |
+| --- | --- | --- |
+| twins, joined by the third push | 18.2 +- 1.0, arms 16.5 | **9.0 +- 0.7**, arms 15.7 |
+| with a third arm, the best of four ways | 16.0 +- 1.5 (least 9), arms 16.0 | 16.5 +- 0.7, arms 15.8 |
+| one copy with a second arm | 9.8 +- 1.0 (least 6), arms 15.8 | 10.7 +- 1.1, arms 15.7 |
+
+An arm hardly gets lighter by carrying less: 0.5 at best. The bar is what it costs. So an arm that makes the whole reach alone stays at 15 or 16 in what the builder makes, and what is left is a reach that is shared.
