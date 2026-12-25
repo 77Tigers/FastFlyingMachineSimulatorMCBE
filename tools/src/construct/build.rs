@@ -198,8 +198,9 @@ struct Builder<'a> {
     points: bool,
     /// Is the flyer loose: only the blocks that pistons need are there, and what connects them is an estimate?
     loose: bool,
-    /// Was there a place for the last piston, but a too heavy one?
-    full: bool,
+    /// Is there no sense in looking further away for a place for the last piston? Then there was one that is too heavy, or there were enough places and none
+    /// of them worked out.
+    settled: bool,
     /// Why the last piston could not be put in the last place that was tried, and how often it was what.
     why: Miss,
     misses: [usize; MISSES.len()],
@@ -208,7 +209,7 @@ struct Builder<'a> {
 
 impl<'a> Builder<'a> {
     fn new(plan: &'a Plan, tables: &'a Tables, mix: &[usize], seed: u64) -> Self {
-        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, alike: seed % 2 == 1, rich: false, points: false, loose: false, full: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
+        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, alike: seed % 2 == 1, rich: false, points: false, loose: false, settled: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
     }
 
     fn atoms(&self, state: &State) -> Vec<(Atom, At)> {

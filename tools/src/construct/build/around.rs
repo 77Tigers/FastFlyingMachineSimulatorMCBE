@@ -162,7 +162,7 @@ struct Place {
 
 impl Builder<'_> {
     /// The places that cost least: the price, the number of the option and the place. Also whether there are none only because all cost too much,
-    /// if `full` does not say so already.
+    /// if `settled` does not say so already.
     pub(super) fn cheapest(&mut self, state: &State, job: Job, atoms: &[(Atom, At)], area: &Area, w: &Window, market: &Market) -> (Vec<(f64, usize, At)>, bool) {
         let &Market { around, wants, options, riding, costs, loads, room, tries } = market;
         let (plan, seed) = (self.plan, self.mixer.next());
@@ -286,7 +286,7 @@ impl Builder<'_> {
         places.sort_unstable_by(|a, b| a.least.total_cmp(&b.least));
         let mut prices = vec![0.0; count];
         for &Place { least: lower, lane, x, at, masks: from } in &places {
-            if best.get(tries - 1).is_some_and(|last| lower > last.0) || lower > room && (self.full || !best.is_empty()) {
+            if best.get(tries - 1).is_some_and(|last| lower > last.0) || lower > room && (self.settled || !best.is_empty()) {
                 break;
             }
             let has = |i: usize| masks[from + i] >> (x % 64) & 1 == 1;
@@ -335,7 +335,7 @@ impl Builder<'_> {
                 }
             }
         }
-        let filled = best.is_empty() && !self.full && heavy.into_iter().any(|(all, at)| all.iter().any(|&o| free(options[o].0, at)));
+        let filled = best.is_empty() && !self.settled && heavy.into_iter().any(|(all, at)| all.iter().any(|&o| free(options[o].0, at)));
         (best, filled)
     }
 
