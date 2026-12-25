@@ -14,3 +14,6 @@ success lowers it for the flyer and a little for its relatives. (Checked before:
 
 Out of bounds: pieces cut from bank flyers (the user's veto). The bank graphs in `record.py` are only a track to race on.
 """
+
+**Later, from the user (20:50):** pieces of any size with the same rules, also a chain at the end or one segment. Power as a third kind of connection beside pushes and pulls (a piston needs power at a tick, a segment can give it): it hardly reaches, so pieces have to know their blocks for that. Steps
+with pieces only change what is around the connection: a way to very large graphs.
