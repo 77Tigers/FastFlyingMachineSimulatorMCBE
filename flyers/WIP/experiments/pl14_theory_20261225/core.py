@@ -20,7 +20,7 @@ def loads(W, S, cells, some):
                     if s in r.by[t] and any(abs(cy - y) + abs(cz - z) <= 1 and t in W.carried(k, s, r, (cy, cz) != (y, z), cx - x) for k, cy, cz, cx in own): ride[t].add((q.key, r.shots))
         out[s] = len(own) + max((len(v) for v in ride.values()), default=0)
     return out
-def power(M, W, core, free, cells, some, mine, rest, place, glue, solid, around, feeds, hint):
+def power(a, M, W, core, free, cells, some, mine, rest, place, glue, solid, around, feeds, hint):
     """Which way everything faces, that every piston gets power when it fires (if the segment that does that in the flyer is there), and that none gets it at a wrong time."""
     where = collections.defaultdict(list); lit = collections.defaultdict(list); both = {}; faces = hint['faces'] = {}
     for f in core:
@@ -45,9 +45,10 @@ def power(M, W, core, free, cells, some, mine, rest, place, glue, solid, around,
                     if z not in free and any((to[0], to[1], x2) in cells[z] and cells[z][to[0], to[1], x2] == 'G' and W.faces(s, on, z, x2 - to[2]) for x2 in range(to[2] - E.FAR, to[2] + E.FAR + 1)): M.add(f == 0)
         M.add(sum(some_) == v)
     for (s, to, on), v in both.items(): M.add_implication(v, glue[s, *to]); M.add_bool_or(~v, *lit[s, to, (E.POWER, on)]); where[to[:2]].append((s, to[2], (E.POWER, on), v)); hint[v] = hint[glue[s, *to]] and any(hint[f] for f in lit[s, to, (E.POWER, on)])
-    def one(q, x, l, v, need):
+    def one(q, x, l, v, need, deaf=False):
         near = [(side, *b) for side, lane in [(False, l)] + [(True, (l[0] + p, l[1] + r)) for p, r in E.SIDES] for b in where.get(lane, ())]
         for side, s, x2, kind, u in near:
+            if deaf: break
             if W.trouble(kind, s, q, side, x2 - x):
                 if u is None: M.add(v == 0) if v is not None else None
                 else: M.add_bool_or(~u, *([~v] if v is not None else []))
@@ -57,7 +58,7 @@ def power(M, W, core, free, cells, some, mine, rest, place, glue, solid, around,
                 ways = [u for side, s, x2, kind, u in near if W.fires(kind, s, q, r, side, x2 - x, shot)]
                 if all(u is not None for u in ways): M.add_bool_or(*ways, *([~v] if v is not None else []))
     for at, i in zip(place, mine):
-        for (*l, x), v in at.items(): one(some[i][0], x, tuple(l), v, feeds[i] <= set(core))
+        for (*l, x), v in at.items(): one(some[i][0], x, tuple(l), v, feeds[i] <= set(core), i in getattr(a, 'deaf', ()))
     for i in rest: one(*some[i][:2], some[i][3], None, feeds[i] <= set(core))
 def hang(cells):
     """From one block of glue to all others of a segment: that block, and how many hang on each step."""
@@ -136,10 +137,10 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
             if 'clash' not in a.off and W.pistons_clash(q, p, d + n - m):
                 for l in lanes: M.add_bool_or(~place[i][*l, some[mine[i]][1] + m], ~place[j][*l, some[mine[j]][1] + n])
     if a.loose: V.need_power(M, W, free, [some[i] for i in mine], place, glue, solid, around, {k for k, i in enumerate(mine) if feeds[i] <= set(free) and 'power' not in a.off}); hint['faces'] = {}
-    else: power(M, W, core, free, cells, some, mine, rest, place, glue, solid, around, feeds, hint)
+    else: power(a, M, W, core, free, cells, some, mine, rest, place, glue, solid, around, feeds, hint)
     cost = []; was = loads(W, core, cells, some)
     for s in free:
-        own = [k for k in glue if k[0] == s]; used = {k: glue[k] + solid[k] for k in own}; flow = collections.defaultdict(list); n = M.new_int_var(1, a.pl + 6, ''); M.add(n == sum(used.values())); ends = []; top = a.pl + 4; hint[n] = len(cells[s]); tree = hang(cells[s]); inside = lambda c: c in cells[s]
+        own = [k for k in glue if k[0] == s]; used = {k: glue[k] + solid[k] for k in own}; flow = collections.defaultdict(list); n = M.new_int_var(1, a.pl + 6, ''); M.add(n == sum(used.values())); ends = []; top = getattr(a, 'blocks', None) or a.pl + 4; M.add(n <= top); hint[n] = len(cells[s]); tree = hang(cells[s]); inside = lambda c: c in cells[s]
         for i in range(1, 4):
             low, high = min(k[i] for k in own), max(k[i] for k in own); p, q = M.new_int_var(low, high, ''), M.new_int_var(low, high, ''); ends.append(q - p); have = [c[i - 1] for c in cells[s]] or [low]; hint[p], hint[q] = min(have), max(have)
             for c in range(low, high + 1):
