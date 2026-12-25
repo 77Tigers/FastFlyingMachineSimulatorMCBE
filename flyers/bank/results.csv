@@ -275,3 +275,5 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 15,climbed_six_all_at_15,13,3345,3332,87,20000
 15,six_segments_three_at_14,12,3344,3332,84,20000
 15,nine_segments_two_at_15,6,3339,3333,121,30000
+16,ring_of_6_with_two_pulling_chains_333,9,3343,3334,232,53332
+16,nine_segments_loop_of_three_at_42_333,6,3340,3334,124,30000

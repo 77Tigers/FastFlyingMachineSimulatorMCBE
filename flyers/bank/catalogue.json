@@ -777,6 +777,24 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl16/nine_segments_loop_of_three_at_42_333.flyer": {
+      "sha256": "5c066b73db1fc3220a6e2645ded4d839501da86aa501a4835aa9e7ce514c6a11",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
+      "extensions": 30000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl16/ring_of_6_with_two_pulling_chains_333.flyer": {
+      "sha256": "6b8901af99177b3123eba847640533e4558dfac800e9fa3afc153e3efc0cb7f8",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
+      "extensions": 53332,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl16/six_segments_3p33.flyer": {
       "sha256": "dfb7edf8608e7fc590441f7c4c46fd418711c371818753a277cee0eb8ec20d39",
       "ticks": 10000,
