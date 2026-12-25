@@ -18,5 +18,16 @@ def load(files, bank=True):
         q['loads'] = np.mean(q['runs'], 0).astype(np.float32); q['f'] = feats(q['words'], q['arrows'], q['steps'])
         if q['f'] is not None: rows.append(q)
     return rows, len(out) - len(rows)
+def climbs(files):
+    """The builds of climbs, that go on from a flyer."""
+    from feats import change_of
+    out = []
+    for f in files:
+        for l in open(f):
+            r = json.loads(l)
+            if not r.get('loads') or 'pw' not in r: continue
+            a = [tuple(x) for x in r['arrows']]; x = feats(r['words'], a, r['steps'], change_of(r['words'], a, r['old'], r['pw'], [tuple(y) for y in r['pa']], r['parent']))
+            if x is not None: out.append(dict(words=r['words'], arrows=a, runs=[r['loads']], loads=np.array(r['loads'], np.float32), f=x, src=os.path.basename(os.path.dirname(f)), steps=r['steps'], weight=4, parent=r['parent'], told=r.get('guess')))
+    return out
 if __name__ == '__main__':
     import time; t = time.time(); R, bad = load([OLD]); print(len(R), 'rows', bad, 'cannot', time.time() - t, 's')

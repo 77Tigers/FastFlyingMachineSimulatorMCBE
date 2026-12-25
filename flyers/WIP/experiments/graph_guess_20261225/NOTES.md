@@ -37,6 +37,12 @@ Two builds of the same graph agree with 0.92, so more than about 0.95 is not pos
 - Longer builds of the first graphs it wrote (40,000 steps, one seed): six segments 15 15 13 16 16 15 (6 too many), five segments 15 14 15 16 17 (6 too many). **Nothing yet that is closer to PL14 than what was known**
   (six segments: 3 too many, nine: 2).
 
+- **A climb in which the guess picks one of 60 changes** (`gclimb.py`), against any change, from the same flyer (`six_with_one_mmmwmw_by_solver`, 8 too many), 5,000 steps per build: 5 too many after 48 builds, 7 after 6.
+  The blind one had found nothing lighter after 107 builds.
+- **A core written by the guess from nothing**: seven segments, 11 15 16 14 15 15 15 (6 too many) with 40,000 steps, three kinds of moves only (A2 A2 A2 A4 A4 A0 A0). The climb from it: 15 14 16 15 11 14 (six segments, **4 too many**)
+  after 20 builds, also seven and nine segments with 4. No flyer of the bank was used. Known best: 3 with six.
+- `hunt.py learn` now also learns from the climbs, with what the flyer weighed before and what changed as input.
+
 ## What went wrong
 
 - "How long the builder works" is an input of the network, but there are hardly any long builds in the log, so guesses for 40,000 steps (`FAR=40000`) were nonsense. Leave FAR at 5000 until there are some hundred.

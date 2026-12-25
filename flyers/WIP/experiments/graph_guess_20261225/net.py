@@ -1,7 +1,7 @@
 """The guess: a small network that passes messages along the arrows and says what every segment will weigh after a build of 5,000 steps. An ensemble: how much its members differ is how unsure it is."""
 import numpy as np, torch, time
 import torch.nn as nn
-from feats import EDGE, NODE, NKEY, STAT
+from feats import EDGE, NODE, NKEY, STAT, EXTRA
 torch.set_num_threads(2); dev = 'cuda' if torch.cuda.is_available() else 'cpu'
 class Lin(nn.Module):
     """A linear layer for all members at once: every tensor is members x rows x width."""
@@ -25,6 +25,9 @@ class Pack:
         self.n = np.array([len(f[0]) for f in fs]); self.m = m = np.array([len(f[1]) for f in fs]); G, N, M = len(fs), self.n.max(), m.max(); t = lambda x: torch.as_tensor(x, device=dev); on, em = np.arange(N)[None] < self.n[:, None], np.arange(M)[None] < m[:, None]
         B = np.zeros((G, N, 3), np.float32); B[on] = np.eye(3, dtype=np.float32)[np.concatenate([f[0] for f in fs])]; E = np.zeros((G, M, STAT + 4), np.float32); E[em] = np.concatenate([f[4] for f in fs]); S = np.zeros((G, M, 3), np.int64)
         for j in (0, 1, 2): S[..., j][em] = np.concatenate([f[1 + j] for f in fs])
+        L = np.zeros((G, N, EXTRA), np.float32)
+        for i, f in enumerate(fs):
+            if f[6] is not None: L[i, :len(f[6])] = f[6]
         self.on, self.em, self.S = t(on), t(em), t(S); B, E = t(B), t(E); src, dst = self.S[..., 0], self.S[..., 1]
         # tension: places along x so that the steps fit as well as possible, what is left is reach
         O = nn.functional.one_hot(dst, N).float() - nn.functional.one_hot(src, N).float(); O = O * self.em[..., None]; w = E[..., STAT]; off = E[..., 14]
@@ -33,7 +36,7 @@ class Pack:
         add = lambda at, x: B.new_zeros(G, N, x.shape[2]).scatter_add_(1, at[..., None].expand_as(x), x * self.em[..., None]); one = torch.ones_like(w)[..., None]; w = w[..., None]; pull = E[..., STAT + 1:STAT + 2]
         ride = add(src, E[..., 4:8]) + add(dst, E[..., 8:12]); most = lambda at, x: B.new_zeros(G, N).scatter_reduce_(1, at, x * self.em, 'amax'); hi = torch.maximum(most(dst, r / 2), most(src, -r / 2)); lo = torch.maximum(most(dst, -r / 2), most(src, r / 2)); reach = (hi + lo)[..., None]; size = t(self.n).float()[:, None, None]
         whole = torch.cat([size / 8, reach.sum(1, keepdim=True) / size, reach.amax(1, keepdim=True), t(np.array([np.log2(f[5] / 5000) for f in fs], np.float32))[:, None, None]], 2).expand(G, N, 4)
-        self.X = torch.cat([B, ride, ride.amax(2, keepdim=True), add(src, w), add(src, one), add(dst, one), add(dst, w * pull), add(src, w * pull), reach, whole], 2)
+        self.X = torch.cat([B, ride, ride.amax(2, keepdim=True), add(src, w), add(src, one), add(dst, one), add(dst, w * pull), add(src, w * pull), reach, whole, t(L)], 2)
     def pick(self, i):
         i = torch.as_tensor(i, device=dev); on, em = self.on[i], self.em[i]; size = on.sum(1); at = torch.cumsum(size, 0) - size; S = self.S[i]; g = torch.arange(len(i), device=dev)
         return self.X[i][on], (S[..., 0] + at[:, None])[em], (S[..., 1] + at[:, None])[em], S[..., 2][em], self.E[i][em], g[:, None].expand(on.shape)[on], len(i)

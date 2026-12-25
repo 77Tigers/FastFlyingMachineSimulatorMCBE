@@ -3,6 +3,7 @@ hunt.py think SECONDS SEED SIZES [N]   learns from all logs, changes graphs step
 hunt.py spread SEED SIZES N            instead of think: light graphs with chains in front and as copies, not chosen by the guess
 hunt.py build SECONDS STEPS            builds those of out/next.json one at a time and adds them to out/log.jsonl
 hunt.py again SECONDS STEPS TOP [SIZES]  builds the TOP best graphs of the log for longer
+hunt.py learn [SEED]                    only learns, also from the climbs (out/c_*/log.jsonl)
 hunt.py show [N]                       the best so far"""
 import sys, os, re, json, random, subprocess, time, collections, pickle, math
 import numpy as np
@@ -105,12 +106,14 @@ def rows():
     for r in R: r['weight'] = 1 if len(r['words']) < 5 or r['src'] == 'out' else 4
     return R
 def read(): return data.load(([data.OLD] if not os.environ.get('NO_OLD') else []) + ([LOG] if os.path.exists(LOG) else []), bank=False)[0]
+def learn(seed=0):
+    import net, glob
+    t = time.time(); R, K = rows(), data.climbs(glob.glob(here + '/out/c_*/log.jsonl')); G = net.Guess(members=5, epochs=int(os.environ.get('EPOCHS', 18)), light=3.).fit(R + K, seed); pickle.dump(G, open(OUT + '/model.pkl', 'wb')); print(len(R), 'graphs and', len(K), 'steps of climbs learned from,', round(time.time() - t), 's', flush=True); return G
 def think(seconds, seed, sizes, N):
     import net
     began = time.time(); R = rows(); rng = random.Random(seed); model = OUT + '/model.pkl'
-    if os.environ.get('SAME') and os.path.exists(model): G = pickle.load(open(model, 'rb'))
-    else: G = net.Guess(members=5, epochs=int(os.environ.get('EPOCHS', 18)), light=3.).fit(R, seed); pickle.dump(G, open(model, 'wb'))
-    print(len(R), 'graphs learned from,', round(time.time() - began), 's', flush=True); known = {name(r['words'], r['arrows']) for r in R}; per = 480 // len(sizes); chains = []; best = {}
+    G = pickle.load(open(model, 'rb')) if os.environ.get('SAME') and os.path.exists(model) else learn(seed)
+    known = {name(r['words'], r['arrows']) for r in R}; per = 480 // len(sizes); chains = []; best = {}
     for n in sizes:
         pool = sorted((r for r in R if len(r['words']) == n), key=lambda r: cost(r['loads']))[:200]; less = sorted((r for r in R if 5 <= len(r['words']) < n), key=lambda r: cost(r['loads']))[:200]
         for i in range(per):
@@ -148,7 +151,8 @@ def think(seconds, seed, sizes, N):
     rng.shuffle(picked); json.dump(picked, open(OUT + '/next.json', 'w')); print(turn, 'turns,', looked, 'guesses,', len(picked), 'picked', round(time.time() - began), 's')
 def text(words, arrows): return '\n'.join(['word ' + w for w in words] + [f'arrow {v} {k} {s} {c}' for v, k, s, c in arrows]) + '\n'
 def build(words, arrows, steps, seed=1, out=None, start=None):
-    said = subprocess.run([exe, 'build', *(['--from', start] if start else []), '--steps', str(steps), '--seed', str(seed), '-o', out or OUT + '/last.flyer'], input=text(words, arrows), capture_output=True, text=True).stdout; m = re.search(r'loads \[(.*?)\]', said); return list(map(int, m[1].split(', '))) if m else None
+    t = (out or OUT + '/last') + '.t'; open(t, 'w').write(text(words, arrows))  # with --from the builder does not read standard input
+    said = subprocess.run([exe, 'build', *(['--from', start] if start else []), '--timing', t, '--steps', str(steps), '--seed', str(seed), '-o', out or OUT + '/last.flyer'], capture_output=True, text=True).stdout; os.remove(t); m = re.search(r'loads \[(.*?)\]', said); return list(map(int, m[1].split(', '))) if m else None
 def note(r):
     with open(LOG, 'a') as f: f.write(json.dumps(r) + '\n')
 def short(words, arrows): return ' '.join(F.NAMES[w] for w in words) + ' | ' + ' '.join(f"{s}{'p' if k == 'push' else 'l'}{v}{'x' + str(c) if c > 1 else ''}" for v, k, s, c in arrows)
@@ -161,7 +165,7 @@ def go(todo, seconds, steps):
     began = time.time(); done = []
     for p in todo:
         if time.time() > began + seconds: break
-        l = build(p['words'], p['arrows'], steps, p.get('seed', 1)); r = dict(name=f'9_{int(time.time() * 100)}', words=p['words'], arrows=p['arrows'], loads=l, steps=steps, guess=p.get('guess', [0]), unsure=p.get('unsure')); note(r); done.append(r)
+        nm = f'9_{int(time.time() * 100)}'; l = build(p['words'], p['arrows'], steps, p.get('seed', 1), f'{OUT}/{nm}.flyer' if steps > 5000 else None); r = dict(name=nm, words=p['words'], arrows=p['arrows'], loads=l, steps=steps, guess=p.get('guess', [0]), unsure=p.get('unsure')); note(r); done.append(r)
     report(done); return done
 def ranked():
     """Every graph once, its best builds first; longer builds count as they are."""
@@ -171,6 +175,7 @@ def ranked():
 if __name__ == '__main__':
     what = sys.argv[1]
     if what == 'think': think(float(sys.argv[2]), int(sys.argv[3]), list(map(int, sys.argv[4].split(','))), int(sys.argv[5]) if sys.argv[5:] else 60)
+    elif what == 'learn': learn(int(sys.argv[2]) if sys.argv[2:] else 0)
     elif what == 'spread': spread(int(sys.argv[2]), list(map(int, sys.argv[3].split(','))), int(sys.argv[4]))
     elif what == 'build': todo = json.load(open(OUT + '/next.json')); done = go(todo, float(sys.argv[2]), int(sys.argv[3])); json.dump(todo[len(done):], open(OUT + '/next.json', 'w')); print(len(todo) - len(done), 'left')
     elif what == 'again':
@@ -179,7 +184,7 @@ if __name__ == '__main__':
             r = rs[0]
             if sizes and len(r['words']) not in sizes or any(x['steps'] >= steps for x in rs): continue
             todo.append(dict(words=r['words'], arrows=r['arrows'], guess=[float(x) for x in r['loads']]))
-        for r in sorted((x for x in go(todo[:int(sys.argv[4])], float(sys.argv[2]), steps) if x['loads']), key=lambda r: cost(r['loads']))[:5]: print(r['loads'], short(r['words'], r['arrows']))
+        for r in sorted((x for x in go(todo[:int(sys.argv[4])], float(sys.argv[2]), steps) if x['loads']), key=lambda r: cost(r['loads']))[:5]: print(r['name'], r['loads'], short(r['words'], r['arrows']))
     else:
         for n in range(3, 17):
             for rs in [x for x in ranked() if len(x[0]['words']) == n][:int(sys.argv[2]) if sys.argv[2:] else 3]:

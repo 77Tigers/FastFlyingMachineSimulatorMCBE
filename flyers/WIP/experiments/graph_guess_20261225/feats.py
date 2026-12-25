@@ -44,8 +44,17 @@ def arrows_in(v, mine):
     sh = shares(v, mine)
     if sh is None: return None
     return np.array([np.concatenate([sum(w * ways(v, s, k)[t] for t, w in g.items()), [c, k == 'pull', len(ways(v, s, k)), len(g)]]) for (s, k, c), g in zip(mine, sh)], np.float32)
-EDGE = STAT + 4 + 2; NODE = 3 + 15
-def feats(words, arrows, steps=5000):
+EDGE = STAT + 4 + 2; EXTRA = 5; NODE = 3 + 15 + EXTRA
+def change_of(words, arrows, old, pw, pa, pl):
+    """What a flyer was before, for a build that goes on from it. old: which segment of the parent each one is, or None. Per segment: 1, its load, moves with another partner, jobs won and lost."""
+    x = np.zeros((len(words), EXTRA), np.float32); at = {o: j for j, o in enumerate(old) if o is not None}; d = collections.Counter({(v, k, s): c for v, k, s, c in arrows}); mean = float(np.mean(pl)); x[:, 0] = 1
+    for j, o in enumerate(old): x[j, 1] = (pl[o] if o is not None else mean) - 15; x[j, 2] = 4 * (o is None or words[j] != pw[o])
+    d.subtract({(at.get(v, -1), k, at.get(s, -1)): c for v, k, s, c in pa if v in at})
+    for (v, k, s), c in d.items():
+        if c > 0: x[v, 2] += c; x[s, 3] += c
+        elif c < 0 and s >= 0: x[s, 4] -= c
+    return x
+def feats(words, arrows, steps=5000, before=None):
     """arrows: (victim, kind, source, count). None if some segment cannot be moved like this. steps: how long the builder works on it. Returns kinds of words, arrows (source, victim, kind of pair), arrow numbers, steps; net.Pack does the rest for many graphs at once."""
     n = len(words); by = collections.defaultdict(list)
     for v, k, s, c in arrows: by[v].append((s, k, c))
@@ -55,4 +64,4 @@ def feats(words, arrows, steps=5000):
         if e is None: return None
         E.append(e); src += [s for s, _, _ in mine]; dst += [v] * len(mine); kinds += [key(words[v], words[s]) * 2 + (k == 'pull') for s, k, _ in mine]
     E = np.concatenate(E); src, dst = np.array(src), np.array(dst); m = len(src)
-    return [BASE[NAMES[w][0]] for w in words], src, dst, np.array(kinds), E, steps
+    return [BASE[NAMES[w][0]] for w in words], src, dst, np.array(kinds), E, steps, before
