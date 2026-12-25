@@ -11,6 +11,8 @@ on these graphs and on a second set that no agent has seen, and only what clearl
 | `lab-when` | when to do what: dear tricks when it stagnates, restarts, dropping bad starts early, how the steps are given out | lighter in the same CPU time |
 | `lab-tricks` | what is missing in the search space: measure with the solver which trick makes flyers lighter, add the best one | lighter, and the rest not slower |
 
+Read before starting: `docs/CONSTRUCTOR.md`, `../builder_speed_20261219/NOTES.md` and its `point_layout/NOTES.md`, `../graph_constructor_20261216/GAPS.md`, and sections 4 to 8 of `../five_directions_20261224/NOTES.md`.
+
 ## Rules
 
 - `python bench.py EXE graphs STEPS SEEDS --jobs 1 --out A.json`, then with `--same A.json` for the changed one. Differences are paired by seed; look at the error, not only at the mean. 3000 to 5000 steps and 2 to 4 seeds for a first look,
