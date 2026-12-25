@@ -5,7 +5,7 @@ a = argparse.ArgumentParser(); add = a.add_argument; add('flyer'); add('state');
 w, W = V.world(a.flyer); old = json.load(open(a.state)); cells = {int(s): {tuple(c): k for c, k in v} for s, v in old['cells'].items()}; everyone = V.freed(w, W, V.pistons(w, W)); rng = random.Random(a.seed); core = sorted(cells)
 there = [i for i, p in enumerate(everyone) if p[2] & set(old.get('core', core))]; lane = dict(zip(there, old['lanes'])); place = dict(zip(there, old.get('xs') or [everyone[i][1] for i in there])); slid = old.get('slide', {}); everyone = [(p[0], place.get(i, p[1] + slid.get(f"{p[0].victim}{'l' if p[0].sticky else 'p'}", 0)), *p[2:]) for i, p in enumerate(everyone)]
 for group in a.segments:
-    new = list(map(int, group.split(','))); core = sorted(set(core) | set(new)); index = [i for i, p in enumerate(everyone) if p[2] & set(core)]; some = [(*everyone[i][:3], tuple(lane.get(i, everyone[i][3]))) for i in index]; feeds = [V.feeder(W, w, everyone[i]) for i in index]
+    new = list(map(int, group.split(','))); core = sorted(set(core) | set(new)); index = [i for i, p in enumerate(everyone) if p[2] & set(core)]; some = [(*everyone[i][:3], tuple(lane.get(i, everyone[i][3]))) for i in index]; feeds = [V.feeder(W, w, everyone[i], True) for i in index]
     spans = {s: (min(c[4] for c in w['cells'] if c[0] == s) - a.margin - a.below, max(c[4] for c in w['cells'] if c[0] == s) + a.margin) for s in new}
     # where the others stand now says where the new ones may be: the lanes of their pistons that are there already
     known = [tuple(lane[i]) for i in index if i in lane and everyone[i][2] & set(new)]

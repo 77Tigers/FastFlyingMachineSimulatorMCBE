@@ -20,7 +20,7 @@ K = {}
 def load(o):
     if not K:
         w, W = V.world(o.flyer); P = V.pistons(w, W); by = {m.split(':')[0]: int(m.split(':')[1]) for m in o.slide}; core = sorted(map(int, o.segments.split(','))); name = lambda q: f"{q.victim}{'l' if q.sticky else 'p'}"
-        every = [(q, x + by.get(name(q), 0), who, l) for q, x, who, l in V.freed(w, W, P)]; index = [i for i, p in enumerate(every) if p[2] & set(core)]; some = [every[i] for i in index]; feeds = [V.feeder(W, w, P[i]) for i in index]; groups = collections.defaultdict(list)
+        every = [(q, x + by.get(name(q), 0), who, l) for q, x, who, l in V.freed(w, W, P)]; index = [i for i, p in enumerate(every) if p[2] & set(core)]; some = [every[i] for i in index]; feeds = [V.feeder(W, w, P[i], True) for i in index]; groups = collections.defaultdict(list)
         for i, p in enumerate(some): groups[name(p[0])].append(i)
         flat = {s: {tuple(c[2:]): C.KIND.get(c[1], 'R') for c in w['cells'] if c[0] == s} for s in core}; order = [i for g in o.then.split(',') if g for i in groups[g]]; K.update(W=W, core=core, some=some, feeds=feeds, groups=groups, flat=flat, order=order, by=by)
     return K

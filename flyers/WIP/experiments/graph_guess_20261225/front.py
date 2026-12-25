@@ -8,9 +8,10 @@ def one(a):
     some = [(p[0], *(lambda x, l: (x, p[2], tuple(l)))(*next(done))) if p[2] & set(old) else p for p in some]; free = [new]; near = [s for s in old if any({s, new} <= p[2] for p in some)]
     if j % 2: free.append(rng.choice(near))
     l = dict(zip(old, d['loads'])); o = argparse.Namespace(near=2 if len(free) == 1 else 1, margin=2, below=2, shift=0, loose=False, verbose=False, off=[], hard=True, plain=True, lazy=True, jobs=1, pl=14, aim={s: max(14, v) for s, v in l.items()} | {new: limit}, time=float(os.environ.get('TIME', 25)), extra=None)
-    t = time.time(); st, got, moved = C.step(W, core, sorted(free), cells, some, feeds, o, rng)
+    no = L.dark(W, core, {**cells, new: {}}, some, feeds); ask = [{-1} if i in no and not some[i][2] & set(free) else g for i, g in enumerate(feeds)]  # those without power that nothing free touches stay so
+    t = time.time(); st, got, moved = C.step(W, core, sorted(free), cells, some, ask, o, rng)
     if got is None: return f'{free} {st} {time.time() - t:.0f} s'
-    g = C.loads(W, core, got, moved); L.save(out, d['file'], core, got, moved, g, n); return f'{free} FOUND {list(g.values())} {time.time() - t:.0f} s'
+    g = C.loads(W, core, got, moved); L.save(out, d['file'], core, got, moved, g, n, len(L.dark(W, core, got, moved, feeds))); return f'{free} FOUND {list(g.values())} {time.time() - t:.0f} s'
 if __name__ == '__main__':
     src, out, new, sec = sys.argv[1], sys.argv[2], int(sys.argv[3]), float(sys.argv[4]); limit = int((sys.argv[5:] or [18])[0]); os.makedirs(out, exist_ok=True); end = time.time() + sec; n = int(os.environ.get('JOBS', 5)); file = os.environ.get('FILE', '')
     names = sorted((f for f in glob.glob(src + '/*.json') if int(os.path.basename(f).split('_')[0]) <= int(os.environ.get('MOST', 1)) and file in json.load(open(f))['file']), key=lambda f: tuple(map(int, os.path.basename(f).split('_')[:2]))); print(len(names), 'states', flush=True)
