@@ -51,7 +51,14 @@ The bank graph `core_climbed` reached 3 too many by a climb and polishing; this 
 
 ## Flyers (built here from nothing; none is a record, none banked)
 
-FLYERS
+| File | Graph | Loads | Above 14 | Check |
+| --- | --- | --- | --- | --- |
+| `mmmmww_only_from_nothing.flyer` | A only, `bank6`, 120,000 steps | 15 16 14 14 14 11 | 3 | not checked in 80 cases |
+| `mmmmww_only_climbed.flyer` | A only, `bank6` graph, climbed | 15 16 14 14 13 14 | 3 | not checked in 80 cases |
+| `core_with_mmmwmw.flyer` | five A and one K, climbed | 16 16 15 14 14 15 | 6 | 80/80 clean, 3332 blocks in 10,000 ticks |
+| `hub_7_segments.flyer` | hub (one G), two chains | 14 14 17 14 17 14 14 | 6 | 80/80 clean, 3334 blocks in 10,000 ticks |
+| `hub_mmwmmw_8_segments.flyer` | hub, second G as end of both chains | 13 12 17 14 12 17 12 13 | 6 | 80/80 clean, 3334 blocks in 10,000 ticks |
+| `two_loops_one_mmwmmw.flyer` | two loops held together by one G | 16 15 14 14 15 16 11 15 14 15 14 | 8 | not checked in 80 cases |
 
 ## Climbs (`climbs.sh`, `climb3.py`; 10,000 steps per try, only a few minutes each)
 
