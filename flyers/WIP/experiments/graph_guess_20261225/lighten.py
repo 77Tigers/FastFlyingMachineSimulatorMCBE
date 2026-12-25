@@ -32,7 +32,7 @@ def worker(a):
         try: d, W, some, feeds, cells = load(n)
         except ValueError: continue
         core = d['core']; no = dark(W, core, cells, some, feeds); l = dict(zip(core, d['loads'])); hot = [s for s in core if l[s] > PL] + [z for i in no for z in some[i][2] if z in core]; aim = {s: max(PL, l[s]) for s in core}; down = bool(hot) and rng.random() < .6
-        s = rng.choice(hot or core); goal = down and len(no) + sum(max(0, x - PL) for x in l.values()) <= 1 and rng.random() < GOAL; aim = {z: PL for z in core} if goal else {z: max(aim[z], l[z] + 1) for z in core} if no and l.get(s, 0) <= PL else aim; free = {s} | set(rng.sample(core, rng.choice([0, 0, 0, 1, 1, 1, 2] if down else [0, 0, 1])))
+        s = rng.choice(hot or core); goal = down and len(no) + sum(max(0, x - PL) for x in l.values()) <= 1 and rng.random() < GOAL; aim = {z: PL for z in core} if goal else {z: max(aim[z], l[z] + 1) for z in core} if no and l.get(s, 0) <= PL else aim; free = {s} | set(rng.sample(core, rng.choice([0] * 6 + [1] * 3 + [2] if down else [0, 0, 0, 0, 1])))
         if goal: free |= {z for z in core if l[z] > PL} | {z for i in no for z in list(some[i][2] & set(core))[:1] if not some[i][2] & free}  # all that is wrong at once
         elif down and l[s] > PL: aim[s] -= 1
         ask = [{-1} if i in no and not some[i][2] & free else g for i, g in enumerate(feeds)]
