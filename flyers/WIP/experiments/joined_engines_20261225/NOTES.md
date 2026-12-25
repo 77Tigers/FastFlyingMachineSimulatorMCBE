@@ -88,3 +88,19 @@ The arm is a bar of 8, more glue at both ends, and the pistons that it carries. 
 | one copy with a second arm | 9.8 +- 1.0 (least 6), arms 15.8 | 10.7 +- 1.1, arms 15.7 |
 
 An arm hardly gets lighter by carrying less: 0.5 at best. The bar is what it costs. So an arm that makes the whole reach alone stays at 15 or 16 in what the builder makes, and what is left is a reach that is shared.
+
+## Long polishing of twins (16:45 to 17:33): three segments at 15, the closest so far
+
+`explore --same`, 480 s, on three twins of `nine_segments_one_at_16`:
+
+| start | after | loop per lap |
+| --- | --- | --- |
+| e1: 4 above 14 | **3: `15 15 15`, all others 14 or less, 230 of 252** (`best/twins_18_segments_three_at_15`) | 42 and 44 |
+| p5: 5 | 4, 234 of 252 (`best/twins_18_segments_shared_push`) | 43 and 43 |
+| e0: 4 | 4, 230 of 252 | 44 and 44 |
+
+So 1.5 per engine; a single engine never got below 2. And a loop that makes 13 moves can weigh 42 per lap, so the table of 14:30 is not a law. With `--keep` in place of `--same` (arrows may change) nothing got better.
+
+The solver (`solve.py`): each segment at 15 alone or with one neighbour, one block of room: all 10 impossible at 14, 7 s each. Larger sets are being asked.
+
+`factory.py` makes many of these flyers and polishes the promising ones longer and longer.
