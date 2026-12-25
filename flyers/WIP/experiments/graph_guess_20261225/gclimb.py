@@ -7,6 +7,10 @@ import numpy as np
 import feats as F, hunt, bank, family
 from hunt import name, cost, fine, change, grow, chain
 KEEP = int(os.environ.get('KEEP', 12)); EACH = int(os.environ.get('EACH', 99)); GROW = float(os.environ.get('GROW', .1)); MOST = int(os.environ.get('MOST', 12)); worth = lambda l: float(np.sum(1.7 ** (np.maximum(np.asarray(l, float), 14) - 14) - 1) + .02 * len(l) + .01 * np.sum(l) / len(l))
+def value(w, a, l):
+    """LOOP=1: also how light the loop of pushes is by itself, as weight can perhaps go from the arm to the others, but never out of the loop."""
+    if not os.environ.get('LOOP'): return worth(l)
+    return .6 * worth(l) + .4 * max([-7, *(sum(l[x] - 14 for x in L) for L in family.loops(w, a))])
 def child(w, a, l, rng):
     r = rng.random()
     if r < GROW and len(w) < MOST: g = (chain if rng.random() < .5 else grow)(w, a, rng); return g and (*g, [*range(len(w)), None])
@@ -24,7 +28,7 @@ def child(w, a, l, rng):
 def families(names): return {tuple(tuple(tuple(x) for x in L) for L in f) for f in json.load(open(hunt.here + '/known_families.json'))} if names else set()
 if __name__ == '__main__':
     out = sys.argv[1]; seconds, steps, seed, look = float(sys.argv[2]), *map(int, sys.argv[3:6]); os.makedirs(out, exist_ok=True); rng = random.Random(seed + int(time.time())); state = out + '/state.json'; pool = json.load(open(state)) if os.path.exists(state) else []; log = open(out + '/log.jsonl', 'a'); tried = {tuple(json.loads(l)['key']) for l in open(out + '/log.jsonl')}; done = [len(tried)]; away = families(os.environ.get('AWAY')); lock = threading.Lock()
-    for f in sys.argv[6:]: w, a, l = bank.graph(f); pool.append([worth(l), f, w, a, l])
+    for f in sys.argv[6:]: w, a, l = bank.graph(f); pool.append([value(w, a, l), f, w, a, l])
     G = pickle.load(open(os.environ.get('MODEL', hunt.OUT + '/model.pkl'), 'rb')) if look > 1 else None; end = time.time() + seconds; guess = []; start = done[0]
     def pick():
         """A changed graph to build next: what it comes from, the graph, the guess."""
@@ -42,7 +46,7 @@ if __name__ == '__main__':
             P = G.loads([F.feats(w, a, steps, F.change_of(w, a, range(len(w)), w, a, l))] + [F.feats(*kids[q][:2], steps, F.change_of(*kids[q], w, a, l)) for q in keys]); m = rng.randrange(len(P[0])); told = []
             # the change of the guess, on top of what the parent really weighs
             for q, p in zip(keys, P[1:]): old = kids[q][2]; told.append([p[m][j] + (l[i] - P[0][m][i] if i is not None else np.mean(l) - P[0][m].mean()) for j, i in enumerate(old)])
-            i = min(range(len(keys)), key=lambda i: worth(told[i])); mine = told[i]
+            i = min(range(len(keys)), key=lambda i: value(*kids[keys[i]][:2], told[i])); mine = told[i]
         tried.add(keys[i]); return f, w, a, l, kids[keys[i]], keys[i], mine
     def work(j):
         global pool
@@ -56,7 +60,7 @@ if __name__ == '__main__':
                 log.write(json.dumps(dict(key=key, words=g[0], arrows=g[1], loads=got, steps=steps, parent=l, old=g[2], pw=w, pa=a, guess=mine and [round(float(x), 2) for x in mine])) + '\n'); log.flush()
                 if got is None: continue
                 if mine: guess.append((worth(mine), worth(got)))
-                c = worth(got)
+                c = value(g[0], g[1], got)
                 if c < min(q[0] for q in pool): print(f'build {number}: {c:.2f}', 'too many', sum(max(0, x - 14) for x in got), got, os.path.basename(p), flush=True)
                 pool.append([c, p, g[0], g[1], got]); pool.sort(key=lambda q: q[0]); same = [name(q[2], [tuple(x) for x in q[3]]) for q in pool]; pool = [q for i, q in enumerate(pool) if same[i] not in same[:i]]
                 # not all of one family
