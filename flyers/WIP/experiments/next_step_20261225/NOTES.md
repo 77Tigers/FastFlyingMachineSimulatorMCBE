@@ -26,3 +26,17 @@ with pieces only change what is around the connection: a way to very large graph
   lighter than what was seen could come: wrong, as the pulling flyer showed (12, 13, 13, 14 and then 11).
 - **Miracles** (`trace.py`, one race step by step): with one chance for every block however deep, a PL12 flyer at 3 bps was worth 8.2, and graphs whose flyers were all stuck only counted as slow. Now every graph has a second unknown beside its rate: **a floor**, a PL that none of its flyers gets below, learned in
   the same way from all its flyers. First track after that, 48 races, against the factory with `worth`: +0.08 +- 0.07 after 25 s, 0.02 +- 0.06, 0.00, -0.02 +- 0.02 after 200 s with 5 PL per hour (before: +0.34, +0.28, +0.22, -0.03). 1 PL per hour is too low a price: it thinks too long about long shots (+0.27 at 100 s).
+
+## Second track: a small win (22:15)
+
+`track2.jsonl`: 19 graphs from 2.5 to 3.75 bps, 220 flyers from rough builds (2,000 steps per 10 segments), each polished for 1, 3, 9 and 27 s. 96 races of 150 s, the chances learned from the other speeds only. Against the factory with `worth`, in PL:
+
+| | 19 s | 38 s | 75 s | 150 s |
+| --- | --- | --- | --- | --- |
+| only build | +0.71 +- 0.09 | +0.84 | +0.85 | +0.86 +- 0.11 |
+| factory, PL then all | -0.04 | -0.03 | -0.02 | -0.03 +- 0.02 |
+| score, 5 PL per hour | -0.02 +- 0.06 | -0.03 +- 0.04 | -0.03 +- 0.03 | **-0.16 +- 0.04** |
+| score, 20 PL per hour | -0.07 +- 0.06 | -0.06 +- 0.03 | -0.02 +- 0.03 | **-0.16 +- 0.04** |
+
+Nearly all of it at 3.75 bps, where long polishing pays; at the other speeds a draw, never worse at the end. With one to four graphs every sensible way finds the same PL within a minute or two, so choosing better is not what holds things up there; better options are. It should count when there are hundreds of
+graphs and most are bad, as with lego: `campaign.py`. 20 PL per hour is a good price of time.

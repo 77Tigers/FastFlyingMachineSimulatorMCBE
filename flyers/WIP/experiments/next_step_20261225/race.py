@@ -53,7 +53,7 @@ def by_score(price, belief):
         def built(self, g, seed, loads, seconds): self.pool[g].append([g, seed, 0, self.G[g].built(loads, seconds)])
         def polished(self, f, loads, seconds): f[2] += 1; f[3].saw(seconds, loads)
     return Way
-TIMES = [float(x) for x in np.cumsum(STAGES)]; LEFT = {s: ([float(x) for x in np.cumsum(STAGES[s:])] * 3)[:3] for s in range(3)}
+TIMES = [float(x) for x in np.cumsum(STAGES)]; LEFT = {s: ([float(x) for x in np.cumsum(STAGES[s:])] * LAST)[:LAST] for s in range(LAST)}
 def race(way, rows, graphs, guess, seconds, seed, marks):
     track, w, now, best, line = Track(rows, graphs, np.random.default_rng(seed)), way(graphs, guess, np.random.default_rng(seed)), 0.0, 99, []
     while now < seconds:

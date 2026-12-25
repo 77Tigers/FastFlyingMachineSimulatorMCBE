@@ -42,7 +42,13 @@ def build(exe, g, steps, seed, path):
     """`steps`: per segment, as `graph-construct` counts them for a flyer of 10."""
     open(path + '.t', 'w').write(text(g)); said = subprocess.run([exe, 'build', '--timing', path + '.t', '--steps', str(steps * len(g[0]) // 10), '--seed', str(seed), '-o', path + '.flyer'], capture_output=True, text=True).stdout
     os.remove(path + '.t'); m = re.search(r'loads \[(.*?)\]', said); return [int(x) for x in m[1].split(',')] if m and '(0 problems)' in said else None
-def rows_of(log): return [json.loads(l) for l in open(log)] if os.path.exists(log) else []
+def rows_of(log):
+    """The lines of a log; one that was cut off, as somebody still writes or was stopped, is left out."""
+    rows = []
+    for l in open(log) if os.path.exists(log) else ():
+        try: rows.append(json.loads(l))
+        except json.JSONDecodeError: pass
+    return rows
 def run(exe, out, minutes, graphs, steps=110000, seeds=2):
     exe = os.path.abspath(exe); os.makedirs(out + '/flyers', exist_ok=True); log, end = os.path.join(out, 'log.jsonl'), time.time() + 60 * minutes; path = os.path.join(out, 'estimates.json')
     known = json.load(open(path)) if os.path.exists(path) else {}; new = [g for g in graphs if g not in known]; print(len(graphs), 'graphs,', len(new), 'to estimate', flush=True)
