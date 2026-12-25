@@ -446,7 +446,7 @@ impl Explorer {
         };
         let tables = Tables::with(&plan, &mut self.memory);
         let mut b = Builder::new(&plan, &tables, &SQUEEZERS.map(|s| s.1), self.desk.mixer.below(1 << 30) as u64);
-        let state = if layout.cells.is_empty() { b.start(3) } else { b.adopt(&layout, loose, self.desk.locked) };
+        let state = if layout.cells.is_empty() { b.start(3, usize::MAX) } else { b.adopt(&layout, loose, self.desk.locked) };
         let first = b.steps;
         let locked = self.desk.locked;
         let state = state.filter(|state| locked == 0 || look(&b.layout(state), locked) == was);
@@ -510,7 +510,7 @@ impl Builder<'_> {
         let before = state.clone();
         let all: Vec<usize> = (0..self.n).collect();
         self.join(&before, &mut state, &all)?;
-        let mut state = self.finish(state, todo, 3)?;
+        let mut state = self.finish(state, todo, 3, usize::MAX)?;
         for &s in &all[locked..] { self.prune(&mut state, s); }
         Some(state)
     }

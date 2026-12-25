@@ -68,8 +68,8 @@ impl Builder<'_> {
     /// Puts a piston where it costs least: tries the `tries` places that look cheapest. Nothing if the energy would get above `most`.
     pub(super) fn insert(&mut self, state: &Weighed, job: Job, tries: usize, most: f64) -> Option<Weighed> {
         self.steps += 1;
-        self.full = false;
-        self.insert_near(state, job, tries, SHORT, most).or_else(|| if self.full { None } else { self.insert_near(state, job, tries, FAR - 2, most) })
+        self.settled = false;
+        self.insert_near(state, job, tries, SHORT, most).or_else(|| if self.settled { None } else { self.insert_near(state, job, tries, FAR - 2, most) })
     }
 
     /// The same, with no new glue further than `deep` from what is there.
@@ -88,7 +88,7 @@ impl Builder<'_> {
         // So many blocks of a segment still fit in the energy that is left.
         let limit = deep;
         let deep: Vec<u16> = loads.iter().map(|&load| prices.fit(load, room, limit)).collect();
-        self.full |= deep.iter().any(|&d| d < limit);
+        self.settled |= deep.iter().any(|&d| d < limit);
         // It touches both segments, so it is close to the glue that they have.
         let far = options.iter().map(|o| around.needs[o.1].far).max()?;
         let there: Vec<Cow<[At]>> = (0..self.n).map(|s| self.there(state, s)).collect();
@@ -141,7 +141,7 @@ impl Builder<'_> {
         let (best, filled) = self.cheapest(state, job, &atoms, &area, &w, &market);
         self.free = places;
         let looked = best.len();
-        self.full |= looked == 0 && filled;
+        self.settled |= looked == 0 && filled;
         let (mut found, mut heavy): (Option<(f64, Weighed)>, bool) = (None, false);
         for (cost, o, at) in best {
             if found.as_ref().is_some_and(|f| f.0 - before <= cost * state.order() as f64) {
@@ -157,9 +157,9 @@ impl Builder<'_> {
             }
         }
         self.costs = costs;
-        self.full |= heavy;
+        self.settled |= heavy || looked == tries;
         if found.is_none() {
-            self.misses[if heavy || looked == 0 && self.full { Miss::Heavy } else if looked == 0 { Miss::Place } else { self.why } as usize] += 1;
+            self.misses[if heavy || looked == 0 && self.settled { Miss::Heavy } else if looked == 0 { Miss::Place } else { self.why } as usize] += 1;
         }
         found.map(|f| f.1)
     }

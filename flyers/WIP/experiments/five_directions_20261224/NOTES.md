@@ -28,7 +28,8 @@
 | Climb (`climb.py`) from other families, longer, with 7 to 9 segments | 7 segments: falls back to 6; the scoring for larger graphs is not good yet |
 | Two copies of the new core half a cycle apart | 12 segments, 6 too many, nine at 14 (`offset_copies.py`, `ocN/F_1_33` seed 22) |
 | Two engines half a cycle apart whose chains end at one mmwmmw segment (user) | PL16 at 400,000 steps; the shared one weighs 9 to 15 and does nothing for the engines yet: they want pulls in their last move, a mmwmmw one can only pull in the first two |
-| A shared segment that does many jobs in 2 or 3 loops (user) | not written by hand yet. Pushes pile up in its last two moves, so mix in pulls that ride at other times |
+| Hubs: a segment that does many jobs in 2 or 3 loops (user) | about 30 designs on branch `lab-hubs`: PL16 at best. Three segments pushed three times each are 9 to 10 pistons at once. **Two pushes per segment** (user, 03:19; `designs.py`, 30,000 steps, 3 seeds): two hubs that share their pushes are heavier the more they share. Above 14 in all: one normal loop 6 to 7 (so 13 for two), only the front shared 2 + 2: 26 to 32, all of it shared: 30 to 43, two fronts shared: 50 to 52. Every segment then has two partners in place of one |
+| **A hub that gives power** to the pistons of its neighbours (user and lab agents, 03:20) | not tried yet: waits for what `lab-theory` finds about power from the front |
 | **`nine_segments_two_at_15`** (climbed from `loop_of_3_two_at_15`, 11 segments before): 14 12 14 15 14 15 13 13 11, **2 too many** | the pair at 15 (segments 2 and 3): impossible with 1 block of room (proof); with 2 blocks 525 parts impossible, 952 open: go on with `cases.py flyers/bank/pl15/nine_segments_two_at_15.flyer 2,3 --free 2,3 --near 2 --shift 2 --pl 14 --time 25 --log flyers/WIP/experiments/five_directions_20261224/logs/nine_segments_2_3_near2.log` |
 | A plain mmmmww core of six from the climb: 15 14 16 14 15 13, 4 too many | a chain in front: 6 too many over 9 segments at 60,000 steps; not climbed for long |
 | The back and its pusher of `loop_of_12_quarter_turns` | 1302 parts impossible, 62 open (2 blocks of room) |
@@ -298,3 +299,90 @@ facts (one pusher per block, every block has a neighbour, every piston is carrie
 ## Later
 
 
+
+## Does a third push cost a lot of glue? (2026-12-25, open)
+
+Counted in 428 flyers at 3.33 bps, PL17 or lower, mostly of our own searches (702 mmmmww segments).
+Glue + power blocks, pistons at the busiest moment, together:
+
+| pushes one other segment | pulls | segments | blocks | pistons | together |
+|---|---|---|---|---|---|
+| 3 | 0 | 147 | 12.1 | 3.1 | 15.3 |
+| 4 | 0 | 100 | 10.4 | 4.0 | 14.5 |
+| 3 | 1 | 79 | 9.9 | 4.1 | 14.1 |
+| 4 | 1 | 126 | 9.3 | 5.0 | 14.3 |
+
+Only 3 segments push exactly twice, so this does NOT answer 3 against 2. And the flyers are chosen
+for a low PL: a segment with more pistons has to have less glue to be in the list at all.
+The one comparison we have (lab-hubs): a back with 2 pushes has one piston less, one or two blocks more.
+A fair test: the same graph with a push taken away and given to another segment.
+
+### The user's case: the front takes over one push (`loop_with_chains.py`, 03:45)
+
+The user compared the 3 bps loop of five (3 pushes each) with the loop of five that has a chain in front of every segment, which pulls it once. In the bank: `pushing_only_3bps` 13 to 14 per segment
+(10 to 11 blocks + 3 pistons); the loop of five in `human_3bps_original` 11 to 12, though it pushes a chain as well (7 to 8 blocks + 4 pistons); segments of `nineteen_segments_3bps` with 2 pushes and 1 pull: 7 + 3.
+
+Same builder, 60,000 steps, 3 or 4 seeds, average load of a loop segment:
+
+| Loop | bare loop | pushes a chain, no pull back | chain pulls it once | chain pulls it twice |
+|---|---|---|---|---|
+| 3 bps, five | 13.9 | 16.0 | **12.8** | 13.0 |
+| 3.33 bps, three | 16.6 | 20.5 | **18.1** | 20.3 |
+| 3.33 bps, six | 16.8 | 20.2 | **18.2** | 20.6 |
+
+- The first pull takes 2 to 3 off every loop segment. The second one (second move, by the second segment of the chain) gives nothing at 3 bps and costs 2 at 3.33 bps.
+- At 3 bps the pull more than pays for pushing a chain, at 3.33 bps it does not: that is the difference between PL10 and our PL15. So: get the pull without a chain per segment (one chain that pulls several).
+- **Wrong in an earlier answer:** the law of reaching back counts segments that push, not moves pushed. A third push of the same segment does not change the reach.
+- Not tried: a second pull in the first or third move, and other pullers for the second move.
+
+### One chain that pulls the whole loop (`shared_chain.py`, user, 03:50)
+
+A chain of three pushed by one loop segment; every loop segment is pulled once, in its last slot. Steps in proportion to the size (60,000 / 150,000 / 240,000), 4 seeds, middle value:
+
+| Loop | each chain segment pulls | loop, per segment | chain, per segment | above 14, per lap |
+|---|---|---|---|---|
+| 3 | 1 | **16.2** | 16.2 | 11.5 |
+| 6 | 2 | 17.0 | 17.5 | 13.8 |
+| 9 | 3 | 17.6 | 18.0 | 14.5 |
+
+- Same loop of 3: bare 16.6, a chain per segment that pulls it 18.1 to 18.3, **one chain for all 16.2**. So sharing the chain is right, up to one pull per chain segment.
+- Longer loops with the same chain are heavier, also with 6 chain segments or with 2 to 4 loop segments that push the chain together (all with 60,000 steps only).
+- **The user's torus** (`flyers/bank/pl23/torus_24_segments_333`, mmwmmw, 4 rings of 6): the rear ring pushes itself twice and is pulled twice by the next ring, which again is pulled twice by the third.
+  So every segment has its own puller, and that one pulls it twice: the dear version of the idea on both counts. Rings 1 to 3 have 5 to 7 pistons and mostly 11 to 16 glue. Start over, do not repair.
+
+### Helix or loop in front? (user, 04:00; `designs.py`, 3.33 bps, loop of 3 with 3 segments in front that pull it, 60,000 steps, 5 seeds, middle)
+
+| In front | back, per segment | front, per segment |
+|---|---|---|
+| **helix** (chain that starts at one point of the back) | **16.0** | 16.0 |
+| closed loop, pushed by the back at one point (2 + 2) | 17.7 | 18.3 |
+| closed loop, every segment pushed by the back too (2 + 2) | 19.7 | 19.7 |
+| nothing, bare loop | 16.7 | |
+| nothing, neighbours in the loop pull each other | 17.7 | |
+
+- They differ in one link: whether the front closes. By the law of reaching back every closed lap of pushes has to reach back 7; a helix has none in front, and all its pulls fit without reach.
+- mmmmww segments can only push each other with 4 ticks between them, so a segment that starts k pushes further is 2.33 k blocks ahead. The pull of the last move (8 ticks) needs 2.33: fits. The pull of the second move
+  (4 ticks later) needs 1.67, and the places are -2.33 and 4.67: 3 or 4 blocks off. **A second helix has the same places**, so it does not help either, unless it is hung on by another word or odd ticks.
+- Helix segments that pull each other as well (3 pushes + 1 pull, both links), 250,000 steps, 4 seeds: 94.0 in all against 94.5, the best 8 above 14 against 10. Equal within the noise, but worth a place in the next climbs.
+- **The estimate of the page** (`estimate_order.py`) counts pistons per moment, a row of glue per victim, shared power (2 pistons per block) and partners past 3. It is right within 1 block per segment for most of these graphs, but
+  too light for chains that do not pull back (2.6 at 3 bps, 3.4 at 3.33), and for a second pull at 3.33 bps (1.9). It does not charge for pushes of one victim that come from several segments, unless there are more than 3 partners.
+
+### A second pull that needs no reach (04:10 to 04:25; `second_pull.py`, `one_puller.py`, `two_strands.py`, `double_pull.py`)
+
+On paper, all 105 words of 4 moves in 12 ticks:
+- mmmmww pulled in its **third** move: a mmmwmw segment that starts 8 ticks later and is pushed three times by the same back segment stands exactly right (0.0 off). In the second move the best is 1 off, in the first 1 off.
+- **One** front segment that pulls the back **twice** from the place where the back pushes it four times: only mmmwmw by mmmwmw and mmwmmw by mmwmmw, 2 ticks apart. Never mmmmww.
+
+Built (100,000 steps, 3 or 4 seeds, best; in all / above 14):
+
+| Graph | Loads |
+|---|---|
+| helix that pulls once (the known core, 6 segments) | 93 / 10, back 49 |
+| the same with one mmmwmw segment that gives a second pull, on R, Q or P | 119 / 21 to 136 / 24, back 53 at best |
+| two or three such segments in a row | no timing: mmmwmw segments push each other 2 ticks apart, not 4 |
+| mmwmmw loop of 3, neighbours push twice and pull twice, no front | **50 / 8** (PL17; longer builds: PL16) |
+| the same loop with a helix that pulls twice | 111 / 27, PL20 |
+| mmmwmw loop of 6, neighbours push twice and pull twice | 111 / 27, PL19 |
+
+So reach was not the only cost: a second puller costs more than it gives, also where it fits, and a pull by a neighbour that is there anyway is what pays (mmwmmw: 16.7 per segment instead of 19.3).
+Not tried: long builds of these, and a mmwmmw loop of 3 as the back of something else than its own helix.

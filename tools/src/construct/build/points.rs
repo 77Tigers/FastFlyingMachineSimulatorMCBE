@@ -643,7 +643,7 @@ impl Builder<'_> {
                 self.join(&before, &mut next, &[s]).is_none()
             }) else {
                 for &s in &order { self.prune(&mut next, s); }
-                return self.finish(next, left, 3);
+                return self.finish(next, left, 3, usize::MAX);
             };
             self.loose = true;
             first[stuck] = k;
