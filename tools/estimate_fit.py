@@ -3,7 +3,7 @@
     python tools/estimate_fit.py build GRAPHS.json OUT.jsonl [SEED]     estimates every graph (a list of texts for `graph-construct estimate`) and builds its timing once
     python tools/estimate_fit.py fit OUT.jsonl...                       fits the expected PL, tested on cycles that it did not see
 
-GC=path takes another graph-construct. The builds of 2026-12-22 are in flyers/WIP/experiments/estimate_20261222."""
+GC=path takes another graph-construct. The builds behind the numbers are in flyers/WIP/experiments/estimate_20261225."""
 import collections, json, os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
