@@ -37,7 +37,8 @@ def change(g, W, can, rng):
     elif r < .32: i = rng.randrange(n); words[i] = rng.randrange(len(W)); jobs[i] = {}; jobs = [{t: (k, s) for t, (k, s) in j.items() if s != i} for j in jobs]
     else:
         for _ in range(rng.choice((1, 1, 2, 3))):
-            i = rng.randrange(n); t = rng.choice(ticks(W, words[i])); new = fill(words, i, t, W, can, rng); jobs[i][t] = new or jobs[i][t]
+            i = rng.randrange(n); t = rng.choice(ticks(W, words[i])); new = fill(words, i, t, W, can, rng)
+            if new: jobs[i][t] = new
             if new and rng.random() < .3:  # the same one for all that it can do
                 for u in ticks(W, words[i]):
                     if new in [(k, new[1]) for k, x in can[words[i], u] if x == words[new[1]]]: jobs[i][u] = new
