@@ -24,6 +24,19 @@ on these graphs and on a second set that no agent has seen, and only what clearl
 - `lab-hubs` is done for now: a hub can only pull the ones that push it, and a third one that it pushes costs 3 pistons more. The closest is PL16 with 7 to 8 above 14.
 - Round two: `lab-theory`, `lab-graphs` and `lab-shape` go on; new are `lab-power` (power at the wrong time) and `lab-crew` (waiting of the builders, and `lab-skip` on top of `lab-inner`).
 
+## State (08:00)
+
+- **In `builder-lab` now:** the shares by their price (`lab-power`, a59b45e7) and the two changes of `lab-crew` (4d8eb87a, 4e65125e). Against `gc-round2.exe`, 4000 steps, 6 seeds, 12 known and 12 hidden graphs, weight per segment and time:
+
+| | known | hidden |
+| --- | --- | --- |
+| power | -0.535 +- 0.259, x0.948 | -0.500 +- 0.142, x0.896 |
+| crew | +0.317 +- 0.188, x0.934 | -0.047 +- 0.082, x0.938 |
+| both | -0.472 +- 0.302, x0.876 | -0.493 +- 0.120, x0.861 |
+
+  Crew alone may make known graphs a little heavier; on top of power it costs nothing that can be measured. `gc-both.exe` is this builder.
+- `lab-review` is done: `REVIEW.md`. Its points are being tried by `lab-glue` (free glue of several segments at once) and `lab-rank` (the order of the flyers after a round).
+
 Read before starting: `docs/CONSTRUCTOR.md`, `../builder_speed_20261219/NOTES.md` and its `point_layout/NOTES.md`, `../graph_constructor_20261216/GAPS.md`, and sections 4 to 8 of `../five_directions_20261224/NOTES.md`.
 
 ## Rules
