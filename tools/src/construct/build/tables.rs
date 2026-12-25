@@ -1,10 +1,10 @@
 //! What can be worked out once for a plan, for all its builders: which blocks clash at which offsets, and when a block takes a piston along.
-use super::{Bits, Around, Symmetry, mates, MISSES, Atom, On, At, Plan, Memory, Role, middle, Job};
+use super::{Bits, Around, Symmetry, mates, MISSES, Atom, On, Plan, Memory, Role, middle, Job};
 use super::joints::{AllJoints, Joints};
-use crate::construct::physics::World;
+use crate::construct::{physics::World, plan::Share};
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 /// Per two kinds of atoms, and which segments they share, all in one number: the offsets that clash, in the same lane and beside it.
 #[derive(Default)]
@@ -73,7 +73,7 @@ pub(in crate::construct) struct Tables {
     spots: usize,
     /// Atoms in the order of `code`. The offsets that clash only have to be found once per two kinds and the segments that they share.
     kinds: Vec<Sort>,
-    found: Arc<Mutex<Clashing>>,
+    found: Arc<RwLock<Clashing>>,
     blocks: Arc<Mutex<Blocks>>,
     pub(super) joined: Mutex<AllJoints>,
     /// Numbers per set of offsets, and the bit that stands for 0 there.
@@ -89,6 +89,8 @@ pub(in crate::construct) struct Tables {
     touch: Vec<u64>,
     /// Per group and share: the segment that brings its pistons, if those only work when that is of another material.
     pub(super) apart: Vec<Vec<Option<usize>>>,
+    /// Per group and share: how likely a builder tries it, compared with the others, see `likely`.
+    pub(super) likely: Vec<Vec<f64>>,
     /// Per group and share: what its pistons need around them, without power through glue of another segment and with it.
     pub(super) around: Vec<Vec<[OnceLock<Around>; 2]>>,
     /// See `Symmetry::round`.
@@ -121,9 +123,17 @@ pub(super) const RIDE_BESIDE: usize = 1;
 pub(super) const RIDE_OTHER: usize = 2;
 pub(super) const RIDES: usize = 3;
 
-/// All blocks of lists per segment.
-pub(super) fn every(glue: &[Vec<At>]) -> impl Iterator<Item = (usize, At)> + Clone + '_ {
-    glue.iter().enumerate().flat_map(|(s, own)| own.iter().map(move |&at| (s, at)))
+/// A share that takes a block more is so many times less likely.
+const DEARER: f64 = 8.0;
+
+/// How likely a share is a good one, by the blocks that it takes besides one of glue per piston. A segment that powers its own pushers has to have them in one column, as each of them would fire
+/// at the first chance: so every column takes a power block of its own, and every move that a column makes besides its first one saves one. If only a third segment can power it, that has to come
+/// to every piston.
+fn likely(plan: &Plan, share: &Share) -> f64 {
+    let spots = || share.spots.iter().map(|&s| (&plan.spots[s], plan.world.pistons[s].victim));
+    let near = spots().any(|(spot, victim)| spot.feeds.iter().any(|f| f.relay.is_none() && [spot.source, victim].contains(&f.near.segment)));
+    let glue = spots().flat_map(|(spot, _)| spot.covers.iter().map(Vec::len)).min().unwrap_or(0).max(1);
+    DEARER.powi(share.moves.count() as i32 - (share.pistons * (glue - usize::from(near))) as i32)
 }
 
 impl Tables {
@@ -173,13 +183,14 @@ impl Tables {
             let source = plan.spots[*share.spots.first()?].source;
             share.spots.iter().all(|&s| !plan.spots[s].same && plan.spots[s].source == source).then_some(source)
         }).collect()).collect();
+        let likely = plan.groups.iter().map(|g| g.shares.iter().map(|share| likely(plan, share)).collect()).collect();
         let around = plan.groups.iter().map(|g| g.shares.iter().map(|_| [OnceLock::new(), OnceLock::new()]).collect()).collect();
         // What is known from a plan with shorter or longer sets does not help.
         let words = plan.world.words();
-        if memory.clashes.lock().unwrap().words != words {
-            memory.clashes = Arc::new(Mutex::new(Clashing { words, ..Clashing::default() }));
+        if memory.clashes.read().unwrap().words != words {
+            memory.clashes = Arc::new(RwLock::new(Clashing { words, ..Clashing::default() }));
         }
-        let mut tables = Tables { n, spots: plan.spots.len(), kinds, found: memory.clashes.clone(), blocks: memory.blocks.clone(), joined: Mutex::default(), words, middle: middle(words), rides, clock, near, touch: vec![], apart, around, symmetries: OnceLock::new(), mates: OnceLock::new(), misses: Mutex::default() };
+        let mut tables = Tables { n, spots: plan.spots.len(), kinds, found: memory.clashes.clone(), blocks: memory.blocks.clone(), joined: Mutex::default(), words, middle: middle(words), rides, clock, near, touch: vec![], apart, likely, around, symmetries: OnceLock::new(), mates: OnceLock::new(), misses: Mutex::default() };
         tables.touch = tables.touches(plan, None);
         tables
     }
@@ -208,7 +219,7 @@ impl Tables {
 
     /// Bad offsets `x of b - x of a`, in the same lane and beside it, looked up or worked out. Both stick to each other. The first: from `key`.
     pub(super) fn clash(&self, &Look { world, a, b, key, .. }: &Look, out: &mut [u64]) {
-        let found = self.found.lock().unwrap();
+        let found = self.found.read().unwrap();
         if let Some(&from) = found.known.get(&key) {
             out.copy_from_slice(&found.sets[from..from + out.len()]);
             return;
@@ -217,7 +228,7 @@ impl Tables {
         let (here, beside) = out.split_at_mut(self.words);
         world.clash(a, b, false, here);
         world.clash(a, b, true, beside);
-        let mut found = self.found.lock().unwrap();
+        let mut found = self.found.write().unwrap();
         let from = found.sets.len();
         found.sets.extend_from_slice(out);
         found.known.insert(key, from);
@@ -225,7 +236,7 @@ impl Tables {
 
     pub(super) fn around(&self, plan: &Plan, job: Job, rich: bool) -> &Around {
         let share = &plan.groups[job.0].shares[job.1];
-        self.around[job.0][job.1][usize::from(rich)].get_or_init(|| Around::new(plan, &share.spots, rich))
+        self.around[job.0][job.1][usize::from(rich)].get_or_init(|| Around::new(plan, &share.spots, rich, &self.rides))
     }
 
     /// The offsets at which glue of these segments sticks together only if it is the same, in the same lane and beside it.

@@ -135,9 +135,11 @@ fn thin<T: Set>(state: &State, s: usize, glue: &[At], keep: &[At], hung: &[At]) 
     let holds: Vec<T> = hung.iter().map(|&o| around(o)).map(|near| which(glue, |at| near.contains(&at))).collect();
     // Blocks that are images of each other go together.
     let together: Vec<T> = glue.iter().enumerate().map(|(i, &at)| {
-        let images = if state.symmetry.is_none() { vec![] } else { state.blocks(s, at) };
-        let mut all: T = if images.len() < 2 { T::default() } else { which(glue, |at| images.contains(&(s, at))) };
+        let mut all = T::default();
         all.add(i);
+        for image in state.blocks(s, at).skip(1).filter(|image| image.0 == s) {
+            glue.iter().position(|&at| at == image.1).into_iter().for_each(|i| all.add(i));
+        }
         all
     }).collect();
     let none = T::default();
@@ -173,30 +175,29 @@ impl Builder<'_> {
         'next: loop {
             let glue = &state.glue[s];
             let pieces = pieces(glue);
+            let mut goals: Vec<At> = glue.iter().zip(&pieces).filter(|p| *p.1 > 0).map(|p| *p.0).collect();
+            for source in state.sources.iter().flatten().filter(|o| o.segment == s) {
+                if !around(source.at).iter().any(|at| glue.contains(at)) {
+                    goals.extend(around(source.at));
+                }
+            }
+            if goals.is_empty() {
+                return true;
+            }
             let atoms = self.atoms(state);
             let area = Area::new(&atoms);
             let w = Window::new(&area);
-            let (mut goal, mut missing) = (w.board(), false);
-            for (&at, _) in glue.iter().zip(&pieces).filter(|p| *p.1 > 0) {
-                w.set(&mut goal, at);
-                missing = true;
-            }
-            for source in state.sources.iter().flatten().filter(|o| o.segment == s) {
-                if !around(source.at).iter().any(|at| glue.contains(at)) {
-                    for at in around(source.at) { w.set(&mut goal, at); }
-                    missing = true;
-                }
-            }
-            if !missing {
-                return true;
-            }
+            let mut goal = w.board();
+            for at in goals { w.set(&mut goal, at); }
             let mut free = std::mem::take(&mut self.free);
             self.free(state, &atoms, &[Atom::Glue(s)], &area, &w, &mut free);
             let mut front = w.board();
+            let mut first = vec![];
             for (&at, &piece) in state.glue[s].iter().zip(&pieces) {
                 w.set(&mut free, at);
                 if piece == 0 {
                     w.set(&mut front, at);
+                    first.push(at);
                 }
             }
             let mut seen = front.clone();
@@ -204,7 +205,10 @@ impl Builder<'_> {
             let end = loop {
                 let mut next = w.board();
                 let (mut any, mut hits) = (false, vec![]);
-                spread(&w, layers.last().unwrap(), &area, |i, cells| {
+                // After so many steps it can only be in these lanes.
+                let mut near = area.clone();
+                near.close(&first, layers.len() as i32, None);
+                spread(&w, layers.last().unwrap(), &near, |i, cells| {
                     next[i] = cells & free[i] & !seen[i];
                     any |= next[i] != 0;
                     let mut hit = next[i] & goal[i];
@@ -220,7 +224,7 @@ impl Builder<'_> {
                 if !any {
                     break None;
                 }
-                area.each(&w, |i| seen[i] |= next[i]);
+                near.each(&w, |i| seen[i] |= next[i]);
                 layers.push(next);
             };
             self.free = free;
@@ -230,7 +234,7 @@ impl Builder<'_> {
             for layer in layers.iter().rev() {
                 if !state.glue[s].contains(&at) && !self.put(state, &atoms, s, at) {
                     // Every block could go there, but not all of them together. With what is known now another path may do.
-                    state.glue[s].truncate(before);
+                    state.glue.truncate(s, before);
                     again += 1;
                     if again > AGAIN {
                         return false;
@@ -265,18 +269,24 @@ impl Builder<'_> {
         pistons.chain(state.sources.iter().flatten().filter(|o| self.passer(o) == s).filter_map(|o| o.through)).collect()
     }
 
+    /// Leaves only the glue of segment s that is needed.
+    pub(super) fn bare(&self, state: &mut State, s: usize) {
+        let keep = self.needed(state, s);
+        let glue: Vec<At> = state.glue[s].iter().copied().filter(|at| keep.contains(at)).collect();
+        state.glue.set(s, &glue);
+    }
+
     /// Takes away the glue of segment s and its images that nothing needs.
     pub(super) fn prune(&mut self, state: &mut State, s: usize) {
         if self.loose {
-            for s in state.segments(s) {
-                let keep = self.needed(state, s);
-                state.glue[s].retain(|at| keep.contains(at));
+            for s in state.segments(s).collect::<Vec<_>>() {
+                self.bare(state, s);
             }
             return;
         }
         let keep = self.needed(state, s);
         let hung: Vec<At> = state.sources.iter().flatten().filter(|o| o.segment == s).map(|o| o.at).collect();
-        let mut glue = std::mem::take(&mut state.glue[s]);
+        let mut glue = state.glue[s].to_vec();
         self.mixer.shuffle(&mut glue);
         let mut stays = match glue.len() {
             0..=64 => thin::<u64>(state, s, &glue, &keep, &hung),
@@ -284,14 +294,14 @@ impl Builder<'_> {
             _ => thin::<Bits>(state, s, &glue, &keep, &hung),
         }.into_iter();
         glue.retain(|_| stays.next() == Some(true));
-        for &other in &state.segments(s)[1..] {
-            state.glue[other].clear();
+        for other in state.segments(s).skip(1).collect::<Vec<_>>() {
+            state.glue.set(other, &[]);
         }
         for (to, at) in glue.iter().flat_map(|&at| state.blocks(s, at)).filter(|b| b.0 != s).collect::<Vec<_>>() {
             if !state.glue[to].contains(&at) {
-                state.glue[to].push(at);
+                state.glue.push(to, at);
             }
         }
-        state.glue[s] = glue;
+        state.glue.set(s, &glue);
     }
 }

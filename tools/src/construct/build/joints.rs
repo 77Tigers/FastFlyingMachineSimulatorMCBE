@@ -1,5 +1,5 @@
 //! Segments that one stroke moves at the same time, because one shoves the other: then their blocks may touch.
-use super::{Arc, Atom, At, Bits, Builder, HashMap, Layout, Plan, State, Tables};
+use super::{Arc, Atom, At, Bits, Builder, HashMap, Layout, Lists, Plan, State, Tables};
 use super::crew::Pack;
 use crate::construct::physics::{Joint, World};
 use std::sync::OnceLock;
@@ -15,7 +15,7 @@ pub(super) struct Shove {
 /// Per two segments the ticks at which one stroke moves both, or nothing at all if there are none.
 #[derive(Clone, Default)]
 pub(super) struct Joined {
-    ticks: Vec<Bits>,
+    ticks: Arc<Vec<Bits>>,
     /// Looked up when it is first needed.
     known: OnceLock<Arc<Joints>>,
 }
@@ -46,7 +46,7 @@ impl Joined {
                 ticks[a * n + b].add(t);
             }
         }
-        Joined { ticks, known: OnceLock::new() }
+        Joined { ticks: Arc::new(ticks), known: OnceLock::new() }
     }
 }
 
@@ -102,7 +102,7 @@ impl Tables {
         Some(joined.known.get_or_init(|| {
             let mut all = self.joined.lock().unwrap();
             let number = all.len();
-            all.entry(joined.ticks.clone()).or_insert_with(|| Arc::new(Joints::new(plan, self, &joined.ticks, number))).clone()
+            all.entry(joined.ticks.to_vec()).or_insert_with(|| Arc::new(Joints::new(plan, self, &joined.ticks, number))).clone()
         }))
     }
 }
@@ -116,7 +116,7 @@ impl Builder<'_> {
     }
 
     /// What these shares of the moves say about it.
-    pub(super) fn joined(&self, choice: &[Vec<usize>]) -> Joined {
+    pub(super) fn joined(&self, choice: &Lists<usize>) -> Joined {
         Joined::new(self.n, self.plan.world.c as usize, &self.shoves(choice))
     }
 

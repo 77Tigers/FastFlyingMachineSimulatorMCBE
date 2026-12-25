@@ -42,8 +42,9 @@ def options(v, s):
         else:
             if any(w == 's' for _, by in ticks for w, _ in by): out.add((t, kind, contact, tuple(ticks)))
     return sorted(out)
-def solve(words, arrows=None, seconds=10, workers=1, seed=0, limit=14, gives=8, wild=None):
-    """arrows: (victim, kind, source, count). None: any graph in which everything hangs together. Returns what each segment weighs on paper as (planes without a contact, pistons), and the arrows."""
+def solve(words, arrows=None, seconds=10, workers=1, seed=0, limit=14, gives=8, wild=None, hub=None):
+    """arrows: (victim, kind, source, count). None: any graph in which everything hangs together. hub: (jobs, pulls, partners): segment 0 does so many jobs at least, so many of them pulls, for so many
+    others. Returns what each segment weighs on paper as (planes without a contact, pistons), and the arrows."""
     n = len(words); rng = random.Random(seed); M = cp_model.CpModel(); span = [(M.new_int_var(-3 * FAR, 3 * FAR, ''), M.new_int_var(-3 * FAR, 3 * FAR, '')) for _ in range(n)]; ride = collections.defaultdict(list); use = {}; spots = collections.defaultdict(list); shares = collections.defaultdict(list); step = collections.defaultdict(list)
     may = {(v, k, s): c for v, k, s, c in arrows} if arrows is not None else None
     for v in range(n):
@@ -71,6 +72,10 @@ def solve(words, arrows=None, seconds=10, workers=1, seed=0, limit=14, gives=8, 
         for a, c in may.items(): M.add(sum(use.get(a, [])) == c)
     else:
         for s in range(n): mine = [b for (v, _, x), bs in use.items() if x == s for b in bs]; M.add(sum(mine) >= 1); M.add(sum(mine) <= gives)
+        if hub:
+            mine = {(v, k): bs for (v, k, x), bs in use.items() if x == 0}; M.add(sum(b for bs in mine.values() for b in bs) >= hub[0]); M.add(sum(b for (_, k), bs in mine.items() if k == 'pull' for b in bs) >= hub[1]); some = []
+            for v in range(1, n): a = M.new_bool_var(''); M.add(a <= sum(b for (w, _), bs in mine.items() if w == v for b in bs)); some.append(a)
+            M.add(sum(some) >= hub[2])
         for back in (0, 1):
             flow = collections.defaultdict(list)
             for s, v in {(s, v) for v, _, s in use}:

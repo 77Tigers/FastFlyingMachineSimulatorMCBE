@@ -480,7 +480,7 @@ impl<'a> Measure<'a> {
     }
 
     /// A pusher stands right behind the glue it pushes, a puller right in front of the glue it pulls. So a pull that is behind every push cannot be
-    /// on the same block, nor in the same row: it needs a block of its own.
+    /// on the same block, nor in the same row: it needs a block of its own. One for all pulls of a link, whose pistons stand side by side.
     fn apart(&self, links: &[Reach], sizes: &mut Sizes, parts: &mut [Parts]) {
         let mut push = vec![f64::INFINITY; self.graph.count];
         for l in links.iter().filter(|l| !l.pull && l.count > 0) {
@@ -488,8 +488,8 @@ impl<'a> Measure<'a> {
         }
         for l in links.iter().filter(|l| l.pull && l.count > 0 && push[l.dst] < f64::INFINITY) {
             if sizes.front[l.dst].min(sizes.front[l.src] + l.ahead) < push[l.dst] {
-                sizes.loads[l.dst] += l.count as f64;
-                parts[l.dst].glue += l.count as f64;
+                sizes.loads[l.dst] += 1.0;
+                parts[l.dst].glue += 1.0;
             }
         }
     }
@@ -793,7 +793,7 @@ impl Estimate {
     pub fn expected(&self) -> f64 {
         let count = self.sizes.loads.len().max(1) as f64;
         let (mean, extra) = (self.sizes.loads.iter().sum::<f64>() / count, self.sizes.extra.iter().sum::<usize>() as f64 / count);
-        0.68 * self.sizes.pl() + 0.35 * mean + 0.25 * extra + 0.87
+        0.56 * self.sizes.pl() + 0.46 * mean + 0.40 * extra + 0.71
     }
 
     /// For the page and the tools: {pl, loads, extra, stretch, longer, parts: [{glue, redstone, pistons, power}], open, timing}, where `timing` is

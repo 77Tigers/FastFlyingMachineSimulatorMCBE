@@ -1,5 +1,5 @@
 //! How the builders work together: rounds, teams, and which flyers go on.
-use super::{Plan, Layout, SQUEEZERS, SELDOM, score, known, crew, Crew, Builder, Tables, Mixer, Price, State, Miss, ranked, Placed, Atom, At, Source, Few};
+use super::{Plan, Layout, SQUEEZERS, SELDOM, score, known, crew, Crew, Builder, Tables, Mixer, Price, State, Weighed, Weights, Miss, ranked, Placed, Atom, At, Few, Job, HashMap};
 use std::ops::Range;
 use std::sync::Mutex;
 
@@ -25,8 +25,12 @@ pub fn build(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>) -> Op
 
 /// Steps that take a bit less than a second.
 pub fn usual_steps(plan: &Plan) -> usize {
-    let pistons: usize = plan.groups.iter().map(|g| g.moves.count()).sum();
-    4_000_000 / (40 + pistons)
+    4_000_000 / (40 + pistons(plan))
+}
+
+/// How many pistons a flyer has if each of them makes one move.
+fn pistons(plan: &Plan) -> usize {
+    plan.groups.iter().map(|g| g.moves.count()).sum()
 }
 
 /// When a search stops and how it goes on, as the page does it too (maker.js): pairs of builds, one anew and one from the lightest flyer,
@@ -144,7 +148,7 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
         let heat = |round: usize| b.heat(known.is_some()) * (1.0 - round as f64 / ROUNDS as f64);
         let heat = (heat(round), heat(round + 1));
         if let Some(found) = found {
-            found.energy = b.energy(&found.state);
+            found.energy = b.energy(&found.weights);
             improve(b, found, steps / ROUNDS / (count / size), heat, crew, team.clone(), Mixer((seed * count as u64 + team.start as u64) << 32 | (1 + round) as u64)).await;
         }
     };
@@ -201,21 +205,21 @@ async fn improve(b: &mut Builder<'_>, found: &mut Found, steps: usize, heat: (f6
         let (from, heat) = (b.steps, heat.0 + (heat.1 - heat.0) * done as f64 / steps as f64);
         let mut new = b.turn(found, heat);
         // It is long, and nobody changes it.
-        if let Some(new) = &mut new { new.symmetry = None; }
+        if let Some((new, _)) = &mut new { new.symmetry = None; }
         let news = crew.share(team.clone(), (new, b.steps - from)).await;
         std::mem::swap(&mut b.mixer, &mut same);
         let base = found.state.clone();
         let mut first = true;
         for (new, steps) in news {
             done += steps;
-            let Some(new) = new.map(|new| State { symmetry: base.symmetry.clone(), ..new }) else { continue };
+            let Some(new) = new.map(|(new, weights)| (State { symmetry: base.symmetry.clone(), ..new }, weights)) else { continue };
             let most = if team.len() > 1 { b.most(found.energy, heat) } else { f64::INFINITY };
-            let next = if first { Some(new) } else { b.graft(&found.state, &base, &new) };
+            let next = if first { Some(new) } else { b.graft(&found.state, &base, &new.0).map(|next| b.weigh(next)) };
             b.misses[Miss::Graft as usize] += usize::from(next.is_none());
             first &= !next.is_some_and(|next| b.accept(found, next, most));
         }
-        b.notice(&found.state);
-        found.energy = b.energy(&found.state);
+        b.notice(&found.weights);
+        found.energy = b.energy(&found.weights);
         std::mem::swap(&mut b.mixer, &mut same);
     }
 }
@@ -224,6 +228,7 @@ async fn improve(b: &mut Builder<'_>, found: &mut Found, steps: usize, heat: (f6
 #[derive(Clone)]
 pub(super) struct Found {
     pub(super) state: State,
+    pub(super) weights: Weights,
     pub(super) energy: f64,
     pub(super) best: State,
     pub(super) rank: Vec<usize>,
@@ -241,24 +246,31 @@ impl Builder<'_> {
             }
             self.rich = self.mixer.below(SELDOM) == 0;
             let state = match known {
-                None if self.points && k < 3 => self.planned().and_then(|(state, left)| self.finish(state, left, 3)),
-                None => self.start(3),
+                None if self.points && k < 3 => self.planned().and_then(|(state, left)| self.finish(state, left, 3, usize::MAX)),
+                // Most starts take little more than a step per piston, but some would take ten times as long, and then everyone waits for this builder. So
+                // it begins anew before that, and gets more time only if that keeps failing.
+                None => self.start(3, pistons(self.plan) * (4 + k) / 2),
                 Some(layout) => {
                     let Some((state, todo)) = self.read(layout) else { continue };
-                    if self.symmetric && todo.is_empty() { self.again(&state) } else { None }.or_else(|| self.finish(state, todo, 3))
+                    if self.symmetric && todo.is_empty() { self.again(&state) } else { None }.or_else(|| self.finish(state, todo, 3, usize::MAX))
                 }
             };
             let Some(state) = state else {
                 self.misses[Miss::Start as usize] += 1;
                 continue;
             };
-            let loads = self.loads(&state);
-            let energy = self.energy(&state);
-            if found.as_ref().is_none_or(|f| energy < f.energy) {
-                found = Some(Found { best: state.clone(), state, energy, rank: ranked(&loads) });
+            let new = self.found(state);
+            if found.as_ref().is_none_or(|f| new.energy < f.energy) {
+                found = Some(new);
             }
         }
         found
+    }
+
+    /// Nothing better than this state so far.
+    pub(super) fn found(&self, state: State) -> Found {
+        let weights = self.weights(&state);
+        Found { best: state.clone(), energy: self.energy(&weights), rank: ranked(&self.sums(&weights)), state, weights }
     }
 
     /// Connects the blocks of a loose flyer.
@@ -267,8 +279,7 @@ impl Builder<'_> {
             self.misses[Miss::Tight as usize] += 1;
             return None;
         };
-        let loads = self.loads(&state);
-        Some(Found { best: state.clone(), energy: self.energy(&state), rank: ranked(&loads), state })
+        Some(self.found(state))
     }
 
     fn tell(&self, found: &Found) {
@@ -278,14 +289,14 @@ impl Builder<'_> {
     }
 
     /// A few changes near one place; the heat says how much heavier it may get on the way. Nothing if none worked.
-    pub(super) fn turn(&mut self, found: &Found, heat: f64) -> Option<State> {
+    pub(super) fn turn(&mut self, found: &Found, heat: f64) -> Option<Weighed> {
         self.rich = self.mixer.below(SELDOM) == 0;
-        let (end, at) = (self.steps + TURN, self.somewhere(&found.state));
-        let (mut energy, mut now) = (found.energy, None);
+        let (end, at) = (self.steps + TURN, self.somewhere(&found.state, &found.weights));
+        let (mut energy, mut now) = (found.energy, None::<Weighed>);
         while self.steps < end {
             let most = self.most(energy, heat);
-            let Some(next) = self.change(now.as_ref().unwrap_or(&found.state), at, most) else { continue };
-            let new = self.energy(&next);
+            let Some(next) = self.change(now.as_ref().map_or(&found.state, |now| &now.0), at, most) else { continue };
+            let new = self.energy(&next.1);
             if new <= most {
                 (energy, now) = (new, Some(next));
             }
@@ -305,13 +316,13 @@ impl Builder<'_> {
     }
 
     /// Goes on from here if it is not too heavy.
-    pub(super) fn accept(&self, found: &mut Found, next: State, most: f64) -> bool {
-        let energy = self.energy(&next);
+    pub(super) fn accept(&self, found: &mut Found, next: Weighed, most: f64) -> bool {
+        let energy = self.energy(&next.1);
         if energy > most {
             return false;
         }
-        (found.state, found.energy) = (next, energy);
-        let rank = ranked(&self.loads(&found.state));
+        ((found.state, found.weights), found.energy) = (next, energy);
+        let rank = ranked(&self.sums(&found.weights));
         if rank < found.rank {
             (found.rank, found.best) = (rank, found.state.clone());
             self.tell(found);
@@ -322,15 +333,16 @@ impl Builder<'_> {
     /// Does to `state` what was done to `base` to get `new`. Both come from `base`.
     fn graft(&mut self, state: &State, base: &State, new: &State) -> Option<State> {
         let other = |a: &State, b: &State| -> Vec<Placed> {
-            a.pistons.iter().filter(|p| !b.pistons.iter().any(|q| (q.job, q.spot, q.at) == (p.job, p.spot, p.at))).cloned().collect()
+            let there: HashMap<Job, (usize, At)> = b.pistons.iter().map(|q| (q.job, (q.spot, q.at))).collect();
+            a.pistons.iter().filter(|p| there.get(&p.job) != Some(&(p.spot, p.at))).cloned().collect()
         };
         let (gone, come) = (other(base, new), other(new, base));
         let mut next = state.clone();
-        for (g, shares) in new.choice.iter().enumerate().filter(|(g, shares)| **shares != base.choice[*g]) {
+        for (g, shares) in new.choice.iter().enumerate().filter(|&(g, shares)| *shares != base.choice[g]) {
             if state.choice[g] != base.choice[g] {
                 return None;
             }
-            next.choice[g].clone_from(shares);
+            next.choice.set(g, shares);
         }
         self.remove(&mut next, |p| gone.iter().any(|g| g.job == p.job)).then_some(())?;
         self.rejoin(&mut next).ok()?;
@@ -350,9 +362,8 @@ impl Builder<'_> {
             }
             atoms.push((Atom::Piston(p.spot), p.at));
             let there = |next: &mut State, atoms: &mut Vec<(Atom, At)>, i: usize| -> Option<usize> {
-                let source = new.sources[i].as_ref().unwrap();
-                let same = |o: &Source| (o.segment, o.kind, o.at, o.through, o.relay) == (source.segment, source.kind, source.at, source.through, source.relay);
-                if let Some(i) = next.sources.iter().position(|o| o.as_ref().is_some_and(same)) {
+                let source = &new.sources[i].unwrap();
+                if let Some(i) = next.sources.iter().position(|o| o.as_ref() == Some(source)) {
                     return Some(i);
                 }
                 let of = self.passer(source);
@@ -362,7 +373,7 @@ impl Builder<'_> {
                 }
                 Self::source_atoms(source).all(|(a, at)| self.allowed(next, atoms, a, at)).then_some(())?;
                 atoms.extend(Self::source_atoms(source));
-                Some(Self::add(next, source.clone()))
+                Some(Self::add(next, *source))
             };
             let source = there(&mut next, &mut atoms, p.source)?;
             let mut blocks = Few::default();
@@ -385,7 +396,14 @@ impl Builder<'_> {
             }
         }
         let bare = next.clone();
-        let leads: Vec<usize> = (0..self.n).filter(|&s| next.leads(s)).collect();
+        // The others are connected already, and have nothing to spare.
+        let mut touched: Vec<bool> = (0..self.n).map(|s| next.glue[s] != state.glue[s]).collect();
+        for p in next.pistons.iter().filter(|p| p.orbit >= first) {
+            for source in p.blocks.iter().chain([&p.source]).filter_map(|&i| next.sources[i].as_ref()) {
+                (touched[source.segment], touched[self.passer(source)]) = (true, true);
+            }
+        }
+        let leads: Vec<usize> = (0..self.n).filter(|&s| next.leads(s) && next.segments(s).any(|s| touched[s])).collect();
         self.join(&bare, &mut next, &leads)?;
         for &s in &leads { self.prune(&mut next, s); }
         Some(next)
@@ -408,10 +426,11 @@ mod tests {
         while grafts < 100 {
             let Some(new) = b.turn(&found, 0.5) else { continue };
             let base = found.state.clone();
-            let Some(both) = b.graft(&base, &base, &new) else { continue };
+            let Some(both) = b.graft(&base, &base, &new.0) else { continue };
             assert!(both.orbits <= base.orbits + both.pistons.len() && both.pistons.iter().all(|p| p.orbit <= both.orbits));
             (found.state, grafts) = (both, grafts + 1);
-            found.energy = b.energy(&found.state);
+            found.weights = b.weights(&found.state);
+            found.energy = b.energy(&found.weights);
         }
     }
 }

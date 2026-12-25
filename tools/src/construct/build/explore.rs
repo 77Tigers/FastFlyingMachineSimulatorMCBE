@@ -5,7 +5,7 @@
 //!
 //! Flyers of another size are hard to compare: a segment more makes a flyer heavier at first. So the lightest one of every size is kept, and all
 //! of them are changed on and on.
-use super::{Layout, Bits, ranked, Mixer, score, Cell, Kind, Lane, Memory, Crew, Watch, Plan, Tables, Builder, SQUEEZERS, Found, crew, BUILDERS, State};
+use super::{Layout, Bits, ranked, Mixer, score, Cell, Kind, Lane, Memory, Crew, Watch, Plan, Tables, Builder, SQUEEZERS, crew, BUILDERS, State};
 use crate::construct::{physics::{Track, World}, timing::{Arrow, Timing, Without}};
 use crate::construct::behaviours::possible;
 use std::collections::BTreeMap;
@@ -446,17 +446,16 @@ impl Explorer {
         };
         let tables = Tables::with(&plan, &mut self.memory);
         let mut b = Builder::new(&plan, &tables, &SQUEEZERS.map(|s| s.1), self.desk.mixer.below(1 << 30) as u64);
-        let state = if layout.cells.is_empty() { b.start(3) } else { b.adopt(&layout, loose, self.desk.locked) };
+        let state = if layout.cells.is_empty() { b.start(3, usize::MAX) } else { b.adopt(&layout, loose, self.desk.locked) };
         let first = b.steps;
         let locked = self.desk.locked;
         let state = state.filter(|state| locked == 0 || look(&b.layout(state), locked) == was);
         let site = state.map(|state| {
             let was = b.held(&state, locked);
-            let loads = b.loads(&state);
-            let mut found = Found { energy: b.energy(&state), rank: ranked(&loads), best: state.clone(), state };
+            let mut found = b.found(state);
             while b.steps < first + TRIAL {
                 let heat = HEAT * (1.0 - (b.steps - first) as f64 / TRIAL as f64);
-                if let Some(next) = b.turn(&found, heat).filter(|next| locked == 0 || b.held(next, locked) == was) {
+                if let Some(next) = b.turn(&found, heat).filter(|next| locked == 0 || b.held(&next.0, locked) == was) {
                     b.accept(&mut found, next, f64::INFINITY);
                 }
             }
@@ -495,7 +494,7 @@ impl Builder<'_> {
     /// The blocks of the first segments and the pistons that move them.
     fn held(&self, state: &State, locked: usize) -> Look {
         let place = |at: &super::At| [at.0 as i32, at.1, 0];
-        let mut cells: Vec<_> = state.glue[..locked].iter().enumerate().flat_map(|(s, glue)| glue.iter().map(move |at| (s, Kind::Glue, place(at)))).collect();
+        let mut cells: Vec<_> = state.glue.every().filter(|g| g.0 < locked).map(|(s, at)| (s, Kind::Glue, place(&at))).collect();
         cells.extend(state.sources.iter().flatten().filter(|o| o.segment < locked).map(|o| (o.segment, o.kind, place(&o.at))));
         let world = |p: &super::Placed| &self.plan.world.pistons[p.spot];
         let mut pistons: Vec<_> = state.pistons.iter().filter(|p| world(p).victim < locked).map(|p| (world(p).victim, world(p).sticky, world(p).face, place(&p.at))).collect();
@@ -511,7 +510,7 @@ impl Builder<'_> {
         let before = state.clone();
         let all: Vec<usize> = (0..self.n).collect();
         self.join(&before, &mut state, &all)?;
-        let mut state = self.finish(state, todo, 3)?;
+        let mut state = self.finish(state, todo, 3, usize::MAX)?;
         for &s in &all[locked..] { self.prune(&mut state, s); }
         Some(state)
     }

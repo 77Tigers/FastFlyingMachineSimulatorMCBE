@@ -23,6 +23,7 @@ mod free;
 mod glue;
 mod joints;
 pub mod known;
+mod lists;
 mod mates;
 mod place;
 mod points;
@@ -38,14 +39,15 @@ use board::{around, behind, lane, moved, number, places, spread, stamp, Area, At
 use crew::Crew;
 use free::{Clashes, AT_HAND};
 use joints::{Joined, Shove};
-use price::{ranked, Price};
+use lists::Lists;
+use price::{ranked, Price, Weighed, Weights};
 pub use price::{score, weight};
 pub use search::{build, build_in, usual_steps, Outcome, Search, Watch};
 use search::{build_with, Found, BUILDERS, GROWTH};
 use squeeze::{SQUEEZERS, SELDOM};
 use symmetry::Symmetry;
 pub(super) use tables::{code, Blocks, Clashing, Quick, Tables};
-use tables::{every, BLOCKS, RIDES, RIDE_BESIDE, RIDE_GLUE, RIDE_OTHER};
+use tables::{BLOCKS, RIDES, RIDE_BESIDE, RIDE_GLUE, RIDE_OTHER};
 use ties::Ties;
 
 /// A piston to place: its group, the share of the moves that it makes with the others of its column, and its number there.
@@ -68,6 +70,11 @@ impl Mixer {
     pub fn below(&mut self, n: usize) -> usize {
         (((self.next() >> 32) * n as u64) >> 32) as usize
     }
+    /// The number of one of these, each as likely as it says.
+    fn weighted(&mut self, likely: &[f64]) -> usize {
+        let mut left = likely.iter().sum::<f64>() * self.below(1 << 20) as f64 / f64::from(1 << 20);
+        likely.iter().position(|one| { left -= one; left < 0.0 }).unwrap_or(0)
+    }
     pub(super) fn shuffle<T>(&mut self, list: &mut [T]) {
         for i in (1..list.len()).rev() {
             list.swap(i, self.below(i + 1));
@@ -89,7 +96,7 @@ struct Placed {
     blocks: Few<usize>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Copy, PartialEq)]
 struct Source {
     segment: usize,
     kind: Kind,
@@ -102,11 +109,11 @@ struct Source {
 #[derive(Clone)]
 struct State {
     /// Per group: how its moves are shared out.
-    choice: Vec<Vec<usize>>,
+    choice: Lists<usize>,
     ties: Ties,
     /// Which segments one stroke moves, see `rejoin`.
     joined: Joined,
-    glue: Vec<Vec<At>>,
+    glue: Lists<At>,
     sources: Vec<Option<Source>>,
     pistons: Vec<Placed>,
     orbits: usize,
@@ -176,6 +183,7 @@ struct Builder<'a> {
     free: Vec<u64>,
     bad: Vec<u64>,
     costs: Vec<Costs>,
+    boards: [Vec<u64>; 4],
     /// Clashes that were asked for lately, each in the place that its key gives: the key and both sets.
     at_hand: Vec<cell::Cell<u64>>,
     /// For lists of new atoms, and which segments one stroke moves (`Joints::number`): what clashes with them, as if all glue was of different materials.
@@ -195,8 +203,9 @@ struct Builder<'a> {
     points: bool,
     /// Is the flyer loose: only the blocks that pistons need are there, and what connects them is an estimate?
     loose: bool,
-    /// Was there a place for the last piston, but a too heavy one?
-    full: bool,
+    /// Is there no sense in looking further away for a place for the last piston? Then there was one that is too heavy, or there were enough places and none
+    /// of them worked out.
+    settled: bool,
     /// Why the last piston could not be put in the last place that was tried, and how often it was what.
     why: Miss,
     misses: [usize; MISSES.len()],
@@ -205,14 +214,13 @@ struct Builder<'a> {
 
 impl<'a> Builder<'a> {
     fn new(plan: &'a Plan, tables: &'a Tables, mix: &[usize], seed: u64) -> Self {
-        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, alike: seed % 2 == 1, rich: false, points: false, loose: false, full: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
+        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, alike: seed % 2 == 1, rich: false, points: false, loose: false, settled: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
     }
 
     fn atoms(&self, state: &State) -> Vec<(Atom, At)> {
-        let mut out = Vec::with_capacity(128);
-        for (s, glue) in state.glue.iter().enumerate() {
-            out.extend(glue.iter().map(|&at| (Atom::Glue(s), at)));
-        }
+        // A source is at most three atoms.
+        let mut out = Vec::with_capacity(state.glue.count() + 3 * state.sources.len() + state.pistons.len() + 8);
+        out.extend(state.glue.every().map(|(s, at)| (Atom::Glue(s), at)));
         for source in state.sources.iter().flatten() {
             out.extend(Self::source_atoms(source));
         }
@@ -235,11 +243,12 @@ impl<'a> Builder<'a> {
 
     /// A flyer without blocks yet.
     fn empty(&self, symmetry: Option<Arc<Symmetry>>) -> State {
-        let choice = vec![vec![]; self.plan.groups.len()];
-        State { ties: self.ties(&choice).expect("the plan has materials"), joined: Joined::default(), choice, glue: vec![vec![]; self.n], sources: vec![], pistons: vec![], orbits: 0, symmetry, middle: (0, 0) }
+        let choice = Lists::new(self.plan.groups.len());
+        State { ties: self.ties(&choice).expect("the plan has materials"), joined: Joined::default(), choice, glue: Lists::new(self.n), sources: vec![], pistons: vec![], orbits: 0, symmetry, middle: (0, 0) }
     }
 
-    fn start(&mut self, tries: usize) -> Option<State> {
+    /// A flyer from nothing, if it takes at most so many steps.
+    fn start(&mut self, tries: usize, steps: usize) -> Option<State> {
         let plan = self.plan;
         let symmetry = if self.symmetric { (0..100).find_map(|_| Symmetry::random(plan, &mut self.mixer)).map(Arc::new) } else { None };
         let mut state = self.empty(symmetry);
@@ -250,22 +259,27 @@ impl<'a> Builder<'a> {
         }
         self.rejoin(&mut state).ok()?;
         self.mixer.shuffle(&mut todo);
-        self.finish(state, todo, tries)
+        self.finish(state, todo, tries, steps)
     }
 
-    /// Places the pistons that are still to do.
-    fn finish(&mut self, mut state: State, mut todo: Vec<Job>, tries: usize) -> Option<State> {
-        let plan = self.plan;
+    /// Places the pistons that are still to do, if that takes at most so many steps.
+    fn finish(&mut self, state: State, mut todo: Vec<Job>, tries: usize, steps: usize) -> Option<State> {
+        let (plan, end) = (self.plan, self.steps.saturating_add(steps));
+        let mut now = self.weigh(state);
         let mut failed = 0;
         while !todo.is_empty() {
+            if self.steps >= end {
+                return None;
+            }
+            let state = &now.0;
             // First what hangs on segments that are there.
             let there = |s: usize| !state.glue[s].is_empty();
             let sources = |job: &Job| plan.groups[job.0].shares[job.1].spots.iter().map(|&s| plan.spots[s].source);
             let near = |job: &Job| usize::from(there(plan.groups[job.0].victim)) + usize::from(sources(job).any(there));
             let i = (0..todo.len()).max_by_key(|&i| near(&todo[i]))?;
             let job = todo.swap_remove(i);
-            if let Some(next) = self.insert(&state, job, tries, f64::INFINITY) {
-                state = next;
+            if let Some(next) = self.insert(&now, job, tries, f64::INFINITY) {
+                now = next;
                 continue;
             }
             // No room: take out some pistons that are in the way, and do those later.
@@ -281,11 +295,13 @@ impl<'a> Builder<'a> {
             }).collect();
             self.mixer.shuffle(&mut close);
             let close = Self::some(close.into_iter(), 1 + self.mixer.below(3));
+            let mut state = now.0;
             self.remove(&mut state, |p| close.iter().any(|c| c.0 == p.orbit));
+            now = self.weigh(state);
             todo.push(job);
             todo.extend(close.into_iter().map(|c| c.1));
         }
-        Some(state)
+        Some(now.0)
     }
 
     fn layout(&self, state: &State) -> Layout {
@@ -297,8 +313,7 @@ impl<'a> Builder<'a> {
         world.relays = used.into_iter().map(|r| self.plan.world.relays[r]).collect();
         world.together = Self::chains(&self.shoves(&state.choice)).into_iter().map(|Shove { of, with, tick }| Joint { of, with, tick, blocks: None }).collect();
         world.pistons = state.pistons.iter().map(|p| self.plan.world.pistons[p.spot].clone()).collect();
-        let mut cells: Vec<Cell> = state.glue.iter().enumerate()
-            .flat_map(|(segment, glue)| glue.iter().map(move |&(i, x)| Cell { segment, kind: Kind::Glue, lane: lane(i), x })).collect();
+        let mut cells: Vec<Cell> = state.glue.every().map(|(segment, (i, x))| Cell { segment, kind: Kind::Glue, lane: lane(i), x }).collect();
         cells.extend(state.sources.iter().flatten().map(|o| Cell { segment: o.segment, kind: o.kind, lane: lane(o.at.0), x: o.at.1 }));
         let mut layout = Layout { world, cells, pistons: state.pistons.iter().map(|p| (lane(p.at.0), p.at.1)).collect(), counted: None };
         layout.carriers();

@@ -8,6 +8,7 @@
 //!
 //! What was tried and measured: `flyers/WIP/experiments/builder_speed_20261219/point_layout/NOTES.md`.
 use super::{Shove, Job, State, At, lane, Builder, HashMap, Near, Symmetry, Arc, MIDDLE, number, Atom, Placed, Few, places, On, Source, Kind, behind};
+use std::borrow::Cow;
 use std::ops::Range;
 
 /// Layouts from random places, and changes to the best of them.
@@ -307,8 +308,7 @@ impl Builder<'_> {
         let plan = self.plan;
         let top = lay.loads.iter().copied().fold(0.0, f64::max);
         let parts: Vec<f64> = lay.loads.iter().map(|l| 1.3f64.powf(l - top)).collect();
-        let mut left = parts.iter().sum::<f64>() * self.part();
-        let s = (0..self.n).find(|&s| { left -= parts[s]; left < 0.0 }).unwrap_or(0);
+        let s = self.mixer.weighted(&parts);
         let touches = |p: &Point| p.ends.iter().any(|e| e.0 == s);
         // The first point of every orbit stands for all of it.
         let first = |orbit: &Range<usize>| (lay.points[orbit.start].job, lay.points[orbit.start].spot);
@@ -318,11 +318,11 @@ impl Builder<'_> {
                 let groups: Vec<usize> = (0..plan.groups.len()).filter(|&g| plan.groups[g].victim == s || lay.points.iter().any(|p| p.job.0 == g && touches(p))).collect();
                 let g = groups[self.mixer.below(groups.len())];
                 let mut state = lay.state.clone();
-                let mut gone = state.choice[g].clone();
+                let mut gone = state.choice[g].to_vec();
                 self.mixer.shuffle(&mut gone);
                 gone.truncate(1 + self.mixer.below(gone.len()));
                 let gone: Vec<(usize, usize)> = gone.into_iter().filter_map(|share| state.shares(g, share)).flatten().collect();
-                state.choice.iter_mut().enumerate().for_each(|(g, shares)| shares.retain(|&share| !gone.contains(&(g, share))));
+                state.choice.retain(|g, share| !gone.contains(&(g, share)));
                 let new = self.share(&mut state, g)?;
                 self.rejoin(&mut state).ok()?;
                 let stay: Vec<&Range<usize>> = lay.orbits.iter().filter(|o| !gone.contains(&(first(o).0.0, first(o).0.1))).collect();
@@ -475,7 +475,8 @@ impl Builder<'_> {
             let place = (at.0, at.1 + want.contact + k);
             let there = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| o.at == place));
             new.blocks.push(if let Some(i) = there { i } else {
-                let block = self.plate(&mut next, victim, place)?;
+                let mut there = self.atoms(&next);
+                let block = self.plate(&mut next, &mut there, victim, place)?;
                 cost += slope[victim];
                 atoms.extend(Self::source_atoms(&block));
                 Self::add(&mut next, block)
@@ -488,7 +489,7 @@ impl Builder<'_> {
             let (mut sum, mut cells) = (0.0, vec![]);
             for n in set {
                 let s = n.segment;
-                let p = places(at, n)[0];
+                let p = places(at, n).next()?;
                 if n.behind() && self.block(&next, s, p).is_some() {
                     cells.push((s, p, false));
                     continue;
@@ -498,7 +499,7 @@ impl Builder<'_> {
                     cells.push((s, p, false));
                     continue;
                 }
-                let free: Vec<At> = places(at, n).into_iter().filter(|p| next.glue[s].contains(p) || self.allowed(&next, &atoms, Atom::Glue(s), *p)).collect();
+                let free: Vec<At> = places(at, n).filter(|p| next.glue[s].contains(p) || self.allowed(&next, &atoms, Atom::Glue(s), *p)).collect();
                 let cheap = free.into_iter().map(|p| (far(&next, s, p) + self.mixer.below(64) as f64 / 256.0, p)).min_by(|a, b| a.0.total_cmp(&b.0));
                 let Some((blocks, p)) = cheap else {
                     sum = f64::INFINITY;
@@ -523,7 +524,8 @@ impl Builder<'_> {
                 continue;
             }
             new.blocks.push(if let Some(i) = self.block(&next, s, p) { i } else {
-                let block = self.source(&mut next, Source { segment: s, kind: Kind::Redstone, at: p, through: None, relay: None })?;
+                let mut there = self.atoms(&next);
+                let block = self.source(&mut next, &mut there, Source { segment: s, kind: Kind::Redstone, at: p, through: None, relay: None })?;
                 atoms.extend(Self::source_atoms(&block));
                 Self::add(&mut next, block)
             });
@@ -559,7 +561,8 @@ impl Builder<'_> {
                 }
             }
             options.sort_by(|a, b| a.0.total_cmp(&b.0));
-            let (more, source) = options.into_iter().find_map(|(more, o)| Some((more, self.source(&mut next, o)?)))?;
+            let mut there = self.atoms(&next);
+            let (more, source) = options.into_iter().find_map(|(more, o)| Some((more, self.source(&mut next, &mut there, o)?)))?;
             cost += more;
             atoms.extend(source.through.map(|g| (Atom::Glue(self.passer(&source)), g)).filter(|a| !atoms.contains(a)));
             atoms.extend(Self::source_atoms(&source));
@@ -580,6 +583,12 @@ impl Builder<'_> {
             atoms.push((Atom::Glue(s), at));
         }
         Some(())
+    }
+
+    /// All glue of segment s, and after that its ghosts.
+    pub(super) fn there<'s>(&self, state: &'s State, s: usize) -> Cow<'s, [At]> {
+        let (glue, ghosts) = (&state.glue[s], self.ghosts(state, s));
+        if ghosts.is_empty() { Cow::Borrowed(glue) } else { Cow::Owned([glue, &ghosts].concat()) }
     }
 
     /// Blocks that would connect segment s by the shortest way, whatever is in between. None if the flyer is not loose.
@@ -634,7 +643,7 @@ impl Builder<'_> {
                 self.join(&before, &mut next, &[s]).is_none()
             }) else {
                 for &s in &order { self.prune(&mut next, s); }
-                return self.finish(next, left, 3);
+                return self.finish(next, left, 3, usize::MAX);
             };
             self.loose = true;
             first[stuck] = k;
