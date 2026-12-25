@@ -1,5 +1,5 @@
 """Which blocks give a piston of a state its power, by the rules of core.py: why_power.py STATE   Prints the pistons that miss it (for some shot) although a segment of the state feeds them in the flyer"""
-import sys, json, view as V, core as C, exact_layout as E, lighten as L
+import sys, lighten as L, view as V
 def missing(n, tell=False):
     d, W, some, feeds, cells = L.load(n); src = V.sources(W, cells)
     bad = []

@@ -1,9 +1,9 @@
-"""Makes a few segments of flyers lighter together, blocks of all others gone: lighten.py OUT SECONDS [FLYER:hub,S,arm ..]   (JOBS=5 PL=14 TIME=10 SLIDES=.15)
-core.py in small steps from what is there already: one or two (three) segments free; the limits are hard, one of the too heavy ones has to lose a block (a quick yes or no) or, for a change, all stay as heavy as they are but look different. OUT/*.json: every state that is at least as good as its parent; the best go on most often. Which moves were impossible: OUT/no.txt"""
+"""Makes a few segments of flyers lighter together, blocks of all others gone: lighten.py OUT SECONDS [FLYER:hub,S,arm ..]   (JOBS=5 PL=14 TIME=10 SLIDES=.15 GOAL=.3)
+core.py in small steps from what is there already: one or two (three) segments free; the limits are hard, one of the too heavy ones has to lose a block (a quick yes or no) or, for a change, all stay as heavy as they are but look different. OUT/*.json: every state that is at least as good as its parent; the best go on most often. GOAL: so often it asks for the end at once (all at PL, all power, three times as long)"""
 import sys, os, json, time, random, glob, argparse
 from concurrent.futures import ProcessPoolExecutor
 sys.path.append(os.path.dirname(os.path.abspath(__file__)) + '/../pl14_theory_20261225'); import core as C, view as V
-PL = int(os.environ.get('PL', 14)); TIME = float(os.environ.get('TIME', 10)); FAM = {}; SLIDES = float(os.environ.get('SLIDES', .15)); K = {}
+PL = int(os.environ.get('PL', 14)); TIME = float(os.environ.get('TIME', 10)); FAM = {}; SLIDES = float(os.environ.get('SLIDES', .15)); GOAL = float(os.environ.get('GOAL', .3)); K = {}
 def world(f, core):
     if (f, tuple(core)) not in K:
         w, W = V.world(f); P = V.pistons(w, W); every = V.freed(w, W, P); index = [i for i, p in enumerate(every) if p[2] & set(core)]; F = [V.feeder(W, w, p, True) for p in P]; kind = lambda p: (p[0].victim, p[0].sticky)
@@ -29,11 +29,12 @@ def worker(a):
         try: d, W, some, feeds, cells = load(n)
         except ValueError: continue
         core = d['core']; no = dark(W, core, cells, some, feeds); l = dict(zip(core, d['loads'])); hot = [s for s in core if l[s] > PL] + [z for i in no for z in some[i][2] if z in core]; aim = {s: max(PL, l[s]) for s in core}; down = bool(hot) and rng.random() < .6
-        s = rng.choice(hot or core); aim = {z: max(aim[z], l[z] + 1) for z in core} if no and l.get(s, 0) <= PL else aim; free = {s} | set(rng.sample(core, rng.choice([0, 0, 0, 1, 1, 1, 2] if down else [0, 0, 1])))
-        if down and l[s] > PL: aim[s] -= 1
+        s = rng.choice(hot or core); goal = down and rng.random() < GOAL; aim = {z: PL for z in core} if goal else {z: max(aim[z], l[z] + 1) for z in core} if no and l.get(s, 0) <= PL else aim; free = {s} | set(rng.sample(core, rng.choice([0, 0, 0, 1, 1, 1, 2] if down else [0, 0, 1])))
+        if goal: free |= {z for z in core if l[z] > PL} | {z for i in no for z in list(some[i][2] & set(core))[:1] if not some[i][2] & free}  # all that is wrong at once
+        elif down and l[s] > PL: aim[s] -= 1
         ask = [{-1} if i in no and not some[i][2] & free else g for i, g in enumerate(feeds)]
-        slide = rng.random() < SLIDES; o = argparse.Namespace(near=2 if len(free) == 1 or rng.random() < .2 else 1, margin=rng.choice([1, 1, 2]), below=2, shift=int(slide), loose=False, verbose=False, off=[], hard=True, plain=True, lazy=os.environ.get('LAZY', '1') == '1', jobs=1, pl=PL, aim=aim, time=TIME, extra=None, leave=0 if down else rng.choice([1, 2, 3, 4]))
-        st, new, moved = C.step(W, core, sorted(free), cells, some, ask, o, rng); k = ('down' if down else 'same') + str(len(free)) + ('s' if slide else ''), st; count[k] = count.get(k, 0) + 1
+        slide = rng.random() < SLIDES; o = argparse.Namespace(near=2 if len(free) == 1 or rng.random() < .2 else 1, margin=rng.choice([1, 1, 2]), below=2, shift=int(slide), loose=False, verbose=False, off=[], hard=True, plain=True, lazy=os.environ.get('LAZY', '1') == '1', jobs=1, pl=PL, aim=aim, time=TIME * (3 if goal else 1), extra=None, leave=0 if down else rng.choice([1, 2, 3, 4]))
+        st, new, moved = C.step(W, core, sorted(free), cells, some, ask, o, rng); k = ('goal' if goal else 'down' if down else 'same') + str(len(free)) + ('s' if slide else ''), st; count[k] = count.get(k, 0) + 1
         if new is None: continue
         g = C.loads(W, core, new, moved)
         now = len(dark(W, core, new, moved, feeds)); better = now + sum(max(0, x - PL) for x in g.values()) < len(no) + sum(max(0, x - PL) for x in l.values())
