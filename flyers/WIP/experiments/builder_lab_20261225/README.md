@@ -50,6 +50,14 @@ Measured against the builder of 08:00 (`gc-round4.exe`), 4000 steps, 6 seeds, 12
 
 (lab-shape is compared with the builder that has e9cae7c7.) Trap: without CARGO_TARGET_DIR the executable is in `tools/target`, not in `target`. Look at the hash before a test.
 
+## State (13:35), end of the lab's first day
+
+- **In `builder-lab`:** `lab-inner`, `lab-power`, `lab-crew` (three changes), the estimate of `lab-estimate`, notes and review.
+- `lab-rank`: the order of the flyers after a round (review, item 2.1), written cleanly and tested with 10 seeds, 4000 steps: hidden -0.036 +- 0.062, known +0.047 +- 0.087, x1.00. With half the heat besides: +0.004 +- 0.049, +0.016 +- 0.087, x0.965. Not in.
+  Its own trials on the known graphs had promised -0.09 +- 0.035: a choice out of a dozen settings needs a test of its own.
+- `lab-glue` (free glue of several segments, a beam) was stopped by the usage limit before it had an answer: branch `lab-glue`, trial switches in the code. The most promising untested item of the review.
+- PL14: `lab-reach` (loop of three that weighs 42), `lab-starts2` (segments with two starts), notes on those branches.
+
 Read before starting: `docs/CONSTRUCTOR.md`, `../builder_speed_20261219/NOTES.md` and its `point_layout/NOTES.md`, `../graph_constructor_20261216/GAPS.md`, and sections 4 to 8 of `../five_directions_20261224/NOTES.md`.
 
 ## Rules
