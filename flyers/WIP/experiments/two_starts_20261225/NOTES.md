@@ -53,7 +53,7 @@ The bank graph `core_climbed` reached 3 too many by a climb and polishing; this 
 
 | File | Graph | Loads | Above 14 | Check |
 | --- | --- | --- | --- | --- |
-| `mmmmww_only_from_nothing.flyer` | A only, `bank6`, 120,000 steps | 15 16 14 14 14 11 | 3 | not checked in 80 cases |
+| `mmmmww_only_from_nothing.flyer` | A only, `bank6`, 120,000 steps | 15 16 14 14 14 11 | 3 | 80/80 clean, 3333 blocks in 10,000 ticks |
 | `mmmmww_only_climbed.flyer` | A only, `bank6` graph, climbed | 15 16 14 14 13 14 | 3 | 80/80 clean, 3333 blocks in 10,000 ticks |
 | `core_with_mmmwmw.flyer` | five A and one K, climbed | 16 16 15 14 14 15 | 6 | 80/80 clean, 3332 blocks in 10,000 ticks |
 | `hub_7_segments.flyer` | hub (one G), two chains | 14 14 17 14 17 14 14 | 6 | 80/80 clean, 3334 blocks in 10,000 ticks |
