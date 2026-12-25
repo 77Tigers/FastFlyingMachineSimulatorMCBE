@@ -1,0 +1,14 @@
+double helix                     14 seg, odd 0, est PL 17.9 | PL 17.4 (best 17) | R 16.50 +- 0.17 (16.6 15.9 17.0) C 15.59 | above 14.8 +- 0.6, least 12.0
+single helix                      7 seg, odd 0, est PL 18.1 | PL 17.6 (best 17) | R 17.00 +- 0.15 (16.5 17.0 17.5) C 16.09 | above 17.6 +- 0.9, least 13.0
+triple helix                     21 seg, odd 0, est PL 18.0 | PL 18.1 (best 17) | R 17.19 +- 0.10 (16.6 16.6 17.6) C 15.68 | above 17.5 +- 0.4, least 15.3
+quadruple helix                  28 seg, odd 0, est PL 17.9 | PL 17.1 (best 17) | R 16.60 +- 0.09 (16.6 16.2 16.8) C 15.42 | above 14.8 +- 0.8, least 11.0
+c0 pushes one                    14 seg, odd 0, est PL 18.0 | PL 18.1 (best 17) | R 17.17 +- 0.22 (17.1 16.5 17.9) C 15.64 | above 17.2 +- 1.2, least 12.0
+c1 pushes one                    14 seg, odd 0, est PL 21.1 | PL 19.2 (best 19) | R 18.60 +- 0.17 (19.1 18.5 18.2) C 16.84 | above 26.1 +- 1.0, least 20.0
+c2 pushes one (helps the hub)    14 seg, odd 0, est PL 19.2 | PL 19.5 (best 19) | R 18.73 +- 0.24 (18.6 18.9 19.0) C 17.38 | above 27.8 +- 0.4, least 26.5
+c2 pushes two                    14 seg, odd 0, est PL 19.2 | PL 19.4 (best 19) | R 18.79 +- 0.34 (18.4 19.4 18.6) C 17.56 | above 28.6 +- 1.5, least 25.0
+all push one                     14 seg, odd 0, est PL 21.4 | PL 20.4 (best 19) | R 19.65 +- 0.37 (20.1 19.5 19.5) C 18.58 | above 35.4 +- 2.1, least 27.0
+c0 and c1 push one               14 seg, odd 0, est PL 21.5 | PL 19.5 (best 19) | R 18.75 +- 0.29 (19.2 17.9 19.1) C 17.31 | above 28.4 +- 1.2, least 24.0
+single, c2 pushes one             7 seg, odd 0, est PL 19.2 | PL 18.9 (best 18) | R 17.96 +- 0.17 (17.9 18.4 17.6) C 16.94 | above 23.8 +- 0.8, least 20.0
+single, all push one              7 seg, odd 0, est PL 19.7 | PL 20.0 (best 19) | R 18.83 +- 0.24 (19.1 19.4 18.0) C 18.53 | above 32.6 +- 1.9, least 25.0
+chains of 3                      12 seg, odd 0, est PL 18.2 | PL 17.5 (best 17) | R 16.83 +- 0.15 (16.5 16.6 17.5) C 16.19 | above 15.1 +- 0.8, least 11.0
+chains of 5                      16 seg, odd 0, est PL 17.7 | PL 17.4 (best 17) | R 16.65 +- 0.14 (16.6 16.4 17.0) C 14.88 | above 14.4 +- 0.9, least 12.0
