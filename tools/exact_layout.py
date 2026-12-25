@@ -317,7 +317,7 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
         e = M.new_int_var(0, 40, ''); M.add(e >= load - a.pl); over.append((s, load, e))
     # besides that something at random, so that rounds wander among the layouts that are as good
     pieces, few = [], getattr(a, 'pieces', False)  # where each piece of a segment starts
-    if a.hard or a.fewest or few: M.add(sum(e for s, _, e in over if s in free or not getattr(a, 'part', False)) == 0)
+    if a.hard or a.fewest or few: M.add(sum(e for _, _, e in over) == 0)
     if a.fewest: M.minimize(sum(sizes))
     elif a.hard or few: pass
     else: M.minimize(sum(100 * e for _, _, e in over) + sum(rng.randrange(4) * load for s, load, _ in over if s in free))
@@ -409,7 +409,7 @@ def main():
     arg = argparse.ArgumentParser(description=__doc__); add = arg.add_argument
     add('flyer'); add('--free', default='all'); add('--near', type=int, default=2); add('--shift', type=int, default=2); add('--pl', type=int, default=14); add('--time', type=float, default=60)
     add('--exe', default=str(ROOT / 'target/release/graph-construct.exe')); add('--jobs', type=int, default=8); add('--seed', type=int, default=0); add('--out'); add('--verbose', action='store_true'); add('--hard', action='store_true', help='only looks for a flyer without a block too many: much quicker to show that there is none')
-    add('--part', action='store_true', help='with --hard: only the free segments have to be light enough'); add('--fewest', action='store_true', help='the fewest blocks that stay under the push limit')
+    add('--fewest', action='store_true', help='the fewest blocks that stay under the push limit')
     add('--pieces', action='store_true', help='segments may be in several pieces, but as few as possible: how far this is from a flyer with that push limit. With --rounds it goes on until every segment is in one piece')
     add('--case', type=int, nargs='+', metavar='SEGMENT NUMBER', help='only a part of the question, by where the pushers of these segments are: tools/cases.py asks them all')
     add('--slick', action='store_true', help='also with glazed terracotta'); add('--relays', action='store_true', help='also with power through the glue of another segment where the flyer does not have that yet'); add('--quiet', action='store_true'); add('--no-hint', action='store_true')
