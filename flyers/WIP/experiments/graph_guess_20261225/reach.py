@@ -1,7 +1,7 @@
 """How far every segment of the loop of pushes reaches back: reach.py FLYER..   For each: load, the mean place (x at even speed) where it is pushed and pulled, and for each partner that it moves the place of the glue that brings those pistons; reach = the first
-less the second. Around every lap the reaches add up to 7. Needs view.py and partners.py of lab-theory in out/theory."""
+less the second. Around every lap the reaches add up to 7. Needs view.py and partners.py of ../pl14_theory_20261225."""
 import sys, os
-here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here + '/out/theory')
+here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here + '/../pl14_theory_20261225')
 import view as V, partners as Q, bank, family, feats as F
 def look(f):
     w, a, l = bank.graph(f); w_, W = V.world(f); every = V.pistons(w_, W); mean = lambda s: Q.mean(''.join('1' if t in W.segments[s].on else '0' for t in range(12))); L = {x for y in family.loops(w, a) for x in y}; out = {}

@@ -32,9 +32,9 @@ def freed(w, W, some):
         # the place of a piston depends on the role that is written first
         first = lambda p: min(p.roles, key=lambda r: r.fire).x; out.append((new, x + first(q) - first(new), who | keep, lane))
     return out
-def solve(W, S, some, size=5, seconds=20, workers=4, power=None, margin=1, weigh=False, seed=0, limit=None, at_least=None, most=None):
+def solve(W, S, some, size=5, seconds=20, workers=4, power=None, margin=1, weigh=False, seed=0, limit=None, at_least=None, most=None, box=None, avoid=()):
     """some: (piston, x, who, ..). power: per piston the segments of S that have to power it one way or another (None: nobody has to). Returns (status, blocks per segment, bound, layout)."""
-    M = cp_model.CpModel(); lanes = list(itertools.product(range(size), repeat=2)); mine = [p for p in some if p[2] & set(S)]
+    M = cp_model.CpModel(); lanes = list(itertools.product(range(size), repeat=2)) if not box else list(itertools.product(range(box[0] + 2), range(box[1] + 2))); mine = [p for p in some if p[2] & set(S)]
     xs = {s: [] for s in S}
     for q, x, who, *_ in mine:
         for s in S:
@@ -45,6 +45,9 @@ def solve(W, S, some, size=5, seconds=20, workers=4, power=None, margin=1, weigh
     X = {s: range(min(v) - margin, max(v) + margin + 1) for s, v in xs.items()}
     glue = {(s, y, z, x): M.new_bool_var('') for s in S for y, z in lanes for x in X[s]}; solid = {k: M.new_bool_var('') for k in glue}
     for k in glue: M.add_at_most_one(glue[k], solid[k])
+    if box:  # blocks only in so many by so many lanes, pistons also in those around them
+        for k in glue:
+            if not (0 < k[1] <= box[0] and 0 < k[2] <= box[1]): M.add(glue[k] == 0); M.add(solid[k] == 0)
     by_lane = collections.defaultdict(list)
     for kind, table in ((E.GLUE, glue), (E.SOLID, solid)):
         for (s, y, z, x), v in table.items(): by_lane[y, z].append((x, kind, s, v))
@@ -112,6 +115,8 @@ def solve(W, S, some, size=5, seconds=20, workers=4, power=None, margin=1, weigh
     elif most is None: M.minimize(sum(sizes.values()))
     if most is not None: M.add(sum(sizes.values()) <= most)
     if at_least: M.add(sum(sizes.values()) >= at_least)
+    for blocks, ps in avoid:  # not a layout that is known already
+        have = [(glue if b[1] == 'G' else solid)[b[0], *b[2:]] for b in blocks] + [place[i][p[2]] for i, p in enumerate(ps)]; M.add(sum(have) <= len(have) - 1)
     sol = cp_model.CpSolver(); sol.parameters.max_time_in_seconds = seconds; sol.parameters.num_workers = workers; sol.parameters.random_seed = seed; st = sol.solve(M)
     if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE): return sol.status_name(st), None, sol.best_objective_bound, None
     layout = [(s, 'G' if sol.value(glue[s, y, z, x]) else 'r', y, z, x) for s, y, z, x in glue if sol.value(glue[s, y, z, x]) or sol.value(solid[s, y, z, x])]
