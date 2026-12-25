@@ -104,7 +104,7 @@ A4 of the front (5). What is heavy in the 17 is glue: it alone does the reaching
 - Loops with `TOTAL=11`: 28 too many and more, after 145 s with two jobs.
 - **The solver on it** (`ask.py`, PL14): no answer possible for the arm with one or two others free within 1 lane (also PL15 within 2 lanes, pairs), nor with its pushers 1 or 2 blocks back (`move_reach.py`, S twin hub free, 1 to 2 lanes). For the twin (segment 1)
   alone, and with 0, 3, 4, 5 or 0+3: impossible within 2 lanes. On `nine_segments_one_at_16`: segment 3 at 15 alone impossible, at 14 with one other (1 lane) or two impossible, but for `2,3,4` and a few sets of three or four that ran out of time. Later on the 42: `1,3,5` and `1,5,6` (2 lanes), the whole back with its neighbours `0,1,2,3,4,5` (1 lane, 50 s): impossible at 14; `0,1,2,5` at 15 too.
-- **Next:** more runs of `hood.py` with `HUB=6 TOTAL=12` that begin from `out/l3` (two of two runs found such a loop, after about 5 to 9 minutes), as the layouts themselves are dead ends for the solver within 1 lane. Then make the arm share: such an arm has no power, so 3 planes should cost less than the 14 of the floor (not asked yet: `floor.py` without power).
+- **Next:** more runs of `hood.py` with `TOTAL=12` (`HUB=6` or 7) that begin from `out/l3` (two of two runs found such a loop, after about 5 to 9 minutes), as the layouts themselves are dead ends for the solver within 1 lane. Then make the arm share: such an arm has no power, so 3 planes should cost less than the 14 of the floor (not asked yet: `floor.py` without power).
 
 ## What went wrong
 
