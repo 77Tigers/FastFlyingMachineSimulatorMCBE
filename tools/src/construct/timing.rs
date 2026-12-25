@@ -169,11 +169,13 @@ impl Timing {
         let mut makers: BTreeMap<(usize, usize), [Bits; 2]> = BTreeMap::new();
         for q in &world.pistons {
             for role in &q.roles {
-                let sources = role.sources(q.victim).ok_or("a piston that nobody brings")?;
-                let tick = if q.sticky { role.back() } else { role.fire }.rem_euclid(world.c) as usize;
-                for t in role.shoves.iter().chain([tick]) {
-                    let own = &mut makers.entry((q.victim, t)).or_default()[usize::from(q.sticky)];
-                    *own = std::mem::take(own).or(&sources);
+                for &shot in &role.shots {
+                    let sources = role.sources(q.victim, shot).ok_or("a piston that nobody brings")?;
+                    let tick = shot.hits(q.sticky).rem_euclid(world.c) as usize;
+                    for t in role.shoves.iter().filter(|&t| role.next(t as i32) == shot).chain([tick]) {
+                        let own = &mut makers.entry((q.victim, t)).or_default()[usize::from(q.sticky)];
+                        *own = std::mem::take(own).or(&sources);
+                    }
                 }
             }
         }

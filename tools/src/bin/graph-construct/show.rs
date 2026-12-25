@@ -1,6 +1,6 @@
 //! What the constructor knows about a flyer, a timing or a graph.
 use super::{open, options::Options, plan};
-use fastflyer_tools::construct::{behaviours::{behaviours, Job}, bits::Bits, build::{known, trial::Bench}, estimate::{self, Graph}, layout::{Cell, Kind}, physics::{Atom, Carry, Piston, Role, Track, World}, plan::Plan, schedule, timing::{word, Timing, Without}};
+use fastflyer_tools::construct::{behaviours::{behaviours, Job}, bits::Bits, build::{known, trial::Bench}, estimate::{self, Graph}, layout::{Cell, Kind, Layout}, physics::{Atom, Carry, Piston, Role, Shot, Track, World}, plan::Plan, schedule, timing::{word, Timing, Without}};
 use std::collections::BTreeSet;
 
 /// Stops with a reason when there is no answer.
@@ -23,13 +23,19 @@ fn bits(moves: &Bits, c: i32) -> String {
     (0..c as usize).map(|t| if moves.has(t) { '1' } else { '0' }).collect()
 }
 
+/// When a piston fires, and in brackets how many ticks longer than it has to it stays out.
+fn shots(shots: &[Shot]) -> String {
+    shots.iter().map(|shot| if shot.hold == 0 { shot.fire.to_string() } else { format!("{} (+{})", shot.fire, shot.hold) }).collect::<Vec<_>>().join(" and ")
+}
+
 pub fn behave(options: &Options) {
     let words = tracks(options.from(0));
     let world = World::new(words[0].c, words);
     for (victim, word) in world.segments.iter().enumerate() {
         for (tick, pull) in word.moves.iter().flat_map(|t| [(t as i32, false), (t as i32, true)]) {
-            for does in behaviours(&world, Job { victim, tick, pull }, None) {
-                println!("{victim} {tick:2} {}: fires at {:2}, stays out {} longer, moves {}{}", if pull { "pull" } else { "push" }, does.fire, does.hold,
+            let job = Job { victim, tick, pull };
+            for does in behaviours(&world, job, &job.volleys(word), None) {
+                println!("{victim} {tick:2} {}: fires {}, moves {}{}", if pull { "pull" } else { "push" }, shots(&does.shots),
                     does.courses.iter().map(|moves| bits(moves, word.c)).collect::<Vec<_>>().join(" or "),
                     if does.shoves.is_empty() { String::new() } else { format!(", shoves {}", bits(&does.shoves, word.c)) });
             }
@@ -44,13 +50,14 @@ pub fn known(options: &Options) {
         let Ok(layout) = open(file).map_err(|reason| println!("skip {reason}")) else { continue };
         let world = &layout.world;
         for (i, q) in world.pistons.iter().enumerate() {
-            for fire in q.roles.iter().map(|r| r.fire).collect::<BTreeSet<_>>() {
-                let roles: Vec<_> = q.roles.iter().filter(|r| r.fire == fire).collect();
-                let tick = if q.sticky { roles[0].back() } else { fire }.rem_euclid(world.c);
+            for fire in q.roles.iter().map(Role::fire).collect::<BTreeSet<_>>() {
+                let roles: Vec<_> = q.roles.iter().filter(|r| r.fire() == fire).collect();
+                let shots = &roles[0].shots;
+                let job = Job { victim: q.victim, tick: shots[0].hits(q.sticky), pull: q.sticky };
                 let mut courses: Vec<Bits> = roles.iter().map(|r| r.track.moves.clone()).collect();
                 courses.sort();
                 courses.dedup();
-                if behaviours(world, Job { victim: q.victim, tick, pull: q.sticky }, None).iter().any(|does| does.hold == roles[0].hold && does.courses == courses) {
+                if behaviours(world, job, std::slice::from_ref(shots), None).iter().any(|does| does.courses == courses) {
                     good += 1;
                 } else {
                     bad += 1;
@@ -134,7 +141,7 @@ pub fn pistons(options: &Options) {
     for (q, &(lane, x)) in l.world.pistons.iter().zip(&l.pistons) {
         println!("{} {} at {lane:?} x {x}", if q.sticky { "pull" } else { "push" }, q.victim);
         for r in &q.roles {
-            println!("   fire {} contact {} carry {:?} wait {:?}", r.fire, l.world.contact(q, r), r.carry, r.wait);
+            println!("   fires {} contact {} carry {:?} wait {:?}", shots(&r.shots), l.world.contact(q, r), r.carry, r.wait);
         }
         for (a, at, y) in l.atoms() {
             if (at.0 - lane.0).abs() + (at.1 - lane.1).abs() <= 1 && (y - x).abs() < 4 && !matches!(a, Atom::Piston(_)) {
@@ -152,7 +159,7 @@ pub fn world(options: &Options) {
     let piston = |q: &Piston| {
         let roles = q.roles.iter().map(|r| {
             let carry = r.carry.iter().map(|c| format!("[{},{:?}]", c.any, c.iter().collect::<Vec<_>>())).collect();
-            format!(r#"{{"moves":{},"fire":{},"hold":{},"x":{},"carry":{},"wait":{},"shoves":{}}}"#, list(&r.track.moves), r.fire, r.hold, r.x, all(carry), list(&r.wait), list(&r.shoves))
+            format!(r#"{{"moves":{},"shots":[{}],"x":{},"carry":{},"wait":{},"shoves":{}}}"#, list(&r.track.moves), r.shots.iter().map(|shot| format!("[{},{}]", shot.fire, shot.hold)).collect::<Vec<_>>().join(","), r.x, all(carry), list(&r.wait), list(&r.shoves))
         }).collect();
         format!(r#"{{"victim":{},"sticky":{},"face":{},"column":{},"roles":{}}}"#, q.victim, q.sticky, q.face, q.column, all(roles))
     };
@@ -168,9 +175,12 @@ pub fn world(options: &Options) {
 }
 
 /// The other way: a flyer with the segments of FLYER and the blocks and pistons of TEXT, a line of words for each cell, each piston and each of its roles.
+/// Without a FLYER (-) TEXT begins with a line for each segment.
 pub fn arrange(options: &Options) {
-    let mut layout = answer(open(options.word(0, "FLYER")));
-    let c = layout.world.c;
+    let mut layout = match options.word(0, "FLYER") {
+        "-" => Layout { world: World::new(0, vec![]), cells: vec![], pistons: vec![], counted: None },
+        file => answer(open(file)),
+    };
     let text = answer(std::fs::read_to_string(options.word(1, "TEXT")).map_err(|e| e.to_string()));
     let number = |word: &str| word.parse::<i32>().unwrap_or_else(|_| panic!("{word} is no number"));
     let list = |word: &str| word.split(',').filter(|w| *w != "-").map(|w| number(w) as usize).collect::<Bits>();
@@ -182,7 +192,13 @@ pub fn arrange(options: &Options) {
     };
     (layout.cells, layout.pistons, layout.world.pistons, layout.world.relays, layout.counted) = (vec![], vec![], vec![], vec![], None);
     for line in text.lines() {
+        let c = layout.world.c;
         match line.split(' ').collect::<Vec<_>>()[..] {
+            ["word", moves, material] => {
+                layout.world.c = moves.len() as i32;
+                layout.world.segments.push(Track::new(layout.world.c, word(moves)));
+                layout.world.slime.push(material == "slime");
+            }
             ["cell", segment, kind, y, z, x] => {
                 let kind = match kind.split_once(':') {
                     None if kind == "Glue" => Kind::Glue,
@@ -197,8 +213,8 @@ pub fn arrange(options: &Options) {
                 layout.pistons.push(((number(y), number(z)), number(x)));
                 layout.world.pistons.push(Piston { sticky: sticky == "1", face: number(face), victim: number(victim) as usize, column: number(column) as usize, roles: vec![] });
             }
-            ["role", fire, hold, x, moves, wait, shoves, ref by @ ..] => {
-                let role = Role { track: Track::new(c, list(moves)), fire: number(fire), hold: number(hold), x: number(x), carry: by.iter().map(|w| carry(w)).collect(), wait: list(wait), shoves: list(shoves) };
+            ["role", shots, x, moves, wait, shoves, ref by @ ..] => {
+                let role = Role { track: Track::new(c, list(moves)), shots: shots.split(',').map(|shot| shot.split_once(':').expect("FIRE:HOLD")).map(|(fire, hold)| Shot { fire: number(fire), hold: number(hold) }).collect(), x: number(x), carry: by.iter().map(|w| carry(w)).collect(), wait: list(wait), shoves: list(shoves) };
                 layout.world.pistons.last_mut().expect("a piston comes first").roles.push(role);
             }
             _ => panic!("what is this: {line}"),
@@ -222,7 +238,7 @@ pub fn spots(options: &Options) {
         }
     }
     for (i, (spot, q)) in plan.spots.iter().zip(&plan.world.pistons).enumerate() {
-        println!("{i}: {} {} at {:?}, contact {}, covers {:?}", if q.sticky { "pull" } else { "push" }, q.victim, q.roles.iter().map(|r| r.fire).collect::<Vec<_>>(), spot.contact, spot.covers);
+        println!("{i}: {} {} fires {}, contact {}, covers {:?}", if q.sticky { "pull" } else { "push" }, q.victim, q.roles.iter().map(|r| shots(&r.shots)).collect::<Vec<_>>().join(" or "), spot.contact, spot.covers);
         println!("     {:?}", spot.feeds);
     }
 }

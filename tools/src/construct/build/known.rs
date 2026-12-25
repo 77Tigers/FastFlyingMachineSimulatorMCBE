@@ -83,7 +83,7 @@ fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
     let good = |names: &[Option<usize>]| (old.pistons.iter().zip(&carry).filter(|(q, carry)| names[q.victim].is_some_and(|to| {
         carry.iter().any(|&s| names[s].is_some_and(|from| into[to][usize::from(q.sticky)].has(from)))
     })).count(), usize::MAX - heavy(names));
-    let from = Graph::new(old.segments.iter(), old.pistons.iter().filter_map(|q| Some((q.roles[0].sources(q.victim)?.first()?, q.victim, q.sticky))));
+    let from = Graph::new(old.segments.iter(), old.pistons.iter().filter_map(|q| Some((q.roles[0].sources(q.victim, q.roles[0].shots[0])?.first()?, q.victim, q.sticky))));
     let to = Graph::new(new.segments.iter(), arrows.into_iter());
     let mut mixer = Mixer(0);
     let mut best: Option<((usize, usize), Vec<Option<usize>>)> = None;
@@ -271,7 +271,7 @@ impl Builder<'_> {
     fn same(&self, state: &State, layout: &Layout, q: usize, spots: &[usize], place: &dyn Fn(Lane, i32) -> At) -> Result<Placed, Reverse<(usize, &'static str)>> {
         let (plan, real) = (self.plan, &layout.world.pistons[q]);
         let lives = |p: &Piston| {
-            let mut all: Vec<_> = p.roles.iter().map(|r| (r.fire, r.track.moves.clone(), r.shoves.clone())).collect();
+            let mut all: Vec<_> = p.roles.iter().map(|r| (r.shots.clone(), r.track.moves.clone(), r.shoves.clone())).collect();
             all.sort();
             all
         };
@@ -332,6 +332,21 @@ mod tests {
         let layout = built("word 00101000\nword 10100000\nword 10000010\nword 00001010\narrow 0 push 1 2\narrow 1 push 2 2\narrow 2 push 3 2\narrow 3 pull 1 1\narrow 3 pull 2 1\n", 1);
         assert!(layout.world.pistons.iter().any(|q| !q.roles[0].shoves.is_empty()));
         assert!(layout.limit() <= 9);
+    }
+
+    #[test]
+    fn a_piston_fires_twice_in_a_cycle_of_two_rounds() {
+        // Two moves, a rest, one move and a rest: three moves for two pistons.
+        let ring: String = (0..7).map(|i| format!("word {}\n", (0..14).map(|t| if [0, 2, 8].contains(&((t + 14 * 2 - 4 * i) % 14)) { '1' } else { '0' }).collect::<String>())).collect();
+        let arrows: String = (0..7).map(|i| format!("arrow {i} push {} 2\narrow {i} pull {} 1\n", (i + 1) % 7, (i + 6) % 7)).collect();
+        let layout = built(&(ring + &arrows), 1);
+        let twice = |layout: &Layout| layout.world.pistons.iter().filter(|q| q.roles.iter().any(|role| role.shots.len() == 2)).count();
+        assert!(twice(&layout) > 0 && layout.pistons.len() < 21);
+        // They are read back as they are.
+        let again = import::layout(&layout.flyer(layout.limit())).unwrap();
+        assert_eq!((again.problems(), again.loads().len(), again.pistons.len()), (vec![], 7, layout.pistons.len()));
+        assert_eq!(twice(&again), twice(&layout));
+        assert_eq!(missing(&again).unwrap(), Vec::<String>::new());
     }
 
     #[test]

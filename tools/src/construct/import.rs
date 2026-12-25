@@ -1,7 +1,7 @@
 //! Reads the layout and the timing of a real flyer by running it.
 use super::bits::Bits;
 use super::layout::{step, Cell, Kind, Lane, Layout};
-use super::physics::{Atom, Carry, Joint, Link, Piston, Role, Track, World};
+use super::physics::{Atom, Carry, Joint, Link, Piston, Role, Shot, Track, World};
 use fastflyer::{Coord, Flyer, Kind as Block};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -81,15 +81,16 @@ fn watch(flyer: &Flyer, ticks: usize) -> Result<Vec<Seen>, String> {
     Ok(seen)
 }
 
-/// In how many of these cycles every piston fires once. Some may do so more often than others, as long as all have their turn.
+/// In how many of these cycles every piston fires at least once. Some may do so more often than others, as long as all have their turn.
 fn rounds(seen: &[Seen], c: usize) -> Result<usize, String> {
     let pistons: Vec<&Seen> = seen.iter().filter(|s| s.block.kind() == Block::Piston).collect();
     let cycles = seen.first().map_or(0, |s| s.moved.len()) / c;
     let fires = pistons.iter().flat_map(|s| &s.fired[..cycles * c]).filter(|&&f| f).count();
-    if fires == 0 || !(pistons.len() * cycles).is_multiple_of(fires) {
+    let turns = pistons.len() * cycles;
+    if fires == 0 || turns > fires && !turns.is_multiple_of(fires) {
         return Err(format!("{} pistons fire {fires} times in {cycles} cycles", pistons.len()));
     }
-    Ok(pistons.len() * cycles / fires)
+    Ok((turns / fires).max(1))
 }
 
 fn glue(s: &Seen) -> bool {
@@ -193,11 +194,11 @@ fn piston(s: &Seen, seen: &[Seen], segment: &[usize], c: usize) -> Result<(Pisto
         let next = fires.get(k + 1).map_or(usize::MAX, |&next| next);
         let moves = (fired..fired + c).filter(|&t| if t < next { s.moved[t] } else { seen[hit].moved[t] }).map(|t| t % c).collect();
         let track = Track::new(c as i32, moves);
-        let (fire, hold, x) = ((fired % c) as i32, (back - fired) as i32 - 2, s.x[fired] - track.made(fired as i32));
-        if roles.iter().any(|r| r.fire == fire && r.hold == hold && r.track == track && r.x == x) {
+        let (shots, x) = (vec![Shot { fire: (fired % c) as i32, hold: (back - fired) as i32 - 2 }], s.x[fired] - track.made(fired as i32));
+        if roles.iter().any(|r| r.shots == shots && r.track == track && r.x == x) {
             continue;
         }
-        roles.push(Role { track, fire, hold, x, carry: vec![], wait: Bits::default(), shoves: Bits::default() });
+        roles.push(Role { track, shots, x, carry: vec![], wait: Bits::default(), shoves: Bits::default() });
     }
     let x = roles.first().ok_or("a piston does not fire")?.x;
     for role in &mut roles {
@@ -256,10 +257,12 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
         places.push((s.lane, x));
     }
     complete(&mut pistons);
+    let seen_by: Vec<&Seen> = number.keys().map(|&i| &seen[i]).collect();
+    volleys(&mut pistons, &seen_by, c);
     let victims: BTreeMap<usize, usize> = number.iter().map(|(&i, &q)| (i, pistons[q].victim)).collect();
     let together = joints(&seen, &segment, &victims, c);
     // Where pistons go along by chance, what a piston moves at most has to be counted.
-    let chance = |q: &Piston| q.roles.iter().enumerate().any(|(i, r)| q.roles[..i].iter().any(|o| o.fire == r.fire));
+    let chance = |q: &Piston| q.roles.iter().enumerate().any(|(i, r)| q.roles[..i].iter().any(|o| o.fire() == r.fire()));
     let some: Vec<usize> = (0..pistons.len()).filter(|&q| chance(&pistons[q])).collect();
     let counted = (!some.is_empty()).then(|| strokes(&seen, &victims, segments.len()));
     let mut out = Layout { world: World { slime, pistons, together, ..World::new(c as i32, segments) }, cells, pistons: places, counted };
@@ -282,8 +285,8 @@ fn complete(pistons: &mut [Piston]) {
                     continue;
                 }
                 let pairs = one.roles.iter().flat_map(|r| two.roles.iter().map(move |o| (r, o)));
-                let Some(far) = pairs.into_iter().find(|(r, o)| r.fire == o.fire && r.track == o.track).map(|(r, o)| r.x - o.x) else { continue };
-                let new: Vec<Role> = two.roles.iter().filter(|o| one.roles.iter().all(|r| r.fire != o.fire)).map(|o| Role { x: o.x + far, ..o.clone() }).collect();
+                let Some(far) = pairs.into_iter().find(|(r, o)| r.fire() == o.fire() && r.track == o.track).map(|(r, o)| r.x - o.x) else { continue };
+                let new: Vec<Role> = two.roles.iter().filter(|o| one.roles.iter().all(|r| r.fire() != o.fire())).map(|o| Role { x: o.x + far, ..o.clone() }).collect();
                 done &= new.is_empty();
                 pistons[q].roles.extend(new);
             }
@@ -294,6 +297,55 @@ fn complete(pistons: &mut [Piston]) {
     }
 }
 
+/// Where fewer pistons than there are shots take turns, some of them fire several times per cycle: puts together what they do from one shot to the next, in
+/// a way that some of them did.
+fn volleys(pistons: &mut [Piston], seen: &[&Seen], c: usize) {
+    let fires = |q: &Piston| q.roles.iter().map(Role::fire).collect::<BTreeSet<i32>>();
+    let mut groups: BTreeMap<_, Vec<usize>> = BTreeMap::new();
+    for (q, piston) in pistons.iter().enumerate() {
+        groups.entry((piston.victim, piston.sticky, fires(piston))).or_default().push(q);
+    }
+    for ((_, _, fires), group) in groups {
+        let fires: Vec<i32> = fires.into_iter().collect();
+        // Those that some piston fired at one after the other in the same cycle.
+        let mut after = vec![vec![]; fires.len()];
+        for &q in &group {
+            let shots: Vec<usize> = (0..seen[q].fired.len()).filter(|&t| seen[q].fired[t]).collect();
+            for pair in shots.windows(2).filter(|pair| pair[1] - pair[0] < c && pair[0] % c < pair[1] % c) {
+                let [one, two] = [pair[0], pair[1]].map(|t| fires.iter().position(|&fire| fire == (t % c) as i32));
+                if let (Some(one), Some(two)) = (one, two) { if !after[one].contains(&two) { after[one].push(two); } }
+            }
+        }
+        let mut before = vec![None; fires.len()];
+        let mut links = 0;
+        for one in 0..fires.len() {
+            if links + group.len() < fires.len() && link(one, &after, &mut before, &mut vec![false; fires.len()]) { links += 1; }
+        }
+        for q in group.into_iter().filter(|_| links > 0) {
+            let legs = std::mem::take(&mut pistons[q].roles);
+            let leg = |k: usize| legs.iter().find(|r| r.fire() == fires[k]).expect("all of a group fire then");
+            pistons[q].roles = (0..fires.len()).filter(|&k| before[k].is_none()).map(|first| {
+                let next = |k: &usize| before.iter().position(|one| *one == Some(*k));
+                let chain: Vec<&Role> = std::iter::successors(Some(first), next).map(leg).collect();
+                let of = |t: i32| chain.iter().rfind(|leg| leg.fire() <= t).expect("the first one is before it");
+                let start = chain[0].fire();
+                let moves = (start..start + c as i32).filter(|&t| of(t).track.goes(t)).map(|t| t.rem_euclid(c as i32) as usize).collect();
+                let track = Track::new(c as i32, moves);
+                Role { x: chain[0].at(start) - track.made(start), track, shots: chain.iter().map(|leg| leg.shots[0]).collect(), ..chain[0].clone() }
+            }).collect();
+        }
+    }
+}
+
+/// Finds something after `one`, if need be by finding others for those that had it.
+fn link(one: usize, after: &[Vec<usize>], before: &mut [Option<usize>], tried: &mut [bool]) -> bool {
+    after[one].iter().any(|&two| {
+        if std::mem::replace(&mut tried[two], true) || before[two].is_some_and(|other| !link(other, after, before, tried)) { return false; }
+        before[two] = Some(one);
+        true
+    })
+}
+
 impl Layout {
     /// Everything that a piston which goes along by chance may do: not all of that has to happen while it is watched.
     fn wander(&mut self, q: usize) {
@@ -302,29 +354,30 @@ impl Layout {
             .map(|(a, at, y)| (a, at != lane, y - x)).collect();
         let mut roles: Vec<Role> = vec![];
         for first in &world.pistons[q].roles {
-            if roles.iter().any(|r| r.fire == first.fire) {
+            if roles.iter().any(|r| r.fire() == first.fire()) {
                 continue;
             }
             // Where it is, and the ticks at which it went along.
-            let mut ways = vec![(first.at(first.fire), Bits::default())];
-            for t in first.fire..first.fire + c {
+            let fire = first.fire();
+            let mut ways = vec![(first.at(fire), Bits::default())];
+            for t in fire..fire + c {
                 ways = ways.into_iter().flat_map(|(at, moves)| {
                     let taken = near.iter().any(|&(a, side, d)| {
                         let (Atom::Glue(s) | Atom::Solid(s) | Atom::Slick(s)) = a else { return false };
                         let (glue, gap) = (matches!(a, Atom::Glue(_)), d + world.segments[s].made(t) - at);
                         world.segments[s].goes(t) && if side { glue && gap == 0 } else { gap == -1 || glue && gap == 1 }
                     });
-                    let late = first.since(t) == 3 || t > first.fire && moves.has((t - 1).rem_euclid(c) as usize);
+                    let late = first.since(t) == 3 || t > fire && moves.has((t - 1).rem_euclid(c) as usize);
                     let (goes, stays) = (taken && first.since(t) > 2, !taken || first.since(t) < 3 || late);
                     let on = (at + 1, moves.clone().or(&Bits::one(t.rem_euclid(c) as usize)));
                     goes.then_some(on).into_iter().chain(stays.then_some((at, moves)))
                 }).collect();
             }
-            let back = first.at(first.fire + c);
+            let back = first.at(fire + c);
             roles.extend(ways.into_iter().map(|(at, moves)| {
                 let track = Track::new(c, moves);
                 // One that does not get back in time is wrong, and then it is where it should not be.
-                Role { x: first.at(first.fire) - track.made(first.fire) + at - back, track, ..first.clone() }
+                Role { x: first.at(fire) - track.made(fire) + at - back, track, ..first.clone() }
             }));
         }
         self.world.pistons[q].roles = roles;
@@ -367,7 +420,7 @@ impl Layout {
                 let (world, piston) = (&self.world, &self.world.pistons[q]);
                 let role = &piston.roles[r];
                 let taken = |t: usize| world.together.iter().any(|j| (j.with, j.tick, j.blocks) == (piston.victim, t, None));
-                let shoves = role.track.moves.iter().filter(|&t| !piston.sticky && t as i32 != role.fire && taken(t) && world.touches(piston, role, t as i32)
+                let shoves = role.track.moves.iter().filter(|&t| !piston.sticky && role.shots.iter().all(|shot| t as i32 != shot.fire) && taken(t) && world.touches(piston, role, t as i32)
                     && role.carry[t].iter().any(|s| s != piston.victim)).collect();
                 self.world.pistons[q].roles[r].shoves = shoves;
             }
@@ -423,17 +476,17 @@ impl Layout {
     /// a column may have power when one of them fires, as long as they ride away with their victim.
     fn columns(&mut self) {
         let keys: Vec<_> = self.world.pistons.iter().enumerate().map(|(q, p)| {
-            let mut fires: Vec<_> = p.roles.iter().map(|r| r.fire).collect();
+            let mut fires: Vec<_> = p.roles.iter().flat_map(|r| &r.shots).map(|shot| shot.fire).collect();
             fires.sort_unstable();
-            (p.victim, p.sticky, if fires.len() > 1 { fires } else { vec![-1 - q as i32] })
+            (p.victim, p.sticky, if p.roles.len() > 1 { fires } else { vec![-1 - q as i32] })
         }).collect();
         for q in 0..keys.len() {
             let column = keys.iter().position(|k| *k == keys[q]).unwrap();
             self.world.pistons[q].column = column;
-            self.world.pistons[q].roles.sort_by_key(|r| r.fire);
+            self.world.pistons[q].roles.sort_by_key(Role::fire);
             let piston = &self.world.pistons[q];
             let waits: Vec<Bits> = piston.roles.iter().map(|role| {
-                let waiting = |t: i32| t >= 0 && t != role.fire && !piston.sticky && self.world.touches(piston, role, t)
+                let waiting = |t: i32| t >= 0 && role.shots.iter().all(|shot| t != shot.fire) && !piston.sticky && self.world.touches(piston, role, t)
                     && role.track.goes(t) && role.carry[t as usize].alone() == Some(piston.victim);
                 keys[q].2.iter().filter(|&&t| waiting(t)).map(|&t| t as usize).collect()
             }).collect();

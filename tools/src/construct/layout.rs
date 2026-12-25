@@ -1,7 +1,7 @@
 //! A flyer as segments and pistons, all placed as they are at tick 0 of the cycle.
 use super::bits::Bits;
 use super::loads::Riders;
-use super::physics::{middle, Atom, Link, On, Piston, Track, World};
+use super::physics::{middle, Atom, Link, On, Piston, Shot, Track, World};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// (y, z): blocks never leave their lane.
@@ -131,28 +131,30 @@ impl Layout {
                 #[allow(clippy::maybe_infinite_iter)]
                 let ahead = (contact..).map(mine).find(|k| *k == Some(Kind::Glue) || k.is_none());
                 if mine(contact).is_none() || ahead == Some(None) || (piston.sticky && mine(contact) != Some(Kind::Glue)) {
-                    out.push(format!("piston {q} at {lane:?} x {x} fires at {} and misses segment {}", role.fire, piston.victim));
+                    out.push(format!("piston {q} at {lane:?} x {x} fires at {} and misses segment {}", role.fire(), piston.victim));
                 }
                 let mut carried = near.iter().fold(Bits::default(), |set, &&(a, at, ax)| set.or(&self.world.carried(a, role, at != lane, ax - x)));
                 for (p, &(_, y)) in self.pistons.iter().enumerate().filter(|&(p, at)| p != q && at.0 == lane) {
                     carried = self.world.pistons[p].roles.iter().fold(carried, |set, behind| set.or(&role.shoved(behind, y - x)));
                 }
                 if carried != role.track.moves {
-                    out.push(format!("piston {q} at {lane:?} x {x}, fires at {}: nobody carries it at ticks {:?}", role.fire, role.track.moves.clone().minus(&carried)));
+                    out.push(format!("piston {q} at {lane:?} x {x}, fires at {}: nobody carries it at ticks {:?}", role.fire(), role.track.moves.clone().minus(&carried)));
                 }
                 if let Some(t) = (0..self.world.c).find(|&t| role.track.goes(t) && (role.track.goes(t - 1) || role.since(t) < 4) && !piston.either(role, t)) {
-                    out.push(format!("piston {q} at {lane:?} x {x}, fires at {}: it depends on the order of updates whether it goes along at tick {t}", role.fire));
+                    out.push(format!("piston {q} at {lane:?} x {x}, fires at {}: it depends on the order of updates whether it goes along at tick {t}", role.fire()));
                 }
-                if !near.iter().any(|&&(a, at, ax)| self.world.fires(a, piston, role, at != lane, ax - x)) {
-                    out.push(format!("piston {q} at {lane:?} x {x} has no power at {}", role.fire));
+                for &shot in &role.shots {
+                    if !near.iter().any(|&&(a, at, ax)| self.world.fires_for(shot, a, piston, role, at != lane, ax - x)) {
+                        out.push(format!("piston {q} at {lane:?} x {x} has no power at {}", shot.fire));
+                    }
                 }
             }
         }
         for s in 0..self.world.segments.len() {
-            let (made, moves) = (self.world.pistons.iter().filter(|q| q.victim == s).count(), self.world.segments[s].moves.count());
+            let (made, moves) = (self.world.shots(s), self.world.segments[s].moves.count());
             let along = self.world.together.iter().filter(|j| j.with == s && j.blocks.is_none()).count();
             if made > moves || made + along < moves {
-                out.push(format!("segment {s} has {made} pistons for {moves} moves"));
+                out.push(format!("segment {s} is hit {made} times for {moves} moves"));
             }
             if self.pieces(s) != 1 {
                 out.push(format!("segment {s} is in {} pieces", self.pieces(s)));
@@ -187,7 +189,7 @@ impl Layout {
             let first = piston.roles[0].x;
             at.1 += first;
             for r in &mut piston.roles {
-                (r.x, r.track, r.fire, r.wait) = (r.x - first, track(&r.track), (r.fire - t).rem_euclid(c), Track::later(c, &r.wait, t));
+                (r.x, r.track, r.shots, r.wait) = (r.x - first, track(&r.track), Shot::all_later(c, &r.shots, t), Track::later(c, &r.wait, t));
                 r.shoves = Track::later(c, &r.shoves, t);
                 r.carry.rotate_left(t as usize);
             }
