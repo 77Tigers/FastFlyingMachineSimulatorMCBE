@@ -156,6 +156,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl11/pulling_only_mmww_2p5.flyer": {
+      "sha256": "7560a2b1009ca8428782a47d2297bee0befb52afa2ea2953955a96710c5fc191",
+      "ticks": 10000,
+      "distance": 2500,
+      "speed_bps": 2.5,
+      "extensions": 25000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl11/shoving_ring_of_three_2p5.flyer": {
       "sha256": "dd21dd5826872703a2c948c7ae7d9fe18d8f8bfb45bbb39b83ab142ba0027453",
       "ticks": 10000,

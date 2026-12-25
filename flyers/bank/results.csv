@@ -278,3 +278,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 16,ring_of_6_with_two_pulling_chains_333,9,3343,3334,232,53332
 16,nine_segments_loop_of_three_at_42_333,6,3340,3334,124,30000
 15,two_engines_grown_together_333,6,3340,3334,240,60000
+11,pulling_only_mmww_2p5,11,2511,2500,105,25000
