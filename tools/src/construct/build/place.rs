@@ -54,9 +54,9 @@ impl Builder<'_> {
         });
         let mut used = vec![false; state.sources.len()];
         state.pistons.iter().flat_map(|p| p.blocks.iter().chain([&p.source])).for_each(|&i| used[i] = true);
-        for i in 0..used.len() {
-            if !used[i] {
-                state.sources[i].take().iter().for_each(|o| [o.segment, self.passer(o)].iter().for_each(|&s| touched[s] = true));
+        for (source, used) in state.sources.iter_mut().zip(used) {
+            if !used {
+                source.take().iter().for_each(|o| [o.segment, self.passer(o)].iter().for_each(|&s| touched[s] = true));
             }
         }
         for s in (0..self.n).filter(|&s| touched[s] && state.leads(s)).collect::<Vec<_>>() {

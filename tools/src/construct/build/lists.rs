@@ -96,7 +96,7 @@ mod tests {
         same(&lists, &real);
         lists.retain(|i, one| i != 0 && one % 3 != 0);
         real[0].clear();
-        real.iter_mut().for_each(|list| list.retain(|one| one % 3 != 0));
+        for list in &mut real { list.retain(|one| one % 3 != 0); }
         same(&lists, &real);
     }
 }

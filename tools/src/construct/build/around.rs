@@ -418,13 +418,14 @@ impl Builder<'_> {
                 for i in all().filter(|&i| segment(i) == s) {
                     key.iter_mut().zip(&ticks[i * size..]).for_each(|(to, ticks)| *to |= ticks);
                 }
-                sum += known.iter().find(|k| k.0 == s && k.1 == key).map(|k| k.2).unwrap_or_else(|| {
+                let there = known.iter().find(|k| k.0 == s && k.1 == key).map(|k| k.2);
+                sum += if let Some(price) = there { price } else {
                     count.copy_from_slice(&ride[s * c..(s + 1) * c]);
                     key.iter().enumerate().for_each(|(w, &ticks)| loads::each(ticks, |t| count[64 * (w % clock) + t] += 1));
                     let price = self.price.of(own[s] + *count.iter().max().unwrap() as usize + self.press(s)) - self.price.of(loads[s]);
                     known.push((s, key.clone(), price));
                     price
-                });
+                };
             }
             sum
         }).collect()
