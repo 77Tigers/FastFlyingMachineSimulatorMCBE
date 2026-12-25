@@ -83,6 +83,7 @@ def hang(cells):
 def step(W, core, free, cells, some, feeds, a, rng, spans=None):
     """free: the segments that change. some: (piston, x, who, lane)."""
     clock = time.time(); M = cp_model.CpModel(); fixed = [s for s in core if s not in free]; mine = [i for i, p in enumerate(some) if p[2] & set(free)]; rest = [i for i, p in enumerate(some) if not p[2] & set(free)]
+    how = getattr(a, 'whole', None) or ('cuts' if getattr(a, 'lazy', False) else 'flow')  # one piece: flow, cuts (only where an answer falls apart), tree (every glue has one nearer to the root), glue (a flow through glue alone)
     lanes = {c[:2] for s in free for c in cells[s]} | {some[i][3] for i in mine}
     for _ in range(a.near): lanes |= {(y + p, z + r) for y, z in lanes for p, r in E.SIDES}
     lanes = sorted(getattr(a, 'lanes', None) or lanes); glue, solid, hint = {}, {}, {}
@@ -162,15 +163,31 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
                     if k[i] == c: M.add_implication(glue[k], there); M.add_implication(solid[k], there)
                 M.add(p <= c).only_enforce_if(there); M.add(q >= c).only_enforce_if(there)
         M.add(sum(ends) + 1 <= n)
-        for k in own if not getattr(a, 'lazy', False) else ():
+        for k in own if how == 'flow' else ():
             for d in E.DIRS:
                 to = (s, k[1] + d[1], k[2] + d[2], k[3] + d[0])
                 if to not in used: continue
                 way, f = M.new_bool_var(''), M.new_int_var(0, top, ''); M.add(f <= top * way); hint[f] = tree[1].get((k[1:], to[1:]), 0); hint[way] = hint[f] > 0; flow[to].append(f); flow[k].append(-f)
                 M.add_implication(solid[k], ~way)
                 M.add(used[to] == 1).only_enforce_if(way); M.add(used[k] == 1).only_enforce_if(way)
-        if getattr(a, 'lazy', False):  # in one piece only as far as it goes wrong (the cuts below); every block at least touches glue
+        if how != 'flow':  # every block at least touches glue
             for k in own: M.add(sum(glue[to] for d in E.DIRS if (to := (s, k[1] + d[1], k[2] + d[2], k[3] + d[0])) in used) >= used[k])
+            if how != 'cuts':
+                root = {k: M.new_bool_var('') for k in own}; M.add_exactly_one(root.values()); near = {k: [to for d in E.DIRS if (to := (s, k[1] + d[1], k[2] + d[2], k[3] + d[0])) in used] for k in own}
+                for k in own: M.add_implication(root[k], glue[k]); hint[root[k]] = k[1:] == tree[0]
+            if how == 'tree':
+                level = {k: M.new_int_var(0, top - 1, '') for k in own}; deep = {tree[0]: 0}; up = {to: at for (at, to) in tree[1]}
+                for at in sorted(up, key=lambda c: -tree[1][up[c], c]): deep[at] = deep.get(up[at], 0) + 1
+                for k in own:
+                    M.add(level[k] == 0).only_enforce_if(~glue[k]); M.add(level[k] == 0).only_enforce_if(root[k]); by = []; hint[level[k]] = deep.get(k[1:], 0) if hint[glue[k]] else 0
+                    for to in near[k]: v = M.new_bool_var(''); by.append(v); M.add_implication(v, glue[to]); M.add(level[k] >= level[to] + 1).only_enforce_if(v); hint[v] = bool(hint[glue[k]]) and up.get(k[1:]) == to[1:]
+                    M.add(sum(by) + root[k] == glue[k])
+            if how == 'glue':
+                count = M.new_int_var(1, top, ''); M.add(count == sum(glue[k] for k in own)); io = collections.defaultdict(list); size = collections.Counter()
+                for k in own:
+                    for to in near[k]: f = M.new_int_var(0, top - 1, ''); M.add(f == 0).only_enforce_if(~glue[k]); M.add(f == 0).only_enforce_if(~glue[to]); io[to].append(f); io[k].append(-f)
+                    src = M.new_int_var(0, top, ''); M.add(src == 0).only_enforce_if(~root[k]); io[k].append(src)
+                for k in own: M.add(sum(io[k]) == glue[k])
         else:
             root = {k: M.new_bool_var('') for k in own}; M.add_exactly_one(root.values())
             for k in own: src = M.new_int_var(0, top + 1, ''); hint[root[k]] = k[1:] == tree[0]; hint[src] = len(cells[s]) if hint[root[k]] else 0; M.add(src <= (top + 1) * root[k]); M.add_implication(root[k], glue[k]); M.add(src + sum(flow[k]) == used[k])
@@ -186,10 +203,11 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
     faces = hint.pop('faces')
     for v, h in hint.items(): M.add_hint(v, int(h))
     if a.verbose: print('model ready', len(M.proto.variables), len(M.proto.constraints), f'{time.time() - clock:.0f} s', flush=True)
-    sol = cp_model.CpSolver(); sol.parameters.max_time_in_seconds = a.time; sol.parameters.num_workers = a.jobs; sol.parameters.random_seed = rng.randrange(1 << 30); sol.parameters.hint_conflict_limit = 100 if getattr(a, 'lazy', False) else 1000
+    sol = cp_model.CpSolver(); sol.parameters.max_time_in_seconds = a.time; sol.parameters.num_workers = a.jobs; sol.parameters.random_seed = rng.randrange(1 << 30); sol.parameters.hint_conflict_limit = 100 if how == 'cuts' else 1000
     if getattr(a, 'plain', False): sol.parameters.randomize_search = True  # any answer will do
+    for name, value in getattr(a, 'params', {}).items(): setattr(sol.parameters, name, value)
     st = sol.solve(M); end = time.time() + a.time - sol.wall_time; a.rounds = 1
-    while getattr(a, 'lazy', False) and st in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+    while how == 'cuts' and st in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         cuts = E.apart(M, sol, free, {(k[0], k[1:]): v for k, v in glue.items()})
         if not cuts: break
         if time.time() >= end: st = cp_model.UNKNOWN; break
