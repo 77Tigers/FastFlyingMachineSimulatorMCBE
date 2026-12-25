@@ -68,6 +68,24 @@ Segments: X 0, B 1, S 4 (15), first front 2, second front 3, S pushes 9. **Prove
 The loop of six with one chain, the pulls of the second lap from any segment with the right timing or a fourth push. On paper 2 blocks to spare; built (300,000 steps) 9 to 11 too many, the loop weighs 88 to 90 where 84 are allowed and the usual one has 86.
 The second lap's light X (13 to 15) does not take over any reach. No gain so far.
 
+## Reach against load in the known flyers (`reaches.py`, 03:55): the clearest picture of the missing block
+
+e = how far a segment of the push loop reaches back, from the blocks where it is pushed to the glue with which it brings the pushers of the next one (x at even speed). Around three segments the e's add up to 7, always. In all PL15 flyers the busy one X
+is flat (e = 0, or -0.3), and the other two share the 7:
+
+| | e at load 14 | e at load 15 |
+| --- | --- | --- |
+| B (pushes X, powers the pull of X) | 2.3 | 2.0, 3.3, 4.0 |
+| S (pushed by X, pushes B) | 3.3, 3.7 | 4.7, 5.0 (and 3.7 in one) |
+
+2.3 + 3.7 = 6, so **one plane of reach is missing**. (Seen in the bank, not a proven floor. The load hardly depends on e: 11 or 12 blocks for everything from 2 to 5.) So a PL14 flyer needs one of:
+
+1. an X that reaches one plane itself. Its floor alone, without the others (`hub_floor.py`), is 12, so nothing forbids it yet;
+2. laps that share: a lap whose X has no front to push (`oneroot.py`) can take 2 planes, then 0 + 2.3 + 3.7 and 2 + 2.3 + 3.7 make the 14 of two laps. The builder does not find that by itself (the light X took 0 to 1.7 so far);
+3. a loop with less reach per segment: 3 x pushes - 2 x laps, so partners that run more than 4 ticks later.
+
+`hub_floor.py` also says what one segment can do at most (alone in 5 x 5 lanes, reach 0, own pushers powered by itself, a true lower bound for these pistons at these places): 6 pushes and a pull for others 12, 8 or 9 pushes 14, 9 pushes and a pull 15.
+
 ## Next (for whoever goes on)
 
 1. `python core.py FLYER 3,4,5 --near 1 --loose --seconds 90 --time 40 --state out/l3.json`, then all three free (`--size 3`). FLYER is `flyers/bank/pl15/loop_of_3_two_at_15.flyer`. 0 too many: `grow.py` puts the front back
