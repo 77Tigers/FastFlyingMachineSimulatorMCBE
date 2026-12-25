@@ -169,6 +169,8 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
         for t in W.segments[s].on: M.add(load >= n + sum(v for k, v in riders.items() if k[2:] == (s, t)))
         sum_loads = load; cost.append(200 * e + rng.randrange(1, 12) * load)
     if getattr(a, 'extra', None): a.extra(M, place, glue, solid, mine)
+    if getattr(a, 'leave', 0):  # so many blocks of the free ones, or pistons, have to go somewhere else
+        old = [glue[s, *c] for s in free for c, k in cells[s].items() if k == 'G' and (s, *c) in glue] + [at[k] for at, i in zip(place, mine) if (k := (*some[i][3], some[i][1])) in at and len(at) > 1]; M.add(sum(old) <= len(old) - a.leave)
     # something at random, so that it moves on
     if getattr(a, 'limit', None): M.add(sum_loads <= a.limit)
     elif not getattr(a, 'plain', False): M.minimize(sum(cost) + sum(rng.randrange(5) * v for v in glue.values() if rng.random() < .3))

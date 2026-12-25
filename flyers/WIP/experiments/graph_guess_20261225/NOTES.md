@@ -168,6 +168,24 @@ A4 of the front (5). What is heavy in the 17 is glue: it alone does the reaching
 - **Next:** (1) `pair.py` with `--slide` and `--margin 3` in parts (a lane for each of the three pushers, as `split.py`), arm and S first, then the hub and the twin; what comes out is the start for the builder. (2) In `shift_front.py` let the blocks go as far along x as the shift, then ask again.
   (3) `share.py` with `LOW=.9 HIGH=1.6`, then `same.py`: the flyer with 2 too many came from one with 6, so every root is worth its 100 s.
 
+### Sharing the reach evenly, the loop first (`lab-arm`, 17:54 to 20:15; `places.py`, `lighten.py`, `whole.py`, `front.py`, `lanes.py`, `big.py`)
+
+- **Asked from nothing it stays open** (`lanes.py`: arm and S, every way to put the arm's three pushers, then the next piston, 12 to 45 s per part): no pair found, no proof. The same method does not find the pair that a real flyer has either, so this says nothing about whether there is one.
+- **The builder has the even places already** (`places.py`): 35 of the 893 builds in which S reaches 1.8 to 5 have S pushed 2 planes behind the arm, all pistons of a kind in one plane, and the arm pulled in the plane where it is pushed. Their loops weigh 45 to 47.
+- **From five of those the loop alone gets light in small steps** (`lighten.py`: core.py on hub, S and arm, blocks of all others gone, one to three free at a time):
+
+| | hub, S, arm | too many | pistons without power |
+| --- | --- | --- | --- |
+| power of two or three pistons not asked | **13 14 14** | 0 | 2 or 3 |
+| all power asked | 14 15 15 | 2 | 0 |
+| all power asked | 13 14 15 | 1 | 1 |
+
+  So the even reach itself fits in 14 14 14 with one to spare; what is missing is the power for the three pistons that push the arm.
+- **A trap in core.py:** power that goes through the glue of another segment is unknown to it, and such pistons were then not asked to have power at all. `lighten.py` now asks (what the pistons beside them have) and counts the "dark" ones. The first results (a loop at 13 14 14, and whole flyers with 1 too many) were due to this and do not fly.
+- With the twin of S in the front too: 13 14 15 15 without that power, 15 14 15 15 and 1 dark with it.
+- **`exact_layout.py --lazy`**: in one piece by cuts, not by flows. In core.py it found in 85 s seven lighter loops where flows found none. On one question of exact_layout.py (arm of the best flyer at 15, near 2, shift 1) flows were better: proof in 44 s, cuts open after 47 s. `--aim 1:15`: limits instead of a goal.
+- **`whole.py`** (all rules, whole flyers): 700 s on the three flyers with 2 too many and the 17 with 14 to spare: nothing lighter, over all five flyers about 100 of 180 steps to lose a block proven impossible. Only a flyer with 7 too many got to 6. They are dead ends for steps of one to three segments.
+
 ## What went wrong
 
 - "How long the builder works" is an input of the network, but there are hardly any long builds in the log, so guesses for 40,000 steps (`FAR=40000`) were nonsense. Leave FAR at 5000 until there are some hundred.

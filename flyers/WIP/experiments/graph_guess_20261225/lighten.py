@@ -32,12 +32,12 @@ def worker(a):
         s = rng.choice(hot or core); aim = {z: max(aim[z], l[z] + 1) for z in core} if no and l.get(s, 0) <= PL else aim; free = {s} | set(rng.sample(core, rng.choice([0, 0, 0, 1, 1, 1, 2] if down else [0, 0, 1])))
         if down and l[s] > PL: aim[s] -= 1
         ask = [{-1} if i in no and not some[i][2] & free else g for i, g in enumerate(feeds)]
-        slide = rng.random() < SLIDES; o = argparse.Namespace(near=2 if len(free) == 1 or rng.random() < .2 else 1, margin=rng.choice([1, 1, 2]), below=2, shift=int(slide), loose=False, verbose=False, off=[], hard=True, plain=True, lazy=os.environ.get('LAZY', '1') == '1', jobs=1, pl=PL, aim=aim, time=TIME, extra=None)
+        slide = rng.random() < SLIDES; o = argparse.Namespace(near=2 if len(free) == 1 or rng.random() < .2 else 1, margin=rng.choice([1, 1, 2]), below=2, shift=int(slide), loose=False, verbose=False, off=[], hard=True, plain=True, lazy=os.environ.get('LAZY', '1') == '1', jobs=1, pl=PL, aim=aim, time=TIME, extra=None, leave=0 if down else rng.choice([1, 2, 3, 4]))
         st, new, moved = C.step(W, core, sorted(free), cells, some, ask, o, rng); k = ('down' if down else 'same') + str(len(free)) + ('s' if slide else ''), st; count[k] = count.get(k, 0) + 1
         if new is None: continue
         g = C.loads(W, core, new, moved)
         now = len(dark(W, core, new, moved, feeds)); better = now + sum(max(0, x - PL) for x in g.values()) < len(no) + sum(max(0, x - PL) for x in l.values())
-        if better or now <= len(no) and value(g.values()) <= value(l.values()) + (0 if down else .11) and (new != cells or moved != some):
+        if better or now <= len(no) and value(g.values()) <= value(l.values()) + (0 if down else .06) and (new != cells or moved != some):
             save(out, d['file'], core, new, moved, g, n, now)
             if better: print(list(l.values()), len(no), 'dark >', list(g.values()), now, sorted(free), 'slide' if slide else '', flush=True)
     return count
