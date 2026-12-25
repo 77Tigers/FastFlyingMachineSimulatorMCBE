@@ -1,5 +1,5 @@
 """The solver and the builder in turns, over many flyers: polish2.py OUT SECONDS FLYER..   Solver: one too heavy segment, alone or with one that it touches, has to come to 14 with 2 lanes and 2 planes of room, whatever the others weigh after that. Builder: `explore --same` for 35 s.
-The best flyers first, every step once per flyer. OUT/log.jsonl keeps all steps, so the same command goes on. JOBS=3, EXPLORE=.4: so often the builder."""
+The best flyers first, those whose loads had many steps already later, every step once per flyer. OUT/log.jsonl keeps all steps, so the same command goes on. JOBS=3, EXPLORE=.4: so often the builder."""
 import sys, os, json, time, random, subprocess, threading, re, bank, hunt, profiles
 from concurrent.futures import ThreadPoolExecutor
 out, seconds, *files = sys.argv[1:]; os.makedirs(out, exist_ok=True); end = time.time() + float(seconds); log = out + '/log.jsonl'; lock = threading.Lock(); rng = random.Random(time.time()); P = {}; done = set()
@@ -21,7 +21,7 @@ def steps(f):
 def work(_):
     while time.time() < end - 36:
         with lock:
-            for f in sorted(P, key=lambda f: value(P[f]['l']) + rng.random() * .8):
+            for f in sorted(P, key=lambda f: value(P[f]['l']) + rng.random() * .8 + .25 * sum(P[g]['l'] == P[f]['l'] for g, _ in done if g in P)):
                 s, e = steps(f); step = (e and (not s or rng.random() < float(os.environ.get('EXPLORE', .4))) and e[0]) or (s and s[0]) or (e and e[0])
                 if step: break
             else: return
