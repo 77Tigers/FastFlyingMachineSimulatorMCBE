@@ -1,0 +1,22 @@
+# Builder lab (2026-12-25)
+
+Goal (user): the graph constructor (`tools/src/construct`) builds lighter flyers, faster. Five agents work at the same time, each on one thing and on a branch of its own. The main session tests their changes alone and together,
+on these graphs and on a second set that no agent has seen, and only what clearly helps gets in. Nothing is merged into master without the user.
+
+| Branch | Job | Counts as better |
+| --- | --- | --- |
+| `lab-inner` | the same work done faster: where does the time go, data structures, time complexity | exactly the same flyers, less CPU time |
+| `lab-skip` | work not done at all: tries that cannot succeed are dropped early by a cheap test that is never wrong | exactly the same flyers, less CPU time |
+| `lab-shape` | the general shape first: the pistons as points (`build/points.rs`), with the law of reaching back and exact riders, also for small graphs | lighter in the same CPU time |
+| `lab-when` | when to do what: dear tricks when it stagnates, restarts, dropping bad starts early, how the steps are given out | lighter in the same CPU time |
+| `lab-tricks` | what is missing in the search space: measure with the solver which trick makes flyers lighter, add the best one | lighter, and the rest not slower |
+
+## Rules
+
+- `python bench.py EXE graphs STEPS SEEDS --jobs 1 --out A.json`, then with `--same A.json` for the changed one. Differences are paired by seed; look at the error, not only at the mean. 3000 to 5000 steps and 2 to 4 seeds for a first look,
+  more only for what looks good. The computer has 8 cores and 15 GB for all agents: one build at a time, cargo with `-j 3`, no command over about 2 minutes.
+- For "lighter" compare at the same CPU time: if a change makes a step dearer, give the old one more steps.
+- An idea that shows nothing in two quick looks is dropped or changed. After every few failures one idea that seems silly. "Did not work" means "not with this method".
+- No flyers of the bank as starts or as a source of pieces (the user's veto). No limits that are arbitrary, no special cases for some graphs, no hack fixes, the same logic never twice. Never edit `src/` or `fastsim/`.
+- The page runs the same code as wasm: no new dependencies, nothing that needs files or the clock.
+- One commit per idea that helps, so that each can be tested alone. `NOTES_<branch>.md` here says what was tried, with numbers, also what did not work.

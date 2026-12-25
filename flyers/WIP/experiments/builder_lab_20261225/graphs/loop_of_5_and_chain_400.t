@@ -1,0 +1,34 @@
+word 10100000101010101010
+word 10101010000010101010
+word 10100000101010101010
+word 00001010101010101010
+word 10101010101010100000
+word 10101010000010101010
+word 10101010101000001010
+word 10100000101010101010
+word 10101010000010101010
+word 10101010101000001010
+word 10101010101010100000
+word 00001010101010101010
+arrow 0 push 1 7
+arrow 0 pull 11 1
+arrow 1 pull 2 1
+arrow 1 push 6 7
+arrow 2 push 5 7
+arrow 2 pull 11 1
+arrow 3 push 0 7
+arrow 3 pull 4 1
+arrow 4 push 3 7
+arrow 4 pull 6 1
+arrow 5 pull 2 1
+arrow 5 push 6 7
+arrow 6 push 4 7
+arrow 6 pull 5 1
+arrow 7 push 8 8
+arrow 8 push 9 8
+arrow 9 pull 8 1
+arrow 9 push 10 7
+arrow 10 pull 9 1
+arrow 10 push 11 7
+arrow 11 push 2 7
+arrow 11 pull 10 1
