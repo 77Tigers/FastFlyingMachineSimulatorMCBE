@@ -55,6 +55,22 @@ def by_score(price, belief):
         def polished(self, f, loads, seconds): f[2] += 1; f[3].saw(seconds, loads)
     return Way
 TIMES = [float(x) for x in np.cumsum(STAGES)]; LEFT = {s: ([float(x) for x in np.cumsum(STAGES[s:])] * LAST)[:LAST] for s in range(LAST)}
+def by_speed(belief):
+    """The score as PL per second below the best flyer so far: no price."""
+    class Way(by_score(0, belief)):
+        def next(self, track):
+            tops = [f[3].top for L in self.pool.values() for f in L]; best = min(tops) if tops else 3 + max(max(G.guess) for G in self.G.values() if G.guess); pick = (-1, None)
+            world = dict(best=best, tried=sum(len(G.flyers) >= 3 for G in self.G.values())) if tops else {}
+            for g, G in self.G.items():
+                if G.world != world: G.world, G._both = world, None; self.known.pop(g, None)
+                key = (G.version, best)
+                if self.known.get(g, (None,))[0] != key:
+                    open_ = [f for f in self.pool[g] if f[2] < LAST]; old = [G.speeds([f[3]], LEFT[f[2]], best)[0][0] for f in open_]; i = int(np.argmax(old)) if open_ else 0; self.known[g] = (key, G.new_speed(TIMES, best, self.rng), old[i] if open_ else -1, open_[i] if open_ else None)
+                _, new, old, f = self.known[g]
+                if track.can_build(g) and new > pick[0]: pick = (new, ('build', g))
+                if old > pick[0]: pick = (old, ('polish', f))
+            return pick[1]
+    return Way
 def race(way, rows, graphs, guess, seconds, seed, marks):
     track, w, now, best, line = Track(rows, graphs, np.random.default_rng(seed)), way(graphs, guess, np.random.default_rng(seed)), 0.0, 99, []
     while now < seconds:
@@ -72,7 +88,7 @@ def race(way, rows, graphs, guess, seconds, seed, marks):
     return line + [best] * (len(marks) - len(line))
 def some_races(job):
     path, s, belief, numbers, seconds, marks, G = job; rows, guess = flyers.rows_of(path), json.load(open(path[:-6] + '_guess.json')) if os.path.exists(path[:-6] + '_guess.json') else {}; got = collections.defaultdict(list)
-    ways = {'only build': Only, 'factory, PL then all': by_rule(full), 'factory, worth': by_rule(flyers.worth), **{f'score, {p} PL per hour': by_score(p / 3600, belief) for p in (1, 5, 20)}}
+    ways = {'only build': Only, 'factory, PL then all': by_rule(full), 'factory, worth': by_rule(flyers.worth), **{f'score, {p} PL per hour': by_score(p / 3600, belief) for p in (20,)}, 'speed below the best': by_speed(belief)}
     for i in numbers:
         some = list(np.random.default_rng(1000 + i).choice(G, size=min(len(G), 1 + i % 4), replace=False)); [got[n].append((i, race(w, rows, some, guess, seconds, i, marks))) for n, w in ways.items()]
     return s, dict(got)

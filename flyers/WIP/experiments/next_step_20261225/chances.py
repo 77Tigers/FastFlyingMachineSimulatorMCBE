@@ -27,9 +27,10 @@ def floored(p, room):
 ERROR = {-2: .03, -1: .06, 0: .18, 1: .35, 2: .22, 3: .10, 4: .04, 6: .02}  # 508 graphs of estimate_20261225, one build each
 class Graph:
     """What is known of a graph: rate and floor, as chances for all pairs (`both`)."""
-    def __init__(self, guess, belief=BELIEF, build_seconds=5.0, error=ERROR):
-        """guess: loads by the estimate, or None. error: how many PL heavier than that flyers get, and how often."""
-        self.error, self.belief, self.guess, self.flyers, self.build_seconds, self.version = error, belief, guess, [], build_seconds, 0; self._both, self.base = None, None
+    def __init__(self, guess, belief=BELIEF, build_seconds=5.0, error=ERROR, world=None):
+        """guess: loads by the estimate, or None. error: how many PL heavier than that flyers get, and how often. world: {best: the lowest PL of all graphs, tried: how many graphs were
+        tried well and did not get below it}, shared by all graphs of one speed."""
+        self.world = {} if world is None else world; self.error, self.belief, self.guess, self.flyers, self.build_seconds, self.version = error, belief, guess, [], build_seconds, 0; self._both, self.base = None, None
     def built(self, loads, seconds):
         n = len(self.flyers); self.build_seconds = (self.build_seconds * (n + 1) + seconds) / (n + 2)
         if self.base is None: self.base = max(loads) + 1  # the floor is this minus 0, 1, 2, ..
@@ -37,7 +38,13 @@ class Graph:
     def floors(self): return self.base - np.arange(DEEP)
     def both(self):
         if self._both is None:
-            l = np.log(self.belief.prior + 1e-300)[:, None] + np.log(self.belief.floor)[None, :]
+            floor, below = self.belief.floor.copy(), self.floors() < self.world.get('best', -99)
+            # So many graphs never got below the best PL of all: the chance that this one can is about 1 in that many and 2.
+            can, may = floor[below].sum(), 1 / (self.world.get('tried', 0) + 2)
+            if can > may: floor[below] *= may / can; floor[~below] *= (1 - may) / max(1e-12, 1 - can)
+            l = np.log(self.belief.prior + 1e-300)[:, None] + np.log(floor + 1e-300)[None, :]
+            # A build that is not below the lightest so far says that the floor may be there: with a lower one a tenth would be.
+            if self.flyers: seen = min(f.first_top for f in self.flyers); l = l + np.where(self.floors() < seen, np.log(.9) * (len(self.flyers) - 1), 0.0)[None, :]
             for f in self.flyers: l = l + f.how_likely + np.where(self.floors() > min(f.first_top, f.top), -1e3, 0.0)[None, :]
             p = np.exp(l - l.max()); self._both = p / p.sum()
         return self._both
@@ -49,8 +56,11 @@ class Graph:
     def scores(self, flyers, times, price):
         """The score of polishing for each of these flyers: the best of its times (one row per flyer). price: PL per second."""
         return np.array([f.top for f in flyers]) + edge(self.after(flyers, times), price * np.array(times, float)).min(1)
-    def new_score(self, times, price, rng, samples=10):
-        """The score of one more flyer from nothing, that is polished if that pays. What comes out is taken from what came out before; with little of that also from the estimate, that may be wrong by some PL in both directions."""
+    def speeds(self, flyers, times, best):
+        """PL per second that polishing is expected to gain below `best`, for each of these flyers: (the most of all times, that time)."""
+        p = self.after(flyers, [times] * len(flyers)); top = np.array([f.top for f in flyers], float); gain = np.einsum('ftk,fk->ft', p, np.maximum(0, best - (top[:, None] - np.arange(DEEP)))) / np.array(times, float); i = gain.argmax(1); return gain[np.arange(len(i)), i], np.array(times)[i]
+    def first(self, rng, samples=10):
+        """What the next flyer from nothing may be: (flyers, chances). Taken from what came out before; with little of that also from the estimate, with its usual error."""
         some = [f.first for f in self.flyers]
         if len(some) > samples: some = [some[i] for i in rng.choice(len(some), samples, replace=False)]
         weight = [1.0] * len(some)
@@ -58,10 +68,23 @@ class Graph:
         away = .1 + .1 / max(1, len(some)); some, weight = [[x + d for x in l] for l in some for d in (-1, 0, 1)], [w * (1.0 if d == 0 else away) for w in weight for d in (-1, 0, 1)]
         if len(self.flyers) < 3 and self.guess:
             for shift, how in self.error.items(): some.append([max(1, round(x + shift)) for x in self.guess]); weight.append(how)
-        if not some: return -1e9
         g = self
-        if self.base is None: g = Graph(self.guess, self.belief, self.build_seconds, self.error); g.base = max(self.guess) + 3
-        seen = [Flyer(g, l) for l in some]; top = np.array([f.top for f in seen], float); weight = np.array(weight); known = g.both().sum(0); weight = weight * np.array([known[g.floors() <= t].sum() for t in top]); weight = weight / weight.sum()
+        if self.base is None: g = Graph(self.guess, self.belief, self.build_seconds, self.error, self.world); g.base = max(self.guess) + 3
+        seen = [Flyer(g, l) for l in some]; known = g.both().sum(0); weight = np.array(weight) * np.array([known[g.floors() <= f.top].sum() for f in seen]); return g, seen, weight / weight.sum()
+    def new_speed(self, times, best, rng):
+        """The same for one more flyer from nothing, that is polished if that pays: PL per second, below `best`."""
+        if not self.flyers and not self.guess: return 1e9
+        g, seen, weight = self.first(rng); times = np.array(times, float); top = np.array([f.top for f in seen], float); gain = np.einsum('ftk,fk->ft', g.after(seen, [times] * len(seen)), np.maximum(0, best - (top[:, None] - np.arange(DEEP)))); now = np.maximum(0, best - top)
+        low, high = 0.0, float(weight @ np.maximum(now, gain.max(1))) / self.build_seconds + 1e-15  # the price of a second at which all of it is just worth what it costs
+        for _ in range(26):
+            price = (low + high) / 2
+            if float(weight @ np.maximum(now, (gain - price * times).max(1))) > price * self.build_seconds: low = price
+            else: high = price
+        return low
+    def new_score(self, times, price, rng):
+        """The score of one more flyer from nothing, that is polished if that pays, for a fixed price per second."""
+        if not self.flyers and not self.guess: return -1e9
+        g, seen, weight = self.first(rng); top = np.array([f.top for f in seen], float)
         times = np.array(times, float); p = g.after(seen, [times] * len(seen)); pl = top[:, None] - np.arange(DEEP); low, high = top.min() - DEEP, top.max() + 1 + price * self.build_seconds
         for _ in range(24):
             z = (low + high) / 2; go = np.einsum('ftk,fk->ft', p, np.maximum(0, z - pl)) - price * times
