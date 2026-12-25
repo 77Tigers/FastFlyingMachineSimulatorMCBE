@@ -1,0 +1,210 @@
+diff --git a/tools/src/construct/build.rs b/tools/src/construct/build.rs
+index 48437d2c..d788b3b5 100644
+--- a/tools/src/construct/build.rs
++++ b/tools/src/construct/build.rs
+@@ -184,6 +184,9 @@ struct Builder<'a> {
+     /// For lists of new atoms, and which segments one stroke moves (`Joints::number`): what clashes with them, as if all glue was of different materials.
+     clashes: HashMap<(Vec<usize>, Option<usize>), Clashes>,
+     steps: usize,
++    /// About how long the inserts took so far, counted and not measured, so that it is the same every time: about 2000 cycles each.
++    work: usize,
++    until: f64,
+     /// How many of the turns each squeezer gets, and the one that had the last turn.
+     mix: Vec<usize>,
+     used: usize,
+@@ -208,7 +211,7 @@ struct Builder<'a> {
+ 
+ impl<'a> Builder<'a> {
+     fn new(plan: &'a Plan, tables: &'a Tables, mix: &[usize], seed: u64) -> Self {
+-        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, alike: seed % 2 == 1, rich: false, points: false, loose: false, full: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
++        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, work: 0, until: f64::INFINITY, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, alike: seed % 2 == 1, rich: false, points: false, loose: false, full: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
+     }
+ 
+     fn atoms(&self, state: &State) -> Vec<(Atom, At)> {
+@@ -261,6 +264,7 @@ impl<'a> Builder<'a> {
+         let mut now = self.weigh(state);
+         let mut failed = 0;
+         while !todo.is_empty() {
++            if self.steps as f64 >= self.until { return None; }
+             let state = &now.0;
+             // First what hangs on segments that are there.
+             let there = |s: usize| !state.glue[s].is_empty();
+diff --git a/tools/src/construct/build/explore.rs b/tools/src/construct/build/explore.rs
+index b30591fb..d270876a 100644
+--- a/tools/src/construct/build/explore.rs
++++ b/tools/src/construct/build/explore.rs
+@@ -455,7 +455,7 @@ impl Explorer {
+             let mut found = b.found(state);
+             while b.steps < first + TRIAL {
+                 let heat = HEAT * (1.0 - (b.steps - first) as f64 / TRIAL as f64);
+-                if let Some(next) = b.turn(&found, heat).filter(|next| locked == 0 || b.held(&next.0, locked) == was) {
++                if let Some(next) = b.turn(&found, heat, None).filter(|next| locked == 0 || b.held(&next.0, locked) == was) {
+                     b.accept(&mut found, next, f64::INFINITY);
+                 }
+             }
+diff --git a/tools/src/construct/build/place.rs b/tools/src/construct/build/place.rs
+index 18cc307e..1e8be7d4 100644
+--- a/tools/src/construct/build/place.rs
++++ b/tools/src/construct/build/place.rs
+@@ -116,6 +116,8 @@ impl Builder<'_> {
+             news.extend(want(&[BLOCK, ROD]).then_some(Atom::Power(s, On::Still)));
+             news.extend(want(&[PULSE]).then_some(Atom::Power(s, On::Pulse)));
+         }
++        let (high, wide) = area.size();
++        self.work += 3 * atoms.len() + high * wide * w.words * wants.len();
+         let mut places = std::mem::take(&mut self.free);
+         self.free(state, &atoms, &news, &area, &w, &mut places);
+         let free: Vec<&[u64]> = places.chunks(w.size()).collect();
+@@ -157,7 +159,7 @@ impl Builder<'_> {
+             }
+         }
+         self.costs = costs;
+-        self.full |= heavy;
++        self.full |= heavy || looked == tries && std::env::var("FARX").is_ok();
+         if found.is_none() {
+             self.misses[if heavy || looked == 0 && self.full { Miss::Heavy } else if looked == 0 { Miss::Place } else { self.why } as usize] += 1;
+         }
+diff --git a/tools/src/construct/build/search.rs b/tools/src/construct/build/search.rs
+index e3489d30..f3dfb7ac 100644
+--- a/tools/src/construct/build/search.rs
++++ b/tools/src/construct/build/search.rs
+@@ -3,6 +3,7 @@ use super::{Plan, Layout, SQUEEZERS, SELDOM, score, known, crew, Crew, Builder,
+ use std::ops::Range;
+ use std::sync::Mutex;
+ 
++fn knob(name: &str, or: f64) -> f64 { std::env::var(name).ok().map_or(or, |v| v.parse().unwrap()) }
+ /// How many builders work together, each with its own random numbers.
+ pub(super) const BUILDERS: usize = 8;
+ const ROUNDS: usize = 8;
+@@ -140,15 +141,20 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
+     let all = async |found: Option<Found>| -> Vec<Option<Found>> {
+         crew.share(0..count, found.filter(|_| me == team.start)).await.into_iter().step_by(size).collect()
+     };
+-    let better = async |b: &mut Builder, found: &mut Option<Found>, round: usize| {
++    let better = async |b: &mut Builder, found: &mut Option<Found>, round: usize, pace: (usize, usize)| {
+         let heat = |round: usize| b.heat(known.is_some()) * (1.0 - round as f64 / ROUNDS as f64);
+         let heat = (heat(round), heat(round + 1));
+         if let Some(found) = found {
+             found.energy = b.energy(&found.weights);
+-            improve(b, found, steps / ROUNDS / (count / size), heat, crew, team.clone(), Mixer((seed * count as u64 + team.start as u64) << 32 | (1 + round) as u64)).await;
++            let full = steps / ROUNDS / (count / size);
++            let start = knob("START", 0.0);
++            let own = if round == 0 && start > 0.0 && size == 1 { (full + (start * plan.groups.iter().map(|g| g.moves.count()).sum::<usize>() as f64) as usize).saturating_sub(b.steps) } else { full };
++            improve(b, found, own, heat, crew, team.clone(), Mixer((seed * count as u64 + team.start as u64) << 32 | (1 + round) as u64), pace).await;
+         }
+     };
+     let (mut found, mut any) = (None, false);
++    let mut pace = (0usize, 0usize);
++    let (meet, rounds) = (knob("MEET", 0.0) == 0.0, knob("ROUND", 0.0) > 0.0);
+     // The lightest one so far: another flyer may go on in its place.
+     let mut best: Option<Found> = None;
+     for round in 0..ROUNDS {
+@@ -156,7 +162,7 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
+         for _ in 0..if round == 0 && b.points { PLANS } else { 0 } {
+             b.loose = true;
+             found = sorted(crew.share(0..count, b.first(steps / count / ROUNDS, None)).await).swap_remove(me / size);
+-            better(&mut b, &mut found, round).await;
++            better(&mut b, &mut found, round, pace).await;
+             // Every builder tries to connect one of the loose flyers, and of each the lightest result counts, if there is any.
+             let loose: Vec<State> = all(found).await.into_iter().flatten().map(|f| f.best).collect();
+             let tight = if loose.is_empty() { None } else { b.tighten(&loose[me % loose.len()]) };
+@@ -172,12 +178,14 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
+         }
+         if round == 0 && !any {
+             b.points = false;
+-            found = sorted(crew.share(0..count, b.first(steps / count / ROUNDS, known)).await).swap_remove(me / size);
++            let mine = b.first(steps / count / ROUNDS, known);
++            found = if size > 1 || meet { sorted(crew.share(0..count, mine).await).swap_remove(me / size) } else { mine };
+             if let Some(found) = &found { b.tell(found); }
+         }
+         if round > 0 || !b.points {
+-            better(&mut b, &mut found, round).await;
++            better(&mut b, &mut found, round, pace).await;
+         }
++        if rounds { pace = crew.share(0..count, (b.work, b.steps)).await.into_iter().fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1)); }
+         let mut flyers = sorted(all(found).await);
+         for one in flyers.iter().flatten() {
+             if best.as_ref().is_none_or(|best: &Found| one.rank < best.rank) {
+@@ -195,19 +203,24 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
+ /// Changes a flyer until its team has done `steps` placements; the heat says how much heavier it may get on the way.
+ /// All of them start from the same state, and then everyone puts all changes together, always in the same order. `same`: numbers for that,
+ /// the same for the whole team.
+-async fn improve(b: &mut Builder<'_>, found: &mut Found, steps: usize, heat: (f64, f64), crew: &Crew<'_>, team: Range<usize>, mut same: Mixer) {
++async fn improve(b: &mut Builder<'_>, found: &mut Found, steps: usize, heat: (f64, f64), crew: &Crew<'_>, team: Range<usize>, mut same: Mixer, pace: (usize, usize)) {
+     let mut done = 0;
++    let (turnw, long) = (knob("TURNW", 0.0) > 0.0, knob("TURN", 5.0));
++    let mut seen = pace;
++    let steps = if pace.1 > 0 { (steps as f64 * pace.0 as f64 / pace.1 as f64) as usize } else { steps };
+     while done < steps {
+         let (from, heat) = (b.steps, heat.0 + (heat.1 - heat.0) * done as f64 / steps as f64);
+-        let mut new = b.turn(found, heat);
++        let was = b.work;
++        let mut new = b.turn(found, heat, (turnw && seen.1 > 0).then(|| long * seen.0 as f64 / seen.1 as f64));
+         // It is long, and nobody changes it.
+         if let Some((new, _)) = &mut new { new.symmetry = None; }
+-        let news = crew.share(team.clone(), (new, b.steps - from)).await;
++        let news = crew.share(team.clone(), (new, (b.steps - from, b.work - was))).await;
+         std::mem::swap(&mut b.mixer, &mut same);
+         let base = found.state.clone();
+         let mut first = true;
+-        for (new, steps) in news {
+-            done += steps;
++        for (new, (steps, work)) in news {
++            done += if pace.1 > 0 { work } else { steps };
++            seen = (seen.0 + work, seen.1 + steps);
+             let Some(new) = new.map(|(new, weights)| (State { symmetry: base.symmetry.clone(), ..new }, weights)) else { continue };
+             let most = if team.len() > 1 { b.most(found.energy, heat) } else { f64::INFINITY };
+             let next = if first { Some(new) } else { b.graft(&found.state, &base, &new.0).map(|next| b.weigh(next)) };
+@@ -234,10 +247,17 @@ impl Builder<'_> {
+     /// The best of a few starts.
+     pub(super) fn first(&mut self, end: usize, known: Option<&Layout>) -> Option<Found> {
+         let mut found: Option<Found> = None;
++        let limit = match knob("START", 0.0) { _ if self.points || known.is_some() => f64::INFINITY, 0.0 => f64::INFINITY, x => x * self.plan.groups.iter().map(|g| g.moves.count()).sum::<usize>() as f64 };
+         for k in 0.. {
++            self.until = if found.is_some() { limit } else { f64::INFINITY };
++            let again = knob("RESTART", 0.0);
++            if again > 0.0 && known.is_none() && !self.points {
++                let all = self.plan.groups.iter().map(|g| g.moves.count()).sum::<usize>() as f64;
++                self.until = self.until.min(self.steps as f64 + again * all * (1.0 + k as f64 / 4.0));
++            }
+             // Not every graph has a symmetry that works.
+             self.symmetric &= k < 10;
+-            if (found.is_some() && (k >= 5 || self.points)) || (found.is_none() && k >= 50 && (known.is_some() || self.steps >= end)) {
++            if (found.is_some() && (k >= 5 || self.points || self.steps as f64 >= limit + 0.0)) || (found.is_none() && k >= 50 && (known.is_some() || self.steps >= end)) {
+                 break;
+             }
+             self.rich = self.mixer.below(SELDOM) == 0;
+@@ -258,6 +278,7 @@ impl Builder<'_> {
+                 found = Some(new);
+             }
+         }
++        self.until = f64::INFINITY;
+         found
+     }
+ 
+@@ -283,11 +304,13 @@ impl Builder<'_> {
+     }
+ 
+     /// A few changes near one place; the heat says how much heavier it may get on the way. Nothing if none worked.
+-    pub(super) fn turn(&mut self, found: &Found, heat: f64) -> Option<Weighed> {
++    pub(super) fn turn(&mut self, found: &Found, heat: f64, enough: Option<f64>) -> Option<Weighed> {
+         self.rich = self.mixer.below(SELDOM) == 0;
+-        let (end, at) = (self.steps + TURN, self.somewhere(&found.state, &found.weights));
++        let (end, at) = (self.steps + knob("TURN", TURN as f64) as usize, self.somewhere(&found.state, &found.weights));
+         let (mut energy, mut now) = (found.energy, None::<Weighed>);
+-        while self.steps < end {
++        let (from, mut changes) = (self.work, 0);
++        while if let (Some(enough), true) = (enough, changes > 0) { let w = (self.work - from) as f64; w * (1.0 + 0.5 / changes as f64) < enough } else { self.steps < end } {
++            changes += 1;
+             let most = self.most(energy, heat);
+             let Some(next) = self.change(now.as_ref().map_or(&found.state, |now| &now.0), at, most) else { continue };
+             let new = self.energy(&next.1);
+@@ -411,7 +434,7 @@ mod tests {
+         let mut found = b.first(100, None).unwrap();
+         let mut grafts = 0;
+         while grafts < 100 {
+-            let Some(new) = b.turn(&found, 0.5) else { continue };
++            let Some(new) = b.turn(&found, 0.5, None) else { continue };
+             let base = found.state.clone();
+             let Some(both) = b.graft(&base, &base, &new.0) else { continue };
+             assert!(both.orbits <= base.orbits + both.pistons.len() && both.pistons.iter().all(|p| p.orbit <= both.orbits));

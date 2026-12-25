@@ -25,8 +25,12 @@ pub fn build(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>) -> Op
 
 /// Steps that take a bit less than a second.
 pub fn usual_steps(plan: &Plan) -> usize {
-    let pistons: usize = plan.groups.iter().map(|g| g.moves.count()).sum();
-    4_000_000 / (40 + pistons)
+    4_000_000 / (40 + pistons(plan))
+}
+
+/// How many pistons a flyer has if each of them makes one move.
+fn pistons(plan: &Plan) -> usize {
+    plan.groups.iter().map(|g| g.moves.count()).sum()
 }
 
 /// When a search stops and how it goes on, as the page does it too (maker.js): pairs of builds, one anew and one from the lightest flyer,
@@ -242,11 +246,13 @@ impl Builder<'_> {
             }
             self.rich = self.mixer.below(SELDOM) == 0;
             let state = match known {
-                None if self.points && k < 3 => self.planned().and_then(|(state, left)| self.finish(state, left, 3)),
-                None => self.start(3),
+                None if self.points && k < 3 => self.planned().and_then(|(state, left)| self.finish(state, left, 3, usize::MAX)),
+                // Most starts take little more than a step per piston, but some would take ten times as long, and then everyone waits for this builder. So
+                // it begins anew before that, and gets more time only if that keeps failing.
+                None => self.start(3, pistons(self.plan) * (4 + k) / 2),
                 Some(layout) => {
                     let Some((state, todo)) = self.read(layout) else { continue };
-                    if self.symmetric && todo.is_empty() { self.again(&state) } else { None }.or_else(|| self.finish(state, todo, 3))
+                    if self.symmetric && todo.is_empty() { self.again(&state) } else { None }.or_else(|| self.finish(state, todo, 3, usize::MAX))
                 }
             };
             let Some(state) = state else {
