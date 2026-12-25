@@ -67,3 +67,20 @@ others by an own observer.
   the bank (`bank_add.py`: no extension failures). Dropped.
 - Other numbers for the price (seven graphs, 20 seeds): 16 instead of 8: +0.08 +- 0.06, 4: +0.16 +- 0.06.
 - Other turns for the squeezer that shares out anew, now that it gets good shares more often: 16 instead of 7: +0.12 +- 0.06, 3: +0.08 +- 0.08.
+
+### After the merge with lab-round3 (from 07:50; gc-both against it with one change, seven graphs below 10 segments, 2500 steps, 24 seeds)
+
+- Pullers always look for power through glue of others (now in one turn of four): -0.08 +- 0.07, time x1.06; large graphs, 4000 steps, 6 seeds: -0.11 +- 0.09, time x1.04. The time alone would bring as much.
+- All pistons of a column put in one after the other: -0.08 +- 0.08; the largest columns first: +0.09 +- 0.09.
+- Other numbers in the price: a third segment counts 2 instead of 1: +0.15 +- 0.16, 0.5: 0.00 +- 0.03; more glue counts 2: -0.07 +- 0.14; few ways to be powered count too (1 / ways): +0.05 +- 0.13.
+- Pistons choose anew which of the blocks that are there they need, so that others can go: in 18 finished flyers 8 blocks of 2600. The flyers are tight already.
+
+### What light flyers have in common now (40 builds each of six_segments and nine_segments)
+
+The weight goes with the glue (correlation 0.93 and 0.98), with power only +0.33 and +0.52, and how the moves are shared out (own power, third segment, number of columns) no longer says anything (up to 0.25). So with the shares right, power at a wrong time is not
+what makes the difference any more.
+
+### Pulls need a third segment
+
+At 3.33 bps a puller of a mmmmww segment V, brought by S, must fire 2 ticks before V moves and must be without power two ticks later. The bringer S moves along with it all the time before that and would fire it too early, and so would V. So only a segment
+that makes its first move at that tick can do it (a redstone block of the third phase), or power through glue. Every pull is a place where three segments meet; `spots` shows the same, one kind of piston with one source.
