@@ -9,6 +9,7 @@ import {layout,distance,pureRing} from './view.js';
 import {mainRing,bodiesOf} from './view.js';
 import {flyersOf,usualCycle} from './estimate.js';
 import {read,write} from './text.js';
+import {rowsFinder} from './constructor.js';
 import {suggest,SUGGESTERS,factsOf,randomChanges,describe} from './suggest.js';
 import {serializeFlyer,packLink,unpackLink} from '../flyer-io.js';
 
@@ -239,4 +240,12 @@ test('a dot is who may bring a piston: in the text, in a flyer, and in what a ru
   }
   const {nodes,dots,edges,exact,sure,cycle}=record.graph();
   assert.deepEqual([dots.map(dot=>dot.map(i=>nodes[i].x)),edges.map(({src,dst,kind,moves,ticks})=>[src,nodes[dst].x,kind,moves,ticks]),exact,sure,cycle],[[[5,5]],[[-1,9,'push',1,[2]]],true,false,4]);
+});
+
+test('says which arrows keep the segments from making all moves in a row',()=>{
+  // The constructor runs in tools/src/construct/rows.rs; here only what goes there and comes back.
+  const sent=[],find=rowsFinder({call:(name,text)=>(sent.push(name,new TextDecoder().decode(text)),true),output:()=>new TextEncoder().encode('{"odd":[[1,0]],"push":[[1],[]],"pull":[[],[]]}')});
+  const got=find(2,[{src:0,dst:1,kind:'push',moves:3},{src:-1,dst:0,kind:'pull',moves:1}],4,12,{dots:[[0,1]]});
+  assert.deepEqual(got.odd,[[1,0]]);
+  assert.deepEqual(sent,['gc_rows','graph 2 4 12\narrow 1 push 0 3\narrow 0 pull 2 1\ndot 0 1']);
 });

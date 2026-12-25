@@ -12,6 +12,7 @@ pub mod layout;
 mod loads;
 pub mod physics;
 pub mod plan;
+pub mod rows;
 pub mod schedule;
 pub mod timing;
 pub mod ways;

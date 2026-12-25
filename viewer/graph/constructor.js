@@ -29,6 +29,17 @@ export async function instance(module,page=alone){
     }};
 }
 
+const graphLines=(count,arrows,moves,cycle,dots)=>[`graph ${count} ${moves} ${cycle}`,...arrows.map(({src,dst,kind,moves})=>`arrow ${dst} ${kind} ${src<0?count+dotNumber(src):src} ${moves}`),...dots.map(dot=>`dot ${dot.join(' ')}`)];
+function answer({call,output},name,lines){
+  const good=call(name,new TextEncoder().encode(lines.join('\n'))),out=new TextDecoder().decode(output());
+  if(!good)throw Error(out);
+  return JSON.parse(out);
+}
+
+/** The function that says what keeps the segments of a graph from making all their moves in a row, the lightest timing from 3 bps on (see rows.rs): {odd: [arrow, how many
+ * rt later the one that brings its pistons starts than its victim, or null], push, pull: per segment those that it can push or pull}, or null if no graph has such a timing. */
+export const rowsFinder=constructor=>(count,arrows,moves,cycle,{dots=[]}={})=>answer(constructor,'gc_rows',graphLines(count,arrows,moves,cycle,dots));
+
 /** The function that estimates a graph, every segment of which should move `moves` times in a cycle of `cycle` rt (those that get fewer are
  * unfinished). It returns {pl, expected: what a usual build gets, loads, extra: lengths past 1, stretch: per segment the arrows that make it that long, longer: per segment [arrow, blocks] for how much
  * shorter it could be without that arrow, parts: [{glue, redstone,
@@ -38,13 +49,10 @@ export async function instance(module,page=alone){
  * `dots`: per dot the segments with a line to it (see estimate.js). `avoid`: the words of timings that turned out impossible to build. `prefer`: words to try first, such as those of the flyer in view.
  * `steps`: how much work the search for a timing does, if not as usual. */
 export function estimator({call,output}){
-  const text=new TextEncoder(),bits=word=>word?[...word].join(''):'-';
+  const bits=word=>word?[...word].join(''):'-';
   return (count,arrows,moves,cycle,{steps,dots=[],avoid=[],prefer=[]}={})=>{
-    const lines=[`graph ${count} ${moves} ${cycle}`,...arrows.map(({src,dst,kind,moves})=>`arrow ${dst} ${kind} ${src<0?count+dotNumber(src):src} ${moves}`),...dots.map(dot=>`dot ${dot.join(' ')}`),
-      ...steps?[`steps ${steps}`]:[],...avoid.map(words=>`avoid ${words.map(bits).join(' ')}`),`prefer ${prefer.map(bits).join(' ')}`];
-    const good=call('gc_estimate',text.encode(lines.join('\n'))),out=new TextDecoder().decode(output());
-    if(!good)throw Error(out);
-    const got=JSON.parse(out);
+    const lines=[...graphLines(count,arrows,moves,cycle,dots),...steps?[`steps ${steps}`]:[],...avoid.map(words=>`avoid ${words.map(bits).join(' ')}`),`prefer ${prefer.map(bits).join(' ')}`];
+    const got=answer({call,output},'gc_estimate',lines);
     got.open=new Set(got.open);
     if(got.timing.words)got.timing.words=got.timing.words.map(word=>Uint8Array.from(word,Number));
     return got;

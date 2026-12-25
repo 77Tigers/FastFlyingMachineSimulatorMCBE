@@ -495,6 +495,18 @@ function stretching(heavy){
   }
   return found;
 }
+/** Why an arrow keeps the segments from making all their moves in a row, which would be lighter; '' if it does not, or if the flyer in view shows how it goes. */
+function oddness(arrow){
+  const {flyer:one,at}=now.byArrow.get(nameOf(arrow))??{},odd=!fresh()&&port.editing()&&one?.rows?.odd.find(([i])=>i===at);
+  if(!odd)return '';
+  const act=arrow.kind,[,later]=odd,when=later===0?`they move at the same time`:later?`${arrow.src} moves ${later} rt after ${arrow.dst}`:'the other arrows do not leave it the right time';
+  return `${arrow.src} cannot ${act} ${arrow.dst} if all segments make their moves in a row: ${when}. Without this arrow the timing can be lighter`;
+}
+/** Can the segment of a dragged arrow push or pull this one, with all moves of all segments in a row? */
+function fits(from,to,kind){
+  const a=now.byName.get(from),b=now.byName.get(to);
+  return !a?.flyer?.rows||a.flyer!==b?.flyer||a.flyer.rows[kind][a.at].includes(b.at);
+}
 /** How many blocks longer arrows make segments, by the estimate, for what the mouse points at: {arrows: by name, for a segment; nodes: by name, for an arrow}. */
 function lengthening(item){
   const arrows=new Map(),nodes=new Map();
@@ -557,7 +569,7 @@ function say(text){$('graph-note').textContent=text||(!graph.nodes.length&&port.
 let message='',messageTimer=0,wrongs=[],state={text:'',bad:false};
 function showState(){
   const building=port.editing()?state.text:'',parts=[...building?[building]:[],...wrongs];
-  const hint=hover?.arrow&&varies(hover.arrow)?`Not the same every cycle: ${rounded(hover.arrow.moves)} on average. Which piston fires first is random`:'';
+  const hint=hover?.arrow&&varies(hover.arrow)?`Not the same every cycle: ${rounded(hover.arrow.moves)} on average. Which piston fires first is random`:hover?.arrow&&oddness(hover.arrow)||'';
   $('graph-state').textContent=message||hint||parts.join(' · ')||(flyer?.graph&&!fresh()?'The flyer has another graph':'');
   $('graph-state').title=$('graph-state').textContent;
   $('graph-state').classList.toggle('warning',!!message||!hint&&(!!wrongs.length||!!building&&state.bad));
@@ -1108,7 +1120,7 @@ function paint(){
   drawn.forEach(({arrow,line,status})=>{
     const extra=longer.arrows.get(nameOf(arrow));
     const {flyer:one,at,waiting}=now.byArrow.get(nameOf(arrow))??{},[a,b]=line.at(.5),on=(lit(arrow)||extra)&&'on',more=!after&&live!==null&&arrowFacts(arrow);
-    const path=el('path',{d:line.d,class:classes('arrow',arrow.kind,on,!fresh()&&(one?.open?.has(at)&&'open'),!fresh()&&waiting&&'waiting',editing&&hover?.arrow===arrow&&'hover',
+    const path=el('path',{d:line.d,class:classes('arrow',arrow.kind,on,!fresh()&&(one?.open?.has(at)&&'open'),!fresh()&&waiting&&'waiting',!after&&oddness(arrow)&&'odd',editing&&hover?.arrow===arrow&&'hover',
       !after&&stretched.has(arrow)&&'stretch',live!==null&&more?.ticks.includes(live)&&'firing',status),
       'stroke-width':strokeWidth(arrow.moves),...!isLine(arrow)&&{'marker-end':`url(#arrow-${arrow.kind})`}},layer);
     if(isLine(arrow)){painted?.arrows.push([path]);return;}
@@ -1133,6 +1145,7 @@ function paint(){
     const {load,sure,length,word,missing,waiting,possible}=facts.get(node.name)??{},here=hover?.node===node.name,on=purple.has(node.name)&&'on';
     const limits=heavy.includes(node.name),moving=live!==null&&word?.[live],known=load!==undefined;
     const group=el('g',{class:classes('body',on,editing&&selection.has(node.name)&&'selected',(on||target===node.name)&&'picked',limits&&'heaviest',waiting&&'waiting',moving&&'moving',
+      draft&&node.name!==press.item.node&&!fits(press.item.node,node.name,press.kind)&&'unfit',
       after?.added.has(node.name)&&'added',after?.gone?.has(node.name)&&'gone')},layer);
     const beside=el('g',{},labels);painted?.bodies.push({node,x:node.x,y:node.y,parts:[group,beside]});
     el('circle',{cx:node.x,cy:node.y,r:R},group);
