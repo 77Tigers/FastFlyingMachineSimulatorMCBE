@@ -220,7 +220,7 @@ impl Tables {
 
     pub(super) fn around(&self, plan: &Plan, job: Job, rich: bool) -> &Around {
         let share = &plan.groups[job.0].shares[job.1];
-        self.around[job.0][job.1][usize::from(rich)].get_or_init(|| Around::new(plan, &share.spots, rich))
+        self.around[job.0][job.1][usize::from(rich)].get_or_init(|| Around::new(plan, &share.spots, rich, &self.rides))
     }
 
     /// The offsets at which glue of these segments sticks together only if it is the same, in the same lane and beside it.

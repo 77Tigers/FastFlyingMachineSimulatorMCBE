@@ -1,5 +1,5 @@
 //! How the builders work together: rounds, teams, and which flyers go on.
-use super::{Plan, Layout, SQUEEZERS, SELDOM, score, known, crew, Crew, Builder, Tables, Mixer, Price, State, Weighed, Weights, Miss, ranked, Placed, Atom, At, Few};
+use super::{Plan, Layout, SQUEEZERS, SELDOM, score, known, crew, Crew, Builder, Tables, Mixer, Price, State, Weighed, Weights, Miss, ranked, Placed, Atom, At, Few, Job, HashMap};
 use std::ops::Range;
 use std::sync::Mutex;
 
@@ -327,7 +327,8 @@ impl Builder<'_> {
     /// Does to `state` what was done to `base` to get `new`. Both come from `base`.
     fn graft(&mut self, state: &State, base: &State, new: &State) -> Option<State> {
         let other = |a: &State, b: &State| -> Vec<Placed> {
-            a.pistons.iter().filter(|p| !b.pistons.iter().any(|q| (q.job, q.spot, q.at) == (p.job, p.spot, p.at))).cloned().collect()
+            let there: HashMap<Job, (usize, At)> = b.pistons.iter().map(|q| (q.job, (q.spot, q.at))).collect();
+            a.pistons.iter().filter(|p| there.get(&p.job) != Some(&(p.spot, p.at))).cloned().collect()
         };
         let (gone, come) = (other(base, new), other(new, base));
         let mut next = state.clone();

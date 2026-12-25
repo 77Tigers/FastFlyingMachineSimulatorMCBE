@@ -476,8 +476,8 @@ impl Builder<'_> {
             let place = (at.0, at.1 + want.contact + k);
             let there = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| o.at == place));
             new.blocks.push(if let Some(i) = there { i } else {
-                let there = self.atoms(&next);
-                let block = self.plate(&mut next, &there, victim, place)?;
+                let mut there = self.atoms(&next);
+                let block = self.plate(&mut next, &mut there, victim, place)?;
                 cost += slope[victim];
                 atoms.extend(Self::source_atoms(&block));
                 Self::add(&mut next, block)
@@ -525,8 +525,8 @@ impl Builder<'_> {
                 continue;
             }
             new.blocks.push(if let Some(i) = self.block(&next, s, p) { i } else {
-                let there = self.atoms(&next);
-                let block = self.source(&mut next, &there, Source { segment: s, kind: Kind::Redstone, at: p, through: None, relay: None })?;
+                let mut there = self.atoms(&next);
+                let block = self.source(&mut next, &mut there, Source { segment: s, kind: Kind::Redstone, at: p, through: None, relay: None })?;
                 atoms.extend(Self::source_atoms(&block));
                 Self::add(&mut next, block)
             });
@@ -562,8 +562,8 @@ impl Builder<'_> {
                 }
             }
             options.sort_by(|a, b| a.0.total_cmp(&b.0));
-            let there = self.atoms(&next);
-            let (more, source) = options.into_iter().find_map(|(more, o)| Some((more, self.source(&mut next, &there, o)?)))?;
+            let mut there = self.atoms(&next);
+            let (more, source) = options.into_iter().find_map(|(more, o)| Some((more, self.source(&mut next, &mut there, o)?)))?;
             cost += more;
             atoms.extend(source.through.map(|g| (Atom::Glue(self.passer(&source)), g)).filter(|a| !atoms.contains(a)));
             atoms.extend(Self::source_atoms(&source));

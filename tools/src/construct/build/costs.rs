@@ -33,7 +33,9 @@ impl Builder<'_> {
                 out.maybe(i, 1 << bit & free[i]);
             }
         }
-        near.each(w, |i| seen[i] = front[i]);
+        // Without glue the first one may go anywhere, also where there are no ghosts.
+        let anywhere = state.glue[s].is_empty();
+        (if anywhere { area } else { &near }).each(w, |i| seen[i] = front[i]);
         let mut any = true;
         while cost <= deep && any {
             near.each(w, |i| {
@@ -79,7 +81,7 @@ impl Builder<'_> {
             cost += 1;
         }
         for board in [front, next, seen, hung] {
-            near.each(w, |i| board[i] = 0);
+            (if anywhere { area } else { &near }).each(w, |i| board[i] = 0);
             // Not all of this has to be near the area.
             there.iter().filter_map(|&at| w.find(at)).for_each(|(i, _)| board[i] = 0);
         }

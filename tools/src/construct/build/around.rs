@@ -1,6 +1,6 @@
 //! What the pistons of a share need around them. There may be more than a hundred sets of glue that can carry a piston, but they are made of the
 //! same few dozen blocks. So every block gets its price once per place, and then a set only costs some additions.
-use super::{Near, Atom, ANY, GLUE, Plan, BLOCK, HashMap, At, Mixer, Costs, Builder, State, Weights, Job, Area, Window, moved, behind, SIDE, number, MIDDLE, loads, OBSERVER, FAR, places, beyond};
+use super::{Near, Atom, ANY, GLUE, Plan, BLOCK, HashMap, Arc, At, Mixer, Costs, Builder, State, Weights, Job, Area, Window, moved, behind, SIDE, number, MIDDLE, loads, OBSERVER, FAR, places, beyond};
 
 /// A block near a piston, and what it has to be. `face`: an observer that faces the place, for a piston that faces this way.
 #[derive(Clone, Copy, PartialEq)]
@@ -115,6 +115,10 @@ pub(super) struct Around {
     pub needs: Vec<Needs>,
     /// Which of these each spot has.
     pub of: Vec<usize>,
+    /// Spots with the same number here need the same and are carried at the same ticks by the same blocks, so they cost the same as riders. How
+    /// many numbers there are.
+    pub alike: Vec<usize>,
+    pub kinds: usize,
 }
 
 /// What a block has to be to carry a piston.
@@ -130,7 +134,7 @@ impl Around {
         (0..used.len()).filter(|&i| used[i]).collect()
     }
 
-    pub fn new(plan: &Plan, spots: &[usize], rich: bool) -> Self {
+    pub fn new(plan: &Plan, spots: &[usize], rich: bool, rides: &[Vec<Arc<Vec<u64>>>]) -> Self {
         let mut wants: Vec<Want> = vec![];
         let needs: Vec<(Needs, Vec<u16>, Vec<usize>)> = spots.iter().map(|&spot| {
             let (spot, piston) = (&plan.spots[spot], &plan.world.pistons[spot]);
@@ -165,7 +169,7 @@ impl Around {
         }).collect();
         let none = wants.len() as u16;
         let mut known = HashMap::new();
-        let mut around = Around { wants, needs: vec![], of: vec![] };
+        let mut around = Around { wants, needs: vec![], of: vec![], alike: vec![], kinds: 0 };
         for (mut one, mut alone, from) in needs {
             one.sets.iter_mut().chain(&mut alone).filter(|i| **i == u16::MAX).for_each(|i| *i = none);
             one.tree = Tree::new(&one.sets, one.long, none, |k| k);
@@ -176,6 +180,13 @@ impl Around {
             });
             around.of.push(i);
         }
+        let mut known = HashMap::new();
+        for (&spot, &needs) in spots.iter().zip(&around.of) {
+            // The same ticks are nearly always the same list.
+            let next = known.len();
+            around.alike.push(*known.entry((needs, rides[spot].iter().map(Arc::as_ptr).collect::<Vec<_>>())).or_insert(next));
+        }
+        around.kinds = known.len();
         around
     }
 }
@@ -191,8 +202,9 @@ pub(super) struct Market<'a> {
     pub around: &'a Around,
     /// Those of its wants that the options have.
     pub wants: &'a [usize],
-    /// The spots that the piston can have with the numbers of their needs, and what each costs as a rider with each set of glue.
-    pub options: &'a [(usize, usize)],
+    /// The spots that the piston can have with the numbers of their needs and of those that are alike, and what each of those costs as a rider with
+    /// each set of glue.
+    pub options: &'a [(usize, usize, usize)],
     pub riding: &'a [Vec<f64>],
     pub costs: &'a [Costs],
     pub loads: &'a [usize],
@@ -253,8 +265,13 @@ impl Builder<'_> {
         };
         // The options that cost the same everywhere, by what they need.
         let mut groups: Vec<(usize, Vec<Alike>)> = vec![];
-        let mut known = HashMap::new();
-        for (o, (&(_, needs), ride)) in options.iter().zip(riding).enumerate() {
+        let (mut known, mut seen) = (HashMap::new(), vec![None::<(usize, usize)>; around.kinds]);
+        for (o, &(_, needs, kind)) in options.iter().enumerate() {
+            if let Some((place, group)) = seen[kind] {
+                groups[place].1[group].options.push(o);
+                continue;
+            }
+            let ride = &riding[kind];
             let place = *known.entry((needs, None)).or_insert_with(|| {
                 groups.push((needs, vec![]));
                 groups.len() - 1
@@ -265,6 +282,7 @@ impl Builder<'_> {
                 alike.len() - 1
             });
             alike[group].options.push(o);
+            seen[kind] = Some((place, group));
         }
         let victim = plan.groups[job.0].victim;
         let mut contacts: Vec<usize> = groups.iter().map(|g| around.needs[g.0].contact).collect();
