@@ -53,6 +53,16 @@ Two builds of the same graph agree with 0.92, so more than about 0.95 is not pos
 - `family.py`: the family of a graph is its loop of pushes, with the pushes inside and the pulls that every segment gets. Best of each family found so far: run `family.py 20`. New ones (nothing of them in the bank):
   `A0:2p2l A2:2p2l A4:3p1l` 16 11 12 17 17 (8 too many, but 5 to spare), `A0:1p3l A2:3p1l A4:2p2l` 15 14 15 16 17, `A0:2p2l A2:2p2l A4:2p2l` 16 15 15 17 15, `A0:3p1l A3:4p0l G1:4p0l` 14 16 16 14 15 17.
 
+
+### The best lead: a loop of pushes that is not too heavy
+
+`loopweight.py`: what the loop of pushes weighs by itself, more than 14 per segment. In all PL15 flyers so far it is 2 (43 to 44 for three, where 42 is needed), and no polishing has changed that. The climb away from the known families found a
+loop of **four** that weighs **56 = 4 x 14, nothing too much**, in `best/nine_segments_one_at_17.flyer`: 13 **17** 14 12 | 13 14 14 13 12. Only one segment is above 14 (at 17), and the others have 7 to spare. Another build has a loop of 55
+(10 18 13 14).
+
+The loop: A0 (1) pushes A4 (2) 3 times; A4 pushes **two** A2, segment 0 (4 times) and 3 (3 times); these two together push A0, 2 and 1 times. So the A2 of the usual loop is split over two light segments. A0 gets two pulls, from 3 and from the
+A4 of the front (5). What is heavy in the 17 is glue: it alone does the reaching (7 blocks, the law of reach). **What is left to do is to move weight from this arm to the others**, not to find weight.
+
 ## What went wrong
 
 - "How long the builder works" is an input of the network, but there are hardly any long builds in the log, so guesses for 40,000 steps (`FAR=40000`) were nonsense. Leave FAR at 5000 until there are some hundred.
