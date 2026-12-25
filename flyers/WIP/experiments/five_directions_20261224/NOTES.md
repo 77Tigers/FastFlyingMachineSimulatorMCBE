@@ -299,3 +299,20 @@ facts (one pusher per block, every block has a neighbour, every piston is carrie
 ## Later
 
 
+
+## Does a third push cost a lot of glue? (2026-12-25, open)
+
+Counted in 428 flyers at 3.33 bps, PL17 or lower, mostly of our own searches (702 mmmmww segments).
+Glue + power blocks, pistons at the busiest moment, together:
+
+| pushes one other segment | pulls | segments | blocks | pistons | together |
+|---|---|---|---|---|---|
+| 3 | 0 | 147 | 12.1 | 3.1 | 15.3 |
+| 4 | 0 | 100 | 10.4 | 4.0 | 14.5 |
+| 3 | 1 | 79 | 9.9 | 4.1 | 14.1 |
+| 4 | 1 | 126 | 9.3 | 5.0 | 14.3 |
+
+Only 3 segments push exactly twice, so this does NOT answer 3 against 2. And the flyers are chosen
+for a low PL: a segment with more pistons has to have less glue to be in the list at all.
+The one comparison we have (lab-hubs): a back with 2 pushes has one piston less, one or two blocks more.
+A fair test: the same graph with a push taken away and given to another segment.
