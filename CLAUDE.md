@@ -8,6 +8,7 @@ how close a flyer is: 15 in three segments is far closer to 14 than 15 in all of
 
 **General solutions work better.** Nothing that is made for one push limit, one speed or one timing (14, 12 ticks, mmmmww) if it can be made for all of them: the limit and the timing come from the flyer.
 
-**Never leave data where it can get lost** if it could be useful later: not in temporary folders, not in the folder of an agent, and not only in an `out/` folder, which git ignores. Logs of builds go, packed, into [flyers/data/](flyers/data/), good flyers into the folder of the experiment (`git add -f`), novel ones into the bank.
+**Never leave data where it gets deleted** if it could be useful later: not in a temporary folder, not only in the folder of an agent. An `out/` folder of the experiment is fine, git ignores it but it stays on the computer. Git itself must stay small: only small packed logs that others
+learn from go into [flyers/data/](flyers/data/), and good flyers into the folder of the experiment (`git add -f`), novel ones into the bank.
 
 Tools: [docs/TOOLS.md](docs/TOOLS.md), the builder: [docs/CONSTRUCTOR.md](docs/CONSTRUCTOR.md), what is known: [flyers/RESEARCH_LOG.md](flyers/RESEARCH_LOG.md).
