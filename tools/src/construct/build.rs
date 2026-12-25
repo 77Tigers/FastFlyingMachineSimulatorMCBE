@@ -242,7 +242,8 @@ impl<'a> Builder<'a> {
         State { ties: self.ties(&choice).expect("the plan has materials"), joined: Joined::default(), choice, glue: Lists::new(self.n), sources: vec![], pistons: vec![], orbits: 0, symmetry, middle: (0, 0) }
     }
 
-    fn start(&mut self, tries: usize) -> Option<State> {
+    /// A flyer from nothing, if it takes at most so many steps.
+    fn start(&mut self, tries: usize, steps: usize) -> Option<State> {
         let plan = self.plan;
         let symmetry = if self.symmetric { (0..100).find_map(|_| Symmetry::random(plan, &mut self.mixer)).map(Arc::new) } else { None };
         let mut state = self.empty(symmetry);
@@ -253,15 +254,18 @@ impl<'a> Builder<'a> {
         }
         self.rejoin(&mut state).ok()?;
         self.mixer.shuffle(&mut todo);
-        self.finish(state, todo, tries)
+        self.finish(state, todo, tries, steps)
     }
 
-    /// Places the pistons that are still to do.
-    fn finish(&mut self, state: State, mut todo: Vec<Job>, tries: usize) -> Option<State> {
-        let plan = self.plan;
+    /// Places the pistons that are still to do, if that takes at most so many steps.
+    fn finish(&mut self, state: State, mut todo: Vec<Job>, tries: usize, steps: usize) -> Option<State> {
+        let (plan, end) = (self.plan, self.steps.saturating_add(steps));
         let mut now = self.weigh(state);
         let mut failed = 0;
         while !todo.is_empty() {
+            if self.steps >= end {
+                return None;
+            }
             let state = &now.0;
             // First what hangs on segments that are there.
             let there = |s: usize| !state.glue[s].is_empty();
