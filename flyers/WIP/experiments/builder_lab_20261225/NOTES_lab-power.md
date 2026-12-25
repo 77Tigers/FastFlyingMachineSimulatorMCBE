@@ -84,3 +84,27 @@ what makes the difference any more.
 
 At 3.33 bps a puller of a mmmmww segment V, brought by S, must fire 2 ticks before V moves and must be without power two ticks later. The bringer S moves along with it all the time before that and would fire it too early, and so would V. So only a segment
 that makes its first move at that tick can do it (a redstone block of the third phase), or power through glue. Every pull is a place where three segments meet; `spots` shows the same, one kind of piston with one source.
+
+### The law of power at 3.33 bps
+
+A piston stays where it is for 4 ticks and has to make its 4 moves in the other 8, one every other tick: there is only one way in which it can go, and no time to hold it out longer. So for every tick f at which a piston fires, whatever it pushes or pulls and
+whoever carries it, there are the same 8 of 25 sources that have power at f (all 15 ways of moving 4 times in 6 turns, still or pulse; counted over the whole cycle):
+
+- a redstone block of a segment that **starts to move at f after a rest**, or
+- an observer of a segment that **made its first move after a rest at f - 2**.
+
+Of the other 17, 7 are wrong at only one tick. A segment mmmmww has one start, so it can fire one turn with redstone and the next one with an observer. With the phases 0, 4, 8 every turn has exactly one phase that can fire it.
+A pusher waiting with the victim's own power is the only exception, by taking turns in a column. What follows:
+
+- Holding a piston out, another moment of the same source, or another segment of the same phases gives nothing: there is one phase per turn, and the builder has it already (`spots`).
+- mmwmmw, mmmwmw and so on have two starts and can fire twice as many turns.
+- A pull at move k of mmmmww (brought from 2k ticks later) needs a source that starts 2k - 4 ticks after the victim, or an observer of one that starts 2k - 6 after it. For the usual pull at the fourth move that is the phase of the victim's own pushers. For a
+  pull at the second move it is the victim itself: then only two segments have to meet.
+
+### Room for the others of a column (no)
+
+The first piston of a column got a price for a power block that has no room for all others beside it: +0.07 +- 0.10; half of that price: -0.01 +- 0.10; with 10 places tried in place of 4: -0.07 +- 0.10, time x1.18; 10 places alone: 0.00 +- 0.10, time x1.19.
+
+### Longer builds from nothing (gc-both, 40,000 steps, 3 seeds; blocks above 14, mean and least)
+
+loop_of_3_two_at_15 3.0, **2** (as good as the flyer of the bank); six_segments_333_pl15 4.3, 4; nine_segments_two_at_15 4.7, 4; one_chain_11 6.0, 4; loop_of_6_two_at_15 8.0, 6; loop_of_6_backs 9.0, 6; six_segments_three_at_14 9.7, 9; climbed_six 11.0, 8.
