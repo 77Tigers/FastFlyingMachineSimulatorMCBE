@@ -65,3 +65,5 @@ others by an own observer.
 - One column of pistons that different segments bring (two arrows made one dot): +0.02 +- 0.03 (four graphs that have such arrows, 24 seeds).
 - A push that is too heavy or blocked does no harm in the simulator (the piston stays in and forgets it at the next tick without power). But the wrong moments are ticks at which the victim does move, and a failed push is not clean by the standard of
   the bank (`bank_add.py`: no extension failures). Dropped.
+- Other numbers for the price (seven graphs, 20 seeds): 16 instead of 8: +0.08 +- 0.06, 4: +0.16 +- 0.06.
+- Other turns for the squeezer that shares out anew, now that it gets good shares more often: 16 instead of 7: +0.12 +- 0.06, 3: +0.08 +- 0.08.
