@@ -122,14 +122,14 @@ def solve(W, S, some, size=5, seconds=20, workers=4, power=None, margin=1, weigh
     layout = [(s, 'G' if sol.value(glue[s, y, z, x]) else 'r', y, z, x) for s, y, z, x in glue if sol.value(glue[s, y, z, x]) or sol.value(solid[s, y, z, x])]
     return sol.status_name(st), {s: sol.value(n) for s, n in sizes.items()}, sol.best_objective_bound, (layout, [(q.victim, q.sticky, next(l for l in lanes if sol.value(at[l])), x) for at, (q, x, *_) in zip(place, mine)])
 def need_power(M, W, S, mine, place, glue, solid, around, power):
-    """Every piston i of power[i] gets it from a segment of S for each of its shots: redstone, or glue of its own (or the cell of the piston itself) that a rod or an observer beside it faces. One block faces one cell. Which way it
+    """Every piston i of power[i] gets it from a segment of S for each of its shots: redstone or a rod beside it, or glue of its own (or the cell of the piston itself) that a rod or an observer beside it faces. One block faces one cell. Which way it
     faces is only counted, not where else its power goes: power at a wrong time is not looked at (so this is a bound)."""
     face = {}; cells = collections.defaultdict(list)  # (s, cell, on) -> the solids that face it
     for (s, y, z, x), v in solid.items():
-        plain = M.new_bool_var(''); some = [plain]; cells[s, y, z, x, 'red'].append(plain)
+        plain = M.new_bool_var(''); some = [plain]; still = [plain]
         for on in (E.STILL, E.PULSE):
-            for d in E.DIRS: f = M.new_bool_var(''); some.append(f); cells[s, y + d[1], z + d[2], x + d[0], on].append(f)
-        M.add(sum(some) == v)
+            for d in E.DIRS: f = M.new_bool_var(''); some.append(f); cells[s, y + d[1], z + d[2], x + d[0], on].append(f); still += [f] if on == E.STILL else []
+        M.add(sum(some) == v); around = M.new_bool_var(''); M.add(sum(still) == around); cells[s, y, z, x, 'red'].append(around)  # a rod gives power around itself, as redstone
     lit = {}
     for (s, y, z, x, on), fs in cells.items():
         if on == 'red': lit[s, y, z, x, E.STILL, 'r'] = fs[0]; continue
