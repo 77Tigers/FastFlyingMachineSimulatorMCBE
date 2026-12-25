@@ -34,10 +34,39 @@ Core 3 4 5 of `loop_of_3_two_at_15`, all three free, no room outside its own lan
 So the front is not in the way (nothing gets better when it is gone), it could **help**: a front segment with load to spare that powers the pushers of the two heavy ones. That is a new lead, not a flyer. Not checked: whether any front segment
 can be there with power at the right moments and not at the wrong ones. The ring core of `loop_of_6_two_at_15` without its front shows the same: 15 15 stays (sets of up to three free).
 
-**Second half of that lead (02:45).** Helped only for the pushers of 5: 15 14 **13** (42 in all, that is enough for PL14, but the spare block sits in 5 and the one too many in 3; moving a block of reach from 3 to 5 with `--shift 1` was
-not found in 4 minutes). Helped for 3 and 5: 14 14 13. By phase, who can give that power with redstone: it has to move along with the victim during the victim's first two moves, so for a mmmmww victim another of the same phase, or one that
-started 4 ticks earlier (the phase of the busy one for 5, of the first front segment and of 3 for the busy one). So a chain of help is thinkable: the first front segment powers the busy one's pushers (2 blocks less there), the busy one those
-of 5. Reasoned from the timing, not built.
+Helped only for the pushers of 5: 15 14 13, 42 in all, but the spare block sits in 5 and the one too many in 3. Helped for 3 and 5: 14 14 13.
+
+## Who can power whom, exactly (`whofeeds.py`, 03:20)
+
+Right when it fires and never at a wrong moment, over the whole cycle, all kinds of source (redstone, rod, observer through its own glue or right into the piston), all phases of the three words:
+
+- **The three pushers of a mmmmww segment that take turns as one column can only be powered by a segment of the same phase (redstone or rod), or one that runs 2 ticks earlier in the cycle's naming (A5 for A0; observers)**, mmmmww or mmmwmw. So: by the
+  victim itself, or by a *twin*. What stood here before (the busy one could power the pushers of 5) was wrong: it has power at a wrong moment.
+- If the pushers are split (one alone, two that take turns), each part has more sources, among them mmwmmw ones.
+- A pull is powered by many: for one of phase A0 redstone of A2, K2, K4, G2 or observers of A1, K1, K3, G1. The segment that pulls it is not among them.
+
+Which segments that leaves for the cores: the twin of S (the one pushed by the busy one X and reaching back) is the first front segment, pushed by the same X at the same planes. It is near, and **it already does it**: in both `loop_of_3_two_at_15`
+and `loop_of_6_two_at_15` its redstone powers one of the three pushers of S (`powermap.py`), S pays one observer for the other two. The twin of the back B is the second front segment, 5 planes further forward: too far to help.
+Third segments power 6 to 14 pistons in each PL15 flyer already, so help from outside is not new to the builder.
+
+## The help asked exactly in `loop_of_6_two_at_15` (tools/exact_layout.py, all rules, PL14, new option `--part`: only the free ones have to be light)
+
+Segments: X 0, B 1, S 4 (15), first front 2, second front 3, S pushes 9. **Proven impossible** with everything else as it is:
+
+| Free | Room for blocks, pistons | |
+| --- | --- | --- |
+| 2 4 | 1, 2 and 2, 3 | impossible |
+| 0 2 4 | 1, 2 (also with terracotta and power through others' glue) and 2, 3 | impossible |
+| 0 2 3 4; 0 2 4 9 | 1, 2 | impossible |
+| 0 1 2 4 | 1, 2, with terracotta and power through others' glue | impossible |
+| 0 1 2 3 4 9 | 1, 2 | open (95 s) |
+
+`loop_of_3_two_at_15`, 3 4 5 free, room 1, 2: open (45 s).
+
+## One root for two laps (`oneroot.py`)
+
+The loop of six with one chain, the pulls of the second lap from any segment with the right timing or a fourth push. On paper 2 blocks to spare; built (300,000 steps) 9 to 11 too many, the loop weighs 88 to 90 where 84 are allowed and the usual one has 86.
+The second lap's light X (13 to 15) does not take over any reach. No gain so far.
 
 ## Next (for whoever goes on)
 

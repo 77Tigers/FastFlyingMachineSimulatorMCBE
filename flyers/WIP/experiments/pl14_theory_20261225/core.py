@@ -157,7 +157,7 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
                 M.add(used[to] == 1).only_enforce_if(way); M.add(used[k] == 1).only_enforce_if(way)
         root = {k: M.new_bool_var('') for k in own}; M.add_exactly_one(root.values())
         for k in own: src = M.new_int_var(0, top + 1, ''); hint[root[k]] = k[1:] == tree[0]; hint[src] = len(cells[s]) if hint[root[k]] else 0; M.add(src <= (top + 1) * root[k]); M.add_implication(root[k], glue[k]); M.add(src + sum(flow[k]) == used[k])
-        load, e = M.new_int_var(0, 40, ''), M.new_int_var(0, 12, ''); M.add(e >= load - a.pl); hint[load] = was[s]; hint[e] = max(0, was[s] - a.pl)
+        load, e = M.new_int_var(0, 40, ''), M.new_int_var(0, 12, ''); aim = a.aim.get(s, a.pl); M.add(e >= load - aim); hint[load] = was[s]; hint[e] = max(0, was[s] - aim)
         for t in W.segments[s].on: M.add(load >= n + sum(v for k, v in riders.items() if k[2:] == (s, t)))
         cost.append(200 * e + rng.randrange(1, 12) * load)
     # something at random, so that it moves on
@@ -175,23 +175,28 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
     for at, i in zip(place, mine): l = next(l for l in at if sol.value(at[l])); moved[i] = (some[i][0], l[2], some[i][2], l[:2])
     return sol.status_name(st), new, moved
 if __name__ == '__main__':
-    a = argparse.ArgumentParser(); add = a.add_argument; add('flyer'); add('segments'); add('--pl', type=int, default=14); add('--near', type=int, default=1); add('--margin', type=int, default=1); add('--time', type=float, default=12); add('--seconds', type=float, default=100); add('--jobs', type=int, default=6); add('--size', type=int, default=2); add('--seed', type=int, default=0); add('--shift', type=int, default=0, help='pistons may be so much further along x too'); add('--off', nargs='*', default=[], choices=['stick', 'push', 'power', 'clash', 'touch'], help='rules left out, to see what they cost: stick (glue of two segments does not stick), push (blocks may be in each other\'s way), power (no piston needs any), clash (pistons are not in each other\'s way), touch (blocks may be in the way of pistons)'); add('--helped', nargs='*', default=[], help='pistons that get power from outside the core: VICTIM, or VICTIM:N for only the first N of its pushers'); add('--free', type=lambda t: list(map(int, t.split(','))), default=[], help='always among the free ones'); add('--state'); add('--loose', action='store_true', help='power at a wrong time is not looked at, nor which way things face'); add('--verbose', action='store_true'); a = a.parse_args(); rng = random.Random(a.seed + int(time.time()) % 1000 * 7)
+    a = argparse.ArgumentParser(); add = a.add_argument; add('flyer'); add('segments'); add('--pl', type=int, default=14); add('--near', type=int, default=1); add('--margin', type=int, default=1); add('--time', type=float, default=12); add('--seconds', type=float, default=100); add('--jobs', type=int, default=6); add('--size', type=int, default=2); add('--seed', type=int, default=0); add('--shift', type=int, default=0, help='pistons may be so much further along x too'); add('--off', nargs='*', default=[], choices=['stick', 'push', 'power', 'clash', 'touch'], help='rules left out, to see what they cost: stick (glue of two segments does not stick), push (blocks may be in each other\'s way), power (no piston needs any), clash (pistons are not in each other\'s way), touch (blocks may be in the way of pistons)'); add('--helped', nargs='*', default=[], help='pistons that get power from outside the core: VICTIM, or VICTIM:N for only the first N of its pushers; VICTIMl: the pistons that pull it'); add('--free', type=lambda t: list(map(int, t.split(','))), default=[], help='always among the free ones'); add('--aim', type=lambda t: {int(p.split(':')[0]): int(p.split(':')[1]) for p in t.split(',')}, default={}, help='another limit for some: SEGMENT:LOAD,..'); add('--state'); add('--loose', action='store_true', help='power at a wrong time is not looked at, nor which way things face'); add('--verbose', action='store_true'); a = a.parse_args(); rng = random.Random(a.seed + int(time.time()) % 1000 * 7)
     w, W = V.world(a.flyer); core = list(map(int, a.segments.split(','))); W.apart = 'stick' in a.off; some = [p for p in V.pistons(w, W) if p[2] & set(core)]; feeds = [V.feeder(W, w, p) for p in some]
     for one in a.helped:
-        v, _, n = one.partition(':'); its = [i for i, p in enumerate(some) if p[0].victim == int(v) and not p[0].sticky and feeds[i] <= set(core)]
+        v, _, n = one.partition(':'); its = [i for i, p in enumerate(some) if p[0].victim == int(v.rstrip('l')) and p[0].sticky == v.endswith('l') and feeds[i] <= set(core)]
         for i in its[:int(n) if n else None]: feeds[i] = {-1}
     cells = {s: {} for s in core}
     for s, k, y, z, x in w['cells']:
         if s in core: cells[s][y, z, x] = KIND[k]
     if a.state and os.path.exists(a.state):
         old = json.load(open(a.state)); cells = {int(s): {tuple(c): k for c, k in v} for s, v in old['cells'].items()}; some = [(p[0], x, p[2], tuple(l)) for p, l, x in zip(some, old['lanes'], old.get('xs') or [p[1] for p in some])]
-    began = time.time(); now = loads(W, core, cells, some); print('begins with', now, flush=True); over = lambda l: sum(max(0, v - a.pl) for v in l.values())
+    done = set(); began = time.time(); now = loads(W, core, cells, some); print('begins with', now, flush=True); over = lambda l: sum(max(0, v - a.aim.get(s, a.pl)) for s, v in l.items())
     while time.time() < began + a.seconds and over(now):
-        heavy = [s for s in core if now[s] > a.pl]; free = {rng.choice(heavy)} | set(a.free)
+        heavy = [s for s in core if now[s] > a.aim.get(s, a.pl)]; free = {rng.choice(heavy)} | set(a.free)
         while len(free) < min(a.size, len(core)) and rng.random() < .85: free.add(rng.choice([s for s in core if s not in free]))
+        if tuple(sorted(free)) in done:
+            if len(done) > 60 or a.free and len(a.free) >= a.size: print('all sets done'); break
+            continue
         t = time.time(); st, new, moved = step(W, core, sorted(free), cells, some, feeds, a, rng)
         if new is None: print(sorted(free), st, f'{time.time() - t:.0f} s', flush=True); continue
-        got = loads(W, core, new, moved); print(sorted(free), st, got, f'{time.time() - t:.0f} s', flush=True)
+        got = loads(W, core, new, moved); print(sorted(free), st, {s: v for s, v in got.items() if s in free or v > a.pl}, f'{time.time() - t:.0f} s', flush=True)
+        if st == 'OPTIMAL' and over(got) == over(now): done.add(tuple(sorted(free)))
+        elif over(got) < over(now): done.clear()
         if over(got) <= over(now): cells, some, now = new, moved, got
         if a.state: json.dump(dict(cells={s: [[c, k] for c, k in v.items()] for s, v in cells.items()}, lanes=[p[3] for p in some], xs=[p[1] for p in some], loads=now), open(a.state, 'w'))
     if not over(now): print('DONE')
