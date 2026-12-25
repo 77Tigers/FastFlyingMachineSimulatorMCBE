@@ -108,3 +108,20 @@ The first piston of a column got a price for a power block that has no room for 
 ### Longer builds from nothing (gc-both, 40,000 steps, 3 seeds; blocks above 14, mean and least)
 
 loop_of_3_two_at_15 3.0, **2** (as good as the flyer of the bank); six_segments_333_pl15 4.3, 4; nine_segments_two_at_15 4.7, 4; one_chain_11 6.0, 4; loop_of_6_two_at_15 8.0, 6; loop_of_6_backs 9.0, 6; six_segments_three_at_14 9.7, 9; climbed_six 11.0, 8.
+
+**loop_of_3_two_at_15 stops at 2 too many**: 30 builds of 40,000 steps (5 s each): 2 too many in 4, 3 in 8, 4 in 10, more in 8. 8 builds of 160,000 steps: 2 in 2, 3 in 4, 5 in 2. Never 1. More work on this graph alone does not look worth it.
+
+### Pulls at the second move, with the victim's own power (no)
+
+In loop_of_3_two_at_15 one or two pulls at the fourth move became pulls at the second move by the own pusher, so that only two segments meet (11 graphs, 10,000 steps, 4 seeds): 25 blocks above 14 at best, 57 at worst, 15.9 to 18.9 per segment. The same graph
+unchanged has 5 above 14 after 4000 to 5000 steps. So what a pull is good for is the reaching back, not its power.
+
+## State at the end (08:40)
+
+One change is in the builder: a59b45e7, already in lab-round3. Nothing after it helped, and `tools/` here is the same as in lab-round3.
+
+## Next, in this order
+
+1. Power is not what is left to win: glue is. A trick for the core has to shorten the way back of the loop.
+2. Graphs with segments that have two starts (mmwmmw, mmmwmw) beside the loop of mmmmww: one power block of them can fire twice as many turns. Only reasoned, not built.
+3. "Pullers always look for power through glue of others" if that search ever gets cheaper: -0.09 at the same steps.
