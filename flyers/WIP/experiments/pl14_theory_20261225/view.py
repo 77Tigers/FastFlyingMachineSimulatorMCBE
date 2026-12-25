@@ -146,7 +146,7 @@ def climb(W, S, some, start, seconds, **more):
 def show(layout):
     blocks, pistons = layout; ys = sorted({b[2] for b in blocks} | {p[2][0] for p in pistons}); zs = sorted({b[3] for b in blocks} | {p[2][1] for p in pistons}); xs = sorted({b[4] for b in blocks} | {p[3] for p in pistons})
     for y in ys:
-        print(f'  y {y}:  ' + '   '.join(''.join(next((str(b[0]) if b[1] == 'G' else 'abcdefgh'[b[0]] for b in blocks if b[2:] == (y, z, x)), next((('<' if p[1] else '>') for p in pistons if p[2] == (y, z) and p[3] == x), '.')) for x in range(xs[0], xs[-1] + 1)) for z in zs))
+        print(f'  y {y}:  ' + '   '.join(''.join(next((chr(48 + b[0]) if b[0] < 10 else chr(55 + b[0]) if b[1] == 'G' else 'abcdefghijklmnopqrs'[b[0]] for b in blocks if b[2:] == (y, z, x)), next((('<' if p[1] else '>') for p in pistons if p[2] == (y, z) and p[3] == x), '.')) for x in range(xs[0], xs[-1] + 1)) for z in zs))
 if __name__ == '__main__':
     a = argparse.ArgumentParser(); a.add_argument('flyer'); a.add_argument('segments', nargs='*'); a.add_argument('--size', type=int, default=5); a.add_argument('--time', type=float, default=20); a.add_argument('--show', action='store_true'); a.add_argument('--power', action='store_true'); a.add_argument('--weigh', action='store_true'); a.add_argument('--margin', type=int, default=1); a = a.parse_args()
     w, W = world(a.flyer); some = pistons(w, W); real = collections.Counter(c[0] for c in w['cells'])
