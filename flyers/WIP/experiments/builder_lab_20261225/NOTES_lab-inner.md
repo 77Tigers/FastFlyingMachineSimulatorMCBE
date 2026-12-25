@@ -1,6 +1,7 @@
 # lab-inner: the same work faster (2026-12-25)
 
-**Status 01:53:** five steps, all committed cleanly. All of them together against the unchanged builder (1000 steps, 1 seed, 8 of the 12 graphs so far): the same flyers; graphs of 11 to 32 segments x0.79 to 0.83, 5 to 9 segments x0.80 to 1.14.
+**Status 02:30:** done. All steps together against the unchanged builder (3000 steps, 2 seeds, 12 graphs, both orders): x0.853 +- 0.020 CPU time, the same flyers everywhere. Graphs of 11 to 32 segments x0.78 to 0.83, 5 to 9 segments
+x0.82 to 0.96. No 2x: the time is spread thin, and no part grows out of hand any more that was found.
 
 ## How it was measured
 
@@ -16,17 +17,29 @@
 - Putting together the changes of a team (`graft`): 8 to 12% on large graphs; all four builders of a team do the same work there.
 - More than half of the thread samples were waiting. That costs no CPU time, but clock time.
 
-## Steps
+## Steps (1000 steps, 1 seed, old and new in both orders; the flyers are the same after each)
 
-1. `617261fa` The weights of a state go along with it, and a column only looks at segments that touch it: x0.953 +- 0.034 over 12 graphs (1000 steps, 1 seed), large ones x0.88 to 0.95.
-2. "sets of glue that begin alike": a tree of the sets, prices only when asked for. Five of the six graphs with a complete comparison and more than 6 segments x0.94 to 0.99, one x1.01.
-3. Costs only clears what it filled: x0.992 +- 0.027, so nothing that can be seen. It is part of the commit of step 4.
-4. `d04b4ac4` All glue of a state in one list (`lists.rs`), images without memory of their own, `connect` stops early when nothing is apart: x0.916 +- 0.015 compared with step 3. In the same commit, not measured alone: atoms are
-   handed on, the boards of `costs` are kept.
-5. `riding` once per kind of spot, `other` in `graft` without comparing all pairs. Not measured alone.
+| commit | what | time |
+| --- | --- | --- |
+| `617261fa` | the weights of a state go along with it; a column only looks at segments that touch it | x0.953 +- 0.034 |
+| `5db01796` | a tree of the sets of glue, prices only when asked for | **x1.008 +- 0.014: no gain**. (An earlier run at 4000 steps, cut off by a time limit, had looked like x0.95 to 0.99 on most graphs.) The later commits build on it |
+| `d04b4ac4` + `3fb9c714` | glue in one list (`lists.rs`), images without memory of their own, `connect` stops early, atoms handed on, boards kept; `riding` once per kind of spot, `graft` without all pairs | x0.949 +- 0.029 together, not measured apart |
+| `67973379` + `5438a214` | clashes are read without waiting for each other, fewer short-lived lists; clippy | x0.938 +- 0.028 |
 
-Two mistakes on the way, both found by the comparison of flyers: a relay whose source has no room leaves its glue behind (the old code does that too, and it has to be seen by the next try), and a segment without glue but with ghosts may start
-anywhere in the area.
+The errors are over the graphs; single graphs swing by 5 to 15% as other agents load the computer. Clearing only what a price map filled, tested alone, gave x0.992 +- 0.027: nothing.
+
+Mistakes on the way that the comparison of flyers found: a relay whose source has no room leaves its glue behind (the old code does that too, and the next try has to see it), and a segment without glue but with ghosts may start anywhere.
+
+## How the cost of a step grows (from the code, not fitted; N blocks, P pistons, n segments)
+
+- Linear in N: copying a state, its list of atoms, `Lanes`, `touching`. `room` goes through all N atoms for every block that it checks.
+- `weights`: was P x n for clearing and counting, now P x (segments that touch a piston).
+- `remove`: was sources x P, now sources + P. `graft`: finding the changes was P^2, now P. `Joined` with shoves: n^2 sets per copy of a state, now shared.
+- `free` and `costs`: lanes of the area x segments that may give power. In a large graph up to 20 segments; this is the largest part that still grows with the graph.
+
+## Where the time goes now (32 segments, share of the samples that work; about 170 samples, so +- 3%)
+
+Inserting pistons about 75%, of which `free` 14%, looking for the cheapest place 12%, joining 11%, `weights` 9%. Memory about 18%, `graft` 9%.
 
 ## Did not work
 
@@ -34,10 +47,12 @@ anywhere in the area.
 
 ## Open question
 
-Once, mv4_six_segments (4000 steps, seed 1) gave another flyer in one of four runs of w1 and w2. Not seen again: 14 more runs each of base, w1 and w2 were the same. Which exe it was is not known, nor whether the run failed or gave
-another flyer. `cmp.py` prints that now.
+Once, mv4_six_segments (4000 steps, seed 1) gave another hash in one of four runs of w1 and w2. 14 more runs each of base, w1 and w2 were all the same. Not known: which exe, and whether that run failed or gave another flyer. All
+comparisons after that were the same (apart from the two mistakes above). Suspect if it comes back: something shared between threads that depends on who comes first.
 
 ## Next
 
-- Profile again.
-- Tests and clippy.
+1. Waiting: more than half of the thread samples wait for the slowest of a team, so clock time could gain more than CPU time. Needs another order of the work, so other flyers.
+2. All four builders of a team do the same `graft`. One could do it and send the result: up to three quarters of 9%.
+3. `free` and `costs` per segment only in its own box instead of the area of all.
+4. `room` with atoms by lane instead of a walk through all.
