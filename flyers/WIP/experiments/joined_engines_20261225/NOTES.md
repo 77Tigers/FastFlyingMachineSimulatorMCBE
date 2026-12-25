@@ -112,3 +112,26 @@ The solver (`solve.py`): each segment at 15 alone or with one neighbour, one blo
 - `factory.py`, 35 minutes: 22 flyers from nothing, **8 of them with 4 above 14 in 18 segments at once** (600,000 steps). 7 polished for 60 s: one gets to 3 (`15 15 15`, 230 of 252, another layout), the others stay at 4; 180 and 480 s more add nothing.
 
 So the graph gives 3 or 4 again and again, always with about 230 in all. More flyers of it will not reach PL14; other graphs may. `mixes.py` makes them from two different engines.
+
+## Two different engines (`mixes.py`, 18:59 to 19:35)
+
+Two engines exchange the sources of one arrow each, everything from nothing, 200,000 steps per 18 segments, 2 seeds, 165 builds over 15 pairs; blocks above 14 per engine:
+
+| pair | mean | best |
+| --- | --- | --- |
+| `eight_segments_two_at_15` twice | 3.5 | 2.0 |
+| `nine_segments_one_at_16` twice | 4.0 | 2.0 |
+| nine with eight | 4.5 | 3.0 |
+| eight with the six of `mmmmww_only_from_nothing` | 5.0 | 3.0 |
+| the six twice | 5.2 | 4.0 |
+| all pairs with an engine of ten segments | 5.9 to 8.5 | 4.0 |
+
+So small engines grow together best, and two different ones are no better than the same one twice so far. The best single exchange: a pull that is one move anyway (`1<3 with 1<3`).
+
+**A mistake in this run and in the climb of 14:25 (the user saw it):** both looked at means over the segments. The estimates were put in order by the mean load (it ranked 101 twins as well as anything else, 0.84, but those all had 18 segments), and the price of the climb had
+0.9 of the mean load in it. A mean gets better by long chains far in front that do nothing but be light. Now `screen.price` is used everywhere: what is above 14 per engine, and a little for every segment, more for the heavy ones. The results in the table count only what is above 14.
+
+## Lego (the user's idea, 19:15)
+
+A piece is an engine with a gap (a segment lacks N moves) and a plug (a segment that can move something N times). The total may go up as long as it gets even: the best twins have 22 blocks to spare. `lego.py`: rings of 2 and 3 copies, the copies of three also a third of a cycle apart, so that the plug is another
+segment than the one that it replaces; engines that fill a gap for nothing in return; with `--more` two gaps and two plugs per engine.

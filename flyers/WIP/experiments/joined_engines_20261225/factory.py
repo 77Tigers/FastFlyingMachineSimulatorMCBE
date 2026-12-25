@@ -2,10 +2,11 @@
 The graphs are those of the FLYERs, everything is built anew from nothing. A flyer goes through stages of polishing with `explore --same`: 0 = as built (600,000 steps per 18 segments), then 60, 180, 480 and 900 seconds. The next step is always the stage
 with the fewest flyers compared with its share: about 1 in 3 goes on from one stage to the next, the best that has not been polished yet. Everything is in OUT/log.jsonl, so it goes on where it stopped. New bests are printed."""
 import collections, json, os, re, subprocess, sys, time
+import screen
 exe, out, minutes, flyers = os.path.abspath(sys.argv[1]), sys.argv[2], float(sys.argv[3]), sys.argv[4:]; os.makedirs(out, exist_ok=True); log = os.path.join(out, 'log.jsonl'); end = time.time() + 60 * minutes
 STAGES = [0, 60, 180, 480, 900]; SHARE = 1 / 3
 rows = [json.loads(l) for l in open(log)] if os.path.exists(log) else []; over = lambda l: sum(max(0, x - 14) for x in l)
-price = lambda r: (over(r['loads']) * 9 / len(r['loads']) + sum(1.6 ** (x - 14) for x in r['loads']) / len(r['loads']))
+price = lambda r: screen.price(r['loads'], 1)  # the graphs of one factory should have the same number of engines
 graphs = {}
 for f in flyers:
     text = subprocess.run([exe, 'timing', f], capture_output=True, text=True).stdout; name = os.path.basename(f)[:-6]; graphs[name] = os.path.join(out, name + '.t'); open(graphs[name], 'w').write(text.split('\n', 1)[1])
