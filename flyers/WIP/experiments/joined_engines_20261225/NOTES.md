@@ -53,3 +53,26 @@ all that was built, and builds only the best one.
 12 is not lighter: it is a chance for a light loop, that long builds or polishing have to take. The filter had little to choose from: at 10 to 20 changes per build all of them came from the same two engines.
 
 Next: `twins2.py`, the twins of `ten_segments_only_the_arm_at_17` (its loop weighs 41 and it has 11 to spare, from `lab-reach`), longer builds, and `explore --same` on the best, which gave most of the gains of `lab-reach`.
+
+## Twins of the engine whose loop weighs 41 (`twins2.py`, 15:35 to 15:55)
+
+27 twins, 2 seeds of 150,000 steps, the best 6 with 4 seeds of 600,000, six polished for 90 s each. Best: 7 above 14 in 20 segments, 268 of 280 in all, `17 17 15 14 ..`; others 8, `16 16 15 15 15 15 14 ..`. So the front gets light, and the two arms stay at 16 or 17:
+a twin does not take the reach away, it has the same.
+
+## Does a loop have to reach back 7? Yes, pulls do not help (`reach_table.py`, `first_pull.py`, 16:00)
+
+`reach_table.py` lists how far each push and pull lets a chain drift, per move. On paper only a pushed *first* move forces 7 per lap (3 x 2.33), and a first move that is pulled, with three pushes, needs 4. **That is wrong**: each way in the table needs its glue somewhere else, and one segment has to
+have them all. The estimate gives every one of the 16 mixes of pushes and pulls the same extra length, 14 for six segments, so 7 per lap.
+
+Built (`first_pull.py`): six segments that all play the same part, one every 2 ticks, 40,000 steps, 3 seeds, mean load:
+
+| first to fourth move | built | estimate |
+| --- | --- | --- |
+| push push push push | **17.5** | 15.7 |
+| push push push pull | 17.8 | 17.0 |
+| push push pull pull | 20.8 | 17.0 |
+| pull push push push | 21.1 | 18.7 |
+| pull push push pull | 21.8 | 19.5 |
+| all others | 23.3 to 32.1 | 20.5 to 28.5 |
+
+Here the estimate ranks nearly perfectly, but it is 1 to 7 too low where there are many pulls.
