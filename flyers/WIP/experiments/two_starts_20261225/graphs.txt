@@ -95,3 +95,5 @@ g1_f = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2; g p x 3, h l x 1, g p y 3, j l y 1, y p g 
 g1_fl = x:A0 y:A3 g:G1 h:A4 j:A1 f:G2; g p x 3, h l x 1, g p y 3, j l y 1, y p g 2, x p g 2, x p h 3, f l h 1, y p j 3, f l j 1, h p f 2, j p f 2
 # the same with a mmmmww in front of each
 g1_hh = x:A0 y:A3 g:G1 h:A4 j:A1 h2:A2 j2:A5; g p x 3, h l x 1, g p y 3, j l y 1, y p g 2, x p g 2, x p h 4, y p j 4, h p h2 4, j p j2 4
+# helix2_a4 with a pull inside the front: this is the graph of six_segments_333_pl15 of the bank, the best with mmmmww only
+bank6 = a0:A0 a4:A4 a2:A2 h2:A2 h4:A4 h0:A0; a2 p a0 3, h4 l a0 1, a0 p a4 3, h2 l a4 1, a0 l a2 1, a4 p a2 3, h4 p h2 4, a0 p h4 3, h2 l h4 1, h2 p h0 4
