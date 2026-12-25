@@ -107,6 +107,20 @@ A4 of the front (5). What is heavy in the 17 is glue: it alone does the reaching
   alone, and with 0, 3, 4, 5 or 0+3: impossible within 2 lanes. On `nine_segments_one_at_16`: segment 3 at 15 alone impossible, at 14 with one other (1 lane) or two impossible, but for `2,3,4` and a few sets of three or four that ran out of time. Later on the 42: `1,3,5` and `1,5,6` (2 lanes), the whole back with its neighbours `0,1,2,3,4,5` (1 lane, 50 s): impossible at 14; `0,1,2,5` at 15 too.
 - **Next:** more runs of `hood.py` with `TOTAL=12` (`HUB=6` or 7) that begin from `out/l3` (two of two runs found such a loop, after about 5 to 9 minutes), as the layouts themselves are dead ends for the solver within 1 lane. Then make the arm share: such an arm has no power, so 3 planes should cost less than the 14 of the floor (not asked yet: `floor.py` without power).
 
+### Why 12 helps, and what it ties together (14:00 to 15:40; `loops.py`, `polish2.py`, `shift_front.py`)
+
+- **What goes away** (`parts.py`): loop of 44: 26 glue, 5 power, 13 pistons. Loop of 42: 26 glue, 4 power, 12 pistons. So one piston (the pull of the arm in slot 4, by the hub before, now by the A4 of the front that also pulls the twin) and one power block (the arm has none).
+  The front gives that pull; what it pays can not be seen in its total: 3 to 8 below what is allowed in the flyers with a light loop, 3 to 7 in those with 44.
+- **Why the arm then does all 7:** that pull closes a second loop: hub > S' > twin > A4 of the front, pulls the arm, > hub: 4 pushes, 1 pull, 2 laps, so 12 - 1 - 4 = **7 again**. The arm and the hub are in both loops, S only in the first. What S reaches, S', the twin or the A4 has to reach too, so it costs twice.
+  Before (pull by the hub: 3 - 1 - 2 = 0) S could reach 5 for nothing. Cheapest ways to 14 on paper: hub 1, arm 5, and 1 by S **and** by one of the front.
+- **Best now: `best/ten_segments_only_the_arm_at_16.flyer`: 13 14 14 14 16 13 14 13 12 9, 2 too many, only the arm too heavy, 8 below the total allowed** (`_b`: other front, 12 11 13 13). It came from `explore --same` (140 s) from the one with 6 to spare.
+  `best/ten_segments_three_too_many_8_spare.flyer`: 13 13 16 | 15 14 14 13 13 11 10: a second graph with a loop of 42.
+- Solver on the first: the arm at 15, alone or with one that it touches, 2 lanes and 2 planes: impossible (4 of 4). Everything beyond S and S' one block back (`shift_front.py`), PL15: impossible with 1 lane; 2 lanes with slides open. On the older 42: impossible even at PL18.
+- **Shared by itself, 1 1 5:** 255 builds in the logs have a hub, S and arm that all reach. Best 6 too many (`best/nine_segments_reach_1_1_5.flyer`), then solver (one segment to 14) and `explore --same`: 4 too many (`best/nine_segments_four_too_many_shared.flyer`, 14 14 16 14 15 15 13 11 13). There the arm (reach 5) is 16 as it brings 5 pistons.
+- `best/seven_segments_five_at_15.flyer`: 15 15 15 15 15 11 13.
+- The three light graphs from nothing (`out/n1`, 20,000 steps): loop 4.2 above 42 with reach 7 in the arm, 5.5 to 6.0 when shared; after 60,000: 3.4 against 4.4 to 5.0. So sharing costs about 1 to 1.5 more in all.
+- **A mistake in `hood.py` until 14:00:** the builder numbers the segments of its flyer anew and the log had the graph in the old numbering. Building was not touched, but which segment to relieve was a random hint.
+
 ## What went wrong
 
 - "How long the builder works" is an input of the network, but there are hardly any long builds in the log, so guesses for 40,000 steps (`FAR=40000`) were nonsense. Leave FAR at 5000 until there are some hundred.
