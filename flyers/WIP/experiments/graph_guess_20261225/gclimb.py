@@ -27,8 +27,10 @@ def child(w, a, l, rng):
         a2 = [(*k, c) for k, c in sorted(new.items())]; return (w2, a2, old) if fine(w2, a2) else None
     g = change(w, a, rng, l); return g and (*g, list(range(len(w))))
 def four(w, a):
-    """ONLY=4: one loop of pushes, of four segments, two of them at the same time (ONLY=5: of five)."""
-    L = family.loops(w, a); return len(L) == 1 and len(L[0]) == int(os.environ['ONLY']) and len({w[x] for x in L[0]}) == 3
+    """ONLY=4: one loop of pushes, of four segments, two of them at the same time (ONLY=5: of five; ONLY=0: no loop of pushes)."""
+    L = family.loops(w, a)
+    if os.environ['ONLY'] == '0': return not L
+    return len(L) == 1 and len(L[0]) == int(os.environ['ONLY']) and len({w[x] for x in L[0]}) == 3
 def families(names): return {tuple(tuple(tuple(x) for x in L) for L in f) for f in json.load(open(hunt.here + '/known_families.json'))} if names else set()
 if __name__ == '__main__':
     out = sys.argv[1]; seconds, steps, seed, look = float(sys.argv[2]), *map(int, sys.argv[3:6]); os.makedirs(out, exist_ok=True); rng = random.Random(seed + int(time.time())); state = out + '/state.json'; pool = json.load(open(state)) if os.path.exists(state) else []; log = open(out + '/log.jsonl', 'a'); tried = {tuple(json.loads(l)['key']) for l in open(out + '/log.jsonl')}; done = [len(tried)]; away = families(os.environ.get('AWAY')); lock = threading.Lock()

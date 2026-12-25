@@ -120,10 +120,10 @@ def learn(seed=0):
     t = time.time(); R, K = rows(), data.climbs(glob.glob(here + '/out/c_*/log.jsonl')); G = net.Guess(members=5, epochs=int(os.environ.get('EPOCHS', 18)), light=3.).fit(R + K, seed); pickle.dump(G, open(OUT + '/model.pkl', 'wb')); print(len(R), 'graphs and', len(K), 'steps of climbs learned from,', round(time.time() - t), 's', flush=True); return G
 def think(seconds, seed, sizes, N):
     import net
-    import gclimb, family; away = gclimb.families(os.environ.get('AWAY'))
+    import gclimb, family; away = gclimb.families(os.environ.get('AWAY')); only = bool(os.environ.get('ONLY')); right = lambda w, a: family.family(w, a) not in away and (not only or gclimb.four(w, a))
     began = time.time(); R = rows(); rng = random.Random(seed); model = OUT + '/model.pkl'
     G = pickle.load(open(model, 'rb')) if os.environ.get('SAME') and os.path.exists(model) else learn(seed)
-    known = {name(r['words'], r['arrows']) for r in R}; per = 480 // len(sizes); chains = []; best = {}
+    known = {name(r['words'], r['arrows']) for r in R}; R = [r for r in R if right(r['words'], r['arrows'])] if only else R; print(len(R), 'to start from'); per = 480 // len(sizes); chains = []; best = {}
     for n in sizes:
         pool = sorted((r for r in R if len(r['words']) == n), key=lambda r: cost(r['loads']))[:200]; less = sorted((r for r in R if 5 <= len(r['words']) < n), key=lambda r: cost(r['loads']))[:200]
         for i in range(per):
@@ -133,14 +133,14 @@ def think(seconds, seed, sizes, N):
                 else:
                     r = rng.choice(less); g = r['words'], r['arrows']
                     g = bigger(*g, n, rng)
-                if g and not F.feats(*g): g = None
+                if g and (not F.feats(*g) or only and not right(*g)): g = None
             chains.append([n, *g, 1e2, None, (-1, 0, .5)[i % 3]])
     turn, looked = 0, 0
     while time.time() < began + seconds:
         heat = .12 * (1 - (time.time() - began) / seconds) ** 2 + .005; tries = []
         for i, c in enumerate(chains):
             for _ in range(2):
-                g = (c[1], c[2]) if c[4] is None else change(c[1], c[2], rng, c[4]); f = g and (not away or c[4] is None or family.family(*g) not in away) and F.feats(*g, FAR)
+                g = (c[1], c[2]) if c[4] is None else change(c[1], c[2], rng, c[4]); f = g and (c[4] is None or right(*g)) and F.feats(*g, FAR)
                 if f: tries.append((i, *g, f))
         P = G.loads([t[3] for t in tries]); looked += len(tries)
         for (i, w, a, f), p in zip(tries, P):
@@ -154,9 +154,9 @@ def think(seconds, seed, sizes, N):
         words_seen = collections.Counter(); got = 0
         for (w, a), (v, p, u) in sorted(best.get(n, {}).items(), key=lambda x: x[1][0]):
             k = name(w, a); ws = min(tuple(sorted(F.turned(x, j) for x in w)) for j in range(0, 12, 2))
-            if k in known or words_seen[ws] >= 4 or away and family.family(w, a) in away: continue
+            if k in known or words_seen[ws] >= 4 or not right(w, a): continue
             fam = family.family(w, a)
-            if words_seen[fam] >= max(2, N // len(sizes) // 4): continue
+            if not only and words_seen[fam] >= max(2, N // len(sizes) // 4): continue
             words_seen[fam] += 1; known.add(k); words_seen[ws] += 1; got += 1; picked.append(dict(words=list(w), arrows=list(a), guess=[round(float(x), 1) for x in p], value=round(v, 3), unsure=round(u, 3)))
             if got >= N // len(sizes): break
         if got: print(n, 'segments: best guess', round(min(p['value'] for p in picked if len(p['words']) == n), 2), next(p['guess'] for p in picked if len(p['words']) == n))
@@ -180,7 +180,7 @@ def go(todo, seconds, steps, jobs=int(os.environ.get('JOBS', 2))):
         i, p = j
         if time.time() > end: return
         nm = f'9_{int(time.time() * 100)}{i % 10}'; out = f'{OUT}/{nm}.flyer'; l = build(p['words'], p['arrows'], steps, p.get('seed', 1), out); r = dict(name=nm, words=p['words'], arrows=p['arrows'], loads=l, steps=steps, guess=p.get('guess', [0]), unsure=p.get('unsure'))
-        if os.path.exists(out) and (steps <= 5000 or cost(l) > 2): os.remove(out)
+        if os.path.exists(out) and (steps <= 5000 or cost(l) > 4): os.remove(out)
         with lock: note(r)
         return r
     with ThreadPoolExecutor(jobs) as pool: done = [r for r in pool.map(one, enumerate(todo)) if r]
