@@ -212,9 +212,9 @@ impl Builder<'_> {
         let gone = Self::some(self.near(state, at).into_iter(), 1 + self.mixer.below(knob("lo_pist", 6.0) as usize));
         let mut next = state.clone();
         self.remove(&mut next, |p| gone.iter().any(|g| g.0 == p.orbit));
-        let old = next.glue.clone();
+        let old: Vec<Vec<At>> = (0..self.n).map(|s| next.glue[s].to_vec()).collect();
         for s in all.iter().flat_map(|&s| state.segments(s)) { self.bare(&mut next, s); }
-        self.old = (0..self.n).map(|s| if next.glue[s].len() < old[s].len() { old[s].to_vec() } else { vec![] }).collect();
+        self.old.clone_from(&old);
         self.loose = true;
         let loose = self.insert_all(next, gone.into_iter().map(|g| g.1).collect(), most);
         self.loose = false;
@@ -222,10 +222,19 @@ impl Builder<'_> {
         let c = &super::lab::COUNT;
         let count = |i: usize| { c[i].fetch_add(1, std::sync::atomic::Ordering::Relaxed); };
         count(0);
-        let mut next = loose?.0;
+        let next = loose?.0;
         count(1);
+        let out = self.settle(next, &old)?;
+        count(2);
+        if self.energy(&out.1) > most { return None; }
+        count(3);
+        Some(out)
+    }
+
+    /// Connects a loose flyer with what connected it before, as far as that still fits.
+    fn settle(&mut self, mut next: State, old: &[Vec<At>]) -> Option<Weighed> {
         let before = next.clone();
-        let keep = self.mixer.below(1000) < (1000.0 * knob("lo_keep", 1.0)) as usize;
+        let keep = self.mixer.below(1000) < (1000.0 * super::lab::knob("lo_keep", 1.0)) as usize;
         let mut order: Vec<usize> = (0..self.n).filter(|&s| next.leads(s)).collect();
         self.mixer.shuffle(&mut order);
         for &s in order.iter().filter(|_| keep) {
@@ -235,11 +244,7 @@ impl Builder<'_> {
             }
         }
         self.repeat(&before, &mut next)?;
-        let out = self.tight(&next)?;
-        count(2);
-        if self.energy(&out.1) > most { return None; }
-        count(3);
-        Some(out)
+        self.tight(&next)
     }
 
     /// Connects a loose flyer. Who gets stuck goes first the next time.
@@ -271,14 +276,20 @@ impl Builder<'_> {
         let groups: Vec<usize> = (0..self.plan.groups.len()).filter(|&g| anew && self.plan.groups[g].victim == s).collect();
         let shares: Vec<(usize, usize)> = groups.iter().flat_map(|&g| state.choice[g].iter().filter_map(move |&share| state.shares(g, share))).flatten().collect();
         next.choice.retain(|g, share| !shares.contains(&(g, share)));
-        self.loose = knob("be_loose", 0.0) > 0.0;
+        let soft = knob("be_loose", 0.0) > 0.0;
         self.remove(&mut next, |p| gone.iter().any(|g| g.0 == p.orbit) || shares.contains(&(p.job.0, p.job.1)));
         let mut jobs: Vec<Job> = gone.into_iter().map(|g| g.1).filter(|job| !shares.contains(&(job.0, job.1))).collect();
         for g in groups {
-            let Some(new) = self.share(&mut next, g) else { self.loose = false; return None };
+            let new = self.share(&mut next, g)?;
             jobs.extend(new);
         }
-        if anew && self.rejoin(&mut next).is_err() { self.loose = false; return None }
+        if anew { self.rejoin(&mut next).ok()?; }
+        if soft {
+            self.old = (0..self.n).map(|s| next.glue[s].to_vec()).collect();
+            let all = self.crowd(state, at, 3);
+            for s in all.iter().flat_map(|&s| state.segments(s)) { self.bare(&mut next, s); }
+            self.loose = true;
+        }
         self.mixer.shuffle(&mut jobs);
         let mut beam = vec![self.weigh(next)];
         for job in jobs {
@@ -292,7 +303,8 @@ impl Builder<'_> {
         }
         if !self.loose { return beam.into_iter().next(); }
         self.loose = false;
-        let mut done: Vec<(f64, Weighed)> = beam.iter().filter_map(|b| self.tight(&b.0).map(|n| (self.energy(&n.1), n))).collect();
+        let old = std::mem::take(&mut self.old);
+        let mut done: Vec<(f64, Weighed)> = beam.into_iter().filter_map(|b| self.settle(b.0, &old).map(|n| (self.energy(&n.1), n))).collect();
         done.sort_by(|a, b| a.0.total_cmp(&b.0));
         done.into_iter().next().map(|n| n.1)
     }

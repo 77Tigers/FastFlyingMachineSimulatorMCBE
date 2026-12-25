@@ -626,6 +626,16 @@ impl Builder<'_> {
                 add(to);
             }
         }
+        if !old.is_empty() {
+            // Some of what was there is not of use any more.
+            let mut all = [&out, &state.glue[s][..]].concat();
+            let hung: Vec<At> = state.sources.iter().flatten().filter(|o| o.segment == s).map(|o| o.at).collect();
+            let stays = self.lean(state, s, &all, &state.glue[s], &hung);
+            all.truncate(out.len());
+            let mut stays = stays.into_iter();
+            all.retain(|_| stays.next() == Some(true));
+            return all;
+        }
         out
     }
 

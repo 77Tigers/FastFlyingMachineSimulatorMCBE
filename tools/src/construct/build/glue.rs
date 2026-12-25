@@ -276,6 +276,15 @@ impl Builder<'_> {
         state.glue.set(s, &glue);
     }
 
+    /// See `thin`.
+    pub(super) fn lean(&self, state: &State, s: usize, glue: &[At], keep: &[At], hung: &[At]) -> Vec<bool> {
+        match glue.len() {
+            0..=64 => thin::<u64>(state, s, glue, keep, hung),
+            65..=128 => thin::<u128>(state, s, glue, keep, hung),
+            _ => thin::<Bits>(state, s, glue, keep, hung),
+        }
+    }
+
     /// Takes away the glue of segment s and its images that nothing needs.
     pub(super) fn prune(&mut self, state: &mut State, s: usize) {
         if self.loose {
@@ -288,11 +297,7 @@ impl Builder<'_> {
         let hung: Vec<At> = state.sources.iter().flatten().filter(|o| o.segment == s).map(|o| o.at).collect();
         let mut glue = state.glue[s].to_vec();
         self.mixer.shuffle(&mut glue);
-        let mut stays = match glue.len() {
-            0..=64 => thin::<u64>(state, s, &glue, &keep, &hung),
-            65..=128 => thin::<u128>(state, s, &glue, &keep, &hung),
-            _ => thin::<Bits>(state, s, &glue, &keep, &hung),
-        }.into_iter();
+        let mut stays = self.lean(state, s, &glue, &keep, &hung).into_iter();
         glue.retain(|_| stays.next() == Some(true));
         for other in state.segments(s).skip(1).collect::<Vec<_>>() {
             state.glue.set(other, &[]);
