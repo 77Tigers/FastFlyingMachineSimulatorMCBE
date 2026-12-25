@@ -1,4 +1,4 @@
-"""Does 'every block that is too heavy goes away with its own chance' describe what polishing does? chances.py PAIRS.jsonl..   (lines {how, before, after})
+"""Does 'every block that is too heavy goes away with its own chance' describe what polishing does? block_chances.py PAIRS.jsonl..   (lines {how, before, after})
 For every flyer and every whole push limit g from 1 to 3 below its own: did it reach g? Against the number of blocks n above g: the model says p^n, with one p for each graph and treatment (learned from the other flyers of it, and a little from all graphs). Compared, by the mean log loss in bits, with
 the share of flyers of that graph that made this step of PL, which knows nothing of the loads."""
 import collections, json, sys

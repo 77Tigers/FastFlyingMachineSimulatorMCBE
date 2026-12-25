@@ -4,7 +4,8 @@ The beliefs of the new score are learned from other speeds only, so nothing in a
 import collections, json, os, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
-import chances, flyers
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "joined_engines_20261225"))
+import chances, screen as flyers
 def stages_of(rows): return [next((r['given'] for r in rows if r['stage'] == s and 'given' in r), chances.OLD.get(s)) for s in range(1, 1 + max(r['stage'] for r in rows))]
 STAGES = stages_of(flyers.rows_of(sys.argv[1])) if len(sys.argv) > 2 else []; LAST = len(STAGES)
 class Track:

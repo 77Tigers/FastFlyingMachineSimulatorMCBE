@@ -24,11 +24,12 @@ def floored(p, room):
     """The same chances if there is a floor `room` below the PL of now: what would get below ends at it. room: 0 to DEEP - 1 along a new last-but-one axis."""
     below = np.arange(DEEP) > np.maximum(0, room)[..., None]; out = np.where(below, 0.0, p[..., None, :]); at = np.minimum(np.maximum(0, room), DEEP - 1)
     out[..., np.arange(len(at)), at] += np.where(below, p[..., None, :], 0.0).sum(-1); return out
+ERROR = {-2: .03, -1: .06, 0: .18, 1: .35, 2: .22, 3: .10, 4: .04, 6: .02}  # 508 graphs of estimate_20261225, one build each
 class Graph:
     """What is known of a graph: rate and floor, as chances for all pairs (`both`)."""
-    def __init__(self, guess, belief=BELIEF, build_seconds=5.0):
-        """guess: loads by the estimate, or None."""
-        self.belief, self.guess, self.flyers, self.build_seconds, self.version = belief, guess, [], build_seconds, 0; self._both, self.base = None, None
+    def __init__(self, guess, belief=BELIEF, build_seconds=5.0, error=ERROR):
+        """guess: loads by the estimate, or None. error: how many PL heavier than that flyers get, and how often."""
+        self.error, self.belief, self.guess, self.flyers, self.build_seconds, self.version = error, belief, guess, [], build_seconds, 0; self._both, self.base = None, None
     def built(self, loads, seconds):
         n = len(self.flyers); self.build_seconds = (self.build_seconds * (n + 1) + seconds) / (n + 2)
         if self.base is None: self.base = max(loads) + 1  # the floor is this minus 0, 1, 2, ..
@@ -56,10 +57,10 @@ class Graph:
         # The next one may well be lighter than all so far: 1 PL away from one that was seen about a tenth as often as just like it (spread.py: 50 graphs, 698 builds).
         away = .1 + .1 / max(1, len(some)); some, weight = [[x + d for x in l] for l in some for d in (-1, 0, 1)], [w * (1.0 if d == 0 else away) for w in weight for d in (-1, 0, 1)]
         if len(self.flyers) < 3 and self.guess:
-            for shift in (-2, -1, 0, 1, 2, 3, 5): some.append([max(1, round(x + shift)) for x in self.guess]); weight.append(1.0 / 7)
+            for shift, how in self.error.items(): some.append([max(1, round(x + shift)) for x in self.guess]); weight.append(how)
         if not some: return -1e9
         g = self
-        if self.base is None: g = Graph(self.guess, self.belief, self.build_seconds); g.base = max(self.guess) + 3
+        if self.base is None: g = Graph(self.guess, self.belief, self.build_seconds, self.error); g.base = max(self.guess) + 3
         seen = [Flyer(g, l) for l in some]; top = np.array([f.top for f in seen], float); weight = np.array(weight); known = g.both().sum(0); weight = weight * np.array([known[g.floors() <= t].sum() for t in top]); weight = weight / weight.sum()
         times = np.array(times, float); p = g.after(seen, [times] * len(seen)); pl = top[:, None] - np.arange(DEEP); low, high = top.min() - DEEP, top.max() + 1 + price * self.build_seconds
         for _ in range(24):

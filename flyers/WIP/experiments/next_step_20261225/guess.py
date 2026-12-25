@@ -1,6 +1,7 @@
 """What the estimate says about the graphs of record.py, for the first build of a graph: guess.py EXE STEPS.jsonl TIMING..  Writes STEPS_guess.json: {graph: loads}."""
 import json, os, subprocess, sys
-import flyers
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "joined_engines_20261225"))
+import screen as flyers
 exe, out = os.path.abspath(sys.argv[1]), {}
 for f in sys.argv[3:]:
     lines = (subprocess.run([exe, 'timing', f], capture_output=True, text=True).stdout if f.endswith('.flyer') else open(f).read()).splitlines(); words = [l.split()[1] for l in lines if l.startswith('word')]

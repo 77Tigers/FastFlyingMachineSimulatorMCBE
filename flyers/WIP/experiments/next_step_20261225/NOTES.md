@@ -6,7 +6,7 @@ Agreed with the user (discussion from 20:10 on). The question: there are graphs 
 is the best that one can do if the chances are right and the options have nothing to do with each other.) One number for flyers, graphs and lego, for any speed, with no goal in it. Results count as whole push limits. The only setting is the price of time, in PL per hour.
 
 **The chances:** every block that is too heavy goes away with its own chance, `1 - exp(-rate x work)`. So a PL of g is reached with the product over all blocks above g. The rate is not known: it is learned from what has happened, first to this flyer, then to others of its graph, then to all graphs. Work without
-success lowers it for the flyer and a little for its relatives. (Checked before: `../joined_engines_20261225/chances.py`.)
+success lowers it for the flyer and a little for its relatives. (Checked before: `../joined_engines_20261225/block_chances.py`.)
 
 **Lego:** a gap and a plug have a score only together. A connection costs: a new partner, a fixed price if it has to reach back at all, a little per block. A plug far back is worth much, as it can serve everything ahead of it; one far ahead hardly anything. A plug is worth what the best score gains by having it.
 
@@ -40,3 +40,8 @@ with pieces only change what is around the connection: a way to very large graph
 
 Nearly all of it at 3.75 bps, where long polishing pays; at the other speeds a draw, never worse at the end. With one to four graphs every sensible way finds the same PL within a minute or two, so choosing better is not what holds things up there; better options are. It should count when there are hundreds of
 graphs and most are bad, as with lego: `campaign.py`. 20 PL per hour is a good price of time.
+
+## Hundreds of graphs at once: `campaign.py` (22:25)
+
+All graphs with one connection that `lego.py` makes from some engines, and the engines themselves, against each other and against polishing every flyer so far. For a graph that was never built the estimate counts, with its usual error (508 graphs: 0 PL too low in 18 %, 1 in 35 %, 2 in 22 %, 3 in 10 %, too high in
+9 %), and every family learns its own error while it goes on. First run, 704 graphs of two engines, 4 minutes: 40 flyers of 12 graphs, half of them of the engines themselves; best `15 15 15 14 14 13` (6 segments, worth 14.53).

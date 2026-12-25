@@ -1,7 +1,8 @@
 """One race of race.py step by step: trace.py STEPS.jsonl SPEED SECONDS SEED [PRICE]"""
 import json, sys
 import numpy as np
-import chances, flyers, race
+import os; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "joined_engines_20261225"))
+import chances, race, screen as flyers
 path, speed, seconds, seed = sys.argv[1], float(sys.argv[2]), float(sys.argv[3]), int(sys.argv[4]); price = float((sys.argv[5:] or [5])[0]) / 3600; rows = flyers.rows_of(path); guess = json.load(open(path[:-6] + '_guess.json'))
 G = sorted({r['graph'] for r in rows if r['speed'] == speed}); belief = chances.learn([r for r in rows if r['speed'] != speed]); track = race.Track(rows, G, np.random.default_rng(seed)); w = race.by_score(price, belief)(G, guess, np.random.default_rng(seed)); now, best = 0, 99
 while now < seconds:

@@ -3,7 +3,8 @@ Every graph is built NUMBER times from nothing, and every flyer goes through all
 all graphs in turns."""
 import json, os, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
-import flyers
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "joined_engines_20261225"))
+import screen as flyers
 STAGES = [0] + [float(x) for x in os.environ.get('STAGES', '1,3,9,27').split(',')]; STEPS = int(os.environ.get('STEPS', 2000))  # per 10 segments, for a build: rough, else there is nothing left to choose
 def main():
     exe, out, end, number = os.path.abspath(sys.argv[1]), sys.argv[2], time.time() + 60 * float(sys.argv[3]), int(sys.argv[4]); keep = out[:-6] + '_flyers'; os.makedirs(keep, exist_ok=True); graphs = {}
