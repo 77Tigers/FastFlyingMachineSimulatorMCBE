@@ -68,6 +68,18 @@ Segments: X 0, B 1, S 4 (15), first front 2, second front 3, S pushes 9. **Prove
 The loop of six with one chain, the pulls of the second lap from any segment with the right timing or a fourth push. On paper 2 blocks to spare; built (300,000 steps) 9 to 11 too many, the loop weighs 88 to 90 where 84 are allowed and the usual one has 86.
 The second lap's light X (13 to 15) does not take over any reach. No gain so far.
 
+## PROVEN floor for one segment of a push loop (`floor.py`, 04:05). This is why PL15
+
+One mmmmww segment, pushed in slots 1 to 3 by the next one of the loop, pulled in slot 4, that brings the three pushers of the one before it. **Nothing else is there**, no other block of any segment. The solver says for its load (blocks + pistons that ride):
+
+| reach e | 1 | 2 | 3 | 4 | 5 |
+| --- | --- | --- | --- | --- | --- |
+| floor | at most 10 | **14** (13 impossible) | **14** (13 impossible) | **15** (14 impossible) | **15** (14 impossible) |
+
+Around a loop of three the reaches add up to 7, and the busy segment is flat (0), so the other two would need 7 with at most 3 each. That is the missing block, and it is a matter of one segment alone: no other front can change it.
+Each "impossible" took the solver 1 to 2 s. **What the proof covers:** its three pushers take turns as one column and stand in one plane, so do the three that it brings; it powers its own pushers itself; lanes up to 3 steps from its first pusher; 1 plane more
+than needed at both ends. Not covered yet: pushers split into 1 + 2 or in two planes (the known flyers with e = 3.3 and 3.7 at load 14 do that), power from a twin, slot 2 pulled, terracotta, power through others' glue.
+
 ## Reach against load in the known flyers (`reaches.py`, 03:55): the clearest picture of the missing block
 
 e = how far a segment of the push loop reaches back, from the blocks where it is pushed to the glue with which it brings the pushers of the next one (x at even speed). Around three segments the e's add up to 7, always. In all PL15 flyers the busy one X

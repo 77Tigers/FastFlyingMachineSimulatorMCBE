@@ -75,7 +75,7 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
     clock = time.time(); M = cp_model.CpModel(); fixed = [s for s in core if s not in free]; mine = [i for i, p in enumerate(some) if p[2] & set(free)]; rest = [i for i, p in enumerate(some) if not p[2] & set(free)]
     lanes = {c[:2] for s in free for c in cells[s]} | {some[i][3] for i in mine}
     for _ in range(a.near): lanes |= {(y + p, z + r) for y, z in lanes for p, r in E.SIDES}
-    lanes = sorted(lanes); glue, solid, hint = {}, {}, {}
+    lanes = sorted(getattr(a, 'lanes', None) or lanes); glue, solid, hint = {}, {}, {}
     for s in free:
         lo, hi = spans[s] if spans else (min(c[2] for c in cells[s]) - a.margin, max(c[2] for c in cells[s]) + a.margin)
         for (y, z), x in itertools.product(lanes, range(lo, hi + 1)):
@@ -98,7 +98,7 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
                 if s < f and 'push' not in a.off and W.clash(k, s, k2, f, side, x2 - x): M.add_bool_or(~v, ~u)
     place, riders = [], {}
     for i in mine:
-        q, x0, who, now = some[i]; at = {(*l, x0 + d): M.new_bool_var('') for l in lanes for d in range(-a.shift, a.shift + 1)}; M.add_exactly_one(at.values()); place.append(at)
+        q, x0, who, now = some[i]; slide = getattr(a, 'slides', {}).get(i, range(-a.shift, a.shift + 1)); at = {(*l, x0 + d): M.new_bool_var('') for l in lanes for d in slide}; M.add_exactly_one(at.values()); place.append(at)
         if who & set(fixed): M.add(at[*now, x0] == 1)
         for (*l, x), v in at.items():
             l = tuple(l); same = l == now and x == x0; hint[v] = same; near = around(*l)
@@ -132,7 +132,7 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
                         hint[riders[k]] |= bool(hint[v] and hint[u]); M.add_bool_or(~v, ~u, riders[k])
     for i, j in itertools.combinations(range(len(mine)), 2):
         q, p, d = some[mine[i]][0], some[mine[j]][0], some[mine[j]][1] - some[mine[i]][1]
-        for m, n in itertools.product(range(-a.shift, a.shift + 1), repeat=2):
+        for m, n in itertools.product(*({k[2] - some[mine[z]][1] for k in place[z]} for z in (i, j))):
             if 'clash' not in a.off and W.pistons_clash(q, p, d + n - m):
                 for l in lanes: M.add_bool_or(~place[i][*l, some[mine[i]][1] + m], ~place[j][*l, some[mine[j]][1] + n])
     if a.loose: V.need_power(M, W, free, [some[i] for i in mine], place, glue, solid, around, {k for k, i in enumerate(mine) if feeds[i] <= set(free) and 'power' not in a.off}); hint['faces'] = {}
@@ -159,9 +159,11 @@ def step(W, core, free, cells, some, feeds, a, rng, spans=None):
         for k in own: src = M.new_int_var(0, top + 1, ''); hint[root[k]] = k[1:] == tree[0]; hint[src] = len(cells[s]) if hint[root[k]] else 0; M.add(src <= (top + 1) * root[k]); M.add_implication(root[k], glue[k]); M.add(src + sum(flow[k]) == used[k])
         load, e = M.new_int_var(0, 40, ''), M.new_int_var(0, 12, ''); aim = a.aim.get(s, a.pl); M.add(e >= load - aim); hint[load] = was[s]; hint[e] = max(0, was[s] - aim)
         for t in W.segments[s].on: M.add(load >= n + sum(v for k, v in riders.items() if k[2:] == (s, t)))
-        cost.append(200 * e + rng.randrange(1, 12) * load)
+        sum_loads = load; cost.append(200 * e + rng.randrange(1, 12) * load)
+    if getattr(a, 'extra', None): a.extra(M, place, glue, solid, mine)
     # something at random, so that it moves on
-    M.minimize(sum(cost) + sum(rng.randrange(5) * v for v in glue.values() if rng.random() < .3))
+    if getattr(a, 'limit', None): M.add(sum_loads <= a.limit)
+    else: M.minimize(sum(cost) + sum(rng.randrange(5) * v for v in glue.values() if rng.random() < .3))
     faces = hint.pop('faces')
     for v, h in hint.items(): M.add_hint(v, int(h))
     if a.verbose: print('model ready', len(M.proto.variables), len(M.proto.constraints), f'{time.time() - clock:.0f} s', flush=True)
