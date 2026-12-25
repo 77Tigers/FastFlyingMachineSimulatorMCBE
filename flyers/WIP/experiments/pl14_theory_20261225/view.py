@@ -16,6 +16,22 @@ def pistons(w, W):
     for d, (y, z, x) in zip(w['pistons'], w['at']):
         q = W.piston(d, (d['victim'], 'now', d['column'])); who = {q.victim} | {s for r in q.roles for by in r.by for s in by}; out.append((q, x, who, (y, z)))
     return out
+def freed(w, W, some):
+    """The same pistons, but whoever may carry one at a move may do so, not only who does it in the flyer (its victim and the one that brings it; not by chance a third one)."""
+    out = []
+    for q, x, who, lane in some:
+        shape = sorted((tuple(sorted(r.track.on)), r.shots) for r in q.roles); src = {s for r in q.roles for by in r.by for s in by} - {q.victim}
+        for sh in w['shares']:
+            if sh['victim'] != q.victim or sh['pull'] != q.sticky: continue
+            hit = [k for k in sh['spots'] if sorted((tuple(sorted(r['moves'])), tuple(map(tuple, r['shots']))) for r in w['spots'][k]['roles']) == shape]
+            hit = [k for k in hit if src <= {s for r in w['spots'][k]['roles'] for _, by in r['carry'] for s in by}]
+            if hit: break
+        else: out.append((q, x, who, lane)); continue
+        raw = w['spots'][hit[0]]; keep = src | {q.victim}
+        new = W.piston({**raw, 'column': q.raw['column'], 'roles': [{**r, 'carry': [[False, [s for s in by if s in keep]] for _, by in r['carry']]} for r in raw['roles']]}, q.key)
+        # the place of a piston depends on the role that is written first
+        first = lambda p: min(p.roles, key=lambda r: r.fire).x; out.append((new, x + first(q) - first(new), who | keep, lane))
+    return out
 def solve(W, S, some, size=5, seconds=20, workers=4, power=None, margin=1, weigh=False, seed=0, limit=None, at_least=None, most=None):
     """some: (piston, x, who, ..). power: per piston the segments of S that have to power it one way or another (None: nobody has to). Returns (status, blocks per segment, bound, layout)."""
     M = cp_model.CpModel(); lanes = list(itertools.product(range(size), repeat=2)); mine = [p for p in some if p[2] & set(S)]
