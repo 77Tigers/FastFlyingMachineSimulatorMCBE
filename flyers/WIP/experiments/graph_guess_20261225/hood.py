@@ -22,7 +22,7 @@ def job():
             for k in rng.sample(range(len(CUT) + 1), len(CUT) + 1):
                 here = sorted((r for r in R if light(*words(r)) and r['rung'] == g and kind(r) == k), key=bad); top = [r for r in here[:max(1, len(here) // 5)] if r['file'] not in went and bad(r) < 9.5 and light(*words(r))]
                 if top: went.add(top[0]['file']); return g + 1, top[0], words(top[0]), top[0]['file'], 'on'
-    k = rng.randrange(len(CUT) + 1) if not SPLIT else int(rng.random() < .1); some = [r for r in R if light(*words(r))] or [r for r in R if len(words(r)[0]) == len(r['loads'])]; pool = sorted((r for r in some if kind(r) == k), key=bad) or R; r = pool[min(len(pool) - 1, int(rng.expovariate(1 / 6)))]; w, a = words(r)
+    k = rng.randrange(len(CUT) + 1) if not SPLIT else int(rng.random() < .1); some = [r for r in R if light(*words(r)) and len(words(r)[0]) == len(r['loads'])] or [r for r in R if len(words(r)[0]) == len(r['loads'])]; pool = sorted((r for r in some if kind(r) == k), key=bad) or R; r = pool[min(len(pool) - 1, int(rng.expovariate(1 / 6)))]; w, a = words(r)
     if rng.random() < .25 and light(w, a): return 0, r, (w, a), None, 'again'
     for _ in range(3000):
         g = w, a
