@@ -99,8 +99,12 @@ A4 of the front (5). What is heavy in the 17 is glue: it alone does the reaching
 - **`TOTAL=12` (the loop as a whole moves others 12 times, not 13) gives the first loop of three that weighs 42 = 3 x 14: `best/nine_segments_loop_of_three_at_42.flyer`, 12 15 16 14 14 14 14 11 13** (3 too many; loop 12 16 14; 123 in all of 126).
   The arm (A0, 16: 4 needed glue, 9 connecting, no power, 3 riders) reaches all 7; its twin in the front (segment 1, 15) powers all of it. Known loops of three: 43 at least.
 - That graph shares its reach even from nothing (`out/l8`: 3.7 / 0 / 3.3, also with a hub that reaches 1), but 5 too many at best so far.
+- **A second light loop from another run** (13:45, `out/l10`): `best/ten_segments_three_too_many_6_spare.flyer`, 13 14 14 15 16 13 14 14 10 11 (3 too many, but 6 less than allowed in all; one more build: 7 less). Loop 14 16 13 = 43, the same kind of arm (reach 7, no power,
+  4 + 9 glue, 3 riders). Too heavy are only the arm and a front segment beside it (3). The solver, 1 lane: all 16 sets with 3 and 4 and up to two others impossible at 14 (1 to 5 s each).
+- Loops with `TOTAL=11`: 28 too many and more, after 145 s with two jobs.
 - **The solver on it** (`ask.py`, PL14): no answer possible for the arm with one or two others free within 1 lane (also PL15 within 2 lanes, pairs), nor with its pushers 1 or 2 blocks back (`move_reach.py`, S twin hub free, 1 to 2 lanes). For the twin (segment 1)
-  alone, and with 0, 3, 4, 5 or 0+3: impossible within 2 lanes. On `nine_segments_one_at_16`: segment 3 at 15 alone impossible, at 14 with one other (1 lane) or two impossible, but for `2,3,4` and a few sets of three or four that ran out of time.
+  alone, and with 0, 3, 4, 5 or 0+3: impossible within 2 lanes. On `nine_segments_one_at_16`: segment 3 at 15 alone impossible, at 14 with one other (1 lane) or two impossible, but for `2,3,4` and a few sets of three or four that ran out of time. Later on the 42: `1,3,5` and `1,5,6` (2 lanes), the whole back with its neighbours `0,1,2,3,4,5` (1 lane, 50 s): impossible at 14; `0,1,2,5` at 15 too.
+- **Next:** more runs of `hood.py` with `HUB=6 TOTAL=12` that begin from `out/l3` (two of two runs found such a loop, after about 5 to 9 minutes), as the layouts themselves are dead ends for the solver within 1 lane. Then make the arm share: such an arm has no power, so 3 planes should cost less than the 14 of the floor (not asked yet: `floor.py` without power).
 
 ## What went wrong
 
