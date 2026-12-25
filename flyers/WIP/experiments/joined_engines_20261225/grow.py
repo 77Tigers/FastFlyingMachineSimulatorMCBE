@@ -2,7 +2,7 @@
 A graph is half a flyer: per segment who makes its moves, and whether that is one of its own copy or of the twin. The other half is the same with the copies exchanged, so the flyer may have half a turn of symmetry.
 One change: a move (or all that one other segment makes) comes from somebody else who moves at the right time; or a segment that moves nobody goes; or one more that only helps comes. Every graph is built from nothing,
 2 seeds at first and 6 if they look good. Its price is the mean number of blocks above 14 per copy, plus a tenth of its weight. LOG keeps every build, so a stopped climb goes on. The best flyers are beside the log.
-All segments make their moves in a row (mmmmww, 12 ticks): a push comes from one that starts 4 ticks later, a pull of the last move from one that starts 8 ticks later (rows.rs)."""
+All segments make their moves in a row (mmmmww, 12 ticks): a push comes from one that starts 4 ticks later, a pull of the last move from one that starts 8 ticks later (rows.rs). MOST=12 in the environment: only graphs whose loops of pushes make at most 12 moves per lap."""
 import collections, json, math, os, random, re, statistics as st, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 LIMIT, CYCLE = 14, 12
@@ -20,8 +20,21 @@ def unkey(k): starts, jobs = json.loads(k); return starts, [{(a, b, c): m for a,
 def text(g):
     starts, jobs = g; n = len(starts); word = lambda s: ''.join('1' if (t - s) % CYCLE in (0, 2, 4, 6) else '0' for t in range(CYCLE))
     return ''.join(f'word {word(s)}\n' for s in starts * 2) + ''.join(f'arrow {v + n * c} {kind} {s + n * (c ^ twin)} {m}\n' for c in (0, 1) for v, j in enumerate(jobs) for (kind, s, twin), m in sorted(j.items()))
+def loops(g):
+    """(segments, moves that they make for anyone) for every group of segments that push each other in a circle, in the whole flyer."""
+    n = len(g[0]); arrows = [(s + n * (c ^ twin), v + n * c, kind, m) for c in (0, 1) for v, j in enumerate(g[1]) for (kind, s, twin), m in j.items()]
+    ahead = [{b for a, b, kind, _ in arrows if a == i and kind == 'push'} for i in range(2 * n)]; reach = []
+    for i in range(2 * n):
+        seen, walk = set(), [i]
+        while walk:
+            for b in ahead[walk.pop()] - seen: seen.add(b); walk.append(b)
+        reach.append(seen)
+    groups = {frozenset(j for j in range(2 * n) if j in reach[i] and i in reach[j]) for i in range(2 * n) if i in reach[i]}
+    return [(len(group), sum(m for a, _, _, m in arrows if a in group)) for group in groups]
+MOST = float(os.environ.get('MOST', 99))  # so many moves may the loops make per lap (3 segments): 13 weigh 44 per lap, 12 weigh 42, and PL14 allows 42
 def good(g):
     starts, jobs = g; n = len(starts); joined = {0}; walk = [0]
+    if any(3 * moves > MOST * many for many, moves in loops(g)): return False
     if any(sum(j.values()) != 4 or sum(m for (k, _, _), m in j.items() if k == 'pull') > 1 for j in jobs): return False
     near = collections.defaultdict(set)
     for c in (0, 1):
@@ -65,7 +78,7 @@ def table(log):
 def show(log):
     rows = table(log); print(len(rows), 'graphs,', sum(map(len, rows.values())), 'builds')
     for k, L in sorted(rows.items(), key=lambda r: st.mean(map(price, r[1])) + (len(r[1]) < 6))[:12]:
-        best = min(L, key=price); print(f'{st.mean(sum(max(0, x - LIMIT) for x in l) / 2 for l in L):.2f} above per copy, least {min(sum(max(0, x - LIMIT) for x in l) / 2 for l in L)}, weight {st.mean(sum(l) / 2 for l in L):.1f}, {len(L)} builds, {len(best) // 2} segments | {sorted(best, reverse=True)}')
+        best = min(L, key=price); print(f'{[f"{m * 3 / n:.0f}" for n, m in loops(unkey(k))]} {st.mean(sum(max(0, x - LIMIT) for x in l) / 2 for l in L):.2f} above per copy, least {min(sum(max(0, x - LIMIT) for x in l) / 2 for l in L)}, weight {st.mean(sum(l) / 2 for l in L):.1f}, {len(L)} builds, {len(best) // 2} segments | {sorted(best, reverse=True)}')
 def run():
     exe, log, minutes, steps, seed = os.path.abspath(sys.argv[2]), sys.argv[3], float(sys.argv[4]), int(sys.argv[5]), int(sys.argv[6]); rng = random.Random(seed); end = time.time() + 60 * minutes; rows = table(log)
     least = min((price(l) for L in rows.values() for l in L), default=99); top = min((sum(max(0, x - LIMIT) for x in l) for L in rows.values() for l in L), default=99)
@@ -91,9 +104,13 @@ def run():
                 if time.time() > end: return
                 jobs = [dict(x) for x in g[1]]; m = jobs[v].pop(a); jobs[v][a[0], a[1], 1] = m; new = (g[0], jobs)
                 if good(new) and len(rows.get(key(new), [])) < 2: build(new, [1, 2])
+    for k in [key((g[0], g[1])) for g in first]:  # and from there on by changes only, however far away the first graph that is allowed
+        for _ in range(12):
+            new = change(unkey(k), rng) if time.time() < end else None
+            if new and key(new) not in rows: build(new, [1, 2])
     mean = lambda k: st.mean(map(price, rows[k])) + 1.5 / len(rows[k]); tried = collections.Counter()
     while time.time() < end:
-        pool = sorted((k for k in rows if rows[k]), key=lambda k: mean(k) + .15 * tried[k])[:8]
+        pool = sorted((k for k in rows if rows[k] and good(unkey(k))), key=lambda k: mean(k) + .15 * tried[k])[:8]
         if len(rows[pool[0]]) < 6: build(unkey(pool[0]), range(len(rows[pool[0]]) + 1, 7)); continue
         k = rng.choice(pool[:4] if rng.random() < .7 else pool); tried[k] += 1; new = change(unkey(k), rng)
         if new and rng.random() < .3: new = change(new, rng) or new

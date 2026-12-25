@@ -24,3 +24,14 @@ The graph of the same engine twice, one arrow shared with the twin, built from n
 The best: `14 15 14 14 15 15 14 14 14 15 12 13 12 11 13 12 11 12`, four of 18 segments one block too heavy, 14 blocks to spare. The explorer (120 s) got one to 15 15 15 15 14 14 13 13 13 13 13 13 12 12 12 12 11 11: 234 of 252.
 
 `grow.py` climbs through such graphs, see its head.
+
+## Twins solve everything but the loop (`loops.py`, 14:30)
+
+All grown twins stop at four segments at 15, whatever the rest weighs, and these are always in the loop. The loops of three (or the two laps of a loop of six) of six flyers:
+
+| moves that the loop makes for anyone, per lap | flyers | weight per lap |
+| --- | --- | --- |
+| 13: 3 x 3 in the loop, 4 for the head of the chain | the three best grown twins, one copy alone, `nine_segments_one_at_16` | 44 in all five |
+| 12: the head of the chain gets 3 pushes, and its last move is a pull by the next segment of the chain | `nine_segments_loop_of_three_at_42` | 42 |
+
+PL14 allows 42. (12 is needed, not enough: the user's double helix has 12 as well, and its ring is at 16.) So: `MOST=12 grow.py`, twins of the engines whose loops make 12.
