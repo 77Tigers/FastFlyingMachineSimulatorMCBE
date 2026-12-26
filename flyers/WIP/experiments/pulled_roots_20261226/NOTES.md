@@ -138,3 +138,8 @@ So breeding depends much on where it starts: rather several designs and short ro
 - `ask3b` (3 bps, PL10, two blocks of room, 150 s): of 43 flyers with 1 to 3 blocks too many 15 are impossible and 28 not answered.
 - `polish.sh`: `exact_layout.py --rounds`, a few segments free at a time, one block of room, 9 minutes each. 3 bps towards PL9: 7, 8, 8 became 7, 7, 8. 3.33 bps towards PL13: 6 and 11 stay. 3.57 bps towards PL19: 2 and 3 stay. **What the builder ends with is as good as anything near it**, so it is the graph or a very different layout that has to be better.
 - Next: designs at 3.57 bps (`fam57`), where only plain ladders were bred so far.
+
+## 10:30: 3.57 bps at PL19 from nothing
+
+- `fam57`: 90 designs of 16 to 26 segments through a cup of 12 minutes, 566 short builds, 24 long ones (250,000 steps). **Two of them PL19**, the record of the bank (`pl19/loop_of_6_and_chains_357`, 6 too many for PL18). 26 segments with 8 too many, 80/80, bank: `pl19/one_pulled_back_357`. From ladders (`bred5` to `bred5c`) it stayed PL20.
+- 09:03 to 09:39 were lost to an endless loop in `design.py` (repaired).

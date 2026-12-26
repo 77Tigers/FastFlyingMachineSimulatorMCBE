@@ -1164,6 +1164,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl19/one_pulled_back_357.flyer": {
+      "sha256": "4b34b45866ed42a010a3ff30dced99b378792f9fd415e4c1dcb649347cce6aba",
+      "ticks": 10000,
+      "distance": 3572,
+      "speed_bps": 3.572,
+      "extensions": 92856,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl19/push_pull_mmwmmw_tight12.flyer": {
       "sha256": "d38fa9cac3e57b3b9409efd3e923ff15005b70552738554d27c5408679e0cc90",
       "ticks": 10000,

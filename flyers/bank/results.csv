@@ -283,3 +283,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 15,one_block_from_pl14_333,14,3348,3334,281,70001
 14,twenty_one_segments_333,15,3349,3334,280,70002
 20,ladder_of_28_without_a_loop_357,7,3579,3572,477,99999
+19,one_pulled_back_357,11,3583,3572,445,92856
