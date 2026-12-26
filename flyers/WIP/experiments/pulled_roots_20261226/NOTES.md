@@ -70,3 +70,11 @@ To do: count only the blocks above the limit, and stop at one: then a PL14 is al
 2. `breed.py` from three ladders and one tree with a bridge, 25 minutes of builds with 20,000 steps. The best graphs have **one** segment that is only pulled (0; four partners pull it, one of which is the only one that it pushes), and behind it 7 and 4; 4 splits: it pushes 9 (the first family of starts) and 5, a bridge
    with another word, which pushes 6 (the second family).
 3. `finish.py`: 400,000 steps, several seeds of the six best graphs. Two graphs gave a flyer with a single segment at 15 (one of them with 150,000 steps), and this one PL14.
+
+## 02:40 to 03:05: other speeds
+
+- **3 bps, towards PL9** (`breed.py`, 25 minutes, 20,000 steps): from plain ladders 603 builds, best PL11, no progress after the first quarter; from the graphs of the two PL10 flyers of the bank 318 builds, best PL11 with two at 11 (with half of its workers dead by a bug, fixed now). Long builds follow. `graph_search.py` of 2026-12-14 has PL9 at 3 bps and PL5 at 2.5 bps as impossible
+  under its rules (flat segments only).
+- **One rule for all speeds with m moves in a row in 2m + 4 ticks**: only one that starts 4 ticks later can push, and then all moves; the pull of move k comes from one that starts 2k ticks later. So a root needs m partners, and with m odd one chain has all starts (one root), with m even two families (two roots, or a bridge).
+  With three or more moves and only one rest (3.75 bps as mmmw, 4 bps as mmmmw) there are no such pushes or pulls at all.
+- Plain ladders, one build of 30,000 steps (`trees.py --shapes`; record in the bank): 3.57 bps **PL21** with 18 (19), 3.75 PL26 with 14+14 (22), 3.89 PL30 with 30 (27), 4 bps PL34 with 20+20 (30). At 3.33 bps the same gave PL16, and breeding and long builds then PL14.

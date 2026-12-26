@@ -71,6 +71,7 @@ def main():
             fresh = [e for e in pool.values() if not e['worths'] and not e.get('busy')]
             if fresh: e = fresh[0]; e['busy'] = 1; return e['g'], e['parent'], 1
             best = sorted((e for e in pool.values() if e['worths']), key=score)[:12]; e = best[min(int(rng.expovariate(.35)), len(best) - 1)] if best else rng.choice(list(pool.values()))
+            if not e['worths']: return e['g'], e['parent'], rng.randrange(2, 10**6)  # the first builds are still busy
             if len(e['worths']) < 6 and rng.random() < .35 / max(1, len(e['worths']) - 1): return e['g'], e['parent'], len(e['worths']) + 1 + 100 * rng.randrange(50)
             up = score(e); kids = []
             for _ in range(200):
