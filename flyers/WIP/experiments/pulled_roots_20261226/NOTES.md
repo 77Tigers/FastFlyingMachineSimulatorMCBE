@@ -103,3 +103,8 @@ To do: count only the blocks above the limit, and stop at one: then a PL14 is al
 - **A segment weighs by its number of partners**, however many moves they make for each other. Long builds: 1 partner 11.7, 2 partners 12.9 (13.7 within two steps of the root), 3 14.1, 4 14.5 (the root 14.8). All bred graphs have one root and 5 to 8 segments with three or more. A root that pushes two is always 15 (9 of 9), one that pushes one 14 or 15.
 - `design.py`: random trees of pushes where the missing moves go to whoever has the fewest partners. **Few partners are not enough**: 8 to 12 segments whose ends curl back to pull the root are PL17 to 21 (20,000 steps), as the pulls reach too far. With close pulls and free ends, 14 to 18 segments: PL17 with one at 17, about a plain ladder (85 designs built, all fly).
   They are being bred now (`bred6`): all others come from the same four graphs.
+
+## 06:05: the designed family is lighter than the first one
+
+`bred6` (764 builds of 25,000 steps from 5 designs of `design.py`, then 24 long ones of 250,000): PL15 with one at 15 and **6 blocks too many for PL13** (`best/six_blocks_from_13.flyer`, 19 segments: 15 14 14 14 14 13 ..), after one round. The first family had 7 after three rounds with longer builds and 21 or 22 segments. All five best have one root and five segments with more than two partners (4 4 4 3 3).
+So breeding depends much on where it starts: rather several designs and short rounds than one family for long.
