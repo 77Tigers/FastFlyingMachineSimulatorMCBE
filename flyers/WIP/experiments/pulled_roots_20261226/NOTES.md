@@ -19,3 +19,12 @@ The same rule: 11.0 at 3 bps (12 segments, one build; best known 9.98), 7.6 at 2
 13 minutes of `explore` from each of three: 15.26 to 14.87, 14.84 and 14.68 stay as they are. The explorer is not the tool for this; seeds and lengths are.
 
 **The roots are the heaviest place** (15 in both). Who pulls them: the nearest that can is best by far. If one move of both roots is pulled by the second nearest it costs 0.8 to 1.7, if all are 1.9 (9+11, one seed each). One root has to pull the other: `ladder.py .. roots` tries to spare it that.
+
+## 01:20 to 01:45: what is heavy, and one root instead of two
+
+- **All lengths give PL15**: most of 28 more builds with 7+11 to 14+14 (120,000 steps) are worth 14.8 to 15.5; best 10+14 with 14.80. More than 20 segments buy nothing.
+- **The heavy places are always the same.** Over 46 builds the root and the third segment of each chain (it pulls the root and the second one) are 15 in most of them, the front ends 12 to 14. So it is the back that has to change.
+- Another puller for one move of one root (16 variants at two lengths, 2 builds each): 0.4 to 1.7 worse, every one of them. The solver finds nothing at 14 around the best flyer either (33 sets of up to 3 segments, one block of room: all impossible).
+- **One pull, one partner.** For all words with four moves (up to 3 rests) and for all with three at 3 bps, no segment can pull another one twice in a cycle, so a root always has as many partners as moves.
+- **One root is enough with a bridge** (`trees.py`): a segment such as mwmmmw is pushed three times by one family of starts and pushes the other one three times. First try, 19 segments: worth 15.75 (30,000 steps; the ladder of 20: 15.3 and 15.5). The estimate had it 0.7 lighter than the ladder; it is not.
+- `breed.py`: changes graphs a little and judges them by short real builds, since the estimate cannot rank these.
