@@ -11,4 +11,6 @@ how close a flyer is: 15 in three segments is far closer to 14 than 15 in all of
 **Never leave data where it gets deleted** if it could be useful later: not in a temporary folder, not only in the folder of an agent. An `out/` folder of the experiment is fine, git ignores it but it stays on the computer. Git itself must stay small: only small packed logs that others
 learn from go into [flyers/data/](flyers/data/), and good flyers into the folder of the experiment (`git add -f`), novel ones into the bank.
 
+**All builds are in one database**: `python flyers/data/builds.py add LOG..` after a run (which graph, how, what came out; any speed), `Builds().rows()` to learn from it. A log has one JSON line per build with the graph itself, not only its name.
+
 Tools: [docs/TOOLS.md](docs/TOOLS.md), the builder: [docs/CONSTRUCTOR.md](docs/CONSTRUCTOR.md), what is known: [flyers/RESEARCH_LOG.md](flyers/RESEARCH_LOG.md).
