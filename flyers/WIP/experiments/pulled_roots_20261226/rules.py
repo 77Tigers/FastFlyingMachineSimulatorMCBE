@@ -9,11 +9,12 @@ def ahead(C, S, r, i, move, nth):
     """The segment that can pull this move of segment i of chain r: the nth nearest in front, of any chain."""
     return next(itertools.islice(((q, j) for j in range(i, len(S[0])) for q in range(len(S)) if (q, j) != (r, i) and (S[q][j] - S[r][i] - 2 * move) % C == 0), nth, None), None)
 def graph(m, C, long, rule, root):
+    """root: who pulls the root of each chain."""
     S = starts(C, long); at = lambda q, j: q * long + j; words = [''.join('1' if (t - s) % C in range(0, 2 * m, 2) else '0' for t in range(C)) for c in S for s in c]; arrows = {}
     def add(v, kind, s, n=1): arrows[v, kind, s] = arrows.get((v, kind, s), 0) + n
     for r in range(len(S)):
         for i in range(long):
-            pulled = {k: ahead(C, S, r, i, k, n) for k, n in (rule if i else root)}; pulled = {k: p for k, p in pulled.items() if p}
+            pulled = {k: ahead(C, S, r, i, k, n) for k, n in (rule if i else root[r])}; pulled = {k: p for k, p in pulled.items() if p}
             for p in pulled.values(): add(at(r, i), 'pull', at(*p))
             if i and len(pulled) < m: add(at(r, i), 'push', at(r, i - 1), m - len(pulled))
             if not i and len(pulled) < m: return None
@@ -23,7 +24,7 @@ def main():
     exe, m, C, long = os.path.abspath(sys.argv[1]), *map(int, sys.argv[2:5]); minutes = float(sys.argv[5]); number = int(sys.argv[6]) if len(sys.argv) > 6 else 12; end = time.time() + 60 * minutes; rng = random.Random(1); out = os.path.join(here, 'out'); graphs = {}
     for rule in rules(m, 2):
         for near in range(2):
-            g = graph(m, C, long, rule, tuple((k, near) for k in range(1, m + 1)))
+            g = graph(m, C, long, rule, [tuple((k, near) for k in range(1, m + 1))] * len(starts(C, long)))
             if g: graphs[json.dumps([rule, near])] = g
     names = list(graphs); rng.shuffle(names)
     with ThreadPoolExecutor(5) as pool: said = {n: e for n, e in zip(names, pool.map(lambda n: screen.estimate(exe, graphs[n]) if time.time() < end - 40 * minutes else None, names)) if e}

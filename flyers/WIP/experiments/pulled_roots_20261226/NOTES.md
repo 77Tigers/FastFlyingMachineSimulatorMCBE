@@ -14,3 +14,8 @@ root of the other. `roots.py`: chains, the builder chooses who pulls. `rules.py`
 
 More segments are lighter, as the user expected. The other rules are worth 16.8 and more; the estimate said 17.6 to 18.2 for all, too heavy for the best one (17.6, built 15.8). Letting the builder choose the pullers freely gives PL17 to 18.
 The same rule: 11.0 at 3 bps (12 segments, one build; best known 9.98), 7.6 at 2.5 bps (best known about 6).
+
+**Longer builds (120,000 steps, 3 seeds, 14 minutes in all) give PL15 straight from the graph**, no polishing: 9+11 is worth 14.68 (three segments at 15), 13+13 14.84, 16+16 14.86, 10+10 14.91. All fly the 80 cases. In the bank: `pl15/ladder_of_20_without_a_loop_333`. The record with a push loop is 14.30, after days of searching.
+13 minutes of `explore` from each of three: 15.26 to 14.87, 14.84 and 14.68 stay as they are. The explorer is not the tool for this; seeds and lengths are.
+
+**The roots are the heaviest place** (15 in both). Who pulls them: the nearest that can is best by far. If one move of both roots is pulled by the second nearest it costs 0.8 to 1.7, if all are 1.9 (9+11, one seed each). One root has to pull the other: `ladder.py .. roots` tries to spare it that.

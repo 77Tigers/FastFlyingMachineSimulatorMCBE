@@ -1,5 +1,5 @@
-"""The best rule of rules.py: every segment pushes the next one, which pulls it back once ("ladder"), with roots that are only pulled. ladder.py EXE MOVES CYCLE MINUTES STEPS SEEDS LONG[,LONG..] [ROOTS: near|all]
-LONG: segments of each chain, which may differ (8 or 8+5). all: every root tries each choice of who pulls it (nearest or second), not only the nearest. Logs to out/ladder.jsonl, prints what each length is worth."""
+"""The best rule of rules.py: every segment pushes the next one, which pulls it back once ("ladder"), with roots that are only pulled. ladder.py EXE MOVES CYCLE MINUTES STEPS SEEDS LONG[,LONG..] [roots]
+LONG: segments of each chain, which may differ (8 or 8+5). roots: also those where one move of one root is pulled by the second nearest, not the nearest. Logs to out/ladder.jsonl, prints what each length is worth."""
 import itertools, json, math, os, sys, time
 from concurrent.futures import ThreadPoolExecutor
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.append(os.path.join(here, '..', 'joined_engines_20261225')); import screen, rules
@@ -17,12 +17,13 @@ def graph(m, C, longs, root):
     return [words[v] for v in keep], arrows
 def main():
     exe = os.path.abspath(sys.argv[1]); m, C = int(sys.argv[2]), int(sys.argv[3]); minutes, steps, seeds = float(sys.argv[4]), int(sys.argv[5]), int(sys.argv[6]); end = time.time() + 60 * minutes; count = len(rules.starts(C, 1)); jobs = []
-    choices = [tuple((k + 1, n) for k, n in enumerate(c)) for c in itertools.product(range(2), repeat=m)] if 'all' in sys.argv else [tuple((k, 0) for k in range(1, m + 1))]
+    nearest = [[(k, 0) for k in range(1, m + 1)] for _ in range(count)]; choices = [nearest]
+    if 'roots' in sys.argv: choices += [[[(k, int((q, k) == (r, move))) for k in range(1, m + 1)] for q in range(count)] for r in range(count) for move in range(1, m + 1)]
     for text in sys.argv[7].split(','):
         longs = [int(x) for x in text.split('+')]; longs = longs * count if len(longs) == 1 else longs
         for c in choices:
             g = graph(m, C, longs, c)
-            if g: jobs += [(seed, f"{'+'.join(map(str, longs))} root {''.join(str(n) for _, n in c)}", g) for seed in range(1, seeds + 1)]
+            if g: jobs += [(seed, f"{'+'.join(map(str, longs))} root {'-'.join(''.join(str(n) for _, n in one) for one in c)}", g) for seed in range(1, seeds + 1)]
     jobs.sort(key=lambda j: j[0]); best = {}
     def one(job):
         seed, name, g = job
