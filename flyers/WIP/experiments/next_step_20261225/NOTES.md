@@ -103,7 +103,7 @@ At 3.57 bps the search built one graph 139 times with 12,000 steps. `replay.py` 
 Research, no tuning (the user). In four steps; "weight" is log of the sum of 1.6^load, only to look at.
 
 **1. Against the ideal of the estimate** (`ideal.py`, `folded.py`, 192 flyers): is lean how close a flyer comes to what the estimate assumes? No. The ideal has a lean of 1.6 to 1.8, real ones 2.3, and those further away end lighter. Lean is **how little segments are folded**: it goes by 0.99 with "the pistons at its front are ahead of those at its back" (`straight`). Pistons carried and power are as estimated; what is too much is all glue (1.1 to 1.7 per segment after round 3, about 0 at the end). 0.87 of that glue is explained by reaching sideways and by being longer than needed, and the estimate charges for neither.
-- **To repair:** `Estimate::expected` uses the mean load of the segments. That must not be (CLAUDE.md).
+- `Estimate::expected` has the mean load in it. See below: that is all right for a prediction that nothing is chosen by.
 
 **2. Choices** (`finished.py`, `choices.py`, 600 finished flyers of 6 graphs, `choices.png`): of 23 functions about 13 say nothing about the end (0.06 or less): left or right handed, who touches strangers, winding, how round or drawn out, crossings, .. All are sliding scales, no two kinds. Some help one graph and hurt another, beyond luck: handed (N3 -0.17 and -0.28, N5 +0.22 and +0.25), strangers that touch (one N5 graph +0.39), pulls apart from pushes (N4 -0.15, N5 +0.24). Shape is chosen after round 3 (0.56 to 0.86 with the end), who touches whom is not (0.15 to 0.2). No two flyers share an arrangement (nearest 1.4 blocks, typical 2.3).
 
@@ -118,3 +118,13 @@ Research, no tuning (the user). In four steps; "weight" is log of the sum of 1.6
 - `shape_lost.py`, where it gets lost (correlation of the rank with the shape): chosen layout 0.82 / 0.83, after the 50 hops 0.25 / 0.43, after round 1 0.00 / 0.21. So the shape is made after the layout, and in place by round 3 (0.56 to 0.86 with the end).
 - By the way: choosing the best of 3 layouts by the formula is no better than taking any (a build -0.04 +- 0.05).
 - The mean load in `Estimate::expected` is only for the page ("usual"); `breed.py` uses the loads themselves. The estimate does charge for the length that it thinks is needed, not for what real ones are longer.
+
+**Places or connections?** (`spread.py`, 12 graphs, 4 seeds, 12,000 steps, layouts with lean): pistons of a light flyer stay in their places as points: +0.54 +- 0.11 above that flyer; the same places, but which piston makes which moves and the blocks around it all new: +0.50 +- 0.10; the same connections with the places shuffled: +1.06 +- 0.18; from nothing +0.64 +- 0.15. So connections follow from places, not the other way round. Places alone are hardly better than nothing here (with more steps and without lean it was +0.25 against +0.52).
+
+**Do the neutral choices tell the state?** 600 finished flyers, the end from round 3, left out: weight 0.41, the 14 neutral ones 0.16, both 0.36 (mean of 6 graphs; the 8 most alike instead of a line: 0.38, 0.10, 0.25). One N5 graph is an exception (0.53). So no.
+
+**Does it pay to go on with different flyers?** (`keep_different.py`, 24 up to round 3, 8 of them to the end, drawn from the 600): lightest at the end against any 8: the most different +0.03 +- 0.02, the most alike 0.00 +- 0.02, the lightest -0.07 +- 0.04. Different in these 23 numbers does not help.
+
+**Which squeezer moves most?** (`slide.py`, 48 builds; round 1 is loose and not counted): `replace` 85% of the placements and 87 to 92% of the sliding, `share` 10% and 6 to 12%, `glue` 4% and 1%. Per placement the first two are the same. Sliding per placement falls to a third after round 3 (2.1, 0.64, 0.77 per 1000).
+
+**The mean in `expected`** (508 graphs, speeds left out): error 1.51 PL with it, 1.54 with the mean extra length only, 1.55 with the heaviest partner of the heavy ones instead, 1.59 with the heaviest only. It is a fit and the best of these. Where it goes wrong: a graph gets a lower number by adding light segments that do nothing (17 segments of 14 and 17 of 5 more: 2 PL). Fine to show, not to choose by.
