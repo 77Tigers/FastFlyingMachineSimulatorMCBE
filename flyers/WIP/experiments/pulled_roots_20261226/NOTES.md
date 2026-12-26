@@ -148,3 +148,11 @@ So breeding depends much on where it starts: rather several designs and short ro
 
 - `fam57b`, the second round (40,000 steps, then 24 long builds of 400,000): seven PL19, the best with three of 25 segments at 19 (`pl19/three_blocks_from_18_357`, 80/80). The record before this day had six at 19. Third round: `fam57c`.
 - `family.sh` does all of it for one speed: designs of all sizes, a cup of the designs, breeding, long builds.
+
+## 12:05: what the best graphs have in common (the user asked)
+
+`fam57c`: 1 block from PL18 (24 segments, one at 19). The ten best graphs at 3, 3.33 and 3.57 bps each (relatives of each other at one speed; two unrelated families at 3.33):
+- all 30 have **one root** and no loop of pushes, and **exactly one segment with an odd word**, with one move split off from the others: wmmwm, mwmmmw or mmmwmw, wmwmmmm. Also at 3 and 3.57 bps, where nothing has to be bridged (one chain has all starts). It sits right beside the root: it pulls the root in all 30, is pushed by it in 28, and has a second parent in 24. Why it helps there is not known; ladders without one were heavier.
+- the root pushes two in 28 of 30, and there is one more split one or two steps on (24 of 30); then ladders.
+- three quarters to 95% of all that push somebody are pulled back by it once.
+- weight goes by partners (3.57: 15.9, 17.0, 18.6, 18.8, 19.3 for 1 to 5) and by the way from the root (19.5 at the root, 16.6 from 8 steps on): the front has room, the back does not.
