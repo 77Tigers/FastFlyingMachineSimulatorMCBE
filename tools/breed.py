@@ -79,7 +79,7 @@ class Search:
         seen = np.array(self.designs, float).reshape(-1, 2)
         if not len(seen):
             return next_step.Graph(self.learned, 0.0, 4.0, size)
-        near = np.exp(-((seen[:, 0] - size) / 2) ** 2 / 2)
+        near = np.exp(-(np.log(seen[:, 0] / size) / 0.25) ** 2 / 2)  # 60 segments are to 75 what 20 are to 25
         middle = float((near @ seen[:, 1] + 2 * np.median(seen[:, 1])) / (near.sum() + 2))
         lighter = near * (seen[:, 1] < middle)  # only how far they are off to this side matters
         spread = float(lighter @ (seen[:, 1] - middle) ** 2 + 0.5) / (lighter.sum() + 1) - self.learned.luck ** 2
