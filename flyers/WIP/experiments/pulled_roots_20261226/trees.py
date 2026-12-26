@@ -1,4 +1,4 @@
-"""Trees of pushes, for any speed: one or more roots that are only pulled, and everybody else pushed by its parent. trees.py EXE MOVES CYCLE MINUTES STEPS SEEDS BUILD LONG[,LONG..] [--rests 2]
+"""Trees of pushes, for any speed: one or more roots that are only pulled, and everybody else pushed by its parent. trees.py EXE MOVES CYCLE MINUTES STEPS SEEDS BUILD LONG[,LONG..] [--rests 2] [--shapes]
 Segments that move in a row cannot be pushed by all others that do (3.33 bps: two families, so two roots). A *bridge* is a segment with another word that one family can push and that pushes the other, so that one root is enough. Goes through: which word the bridge has, after how many segments it leaves the first chain, and how long the two
 chains are (LONG, like 9+9: the first one with its root, and the second one without the bridge). Moves that nobody pushes are pulled by the nearest that can (places along the tree), with the fewest duties so far; one move of every segment is left to its own child, as in ladder.py. All are estimated, the lightest BUILD built. Logs to out/trees.jsonl."""
 import argparse, collections, json, os, subprocess, sys, time
@@ -36,16 +36,25 @@ def bridged(T, m, C, longs):
                 nodes = [(row[-4 * i % C], i - 1 if i else None) for i in range(first)] + [(b, at)] + [(row[(s - 4 * i) % C], first + i) for i in range(second)]; g = graph(T, nodes)
                 if g: found[f'{first}+{second} bridge {W[b][::2]} after {at + 1}, then {s}'] = g
     return found
+def shaped(T, m, C, shape):
+    """A graph without a bridge from a shape: 3:4:4+9+9 is a chain that splits after its third segment into two of 4, and two whole chains. Every chain starts 2 ticks later than the one before, so they are of the two families in turns."""
+    W = T[0]; row = lambda s: W.index(''.join('1' if (t - s) % C in range(0, 2 * m, 2) else '0' for t in range(C))); nodes = []
+    for r, chain in enumerate(shape.split('+')):
+        trunk, *arms = [int(x) for x in chain.split(':')]; first = len(nodes); nodes += [(row((2 * r - 4 * i) % C), first + i - 1 if i else None) for i in range(trunk)]
+        for arm in arms: at = len(nodes); nodes += [(row((2 * r - 4 * (trunk + i)) % C), at + i - 1 if i else first + trunk - 1) for i in range(arm)]
+    return graph(T, nodes)
 def main():
-    arg = argparse.ArgumentParser(); add = arg.add_argument; [add(n) for n in ('exe',)]; [add(n, type=int) for n in ('moves', 'cycle')]; add('minutes', type=float); [add(n, type=int) for n in ('steps', 'seeds', 'build')]; add('long'); add('--rests', type=int, default=2); o = arg.parse_args()
+    arg = argparse.ArgumentParser(); add = arg.add_argument; [add(n) for n in ('exe',)]; [add(n, type=int) for n in ('moves', 'cycle')]; add('minutes', type=float); [add(n, type=int) for n in ('steps', 'seeds', 'build')]; add('long'); add('--rests', type=int, default=2); add('--shapes', action='store_true', help='LONG are shapes such as 3:4:4+3:4:4 (two chains that split after the third segment) or 6+6+6+6, without a bridge'); o = arg.parse_args()
     exe = os.path.abspath(o.exe); end = time.time() + 60 * o.minutes; T = table(exe, o.moves, o.cycle, o.rests); graphs = {}
-    for l in o.long.split(','): graphs.update(bridged(T, o.moves, o.cycle, [int(x) for x in l.split('+')]))
+    for l in o.long.split(','):
+        if o.shapes: g = shaped(T, o.moves, o.cycle, l); graphs.update({f'{len(g[0])} shape {l}': g} if g else {})
+        else: graphs.update(bridged(T, o.moves, o.cycle, [int(x) for x in l.split('+')]))
     with ThreadPoolExecutor(5) as pool: said = dict(zip(graphs, pool.map(lambda n: screen.estimate(exe, graphs[n]), graphs)))
     good = sorted((n for n in said if said[n] < 900), key=said.get); print(f'{len(graphs)} graphs, {len(good)} possible, said', [round(said[n], 1) for n in good[:o.build]], flush=True); best = {}
     def one(job):
         seed, n = job
         if time.time() > end: return
-        f = os.path.join(here, 'out', f"t{o.moves}_{o.cycle}_{n.replace(' ', '_').replace(',', '')}_{o.steps}_{seed}"); l = screen.build(exe, graphs[n], o.steps, seed, f); w = screen.worth(l) if l else 999
+        f = os.path.join(here, 'out', f"t{o.moves}_{o.cycle}_{n.replace(' ', '_').replace(',', '').replace(':', '-')}_{o.steps}_{seed}"); l = screen.build(exe, graphs[n], o.steps, seed, f); w = screen.worth(l) if l else 999
         with open(os.path.join(here, 'out', 'trees.jsonl'), 'a') as log: log.write(json.dumps(dict(name='tree ' + n, moves=o.moves, cycle=o.cycle, seed=seed, steps=o.steps, said=said[n], loads=l, worth=w, text=screen.text(graphs[n]), flyer=os.path.basename(f) + '.flyer')) + '\n')
         best.setdefault(n, []).append((w, seed, l))
     with ThreadPoolExecutor(4) as pool: list(pool.map(one, [(s, n) for s in range(1, o.seeds + 1) for n in good[:o.build]]))

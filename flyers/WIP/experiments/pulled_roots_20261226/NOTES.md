@@ -28,3 +28,22 @@ The same rule: 11.0 at 3 bps (12 segments, one build; best known 9.98), 7.6 at 2
 - **One pull, one partner.** For all words with four moves (up to 3 rests) and for all with three at 3 bps, no segment can pull another one twice in a cycle, so a root has as many partners as moves (counted with `graph-construct options`, which leaves out pistons that stay out for longer or go more than one way).
 - **One root is enough with a bridge** (`trees.py`): a segment such as mwmmmw is pushed three times by one family of starts and pushes the other one three times. First try, 19 segments: worth 15.75 (30,000 steps; the ladder of 20: 15.3 and 15.5). The estimate had it 0.7 lighter than the ladder; it is not.
 - `breed.py`: changes graphs a little and judges them by short real builds, since the estimate cannot rank these.
+
+## 01:44 to 02:00: how many chains (the user's questions), and the first breeding
+
+Same tools and steps for all (`trees.py --shapes`, `wheel.py`); a shape 2:4:4 is a chain that splits after its second segment into two of four. What the best of the builds is worth:
+
+| | roots | 30,000 steps | 120,000 steps |
+| --- | --- | --- | --- |
+| two chains, 10+10 | 2 | 15.3 | 14.9 |
+| two chains that split, 2:4:4+2:4:4 | 2 | 15.9 | 15.6 |
+| two chains that split near the front, 7:3:2+7:3:2 | 2 | | 14.9 |
+| two that split at the root, 1:5:5+1:5:5 | 2 | 17.2 | |
+| three chains, 7+7+7 | 3 | 17.2 | |
+| four chains, 6+6+6+6 | 4 | 18.5 | 17.6 |
+| six chains in a ring, 6x5 (best of 27 ways to pull the backs) | 6 | 17.8 | |
+
+**Every segment that is only pulled costs**: it needs four partners, and has to be reached back to four times. A push needs exactly 2 rt between the starts, so 4 rt between two chains gives the same three starts again and no pullers for the moves at 1 and 3 rt.
+
+**Breeding works** (`breed.py`, 25 minutes, 731 builds of 20,000 steps, 538 graphs): the starts were worth 15.6 to 16.1 with so few steps, the best graphs 14.96 (three builds), the luckiest flyer 14.56 with two of 21 segments at 15. That flyer has **one** root, a split right behind it, and a bridge (a segment with another word) from one family of
+starts to the other: the bridge of `trees.py` and the split together, found by itself.
