@@ -43,7 +43,7 @@ def run(job):
     way, seed, minutes, jobs = job
     WAYS[way]()
     world, end = World(seed), 60 * minutes
-    search = breed.Search(Space(), '', range(6, 31), seed)
+    search = breed.Search(Space(), '', seed)
     clock, busy, marks, best = 0.0, [], {}, 99.0
     n, steps_done = 0, {}
     while True:
@@ -67,9 +67,7 @@ def run(job):
 
 def as_is(): pass
 def whole_pl(): next_step.gain = lambda best, middle, spread: sum(next_step.below(math.ceil(best + 1e-9) - k, middle, spread) for k in range(1, 5))  # only another PL counts
-def only_12k(): breed.LADDER = breed.LADDER[:1]
-def from_36k(): breed.LADDER = breed.LADDER[1:]
-WAYS = dict(as_is=as_is, whole_pl=whole_pl, only_12k=only_12k, from_36k=from_36k)
+WAYS = dict(as_is=as_is, whole_pl=whole_pl)
 
 
 def main():

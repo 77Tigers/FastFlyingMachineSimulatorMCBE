@@ -1,6 +1,6 @@
 """The one score for searches: what to do next with graphs, for any speed, size and push limit.
 
-    score = how much PL per second a step is expected to gain below the best flyer so far
+    score = how much PL per second a step is expected to gain below the best flyer so far (seconds of a flyer of usual size, so that size never counts against a graph)
 
 A PL counts with its fraction (`level`), so that fewer blocks too many are worth something before the next PL is there. Always do the step with the highest score; `tools/breed.py` is such a search. Other numbers (`graph-construct close`, the loads) are for people to look at, not to choose by.
 
@@ -14,7 +14,8 @@ from scipy.optimize import minimize
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import graphs
 
-REFERENCE = 25_000  # steps, counted for a flyer of 10 segments as `graph-construct` does
+REFERENCE = 12_000  # steps, the fewest that are worth it, counted for a flyer of 10 segments as `graph-construct` does
+USUAL = 20  # segments
 NODES, WEIGHTS = np.polynomial.hermite_e.hermegauss(11)
 WEIGHTS = WEIGHTS / WEIGHTS.sum()
 
@@ -46,7 +47,7 @@ def normal(z):
 class Learned:
     """What is known of all graphs of a search. The numbers here are the middle of 3, 3.33 and 3.57 bps; they differ much from speed to speed, so a search begins with them and learns its own (`here`)."""
     curve: tuple = (-0.2, 0.0)  # the level after more steps: per log of the steps, and per its square
-    large: float = 0.0  # what is added to the curve per log of the steps for e times as many segments: below 0 if large flyers gain more
+    large: float = 0.0  # what is added to the curve per log of the steps for e times as many segments: large flyers gain more, never less
     luck: float = 0.35  # how much builds of one graph differ
     own: float = 0.15  # how much graphs differ in what more steps give them, from about 8 times the steps on
     child: tuple = (0.75, 0.42)  # how much heavier a changed copy is than its parent, and how much that differs
@@ -55,7 +56,7 @@ class Learned:
 
     def lighter(self, steps, size):
         x, (a, b) = np.log(np.asarray(steps, float) / REFERENCE), self.curve
-        a = np.minimum(-0.01, a + self.large * np.log(np.asarray(size, float) / 20))
+        a = np.minimum(-0.01, a + self.large * np.log(np.asarray(size, float) / USUAL))
         x = np.minimum(x, -a / (2 * b)) if b > 0 else x  # more steps are never worse
         return a * x + b * x * np.abs(x)
 
@@ -99,7 +100,7 @@ class Learned:
         doubt = np.array([0.3, 0.05, 0.2, 0.4, 0.5, 0.5])
 
         def with_(p):
-            return dataclasses.replace(self, curve=(float(min(-0.01, p[0])), float(p[1])), large=float(p[2]), luck=math.exp(p[3]), own=math.exp(p[4]))
+            return dataclasses.replace(self, curve=(float(min(-0.01, p[0])), float(p[1])), large=float(min(0, p[2])), luck=math.exp(p[3]), own=math.exp(p[4]))
 
         def unlikely(p):
             learned = with_(p)
@@ -148,23 +149,24 @@ def gain(best, middle, spread):
     return np.maximum(0, spread * (z * normal(z) + np.exp(-z * z / 2) / math.sqrt(2 * math.pi)))
 
 
-def scores(known, best, ladder):
-    """For every graph (all with the same `learned`) the best that can be done with it now, for all numbers of steps in `ladder`: (PL per second, steps), as two arrays. best: the level of the best flyer.
+def scores(known, best, ladder, left=math.inf):
+    """For every graph (all with the same `learned`) the best that can be done with it now, for all numbers of steps in `ladder`: (PL per second, steps), as two arrays. best: the level of the best flyer. What takes more than the `left` seconds is worth nothing.
     That is a build that may itself get below the best flyer, or a shorter one that shows whether a longer one is worth it. Its price is the PL per second at which both together just break even."""
     learned, ladder = known[0].learned, np.asarray(ladder, float)
     middle, variance, size, new = (np.array([getattr(g, name) for g in known], float)[:, None] for name in ('middle', 'variance', 'size', 'builds'))
     always, pace = learned.seconds
-    seconds = always + pace * ladder * size / 1e6
+    seconds = always + pace * ladder * USUAL / 1e6 * np.ones_like(size)  # as if all were of the same size: that large ones take longer must not count against them, as they are where the lightest ones are likely to be
     first = seconds + learned.think * (new == 0)
     noise, at = learned.noise(ladder), learned.lighter(ladder, size)  # at: by graph and steps
-    now = gain(best, middle + at, np.sqrt(variance + noise))  # by graph and steps
+    done = learned.think * (new == 0) + always + pace * ladder * size / 1e6 < left
+    now = done * gain(best, middle + at, np.sqrt(variance + noise))  # by graph and steps
     top = (now / first).argmax(1)
     rows = np.arange(len(known))
     found, steps = (now / first)[rows, top], ladder[top]
     for i in range(len(ladder) - 1):
         seen = variance + noise[i]
         after = middle + variance / np.sqrt(seen) * NODES  # by graph and outcome of the first build
-        then = gain(best, after[:, :, None] + at[:, None, i + 1:], np.sqrt(variance * noise[i] / seen + noise[i + 1:])[:, None, :])
+        then = done[:, None, i + 1:] * gain(best, after[:, :, None] + at[:, None, i + 1:], np.sqrt(variance * noise[i] / seen + noise[i + 1:])[:, None, :])
         low, high = found.copy(), (now[:, i] + then.max(2) @ WEIGHTS) / first[:, i] + 1e-300
         value = lambda price: now[:, i] + np.maximum(0, (then - price[:, None, None] * seconds[:, None, i + 1:]).max(2)) @ WEIGHTS - price * first[:, i]
         better = (high > low) & (value(low) > 0)

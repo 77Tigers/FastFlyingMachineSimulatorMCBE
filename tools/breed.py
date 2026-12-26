@@ -4,12 +4,11 @@
 
 The steps: build a new design of some size, build a changed copy of a graph, or build a graph again, each with a few or many steps. START, if there are any: flyers, timing files (.t) or logs (.jsonl) whose graphs and builds are known from the beginning.
 OUT/log.jsonl has all builds, OUT/flyers the light ones; the same command again goes on with them."""
-import argparse, collections, hashlib, json, os, random, sys, threading, time
+import argparse, collections, hashlib, json, math, os, random, sys, threading, time
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import graphs, next_step
 import numpy as np
 
-LADDER = [12_000 * 3 ** k for k in range(5)]  # steps; many more do not help (see CONSTRUCTOR.md)
 FAILED = 99  # the level of a build that came to nothing
 
 
@@ -27,8 +26,8 @@ class Known:
 class Search:
     """All that it knows follows from `rows`, the builds in order, and `learned`; when it learned something new it goes through them again (`again`)."""
 
-    def __init__(self, space, out, sizes, seed):
-        self.space, self.out, self.sizes = space, out, sizes
+    def __init__(self, space, out, seed):
+        self.space, self.out = space, out
         self.rng, self.lock, self.rows = random.Random(seed), threading.Lock(), []
         self.nothing = collections.Counter()  # how often in a row no new graph was found, per size or graph
         self.known = {}  # by name
@@ -88,14 +87,17 @@ class Search:
 
     def choose(self, left):
         """(score, kind, steps, graph or size) of the best step that can be done in the time that is left."""
-        options = [(self.fresh(size), 'design', size) for size in self.sizes]
+        sizes = sorted({max(2, round(next_step.USUAL * math.exp(self.rng.gauss(0, 0.6)))) for _ in range(40)})  # any size can come
+        options = [(self.fresh(size), 'design', size) for size in sizes]
         for k in self.known.values():
             options += [(k.belief.child(), 'child', k), (k.belief, 'again', k)]
         always, pace = self.learned.seconds
-        ladder = [s for s in LADDER if always + pace * s * 20 / 1e6 < left] or LADDER[:1]
-        score, steps = next_step.scores([o[0] for o in options], self.best, ladder)
-        score /= [1 + self.nothing[kind, what if kind == 'design' else name] for (_, kind, what), name in zip(options, [None] * len(self.sizes) + [name for name in self.known for _ in range(2)])]
-        best = int(score.argmax())
+        ladder = [next_step.REFERENCE]  # three times as many until the time is over
+        while always + pace * ladder[-1] * 3 * next_step.USUAL / 1e6 < left:
+            ladder.append(ladder[-1] * 3)
+        score, steps = next_step.scores([o[0] for o in options], self.best, ladder, left)
+        score /= [1 + self.nothing[kind, what if kind == 'design' else name] for (_, kind, what), name in zip(options, [None] * len(sizes) + [name for name in self.known for _ in range(2)])]
+        best = max(range(len(score)), key=lambda i: (score[i], self.rng.random()))
         return float(score[best]), options[best][1], int(steps[best]), options[best][2]
 
     def make(self, kind, what, rng):
@@ -151,7 +153,7 @@ class Search:
             rows = [r for r in graphs.rows_of(path) if r.get('steps') and r.get('text')]
         else:
             graph, loads = (graphs.parse(open(path).read()), None) if path.endswith('.t') else graphs.look(self.space.exe, path)
-            rows = [dict(name='start', steps=LADDER[-1], loads=loads, text=graphs.text(graph))]
+            rows = [dict(name='start', steps=3 ** 4 * next_step.REFERENCE, loads=loads, text=graphs.text(graph))]
         for row in rows:
             graph = graphs.parse(row['text'])
             if len(graph[0][0]) != self.space.cycle or graph[0][0].count('1') != self.space.m:
@@ -178,16 +180,13 @@ def main():
     arg.add_argument('jobs', type=int)
     arg.add_argument('start', nargs='*')
     arg.add_argument('--speed', required=True, help='MOVES/CYCLE in ticks, 4/12 is 3.33 bps')
-    arg.add_argument('--sizes', default='6-30', help='of new designs')
-    arg.add_argument('--rests', type=int, default=2)
     arg.add_argument('--seed', type=int, default=1)
     o = arg.parse_args()
     end = time.time() + 60 * o.minutes
     os.makedirs(os.path.join(o.out, 'flyers'), exist_ok=True)
     moves, cycle = map(int, o.speed.split('/'))
-    first, last = map(int, o.sizes.split('-'))
     log = os.path.join(o.out, 'log.jsonl')
-    search = Search(graphs.Space(os.path.abspath(o.exe), moves, cycle, o.rests), o.out, range(first, last + 1), o.seed + len(graphs.rows_of(log)))
+    search = Search(graphs.Space(os.path.abspath(o.exe), moves, cycle), o.out, o.seed + len(graphs.rows_of(log)))
     for path in (*o.start, log):
         if path != log or os.path.exists(log):
             search.start(path)

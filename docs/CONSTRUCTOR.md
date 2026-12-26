@@ -39,12 +39,13 @@ prints the estimate and the timing of one graph. `python tools/estimate_fit.py` 
 
 ## Which graph next? One score
 
-`python tools/breed.py EXE OUT MINUTES JOBS --speed MOVES/CYCLE [START..]` looks for graphs with light flyers at any speed (`4/12` is 3.33 bps), from nothing or from flyers, timing files and logs. At every step it can build a new design, a changed copy of any graph that it knows, or any graph once more, with 12,000 to a million steps.
-**One number decides all of that: how much PL per second the step is expected to gain below the best flyer so far** ([tools/next_step.py](../tools/next_step.py)). EXE is a `graph-construct`; a copy of it, as a new build cannot replace a program that runs. OUT/log.jsonl has all builds, and the same command goes on from there.
+`python tools/breed.py EXE OUT MINUTES JOBS --speed MOVES/CYCLE [START..]` looks for graphs with light flyers at any speed (`4/12` is 3.33 bps), from nothing or from flyers, timing files and logs. At every step it can build a new design, a changed copy of any graph that it knows, or any graph once more, with 12,000 steps or 3, 9, 27.. times as many.
+Nothing has an upper limit: size, steps, splits, reach, number of changes. **One number decides all of that: how much PL per second the step is expected to gain below the best flyer so far** ([tools/next_step.py](../tools/next_step.py)). EXE is a `graph-construct`; a copy of it, as a new build cannot replace a program that runs. OUT/log.jsonl has all builds, and the same command goes on from there.
 
-How the score knows what to expect: every graph has a *level*, the PL with a fraction that a build of 25,000 steps gives in the middle. More steps lower it along a curve that is about the same for all graphs and speeds, builds of one graph differ by about 0.35, a changed copy is mostly 0.3 to 1.2 heavier than its parent. A build
-makes the level of its graph better known, and a short one is also worth what it tells about a long one. How heavy copies get, what designs of every size weigh, how much builds differ and what they take in seconds is learned again in every search. `python tools/next_step.py LOG..` learns the numbers from logs and
-shows whether the chances come true, for speeds that were left out of the learning. Designs and changes of graphs are in [tools/graphs.py](../tools/graphs.py), the test in `tests/test_next_step.py`.
+How the score knows what to expect: every graph has a *level*, the PL with a fraction that a build of 12,000 steps gives in the middle. More steps lower it along a curve, builds of one graph differ by luck, and a changed copy is mostly somewhat heavier than its parent. A build makes the level of its graph better known, and a short one is also
+worth what it tells about a long one. These numbers differ much between speeds (from 12,000 to 324,000 steps a flyer gets 0.3 PL lighter at 3 bps and 1.1 at 3.57), so every search learns its own while it goes on. They have to be learned from builds in order: graphs that get long builds are those that were lucky with short ones.
+Size is never a penalty: the seconds are those of a flyer of 20 segments, and if large flyers gain more from long builds that counts for them, but never against them. `python tools/next_step.py LOG..` learns the numbers from logs and shows whether the chances come true for graphs that were left out.
+Designs and changes of graphs are in [tools/graphs.py](../tools/graphs.py), the test in `tests/test_next_step.py`.
 
 ## How close is a flyer to the next push limit?
 

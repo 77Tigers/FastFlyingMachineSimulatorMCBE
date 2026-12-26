@@ -2,7 +2,7 @@
 
 A graph is (words, {(victim, kind, source): moves}). A word has a 1 for every tick at which its segment starts a move; kind is push or pull. `text` is the same as a timing file (.t).
 Inside `Space` a graph also says which move everybody makes: ([number of the word], {(victim, tick): (kind, source)})."""
-import collections, json, os, re, subprocess, threading
+import collections, json, math, os, re, subprocess, threading
 
 
 def parse(said):
@@ -14,6 +14,11 @@ def parse(said):
 def text(graph):
     words, arrows = graph
     return ''.join(f'word {w}\n' for w in words) + ''.join(f'arrow {v} {kind} {s} {n}\n' for (v, kind, s), n in sorted(arrows.items()))
+
+
+def some(rng, usual):
+    """A whole number from 0 on, `usual` in the mean, and any number can come."""
+    return int(rng.expovariate(math.log(1 + 1 / usual)))
 
 
 def loads_in(said):
@@ -80,11 +85,11 @@ def rows_of(log):
 
 
 class Space:
-    """What can move whom at one speed, with words that have at most `rests` pauses besides the long one."""
+    """What can move whom at one speed, with all words that there are."""
 
-    def __init__(self, exe, moves, cycle, rests=2):
-        said = json.loads(subprocess.run([exe, 'options', str(moves), str(cycle), str(rests), 'even'], capture_output=True, text=True, check=True).stdout)
-        self.exe, self.m, self.cycle, self.rests = exe, moves, cycle, rests
+    def __init__(self, exe, moves, cycle):
+        said = json.loads(subprocess.run([exe, 'options', str(moves), str(cycle), str(cycle), 'even'], capture_output=True, text=True, check=True).stdout)
+        self.exe, self.m, self.cycle = exe, moves, cycle
         self.words = [w.replace('m', '1').replace('.', '0') for w in said['words']]
         self.number = {w: i for i, w in enumerate(self.words)}
         self.by = dict(push=collections.defaultdict(set), pull=collections.defaultdict(set))  # (source, victim): the ticks at which it can
@@ -125,7 +130,7 @@ class Space:
         return words, made
 
     def child(self, inner, rng, loads):
-        """A copy with one to three moves made by somebody else, or an end segment more or less; None if this try gave none. loads: of its lightest flyer, or None. Half of the changes then are about a move that one of the heaviest makes or that moves it, and light segments get work more often."""
+        """A copy with one or a few moves made by somebody else, or an end segment more or less; None if this try gave none. loads: of its lightest flyer, or None. Half of the changes then are about a move that one of the heaviest makes or that moves it, and light segments get work more often."""
         words, made, kind = list(inner[0]), dict(inner[1]), rng.random()
         if kind < .1 and len(words) > 3:
             return self.shorter(words, made, rng)
@@ -141,10 +146,10 @@ class Space:
                 return words, made
             loads = None
         heavy = [i for i, load in enumerate(loads) if load == max(loads)] if loads else []
-        for _ in range(rng.choice((1, 1, 2, 3))):
+        for _ in range(1 + some(rng, .75)):
             h = rng.choice(heavy) if heavy and rng.random() < .5 else None
             v = rng.randrange(len(words)) if h is None else rng.choice(sorted({x for (x, _), (_, s) in made.items() if h in (x, s)}))
-            near = sorted(self.near(made, v, rng.choice((1, 2, 2, 3))) - {v} - ({h} - {v}))
+            near = sorted(self.near(made, v, 1 + some(rng, 1)) - {v} - ({h} - {v}))
             if not near:
                 return None
             s = rng.choices(near, [1.5 ** (min(loads) - loads[x]) for x in near] if loads else None)[0]
@@ -176,13 +181,13 @@ class Space:
             found |= {b for a in found for b in links[a]}
         return found
 
-    def design(self, size, rng, far=4):
+    def design(self, size, rng):
         """A random graph with few partners per segment, as a partner weighs about one block, however many moves the two make for each other: a tree of pushes from one root that is only pulled, and the moves that nobody pushes are pulled by whoever costs least. (inner graph, cost), or None if this try gave none."""
-        nodes = self.tree(size, rng, rng.randint(0, 4))
-        return nodes and self.dress(nodes, far)
+        nodes = self.tree(size, rng, some(rng, size / 10))
+        return nodes and self.dress(nodes)
 
     def tree(self, size, rng, splits):
-        """[(word, parent)], in which only so many segments push two others."""
+        """[(word, parent)], in which so many segments push one more than the first."""
         push = self.by['push']
         nodes, kids = [(rng.choice(self.plain) if rng.random() < .8 else rng.randrange(len(self.words)), None)], [0]
         for _ in range(20 * size):
@@ -190,19 +195,18 @@ class Space:
                 return nodes
             ends = [i for i, k in enumerate(kids) if k == 0]
             p = rng.choice(ends) if not splits or rng.random() < .75 else rng.randrange(len(nodes))
-            if kids[p] == 2 or kids[p] == 1 and not splits:
+            if kids[p] and not splits:
                 continue
-            can = [w for w in range(len(self.words)) if len(push[nodes[p][0], w]) >= self.m - 1]
+            can = [w for w in range(len(self.words)) if push[nodes[p][0], w]]
             if not can:
                 return None
-            all_moves = [w for w in can if len(push[nodes[p][0], w]) == self.m]
-            splits -= kids[p] == 1
+            splits -= kids[p] > 0
             kids[p] += 1
-            nodes.append((rng.choice(all_moves if all_moves and rng.random() < .7 else can), p))
+            nodes.append((rng.choices(can, [.05 ** (self.m - len(push[nodes[p][0], w])) for w in can])[0], p))  # mostly all moves, rarely much less
             kids.append(0)
         return None
 
-    def dress(self, nodes, far):
+    def dress(self, nodes):
         push, pull = self.by['push'], self.by['pull']
         depth, kids, friends, made, todo = [], collections.defaultdict(list), [set() for _ in nodes], {}, []
         for i, (_, p) in enumerate(nodes):
@@ -227,7 +231,7 @@ class Space:
         reach = lambda v, s: .3 * max(0, depth[s] - depth[v] - 2)
         total = 0
         for v, t in todo:
-            can = [s for s in range(len(nodes)) if s != v and depth[v] <= depth[s] <= depth[v] + far + 2 and t in pull[nodes[s][0], nodes[v][0]]]
+            can = [s for s in range(len(nodes)) if s != v and depth[v] <= depth[s] and t in pull[nodes[s][0], nodes[v][0]]]
             if not can:
                 return None
             more = lambda s: 0 if s in friends[v] else min(1, len(friends[s]) - 1) + .5 * max(0, len(friends[s]) - 2) + reach(v, s)

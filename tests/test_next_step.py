@@ -44,10 +44,12 @@ class Score(unittest.TestCase):
         scores = [self.score(self.graph(middle), 15) for middle in (14, 14.5, 15, 15.5, 16)]
         self.assertEqual(scores, sorted(scores, reverse=True))
 
-    def test_large_flyers_only_cost_time(self):
+    def test_size_is_never_a_penalty(self):
         small, large = self.graph(14.5, size=10), self.graph(14.5, size=30)
         self.assertEqual(small.chance(36_000, 15), large.chance(36_000, 15))
-        self.assertGreater(self.score(small, 15), self.score(large, 15))
+        self.assertEqual(self.score(small, 15), self.score(large, 15))
+        small, large = self.graph(14.5, size=10, large=-0.1), self.graph(14.5, size=60, large=-0.1)
+        self.assertLess(self.score(small, 15), self.score(large, 15))
 
     def test_same_for_every_push_limit(self):
         self.assertAlmostEqual(self.score(self.graph(14.4), 15), self.score(self.graph(4.4), 5))
@@ -56,10 +58,13 @@ class Score(unittest.TestCase):
         graph = self.graph(14.8, 0.3)
         self.assertGreaterEqual(self.score(graph, 15), max(self.score_of_one(graph, steps) for steps in LADDER))
 
+    def test_only_what_can_be_done_in_time(self):
+        self.assertEqual(float(scores([self.graph(14.5, size=1000)], 15, LADDER, 5)[0][0]), 0)
+
     def test_builds_make_it_surer(self):
         graph = self.graph(15, 1.0)
         for _ in range(8):
-            graph.saw(14, 25_000)
+            graph.saw(14, next_step.REFERENCE)
         self.assertLess(abs(graph.middle - 14), 0.1)
         self.assertLess(graph.variance, 0.03)
 
