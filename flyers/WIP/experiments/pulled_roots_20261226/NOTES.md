@@ -53,3 +53,11 @@ Rings of 8 and 10 are being built.
 
 **`worth` is biased against big flyers** (the user asked). It adds up over the segments, also .1 for every one that is just at the limit. The same flyer three times in one: 14.56 becomes 15.3. 40 segments all at 14 would be worth 15.0, more than a PL15 with two at 15 among 21. Nothing was missed by it: no build in the logs at 3.33 bps is below PL15.
 To do: count only the blocks above the limit, and stop at one: then a PL14 is always below 14, a PL15 always from 14 to 15, whatever the size (14.5 three times: 14.83).
+
+## 02:10 to 02:25: one block from PL14
+
+- `worth` is gone (it was against big flyers); `graph-construct close` says how many blocks are too many. `screen.worth` in the scripts is another formula from here on: PL15 is always 14 to 15.
+- **`best/one_block_from_14.flyer`: 21 segments, one at 15, all others at 14 or less** (bank: `pl15/one_block_from_pl14_333`). Before that the best had two at 15. It is a bred graph, built with 150,000 steps, no polishing; 29 of the 30 first long builds of the ten best bred graphs are PL15.
+- The one at 15 is the only root: five partners, 7 pistons (four of them pull it), 8 glue, no power. There is nothing at 14 within two blocks of room for it and up to two more segments (14 sets, all proven), and four minutes of `explore` (5 seeds, with and without changes of arrows) make the others lighter, not the root.
+- Longer rings (30,000 steps): 6x8 and 6x10 are PL16, as light as ladders, as the user said.
+- Second breeding (25 minutes, 30,000 steps): nothing better than the first at the same number of steps.

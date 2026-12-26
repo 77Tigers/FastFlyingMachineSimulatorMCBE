@@ -597,6 +597,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl15/one_block_from_pl14_333.flyer": {
+      "sha256": "3f7427bc904e77dac33293f6bfa1b2053bcd85344eef6291f04f8ea476b2d27b",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
+      "extensions": 70001,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl15/one_chain_11_segments_333.flyer": {
       "sha256": "05029655a747295df135102439025c95aade3abfd721a9b6c41aeac4a506c5dc",
       "ticks": 10000,
