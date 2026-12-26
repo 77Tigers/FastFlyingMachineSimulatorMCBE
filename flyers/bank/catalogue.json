@@ -516,6 +516,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl15/ladder_of_20_without_a_loop_333.flyer": {
+      "sha256": "95cce58a60d864637b720c0a8fc58f6308b48c0550ac84a6032e5d52ac23f8e1",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
+      "extensions": 66668,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl15/loop_of_12_quarter_turns.flyer": {
       "sha256": "1f6b58da2605d4fe06db823f43b8053fe331041fe91824499c321b6ac3a708cf",
       "ticks": 10000,
