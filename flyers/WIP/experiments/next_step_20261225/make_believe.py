@@ -15,14 +15,15 @@ def loads_for(y):
 
 
 class Space:
-    def inner(self, graph): return [0] * len(graph[0]), graph[0][0]
+    def inner(self, graph): return graph
+    def graph(self, inner): return inner
 
 
 class World:
     """Truth: the level of every graph."""
     def __init__(self, seed, middle=17.0, spread=0.55, size=22):
         self.rng, self.level, self.about = random.Random(seed), {}, (middle, spread, size)
-        self.truth = next_step.Learned()
+        self.truth = next_step.Learned(curve=(-0.19, 0.0), luck=0.34)  # 3.33 bps
     def new(self, size, level):
         name = str(len(self.level)); self.level[name] = level
         return [name] * size, {}
@@ -34,7 +35,7 @@ class World:
         return self.new(size, self.level[parent] + 0.8 + x * (0.38 if x < 0 else 0.7))
     def build(self, graph, steps):
         x = self.rng.gauss(0, 1)
-        return loads_for(self.level[graph[0][0]] + float(self.truth.lighter(steps)) + x * (0.33 if x < 0 else 0.4))
+        return loads_for(self.level[graph[0][0]] + float(self.truth.lighter(steps, 20)) + x * self.truth.luck)
     def seconds(self, size, steps): return 1.5 + 22 * size * steps / 1e6
 
 
@@ -42,7 +43,7 @@ def run(job):
     way, seed, minutes, jobs = job
     WAYS[way]()
     world, end = World(seed), 60 * minutes
-    search = breed.Search(Space(), '', 0, range(6, 31), seed)
+    search = breed.Search(Space(), '', range(6, 31), seed)
     clock, busy, marks, best = 0.0, [], {}, 99.0
     n, steps_done = 0, {}
     while True:
@@ -50,30 +51,31 @@ def run(job):
             _, kind, steps, what = search.choose(end - clock)
             parent = None
             if kind == 'design': b = search.fresh(what); graph = world.design(what); size = what
-            elif kind == 'child': b = what.belief.child(); graph = world.child(what.inner[1], b.size); parent = what.belief.middle; size = b.size
-            else: b = what.belief; graph = [what.inner[1]] * b.size, {}; size = b.size; what.busy = True
+            elif kind == 'child': b = what.belief.child(); graph = world.child(what.inner[0][0], b.size); parent = breed.name_of(what.inner); size = b.size
+            else: b = what.belief; graph = what.inner; size = b.size
             took = world.seconds(size, steps); n += 1
-            heapq.heappush(busy, (clock + took + (kind != 'again') * 1.5, n, kind, graph, b.middle, b.variance, steps, took, parent, what)); steps_done[kind, steps] = steps_done.get((kind, steps), 0) + 1
+            heapq.heappush(busy, (clock + took + (kind != 'again') * 1.5, n, kind, graph, steps, took, parent)); steps_done[kind, steps] = steps_done.get((kind, steps), 0) + 1
         if not busy: break
-        clock, _, kind, graph, middle, variance, steps, took, parent, what = heapq.heappop(busy)
+        clock, _, kind, graph, steps, took, parent = heapq.heappop(busy)
         loads = world.build(graph, steps)
         if clock <= end: best = min(best, next_step.level(loads))
-        search.put(kind, graph, middle, variance, loads, steps, took, 1.5, parent)
-        if kind == 'again': what.busy = False
+        search.put(dict(name=kind, steps=steps, loads=loads, size=len(graph[0]), seconds=took, thinking=1.5, graph=breed.name_of(graph), parent=parent, text=breed.graphs.text(graph)))
         for m in (0.2, 0.5, 1):
             if clock <= m * end * 1.0001: marks[m] = best
     return way, marks, steps_done, min(world.level.values())
 
 
 def as_is(): pass
-def whole_pl(): fine = next_step.gain; next_step.gain = lambda best, middle, spread: sum(next_step.below(math.ceil(best + 1e-9) - k, middle, spread) for k in range(1, 5))  # only another PL counts
-WAYS = dict(as_is=as_is, whole_pl=whole_pl)
+def whole_pl(): next_step.gain = lambda best, middle, spread: sum(next_step.below(math.ceil(best + 1e-9) - k, middle, spread) for k in range(1, 5))  # only another PL counts
+def only_12k(): breed.LADDER = breed.LADDER[:1]
+def from_36k(): breed.LADDER = breed.LADDER[1:]
+WAYS = dict(as_is=as_is, whole_pl=whole_pl, only_12k=only_12k, from_36k=from_36k)
 
 
 def main():
     arg = argparse.ArgumentParser(); arg.add_argument('ways', nargs='*'); arg.add_argument('--runs', type=int, default=6); arg.add_argument('--minutes', type=float, default=50); arg.add_argument('--jobs', type=int, default=6); arg.add_argument('--at-once', type=int, default=4); o = arg.parse_args()
     ways = o.ways or list(WAYS)
-    with ProcessPoolExecutor(o.at_once) as pool: got = list(pool.map(run, [(w, s, o.minutes, o.jobs) for s in range(o.runs) for w in ways]))
+    with ProcessPoolExecutor(o.at_once, max_tasks_per_child=1) as pool: got = list(pool.map(run, [(w, s, o.minutes, o.jobs) for s in range(o.runs) for w in ways]))
     for w in ways:
         mine = [g for g in got if g[0] == w]; total = {}
         for g in mine:

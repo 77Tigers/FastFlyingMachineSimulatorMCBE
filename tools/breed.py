@@ -3,69 +3,81 @@
     python tools/breed.py EXE OUT MINUTES JOBS --speed MOVES/CYCLE [START..]
 
 The steps: build a new design of some size, build a changed copy of a graph, or build a graph again, each with a few or many steps. START, if there are any: flyers, timing files (.t) or logs (.jsonl) whose graphs and builds are known from the beginning.
-OUT/log.jsonl has all builds, OUT/flyers the light ones; the same command again goes on with them. --best PL: only what is below that counts, otherwise what is below the lightest flyer of this search."""
-import argparse, collections, json, os, random, sys, threading, time
-os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')  # many threads for small sums only get in each other's way
-import numpy as np
+OUT/log.jsonl has all builds, OUT/flyers the light ones; the same command again goes on with them."""
+import argparse, collections, hashlib, json, os, random, sys, threading, time
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import graphs, next_step
+import numpy as np
 
 LADDER = [12_000 * 3 ** k for k in range(5)]  # steps; many more do not help (see CONSTRUCTOR.md)
 FAILED = 99  # the level of a build that came to nothing
+
+
+def name_of(graph):
+    return hashlib.md5(graphs.text(graph).encode()).hexdigest()[:12]
 
 
 class Known:
     """A graph of the search."""
 
     def __init__(self, inner, belief):
-        self.inner, self.belief, self.loads, self.busy = inner, belief, None, False
-
-    def saw(self, loads, steps):
-        if not loads:
-            self.belief.middle += 3
-            return
-        self.belief.saw(loads, steps)
-        if not self.loads or next_step.level(loads) < next_step.level(self.loads):
-            self.loads = loads
+        self.inner, self.belief, self.loads, self.builds = inner, belief, None, []
 
 
 class Search:
-    def __init__(self, space, out, best, sizes, seed):
-        self.space, self.out, self.goal, self.sizes = space, out, best, sizes
-        self.rng, self.lock, self.learned = random.Random(seed), threading.Lock(), next_step.Learned()
-        self.known, self.designs, self.best = {}, [], best or FAILED
-        self.nothing = collections.Counter()  # how often in a row no new graph was found, per size or graph
-        self.children, self.builds, self.times, self.thinking = [], [], [], []
+    """All that it knows follows from `rows`, the builds in order, and `learned`; when it learned something new it goes through them again (`again`)."""
 
-    def put(self, kind, graph, middle, variance, loads, steps, seconds=None, thinking=None, parent=None):
-        """One build and what it teaches. middle, variance: what was expected of the graph before its first build; parent: the level of its parent."""
-        key = graphs.text(graph)
-        if key not in self.known:
-            inner = self.space.inner(graph)
+    def __init__(self, space, out, sizes, seed):
+        self.space, self.out, self.sizes = space, out, sizes
+        self.rng, self.lock, self.rows = random.Random(seed), threading.Lock(), []
+        self.nothing = collections.Counter()  # how often in a row no new graph was found, per size or graph
+        self.known = {}  # by name
+        self.again(next_step.Learned())
+
+    def again(self, learned):
+        before, self.known = self.known, {}
+        self.learned, self.designs, self.children, self.best, self.next = learned, [], [], FAILED, len(self.rows) * 1.2 + 10
+        for row in self.rows:
+            self.see(row, before.get(row['graph']))
+        for name, k in before.items():
+            if name not in self.known:
+                self.known[name] = k  # a start without a build
+                k.belief.learned = learned
+
+    def put(self, row):
+        self.rows.append(row)
+        self.see(row)
+        if len(self.rows) >= self.next:
+            done = [r for r in self.rows if r.get('seconds')]
+            self.again(next_step.Learned().here([k.builds for k in self.known.values()], self.children, [(r['steps'], r['size'], r['seconds']) for r in done], [r['thinking'] for r in done if r['name'] != 'again']))
+
+    def see(self, row, before=None):
+        """What one build teaches."""
+        steps, loads, parent = row['steps'], row['loads'], self.known.get(row.get('parent'))
+        y = next_step.level(loads) if loads else FAILED
+        now = y - float(self.learned.lighter(steps, row['size'])) if loads else FAILED
+        if row['graph'] not in self.known:
+            inner = before.inner if before else self.space.inner(graphs.parse(row['text']))
             if not inner:
                 return
-            self.known[key] = Known(inner, next_step.Graph(self.learned, middle, variance, len(inner[0])))
-        one, now = self.known[key], next_step.level(loads) - self.learned.lighter(steps) if loads else FAILED
-        if parent is not None and not one.belief.builds:
-            self.children.append(now - parent)
-        if kind == 'design' and not one.belief.builds:
-            self.designs.append((len(graph[0]), now))
-        if one.belief.builds and loads:
-            self.builds.append((now - one.belief.middle, one.belief.variance))
-        if seconds:
-            self.times.append((steps, len(graph[0]), seconds))
-            self.thinking += [thinking] if kind != 'again' else []
-        one.saw(loads, steps)
-        if loads and not self.goal:
-            self.best = min(self.best, next_step.level(loads))
-        if len(self.times) % 20 == 5:
-            self.learned = next_step.Learned().here(self.children, self.builds, self.times, self.thinking)
-            for k in self.known.values():
-                k.belief.learned = self.learned
+            self.known[row['graph']] = Known(inner, parent.belief.child() if parent else self.fresh(row['size']))
+            if parent:
+                self.children.append(now - parent.belief.middle)
+            elif loads:
+                self.designs.append((row['size'], now))
+        one = self.known[row['graph']]
+        if not loads:
+            one.belief.middle += 3
+            return
+        one.belief.saw(y, steps)
+        one.builds.append((steps, y, row['size']))
+        self.best = min(self.best, y)
+        if not one.loads or y < next_step.level(one.loads):
+            one.loads = loads
 
     def fresh(self, size):
         """What to expect of a new design of this size: as the others of about this size, and less sure if there were few."""
-        seen = np.array([(n, y) for n, y in self.designs if y < FAILED], float).reshape(-1, 2)
+        seen = np.array(self.designs, float).reshape(-1, 2)
         if not len(seen):
             return next_step.Graph(self.learned, 0.0, 4.0, size)
         near = np.exp(-((seen[:, 0] - size) / 2) ** 2 / 2)
@@ -78,89 +90,77 @@ class Search:
         """(score, kind, steps, graph or size) of the best step that can be done in the time that is left."""
         options = [(self.fresh(size), 'design', size) for size in self.sizes]
         for k in self.known.values():
-            options.append((k.belief.child(), 'child', k))
-            if not k.busy:
-                options.append((k.belief, 'again', k))
+            options += [(k.belief.child(), 'child', k), (k.belief, 'again', k)]
         always, pace = self.learned.seconds
         ladder = [s for s in LADDER if always + pace * s * 20 / 1e6 < left] or LADDER[:1]
         score, steps = next_step.scores([o[0] for o in options], self.best, ladder)
-        score /= [1 + self.nothing[o[1:]] for o in options]
+        score /= [1 + self.nothing[kind, what if kind == 'design' else name] for (_, kind, what), name in zip(options, [None] * len(self.sizes) + [name for name in self.known for _ in range(2)])]
         best = int(score.argmax())
         return float(score[best]), options[best][1], int(steps[best]), options[best][2]
 
     def make(self, kind, what, rng):
-        """The graph to build for a step, with what is expected of it: (graph, middle, variance), or None if nothing new was found."""
+        """The graph to build for a step, or None if nothing new was found."""
         if kind == 'again':
-            return self.space.graph(what.inner), what.belief.middle, what.belief.variance
+            return self.space.graph(what.inner)
         if kind == 'design':
-            found = [d for d in (self.space.design(what, rng) for _ in range(300)) if d]
-            belief = self.fresh(what)
-            tries = sorted(found, key=lambda d: d[1])[:3]
+            found = sorted((d for d in (self.space.design(what, rng) for _ in range(300)) if d), key=lambda d: d[1])
+            tries = [d[0] for d in found[:4]]
         else:
-            belief = what.belief.child()
-            tries = [(c, 0) for c in (self.space.child(what.inner, rng, what.loads) for _ in range(60)) if c]
+            tries = [c for c in (self.space.child(what.inner, rng, what.loads) for _ in range(60)) if c]
         new = {}
-        for inner, _ in tries:
-            graph = self.space.graph(inner)
-            if graphs.text(graph) not in self.known and graphs.whole(graph):
-                new[graphs.text(graph)] = graph
+        for graph in map(self.space.graph, tries):
+            if name_of(graph) not in self.known and graphs.whole(graph):
+                new[name_of(graph)] = graph
             if len(new) == 4:
                 break
-        said = [(next_step.level(loads), t) for t, loads in ((t, graphs.loads_of(self.space.exe, g)) for t, g in new.items()) if loads]
-        return (new[min(said)[1]], belief.middle, belief.variance) if said else None
+        said = {name: loads for name, graph in new.items() if (loads := graphs.loads_of(self.space.exe, graph))}
+        return new[min(said, key=lambda name: next_step.level(said[name]))] if said else None
 
     def work(self, number, end):
         while (left := end - time.time()) > 5:
             with self.lock:
                 score, kind, steps, what = self.choose(left)
-                rng = random.Random(self.rng.random())
-                if kind == 'again':
-                    what.busy = True
+                rng, seed = random.Random(self.rng.random()), self.rng.randrange(10 ** 6)
+                key = kind, what if kind == 'design' else name_of(self.space.graph(what.inner))
             began = time.time()
-            made = self.make(kind, what, rng)
-            self.nothing[kind, what] = 0 if made else self.nothing[kind, what] + 1
-            if not made:
-                continue
-            graph, middle, variance = made
-            parent = what.belief.middle if kind == 'child' else None
-            name, seed = f'{number}_{int(began * 100)}', rng.randrange(10 ** 6)
-            path = os.path.join(self.out, 'flyers', name)
-            thinking, began = time.time() - began, time.time()
-            loads = graphs.build(self.space.exe, graph, steps, seed, path)
-            seconds = time.time() - began
-            level = next_step.level(loads) if loads else FAILED
+            graph = self.make(kind, what, rng)
             with self.lock:
-                lightest = min((next_step.level(k.loads) for k in self.known.values() if k.loads), default=FAILED)
-                keep = loads and level <= lightest + .25
-                if not keep and os.path.exists(path + '.flyer'):
+                self.nothing[key] = 0 if graph else self.nothing[key] + 1
+            if not graph:
+                continue
+            thinking, began = time.time() - began, time.time()
+            file = f'{number}_{int(began * 100)}'
+            path = os.path.join(self.out, 'flyers', file)
+            loads = graphs.build(self.space.exe, graph, steps, seed, path)
+            row = dict(name=kind, moves=self.space.m, cycle=self.space.cycle, size=len(graph[0]), seed=seed, steps=steps, loads=loads, seconds=round(time.time() - began, 2), thinking=round(thinking, 2), score=score, graph=name_of(graph), parent=key[1] if kind == 'child' else None, flyer=None, text=graphs.text(graph))
+            with self.lock:
+                y = next_step.level(loads) if loads else FAILED
+                if loads and y <= self.best + .25:
+                    row['flyer'] = file + '.flyer'
+                elif os.path.exists(path + '.flyer'):
                     os.remove(path + '.flyer')
-                if loads and level < lightest:
-                    print(f'{(end - time.time()) / 60:.1f} min left: PL{max(loads)} {level:.2f} {kind}, {steps} steps, {len(loads)} segments:', *sorted(loads, reverse=True), name, flush=True)
-                row = dict(name=kind, moves=self.space.m, cycle=self.space.cycle, seed=seed, steps=steps, loads=loads, seconds=round(seconds, 2), thinking=round(thinking, 2), score=score, best=self.best, middle=middle, variance=variance, parent=parent, flyer=name + '.flyer' if keep else None, text=graphs.text(graph))
+                if y < self.best:
+                    print(f'{(end - time.time()) / 60:.1f} min left: PL{max(loads)} {y:.2f} {kind}, {steps} steps, {len(loads)} segments:', *sorted(loads, reverse=True), file, flush=True)
                 with open(os.path.join(self.out, 'log.jsonl'), 'a') as log:
                     log.write(json.dumps(row) + '\n')
-                self.put(kind, graph, middle, variance, loads, steps, seconds, thinking, parent)
-                if kind == 'again':
-                    what.busy = False
+                self.put(row)
 
     def start(self, path):
         """Flyers, timing files and logs of anybody."""
-        rows = graphs.rows_of(path) if path.endswith('.jsonl') else [None]
+        if path.endswith('.jsonl'):
+            rows = [r for r in graphs.rows_of(path) if r.get('steps') and r.get('text')]
+        else:
+            graph, loads = (graphs.parse(open(path).read()), None) if path.endswith('.t') else graphs.look(self.space.exe, path)
+            rows = [dict(name='start', steps=LADDER[-1], loads=loads, text=graphs.text(graph))]
         for row in rows:
-            if row is None:
-                graph, loads = (graphs.parse(open(path).read()), None) if path.endswith('.t') else graphs.look(self.space.exe, path)
-                kind, middle, variance, steps, seconds = 'start', 0.0, 4.0, LADDER[-1], None
-                if not loads:
-                    middle = self.fresh(len(graph[0])).middle
-            else:
-                graph, loads, steps, seconds = graphs.parse(row['text']), row['loads'], row.get('steps') or next_step.REFERENCE, row.get('seconds')
-                kind, middle, variance = row['name'], row.get('middle', next_step.level(loads) if loads else FAILED), row.get('variance', 0.5)
+            graph = graphs.parse(row['text'])
             if len(graph[0][0]) != self.space.cycle or graph[0][0].count('1') != self.space.m:
                 sys.exit(f'{path} has another speed')
-            if loads or row:
-                self.put(kind, graph, middle, variance, loads, steps, seconds, row and row.get('thinking', 0), row and row.get('parent'))
+            row.update(graph=name_of(graph), size=len(graph[0]))
+            if path.endswith('.t'):
+                self.known[row['graph']] = Known(self.space.inner(graph), self.fresh(row['size']))
             else:
-                self.known[graphs.text(graph)] = Known(self.space.inner(graph), next_step.Graph(self.learned, middle, variance, len(graph[0])))
+                self.put(row)
 
     def show(self):
         kinds = collections.Counter((r['name'], r['steps']) for r in graphs.rows_of(os.path.join(self.out, 'log.jsonl')))
@@ -179,7 +179,6 @@ def main():
     arg.add_argument('start', nargs='*')
     arg.add_argument('--speed', required=True, help='MOVES/CYCLE in ticks, 4/12 is 3.33 bps')
     arg.add_argument('--sizes', default='6-30', help='of new designs')
-    arg.add_argument('--best', type=int, default=0)
     arg.add_argument('--rests', type=int, default=2)
     arg.add_argument('--seed', type=int, default=1)
     o = arg.parse_args()
@@ -188,11 +187,11 @@ def main():
     moves, cycle = map(int, o.speed.split('/'))
     first, last = map(int, o.sizes.split('-'))
     log = os.path.join(o.out, 'log.jsonl')
-    search = Search(graphs.Space(os.path.abspath(o.exe), moves, cycle, o.rests), o.out, o.best, range(first, last + 1), o.seed + len(graphs.rows_of(log)))
+    search = Search(graphs.Space(os.path.abspath(o.exe), moves, cycle, o.rests), o.out, range(first, last + 1), o.seed + len(graphs.rows_of(log)))
     for path in (*o.start, log):
         if path != log or os.path.exists(log):
             search.start(path)
-    print(len(search.known), 'graphs known,', 'best', search.best, flush=True)
+    print(len(search.known), 'graphs known,', 'best level', search.best, flush=True)
     threads = [threading.Thread(target=search.work, args=(n, end)) for n in range(o.jobs)]
     for t in threads:
         t.start()
