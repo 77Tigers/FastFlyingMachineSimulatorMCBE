@@ -1,4 +1,4 @@
-"""Designs graphs in which segments have as few partners as possible, for any speed: design.py EXE MOVES CYCLE OUT MINUTES STEPS SEEDS BUILD [--sizes 8-16] [--rests 2] [--far 4] [--tails 0-2]
+"""Designs graphs in which segments have as few partners as possible, for any speed: design.py EXE MOVES CYCLE OUT MINUTES STEPS SEEDS BUILD [--sizes 8-16] [--rests 2] [--far 4] [--tails 0-2] [--seed 1]
 A segment weighs about one block more for every partner beyond the second (NOTES.md, 05:20), however many moves they make for each other. A tree of pushes from one root that is only pulled has n - 1 pairs; every pull by somebody who is no parent or child yet adds one. So the ends of the tree should do these pulls: they have only one partner.
 Makes random trees for half of the MINUTES (at most 5), gives the missing moves to whoever costs least, and builds the BUILD best ones, with real builds in turns. cost: partners beyond the second, and .3 for every step beyond the second between the depths of two that pull. OUT/log.jsonl."""
 import argparse, collections, json, os, random, sys, time
@@ -50,10 +50,10 @@ def look(job):
         if len(found) > 4000: found = dict(sorted(found.items(), key=lambda f: f[1][0])[:1000])
     return sorted(found.values())[:400]
 def main():
-    arg = argparse.ArgumentParser(); add = arg.add_argument; add('exe'); add('moves', type=int); add('cycle', type=int); add('out'); add('minutes', type=float); [add(n, type=int) for n in ('steps', 'seeds', 'build')]; pair = lambda t: tuple(int(x) for x in t.split('-')); add('--sizes', type=pair, default=(8, 16)); add('--rests', type=int, default=2); add('--far', type=int, default=4); add('--tails', type=pair, default=(0, 2)); add('--jobs', type=int, default=6); o = arg.parse_args()
+    arg = argparse.ArgumentParser(); add = arg.add_argument; add('exe'); add('moves', type=int); add('cycle', type=int); add('out'); add('minutes', type=float); [add(n, type=int) for n in ('steps', 'seeds', 'build')]; pair = lambda t: tuple(int(x) for x in t.split('-')); add('--sizes', type=pair, default=(8, 16)); add('--rests', type=int, default=2); add('--far', type=int, default=4); add('--tails', type=pair, default=(0, 2)); add('--jobs', type=int, default=6); add('--seed', type=int, default=1); o = arg.parse_args()
     exe = os.path.abspath(o.exe); os.makedirs(o.out + '/flyers', exist_ok=True); end = time.time() + 60 * o.minutes; found = {}
     with ProcessPoolExecutor(4) as pool:
-        for part in pool.map(look, [(exe, o.moves, o.cycle, o.rests, s, min(300, 30 * o.minutes), o.sizes, o.far, o.tails) for s in range(1, 5)]): found.update({t: (c, n) for c, n, t in part})
+        for part in pool.map(look, [(exe, o.moves, o.cycle, o.rests, s, min(300, 30 * o.minutes), o.sizes, o.far, o.tails) for s in range(4 * o.seed - 3, 4 * o.seed + 1)]): found.update({t: (c, n) for c, n, t in part})
     order = sorted(found, key=lambda t: found[t]); print(len(order), 'graphs; cost', collections.Counter(round(c, 1) for c, _ in found.values()).most_common(8), 'best', [found[t] for t in order[:5]], flush=True)
     by = collections.defaultdict(list); [by[found[t]].append(t) for t in order]; todo = []  # not only one size
     while len(todo) < o.build and any(by.values()): todo += [by[k].pop(0) for k in sorted(by)[:12] if by[k]]
