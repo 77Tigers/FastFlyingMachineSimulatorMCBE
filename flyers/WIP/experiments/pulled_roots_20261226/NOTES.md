@@ -120,3 +120,8 @@ So breeding depends much on where it starts: rather several designs and short ro
 - Its shape: a core of six (0 to 5: 10 9 10 11 10 10) that has the only root, one split and the pulls, and a light ladder of ten in front (8 and 9, three at the end 9 to 10). The one at 11 is the root again. No PL10 within two blocks of the root and two more segments (8 sets, proven). For PL9 the core of six has to lose 6 of its 60 blocks.
 - 3.33 bps: second round of the designed family (`bred7`): best 8 too many for PL13, not better than 6.
 - `fresh.sh`: a family from nothing in one go (designs with their own seed, breeding, long builds).
+
+## 07:30: a cup in place of rounds
+
+- `fam3`, a third family at 3.33 bps: 15 too many for PL13, much worse than the second (6). Second round of the 3 bps family (`bred3e`, 400,000 steps): 8 too many for PL9 with 14 segments, the best stays 7.
+- So families differ, and the best five of 45 to 70 designs were chosen after one short build each. `cup.py`: 240 designs begin with 5,000 steps, the best third goes on with three times the steps, and so on; a part of the places goes to children of the best. Judged by the limit at which 6 blocks would be too many.

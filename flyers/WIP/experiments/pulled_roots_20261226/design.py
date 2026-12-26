@@ -1,6 +1,6 @@
 """Designs graphs in which segments have as few partners as possible, for any speed: design.py EXE MOVES CYCLE OUT MINUTES STEPS SEEDS BUILD [--sizes 8-16] [--rests 2] [--far 4] [--tails 0-2] [--seed 1]
 A segment weighs about one block more for every partner beyond the second (NOTES.md, 05:20), however many moves they make for each other. A tree of pushes from one root that is only pulled has n - 1 pairs; every pull by somebody who is no parent or child yet adds one. So the ends of the tree should do these pulls: they have only one partner.
-Makes random trees for half of the MINUTES (at most 5), gives the missing moves to whoever costs least, and builds the BUILD best ones, with real builds in turns. cost: partners beyond the second, and .3 for every step beyond the second between the depths of two that pull. OUT/log.jsonl."""
+Makes random trees for half of the MINUTES (at most 5), gives the missing moves to whoever costs least, and builds the BUILD best ones, with real builds in turns. cost: partners beyond the second, and .3 for every step beyond the second between the depths of two that pull. OUT/log.jsonl; all designs, also those that were not built, go to OUT/designs.jsonl (for cup.py)."""
 import argparse, collections, json, os, random, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.append(os.path.join(here, '..', 'joined_engines_20261225')); import screen, trees
@@ -54,7 +54,7 @@ def main():
     exe = os.path.abspath(o.exe); os.makedirs(o.out + '/flyers', exist_ok=True); end = time.time() + 60 * o.minutes; found = {}
     with ProcessPoolExecutor(4) as pool:
         for part in pool.map(look, [(exe, o.moves, o.cycle, o.rests, s, min(300, 30 * o.minutes), o.sizes, o.far, o.tails) for s in range(4 * o.seed - 3, 4 * o.seed + 1)]): found.update({t: (c, n) for c, n, t in part})
-    order = sorted(found, key=lambda t: found[t]); print(len(order), 'graphs; cost', collections.Counter(round(c, 1) for c, _ in found.values()).most_common(8), 'best', [found[t] for t in order[:5]], flush=True)
+    order = sorted(found, key=lambda t: found[t]); open(os.path.join(o.out, 'designs.jsonl'), 'w').writelines(json.dumps(dict(cost=found[t][0], loads=None, text=t)) + '\n' for t in order); print(len(order), 'graphs; cost', collections.Counter(round(c, 1) for c, _ in found.values()).most_common(8), 'best', [found[t] for t in order[:5]], flush=True)
     by = collections.defaultdict(list); [by[found[t]].append(t) for t in order]; todo = []  # not only one size
     while len(todo) < o.build and any(by.values()): todo += [by[k].pop(0) for k in sorted(by)[:12] if by[k]]
     best = [99]; got = []
