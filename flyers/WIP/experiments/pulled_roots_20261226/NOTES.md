@@ -95,3 +95,11 @@ To do: count only the blocks above the limit, and stop at one: then a PL14 is al
 
 - 3.57 bps: PL20 with two of 28 at 20 (300,000 steps), 2 blocks from the PL19 of the bank (six at 19). Bank: `pl20/ladder_of_28_without_a_loop_357`, no push loop.
 - 3.33 bps: of 24 long builds none is PL14, but three have a single segment at 15, and the best has only 7 blocks too many for PL13 (15 14 14 14 14 14 13 ..); the PL14 of the bank has 11.
+
+## 04:40 to 05:35: partners, and graphs by design
+
+- Another round at 3.33 bps (`bred4d`, 24 long builds): no PL14; best one segment at 15, 8 blocks too many for PL13 (7 in the round before).
+- **Short builds hardly tell which graph is light in the end.** Over 30 graphs with both, the score of the short builds goes with the middle of the long ones by .33 only (.52 if two blocks may be too many in place of one), and with the blocks above 13 by .05 (.3 if 16 may be). The 30 were chosen by that score, which makes these numbers smaller than they would be for any graph.
+- **A segment weighs by its number of partners**, however many moves they make for each other. Long builds: 1 partner 11.7, 2 partners 12.9 (13.7 within two steps of the root), 3 14.1, 4 14.5 (the root 14.8). All bred graphs have one root and 5 to 8 segments with three or more. A root that pushes two is always 15 (9 of 9), one that pushes one 14 or 15.
+- `design.py`: random trees of pushes where the missing moves go to whoever has the fewest partners. **Few partners are not enough**: 8 to 12 segments whose ends curl back to pull the root are PL17 to 21 (20,000 steps), as the pulls reach too far. With close pulls and free ends, 14 to 18 segments: PL17 with one at 17, about a plain ladder (85 designs built, all fly).
+  They are being bred now (`bred6`): all others come from the same four graphs.
