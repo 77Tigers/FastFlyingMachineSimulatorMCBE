@@ -125,3 +125,9 @@ So breeding depends much on where it starts: rather several designs and short ro
 
 - `fam3`, a third family at 3.33 bps: 15 too many for PL13, much worse than the second (6). Second round of the 3 bps family (`bred3e`, 400,000 steps): 8 too many for PL9 with 14 segments, the best stays 7.
 - So families differ, and the best five of 45 to 70 designs were chosen after one short build each. `cup.py`: 240 designs begin with 5,000 steps, the best third goes on with three times the steps, and so on; a part of the places goes to children of the best. Judged by the limit at which 6 blocks would be too many.
+
+## 08:00 to 08:15: the cup, and the exact solver on whole backs
+
+- `cup3` (3 bps, 240 new designs, 22 minutes): 8 too many for PL9 with 13 and 14 segments. 1.2 million steps gave 9.52, 3.6 million 9.38 for the best graph (limit at which 6 blocks are too many): **from there on the graph is what counts, not the time.** So all three ways end at 7 or 8. Two at 11 are left as the cup does not look at the heaviest one alone.
+- **The solver is fast enough for whole backs at 3 bps** (`exact_layout.py --hard --part --lazy`). `best/seven_blocks_from_9_3bps.flyer`, segments 0 to 5 free: none at PL10 within one block of room (3 s) or two (65 s), both proven. The check: at PL11 it finds another layout of the six without any hint in 9 s.
+- `ask_all.py` asks this about all flyers of logs (the too heavy segments and their partners free): 13 flyers one block from PL10, one block of room: all impossible, 2 to 3 s each. With two blocks of room and up to 3 too many: 13 impossible and 2 not answered of the first 15; the rest is being asked.

@@ -1,7 +1,7 @@
 """A cup for graphs, for any speed: every round the best third goes on, with three times the steps. cup.py EXE OUT MINUTES JOBS STEPS GRAPHS LOG.. [--children 0.3]
 Begins with GRAPHS graphs of the logs (those with the lowest cost first if they have one, otherwise the lightest) and STEPS steps; stops when three are left or the time is up. After the first round a part of the places goes to children (see breed.py) of the best. A graph is judged by all its builds of this round and
 the one before, by the limit at which `LEFT` blocks would be too many: one block (`screen.worth`) says little about the next builds (NOTES.md, 04:40). OUT/log.jsonl has all builds."""
-import argparse, collections, json, os, random, statistics as st, sys, time
+import argparse, collections, json, os, random, statistics as st, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.append(os.path.join(here, '..', 'joined_engines_20261225')); import screen
 from breed import Space
@@ -17,11 +17,13 @@ def main():
     for r in rows: first[r['text']] = min(first.get(r['text'], (99, 99)), (r.get('cost') or 0, limit(r['loads']) if r['loads'] else 99))
     field = sorted(first, key=first.get)[:o.graphs]; p = [l.split() for l in field[0].splitlines()]; words = [l[1] for l in p if l[0] == 'word']; space = Space(exe, words[0].count('1'), len(words[0]), o.rests); seen = collections.defaultdict(list); steps, turn = o.steps, 1
     def parse(t): p = [l.split() for l in t.splitlines()]; return [l[1] for l in p if l[0] == 'word'], {(int(l[1]), l[2], int(l[3])): int(l[4]) for l in p if l[0] == 'arrow'}
+    lock = threading.Lock()
     def one(job):
         t, seed = job
         if time.time() > end: return
         f = os.path.join(o.out, 'flyers', f'{turn}_{field.index(t)}_{seed}'); l = screen.build(exe, parse(t), steps, seed, f)
-        open(os.path.join(o.out, 'log.jsonl'), 'a').write(json.dumps(dict(name=f'cup round {turn}', moves=space.W[0].count('1'), cycle=space.C, seed=seed, steps=steps, loads=l, worth=screen.worth(l) if l else 99, text=t, flyer=os.path.basename(f) + '.flyer')) + '\n'); seen[t, turn].append(l)
+        with lock, open(os.path.join(o.out, 'log.jsonl'), 'a') as log: log.write(json.dumps(dict(name=f'cup round {turn}', moves=space.W[0].count('1'), cycle=space.C, seed=seed, steps=steps, loads=l, worth=screen.worth(l) if l else 99, text=t, flyer=os.path.basename(f) + '.flyer')) + '\n')
+        seen[t, turn].append(l)
     while time.time() < end:
         with ThreadPoolExecutor(o.jobs) as pool: list(pool.map(one, [(t, 100 * turn + s) for s in range(1, 3) for t in field]))
         builds = lambda t: [l for k in (turn - 1, turn) for l in seen.get((t, k), ()) if l]; score = {t: st.mean(map(limit, builds(t))) for t in field if builds(t)}; order = sorted(score, key=score.get)
