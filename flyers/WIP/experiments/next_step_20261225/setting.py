@@ -16,6 +16,7 @@ for d in logs:
 found = list(found.values()); random.Random(3).shuffle(found)
 pick = [r for m in sorted({r['moves'] for r in found}) for r in [r for r in found if r['moves'] == m][:count]]
 tmp, took, levels = tempfile.mkdtemp(), dict.fromkeys(values, 0), {v: [[] for _ in pick] for v in values}
+weights = {v: [[] for _ in pick] for v in values}  # log of the sum of 1.6^load, only to see small differences
 
 
 def one(value, i, seed):
@@ -27,6 +28,7 @@ def one(value, i, seed):
     said = subprocess.run([os.path.abspath(value) if name == 'EXE' else exe, 'build', '--timing', path + '.t', '--steps', str(steps * len(pick[i]['loads']) // 10), '--seed', str(seed), '-o', path + '.flyer'], capture_output=True, text=True, env={**os.environ, name: value}).stdout
     loads = graphs.loads_in(said)
     took[value] += time.time() - began
+    weights[value][i].append(float(np.log(np.sum(1.6 ** np.array(loads, float))) / np.log(1.6)) if loads and '(0 problems)' in said else float('nan'))
     levels[value][i].append(next_step.level(loads) if loads and '(0 problems)' in said else float('nan'))
 
 
@@ -36,3 +38,5 @@ for i, r in enumerate(pick): print(r['moves'], len(r['loads']), 'segments:', ' |
 for v in values:
     d = [float(np.nanmean(a) - np.nanmean(b)) for a, b in zip(levels[v], levels[values[0]])]
     print(f'{name}={v}: {took[v]:.0f} s, level {st.mean(d):+.2f}' + (f' +- {st.stdev(d) / len(d) ** .5:.2f}' if any(d) else ''))
+    d = [float(np.nanmean(a) - np.nanmean(b)) for a, b in zip(weights[v], weights[values[0]])]; low = [float(np.nanmin(a) - np.nanmin(b)) for a, b in zip(weights[v], weights[values[0]])]
+    if any(d): print(f'      weight {st.mean(d):+.3f} +- {st.stdev(d) / len(d) ** .5:.3f}, of the lightest {st.mean(low):+.3f} +- {st.stdev(low) / len(low) ** .5:.3f}')
