@@ -31,9 +31,10 @@ def level(loads):
             return at
 
 
-def below(limit, middle, spread):
-    """The chance that a build ends below this level."""
-    return normal((limit - middle) / spread)
+def below(limit, middle, light, heavy):
+    """The chance that a build ends below this level, if builds spread so far from the middle to the lighter and to the heavier side: two halves of normal distributions, and the wider half has more of the builds."""
+    z = limit - middle
+    return np.where(z < 0, 2 * light * normal(z / light), light - heavy + 2 * heavy * normal(z / heavy)) / (light + heavy)
 
 
 def normal(z):
@@ -49,7 +50,8 @@ class Learned:
     curve: tuple = (-0.2, 0.0)  # the level after more steps: per log of the steps, and per its square
     unsure: float = 0.15  # how far off the first number of the curve may be
     large: float = 0.0  # what is added to the curve per log of the steps for e times as many segments: large flyers gain more, never less
-    luck: float = 0.35  # how much builds of one graph differ
+    luck: float = 0.35  # how much builds of one graph differ, to the lighter side
+    wrong: float = 1.3  # how many times as much to the heavier side: some builds go quite wrong, and that says little about how light others get
     own: float = 0.15  # how much graphs differ in what more steps give them, from about 8 times the steps on
     child: tuple = (0.75, 0.42)  # how much heavier a changed copy is than its parent, and how much that differs
     child_unsure: float = 0.2  # how far off the first of these may be: it is 0.6 to 0.85 at different speeds, and differs by family
@@ -62,9 +64,13 @@ class Learned:
         x = np.minimum(x, -a / (2 * b)) if b > 0 else x  # more steps are never worse
         return a * x + b * x * np.abs(x)
 
-    def noise(self, steps):
-        """The variance of one build around the level of its graph."""
-        return self.luck ** 2 + (self.own * np.minimum(1, np.abs(np.log(np.asarray(steps, float) / REFERENCE)) / 2)) ** 2
+    def noise(self, steps, off=-1):
+        """The variance of one build around the level of its graph, on the side where it is `off`."""
+        return (self.luck * np.where(np.asarray(off) > 0, self.wrong, 1)) ** 2 + (self.own * np.minimum(1, np.abs(np.log(np.asarray(steps, float) / REFERENCE)) / 2)) ** 2
+
+    def sides(self, steps, variance):
+        """How far builds of a graph that is known this well spread to the lighter and to the heavier side."""
+        return tuple(np.sqrt(variance + self.noise(steps, side)) for side in (-1, 1))
 
     def here(self, builds, children, times, thinking):
         """The same with what a search saw itself; what was known before counts as much as 20 of each.
@@ -92,28 +98,31 @@ class Learned:
         builds = sorted((b for b in builds if b), key=len, reverse=True)
         if not any(len(b) > 1 for b in builds):
             return dataclasses.replace(self)
-        steps, seen, size = (np.full((len(builds), len(builds[0])), np.nan) for _ in range(3))
-        for i, b in enumerate(builds):
-            steps[i, :len(b)], seen[i, :len(b)], size[i, :len(b)] = np.array(b, float).T
-        rounds = [int(n) for n in (~np.isnan(seen)).sum(0)]
+        rounds = [[b[k] for b in builds if len(b) > k] for k in range(len(builds[0]))]  # the first build of every graph, then the second of those that have one, ..
+        ends = list(itertools.pairwise(itertools.accumulate(map(len, rounds), initial=0)))
+        steps, seen, size = np.array(sum(rounds, []), float).T
+        begun = steps[:len(builds)]
         first = np.zeros(len(builds))  # what is usual for a first build with so many steps: those that begin with many may be other graphs than those that begin with few
-        for s in set(steps[:, 0]):
-            first[steps[:, 0] == s] = np.median(seen[steps[:, 0] == s, 0])
-        before = np.array([*self.curve, self.large, math.log(self.luck), math.log(self.own), math.log(0.7)])
-        doubt = np.array([self.unsure, 0.05, 0.2, 0.4, 0.5, 0.5])
+        for s in set(begun):
+            first[begun == s] = np.median(seen[:len(builds)][begun == s])
+        before = np.array([*self.curve, self.large, math.log(self.luck), math.log(self.own), math.log(0.7), math.log(self.wrong)])
+        doubt = np.array([self.unsure, 0.05, 0.2, 0.4, 0.5, 0.5, 0.4])
 
         def with_(p):
-            return dataclasses.replace(self, curve=(float(min(-0.01, p[0])), float(p[1])), large=float(min(0, p[2])), luck=math.exp(p[3]), own=math.exp(p[4]))
+            p = np.clip(p, before - 9 * doubt, before + 9 * doubt)  # the search for the best ones may try anything
+            return dataclasses.replace(self, curve=(float(min(-0.01, p[0])), float(p[1])), large=float(min(0, p[2])), luck=math.exp(p[3]), own=math.exp(p[4]), wrong=math.exp(max(0, p[6])))
 
         def unlikely(p):
             learned = with_(p)
-            shift, noise = learned.lighter(steps, size), learned.noise(steps)
-            middle, variance = first - shift[:, 0], np.full(len(builds), math.exp(2 * p[5]))
+            shift, noise = learned.lighter(steps, size), [learned.noise(steps, side) for side in (-1, 1)]
+            middle, variance = first - shift[:len(builds)], np.full(len(builds), math.exp(2 * p[5]))
             total = float((((p - before) / doubt) ** 2).sum() / 2)
-            for k, n in enumerate(rounds):
-                spread = variance[:n] + noise[:n, k]
-                off = seen[:n, k] - shift[:n, k] - middle[:n]
-                total += float((np.log(spread) + np.minimum(off * off / spread, 9)).sum() / 2)  # a build that went quite wrong must not decide
+            for start, end in ends:
+                n = end - start
+                off = seen[start:end] - shift[start:end] - middle[:n]
+                light, heavy = (variance[:n] + side[start:end] for side in noise)
+                spread = np.where(off > 0, heavy, light)
+                total += float((2 * np.log(np.sqrt(light) + np.sqrt(heavy)) + np.minimum(off * off / spread, 9)).sum() / 2)  # a build that went quite wrong must not decide
                 share = variance[:n] / spread
                 middle[:n] += share * off
                 variance[:n] *= 1 - share
@@ -138,9 +147,9 @@ class Graph:
 
     def saw(self, y, steps):
         """A build of so many steps gave a flyer of this level."""
-        noise = self.learned.noise(steps)
-        share = self.variance / (self.variance + noise)
-        self.middle += float(share * (y - self.learned.lighter(steps, self.size) - self.middle))
+        off = y - self.learned.lighter(steps, self.size) - self.middle
+        share = self.variance / (self.variance + self.learned.noise(steps, off))
+        self.middle += float(share * off)
         self.variance *= float(1 - share)
         self.builds += 1
 
@@ -151,13 +160,16 @@ class Graph:
 
     def chance(self, steps, limit):
         """That a build with so many steps ends at this level or lighter."""
-        return float(below(limit, self.middle + self.learned.lighter(steps, self.size), math.sqrt(self.variance + self.learned.noise(steps))))
+        return float(below(limit, self.middle + self.learned.lighter(steps, self.size), *self.learned.sides(steps, self.variance)))
 
 
-def gain(best, middle, spread):
-    """How much PL below `best` a build is expected to end, 0 for those that do not get below."""
-    z = (best - middle) / spread
-    return np.maximum(0, spread * (z * normal(z) + np.exp(-z * z / 2) / math.sqrt(2 * math.pi)))
+def gain(best, middle, light, heavy):
+    """How much PL below `best` a build is expected to end, 0 for those that do not get below. The spread to both sides as in `below`, of which this is the sum over all limits up to `best`."""
+    def sum_to(z):
+        return z * normal(z) + np.exp(-z * z / 2) / math.sqrt(2 * math.pi)
+    z = best - middle
+    start = light * light * sum_to(np.minimum(0, z) / light)
+    return np.maximum(0, np.where(z < 0, 2 * start, 2 * start + (light - heavy) * z + 2 * heavy * heavy * (sum_to(np.maximum(0, z) / heavy) - sum_to(0.0))) / (light + heavy))
 
 
 def scores(known, best, ladder, left=math.inf, learned=None):
@@ -168,18 +180,20 @@ def scores(known, best, ladder, left=math.inf, learned=None):
     always, pace = learned.seconds
     seconds = always + pace * ladder * USUAL / 1e6 * np.ones_like(size)  # as if all were of the same size: that large ones take longer must not count against them, as they are where the lightest ones are likely to be
     first = seconds + learned.think * (new == 0)
-    noise, at = learned.noise(ladder), learned.lighter(ladder, size)  # at: by graph and steps
+    at = learned.lighter(ladder, size)  # by graph and steps
     done = learned.think * (new == 0) + always + pace * ladder * size / 1e6 < left
-    now = done * gain(best, middle + at, np.sqrt(variance + noise))  # by graph and steps
+    now = done * gain(best, middle + at, *learned.sides(ladder, variance))  # by graph and steps
     top = (now / first).argmax(1)
     rows = np.arange(len(known))
     found, steps = (now / first)[rows, top], ladder[top]
     for i in range(len(ladder) - 1):
-        seen = variance + noise[i]
-        after = middle + variance / np.sqrt(seen) * NODES  # by graph and outcome of the first build
-        then = done[:, None, i + 1:] * gain(best, after[:, :, None] + at[:, None, i + 1:], np.sqrt(variance * noise[i] / seen + noise[i + 1:])[:, None, :])
-        low, high = found.copy(), (now[:, i] + then.max(2) @ WEIGHTS) / first[:, i] + 1e-300
-        value = lambda price: now[:, i] + np.maximum(0, (then - price[:, None, None] * seconds[:, None, i + 1:]).max(2)) @ WEIGHTS - price * first[:, i]
+        noise = learned.noise(ladder[i], NODES)  # by outcome of the first build
+        seen = variance + noise
+        weights = WEIGHTS * 2 * np.sqrt(seen) / sum(learned.sides(ladder[i], variance))
+        after, unsure = middle + variance / np.sqrt(seen) * NODES, variance * noise / seen  # by graph and outcome
+        then = done[:, None, i + 1:] * gain(best, after[:, :, None] + at[:, None, i + 1:], *learned.sides(ladder[i + 1:], unsure[:, :, None]))
+        low, high = found.copy(), (now[:, i] + (then.max(2) * weights).sum(1)) / first[:, i] + 1e-300
+        value = lambda price: now[:, i] + (np.maximum(0, (then - price[:, None, None] * seconds[:, None, i + 1:]).max(2)) * weights).sum(1) - price * first[:, i]
         better = (high > low) & (value(low) > 0)
         for _ in range(25):
             price = (low + high) / 2
@@ -190,38 +204,38 @@ def scores(known, best, ladder, left=math.inf, learned=None):
 
 
 def main():
-    """Learns from logs, for every speed, and says how good the chances are for graphs that it did not learn from."""
+    """Learns from logs, for every speed, and says how good the chances and gains are for graphs that it did not learn from."""
     found = collections.defaultdict(lambda: collections.defaultdict(list))
     for path in sys.argv[1:]:
         for row in graphs.rows_of(path):
             if row.get('loads') and row.get('steps') and row.get('text') and row.get('cycle'):
-                found[row['moves'], row['cycle']][row['text']].append((row['steps'], level(row['loads']), len(row['loads']), max(row['loads'])))
-    said, came = [], []
+                found[row['moves'], row['cycle']][row['text']].append((row['steps'], level(row['loads']), len(row['loads'])))
+    said, came = [], []  # (chance, gain) of every longer build to end below the lightest of the short ones of its graph
     for (moves, cycle), builds in sorted(found.items()):
-        print(f'{moves}/{cycle}: {len(builds)} graphs, {sum(map(len, builds.values()))} builds;', Learned().from_builds([[x[:3] for x in b] for b in builds.values()]))
+        print(f'{moves}/{cycle}: {len(builds)} graphs, {sum(map(len, builds.values()))} builds;', Learned().from_builds(list(builds.values())))
         names = sorted(builds)
         random.Random(1).shuffle(names)
         for part in range(2):
-            others = [[x[:3] for x in builds[g]] for g in names[1 - part::2]]
+            others = [builds[g] for g in names[1 - part::2]]
             learned = Learned().from_builds(others)
             first = [b[0][1] - learned.lighter(b[0][0], b[0][2]) for b in others]
             middle, variance = float(np.median(first)), float(np.var(np.clip(first, np.median(first) - 2, np.median(first) + 2)))
             for g in names[part::2]:
                 least = min(s for s, *_ in builds[g])
                 short, long = ([b for b in builds[g] if (b[0] >= 3 * least) == far] for far in (False, True))
-                graph, best = Graph(learned, middle, variance, short[0][2]), min(pl for *_, pl in short)
-                for steps, y, *_ in short:
+                graph, best = Graph(learned, middle, variance, short[0][2]), min(y for _, y, _ in short)
+                for steps, y, _ in short:
                     graph.saw(y, steps)
-                for steps, *_, pl in long:
-                    said.append(graph.chance(steps, best - 1))
-                    came.append(pl < best)
+                for steps, y, size in long:
+                    said.append((graph.chance(steps, best), float(gain(best, graph.middle + learned.lighter(steps, size), *learned.sides(steps, graph.variance)))))
+                    came.append((y < best, max(0, best - y)))
     said, came = np.array(said), np.array(came)
-    loss = lambda p: float(-np.mean(np.log2(np.clip(np.where(came, p, 1 - p), 1e-3, 1))))
-    print(f'{len(said)} longer builds, chance to be a PL below the short ones of the same graph: loss {loss(said):.3f} bits, {loss(np.full(len(came), came.mean())):.3f} if it is always the same')
+    loss = lambda p: float(-np.mean(np.log2(np.clip(np.where(came[:, 0], p, 1 - p), 1e-3, 1))))
+    print(f'{len(said)} longer builds, chance to be lighter than the short ones of the same graph: loss {loss(said[:, 0]):.3f} bits, {loss(np.full(len(came), came[:, 0].mean())):.3f} if it is always the same')
     for a, b in itertools.pairwise((0, 0.05, 0.15, 0.3, 0.5, 0.75, 1.01)):
-        some = (said >= a) & (said < b)
+        some = (said[:, 0] >= a) & (said[:, 0] < b)
         if some.any():
-            print(f'  said {said[some].mean():.2f}, came {came[some].mean():.2f} ({some.sum()} builds)')
+            print(f'  said {said[some, 0].mean():.2f}, came {came[some, 0].mean():.2f}; PL gained: said {said[some, 1].mean():.2f}, came {came[some, 1].mean():.2f} ({some.sum()} builds)')
 
 
 if __name__ == '__main__':

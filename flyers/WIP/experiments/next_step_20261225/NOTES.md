@@ -68,3 +68,11 @@ The user: this score is the core of future searches, no throwaway script, and th
 - **Does it matter where the heavy segments are?** (the user: of course it does.) `where_heavy.py`: separate groups of them, way from the root, partners, room of the neighbours: none helps, their weights have another sign in each half. So these simple descriptions are not it; open.
 - **Size is never a penalty** (the user): seconds count as those of 20 segments, no largest design, an effect of the size only ever for large flyers. **No limits without a reason**: steps, splits, pushes per segment, reach of a pull and number of changes had one, now everything can come, just rarely.
 - `make_believe.py` plays a search in a made-up world in seconds. What wins there has to win with real builds.
+
+### The score promised too much (2026-12-26, evening)
+At 3.57 bps the search built one graph 139 times with 12,000 steps. `replay.py` gives the score the builds of an old search and asks what it would do, and compares what it promised with what came: 107 short repeats, 4.22 PL promised, 0 came.
+- Builds go wrong to the heavy side: at N5 they spread 2.3 to 2.7 times as far that way (N4 1.5 to 1.9, N3 1.0). One number for both sides made the luck 0.5 to 0.62, really it is 0.33 to the lighter side. Now there is `wrong`, and chance and gain use both halves (fewer than half of the builds end on the light side). Loss on 972 left-out longer builds 0.790 -> 0.780 bits (constant 0.986), gains are right in every class.
+- The test asked for a level <= PL - 1, but 20.00 is PL21 with one segment too many, and that comes very often. It asks for "lighter than the lightest short one" now, and compares the gain too, as that is what the score uses.
+- Tried: a fraction without lumps, PL - c / (n + c - 1), as one block is 0.5 near 20.0 and 0.01 near 20.9. c = 1 (as it is), 3, 8, 20: loss 0.780, 0.782, 0.838, 0.875. So the level stays.
+- From the first 50 builds the luck is still learned too large (0.42 to 0.59, 0.26 at the end).
+- A new graph took 17 to 50 s of thinking in those searches, 2 to 5 s on a quiet computer: too many threads. So the price of children and designs was wrong.

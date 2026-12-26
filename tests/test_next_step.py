@@ -37,8 +37,12 @@ class Score(unittest.TestCase):
 
     def test_gain(self):
         rng = np.random.default_rng(1)
-        real = np.maximum(0, 15 - (15.2 + 0.4 * rng.normal(size=10 ** 6))).mean()
-        self.assertAlmostEqual(float(gain(15, 15.2, 0.4)), real, places=2)
+        z = rng.normal(size=10 ** 6)
+        for light, heavy in ((0.4, 0.4), (0.3, 0.8)):
+            off = np.where(rng.random(len(z)) < light / (light + heavy), -light, heavy) * np.abs(z)
+            for middle in (14.8, 15, 15.2):
+                self.assertAlmostEqual(float(gain(15, middle, light, heavy)), np.maximum(0, 15 - middle - off).mean(), places=2)
+                self.assertAlmostEqual(float(next_step.below(15, middle, light, heavy)), (middle + off < 15).mean(), places=2)
 
     def test_lighter_is_better(self):
         scores = [self.score(self.graph(middle), 15) for middle in (14, 14.5, 15, 15.5, 16)]
