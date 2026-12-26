@@ -87,15 +87,16 @@ class Search:
 
     def choose(self, left):
         """(score, kind, steps, graph or size) of the best step that can be done in the time that is left."""
+        guess = self.learned.guess(self.rng)
         sizes = sorted({max(2, round(next_step.USUAL * math.exp(self.rng.gauss(0, 0.6)))) for _ in range(40)})  # any size can come
         options = [(self.fresh(size), 'design', size) for size in sizes]
         for k in self.known.values():
-            options += [(k.belief.child(), 'child', k), (k.belief, 'again', k)]
+            options += [(k.belief.child(guess), 'child', k), (k.belief, 'again', k)]
         always, pace = self.learned.seconds
         ladder = [next_step.REFERENCE]  # three times as many until the time is over
         while always + pace * ladder[-1] * 3 * next_step.USUAL / 1e6 < left:
             ladder.append(ladder[-1] * 3)
-        score, steps = next_step.scores([o[0] for o in options], self.best, ladder, left, self.learned.guess(self.rng))
+        score, steps = next_step.scores([o[0] for o in options], self.best, ladder, left, guess)
         score /= [1 + self.nothing[kind, what if kind == 'design' else name] for (_, kind, what), name in zip(options, [None] * len(sizes) + [name for name in self.known for _ in range(2)])]
         best = max(range(len(score)), key=lambda i: (score[i], self.rng.random()))
         return float(score[best]), options[best][1], int(steps[best]), options[best][2]

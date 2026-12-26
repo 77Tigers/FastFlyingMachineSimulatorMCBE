@@ -52,6 +52,7 @@ class Learned:
     luck: float = 0.35  # how much builds of one graph differ
     own: float = 0.15  # how much graphs differ in what more steps give them, from about 8 times the steps on
     child: tuple = (0.75, 0.42)  # how much heavier a changed copy is than its parent, and how much that differs
+    child_unsure: float = 0.2  # how far off the first of these may be: it is 0.6 to 0.85 at different speeds, and differs by family
     seconds: tuple = (1.5, 8.0)  # what a build takes: always, and per million steps of all segments together
     think: float = 1.0  # seconds to find a new graph
 
@@ -74,6 +75,7 @@ class Learned:
             spread = math.sqrt(max(0.1 ** 2, ((middle - low) / 1.28) ** 2 - new.luck ** 2))
             sure = len(children) / (len(children) + 20)
             new.child = tuple(float(old + sure * (seen - old)) for seen, old in zip((middle, spread), self.child))
+            new.child_unsure = self.child_unsure * math.sqrt(1 - sure)
         if len(times) >= 5:
             steps, size, took = np.array(times, float).T
             amount, (always, pace) = steps * size / 1e6, self.seconds
@@ -124,8 +126,8 @@ class Learned:
         return dataclasses.replace(with_(found), unsure=min(self.unsure, math.sqrt(spread)) if spread > 0 else self.unsure)
 
     def guess(self, rng):
-        """One of the curves that are possible. A search that uses another one for every step tries long builds now and then for as long as it does not know what they give, and stops that by itself when it does."""
-        return dataclasses.replace(self, curve=(min(-0.01, rng.gauss(self.curve[0], self.unsure)), self.curve[1]))
+        """One of the worlds that are possible: with another curve and other children. A search that uses another one for every step tries long builds and children now and then for as long as it does not know what they give, and stops that by itself when it does."""
+        return dataclasses.replace(self, curve=(min(-0.01, rng.gauss(self.curve[0], self.unsure)), self.curve[1]), child=(rng.gauss(self.child[0], self.child_unsure), self.child[1]))
 
 
 class Graph:
@@ -142,9 +144,9 @@ class Graph:
         self.variance *= float(1 - share)
         self.builds += 1
 
-    def child(self):
+    def child(self, learned=None):
         """A changed copy that was not made yet."""
-        heavier, differs = self.learned.child
+        heavier, differs = (learned or self.learned).child
         return Graph(self.learned, self.middle + heavier, self.variance + differs ** 2, self.size)
 
     def chance(self, steps, limit):

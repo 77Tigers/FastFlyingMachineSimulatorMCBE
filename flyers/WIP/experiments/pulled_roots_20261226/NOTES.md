@@ -156,3 +156,13 @@ So breeding depends much on where it starts: rather several designs and short ro
 - the root pushes two in 28 of 30, and there is one more split one or two steps on (24 of 30); then ladders.
 - three quarters to 95% of all that push somebody are pulled back by it once.
 - weight goes by partners (3.57: 15.9, 17.0, 18.6, 18.8, 19.3 for 1 to 5) and by the way from the root (19.5 at the root, 16.6 from 8 steps on): the front has room, the back does not.
+
+## 14:20 to 14:50: designs by hand (the user asked), from what the best ones have in common
+
+- `family_tree.py` draws a flyer as a tree of pushes. The root is the heaviest one in the best at 3 and 3.57 bps (11, 19) and in the best towards PL13 (15): it needs another partner for every move, and pushes two or three.
+- **A mutual pair** (`pair.py`): a helper with a gap in its word (01011, 011011, 0111011) moves the root three times as one partner and is pushed by it twice; one third segment pushes all that is left of the helper, at all three speeds. Few partners, and still **much too heavy**: 12.0 against 10.7 (3 bps), 18.0 against 15.0 (3.33), 22.7 against 20.8 (3.57), 12,000 steps each.
+  Where another segment pulls the root in place of the helper pushing it, it is up to 3 PL lighter. So pushes in both directions between two segments cost a lot, pulls little: the number of partners alone does not say what a segment weighs.
+- **One ladder and leaves** (`leaves.py`): the best graph at 3 bps is one plain ladder with one odd leaf, that pulls the root once and is pushed by the root and one more. Generalised: a ladder covers some moves of the root, leaves the others (one at 3 bps, two at 3.33 and 3.57).
+  3 bps: 10 segments, middle of five builds of 36,000 steps 10.80, the best known one with 16 segments 10.67 (`duel.py`). 3.33 bps: 16 segments 16.50, against 15.00. 3.57 bps: 22.75 against 20.83. Ladders in front of the leaves make it heavier.
+- `breed.py` made no children at all in 50 minutes at 3.33 bps: like with the long builds it did not know that they can be good. Now it is unsure about that too and tries some. Not raced yet.
+- 50 minutes from nothing with the score: 3.33 bps level 14.83 (27 segments, 6 blocks from PL14; the older families 14.8, 14.86 and 14.0), 3.57 bps 19.50 (44 segments; older 18.88). So **not better than the old way yet**.
