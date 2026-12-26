@@ -78,3 +78,13 @@ To do: count only the blocks above the limit, and stop at one: then a PL14 is al
 - **One rule for all speeds with m moves in a row in 2m + 4 ticks**: only one that starts 4 ticks later can push, and then all moves; the pull of move k comes from one that starts 2k ticks later. So a root needs m partners, and with m odd one chain has all starts (one root), with m even two families (two roots, or a bridge).
   With three or more moves and only one rest (3.75 bps as mmmw, 4 bps as mmmmw) there are no such pushes or pulls at all.
 - Plain ladders, one build of 30,000 steps (`trees.py --shapes`; record in the bank): 3.57 bps **PL21** with 18 (19), 3.75 PL26 with 14+14 (22), 3.89 PL30 with 30 (27), 4 bps PL34 with 20+20 (30). At 3.33 bps the same gave PL16, and breeding and long builds then PL14.
+
+## 03:05 to 03:40: what limits the PL?
+
+- **No single segment stands in the way of PL12 at 3.33 bps.** Over all builds here up to PL15, ordinary ladder segments (pushed three times, pulled once, pushing one and pulling one) got down to 10, front ends to 9. The one that is only pulled was never below 14 in 284 cases, but nobody had asked for it: when it counts 2 to 4 blocks more than it weighs (`press.py`, `extra` in the timing), it gets down to **13 and 12**, with the others at 15 and 16
+  after short builds (60,000 steps). So the work has to be shared out better; that is not a proof that PL13 exists, all the lightest at once is another matter.
+- 3 bps, builds up to PL11: the only-pulled segment got down to 9 (2 of 300), ordinary ones to 7. So no single segment stands in the way of PL9 there.
+- 3 bps: long builds of the eight best bred graphs (200,000 steps, 4 each) stay at PL11, five of the 32 with one segment at 11.
+- 3.33 bps: 25 minutes of breeding from the PL14 and two others (40,000 steps, 268 builds): nothing lighter than PL15 at these steps.
+- 3.57 bps: 195 builds: plain ladder 21 to PL20 with 27 segments.
+- `tools/chain_floor.py` crashes with several workers when the memory is nearly full; one question takes more than 30 s then. Not asked yet.
