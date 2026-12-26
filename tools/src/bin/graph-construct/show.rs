@@ -69,7 +69,24 @@ pub fn known(options: &Options) {
     println!("{good} known, {bad} not");
 }
 
+/// Answers one graph after the other, each on a line: what was worked out about the words of one is still there for the next, which is most of the time.
+fn estimates() {
+    let mut text = String::new();
+    for line in std::io::stdin().lines().map(|line| line.expect("text")) {
+        if line == "end" {
+            println!("{}", Graph::read(&text).map_or("null".into(), |(graph, wish)| estimate::estimate(&graph, &wish).json(&graph)));
+            text.clear();
+        } else {
+            text += &line;
+            text.push('\n');
+        }
+    }
+}
+
 pub fn estimate(options: &Options) {
+    if options.has("--many") {
+        return estimates();
+    }
     let (graph, wish) = answer(Graph::read(&std::io::read_to_string(std::io::stdin()).expect("a graph")));
     let got = estimate::estimate(&graph, &wish);
     println!("{}", got.json(&graph));

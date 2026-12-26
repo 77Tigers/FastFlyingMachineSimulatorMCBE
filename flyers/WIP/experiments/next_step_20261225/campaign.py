@@ -17,10 +17,7 @@ def main():
     exe, end, rng = os.path.abspath(o.exe), time.time() + 60 * o.minutes, np.random.default_rng(0); os.makedirs(o.out + '/flyers', exist_ok=True); log = os.path.join(o.out, 'log.jsonl')
     E = lego.engines(exe, o.engines); graphs, _ = lego.pieces(E); graphs.update({f'engine: {n}': g for n, g in E.items()}); family = lambda name: name.split(':')[0]
     path = os.path.join(o.out, 'estimates.json'); guess = json.load(open(path)) if os.path.exists(path) else {}; new = [n for n in graphs if n not in guess]; print(len(graphs), 'graphs,', len(new), 'to estimate', flush=True)
-    def ask(n):
-        words = graphs[n][0]; lines = screen.text(graphs[n]).splitlines(); said = subprocess.run([exe, 'estimate'], input='\n'.join([f"graph {len(words)} {words[0].count('1')} {len(words[0])}", *(l for l in lines if l[0] == 'a'), 'steps 100', 'prefer ' + ' '.join(words)]) + '\n', capture_output=True, text=True).stdout
-        try: return json.loads(said)['loads']
-        except json.JSONDecodeError: return None
+    ask = lambda n: screen.loads_of(exe, graphs[n])
     with ThreadPoolExecutor(6) as pool: guess.update(zip(new, pool.map(ask, new)))
     json.dump(guess, open(path, 'w')); graphs = {n: g for n, g in graphs.items() if guess[n]}; print(len(graphs), 'estimated', time.strftime('%H:%M'), flush=True)
     belief = chances.learn(flyers.rows_of(os.path.join(here, 'track.jsonl'))); families = collections.defaultdict(Family); speed = [.06]  # seconds per segment and 1000 steps, learned below

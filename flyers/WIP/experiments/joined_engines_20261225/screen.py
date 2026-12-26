@@ -1,7 +1,7 @@
 """Graphs of any timing: reads them from flyers, puts them in order by the estimate, builds the best of every family in turns. For all speeds, and there is no push limit to aim for.
 A graph is (words, {(victim, kind, source): moves}): a word has a 1 for every tick at which its segment starts a move. `run(exe, out, minutes, graphs)`, with graphs = {'FAMILY: NAME': graph}. OUT/log.jsonl keeps all builds and goes on where it stopped,
 OUT/flyers the KEEP best flyers of every run."""
-import collections, json, os, re, statistics as st, subprocess, time
+import collections, json, os, re, statistics as st, subprocess, threading, time
 from concurrent.futures import ThreadPoolExecutor
 KEEP = 30
 def worth(loads, left=2):
@@ -33,11 +33,13 @@ def whole(g):
     while walk:
         for b in near[walk.pop()] - seen: seen.add(b); walk.append(b)
     return len(seen) == len(g[0])
-def estimate(exe, g):
-    lines = text(g).splitlines(); words = g[0]; ask = [f"graph {len(words)} {words[0].count('1')} {len(words[0])}", *(l for l in lines if l[0] == 'a'), 'steps 100', 'prefer ' + ' '.join(words)]
-    said = subprocess.run([exe, 'estimate'], input='\n'.join(ask) + '\n', capture_output=True, text=True).stdout
-    try: return worth(json.loads(said)['loads'])
-    except json.JSONDecodeError: return 999
+open_ones = threading.local()  # one program per thread that stays open: what it worked out about the words of one graph helps with the next
+def loads_of(exe, g):
+    """What every segment should weigh by the estimate, with the timing of the graph. None if it cannot tell."""
+    if not hasattr(open_ones, 'p') or open_ones.p.poll() is not None: open_ones.p = subprocess.Popen([exe, 'estimate', '--many'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+    lines = text(g).splitlines(); words = g[0]; p = open_ones.p
+    p.stdin.write('\n'.join([f"graph {len(words)} {words[0].count('1')} {len(words[0])}", *(l for l in lines if l[0] == 'a'), 'steps 100', 'prefer ' + ' '.join(words), 'end']) + '\n'); p.stdin.flush(); got = json.loads(p.stdout.readline() or 'null'); return got and got['loads']
+def estimate(exe, g): l = loads_of(exe, g); return worth(l) if l else 999
 def build(exe, g, steps, seed, path):
     """`steps`: per segment, as `graph-construct` counts them for a flyer of 10."""
     open(path + '.t', 'w').write(text(g)); said = subprocess.run([exe, 'build', '--timing', path + '.t', '--steps', str(steps * len(g[0]) // 10), '--seed', str(seed), '-o', path + '.flyer'], capture_output=True, text=True).stdout
