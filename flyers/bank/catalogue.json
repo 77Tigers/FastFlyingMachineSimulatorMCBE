@@ -1218,6 +1218,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl20/ladder_of_28_without_a_loop_357.flyer": {
+      "sha256": "77b2a53c474ad8c25a9aaf65947625f55294e85df6882a734373d569091cd1c9",
+      "ticks": 10000,
+      "distance": 3572,
+      "speed_bps": 3.572,
+      "extensions": 99999,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl20/push_pull_mmwmmw_tight12.flyer": {
       "sha256": "5b3c2390a6652bdf343562dc1d6456df9db9870913492c7b8851dbd9ba6262e8",
       "ticks": 10000,

@@ -1,6 +1,6 @@
 """Changes graphs a little at a time and judges them by real builds, not by the estimate, for any speed: breed.py EXE OUT MINUTES STEPS JOBS START.. [--rests 2] [--seed 1]
 START: a flyer or a timing file (.t), or a line of an earlier OUT/log.jsonl as FILE#NUMBER. A graph says for every move who makes it, by push or pull. A child has one to three moves made by somebody else, or an end segment more or less. Of four children the one that the estimate likes best is built. A short build is luck by a few tenths, so the score of
-a graph is what its builds are worth, halfway to what its parent is worth as long as there is one build only, and the best graphs are built again now and then. Half of the changes take work from the segments that were the heaviest in its lightest flyer. OUT/log.jsonl keeps all and goes on from there."""
+a graph is what its builds are worth, halfway to what its parent is worth as long as there is one build only, and the best graphs are built again now and then. Half of the changes take work from the segments that were the heaviest in its lightest flyer, and light ones get it more often. OUT/log.jsonl keeps all and goes on from there."""
 import argparse, collections, json, os, random, sys, threading, time
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.append(os.path.join(here, '..', 'joined_engines_20261225')); import screen, trees
 class Space:
@@ -29,9 +29,9 @@ class Space:
         found = {v}
         for _ in range(steps): found |= {b for a in found for b in links[a]}
         return found - {v}
-    def child(self, g, rng, heavy):
-        """heavy: segments that should lose work, half of the changes are about a move that one of them makes or that moves it."""
-        words, made = list(g[0]), dict(g[1]); kind = rng.random()
+    def child(self, g, rng, loads):
+        """loads: of its lightest flyer, or []. Half of the changes are about a move that one of the heaviest makes or that moves it, and light segments get work more often."""
+        words, made = list(g[0]), dict(g[1]); kind = rng.random(); heavy = [i for i, l in enumerate(loads) if l == max(loads)]
         if kind < .1 and len(words) > 3:  # an end that moves nobody, or that somebody else can stand in for, goes
             ends = [v for v in range(len(words)) if not any(s == v for _, s in made.values())]
             if not ends: return None
@@ -41,10 +41,10 @@ class Space:
             if not can: return None
             v = len(words); words.append(rng.choice(can)); made.update({(v, t): ('push', p) for t in self.moves(words[v])}); g = words, made
             if rng.random() < .5: return g
-            heavy = []
+            loads, heavy = [], []
         for _ in range(rng.choice((1, 1, 2, 3))):
             h = rng.choice(heavy) if heavy and rng.random() < .5 else None; v = rng.choice(sorted({x for (x, _), (_, s) in made.items() if h in (x, s)})) if h is not None else rng.randrange(len(words))
-            near = self.near((words, made), v, rng.choice((1, 2, 2, 3))) - ({h} if h != v else set()); s = rng.choice(sorted(near) or [v]); k = rng.choice(('push', 'pull', 'pull')); can = sorted(self.by[k][words[s], words[v]]) if s != v else []
+            near = self.near((words, made), v, rng.choice((1, 2, 2, 3))) - ({h} if h != v else set()); near = sorted(near) or [v]; s = rng.choices(near, [1.5 ** (min(loads) - loads[x]) for x in near] if loads else None)[0]; k = rng.choice(('push', 'pull', 'pull')); can = sorted(self.by[k][words[s], words[v]]) if s != v else []
             if h not in (None, v): can = [t for t in can if made[v, t][1] == h]
             if not can: return None
             if k == 'push' and rng.random() < .5: made.update({(v, t): (k, s) for t in can})
@@ -56,8 +56,8 @@ def main():
     def parse(text): p = [l.split() for l in text.splitlines()]; return [l[1] for l in p if l[0] == 'word'], {(int(l[1]), l[2], int(l[3])): int(l[4]) for l in p if l[0] == 'arrow'}
     key = lambda g: json.dumps([g[0], sorted([list(a), b] for a, b in space.arrows(g)[1].items())])
     def put(g, parent, worths, loads=None):
-        k = key(g); pool.setdefault(k, dict(g=g, parent=parent, worths=[], heavy=[]))['worths'] += worths
-        if loads and worths[0] <= min(pool[k]['worths']): pool[k]['heavy'] = [i for i, l in enumerate(loads) if l == max(loads)]
+        k = key(g); pool.setdefault(k, dict(g=g, parent=parent, worths=[], loads=[]))['worths'] += worths
+        if loads and worths[0] <= min(pool[k]['worths']): pool[k]['loads'] = loads
     for s in o.start:
         name, _, number = s.partition('#'); words, arrows = parse(screen.rows_of(name)[int(number)]['text']) if number else parse(open(s).read()) if s.endswith('.t') else screen.read(exe, s)
         if not space: space = Space(exe, words[0].count('1'), len(words[0]), o.rests)
@@ -75,7 +75,7 @@ def main():
             if len(e['worths']) < 6 and rng.random() < .35 / max(1, len(e['worths']) - 1): return e['g'], e['parent'], len(e['worths']) + 1 + 100 * rng.randrange(50)
             up = score(e); kids = []
             for _ in range(200):
-                c = space.child(e['g'], rng, e['heavy'])
+                c = space.child(e['g'], rng, e['loads'])
                 if c and key(c) not in pool and screen.whole(space.arrows(c)) and c[1] != e['g'][1]: kids.append(c)
                 if len(kids) == 4: break
         said = [(screen.estimate(exe, space.arrows(c)), i) for i, c in enumerate(kids)]

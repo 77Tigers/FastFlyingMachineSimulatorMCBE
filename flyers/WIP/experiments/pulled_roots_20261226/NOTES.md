@@ -88,3 +88,10 @@ To do: count only the blocks above the limit, and stop at one: then a PL14 is al
 - 3.33 bps: 25 minutes of breeding from the PL14 and two others (40,000 steps, 268 builds): nothing lighter than PL15 at these steps.
 - 3.57 bps: 195 builds: plain ladder 21 to PL20 with 27 segments.
 - `tools/chain_floor.py` crashes with several workers when the memory is nearly full; one question takes more than 30 s then. Not asked yet.
+
+## 03:50 to 04:40: work goes to light segments
+
+`breed.py` hands work from the heaviest segments mostly to light ones now. `round.sh`: one round of breeding and long builds for one speed.
+
+- 3.57 bps: PL20 with two of 28 at 20 (300,000 steps), 2 blocks from the PL19 of the bank (six at 19). Bank: `pl20/ladder_of_28_without_a_loop_357`, no push loop.
+- 3.33 bps: of 24 long builds none is PL14, but three have a single segment at 15, and the best has only 7 blocks too many for PL13 (15 14 14 14 14 14 13 ..); the PL14 of the bank has 11.
