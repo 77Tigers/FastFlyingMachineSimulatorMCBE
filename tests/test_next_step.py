@@ -92,6 +92,7 @@ class Here(unittest.TestCase):
         for i in sorted(range(600), key=lambda i: builds[i][0][1])[:120]:
             builds[i].append(build(levels[i], 324_000))
         new = Learned().from_builds(builds)
+        self.assertLess(new.unsure, Learned().unsure)
         real, naive = (float(f(324_000, 20) - f(12_000, 20)) for f in (truth.lighter, Learned().lighter))
         self.assertLess(abs(float(new.lighter(324_000, 20) - new.lighter(12_000, 20)) - real), abs(naive - real) / 2)
 

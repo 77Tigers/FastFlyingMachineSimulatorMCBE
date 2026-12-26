@@ -95,7 +95,7 @@ class Search:
         ladder = [next_step.REFERENCE]  # three times as many until the time is over
         while always + pace * ladder[-1] * 3 * next_step.USUAL / 1e6 < left:
             ladder.append(ladder[-1] * 3)
-        score, steps = next_step.scores([o[0] for o in options], self.best, ladder, left)
+        score, steps = next_step.scores([o[0] for o in options], self.best, ladder, left, self.learned.guess(self.rng))
         score /= [1 + self.nothing[kind, what if kind == 'design' else name] for (_, kind, what), name in zip(options, [None] * len(sizes) + [name for name in self.known for _ in range(2)])]
         best = max(range(len(score)), key=lambda i: (score[i], self.rng.random()))
         return float(score[best]), options[best][1], int(steps[best]), options[best][2]

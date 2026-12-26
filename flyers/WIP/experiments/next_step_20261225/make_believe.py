@@ -21,9 +21,10 @@ class Space:
 
 class World:
     """Truth: the level of every graph."""
+    curve = -0.19, 0.0  # 3.33 bps
     def __init__(self, seed, middle=17.0, spread=0.55, size=22):
         self.rng, self.level, self.about = random.Random(seed), {}, (middle, spread, size)
-        self.truth = next_step.Learned(curve=(-0.19, 0.0), luck=0.34)  # 3.33 bps
+        self.truth = next_step.Learned(curve=self.curve, luck=0.34)
     def new(self, size, level):
         name = str(len(self.level)); self.level[name] = level
         return [name] * size, {}
@@ -66,8 +67,11 @@ def run(job):
 
 
 def as_is(): pass
+def no_guess(): next_step.Learned.guess = lambda self, rng: self
+def steep(): World.curve = (-0.37, 0.0)  # 3.57 bps
+def steep_no_guess(): steep(); no_guess()
 def whole_pl(): next_step.gain = lambda best, middle, spread: sum(next_step.below(math.ceil(best + 1e-9) - k, middle, spread) for k in range(1, 5))  # only another PL counts
-WAYS = dict(as_is=as_is, whole_pl=whole_pl)
+WAYS = dict(as_is=as_is, whole_pl=whole_pl, no_guess=no_guess, steep=steep, steep_no_guess=steep_no_guess)
 
 
 def main():

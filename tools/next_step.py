@@ -47,6 +47,7 @@ def normal(z):
 class Learned:
     """What is known of all graphs of a search. The numbers here are the middle of 3, 3.33 and 3.57 bps; they differ much from speed to speed, so a search begins with them and learns its own (`here`)."""
     curve: tuple = (-0.2, 0.0)  # the level after more steps: per log of the steps, and per its square
+    unsure: float = 0.15  # how far off the first number of the curve may be
     large: float = 0.0  # what is added to the curve per log of the steps for e times as many segments: large flyers gain more, never less
     luck: float = 0.35  # how much builds of one graph differ
     own: float = 0.15  # how much graphs differ in what more steps give them, from about 8 times the steps on
@@ -97,7 +98,7 @@ class Learned:
         for s in set(steps[:, 0]):
             first[steps[:, 0] == s] = np.median(seen[steps[:, 0] == s, 0])
         before = np.array([*self.curve, self.large, math.log(self.luck), math.log(self.own), math.log(0.7)])
-        doubt = np.array([0.3, 0.05, 0.2, 0.4, 0.5, 0.5])
+        doubt = np.array([self.unsure, 0.05, 0.2, 0.4, 0.5, 0.5])
 
         def with_(p):
             return dataclasses.replace(self, curve=(float(min(-0.01, p[0])), float(p[1])), large=float(min(0, p[2])), luck=math.exp(p[3]), own=math.exp(p[4]))
@@ -116,7 +117,15 @@ class Learned:
                 variance[:n] *= 1 - share
             return total
 
-        return with_(minimize(unlikely, before, method='BFGS', options=dict(maxiter=40)).x)
+        found = minimize(unlikely, before, method='BFGS', options=dict(maxiter=40)).x
+        step = np.diag(doubt / 20)
+        bent = np.array([[unlikely(found + i + j) - unlikely(found + i - j) - unlikely(found - i + j) + unlikely(found - i - j) for j in step] for i in step]) / (4 * np.outer(doubt / 20, doubt / 20))
+        spread = np.linalg.pinv(bent)[0, 0]  # of the first number of the curve, whatever the others are
+        return dataclasses.replace(with_(found), unsure=min(self.unsure, math.sqrt(spread)) if spread > 0 else self.unsure)
+
+    def guess(self, rng):
+        """One of the curves that are possible. A search that uses another one for every step tries long builds now and then for as long as it does not know what they give, and stops that by itself when it does."""
+        return dataclasses.replace(self, curve=(min(-0.01, rng.gauss(self.curve[0], self.unsure)), self.curve[1]))
 
 
 class Graph:
@@ -149,10 +158,10 @@ def gain(best, middle, spread):
     return np.maximum(0, spread * (z * normal(z) + np.exp(-z * z / 2) / math.sqrt(2 * math.pi)))
 
 
-def scores(known, best, ladder, left=math.inf):
-    """For every graph (all with the same `learned`) the best that can be done with it now, for all numbers of steps in `ladder`: (PL per second, steps), as two arrays. best: the level of the best flyer. What takes more than the `left` seconds is worth nothing.
+def scores(known, best, ladder, left=math.inf, learned=None):
+    """For every graph (all with the same `learned`, if none is given) the best that can be done with it now, for all numbers of steps in `ladder`: (PL per second, steps), as two arrays. best: the level of the best flyer. What takes more than the `left` seconds is worth nothing.
     That is a build that may itself get below the best flyer, or a shorter one that shows whether a longer one is worth it. Its price is the PL per second at which both together just break even."""
-    learned, ladder = known[0].learned, np.asarray(ladder, float)
+    learned, ladder = learned or known[0].learned, np.asarray(ladder, float)
     middle, variance, size, new = (np.array([getattr(g, name) for g in known], float)[:, None] for name in ('middle', 'variance', 'size', 'builds'))
     always, pace = learned.seconds
     seconds = always + pace * ladder * USUAL / 1e6 * np.ones_like(size)  # as if all were of the same size: that large ones take longer must not count against them, as they are where the lightest ones are likely to be
