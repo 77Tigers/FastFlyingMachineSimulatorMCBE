@@ -10,6 +10,9 @@ use fastflyer::Flyer;
 use fastflyer_tools::construct::{import, layout::Layout, plan::Plan, timing::Timing};
 use options::Options;
 
+#[global_allocator]
+static MEMORY: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 struct Command {
     name: &'static str,
     /// What comes after the name, and what it is for.
