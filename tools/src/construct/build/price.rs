@@ -52,6 +52,11 @@ pub fn weight(loads: &[usize]) -> f64 {
     loads.iter().map(|&l| 1.6f64.powi(l as i32)).sum::<f64>().log(1.6)
 }
 
+/// How many blocks are too many for this push limit, all segments together.
+pub fn too_many(loads: &[usize], limit: usize) -> usize {
+    loads.iter().map(|&l| l.saturating_sub(limit)).sum()
+}
+
 /// How light a flyer is, lower is lighter: the PL, and after the point how heavy its segments are together.
 pub fn score(loads: &[usize]) -> f64 {
     let most = loads.iter().copied().max().unwrap_or(0);
@@ -189,5 +194,16 @@ impl Builder<'_> {
 
     pub(super) fn energy(&self, weights: &Weights) -> f64 {
         self.price.all(&self.felt(weights))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::too_many;
+
+    #[test]
+    fn only_blocks_above_the_limit_are_too_many() {
+        assert_eq!(too_many(&[17, 15, 14, 9], 14), 4);
+        assert_eq!(too_many(&[14; 40], 14), 0);
     }
 }

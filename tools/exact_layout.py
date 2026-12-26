@@ -318,8 +318,13 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
     # besides that something at random, so that rounds wander among the layouts that are as good
     pieces, few = [], getattr(a, 'pieces', False)  # where each piece of a segment starts
     if a.hard or a.fewest or few: M.add(sum(e for s, _, e in over if s in free or not getattr(a, 'part', False)) == 0)
+    aim, lazy = getattr(a, 'aim', None) or {}, getattr(a, 'lazy', False) and not few and 'whole' not in off
+    for s, load, _ in over:
+        if s in aim and s in free: M.add(load <= aim[s])
+    if getattr(a, 'leave', 0):  # so many blocks of the free ones have to go somewhere else
+        old = [glue[s, at] for s in free for at, k in now[s].items() if k == 'Glue' and (s, at) in glue]; M.add(sum(old) <= len(old) - a.leave)
     if a.fewest: M.minimize(sum(sizes))
-    elif a.hard or few: pass
+    elif a.hard or few or aim: pass
     else: M.minimize(sum(100 * e for _, _, e in over) + sum(rng.randrange(4) * load for s, load, _ in over if s in free))
     # one piece: glue takes along all that touches it, but slick blocks, and every block pushes what is in front of it. Something flows from one block
     # of the core along those ways, and each block uses up one. Only the core brings it to the core, by glue
@@ -336,7 +341,12 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
                         for table in (glue, other, slick): M.add_implication(table[s, at], there)
                 M.add(first <= k).only_enforce_if(there); M.add(last >= k).only_enforce_if(there)
         M.add(sum(ends) + 1 <= sizes_of[s])
-    for s in free if 'whole' not in off else ():
+    if lazy:  # flows make the question hard: first only that each block touches glue, and further below a cut for every way in which an answer falls apart. Here all glue holds together, also what is only pushed
+        for (s, at), v in glue.items():
+            if s not in free: continue
+            M.add_implication(v, core[s, at]); by = [glue[s, to] for dx, dy, dz in DIRS if (s, to := (at[0] + dy, at[1] + dz, at[2] + dx)) in glue]; hint[core[s, at]] = hint[v]
+            for table in (glue, other, slick): M.add_bool_or(~table[s, at], *by)
+    for s in free if 'whole' not in off and not lazy else ():
         cells, flow = [at for f, at in glue if f == s], collections.defaultdict(list)
         used = {at: glue[s, at] + other[s, at] + slick[s, at] for at in cells}
         for at in cells:
@@ -360,7 +370,14 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
     if a.no_hint: M.clear_hints()
     solver = cp_model.CpSolver(); solver.parameters.max_time_in_seconds = a.time; solver.parameters.num_workers = a.jobs; solver.parameters.random_seed = rng.randrange(1 << 30); solver.parameters.log_search_progress = a.verbose
     for one in a.set.split(): name, value = one.split('='); setattr(solver.parameters, name, type(getattr(solver.parameters, name))(int(value)))
-    status = solver.solve(M); found = status in (cp_model.OPTIMAL, cp_model.FEASIBLE)
+    status = solver.solve(M); end = time.time() + a.time - solver.wall_time
+    while lazy and status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        cuts = apart(M, solver, free, glue)
+        if not cuts: break
+        if time.time() > end: status = cp_model.UNKNOWN; break
+        M.clear_hints(); [M.add_hint(v, solver.value(v)) for v in hint if isinstance(v, cp_model.IntVar)]
+        solver.parameters.max_time_in_seconds = max(1, end - time.time()); status = solver.solve(M)
+    found = status in (cp_model.OPTIMAL, cp_model.FEASIBLE)
     loads = {s: solver.value(l) for s, l, _ in over} if found else {}
     total = sum(max(0, l - a.pl) for l in loads.values())
     if not a.quiet: print(f'{time.time() - began:.0f} s: free {free}, {len(glue)} cells, {len(place)} pistons, {len(seen)} clashes:', solver.status_name(status), 'over', total, 'at least', max(0, int(-(-(solver.best_objective_bound - 3 * 40 * len(free)) // 100))) if found and not a.hard and not a.fewest else '', list(loads.values()), f'{solver.objective_value:.0f} blocks besides the pistons, at least {solver.best_objective_bound:.0f}' if found and a.fewest else '', flush=True)
@@ -382,6 +399,24 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
         for v, q, at, _, _ in place:
             if solver.value(v): p = image(q, g); pistons.append(({**p.raw, 'column': column.setdefault(p.key, len(column))}, (*g.lane(*at[:2]), at[2] + g.ahead)))
     return dict(cells=cells, pistons=pistons, pieces={s: l - a.pl + 1 for s, l in loads.items()} if few else {}), total, loads
+
+def apart(M, solver, free, glue):
+    """For every free segment whose glue is in pieces: from glue of a piece to glue of another there is only a way through more glue around the first piece, as a block that is no glue takes nothing along behind it. (That
+    every block touches glue is asked from the start.) Returns how many such cuts it added."""
+    cuts = 0
+    for s in free:
+        left, pieces = {at for (f, at), v in glue.items() if f == s and solver.value(v)}, []; near = lambda at: [(at[0] + dy, at[1] + dz, at[2] + dx) for dx, dy, dz in DIRS]
+        while left:
+            todo = [left.pop()]; piece = set(todo)
+            while todo:
+                for to in near(todo.pop()):
+                    if to in left: left.discard(to); piece.add(to); todo.append(to)
+            pieces.append(piece)
+        for piece in pieces if len(pieces) > 1 else ():
+            wall = sum(glue[s, at] for at in {to for at in piece for to in near(at) if (s, to) in glue} - piece)
+            for u in piece:
+                for v in set().union(*pieces) - piece: M.add(wall >= glue[s, u] + glue[s, v] - 1); cuts += 1
+    return cuts
 
 def in_pieces(cells):
     """How many pieces some blocks (kind, y, z, x) of a segment are: glue holds what touches it, and what is behind a block pushes it."""
@@ -412,6 +447,7 @@ def main():
     add('--part', action='store_true', help='with --hard: only the free segments have to be light enough'); add('--fewest', action='store_true', help='the fewest blocks that stay under the push limit')
     add('--pieces', action='store_true', help='segments may be in several pieces, but as few as possible: how far this is from a flyer with that push limit. With --rounds it goes on until every segment is in one piece')
     add('--case', type=int, nargs='+', metavar='SEGMENT NUMBER', help='only a part of the question, by where the pushers of these segments are: tools/cases.py asks them all')
+    add('--lazy', action='store_true', help='in one piece by cuts instead of flows: often much quicker'); add('--aim', type=lambda t: {int(x.split(':')[0]): int(x.split(':')[1]) for x in t.split(',')}, help='limits for some segments, like 3:15,4:14, instead of a goal: any layout that keeps them will do')
     add('--slick', action='store_true', help='also with glazed terracotta'); add('--relays', action='store_true', help='also with power through the glue of another segment where the flyer does not have that yet'); add('--quiet', action='store_true'); add('--no-hint', action='store_true')
     add('--off', nargs='*', default=[], choices=RULES, help='leaves out rules, to see what they cost: ' + '; '.join(f'{k}: {v}' for k, v in RULES.items()))
     add('--set', default='', help='more parameters of the solver: NAME=NUMBER ..')

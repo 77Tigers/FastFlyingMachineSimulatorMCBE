@@ -1,6 +1,6 @@
 //! What the constructor knows about a flyer, a timing or a graph.
 use super::{open, options::Options, plan};
-use fastflyer_tools::construct::{behaviours::{behaviours, Job}, bits::Bits, build::{known, trial::Bench}, estimate::{self, Graph}, layout::{Cell, Kind, Layout}, physics::{Atom, Carry, Piston, Role, Shot, Track, World}, plan::Plan, schedule, timing::{word, Timing, Without}};
+use fastflyer_tools::construct::{behaviours::{behaviours, Job}, bits::Bits, build::{known, too_many, trial::Bench}, estimate::{self, Graph}, layout::{Cell, Kind, Layout}, physics::{Atom, Carry, Piston, Role, Shot, Track, World}, plan::Plan, schedule, timing::{word, Timing, Without}};
 use std::collections::BTreeSet;
 
 /// Stops with a reason when there is no answer.
@@ -69,7 +69,24 @@ pub fn known(options: &Options) {
     println!("{good} known, {bad} not");
 }
 
+/// Answers one graph after the other, each on a line: what was worked out about the words of one is still there for the next, which is most of the time.
+fn estimates() {
+    let mut text = String::new();
+    for line in std::io::stdin().lines().map(|line| line.expect("text")) {
+        if line == "end" {
+            println!("{}", Graph::read(&text).map_or("null".into(), |(graph, wish)| estimate::estimate(&graph, &wish).json(&graph)));
+            text.clear();
+        } else {
+            text += &line;
+            text.push('\n');
+        }
+    }
+}
+
 pub fn estimate(options: &Options) {
+    if options.has("--many") {
+        return estimates();
+    }
     let (graph, wish) = answer(Graph::read(&std::io::read_to_string(std::io::stdin()).expect("a graph")));
     let got = estimate::estimate(&graph, &wish);
     println!("{}", got.json(&graph));
@@ -87,6 +104,19 @@ pub fn options(options: &Options) {
 pub fn timing(options: &Options) {
     let layout = answer(open(options.word(0, "FLYER")));
     print!("loads {:?}\n{}", layout.loads(), answer(Timing::of(&layout)).write());
+}
+
+pub fn ranking(options: &Options) {
+    let mut found: Vec<([usize; 3], Vec<usize>, &str)> = options.from(0).iter().map(|file| {
+        let mut loads = answer(open(file)).loads();
+        loads.sort_unstable_by(|a, b| b.cmp(a));
+        let most = loads[0];
+        ([most, too_many(&loads, most - 1), too_many(&loads, most.saturating_sub(2))], loads, file.as_str())
+    }).collect();
+    found.sort();
+    for ([most, next, after], loads, file) in found {
+        println!("PL {most}, {next} too many for {}, {after} for {} {loads:?} {file}", most - 1, most.saturating_sub(2));
+    }
 }
 
 pub fn check(options: &Options) {

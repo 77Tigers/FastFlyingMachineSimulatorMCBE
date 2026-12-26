@@ -67,3 +67,5 @@ __pycache__/
 # Claude Code personal settings and timed-session deadline
 .claude/settings.local.json
 .claude/deadline
+# All builds as a database: made again from the logs with flyers/data/builds.py.
+/flyers/data/*.sqlite

@@ -278,3 +278,7 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 16,ring_of_6_with_two_pulling_chains_333,9,3343,3334,232,53332
 16,nine_segments_loop_of_three_at_42_333,6,3340,3334,124,30000
 15,two_engines_grown_together_333,6,3340,3334,240,60000
+11,pulling_only_mmww_2p5,11,2511,2500,105,25000
+15,ladder_of_20_without_a_loop_333,1,3335,3334,269,66668
+15,one_block_from_pl14_333,14,3348,3334,281,70001
+14,twenty_one_segments_333,15,3349,3334,280,70002

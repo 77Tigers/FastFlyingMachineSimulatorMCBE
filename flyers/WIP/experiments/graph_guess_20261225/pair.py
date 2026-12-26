@@ -6,7 +6,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)) + '/../pl14_theory_20
 def options():
     p = argparse.ArgumentParser(); add = p.add_argument; add('flyer'); add('arm', type=int); add('others'); add('seconds', type=float); add('out'); add('pl', type=int, nargs='?', default=14); add('--margin', type=int, default=1); add('--ring', type=int, default=2); add('--box', default='1x4,1x5,2x3,2x4,3x3'); add('--slide', nargs='*', default=[]); add('--off', nargs='*', default=[]); add('--jobs', type=int, default=5); add('--each', type=int, default=1); return p.parse_args()
 def one(job):
-    o, box, seed = job; b = tuple(map(int, box.split('x'))); w, W = V.world(o.flyer); P = V.pistons(w, W); every = V.freed(w, W, P); feeds = [V.feeder(W, w, q) for q in P]; by = {m.split(':')[0]: int(m.split(':')[1]) for m in o.slide}
+    o, box, seed = job; b = tuple(map(int, box.split('x'))); w, W = V.world(o.flyer); P = V.pistons(w, W); every = V.freed(w, W, P); feeds = [V.feeder(W, w, q, True) for q in P]; by = {m.split(':')[0]: int(m.split(':')[1]) for m in o.slide}
     every = [(q, x + by.get(f"{q.victim}{'l' if q.sticky else 'p'}", 0), who, l) for q, x, who, l in every]; new = [o.arm] + list(map(int, o.others.split(','))) if o.others != '-' else [o.arm]
     flat = {s: {tuple(c[2:]): C.KIND.get(c[1], 'R') for c in w['cells'] if c[0] == s} for s in new}; core = sorted(new); index = [i for i, p in enumerate(every) if p[2] & set(core)]; r = o.ring
     a = argparse.Namespace(near=0, margin=o.margin, below=2, shift=0, loose=False, verbose=False, off=o.off, hard=True, plain=True, jobs=o.each, pl=o.pl, aim={}, time=o.seconds, extra=None, only={o.arm: {(y, z) for y in range(b[0]) for z in range(b[1])}})

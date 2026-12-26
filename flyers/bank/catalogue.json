@@ -156,6 +156,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl11/pulling_only_mmww_2p5.flyer": {
+      "sha256": "7560a2b1009ca8428782a47d2297bee0befb52afa2ea2953955a96710c5fc191",
+      "ticks": 10000,
+      "distance": 2500,
+      "speed_bps": 2.5,
+      "extensions": 25000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl11/shoving_ring_of_three_2p5.flyer": {
       "sha256": "dd21dd5826872703a2c948c7ae7d9fe18d8f8bfb45bbb39b83ab142ba0027453",
       "ticks": 10000,
@@ -453,6 +462,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl14/twenty_one_segments_333.flyer": {
+      "sha256": "1fc8432ab6b1d9555a2ca0efae5bd274e397edb907848b432186b8b7da9ba871",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
+      "extensions": 70002,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl14/upright.flyer": {
       "sha256": "57a708d07320f751657eedfafd9580bb5670552521825290940fc1b8aedb2fb0",
       "ticks": 10000,
@@ -504,6 +522,15 @@
       "distance": 3000,
       "speed_bps": 3.0,
       "extensions": 57000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl15/ladder_of_20_without_a_loop_333.flyer": {
+      "sha256": "95cce58a60d864637b720c0a8fc58f6308b48c0550ac84a6032e5d52ac23f8e1",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
+      "extensions": 66668,
       "extension_failures": 0,
       "endpoint_conserved": true
     },
@@ -576,6 +603,15 @@
       "distance": 3000,
       "speed_bps": 3.0,
       "extensions": 240000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl15/one_block_from_pl14_333.flyer": {
+      "sha256": "3f7427bc904e77dac33293f6bfa1b2053bcd85344eef6291f04f8ea476b2d27b",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
+      "extensions": 70001,
       "extension_failures": 0,
       "endpoint_conserved": true
     },

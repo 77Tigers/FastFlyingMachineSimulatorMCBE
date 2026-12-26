@@ -36,14 +36,18 @@ const COMMANDS: &[Command] = &[
     Command { name: "behaviours", usage: "WORD...", help: "what pistons can do between segments with these words", flags: &[], values: &[], run: show::behave },
     Command { name: "known", usage: "FLYER...", help: "does `behaviours` have what the pistons of these flyers do?", flags: &[], values: &[], run: show::known },
     Command {
-        name: "estimate", usage: "[--why]", help: "the push limit that a graph should need and a timing for it, as JSON (the graph on standard input: see construct/estimate.rs). --why: its pistons",
-        flags: &["--why"], values: &[], run: show::estimate,
+        name: "estimate", usage: "[--why | --many]", help: "the push limit that a graph should need and a timing for it, as JSON (the graph on standard input: see construct/estimate.rs). --why: its pistons. --many: stays open, for graphs that each end with a line \"end\"; one line per answer, null for what is no graph",
+        flags: &["--why", "--many"], values: &[], run: show::estimate,
     },
     Command {
         name: "options", usage: "MOVES CYCLE RESTS [even]", help: "all words, and the pushes and pulls that are possible between any two of them, as JSON",
         flags: &[], values: &[], run: show::options,
     },
     Command { name: "timing", usage: "FLYER", help: "the timing of a flyer, as `build` reads it", flags: &[], values: &[], run: show::timing },
+    Command {
+        name: "close", usage: "FLYER...", help: "the PL of each flyer, and how many blocks are too many for the next two push limits, the lowest first",
+        flags: &[], values: &[], run: show::ranking,
+    },
     Command { name: "check", usage: "FLYER...", help: "does the constructor's physics accept these flyers?", flags: &[], values: &[], run: show::check },
     Command {
         name: "read", usage: "FLYER...", help: "can the builder go on from these flyers? If not, what it would have to build anew, and why",

@@ -112,3 +112,92 @@ The solver (`solve.py`): each segment at 15 alone or with one neighbour, one blo
 - `factory.py`, 35 minutes: 22 flyers from nothing, **8 of them with 4 above 14 in 18 segments at once** (600,000 steps). 7 polished for 60 s: one gets to 3 (`15 15 15`, 230 of 252, another layout), the others stay at 4; 180 and 480 s more add nothing.
 
 So the graph gives 3 or 4 again and again, always with about 230 in all. More flyers of it will not reach PL14; other graphs may. `mixes.py` makes them from two different engines.
+
+## Two different engines (`mixes.py`, 18:59 to 19:35)
+
+Two engines exchange the sources of one arrow each, everything from nothing, 200,000 steps per 18 segments, 2 seeds, 165 builds over 15 pairs; blocks above 14 per engine:
+
+| pair | mean | best |
+| --- | --- | --- |
+| `eight_segments_two_at_15` twice | 3.5 | 2.0 |
+| `nine_segments_one_at_16` twice | 4.0 | 2.0 |
+| nine with eight | 4.5 | 3.0 |
+| eight with the six of `mmmmww_only_from_nothing` | 5.0 | 3.0 |
+| the six twice | 5.2 | 4.0 |
+| all pairs with an engine of ten segments | 5.9 to 8.5 | 4.0 |
+
+So small engines grow together best, and two different ones are no better than the same one twice so far. The best single exchange: a pull that is one move anyway (`1<3 with 1<3`).
+
+**A mistake in this run and in the climb of 14:25 (the user saw it):** both looked at means over the segments. The estimates were put in order by the mean load (it ranked 101 twins as well as anything else, 0.84, but those all had 18 segments), and the price of the climb had
+0.9 of the mean load in it. A mean gets better by long chains far in front that do nothing but be light. The results in the table count only what is above 14. Now everything uses `worth`, see below.
+
+## Lego (the user's idea, 19:15)
+
+A piece is an engine with a gap (a segment lacks N moves) and a plug (a segment that can move something N times). The total may go up as long as it gets even: the best twins have 22 blocks to spare. `lego.py`: rings of 2 and 3 copies, the copies of three also a third of a cycle apart, so that the plug is another
+segment than the one that it replaces; engines that fill a gap for nothing in return; with `--more` two gaps and two plugs per engine.
+
+## What is a flyer worth? One score for every speed (19:35 to 20:00, asked for by the user)
+
+`worth` (`graph-construct worth FLYER..`, `tools/src/construct/build/price.rs`): the push limit, with a fraction, at which only about 2 blocks would be too many. No goal, no speed in it. A first version counted the distance to PL14; that was too special.
+
+`closeness.py`: of two flyers of one graph that were polished the same way, how often does the one with the better number also end better? In %, the mean of three ways to say 'better' (PL; PL and then all; blocks above a limit).
+
+| | 11 graphs, 2.5 to 3.9 bps, 208 flyers, 5 s of polishing (`other_speeds_pairs.jsonl`) | 3.33 bps, 371 flyers, 75 to 180 s (`polished_pairs.jsonl`) |
+| --- | --- | --- |
+| **worth** | 76.3 | 87.3 |
+| the builder's score (PL first, then all) | 76.6 | 85.8 |
+| sum of 2^load | 75.1 | 84.1 |
+| blocks above the next limit | 73.5 | 67.2 |
+| PL alone | 71.2 | 69.5 |
+
+So `worth` is as good as the builder's score, a little better near a hard limit, and the PL alone is poor. How many blocks are left (1 to 3) hardly matters. By `worth` the closest whole flyers to PL14 at 3.33 bps are `eight_segments_two_at_15` (14.32) and `nine_segments_written_by_guess` (14.38); the twins with three at 15 are at 14.64.
+
+`screen.py`, `lego.py` (which now also does what `mixes.py` did), `factory.py` and `polish.py` work for any speed and timing: a segment can stand in for another one if it moves at the same ticks.
+
+## Lego, first run (19:34 to 20:02): giving for nothing is best, rings of three are worst
+
+Engines of 9, 8 and 6 segments, the best graph of each family by the estimate, 2 builds of 200,000 steps per 18 segments, what the flyers are worth:
+
+| family | builds | middle | best |
+| --- | --- | --- | --- |
+| eight_two_at_15 gives eight_two_at_15 | 3 | 14.65 | 14.61 |
+| nine_one_at_16 gives eight_two_at_15 | 2 | 14.76 | 14.72 |
+| eight_two_at_15 gives mmmmww_only_from_nothing | 2 | 14.79 | 14.73 |
+| nine_one_at_16 ring of 2, 0 ticks | 2 | 14.85 | 14.77 |
+| nine_one_at_16 gives mmmmww_only_from_nothing | 2 | 14.87 | 14.82 |
+| nine_one_at_16 gives nine_one_at_16 | 2 | 15.00 | 14.99 |
+| mmmmww_only_from_nothing gives nine_one_at_16 | 2 | 15.11 | 14.82 |
+| eight_two_at_15 ring of 2, 0 ticks | 2 | 15.14 | 14.84 |
+| mmmmww_only_from_nothing gives mmmmww_only_from_nothing | 2 | 15.15 | 14.94 |
+| mmmmww_only_from_nothing gives eight_two_at_15 | 2 | 15.17 | 14.98 |
+| mmmmww_only_from_nothing ring of 2, 0 ticks | 2 | 15.39 | 15.39 |
+| eight_two_at_15 ring of 3, 0 ticks | 2 | 15.68 | 15.55 |
+| eight_two_at_15 gives nine_one_at_16 | 2 | 15.74 | 15.61 |
+| nine_one_at_16 ring of 3, 0 ticks | 2 | 15.74 | 15.61 |
+| mmmmww_only_from_nothing ring of 3, 0 ticks | 2 | 15.81 | 15.78 |
+| nine_one_at_16 ring of 3, 4 ticks | 2 | 15.90 | 15.85 |
+| eight_two_at_15 ring of 3, 8 ticks | 2 | 16.13 | 15.96 |
+| eight_two_at_15 ring of 3, 4 ticks | 4 | 16.28 | 15.84 |
+| mmmmww_only_from_nothing ring of 3, 4 ticks | 2 | 16.32 | 15.88 |
+| nine_one_at_16 ring of 3, 8 ticks | 2 | 16.45 | 16.31 |
+| mmmmww_only_from_nothing ring of 3, 8 ticks | 2 | 16.68 | 16.66 |
+
+The best graph is `eight gives eight: 5 for 2>4, 4 ticks`: the engine of `eight_segments_two_at_15` twice, one a third of a cycle later. A segment of the second one, that has room, makes the three pushes of segment 2 on 4 in the first one, and gets nothing for it. Both builds are at
+`15 15 15` and 14 or less, 218 and 219 of 224, without any polishing. So a complete engine beside one with a gap, as the user drew it. Only one or two graphs per family were built, so the order of the families is a first look. `lego_best/` has the flyers, `factory.py` goes on with three of them.
+
+## The solver on the first lego flyer, and a wrong rule in it (20:10 to 20:30)
+
+`lego_best/eight_gives_six_two_at_15` (14 segments, two at 15). The old way (flows): 24 of 31 questions impossible at 14, the others open; the open ones all free both heavy segments. The new way (`--lazy`, one piece by cuts) then gave a layout with every segment at 14 that does not fly: it took
+glue - observer - glue for one piece, but a block that is no glue does not take the glue behind it along. With the right rule: `0,1,3,6` impossible in 165 s, `0,2,3,6` in 74 s (one block of room). So this layout is a dead end too, and the cuts are now much faster than the flows for such proofs. Results of the partial
+model `core.py` from before 20:27 had the same wrong rule.
+
+## A score for what to do next (being discussed with the user, 20:35)
+
+The score of a flyer, a graph or a piece of lego is the push limit z at which one could not decide between taking a finished flyer with z and working on: the improvement below z that more work is expected to give is worth just what the work costs, `E[max(0, z - result)] = cost` (the reservation value of 'Pandora's
+problem', Weitzman 1979; always taking the lowest one is optimal if the chances are right and the options are independent). One number, in PL, for any speed; it has the chances, the work done so far and the kind of the next step in it. What has to be learned are the chances: how much a flyer improves, from all speeds together.
+A plug and a gap have a score only together, as the distance between them costs blocks.
+
+## The factory on lego graphs (20:02 to 20:45): no better than the single engine
+
+`eight_gives_six`: 18 flyers from nothing, worth 14.61 in the middle, best after polishing 14.38. The single engine `eight_segments_two_at_15`: 17 flyers, 14.57 in the middle, best **14.30** (`lego_best/eight_106_of_112`: 15 15 14 14 13 13 12 10). The first lego flyers were lucky. A family needs ten
+or more builds before it says anything.
