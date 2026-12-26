@@ -1,5 +1,5 @@
 """A cup for graphs, for any speed: every round the best third goes on, with three times the steps. cup.py EXE OUT MINUTES JOBS STEPS GRAPHS LOG.. [--children 0.3]
-Begins with GRAPHS graphs of the logs (those with the lowest cost first if they have one, otherwise the lightest) and STEPS steps; stops when three are left or the time is up. After the first round a part of the places goes to children (see breed.py) of the best. A graph is judged by all its builds of this round and
+Begins with GRAPHS graphs of the logs (of designs, which have a cost, any of the cheaper half, as the cheapest are all small; otherwise the lightest) and STEPS steps; stops when three are left or the time is up. After the first round a part of the places goes to children (see breed.py) of the best. A graph is judged by all its builds of this round and
 the one before, by the limit at which `LEFT` blocks would be too many: one block (`screen.worth`) says little about the next builds (NOTES.md, 04:40). OUT/log.jsonl has all builds."""
 import argparse, collections, json, os, random, statistics as st, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
@@ -15,7 +15,7 @@ def main():
     arg = argparse.ArgumentParser(); add = arg.add_argument; add('exe'); add('out'); add('minutes', type=float); [add(n, type=int) for n in ('jobs', 'steps', 'graphs')]; add('logs', nargs='+'); add('--children', type=float, default=.3); add('--rests', type=int, default=2); o = arg.parse_args()
     exe = os.path.abspath(o.exe); os.makedirs(o.out + '/flyers', exist_ok=True); end = time.time() + 60 * o.minutes; rng = random.Random(1); rows = [r for f in o.logs for r in screen.rows_of(f)]; first = {}
     for r in rows: first[r['text']] = min(first.get(r['text'], (99, 99)), (r.get('cost') or 0, limit(r['loads']) if r['loads'] else 99))
-    field = sorted(first, key=first.get)[:o.graphs]; p = [l.split() for l in field[0].splitlines()]; words = [l[1] for l in p if l[0] == 'word']; space = Space(exe, words[0].count('1'), len(words[0]), o.rests); seen = collections.defaultdict(list); steps, turn = o.steps, 1
+    field = sorted(first, key=first.get); field = rng.sample(field[:max(o.graphs, len(field) // 2)], min(o.graphs, len(field))) if first[field[-1]][0] else field[:o.graphs]; p = [l.split() for l in field[0].splitlines()]; words = [l[1] for l in p if l[0] == 'word']; space = Space(exe, words[0].count('1'), len(words[0]), o.rests); seen = collections.defaultdict(list); steps, turn = o.steps, 1
     def parse(t): p = [l.split() for l in t.splitlines()]; return [l[1] for l in p if l[0] == 'word'], {(int(l[1]), l[2], int(l[3])): int(l[4]) for l in p if l[0] == 'arrow'}
     lock = threading.Lock()
     def one(job):

@@ -56,7 +56,7 @@ def main():
         for part in pool.map(look, [(exe, o.moves, o.cycle, o.rests, s, min(300, 30 * o.minutes), o.sizes, o.far, o.tails) for s in range(4 * o.seed - 3, 4 * o.seed + 1)]): found.update({t: (c, n) for c, n, t in part})
     order = sorted(found, key=lambda t: found[t]); open(os.path.join(o.out, 'designs.jsonl'), 'w').writelines(json.dumps(dict(cost=found[t][0], loads=None, text=t)) + '\n' for t in order); print(len(order), 'graphs; cost', collections.Counter(round(c, 1) for c, _ in found.values()).most_common(8), 'best', [found[t] for t in order[:5]], flush=True)
     by = collections.defaultdict(list); [by[found[t]].append(t) for t in order]; todo = []  # not only one size
-    while len(todo) < o.build and any(by.values()): todo += [by[k].pop(0) for k in sorted(by)[:12] if by[k]]
+    while len(todo) < o.build and any(by.values()): todo += [by[k].pop(0) for k in sorted(k for k in by if by[k])[:12]]
     best = [99]; got = []
     def one(job):
         seed, t = job
