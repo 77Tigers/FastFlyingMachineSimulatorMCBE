@@ -1200,6 +1200,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl19/three_blocks_from_18_357.flyer": {
+      "sha256": "82152ab8024e8fd15e48bc5070b48a13338027223235231abbe2dbf0a6a5ba21",
+      "ticks": 10000,
+      "distance": 3572,
+      "speed_bps": 3.572,
+      "extensions": 89285,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl19/three_segments_333_pl19.flyer": {
       "sha256": "ec1e195ab02f2526e0a1596c7679abc24c59e733500a4b825e489ed3f09bea36",
       "ticks": 10000,

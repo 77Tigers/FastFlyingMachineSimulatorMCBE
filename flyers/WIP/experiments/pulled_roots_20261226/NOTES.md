@@ -143,3 +143,8 @@ So breeding depends much on where it starts: rather several designs and short ro
 
 - `fam57`: 90 designs of 16 to 26 segments through a cup of 12 minutes, 566 short builds, 24 long ones (250,000 steps). **Two of them PL19**, the record of the bank (`pl19/loop_of_6_and_chains_357`, 6 too many for PL18). 26 segments with 8 too many, 80/80, bank: `pl19/one_pulled_back_357`. From ladders (`bred5` to `bred5c`) it stayed PL20.
 - 09:03 to 09:39 were lost to an endless loop in `design.py` (repaired).
+
+## 11:12: 3.57 bps, 3 blocks from PL18
+
+- `fam57b`, the second round (40,000 steps, then 24 long builds of 400,000): seven PL19, the best with three of 25 segments at 19 (`pl19/three_blocks_from_18_357`, 80/80). The record before this day had six at 19. Third round: `fam57c`.
+- `family.sh` does all of it for one speed: designs of all sizes, a cup of the designs, breeding, long builds.
