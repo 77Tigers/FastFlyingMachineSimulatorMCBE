@@ -788,12 +788,14 @@ fn list<T>(of: &[T], each: impl Fn(&T) -> String) -> String {
 }
 
 impl Estimate {
-    /// The push limit that a usual build gets: more than the estimate, as that leaves out what gets in each other's way. To compare graphs with. The
-    /// numbers come from `tools/estimate_fit.py`.
-    pub fn expected(&self) -> f64 {
-        let count = self.sizes.loads.len().max(1) as f64;
-        let (mean, extra) = (self.sizes.loads.iter().sum::<f64>() / count, self.sizes.extra.iter().sum::<usize>() as f64 / count);
-        0.56 * self.sizes.pl() + 0.46 * mean + 0.40 * extra + 0.71
+    /// The push limit that a usual build gets: more than the estimate, as that leaves out what gets in each other's way. That is worst where two heavy
+    /// segments are partners, so the heaviest pair counts, and nothing that is added elsewhere makes it less. The numbers come from
+    /// `tools/estimate_fit.py`.
+    pub fn expected(&self, graph: &Graph) -> f64 {
+        let loads = &self.sizes.loads;
+        let pair = |e: &Edge| loads[e.dst] + graph.bringers(e).iter().map(|src| loads[src]).fold(f64::INFINITY, f64::min);
+        let heaviest = graph.arrows.iter().map(pair).fold(0.0, f64::max) / 2.0;
+        1.04 * heaviest + 0.93
     }
 
     /// For the page and the tools: {pl, loads, extra, stretch, longer, parts: [{glue, redstone, pistons, power}], open, timing}, where `timing` is
@@ -816,7 +818,7 @@ impl Estimate {
         };
         format!(
             r#"{{"pl":{},"expected":{:.1},"loads":{},"extra":{},"stretch":{},"longer":{},"parts":{parts},"open":{},"timing":{timing}}}"#,
-            self.sizes.pl(), self.expected(), list(&self.sizes.loads, number), list(&self.sizes.extra, usize::to_string),
+            self.sizes.pl(), self.expected(graph), list(&self.sizes.loads, number), list(&self.sizes.extra, usize::to_string),
             list(&self.sizes.stretch, |arrows| list(arrows, usize::to_string)),
             list(&self.sizes.longer, |arrows| list(arrows, |(arrow, n)| format!("[{arrow},{n}]"))), list(&self.open, usize::to_string),
         )
