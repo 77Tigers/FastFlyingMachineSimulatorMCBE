@@ -21,6 +21,9 @@ const AGAIN: usize = 80;
 const PER_BLOCK: f64 = 1.4;
 /// How much more a segment counts per block that it is heavier.
 const PRICE: f64 = 1.5;
+/// So many blocks a segment is ahead of the one that pushes it, and behind the one that pulls it, in the mean over all pistons of a light flyer. Layouts that
+/// begin like that end lighter: `flyers/WIP/experiments/next_step_20261225/NOTES.md`.
+const LEAN: f64 = 2.3;
 /// How strongly pistons that are close push each other away. Weak: in real flyers they stand side by side.
 const PUSH: f64 = 0.3;
 /// A piston gets a place at most this far from its point.
@@ -289,7 +292,37 @@ impl Builder<'_> {
         ends
     }
 
-    /// A layout from random places.
+    /// Where along x every segment is when the clock starts, if all pistons together have their way: each wants what it pushes ahead of the segment that brings
+    /// it, or behind that if it pulls, by `LEAN` blocks in the mean over a cycle.
+    fn along(&self, points: &[Point]) -> Vec<f64> {
+        let ends: Vec<(usize, usize)> = points.iter().map(|p| {
+            let (victim, source) = (self.plan.world.pistons[p.spot].victim, self.plan.spots[p.spot].source);
+            if self.plan.world.pistons[p.spot].face < 0 { (victim, source) } else { (source, victim) }
+        }).collect();
+        let mut at = vec![0.0f64; self.n];
+        // Least squares, by going half the way to what all partners want, again and again.
+        for _ in 0..STEPS {
+            let (mut sum, mut count) = (vec![0.0; self.n], vec![0.0; self.n]);
+            for &(back, front) in &ends {
+                (sum[back], count[back]) = (sum[back] + at[front] - LEAN - at[back], count[back] + 1.0);
+                (sum[front], count[front]) = (sum[front] + at[back] + LEAN - at[front], count[front] + 1.0);
+            }
+            (0..self.n).for_each(|s| at[s] += sum[s] / f64::max(count[s], 1.0) / 2.0);
+        }
+        // How far each is ahead of an even flight in the mean.
+        let c = self.plan.world.c;
+        for (at, word) in at.iter_mut().zip(&self.plan.world.segments) {
+            let (mut x, mut mean, speed) = (0.0, 0.0, word.moves.count() as f64 / f64::from(c));
+            for t in 0..c {
+                mean += (x - speed * f64::from(t)) / f64::from(c);
+                x += f64::from(u8::from(word.goes(t)) + u8::from(word.goes(t - 1))) / 2.0;
+            }
+            *at -= mean;
+        }
+        at
+    }
+
+    /// A layout from random places, but along x in the order that the pistons want.
     fn lay(&mut self, symmetry: Option<Arc<Symmetry>>) -> Option<Lay> {
         let mut state = self.empty(symmetry);
         let mut jobs = vec![];
@@ -299,7 +332,11 @@ impl Builder<'_> {
         self.rejoin(&mut state).ok()?;
         let mut lay = self.points(state, &jobs, &HashMap::new())?;
         let wide = 0.6 * (lay.points.len() as f64).sqrt();
-        lay.at = lay.points.iter().map(|_| [wide * self.random(), wide * self.random(), 2.0 * self.random()]).collect();
+        let along = self.along(&lay.points);
+        lay.at = lay.points.iter().map(|p| {
+            let x = along[self.plan.world.pistons[p.spot].victim] - f64::from(self.plan.spots[p.spot].contact);
+            [wide * self.random(), wide * self.random(), 2.0 * self.random() + x]
+        }).collect();
         self.follow(&mut lay);
         self.ease(&mut lay, STEPS, false);
         Some(lay)

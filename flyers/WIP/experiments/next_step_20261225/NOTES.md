@@ -85,3 +85,16 @@ At 3.57 bps the search built one graph 139 times with 12,000 steps. `replay.py` 
 - Looking for a place only 1 to 4 new blocks away at first instead of 6: 1.1 to 1.5 times as fast, and heavier flyers. Not worth it.
 
 **Most changes change nothing.** 12 graphs, by how many pistons were taken out and put back, in the last third of a build: with 1 out 94% come to something and 5% have other weights afterwards; with 4 out 53% and 16%. The cheapest place for a piston is where it was.
+
+**A lone builder is worse, also when the test is fair** (`lone.py`, 12 graphs, 20,000 steps): +0.28 +- 0.28 for the symmetric kind, +0.35 +- 0.23 for the other. What it lacks is the choice between starts: at N3 and from 34 segments on some builds go very wrong.
+
+**No gain** (`setting.py`, `melt.py`, same steps): the first piston may not go back to its place (0.00 +- 0.08); melting 2 to 5 segments of a finished flyer (+0.27 to +0.53 against a new build, just going on +0.27); start heat 0.05 to 0.35, more steps for the first or the last rounds (all within 0.05); a longer first layout (+0.18 to +0.37).
+
+### The fate of a flyer is settled early
+- `early.py`: the order of the builds of one graph after round 3 of 8 goes with that at the end by 0.56, and that stays so until round 7. Stopping all but the lightest then is about as good as the same steps for whole builds.
+- `fate.py`: 192 flyers of 12 graphs, stopped after round 3, each went on 3 times with other luck. 76% of the differences in the end weight are settled then: 32% at N3, 72% at N4, 83% at N5. Which segments get the weight is not (4, 12, 26%): a flyer has a surplus that is passed around (`checks.py`). The weight then explains 62% of what is settled.
+- `topology.py`: 19 functions of the flyer at round 3. Best beyond the weight is **lean**: how many blocks a segment is ahead of the one that pushes it, or behind the one that pulls it, in the mean over a cycle and all moves. It needs no start of the clock. With it the prediction on other graphs goes from 0.73 to 0.81, and length says nothing any more. About 2.3 at all speeds, 2.7 for the lightest at N5.
+- It is a cause: layouts that begin with it (least squares over all pistons) end lighter with the same steps: -0.24 +- 0.09 and -0.16 +- 0.10 on two lots of graphs that were not used before, -0.92 +- 0.35 with 34 to 77 segments (10 graphs at N3 and N5, 3 builds each; at N3 mixed). Length was only a sign: making the first layout longer did not help.
+- `spread.py`: only the pistons of the lightest of 6 flyers stay, as points, and the builder makes all blocks anew: +0.25 +- 0.12 above that flyer, 3 times as far apart +0.27, shuffled places +0.73, from nothing +0.52 +- 0.10. So the arrangement makes much of it, its size nothing.
+- `machine.py`: a state machine of one graph of 15 segments (40 flyers, 4 moments, 8 ends each; flyers with the same future are one state): a ladder of chances, no web. `machine.png`.
+- `differ.py`: one direction in which flyers of a graph differ goes with the end (18% of the differences, 0.67: short and wide against long and slim), at least five do not (0.01 to 0.11).
