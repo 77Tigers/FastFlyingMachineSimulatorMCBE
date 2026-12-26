@@ -18,6 +18,10 @@ opt-level = 2
 fastflyer = { path = ".." }
 fastsim = { path = "../fastsim" }
 
+# The builder copies its state all the time, and the memory of Windows is slow from 16 kB on: twice as fast with 40 segments. The page has no use for it.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+mimalloc = { version = "3.7.3", default-features = false }
+
 # Clippy: everything in `all` and `pedantic`. Allowed below, each for a reason:
 # - casts: the code works with small grids, ticks and counts (far below 2^31), where `as` is exact; `try_from` everywhere would hide the logic.
 # - must_use_candidate, missing_errors_doc, missing_panics_doc: research code that is not a public library.

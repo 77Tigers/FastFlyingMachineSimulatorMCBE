@@ -37,6 +37,9 @@ The same graph always gives the same flyer. Built flyers get a quick check only:
 that none exists under the rules of `estimate.rs` (needs OR-Tools and `graph-construct`; options in the file). `node tools/graph_pl.mjs "A>B 3" ..`
 prints the estimate and the timing of one graph. `python tools/estimate_fit.py` builds many graphs to see how good the estimate is, and fits the `expected` PL that it returns beside it. Tools in JavaScript get both from `tools/constructor.mjs`, which compiles the constructor to WebAssembly like the page has it.
 
+**How long a build takes.** Steps are counted per piston, so a flyer of twice the size needs twice as many. One step should cost about the same whatever the size: its boards only cover what is close to the piston (`Window`), a path for glue is first looked for in a small box, and what gets stuck when a loose flyer is connected only undoes
+what is around it (`route`). What still grows with the flyer: copies of the state and the weighing. From 22 to 42 segments a step takes 1.5 times as long (3 times until 2026-12-26), and 82 segments get a flyer in 15 s (before: none in 105 s).
+
 ## Which graph next? One score
 
 `python tools/breed.py EXE OUT MINUTES JOBS --speed MOVES/CYCLE [START..]` looks for graphs with light flyers at any speed (`4/12` is 3.33 bps), from nothing or from flyers, timing files and logs. At every step it can build a new design, a changed copy of any graph that it knows, or any graph once more, with 12,000 steps or 3, 9, 27.. times as many.

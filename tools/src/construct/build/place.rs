@@ -1,9 +1,11 @@
 //! Puts a piston where it costs least, with its glue and power, and takes pistons out.
-use super::{Spot, Near, At, Atom, SIDE, Feed, OBSERVER, On, BLOCK, ROD, PULSE, Builder, State, Weighed, Placed, Job, FAR, Area, Window, KINDS, Market, Miss, Costs, places, Few, ANY, GLUE, Source, Kind, behind, beyond};
+use super::{lane, Spot, Near, At, Atom, SIDE, Feed, OBSERVER, On, BLOCK, ROD, PULSE, Builder, State, Weighed, Placed, Job, FAR, Area, Window, KINDS, Market, Miss, Costs, places, Few, ANY, GLUE, Source, Kind, behind, beyond};
 use std::borrow::Cow;
 
 /// A piston is first looked a place for with no longer path of new glue than this, which is nearly always enough, and then with any.
 const SHORT: u16 = 6;
+/// The blocks of a source are at most so much further from its piston than the block that the piston needs, in every direction.
+const CLOSE: i32 = 3;
 
 impl Spot {
     /// What may power it. Only with `rich` also glue of other segments, see `Builder::rich`.
@@ -77,7 +79,6 @@ impl Builder<'_> {
         let (plan, prices) = (self.plan, self.price.clone());
         let atoms = self.atoms(state);
         let mut area = Area::new(&atoms);
-        let w = Window::new(&area);
         let group = &plan.groups[job.0];
         let column = self.column(state, job);
         let around = self.tables.around(plan, job, self.rich);
@@ -100,6 +101,8 @@ impl Builder<'_> {
         if options.iter().all(|o| plan.spots[o.0].source == source) && !close(&mut area, source) {
             return None;
         }
+        // All that a piston in there needs is close to it.
+        let w = Window::new(&area, far + CLOSE);
         // What the spots ask of every segment.
         let mut asked = vec![[false; KINDS]; self.n];
         let wants = around.used(options.iter().map(|o| o.1));
@@ -182,7 +185,13 @@ impl Builder<'_> {
         let (plan, prices) = (self.plan, self.price.clone());
         let (want, victim) = (&plan.spots[spot], plan.world.pistons[spot].victim);
         let mut next = state.clone();
-        let mut atoms = atoms.to_vec();
+        // Only what is close can be in the way of the blocks around it.
+        let relays = plan.world.relays.iter().map(|r| r.ahead.abs()).max().unwrap_or(0);
+        let (here, along) = (lane(at.0), want.far() + relays + CLOSE + self.tables.middle);
+        let mut atoms: Vec<(Atom, At)> = atoms.iter().copied().filter(|&(_, (i, x))| {
+            let to = lane(i);
+            (to.0 - here.0).abs() + (to.1 - here.1).abs() <= 1 + CLOSE && (x - at.1).abs() <= along
+        }).collect();
         atoms.push((Atom::Piston(spot), at));
         let places = |n: &Near| places(at, n);
         next.orbits += 1;

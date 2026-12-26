@@ -3,6 +3,8 @@ use super::{Bits, At, ROW, State, around, Builder, Area, Window, Atom, spread};
 
 /// So many times another path is looked for, if two materials are not enough for the first one.
 const AGAIN: usize = 3;
+/// A path is first looked for with at most so many blocks.
+const PATH: i32 = 4;
 
 /// Some of the blocks of a segment. Nearly all segments have so few that a number is enough for that, which is much faster.
 trait Set: Clone + Default + PartialEq {
@@ -185,49 +187,19 @@ impl Builder<'_> {
                 return true;
             }
             let atoms = self.atoms(state);
-            let area = Area::new(&atoms);
-            let w = Window::new(&area);
-            let mut goal = w.board();
-            for at in goals { w.set(&mut goal, at); }
-            let mut free = std::mem::take(&mut self.free);
-            self.free(state, &atoms, &[Atom::Glue(s)], &area, &w, &mut free);
-            let mut front = w.board();
-            let mut first = vec![];
-            for (&at, &piece) in state.glue[s].iter().zip(&pieces) {
-                w.set(&mut free, at);
-                if piece == 0 {
-                    w.set(&mut front, at);
-                    first.push(at);
+            let first: Vec<At> = glue.iter().zip(&pieces).filter(|p| *p.1 == 0).map(|p| *p.0).collect();
+            // Nearly all paths are short, and a short one is in a small box, however large the flyer is.
+            let (all, mut deep) = (Area::new(&atoms), PATH);
+            let (w, layers, end) = loop {
+                let mut area = all.clone();
+                area.close(&first, deep, Some(deep));
+                let w = Window::new(&area, 1);
+                let (layers, end) = self.path(state, s, &atoms, (&area, &w), (&first, &goals), if area == all { usize::MAX } else { deep as usize });
+                if end.is_some() || area == all {
+                    break (w, layers, end);
                 }
-            }
-            let mut seen = front.clone();
-            let mut layers = vec![front];
-            let end = loop {
-                let mut next = w.board();
-                let (mut any, mut hits) = (false, vec![]);
-                // After so many steps it can only be in these lanes.
-                let mut near = area.clone();
-                near.close(&first, layers.len() as i32, None);
-                spread(&w, layers.last().unwrap(), &near, |i, cells| {
-                    next[i] = cells & free[i] & !seen[i];
-                    any |= next[i] != 0;
-                    let mut hit = next[i] & goal[i];
-                    while hit != 0 {
-                        hits.push((i, hit.trailing_zeros()));
-                        hit &= hit - 1;
-                    }
-                });
-                if !hits.is_empty() {
-                    let (i, bit) = hits[self.mixer.below(hits.len())];
-                    break Some(w.at(i, bit));
-                }
-                if !any {
-                    break None;
-                }
-                near.each(&w, |i| seen[i] |= next[i]);
-                layers.push(next);
+                deep *= 4;
             };
-            self.free = free;
             let Some(end) = end else { return false };
             // Walk back; any of the shortest paths will do.
             let (mut at, before) = (end, state.glue[s].len());
@@ -245,6 +217,49 @@ impl Builder<'_> {
                 at = back[self.mixer.below(back.len())];
             }
         }
+    }
+
+    /// The shortest way for new glue of segment s from `first` to any of `goals` through this area, if one of at most `most` steps is there: where it
+    /// ends, and which places can be reached after every step.
+    fn path(&mut self, state: &State, s: usize, atoms: &[(Atom, At)], (area, w): (&Area, &Window), (first, goals): (&[At], &[At]), most: usize) -> (Vec<Vec<u64>>, Option<At>) {
+        let mut goal = w.board();
+        for &at in goals { w.set(&mut goal, at); }
+        let mut free = std::mem::take(&mut self.free);
+        self.free(state, atoms, &[Atom::Glue(s)], area, w, &mut free);
+        for &at in &state.glue[s] { w.set(&mut free, at); }
+        let mut front = w.board();
+        for &at in first { w.set(&mut front, at); }
+        let mut seen = front.clone();
+        let mut layers = vec![front];
+        let mut end = None;
+        while layers.len() <= most {
+            let mut next = w.board();
+            let (mut any, mut hits) = (false, vec![]);
+            // After so many steps it can only be in these lanes.
+            let mut near = area.clone();
+            near.close(first, layers.len() as i32, None);
+            spread(w, layers.last().unwrap(), &near, |i, cells| {
+                next[i] = cells & free[i] & !seen[i];
+                any |= next[i] != 0;
+                let mut hit = next[i] & goal[i];
+                while hit != 0 {
+                    hits.push((i, hit.trailing_zeros()));
+                    hit &= hit - 1;
+                }
+            });
+            if !hits.is_empty() {
+                let (i, bit) = hits[self.mixer.below(hits.len())];
+                end = Some(w.at(i, bit));
+                break;
+            }
+            if !any {
+                break;
+            }
+            near.each(w, |i| seen[i] |= next[i]);
+            layers.push(next);
+        }
+        self.free = free;
+        (layers, end)
     }
 
     /// Joins the pieces of these segments, and adds the images of everything that is new compared with `before`.
