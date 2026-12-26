@@ -20,8 +20,8 @@ TASKS = {
     'nobody moves who moves it': lambda g, W: sum(any(s2 == i for _, s2 in g[1][s].values()) for i, j in enumerate(g[1]) for s in {s for _, s in j.values()}) / 2,
     'one pushes five': lambda g, W: max(0, 5 - max(len({i for i, j in enumerate(g[1]) if ('push', s) in j.values()}) for s in range(len(g[0])))),
 }
-def table(exe, m, C):
-    d = json.loads(subprocess.run([exe, 'options', str(m), str(C), '1', 'even'], capture_output=True, text=True, check=True).stdout); can = collections.defaultdict(set)
+def table(exe, m, C, rests=1):
+    d = json.loads(subprocess.run([exe, 'options', str(m), str(C), str(rests), *(['even'] if C % 2 == 0 else [])], capture_output=True, text=True, check=True).stdout); can = collections.defaultdict(set)
     for o in d['options']:
         if o['power'] or o['own'] is not None: can[o['y'], o['t']].add((o['kind'], o['x']))
     return d['words'], can
@@ -86,4 +86,4 @@ def main():
     if what in ('show', 'build'):
         print(f'{"task":28}' + ''.join(f'{s + " bps":>26}' for s in SPEEDS) + '   (said, built best, polished)')
         for t in TASKS: print(f'{t:28}' + ''.join(f'{(lambda p, b: f"{p[0]["said"]:.1f}  {min(map(max, sum(b["built"], []))) if b and sum(b["built"], []) else "-"}  {max(b["polished"]) if b and b["polished"] else "-"}" if p else "none")(P.get(f"{t} | {s}"), B.get(f"{t} | {s}")):>26}' for s in SPEEDS))
-main()
+if __name__ == '__main__': main()
