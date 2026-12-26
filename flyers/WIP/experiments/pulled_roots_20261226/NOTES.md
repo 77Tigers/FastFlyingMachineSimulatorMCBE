@@ -113,3 +113,10 @@ So breeding depends much on where it starts: rather several designs and short ro
 
 - `bred3c` (from the graphs of the PL10 flyers of the bank, with the repaired breeding): PL10 again, 22 segments, 12 blocks too many for PL9 (bank: 13 and 16), and two PL11 with 10.
 - `design.py` at 3 bps: 40 designs of 12 to 16 segments, one build of 20,000 steps each: eleven or more are PL11, the best with 13 segments, four at 11. The bred ones from the bank are no lighter with twice the steps. Being bred: `bred3d`.
+
+## 07:00: 3 bps, 7 blocks from PL9
+
+- `bred3d` (from the designs, 25,000 steps, then 24 long builds of 250,000): `best/seven_blocks_from_9_3bps.flyer`, **16 segments: 11 10 10 10 10 10 9 9 9 9 8 8 8 8 8 8**. The PL10 flyers of the bank have 13 and 16. No PL10 among the 24.
+- Its shape: a core of six (0 to 5: 10 9 10 11 10 10) that has the only root, one split and the pulls, and a light ladder of ten in front (8 and 9, three at the end 9 to 10). The one at 11 is the root again. No PL10 within two blocks of the root and two more segments (8 sets, proven). For PL9 the core of six has to lose 6 of its 60 blocks.
+- 3.33 bps: second round of the designed family (`bred7`): best 8 too many for PL13, not better than 6.
+- `fresh.sh`: a family from nothing in one go (designs with their own seed, breeding, long builds).
