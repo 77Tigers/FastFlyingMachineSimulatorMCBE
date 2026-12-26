@@ -1,6 +1,6 @@
 """Changes graphs a little at a time and judges them by real builds, not by the estimate, for any speed: breed.py EXE OUT MINUTES STEPS JOBS START.. [--rests 2] [--seed 1]
 START: a flyer or a timing file (.t), or a line of an earlier OUT/log.jsonl as FILE#NUMBER. A graph says for every move who makes it, by push or pull. A child has one to three moves made by somebody else, or an end segment more or less. Of four children the one that the estimate likes best is built. A short build is luck by a few tenths, so the score of
-a graph is what its builds are worth, halfway to what its parent is worth as long as there is one build only, and the best graphs are built again now and then. OUT/log.jsonl keeps all and goes on from there."""
+a graph is what its builds are worth, halfway to what its parent is worth as long as there is one build only, and the best graphs are built again now and then. Half of the changes take work from the segments that were the heaviest in its lightest flyer. OUT/log.jsonl keeps all and goes on from there."""
 import argparse, collections, json, os, random, sys, threading, time
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.append(os.path.join(here, '..', 'joined_engines_20261225')); import screen, trees
 class Space:
@@ -29,7 +29,8 @@ class Space:
         found = {v}
         for _ in range(steps): found |= {b for a in found for b in links[a]}
         return found - {v}
-    def child(self, g, rng):
+    def child(self, g, rng, heavy):
+        """heavy: segments that should lose work, half of the changes are about a move that one of them makes or that moves it."""
         words, made = list(g[0]), dict(g[1]); kind = rng.random()
         if kind < .1 and len(words) > 3:  # an end that moves nobody, or that somebody else can stand in for, goes
             ends = [v for v in range(len(words)) if not any(s == v for _, s in made.values())]
@@ -40,8 +41,11 @@ class Space:
             if not can: return None
             v = len(words); words.append(rng.choice(can)); made.update({(v, t): ('push', p) for t in self.moves(words[v])}); g = words, made
             if rng.random() < .5: return g
+            heavy = []
         for _ in range(rng.choice((1, 1, 2, 3))):
-            v = rng.randrange(len(words)); near = self.near((words, made), v, rng.choice((1, 2, 2, 3))); s = rng.choice(sorted(near)); k = rng.choice(('push', 'pull', 'pull')); can = sorted(self.by[k][words[s], words[v]])
+            h = rng.choice(heavy) if heavy and rng.random() < .5 else None; v = rng.choice(sorted({x for (x, _), (_, s) in made.items() if h in (x, s)})) if h is not None else rng.randrange(len(words))
+            near = self.near((words, made), v, rng.choice((1, 2, 2, 3))) - ({h} if h != v else set()); s = rng.choice(sorted(near) or [v]); k = rng.choice(('push', 'pull', 'pull')); can = sorted(self.by[k][words[s], words[v]]) if s != v else []
+            if h not in (None, v): can = [t for t in can if made[v, t][1] == h]
             if not can: return None
             if k == 'push' and rng.random() < .5: made.update({(v, t): (k, s) for t in can})
             else: made[v, rng.choice(can)] = (k, s)
@@ -51,13 +55,16 @@ def main():
     exe = os.path.abspath(o.exe); os.makedirs(o.out + '/flyers', exist_ok=True); log = os.path.join(o.out, 'log.jsonl'); end = time.time() + 60 * o.minutes; rng = random.Random(o.seed + len(screen.rows_of(log))); lock = threading.Lock(); pool = {}; space = None
     def parse(text): p = [l.split() for l in text.splitlines()]; return [l[1] for l in p if l[0] == 'word'], {(int(l[1]), l[2], int(l[3])): int(l[4]) for l in p if l[0] == 'arrow'}
     key = lambda g: json.dumps([g[0], sorted([list(a), b] for a, b in space.arrows(g)[1].items())])
-    def put(g, parent, worths): pool.setdefault(key(g), dict(g=g, parent=parent, worths=[]))['worths'] += worths
+    def put(g, parent, worths, loads=None):
+        k = key(g); pool.setdefault(k, dict(g=g, parent=parent, worths=[], heavy=[]))['worths'] += worths
+        if loads and worths[0] <= min(pool[k]['worths']): pool[k]['heavy'] = [i for i, l in enumerate(loads) if l == max(loads)]
     for s in o.start:
         name, _, number = s.partition('#'); words, arrows = parse(screen.rows_of(name)[int(number)]['text']) if number else parse(open(s).read()) if s.endswith('.t') else screen.read(exe, s)
         if not space: space = Space(exe, words[0].count('1'), len(words[0]), o.rests)
         g = space.of(words, arrows); assert g, f'{s}: a piston that the tables do not have'; put(g, None, [])
-    for r in screen.rows_of(log): g = space.of(*parse(r['text'])); put(g, None, [screen.worth(r['loads']) if r['loads'] else 99])
-    def score(e): w = [min(x, 25) for x in e['worths']]; first = e['parent'] if e['parent'] is not None else 16; return (first + sum(w)) / (1 + len(w)) if len(w) < 3 else sum(w) / len(w)
+    for r in screen.rows_of(log): g = space.of(*parse(r['text'])); put(g, None, [screen.worth(r['loads']) if r['loads'] else 99], r['loads'])
+    def score(e):
+        w = [min(x, 2 * min(e['worths'])) for x in e['worths']]; first = [e['parent']] if e['parent'] is not None and len(w) < 3 else []; return sum(first + w) / len(first + w)
     def pick():
         """(graph, what its parent is worth, seed)."""
         with lock:
@@ -67,7 +74,7 @@ def main():
             if len(e['worths']) < 6 and rng.random() < .35 / max(1, len(e['worths']) - 1): return e['g'], e['parent'], len(e['worths']) + 1 + 100 * rng.randrange(50)
             up = score(e); kids = []
             for _ in range(200):
-                c = space.child(e['g'], rng)
+                c = space.child(e['g'], rng, e['heavy'])
                 if c and key(c) not in pool and screen.whole(space.arrows(c)) and c[1] != e['g'][1]: kids.append(c)
                 if len(kids) == 4: break
         said = [(screen.estimate(exe, space.arrows(c)), i) for i, c in enumerate(kids)]
@@ -78,7 +85,7 @@ def main():
             with lock:
                 if not l or w > min((x for e in pool.values() for x in e['worths']), default=99) + .25: os.path.exists(f + '.flyer') and os.remove(f + '.flyer'); kept = None
                 else: kept = os.path.basename(f) + '.flyer'
-                put(g, parent, [w]); open(log, 'a').write(json.dumps(dict(name='bred', moves=a[0][0].count('1'), cycle=len(a[0][0]), seed=seed, steps=o.steps, loads=l, worth=w, parent=parent, flyer=kept, text=screen.text(a))) + '\n')
+                put(g, parent, [w], l); open(log, 'a').write(json.dumps(dict(name='bred', moves=a[0][0].count('1'), cycle=len(a[0][0]), seed=seed, steps=o.steps, loads=l, worth=w, parent=parent, flyer=kept, text=screen.text(a))) + '\n')
     threads = [threading.Thread(target=work, args=(n,)) for n in range(o.jobs)]; [t.start() for t in threads]; [t.join() for t in threads]
     print(sum(len(e['worths']) for e in pool.values()), 'builds,', len(pool), 'graphs')
     for e in sorted((e for e in pool.values() if e['worths']), key=score)[:8]: print(f'{score(e):.2f}', len(e['g'][0]), 'segments', [round(w, 2) for w in sorted(e['worths'])])

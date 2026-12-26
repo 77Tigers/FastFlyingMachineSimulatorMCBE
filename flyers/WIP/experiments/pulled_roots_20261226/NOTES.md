@@ -61,3 +61,12 @@ To do: count only the blocks above the limit, and stop at one: then a PL14 is al
 - The one at 15 is the only root: five partners, 7 pistons (four of them pull it), 8 glue, no power. There is nothing at 14 within two blocks of room for it and up to two more segments (14 sets, all proven), and four minutes of `explore` (5 seeds, with and without changes of arrows) make the others lighter, not the root.
 - Longer rings (30,000 steps): 6x8 and 6x10 are PL16, as light as ladders, as the user said.
 - Second breeding (25 minutes, 30,000 steps): nothing better than the first at the same number of steps.
+
+## 02:36: PL14 at 3.33 bps
+
+**`best/PL14_333.flyer` (bank: `pl14/twenty_one_segments_333`), 21 segments, 11 at 14 and none above, 80/80 cases, 3334 blocks in 10,000 ticks.** Built from the graph alone, no polishing. How it came about:
+
+1. No loop of pushes. A ladder: every segment pushes the next one three times, and that one pulls it back once (`ladder.py`: PL15 straight away).
+2. `breed.py` from three ladders and one tree with a bridge, 25 minutes of builds with 20,000 steps. The best graphs have **one** segment that is only pulled (0; four partners pull it, one of which is the only one that it pushes), and behind it 7 and 4; 4 splits: it pushes 9 (the first family of starts) and 5, a bridge
+   with another word, which pushes 6 (the second family).
+3. `finish.py`: 400,000 steps, several seeds of the six best graphs. Two graphs gave a flyer with a single segment at 15 (one of them with 150,000 steps), and this one PL14.

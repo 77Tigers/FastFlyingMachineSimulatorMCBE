@@ -281,3 +281,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 11,pulling_only_mmww_2p5,11,2511,2500,105,25000
 15,ladder_of_20_without_a_loop_333,1,3335,3334,269,66668
 15,one_block_from_pl14_333,14,3348,3334,281,70001
+14,twenty_one_segments_333,15,3349,3334,280,70002
