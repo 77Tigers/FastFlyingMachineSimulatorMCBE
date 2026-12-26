@@ -1,5 +1,5 @@
 """Changes graphs a little at a time and judges them by real builds, not by the estimate, for any speed: breed.py EXE OUT MINUTES STEPS JOBS START.. [--rests 2] [--seed 1]
-START: a flyer or a timing file (.t), or a line of an earlier OUT/log.jsonl as FILE#NUMBER. A graph says for every move who makes it, by push or pull. A child has one to three moves made by somebody else, or an end segment more or less. Of four children the one that the estimate likes best is built. A short build is luck by a few tenths, so the score of
+START: a flyer or a timing file (.t), or a log (.jsonl): its five graphs with the lightest flyers. A graph says for every move who makes it, by push or pull. A child has one to three moves made by somebody else, or an end segment more or less. Of four children the one that the estimate likes best is built. A short build is luck by a few tenths, so the score of
 a graph is what its builds are worth, halfway to what its parent is worth as long as there is one build only, and the best graphs are built again now and then. Half of the changes take work from the segments that were the heaviest in its lightest flyer, and light ones get it more often. OUT/log.jsonl keeps all and goes on from there."""
 import argparse, collections, json, os, random, sys, threading, time
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.append(os.path.join(here, '..', 'joined_engines_20261225')); import screen, trees
@@ -58,8 +58,11 @@ def main():
     def put(g, parent, worths, loads=None):
         k = key(g); pool.setdefault(k, dict(g=g, parent=parent, worths=[], loads=[]))['worths'] += worths
         if loads and worths[0] <= min(pool[k]['worths']): pool[k]['loads'] = loads
+    starts = []
     for s in o.start:
-        name, _, number = s.partition('#'); words, arrows = parse(screen.rows_of(name)[int(number)]['text']) if number else parse(open(s).read()) if s.endswith('.t') else screen.read(exe, s)
+        if s.endswith('.jsonl'): starts += [(s, parse(t)) for t in list(dict.fromkeys(r['text'] for r in sorted((r for r in screen.rows_of(s) if r['loads']), key=lambda r: screen.worth(r['loads']))))[:5]]
+        else: starts.append((s, parse(open(s).read()) if s.endswith('.t') else screen.read(exe, s)))
+    for s, (words, arrows) in starts:
         if not space: space = Space(exe, words[0].count('1'), len(words[0]), o.rests)
         g = space.of(words, arrows); assert g, f'{s}: a piston that the tables do not have'; put(g, None, [])
     for r in screen.rows_of(log): g = space.of(*parse(r['text'])); put(g, None, [screen.worth(r['loads']) if r['loads'] else 99], r['loads'])
