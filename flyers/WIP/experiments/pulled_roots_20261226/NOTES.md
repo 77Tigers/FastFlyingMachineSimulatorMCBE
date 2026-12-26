@@ -47,3 +47,9 @@ Same tools and steps for all (`trees.py --shapes`, `wheel.py`); a shape 2:4:4 is
 
 **Breeding works** (`breed.py`, 25 minutes, 731 builds of 20,000 steps, 538 graphs): the starts were worth 15.6 to 16.1 with so few steps, the best graphs 14.96 (three builds), the luckiest flyer 14.56 with two of 21 segments at 15. That flyer has **one** root, a split right behind it, and a bridge (a segment with another word) from one family of
 starts to the other: the bridge of `trees.py` and the split together, found by itself.
+
+**Correction to the table (the user, 02:00):** many chains cannot be worse than two, as six can be three separate ladders. Indeed one of the 27 rings (120) is exactly that. 6x4 built so is worth 17.9, and one ladder of 4+4 18.0; the best ring 6x5 17.8, one ladder of 5+5 18.0. So it is the short chains that were heavy, and for four chains the pullers that `trees.py` chose, not the number of chains.
+Rings of 8 and 10 are being built.
+
+**`worth` is biased against big flyers** (the user asked). It adds up over the segments, also .1 for every one that is just at the limit. The same flyer three times in one: 14.56 becomes 15.3. 40 segments all at 14 would be worth 15.0, more than a PL15 with two at 15 among 21. Nothing was missed by it: no build in the logs at 3.33 bps is below PL15.
+To do: count only the blocks above the limit, and stop at one: then a PL14 is always below 14, a PL15 always from 14 to 15, whatever the size (14.5 three times: 14.83).

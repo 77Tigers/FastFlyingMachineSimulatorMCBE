@@ -1,5 +1,5 @@
-"""One chain of pushes for every start (6 at 3.33 bps, 5 at 3), all alike, so that the backs form a ring: wheel.py EXE MOVES CYCLE MINUTES STEPS SEEDS BUILD LONG[,LONG..]
-Each back segment is only pulled: one move by its own second segment, the others by one of the first two or three segments (its place: 0 is a back segment) of the chains that start at the right time. Every choice of places is estimated, the lightest BUILD of each length are built. All other segments are pushed by the one before them,
+"""One chain of pushes for every start (6 at 3.33 bps, 5 at 3), all alike, so that the backs form a ring: wheel.py EXE MOVES CYCLE MINUTES STEPS SEEDS BUILD LONG[,LONG..] [PLACES..]
+Each back segment is only pulled: one move by its own second segment, the others by one of the first two or three segments (its place: 0 is a back segment) of the chains that start at the right time. Every choice of places is estimated, the lightest BUILD of each length are built, and those that PLACES names, like 120. All other segments are pushed by the one before them,
 and the next one pulls them back once, as in ladder.py. Logs to out/wheel.jsonl."""
 import itertools, json, os, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -19,7 +19,7 @@ def main():
     for long in map(int, sys.argv[8].split(',')):
         graphs = {f'{C // 2}x{long} pulled from {"".join(map(str, d))}': graph(m, C, long, dict(zip([k for k in range(1, m + 1) if k != own], d))) for d in itertools.product(range(min(3, long)), repeat=m - 1)}
         with ThreadPoolExecutor(5) as pool: said = dict(zip(graphs, pool.map(lambda n: screen.estimate(exe, graphs[n]), graphs)))
-        good = sorted((n for n in said if said[n] < 900), key=said.get); print(f'{10 * m / C:.2f} bps, {C // 2} chains of {long}: {len(graphs)} graphs, {len(good)} possible, said {[round(said[n], 1) for n in good[:number]]} to {round(said[good[-1]], 1) if good else ""}', flush=True); jobs += [(s, n, graphs[n], said[n]) for n in good[:number] for s in range(1, seeds + 1)]
+        good = sorted((n for n in said if said[n] < 900), key=said.get); print(f'{10 * m / C:.2f} bps, {C // 2} chains of {long}: {len(graphs)} graphs, {len(good)} possible, said {[round(said[n], 1) for n in good[:number]]} to {round(said[good[-1]], 1) if good else ""}', flush=True); jobs += [(s, n, graphs[n], said[n]) for n in good[:number] + [n for n in good[number:] if n.split()[-1] in sys.argv[9:]] for s in range(1, seeds + 1)]
     def one(job):
         seed, n, g, says = job
         if time.time() > end: return
