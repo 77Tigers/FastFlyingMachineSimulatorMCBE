@@ -66,7 +66,7 @@ def main():
             else:
                 name = re.sub(r'(~\d+)?\.flyer$', '', f.file) + f'~{int(f.worked + t)}.flyer'; said = subprocess.run([exe, 'explore', f.file, str(int(t)), str(k + int(f.worked)), name, '--same'], capture_output=True, text=True).stdout; m = re.findall(r'loads \[(.*?)\]', said); r = dict(graph=n, of=f.file, given=t, file=name if os.path.exists(name) else f.file, loads=[int(x) for x in m[-1].split(',')] if m else f.loads)
             r.update(seconds=round(time.time() - began, 1), score=round(3600 * z, 3), at=time.strftime('%H:%M:%S'))
-            with lock: open(log, 'a').write(json.dumps(r) + '\n'); did(r); busy.discard(n); speed[0] = .95 * speed[0] + .05 * r['seconds'] / (o.steps * size(n) / 10 / 1000) if f is None else speed[0]
+            with lock: open(log, 'a').write(json.dumps({**r, 'text': screen.text(graphs[n])}) + '\n'); did(r); busy.discard(n); speed[0] = .95 * speed[0] + .05 * r['seconds'] / (o.steps * size(n) / 10 / 1000) if f is None else speed[0]
     with ThreadPoolExecutor(o.jobs) as pool: list(pool.map(worker, range(o.jobs)))
     built = {n: g for n, g in G.items() if g.flyers}; print(len(built), 'graphs built,', sum(len(g.flyers) for g in built.values()), 'flyers'); P = collections.defaultdict(list)
     for n, g in built.items(): P[family(n)].append((min(f.top for f in g.flyers), len(g.flyers)))

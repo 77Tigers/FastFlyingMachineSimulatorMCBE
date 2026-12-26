@@ -38,7 +38,7 @@ def loads_of(exe, g):
     """What every segment should weigh by the estimate, with the timing of the graph. None if it cannot tell."""
     if not hasattr(open_ones, 'p') or open_ones.p.poll() is not None: open_ones.p = subprocess.Popen([exe, 'estimate', '--many'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
     lines = text(g).splitlines(); words = g[0]; p = open_ones.p
-    p.stdin.write('\n'.join([f"graph {len(words)} {words[0].count('1')} {len(words[0])}", *(l for l in lines if l[0] == 'a'), 'steps 100', 'prefer ' + ' '.join(words), 'end']) + '\n'); p.stdin.flush(); got = json.loads(p.stdout.readline() or 'null'); return got and got['loads']
+    p.stdin.write('\n'.join([f"graph {len(words)} {words[0].count('1')} {len(words[0])}", *(l for l in lines if l[0] == 'a'), 'steps 100', 'prefer ' + ' '.join(words), 'end']) + '\n'); p.stdin.flush(); got = open_ones.last = json.loads(p.stdout.readline() or 'null'); return got and got['loads']
 def estimate(exe, g): l = loads_of(exe, g); return worth(l) if l else 999
 def build(exe, g, steps, seed, path):
     """`steps`: per segment, as `graph-construct` counts them for a flyer of 10."""

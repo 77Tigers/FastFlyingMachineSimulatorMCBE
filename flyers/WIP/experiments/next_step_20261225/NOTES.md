@@ -45,3 +45,10 @@ graphs and most are bad, as with lego: `campaign.py`. 20 PL per hour is a good p
 
 All graphs with one connection that `lego.py` makes from some engines, and the engines themselves, against each other and against polishing every flyer so far. For a graph that was never built the estimate counts, with its usual error (508 graphs: 0 PL too low in 18 %, 1 in 35 %, 2 in 22 %, 3 in 10 %, too high in
 9 %), and every family learns its own error while it goes on. First run, 704 graphs of two engines, 4 minutes: 40 flyers of 12 graphs, half of them of the engines themselves; best `15 15 15 14 14 13` (6 segments, worth 14.53).
+
+## What counts is below the best flyer (23:20 to 00:30)
+
+- **The first long campaign failed** (3,008 graphs of four engines, 45 minutes): 2,051 of 2,260 steps were 4 s of polishing for the same stuck flyers, 14 graphs were tried. The score took 'certainly PL15 again' for worth 15.02, but another PL15 is worth nothing when there is one. So the score is now **the PL per second that an
+  option is expected to gain below the best flyer so far**. No price of time any more. In the races as good as before (-0.15 +- 0.03 after 150 s).
+- It then expected 20 PL per hour from building the same engines on and on. Now a build that is not below the lightest of its graph says a little for a floor there, and graphs learn from each other: if M graphs were tried well and none got below the best PL, the chance that the next one can is about 1 in M + 2.
+- **After that, 55 minutes: 149 graphs, 15 of them at PL15**, 130 at PL16. No PL14. Best: the engine of eight segments 14.31 (`15 15 14 14 13 13 13 10`), `eight gives eight: 5 for 2>4, 4 ticks` 14.44 (`15 15 14 14 14 14 13 ..`, 16 segments, 64 flyers).
