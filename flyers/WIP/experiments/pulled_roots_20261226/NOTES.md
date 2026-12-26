@@ -108,3 +108,8 @@ To do: count only the blocks above the limit, and stop at one: then a PL14 is al
 
 `bred6` (764 builds of 25,000 steps from 5 designs of `design.py`, then 24 long ones of 250,000): PL15 with one at 15 and **6 blocks too many for PL13** (`best/six_blocks_from_13.flyer`, 19 segments: 15 14 14 14 14 13 ..), after one round. The first family had 7 after three rounds with longer builds and 21 or 22 segments. All five best have one root and five segments with more than two partners (4 4 4 3 3).
 So breeding depends much on where it starts: rather several designs and short rounds than one family for long.
+
+## 06:20: 3 bps
+
+- `bred3c` (from the graphs of the PL10 flyers of the bank, with the repaired breeding): PL10 again, 22 segments, 12 blocks too many for PL9 (bank: 13 and 16), and two PL11 with 10.
+- `design.py` at 3 bps: 40 designs of 12 to 16 segments, one build of 20,000 steps each: eleven or more are PL11, the best with 13 segments, four at 11. The bred ones from the bank are no lighter with twice the steps. Being bred: `bred3d`.
