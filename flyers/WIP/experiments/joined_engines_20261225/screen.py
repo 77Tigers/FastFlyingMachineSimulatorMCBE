@@ -4,14 +4,13 @@ OUT/flyers the KEEP best flyers of every run."""
 import collections, json, os, re, statistics as st, subprocess, threading, time
 from concurrent.futures import ThreadPoolExecutor
 KEEP = 30
-def worth(loads, left=2):
-    """The push limit that a flyer is worth, with a fraction: at that one only about `left` blocks would be too many. The same as `worth` in tools/src/construct/build/price.rs. Never the mean of the segments: see CLAUDE.md."""
-    low, high = min(loads) - 20.0, max(loads) + 20.0
-    while high - low > 1e-6:
-        at = (low + high) / 2
-        if sum(max(0, x - at) + .1 * 2 ** (x - at) for x in loads) > left: low = at
-        else: high = at
-    return low
+def worth(loads):
+    """A PL with a fraction, for searches that need one number: at that limit just one block would be too many. PL15 is always from 14 to 15, whatever the size of the flyer, and segments below the next limit do not count: 15 in two segments is 14.5, in five 14.8. Never the mean of the segments: see CLAUDE.md.
+    Until 2026-12-26 02:10 this was another formula, which was against big flyers; numbers in older logs and notes are from that one."""
+    over = 0
+    for n, l in enumerate(sorted(loads, reverse=True), 1):
+        over += l; at = (over - 1) / n  # the first n are above it, if the next one is not
+        if n == len(loads) or sorted(loads, reverse=True)[n] <= at: return at
 def read(exe, flyer):
     lines = subprocess.run([exe, 'timing', flyer], capture_output=True, text=True, check=True).stdout.splitlines()
     return [l.split()[1] for l in lines if l.startswith('word')], {(int(p[1]), p[2], int(p[3])): int(p[4]) for p in map(str.split, lines) if p[0] == 'arrow'}

@@ -37,7 +37,8 @@ The same graph always gives the same flyer. Built flyers get a quick check only:
 that none exists under the rules of `estimate.rs` (needs OR-Tools and `graph-construct`; options in the file). `node tools/graph_pl.mjs "A>B 3" ..`
 prints the estimate and the timing of one graph. `python tools/estimate_fit.py` builds many graphs to see how good the estimate is, and fits the `expected` PL that it returns beside it. Tools in JavaScript get both from `tools/constructor.mjs`, which compiles the constructor to WebAssembly like the page has it.
 
-## What is a flyer worth?
+## How close is a flyer to the next push limit?
 
-`graph-construct worth FLYER..` puts flyers in order by the push limit that they are worth, with a fraction: at that one only about 2 blocks would be too many. So it says how close a flyer is to the next push limits, at any speed. The PL does not:
-which of two flyers ends lighter after the same polishing it only knows when their PLs are far apart. How this was tested: `flyers/WIP/experiments/joined_engines_20261225/closeness.py`. **Never use the mean load of the segments**: long light chains that do nothing make it better.
+`graph-construct close FLYER..` says it in blocks: the PL, how many blocks are too many for the next push limit, and for the one after that. The PL alone does not tell: 15 in three segments is far closer to 14 than 15 in all of them. **Never use the mean load of the segments** (long light chains that do nothing make it better), nor
+a sum over all segments: there was one, `worth`, and with it 40 segments that are all at 14 were behind a PL15 of 21 segments.
+

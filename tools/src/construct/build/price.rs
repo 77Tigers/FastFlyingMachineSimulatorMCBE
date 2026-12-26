@@ -52,21 +52,9 @@ pub fn weight(loads: &[usize]) -> f64 {
     loads.iter().map(|&l| 1.6f64.powi(l as i32)).sum::<f64>().log(1.6)
 }
 
-/// So many blocks too many may be left at the push limit that a flyer is worth, see `worth`.
-const LEFT: f64 = 2.0;
-
-/// The push limit that a flyer is worth, with a fraction: at that one only about `LEFT` blocks would be too many. It says how close a flyer is to the
-/// next push limits, at any speed: three segments of 15 beside lighter ones are 14.6, one of 18 is 16.4, and eight of 11 are 10.9. Every segment counts a little, more if it is heavy, so one more never helps, and neither does
-/// a long light chain (as it does with a mean, which must never be used).
-pub fn worth(loads: &[usize]) -> f64 {
-    let left = |limit: f64| loads.iter().map(|&l| (l as f64 - limit).max(0.0) + 0.1 * 2f64.powf(l as f64 - limit)).sum::<f64>();
-    let most = loads.iter().copied().max().unwrap_or(0) as f64;
-    let (mut low, mut high) = (0.0, most + 20.0);
-    while high - low > 1e-6 {
-        let limit = f64::midpoint(low, high);
-        if left(limit) > LEFT { low = limit } else { high = limit }
-    }
-    low
+/// How many blocks are too many for this push limit, all segments together.
+pub fn too_many(loads: &[usize], limit: usize) -> usize {
+    loads.iter().map(|&l| l.saturating_sub(limit)).sum()
 }
 
 /// How light a flyer is, lower is lighter: the PL, and after the point how heavy its segments are together.
@@ -211,15 +199,11 @@ impl Builder<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::worth;
+    use super::too_many;
 
     #[test]
-    fn a_flyer_is_not_worth_less_push_by_segments_that_do_nothing() {
-        // Three of 15 are closer to PL14 than one of 18, at any speed, and a light chain in front does not help.
-        assert!(worth(&[15, 15, 15, 9]) < worth(&[18, 14, 14, 9]));
-        assert!(worth(&[8, 8, 8, 5]) < worth(&[11, 7, 7, 5]));
-        assert!(worth(&[16, 14, 14, 8, 8, 8]) > worth(&[16, 14, 14]));
-        // One block more on every segment is one more.
-        assert!((worth(&[16, 15, 12]) - worth(&[15, 14, 11]) - 1.0).abs() < 1e-4);
+    fn only_blocks_above_the_limit_are_too_many() {
+        assert_eq!(too_many(&[17, 15, 14, 9], 14), 4);
+        assert_eq!(too_many(&[14; 40], 14), 0);
     }
 }

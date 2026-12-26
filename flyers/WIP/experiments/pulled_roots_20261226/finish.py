@@ -3,7 +3,7 @@ import collections, json, os, statistics, sys, time
 from concurrent.futures import ThreadPoolExecutor
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.append(os.path.join(here, '..', 'joined_engines_20261225')); import screen
 exe, log = os.path.abspath(sys.argv[1]), sys.argv[2]; minutes, steps, seeds, top = float(sys.argv[3]), *map(int, sys.argv[4:7]); jobs = int(sys.argv[7]) if len(sys.argv) > 7 else 6; end = time.time() + 60 * minutes; out = os.path.dirname(log); os.makedirs(out + '/long', exist_ok=True)
-worths = collections.defaultdict(list); [worths[r['text']].append(r['worth']) for r in screen.rows_of(log)]; score = {t: statistics.median(w) + (.3 if len(w) == 1 else 0) for t, w in worths.items()}; todo = sorted(score, key=score.get)[:top]; got = collections.defaultdict(list); best = [99]
+worths = collections.defaultdict(list); [worths[r['text']].append(screen.worth(r['loads']) if r['loads'] else 99) for r in screen.rows_of(log)]; score = {t: statistics.median(w) + (.3 if len(w) == 1 else 0) for t, w in worths.items()}; todo = sorted(score, key=score.get)[:top]; got = collections.defaultdict(list); best = [99]
 def one(job):
     seed, t = job
     if time.time() > end: return

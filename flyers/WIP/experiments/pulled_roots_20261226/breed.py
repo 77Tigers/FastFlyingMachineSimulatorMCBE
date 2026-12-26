@@ -56,7 +56,7 @@ def main():
         name, _, number = s.partition('#'); words, arrows = parse(screen.rows_of(name)[int(number)]['text']) if number else parse(open(s).read()) if s.endswith('.t') else screen.read(exe, s)
         if not space: space = Space(exe, words[0].count('1'), len(words[0]), o.rests)
         g = space.of(words, arrows); assert g, f'{s}: a piston that the tables do not have'; put(g, None, [])
-    for r in screen.rows_of(log): g = space.of(*parse(r['text'])); put(g, r['parent'], [r['worth']])
+    for r in screen.rows_of(log): g = space.of(*parse(r['text'])); put(g, None, [screen.worth(r['loads']) if r['loads'] else 99])
     def score(e): w = [min(x, 25) for x in e['worths']]; first = e['parent'] if e['parent'] is not None else 16; return (first + sum(w)) / (1 + len(w)) if len(w) < 3 else sum(w) / len(w)
     def pick():
         """(graph, what its parent is worth, seed)."""

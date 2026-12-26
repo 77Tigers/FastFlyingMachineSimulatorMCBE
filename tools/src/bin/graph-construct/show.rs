@@ -1,6 +1,6 @@
 //! What the constructor knows about a flyer, a timing or a graph.
 use super::{open, options::Options, plan};
-use fastflyer_tools::construct::{behaviours::{behaviours, Job}, bits::Bits, build::{known, trial::Bench, worth}, estimate::{self, Graph}, layout::{Cell, Kind, Layout}, physics::{Atom, Carry, Piston, Role, Shot, Track, World}, plan::Plan, schedule, timing::{word, Timing, Without}};
+use fastflyer_tools::construct::{behaviours::{behaviours, Job}, bits::Bits, build::{known, too_many, trial::Bench}, estimate::{self, Graph}, layout::{Cell, Kind, Layout}, physics::{Atom, Carry, Piston, Role, Shot, Track, World}, plan::Plan, schedule, timing::{word, Timing, Without}};
 use std::collections::BTreeSet;
 
 /// Stops with a reason when there is no answer.
@@ -107,14 +107,15 @@ pub fn timing(options: &Options) {
 }
 
 pub fn ranking(options: &Options) {
-    let mut found: Vec<(f64, Vec<usize>, &str)> = options.from(0).iter().map(|file| {
+    let mut found: Vec<([usize; 3], Vec<usize>, &str)> = options.from(0).iter().map(|file| {
         let mut loads = answer(open(file)).loads();
         loads.sort_unstable_by(|a, b| b.cmp(a));
-        (worth(&loads), loads, file.as_str())
+        let most = loads[0];
+        ([most, too_many(&loads, most - 1), too_many(&loads, most.saturating_sub(2))], loads, file.as_str())
     }).collect();
-    found.sort_by(|a, b| a.0.total_cmp(&b.0));
-    for (worth, loads, file) in found {
-        println!("{worth:.2} PL {} {loads:?} {file}", loads[0]);
+    found.sort();
+    for ([most, next, after], loads, file) in found {
+        println!("PL {most}, {next} too many for {}, {after} for {} {loads:?} {file}", most - 1, most.saturating_sub(2));
     }
 }
 
