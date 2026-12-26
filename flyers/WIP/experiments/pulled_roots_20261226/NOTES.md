@@ -131,3 +131,10 @@ So breeding depends much on where it starts: rather several designs and short ro
 - `cup3` (3 bps, 240 new designs, 22 minutes): 8 too many for PL9 with 13 and 14 segments. 1.2 million steps gave 9.52, 3.6 million 9.38 for the best graph (limit at which 6 blocks are too many): **from there on the graph is what counts, not the time.** So all three ways end at 7 or 8. Two at 11 are left as the cup does not look at the heaviest one alone.
 - **The solver is fast enough for whole backs at 3 bps** (`exact_layout.py --hard --part --lazy`). `best/seven_blocks_from_9_3bps.flyer`, segments 0 to 5 free: none at PL10 within one block of room (3 s) or two (65 s), both proven. The check: at PL11 it finds another layout of the six without any hint in 9 s.
 - `ask_all.py` asks this about all flyers of logs (the too heavy segments and their partners free): 13 flyers one block from PL10, one block of room: all impossible, 2 to 3 s each. With two blocks of room and up to 3 too many: 13 impossible and 2 not answered of the first 15; the rest is being asked.
+
+## 08:40 to 09:00: polishing with the exact solver, and the cup at 3.33 bps
+
+- `cup4` (3.33 bps, designs of 14 to 20 segments, most 14 to 16): PL15 with seven at 15 after 3.6 million steps, far behind `bred6`. The designs with the lowest cost are the small ones, and small is heavy at this speed.
+- `ask3b` (3 bps, PL10, two blocks of room, 150 s): of 43 flyers with 1 to 3 blocks too many 15 are impossible and 28 not answered.
+- `polish.sh`: `exact_layout.py --rounds`, a few segments free at a time, one block of room, 9 minutes each. 3 bps towards PL9: 7, 8, 8 became 7, 7, 8. 3.33 bps towards PL13: 6 and 11 stay. 3.57 bps towards PL19: 2 and 3 stay. **What the builder ends with is as good as anything near it**, so it is the graph or a very different layout that has to be better.
+- Next: designs at 3.57 bps (`fam57`), where only plain ladders were bred so far.
