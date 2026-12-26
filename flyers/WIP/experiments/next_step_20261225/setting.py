@@ -1,0 +1,36 @@
+"""Compares settings of a builder that it reads from the environment: setting.py EXE NAME STEPS SEEDS LEAST MOST GRAPHS VALUE..
+Graphs with LEAST to MOST segments from the logs of the last searches, the same number of each speed. All values in turn with the same graphs, seeds and steps, 2 builds of 8 threads at once. The first value is what the others are compared with."""
+import os, random, statistics as st, sys, tempfile, time
+from concurrent.futures import ThreadPoolExecutor
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), *4 * ['..'])
+sys.path.append(os.path.join(ROOT, 'tools'))
+import graphs, next_step
+
+exe, name, (steps, seeds, lo, hi, count), values = os.path.abspath(sys.argv[1]), sys.argv[2], map(int, sys.argv[3:8]), sys.argv[8:]
+found = {}
+for d in ('score_333', 'score_357_guess', 'score_357', 'N3_from_nothing', 'fam57c', 'bred6'):
+    for r in graphs.rows_of(f'{ROOT}/flyers/WIP/experiments/pulled_roots_20261226/out/{d}/log.jsonl'):
+        if r['loads'] and lo <= len(r['loads']) <= hi: found.setdefault(r['text'], r)
+found = list(found.values()); random.Random(3).shuffle(found)
+pick = [[r for r in found if r['moves'] == m][k] for k in range(count) for m in sorted({r['moves'] for r in found})]
+tmp, took, levels = tempfile.mkdtemp(), dict.fromkeys(values, 0), {v: [[] for _ in pick] for v in values}
+
+
+def one(value, i, seed):
+    began = time.time()
+    # What the environment says is read when the program starts, so all values can run at the same time.
+    path = f'{tmp}/{value}_{i}_{seed}'
+    with open(path + '.t', 'w') as f: f.write(pick[i]['text'])
+    import subprocess
+    said = subprocess.run([exe, 'build', '--timing', path + '.t', '--steps', str(steps * len(pick[i]['loads']) // 10), '--seed', str(seed), '-o', path + '.flyer'], capture_output=True, text=True, env={**os.environ, name: value}).stdout
+    loads = graphs.loads_in(said)
+    took[value] += time.time() - began
+    levels[value][i].append(next_step.level(loads) if loads and '(0 problems)' in said else 99)
+
+
+with ThreadPoolExecutor(2) as pool:
+    for job in [pool.submit(one, v, i, seed) for seed in range(1, seeds + 1) for i in range(len(pick)) for v in values]: job.result()
+for i, r in enumerate(pick): print(r['moves'], len(r['loads']), 'segments:', ' | '.join(' '.join(f'{y:.2f}' for y in sorted(levels[v][i])) for v in values))
+for v in values:
+    d = [st.mean(a) - st.mean(b) for a, b in zip(levels[v], levels[values[0]])]
+    print(f'{name}={v}: {took[v]:.0f} s, level {st.mean(d):+.2f}' + (f' +- {st.stdev(d) / len(d) ** .5:.2f}' if any(d) else ''))

@@ -18,9 +18,9 @@ pub fn race(options: &Options) {
         for file in files {
             let plan = plan(file);
             let steps = build::usual_steps(&plan);
-            let mut usual: Vec<usize> = (1..=5).map(|seed| pl(build::build(&plan, steps, seed, None))).collect();
+            let mut usual: Vec<usize> = (1..=5).map(|seed| pl(build::build(&plan, steps, seed, None, build::BUILDERS))).collect();
             usual.sort_unstable();
-            let long = (1..=2).map(|seed| pl(build::build(&plan, steps * 14, seed, None))).min().unwrap();
+            let long = (1..=2).map(|seed| pl(build::build(&plan, steps * 14, seed, None, build::BUILDERS))).min().unwrap();
             println!("{} {} {}", name(file), usual[2], long.min(usual[0]));
         }
         return;

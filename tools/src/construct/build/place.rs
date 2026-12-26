@@ -75,8 +75,8 @@ impl Builder<'_> {
     }
 
     /// The same, with no new glue further than `deep` from what is there.
-    fn insert_near(&mut self, (state, weights): &Weighed, job: Job, tries: usize, deep: u16, most: f64) -> Option<Weighed> {
-        let (plan, prices) = (self.plan, self.price.clone());
+    fn insert_near(&mut self, old: &Weighed, job: Job, tries: usize, deep: u16, most: f64) -> Option<Weighed> {
+        let (plan, prices, (state, weights)) = (self.plan, self.price.clone(), old);
         let atoms = self.atoms(state);
         let mut area = Area::new(&atoms);
         let group = &plan.groups[job.0];
@@ -151,7 +151,7 @@ impl Builder<'_> {
                 break; // it cannot get better
             }
             if let Some(next) = self.place(state, &atoms, job, options[o].0, at, &costs, &loads, &riding[options[o].2]) {
-                let next = self.weigh(next);
+                let next = self.weigh_from(old, next);
                 let energy = self.energy(&next.1);
                 heavy |= energy > most;
                 if energy <= most && found.as_ref().is_none_or(|f| energy < f.0) {

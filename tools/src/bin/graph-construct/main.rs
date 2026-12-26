@@ -26,9 +26,9 @@ struct Command {
 
 const COMMANDS: &[Command] = &[
     Command {
-        name: "build", usage: "[--from FLYER] [--timing TIMING] [--steps N | --patience N] [--seed N] [--seeds N] [-o OUT] [--why]",
+        name: "build", usage: "[--from FLYER] [--timing TIMING] [--steps N [--builders 1|2|4|8] | --patience N] [--seed N] [--seeds N] [-o OUT] [--why]",
         help: "makes a flyer for a timing (from standard input if there is no --timing, or that of the flyer). With --seeds it compares so many builds. --why: what came to nothing, and why",
-        flags: &["--why"], values: &["--from", "--timing", "--steps", "--patience", "--seed", "--seeds", "-o"], run: make::build,
+        flags: &["--why"], values: &["--from", "--timing", "--steps", "--builders", "--patience", "--seed", "--seeds", "-o"], run: make::build,
     },
     Command {
         name: "explore", usage: "FLYER SECONDS [SEED] [OUT] [--without BLOCK,BLOCK] [--same | --keep] [--lock SEGMENT,SEGMENT] [--why]",

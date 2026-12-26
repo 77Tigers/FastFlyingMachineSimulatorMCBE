@@ -76,3 +76,12 @@ At 3.57 bps the search built one graph 139 times with 12,000 steps. `replay.py` 
 - Tried: a fraction without lumps, PL - c / (n + c - 1), as one block is 0.5 near 20.0 and 0.01 near 20.9. c = 1 (as it is), 3, 8, 20: loss 0.780, 0.782, 0.838, 0.875. So the level stays.
 - From the first 50 builds the luck is still learned too large (0.42 to 0.59, 0.26 at the end).
 - A new graph took 17 to 50 s of thinking in those searches, 2 to 5 s on a quiet computer: too many threads. So the price of children and designs was wrong.
+
+### Going through the plan for a faster builder (2026-12-26, evening)
+**One builder per flyer instead of crews of 8** (`crew.py`, `--builders 1`): all steps for one flyer, no waiting, no messages, no merging. 63 builds of 12,000 steps took 108 s instead of 125 s: only 1.16 times as fast, as the 16 threads have 8 cores, and while one waits its neighbour is faster. (The times of the runs with 60,000 steps say nothing, other things ran beside them.) Quality at 60,000 steps: median level +0.19 +- 0.10, bad at N3 and with more than 40 segments, the same at N4 and N5. But the test was not fair: a builder with number 0 to 3 (of 8) begins with symmetric flyers, and with seeds 1 to 4 nearly all lone builders were of that kind. `lone.py` splits them.
+
+**Where the time of one thread goes** (20 to 40 segments): where blocks may go 11 to 21%, what glue there costs 25%, the cheapest place 18 to 24%, putting it there 14 to 17%, weighing 13%, taking out 3%. So even free places would make it only 2.6 times as fast: more than that has to come from fewer steps for the same flyer.
+- Weighing after a piston only counts the columns again that changed (`weights_from`); the flyers are the same bit by bit.
+- Looking for a place only 1 to 4 new blocks away at first instead of 6: 1.1 to 1.5 times as fast, and heavier flyers. Not worth it.
+
+**Most changes change nothing.** 12 graphs, by how many pistons were taken out and put back, in the last third of a build: with 1 out 94% come to something and 5% have other weights afterwards; with 4 out 53% and 16%. The cheapest place for a piston is where it was.

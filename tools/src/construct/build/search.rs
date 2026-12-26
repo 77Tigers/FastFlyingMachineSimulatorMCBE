@@ -3,8 +3,8 @@ use super::{Plan, Layout, SQUEEZERS, SELDOM, score, known, crew, Crew, Builder, 
 use std::ops::Range;
 use std::sync::Mutex;
 
-/// How many builders work together, each with its own random numbers.
-pub(super) const BUILDERS: usize = 8;
+/// How many builders work together if nobody says otherwise, each with its own random numbers.
+pub const BUILDERS: usize = 8;
 const ROUNDS: usize = 8;
 /// Flyers with so many segments start from a layout of points, and are loose in the first round.
 const MANY: usize = 10;
@@ -19,8 +19,9 @@ const TURN: usize = 5;
 
 /// The lightest layout found in about `steps` placements. After every round the worst flyers are replaced by the
 /// best ones. With a `known` layout it starts from what that has of this plan: the segments that move the same.
-pub fn build(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>) -> Option<Layout> {
-    build_with(plan, steps, seed, known, &SQUEEZERS.map(|s| s.1), BUILDERS, None)
+/// One builder alone gives all steps to one flyer: for programs that make many flyers at the same time.
+pub fn build(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, builders: usize) -> Option<Layout> {
+    build_with(plan, steps, seed, known, &SQUEEZERS.map(|s| s.1), builders, None)
 }
 
 /// Steps that take a bit less than a second.
