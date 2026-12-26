@@ -98,3 +98,18 @@ At 3.57 bps the search built one graph 139 times with 12,000 steps. `replay.py` 
 - `spread.py`: only the pistons of the lightest of 6 flyers stay, as points, and the builder makes all blocks anew: +0.25 +- 0.12 above that flyer, 3 times as far apart +0.27, shuffled places +0.73, from nothing +0.52 +- 0.10. So the arrangement makes much of it, its size nothing.
 - `machine.py`: a state machine of one graph of 15 segments (40 flyers, 4 moments, 8 ends each; flyers with the same future are one state): a ladder of chances, no web. `machine.png`.
 - `differ.py`: one direction in which flyers of a graph differ goes with the end (18% of the differences, 0.67: short and wide against long and slim), at least five do not (0.01 to 0.11).
+
+### What makes flyers different, not better (2026-12-26, night)
+Research, no tuning (the user). In four steps; "weight" is log of the sum of 1.6^load, only to look at.
+
+**1. Against the ideal of the estimate** (`ideal.py`, `folded.py`, 192 flyers): is lean how close a flyer comes to what the estimate assumes? No. The ideal has a lean of 1.6 to 1.8, real ones 2.3, and those further away end lighter. Lean is **how little segments are folded**: it goes by 0.99 with "the pistons at its front are ahead of those at its back" (`straight`). Pistons carried and power are as estimated; what is too much is all glue (1.1 to 1.7 per segment after round 3, about 0 at the end). 0.87 of that glue is explained by reaching sideways and by being longer than needed, and the estimate charges for neither.
+- **To repair:** `Estimate::expected` uses the mean load of the segments. That must not be (CLAUDE.md).
+
+**2. Choices** (`finished.py`, `choices.py`, 600 finished flyers of 6 graphs, `choices.png`): of 23 functions about 13 say nothing about the end (0.06 or less): left or right handed, who touches strangers, winding, how round or drawn out, crossings, .. All are sliding scales, no two kinds. Some help one graph and hurt another, beyond luck: handed (N3 -0.17 and -0.28, N5 +0.22 and +0.25), strangers that touch (one N5 graph +0.39), pulls apart from pushes (N4 -0.15, N5 +0.24). Shape is chosen after round 3 (0.56 to 0.86 with the end), who touches whom is not (0.15 to 0.2). No two flyers share an arrangement (nearest 1.4 blocks, typical 2.3).
+
+**3. The hidden part** (`hidden.py`, `futures.py`, `lightest_so_far.py`; one N4 graph, 48 flyers, 8 futures at each of 4 moments): settled 25, 41, 49, 66% after rounds 1, 2, 3, 5. Part of what looked hidden is simple: a build hands in the lightest flyer that it saw, not the last one. That one predicts 0.47, 0.66, 0.73 after rounds 2, 3, 5, the flyer of the moment 0.40, 0.58, 0.42. After round 1 neither says anything. None of the 23 functions adds more than the best of 23 would by luck.
+
+**4. Pictures:** `machine_n4.png` (states by their future), `better_and_different.png` (how good against what shape).
+
+**Where exactly does the future change?** (the user; `follow.py`, `follow.png`: 4 builds of that N4 graph, stopped every half round from 1 to 5, 16 futures each.) Mostly nowhere: 30 of 32 half rounds change it by less than 3 errors, real changes are about 0.09 per half round. The largest one (build 23, 3.5 to 4.0, +0.3 heavier) was looked at again in 8 parts with 24 futures each: no single part does it (at most +0.14 +- 0.11), it slides, while 3 to 12 of 80 pistons move per part and the lightest flyer so far stays the same. So a state is no room with a door but a place on a slope. The builds were picked because their futures seemed to change much in `machine_n4.jsonl`; most of that was luck of 8 futures. One graph only.
+- `machine_n5.jsonl` is not complete (stopped after about 130 of 1536 builds to make room for this).
