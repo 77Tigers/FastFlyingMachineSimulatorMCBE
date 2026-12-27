@@ -32,7 +32,6 @@ impl Builder<'_> {
     pub(super) fn share(&mut self, state: &mut State, group: usize) -> Option<Vec<Job>> {
         let (plan, g) = (self.plan, &self.plan.groups[group]);
         let mut jobs = vec![];
-        let wish = if self.alike { self.wish(state, group) } else { vec![] };
         loop {
             let (left, counts) = Self::left(g, &state.choice[group])?;
             if left.is_empty() {
@@ -47,9 +46,6 @@ impl Builder<'_> {
             }).collect();
             if options.is_empty() {
                 return None;
-            }
-            if options.iter().any(|images| wish.contains(&images[0].1)) {
-                options.retain(|images| wish.contains(&images[0].1));
             }
             // Where one piston can do several moves by shoving there are many more ways, but seldom better ones: those get their turn now and then.
             let shoves = |images: &Vec<(usize, usize)>| !g.shares[images[0].1].shoves.is_empty();

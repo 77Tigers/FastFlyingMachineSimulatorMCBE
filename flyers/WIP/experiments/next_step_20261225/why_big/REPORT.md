@@ -84,7 +84,7 @@ My explanation: every segment lies where its neighbours leave room for it. To ma
 - **PL hardly changed in the larger graphs.** The weight fell, but the PL of the flyer at the end did not: N3 +0.04 ± 0.08, N4 with 20 segments 0.00 ± 0.20 (their best settings with nothing anew). In the core it fell by 0.50 ± 0.17 with 64,000 placements. I look at the last flyer here, not at the lightest one on the way as the builder does, so this is too strict, but the weight alone is no record.
 - Turns, bad parts and joints were only tested on the core.
 - My "all anew" is a bad way to begin in large flyers. The real builder starts from loose points there. So this says nothing against new builds of large graphs.
-- Some tries never got whole again and are not in the pictures: with everything anew 10 of 48 (core), 21 of 48 (N3), 7 of 16 (N4). With up to half anew at most 2 of 48, or 1 of 16.
+- Some tries never got whole again and are not in the pictures: with everything anew 10 of 48 (core), 21 of 48 (N3), 7 of 16 (N4). With up to half anew at most 4 of 48, or 1 of 16.
 - The first runs with the rest nailed down wasted some placements on changes that were not allowed. Picture 4 is from new runs without that flaw. The old ones point the same way and are in the data.
 - Single builders of small to medium size; not tested with crews of 8.
 
