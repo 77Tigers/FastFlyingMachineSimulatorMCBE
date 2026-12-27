@@ -2379,6 +2379,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl7/tube20_2p5.flyer": {
+      "sha256": "d73784821ba0c6498a2fc799fb7f345e89cfd87b8195ee23b5de48475b5b7dd5",
+      "ticks": 10000,
+      "distance": 2500,
+      "speed_bps": 2.5,
+      "extensions": 50000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl70/nk_terrace_n18.flyer": {
       "sha256": "46e059257bc6554a4165d9f9531449e96ed37c180e49982f0ef8f57edadd3390",
       "ticks": 10000,

@@ -289,3 +289,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 7,strands9_2p5,6,2506,2500,59,22500
 11,strands18_3bps,9,3009,3000,180,54000
 6,branched23_2p5,9,2509,2500,140,57500
+7,tube20_2p5,7,2507,2500,130,50000

@@ -126,3 +126,41 @@ So it works at once, but as graphs from chance it is 3 PL (N3) and far more (N4)
 ## Open leads
 - [balance.py](balance.py), [force.py](force.py): a solver that is asked for graphs in which every segment gives as many moves as it gets and hardly has to reach. It finds the smallest N2 ladder (4 segments) by itself in 6 s. **At N3 it failed the test:** its best graphs after 75 to 100 s (10 and 11 segments, one move more allowed) can be built, but at PL19 to 21 (20,000 steps). So few blocks of reach in its count say little about the real weight: its distances ignore the lanes, and that somebody with many partners needs glue on many sides.
 - A proof that ladders cannot be PL5 (`chain_floor.py` with the words of ladder.py as a unit): 25 minutes gave nothing, also not the PL6 that exists. Too large for the solver like this.
+
+## Tubes of four chains, and switching one after the other (2026-12-27, evening)
+
+**All PLs here are of the whole flyer, unless "endless" is said.**
+
+- **A longer chain at the front does not help at N4.** The graph of the record without the chain, same builder, 12 builds of 240,000 steps each: 6 4 3 3 3 2 3 3 4 3 4 7 segments at 15; with five chain segments more: 6 5 5 5 4 7 4 4 6 3 3 10. All 24 are PL15. So the chain costs a little instead of helping. The PL14 with the chain came from a lucky finish; see `out/plain_finish.log` for the same kind of finish without it.
+- **Pulled only, two shapes that take turns, endless:** at PL8 98 of 144 ways are impossible and 46 ran out of time, none found (`pulling3.sh`).
+- **Tube** (`tube.py`): four chains that begin 0, 2, 4, 6 ticks after each other. The last move of a segment is pulled by the next one of its own chain, the first by its neighbour chain. Only the front level is pushed. PL10 with 12 and 16 segments, 40,000 steps, as a closed ring at every level or as a double helix. No better in PL than the one pulled chain of 4 segments (PL10), but at three to four times the length.
+- **Switching one after the other works** (`switch.py`, idea of the user). A double helix of 6 levels goes from pulled to pushed. Per chain: the level from which its last move is pushed / its first move is pushed. All of these have 16 pushes; 6,000 steps, 12 builds each:
+
+| who switches where | PL10 | PL11 | PL12 | PL13 |
+|---|---|---|---|---|
+| all at once, 3333/5555 | 0 | 0 | 11 | 1 |
+| two and two, 3434/4545 | 0 | 7 | 5 | 0 |
+| one after the other, 2345/3456 | 1 | 11 | 0 | 0 |
+| the other way round, 5432/6543 | 0 | 2 | 9 | 1 |
+
+So the order counts: the chain that begins to move first should switch first.
+
+**What counts most is how short the pulled part at the back is** (6 or 5 levels, 6,000 or 20,000 steps, best of 6): 2345/3456 PL10, 1234/2345 PL9, 1111/1111 (only the back level pulled) PL8. That fits the counting law: a pulled chain gives +3, and all of that has to be given up again further in front.
+
+**First the first move, then the last.** Above the last move is the first to become a push. The PL5 chain is the other way round: first move pushed, last one pulled. Tubes with all first moves pushed from level 1 (.../1111, 5 levels, 20,000 steps, 6 builds each) are all at PL8, with 1 to 9 segments at 8: 1234/1111 is the closest, one segment at 8. The order of the chains counts for little here (5432/1111: two at 8).
+
+Finish of the N4 graph without the longer chain: 15 starts with 16 short tries each (20,000 steps, heat 0.1), 240 tries, all PL15. With the chain one try got to PL14, from a start with a single segment at 15; none of the 15 here was compared for being as close. So: in ordinary builds the chain is a burden, in the finish it is not decided. Either way no sign that it helps by anything but luck.
+
+**Longer builds: [tube20_n2_pl7.flyer](tube20_n2_pl7.flyer), 20 segments in four chains, no loop, whole flyer PL7, 80 of 80.** Eight builds of 150,000 steps each with all first moves pushed from level 1:
+
+| who gives up its last pull where | PL7 | PL8 |
+|---|---|---|
+| one after the other, 1234/1111 | 3 | 5 |
+| all at once, 3333/1111 | 1 | 7 |
+| all at once and early, 2222/1111 | 0 | 8 |
+
+With 8 builds that points the same way as above but proves nothing by itself. One level more (24 segments, 100,000 steps): 1234/1111 and 2345/1111 PL7 in 2 of 8 each, 1235/1111 in 0. One level less (60,000 steps): never PL7. So it needs some length for the switch, and past that length does not matter much. `climb.py` from the PL7 ones: 9 blocks too many for PL6 became 8 in four rounds.
+
+**N3: one by one does not help on the strands** (`stagger3.sh`, 15 segments, 8,000 steps, 8 builds each). All three at once: 11 12 12 12 12 12 13 13 and 12 12 12 12 12 12 12 13; one by one in four ways: never 11, 12 12 12 12 12 13 13 13 at best. The three strands lie against each other there and pull each other already, so there may be no neighbour left to borrow from. A tube at N3 has not been tried.
+
+**A neat endless double helix, only pulled** (`pair_pull.sh`, `chain_floor.py --pair`): two strands, the second a turned or mirrored image of the first, each segment a quarter or half turn from the one before, first move pulled in the own strand, last by the other strand. For the first of the four ways (pullers one and two places in front, nothing a cycle further) **impossible at PL10**, all 504 ways, within a 5 x 5 box per segment. The other three ways are running. Control: two mirrored pushed chains, known to exist, are found in 6 of 6 places.

@@ -64,15 +64,31 @@ def powers(W, turn, dy, dz, step, lag, p=1):
         out.append(X.Turn(W.segments, [(s + k * p) % n for s in range(n)], (y[0] - o[0], z[0] - o[0], y[1] - o[1], z[1] - o[1]), *o, k * step, k * lag))
     return out
 
+def pairs(turns, shifts):
+    """Every way to turn or mirror the second segment of a pair out of the first that goes well with the step from copy to copy: twice is nothing, and the order of the two does not matter."""
+    one = next(g for g in turns if g.names[0] == 2); corner = [(0, 0), (1, 0), (0, 1)]; reach = 2 * max(shifts) + 1
+    for name, (a, b, c, d) in TURNS.items():
+        for y, z in itertools.product(range(-reach, reach + 1), repeat=2):
+            H = lambda p: (a * p[0] + b * p[1] + y, c * p[0] + d * p[1] + z)
+            if (name, y, z) != ('same', 0, 0) and all(H(H(p)) == p and H(one.lane(*p)) == one.lane(*H(p)) for p in corner): yield name, y, z
+
+def paired(turns, pair):
+    """The images of one segment, if the second of every pair is an image of the first."""
+    name, dy, dz = pair; a, b, c, d = TURNS[name]; out = list(turns)
+    for g in turns:
+        at = lambda y, z: g.lane(a * y + b * z + dy, c * y + d * z + dz); o, y, z = at(0, 0), at(1, 0), at(0, 1)
+        out.append(X.Turn(g.segments, [g.names[s ^ 1] for s in range(len(g.names))], (y[0] - o[0], z[0] - o[0], y[1] - o[1], z[1] - o[1]), *o, g.ahead, g.ticks))
+    return out
+
 def ask(job):
-    a, w, turn, dy, dz, step, colours, pl = job; began = time.time(); p = len(colours) - 1; n = len(w['segments'])
+    a, w, turn, dy, dz, step, colours, pair, pl = job; began = time.time(); p = len(colours) - 1; n = len(w['segments'])
     a = types.SimpleNamespace(**{**vars(a), **dict(pl=pl, hard=True, quiet=True, near=0, shift=0, no_hint=True, verbose=False, fewest=False, pin=None, slick=False, set='')})
     # colours: which of the unit's segments have slime and which honey, and whether that changes from copy to copy
     w = {**w, 'slime': [(colours[k % p] + colours[p] * (k // p)) % 2 == 0 for k in range(n)]}
-    W = X.World(w); turns = powers(W, turn, dy, dz, step, a.lag, p); rng = random.Random(1)
+    W = X.World(w); turns = powers(W, turn, dy, dz, step, a.lag, p); turns = paired(turns, pair) if pair else turns; rng = random.Random(1)
     side, long = a.box; low = -(side // 2); wide = range(low - side // 2, low + side + side // 2)
     room = {0: {(y, z, x) for y in range(low, low + side) for z in range(low, low + side) for x in range(long)}, **{q: {(y, z, x) for y in wide for z in wide for x in range(-long, 2 * long)} for q in range(1, p)}}
-    unit = list(range(p)); to_rep = {s: next(g for g in turns if g.names[s] < p) for s in range(n)}
+    unit = [0] if pair else list(range(p)); to_rep = {s: next(g for g in turns if g.names[s] in unit) for s in range(n)}
     found, total, loads = X.solve(a, rng, w, W, turns, unit, to_rep, dict(cells=[], pistons=[]), unit, room)
     said = 'yes' if total is not None else 'none' if loads == 'INFEASIBLE' else '?'
     cells = [c for c in found['cells'] if c[0] < p] if total is not None else []
@@ -84,6 +100,7 @@ def main():
     arg = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); add = arg.add_argument
     add('moves', type=int); add('cycle', type=int); add('--lag', type=int, default=4); add('--copies', type=int, default=12); add('--pulls', type=int, default=0, help='so many of the moves are pulls, by the segment before (--back: how many before)')
     add('--unit', help='what repeats, if that is more than one segment: "0 6 | 0>2:2 1>2:2 .." are the ticks at which its segments begin to move (or whole words of 0 and 1), then who pushes (>) or pulls (<) whom how often. Later copies (in time, so further back) have higher numbers')
+    add('--pair', action='store_true', help='the unit has two segments, and the second does the same as the first at the same time: only ask for flyers in which it is a turned or mirrored image of the first')
     add('--back', type=int, default=1); add('--steps', default='-1,0,1,2'); add('--turns', default='same,quarter,half'); add('--shifts', default='0,1,2,3'); add('--box', type=int, nargs=2, help='width and length of the room for the glue and power of a segment; if not given as large as it can need with one segment in the unit')
     add('--pl', type=int, nargs='+', default=[14]); add('--time', type=float, default=60); add('--jobs', type=int, default=1); add('--parallel', type=int, default=7); add('--relays', action='store_true'); add('--out', help='a text file for the copies of the lightest chain so far, that `graph-construct build --timing T --from FILE.txt` can go on from')
     add('--exe', default=str(X.ROOT / 'target/release/graph-construct.exe'))
@@ -94,7 +111,8 @@ def main():
     for turn, dy, dz, step in itertools.product(a.turns.split(','), shifts, shifts, map(int, a.steps.split(','))):
         if turn in ('same', 'half') and dy < dz: continue
         # All segments of one colour is never better than this.
-        jobs += [(turn, dy, dz, step, (0, *c)) for c in itertools.product((0, 1), repeat=p) if any(c) and (a.copies % 2 == 0 or not c[-1])]
+        images = list(pairs(powers(X.World(w), turn, dy, dz, step, a.lag, p), shifts)) if a.pair else [None]
+        jobs += [(turn, dy, dz, step, (0, *c), i) for i in images for c in itertools.product((0, 1), repeat=p) if any(c) and (a.copies % 2 == 0 or not c[-1])]
     best = {}; open_ = collections.Counter()
     with ProcessPoolExecutor(a.parallel) as pool:
         left = jobs
