@@ -1,0 +1,55 @@
+goal
+  a-flyer
+  fast-and-light
+  records-then-now
+  how-to-read
+mechanics
+  not-java
+  a-tick
+  piston-life
+  sticking
+  power
+  any-order
+theory
+  segments
+  words
+  push-and-pull
+  riders
+  what-is-heavy
+human
+  human-observers
+  human-3bps
+  human-pl7
+  human-limits
+before
+  moving-blocks
+  rings
+  one-piece
+  asking-a-solver
+  every-speed
+  where-agents-fit
+graph
+  reading-a-graph
+  what-it-forgets
+  timing-from-graph
+builder
+  no-more-time
+  piston-choices
+  first-flyer
+  squeezing
+  what-lighter-means
+  large-flyers
+  tried-and-dropped
+finding
+  guess-the-pl
+  the-mean-trap
+  one-score
+  breeding
+results
+  pl14
+  strange-ones
+  in-the-game
+open
+  proven
+  how-low
+  small-limits

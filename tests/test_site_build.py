@@ -48,7 +48,7 @@ class SiteBuildTests(unittest.TestCase):
             viewer, dist, bank = root / "viewer", root / "dist", root / "flyers/bank"
             viewer.mkdir()
             bank.mkdir(parents=True)
-            for name in ("app.js", "index.html", "style.css", "flyer-io.js"):
+            for name in ("app.js", "index.html", "style.css", "flyer-io.js", "engine.js", "look.js"):
                 shutil.copy2(build_site.VIEWER / name, viewer / name)
             for folder in build_site.MODULES:
                 shutil.copytree(build_site.VIEWER / folder, viewer / folder)

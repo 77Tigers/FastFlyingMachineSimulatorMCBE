@@ -75,7 +75,7 @@ def main() -> None:
         raise SystemExit("Build the constructor first: cargo rustc --release --manifest-path tools/Cargo.toml "
                          "--target-dir target --target wasm32-unknown-unknown --lib --crate-type cdylib")
     DIST.mkdir(exist_ok=True)
-    for filename in ("index.html", "style.css", "app.js", "flyer-io.js"):
+    for filename in ("index.html", "style.css", "app.js", "flyer-io.js", "engine.js", "look.js"):
         copy(VIEWER / filename, DIST / filename)
     copy(wasm, DIST / "fastflyer.wasm")
     copy(constructor, DIST / "constructor.wasm")
@@ -92,7 +92,8 @@ def main() -> None:
             copy_module(modules / source, DIST / "vendor" / destination)
     # Files of a folder name each other with ?v=<placeholder>, so one hash of
     # the whole folder busts every cached file together.
-    hashes = {"__IO_HASH__": digest(DIST / "flyer-io.js"), "__STYLE_HASH__": digest(DIST / "style.css"),
+    hashes = {"__IO_HASH__": digest(DIST / "flyer-io.js"), "__ENGINE_HASH__": digest(DIST / "engine.js"),
+              "__LOOK_HASH__": digest(DIST / "look.js"), "__STYLE_HASH__": digest(DIST / "style.css"),
               "__CONSTRUCTOR_HASH__": digest(constructor)}
     for folder, placeholder in MODULES.items():
         sources = sorted(path for path in (VIEWER / folder).iterdir()

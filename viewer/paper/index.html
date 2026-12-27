@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fast flyers: the draft</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./paper.css">
+  <script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+</head>
+<body data-view="write">
+  <header class="bar">
+    <strong class="name">Fast flyers</strong>
+    <div class="switch" role="group" aria-label="View"><button data-view="write" type="button" title="Plans, comments and tools (V)">Write</button><button data-view="read" type="button" title="Only the finished text, as readers get it (V)">Read</button></div>
+    <output id="progress"></output>
+    <output id="status" role="status"></output>
+    <button id="next" type="button" title="Go to the next thing that waits for you (N)">Next</button>
+    <button id="hand" type="button"></button>
+    <button id="help" type="button" aria-label="Help" popovertarget="help-text">?</button>
+  </header>
+  <div class="page">
+    <nav id="outline" aria-label="Outline"></nav>
+    <main id="paper"></main>
+  </div>
+  <button id="quote" type="button" hidden>Comment</button>
+  <dialog id="hand-dialog"><form method="dialog"><h2>Hand over to Claude</h2><p id="hand-facts"></p><textarea id="hand-note" rows="4" placeholder="Anything about this round as a whole? (optional)"></textarea><div class="buttons"><button value="yes" class="main">Hand over</button><button value="no">Not yet</button></div></form></dialog>
+  <div id="help-text" popover>
+    <p><b>Dotted line:</b> a plan for text that is not written yet. <b>No line:</b> finished text.</p>
+    <p><b>Go on:</b> grow this plan, or this text is good. <b>Rework:</b> not like this, say why. <b>Cut:</b> leave it out. What you say nothing about, Claude may grow too.</p>
+    <p>Select words to comment on just those. Double-click a text to edit it. When Claude wants to change what you wrote, you get a suggestion to accept or decline.</p>
+    <dl><dt>N</dt><dd>next thing that waits for you</dd><dt>J K</dt><dd>next, previous part</dd><dt>G R X</dt><dd>go on, rework, cut</dd><dt>E</dt><dd>edit</dd><dt>C</dt><dd>comment</dd><dt>V</dt><dd>write or read</dd><dt>Ctrl+Enter</dt><dd>save or send</dd><dt>Esc</dt><dd>leave without saving</dd></dl>
+  </div>
+  <script type="module" src="./paper.js"></script>
+</body>
+</html>

@@ -69,3 +69,6 @@ __pycache__/
 .claude/deadline
 # All builds as a database: made again from the logs with flyers/data/builds.py.
 /flyers/data/*.sqlite
+# The paper while it is being changed.
+/paper/.lock
+/paper/**/*.part

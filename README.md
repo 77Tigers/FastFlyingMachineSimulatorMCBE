@@ -9,6 +9,7 @@ Slime and honey block flyers for Minecraft: a simulator, a builder that makes a 
 | [`src/`](src/), [`fastsim/`](fastsim/) | the simulator, and a fast one that gives the same results ([rules of a tick](SIMULATION.md), [file format](FORMAT.md)) |
 | [`tools/`](tools/) | the graph constructor and the research tools ([constructor](docs/CONSTRUCTOR.md), [tools](docs/TOOLS.md)) |
 | [`viewer/`](viewer/) | the page with the flyer and its graph ([how it works](docs/VIEWER.md)) |
+| [`paper/`](paper/README.md) | the draft of a guide to all of this, and the page to write it on |
 | [`fastflyer/`](fastflyer/) | read, edit and save flyers from Python ([examples, also for Rust](docs/LIBRARY.md)) |
 | [`flyers/bank/`](flyers/bank/) | verified flyers by push limit ([standard and how to add one](docs/BANK.md)) |
 | [`flyers/extension_bank/`](flyers/extension_bank/README.md) | parts of flyers with prescribed moves |

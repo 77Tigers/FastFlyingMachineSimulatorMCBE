@@ -1,0 +1,286 @@
+{
+ "round": 1,
+ "turn": "author",
+ "note": "Round 1: ten chapters, planned one level deep, with three texts as a first taste.",
+ "mine": {
+  "goal": {
+   "title": "The goal",
+   "text": "The reader should know within a minute what we are after and whether they care. It opens with a flyer that moves, not with definitions. It ends with a map of the chapters, so that someone who only wants the builder can leave right here."
+  },
+  "a-flyer": {
+   "title": "What a flyer is",
+   "text": "A flyer is a machine of slime, honey and pistons that moves itself through the air. This is about the smallest one that works:\n\n::flyer flyers/bank/pl3/compact_slime.flyer | Six blocks. Drag to look around, or step through it one tick at a time.\n\nIt has two halves. The front one is a slime block with an observer and a sticky piston, the back one a slime block with an observer and a normal piston. The back pushes the front one block ahead. The front then pulls the back after it. Each half has an observer that notices the move and starts the other one, so it never stops.\n\nEverything in this paper is a bigger version of that: parts that push and pull each other forward, and never all at once."
+  },
+  "fast-and-light": {
+   "title": "Fast is easy, light is hard",
+   "text": "Two numbers matter. **Speed** is counted in blocks per second (bps). The six blocks above make 1.67.\n\n**Push limit** (PL) is the most blocks that any piston of the flyer has to move at once. The game allows 12, so anything heavier cannot fly in a normal world.\n\nGoing faster means that the parts have to move more often in the same time. That takes more pistons, the pistons have to travel along, and every piston that travels is one more block to push. So speed costs push limit, and the question of this whole paper is how little it can cost."
+  },
+  "records-then-now": {
+   "title": "Where it stood and where it stands",
+   "text": "The reader sees the size of the result before the method: the lowest PL at each speed, for flyers built by people and for ours. This earns the attention that the long chapters need. It has to be fair to the people who built theirs without a computer.\n::plan chart: Speed across, push limit up. One line for human flyers, one for ours, each point opens its flyer."
+  },
+  "how-to-read": {
+   "title": "Which chapters are for you",
+   "text": "Three kinds of reader get a short route each: only how flyers work (1 to 4), only the algorithm (3, 6, 7 and 8), or the whole story. It also says where the code, the flyers and the live editor are. A few lines, no more, as nobody reads these for fun."
+  },
+  "mechanics": {
+   "title": "How Bedrock moves blocks",
+   "text": "Everything later depends on exact timing, so this chapter gives the rules that our simulator uses, and nothing that flyers do not need. Java players find their differences first. Experts can skim the pictures and stop where one surprises them."
+  },
+  "not-java": {
+   "title": "If you come from Java",
+   "text": "Java players carry three habits that break everything here: quasi-connectivity, sticky pistons that drop their block after a short pulse, and a fixed update order. The reader should unlearn them before the details begin. One short table, Java on the left and Bedrock on the right."
+  },
+  "a-tick": {
+   "title": "What happens in one tick",
+   "text": "Each redstone tick has two halves: first all power is worked out, then all pistons act one by one. The reader should be able to say why a power source that moves now can only fire a piston later. This order is what every timing later is built on.\n::plan stepper: Four blocks and one piston. Step through power, then pistons, with the blocks that just changed lit up."
+  },
+  "piston-life": {
+   "title": "The life of a piston",
+   "text": "From firing to being ready again takes a piston 4 ticks, and during that time nothing can move it. The reader should remember that number, since it sets the rhythm of every fast flyer. This is the single most important picture of the chapter.\n::plan stepper: One sticky piston over 5 ticks above a time bar: fires, out, pulls back, done. The part where it cannot be moved is shaded."
+  },
+  "sticking": {
+   "title": "What comes along with a push",
+   "text": "A push takes the block in front, whatever stands in its way, and all that sticks to slime or honey. The reader should be able to count the load of a push by eye. Slime and honey ignore each other, which is the only reason that two parts can slide past each other.\n::plan stepper: Click a piston in a small build and see the blocks it would move, numbered in the order they are found."
+  },
+  "power": {
+   "title": "Where power comes from",
+   "text": "Pistons on a flyer are powered by redstone blocks, rods or observers that travel along. The reader should see that power is mostly a question of position: a redstone block that passes a piston switches it on and off without anything else. This is the trick that human builders used best.\n::plan stepper: A redstone block slides past a piston, which fires exactly once."
+  },
+  "any-order": {
+   "title": "Any order is possible",
+   "text": "Within a tick, pistons act in random order. The reader should come away distrusting any flyer that worked once. It ends the chapter because it explains the standard for the rest: a flyer counts when it flies in every order, which we test with 80 different starts and for short ones can prove.\n::plan stepper: The same small machine twice, once with each order. One flies on, the other jams."
+  },
+  "theory": {
+   "title": "How fast flyers work",
+   "text": "From the six blocks to a real fast flyer in small steps, each one forced by the problem before it. After this chapter the reader can look at any flyer and name its parts. All words that later chapters need are introduced here, and nowhere else."
+  },
+  "segments": {
+   "title": "Segments",
+   "text": "A segment is a piece of glued blocks that always moves as one. Seeing a flyer as a few segments, instead of 145 blocks, is the first real step towards understanding it. This needs a picture more than words.\n::plan flyer: The human 3 bps flyer. A button gives every segment its own colour, another one pulls them apart."
+  },
+  "words": {
+   "title": "A segment as a word",
+   "text": "Moving one block takes two ticks. So we cut time into **slots** of two ticks, and in each slot a segment either moves (`m`) or waits (`w`). What it does over and over is its **word**.\n\n::strip front mmmww, middle wmmmw, back wwmmm | Three segments that all fly at 3 bps, each a slot later than the one above it.\n\nThere are 5 slots to a second, so the word gives away the speed: `mmmww` moves 3 blocks in 5 slots and makes 3 bps. `mmww` makes 2.5, and `mmmmww` makes 3.33.\n\nA segment that always moved would be faster still. But a piston has to push it, and a piston has to stand still while it does. The waits are where the pushing gets done."
+  },
+  "push-and-pull": {
+   "title": "Who can push whom",
+   "text": "A piston's segment must stand still while it fires, and two slots later the piston has to be moving again. From that alone follows which words can push which, and which can pull. The reader works it out once by hand and then trusts the table.\n::plan strip: Two words above each other. Slide one along, and the slots where it can push or pull the other light up."
+  },
+  "riders": {
+   "title": "Pistons that change seats",
+   "text": "A piston that has fired stays behind, is picked up by a passing segment and handed on until it is back in place. This is what makes low push limits possible, and nobody expects it at first. It is also why pistons count as load for segments that never use them.\n::plan stepper: One piston followed for a whole cycle, with the segment that carries it named in every slot."
+  },
+  "what-is-heavy": {
+   "title": "What makes a flyer heavy",
+   "text": "The heaviest single push decides the PL, so what counts is the worst segment, not the total. The reader sees where its blocks go: glue that touches pistons, pistons that ride along, power, and glue that only holds the piece together. That last part is the one we fight in chapter 7.\n::plan chart: The blocks of the heaviest push of three flyers, split into these four parts."
+  },
+  "human": {
+   "title": "What people already built",
+   "text": "Human flyers were far better than anything our first programs made, and most good ideas in this paper were in them already. The chapter takes three of them apart, so that the reader sees the theory at work and knows what there was to beat."
+  },
+  "human-observers": {
+   "title": "2.5 bps with observers only",
+   "text": "Two segments, four pistons, two observers: small enough to follow every block, and it already has hopping pistons. It is the bridge from theory to real builds. It also shows that the start matters: started halfway through its cycle, the same machine needs PL9 instead of PL10.\n::plan flyer: human_observer_hop with a time bar for both segments and the carrier of each piston."
+  },
+  "human-3bps": {
+   "title": "3 bps at PL12",
+   "text": "The masterpiece of the chapter. The reader follows one chain of four segments: the two at the back are pushed twice and pulled once, each by the segment ahead of it, and the one in front is only there to power the last pull. Five such chains run side by side, a fifth of a cycle apart.\n::plan flyer: human_3bps_original, first a single chain alone, then the others added one at a time."
+  },
+  "human-pl7": {
+   "title": "2.5 bps at PL7",
+   "text": "This one looks different from all others and stayed the best for its speed until the graph constructor. Taking it apart shows that light flyers can be uneven: a special back, a chain that repeats, and a special front.\n::plan flyer: tm_7pl_2.5bps with its three parts pulled apart."
+  },
+  "human-limits": {
+   "title": "Why it stopped there",
+   "text": "What did people believe was possible, and what made the next step too hard by hand? The answer should lead straight to the next chapter: moving one block changes everything around it, and a human can only keep so much of that in mind."
+  },
+  "before": {
+   "title": "Before the graph",
+   "text": "Two and a half months of attempts, told by what stopped each one and what we kept from it. This is where the paper turns from guide into research notes. The reader should feel why the graph was needed, and could skip the chapter without losing the thread."
+  },
+  "moving-blocks": {
+   "title": "Changing blocks until it works",
+   "text": "The first idea of nearly everyone: take a flyer, change blocks at random, keep what is lighter. It fails because a flyer that is one block off does not fly a bit worse, it does not fly at all, so there is nothing to climb. We tried hundreds of variants of this and gained little.\n::plan chart: Every single block of one flyer changed once: how many of these still fly."
+  },
+  "rings": {
+   "title": "Rings from a program",
+   "text": "Programs that lay out identical segments in a ring gave the first flyers of our own, but heavy ones: PL19 at 3 bps, where people had 12. What survived is symmetry. What did not is the idea that all segments should be alike.\n::plan flyer: five_segment_ring_high next to the human one, same speed, 7 PL apart."
+  },
+  "one-piece": {
+   "title": "One piece at a time",
+   "text": "Cut the flyer into parts that promise each other certain moves, and solve each part alone. It could rebuild the human flyers completely, but never made a lighter one: every part was fine by itself, and together they did not fit. The lesson is that the connections are the hard part, not the pieces."
+  },
+  "asking-a-solver": {
+   "title": "Asking for the perfect answer",
+   "text": "An exact solver either finds a flyer or proves there is none. That is lovely for three segments and hopeless for ten. It still earns its place later, where it shows that our best flyers cannot be repaired nearby, so this section should plant that."
+  },
+  "every-speed": {
+   "title": "One program for every speed",
+   "text": "Instead of one record, a program that builds a flyer for any number of moves per cycle, from 2 to 30. It never beat the best at one speed, but it forced us to find rules instead of lucky layouts. That way of thinking led to the graph."
+  },
+  "where-agents-fit": {
+   "title": "What the agents were good at",
+   "text": "Agents did most of the programming and ran most of the searches, and in this period much of it went nowhere. The honest version: they never tire of building and checking tools, and are poor at noticing that a direction is wrong. Changing direction mostly came from you, and one real example should show it."
+  },
+  "graph": {
+   "title": "A flyer without its blocks",
+   "text": "The turning point of the paper. A flyer becomes a small drawing: circles for segments, arrows for who pushes or pulls whom and how often. The reader should want to draw one themselves, and can, right on the page."
+  },
+  "reading-a-graph": {
+   "title": "Reading one",
+   "text": "Blue arrows push, red arrows pull, and a number says how often per cycle. The reader learns this on the human flyer from chapter 4, which they already know, so that only the drawing is new. The ring of chains that took a page to explain is visible at once.\n::plan graph: The human 3 bps flyer and its graph side by side. Point at one to see it light up in the other."
+  },
+  "what-it-forgets": {
+   "title": "What it leaves out on purpose",
+   "text": "Where blocks are, how pistons get back and where power comes from are not in the graph. That is the point: two flyers that look nothing alike can have the same graph, and one good graph gives many flyers. The reader sees the same graph built twice.\n::plan flyer: Two flyers from one graph, next to each other."
+  },
+  "timing-from-graph": {
+   "title": "The timing comes for free",
+   "text": "An arrow only works if the words of both ends fit, so the arrows nearly decide when everything moves. A program finds the words or says that there are none. This makes the graph enough to start building from, which is the claim that the next chapter needs.\n::plan graph: Remove or add one arrow and watch the words below it change, or turn red when there are none."
+  },
+  "builder": {
+   "title": "From graph to flyer",
+   "text": "For many readers this is the chapter they came for, so it must stand on its own after chapters 3 and 6. Each section answers one question in the order that anyone writing such a program would meet them. The core is given as pseudocode, the rest in words with a link to the code."
+  },
+  "no-more-time": {
+   "title": "Taking time out of the problem",
+   "text": "Everything moves along one axis, so every block keeps its lane forever, and the words say how far apart two segments are at any moment. So for each pair of blocks we can list all distances that ever go wrong. Building becomes packing a puzzle that stands still. This is the idea the whole builder rests on.\n::plan stepper: Two blocks in neighbouring lanes. Slide them apart: each distance is red or green, with the moment that goes wrong shown."
+  },
+  "piston-choices": {
+   "title": "All that a piston could do",
+   "text": "Before placing anything, the program works out every way in which a piston can do a job: who carries it when, what glue that takes and what can power it. It follows every update order here, so nothing it builds later depends on luck. The reader sees how few ways survive.\n::plan graph: One arrow opened up into the ways to make it, each as a tiny build."
+  },
+  "first-flyer": {
+   "title": "The first flyer is terrible",
+   "text": "Any flyer that obeys the rules is a start, however heavy. Pistons go in one by one where they add the least, with their glue and power, then the pieces get connected. The reader should see that ugly first result, since it makes the next section satisfying.\n::plan replay: A flyer being put together piston by piston."
+  },
+  "squeezing": {
+   "title": "Take out, put back, repeat",
+   "text": "The heart of the program: take a few pistons out with everything only they need, put them back where they are cheapest, keep it if it is lighter, and sometimes if it is not. It never holds a broken flyer, not even for a moment. Pseudocode here, about 20 lines.\n::plan replay: The same flyer over thousands of steps, with its loads falling beside it. The reader can drag through it."
+  },
+  "what-lighter-means": {
+   "title": "What \"lighter\" means",
+   "text": "The PL alone is a bad guide, because nearly every step leaves it as it is. This section shows what the program looks at instead, and why the weight of a heavy segment rises the longer it stays heavy. The mean load is the tempting wrong answer, and it gets its own warning in the next chapter."
+  },
+  "large-flyers": {
+   "title": "Large flyers need a plan first",
+   "text": "With ten segments or more, placing blocks one by one gets lost. Your idea solved it: treat each piston as a point that floats to a good place, and only then add blocks. A flyer of 19 segments reached the same PL in under half a second instead of 17.\n::plan replay: Points drifting into a layout, then turning into blocks."
+  },
+  "tried-and-dropped": {
+   "title": "What did not help",
+   "text": "Things that sounded good and lost a fair race: moving whole clusters, exact solving for the last step, and more. A reader who builds their own version saves weeks here. A plain table with idea, result and probable reason."
+  },
+  "finding": {
+   "title": "Which graph to build",
+   "text": "The builder answers \"how light is this graph?\" in seconds, so now the question is which graph to ask about. There are far too many. This chapter is about judging graphs cheaply without fooling yourself, which is where we made our worst mistakes."
+  },
+  "guess-the-pl": {
+   "title": "Guessing the PL from the graph",
+   "text": "Count what every segment must carry and touch, and you get an estimate in milliseconds. It is close enough to throw out bad graphs, and too rough to choose among good ones. Showing both halves matters, because the second one forced everything after it.\n::plan chart: Estimate against the real PL, one dot per graph, each opens its flyer."
+  },
+  "the-mean-trap": {
+   "title": "The trap of the average",
+   "text": "Scoring by average load seems harmless. Then the search adds long chains of idle, light segments in front: the average falls beautifully and the flyer is no better. The reader should laugh and then check their own score for the same mistake.\n::plan flyer: A flyer with a light, useless tail, with its average and its real PL."
+  },
+  "one-score": {
+   "title": "One number that decides",
+   "text": "What is the best use of the next minute: a new graph, a changed one, or a longer build of an old one? All three get the same kind of score, the PL per second we expect to gain. The reader learns why this replaced a pile of separate rules, and why size is never punished."
+  },
+  "breeding": {
+   "title": "Breeding graphs",
+   "text": "Start from designs, change a graph a little, build it quickly, keep what is promising, and give the best ones long builds. The reader sees the family tree of one record and that most children are worse than their parents. It uses all the parts from this chapter and the last.\n::plan graph: The family tree of the PL14 flyer. Each step shows what changed and what it weighed."
+  },
+  "results": {
+   "title": "What came out",
+   "text": "The payoff, and the place for people who skipped here. One story told in full, then the collection. It also says plainly what was found by people, by programs and by both."
+  },
+  "pl14": {
+   "title": "The hunt for PL14 at 3.33 bps",
+   "text": "The whole method in one story. PL15 stood for two weeks with a loop of segments pushing each other at its back. You suspected that the loop itself was the problem. Without it came a ladder of pushes, then a flyer that was one block too heavy, and two hours after the first try, PL14.\n::plan flyer: twenty_one_segments_333 with its graph, and buttons for the three flyers that led to it."
+  },
+  "strange-ones": {
+   "title": "The strange ones",
+   "text": "A small zoo with one line each: only observers, only pulls, no observers at all, three segments near 5 bps, and mv4, where chance decides who carries a piston. It is light reading after a heavy story, and it shows that the builder is no trick for one kind of flyer.\n::plan flyer: A row of small flyers that all run at once."
+  },
+  "in-the-game": {
+   "title": "Do they fly in the real game?",
+   "text": "Every reader will ask this, and right now the notes do not answer it. If our best flyers were built in Bedrock, this section shows it on video. If not, it says so and explains what makes us trust the simulator."
+  },
+  "open": {
+   "title": "What we still do not know",
+   "text": "Where the notes end and someone else could begin. Each section states a question sharply enough to work on, with the best evidence there is. No grand summary at the end."
+  },
+  "proven": {
+   "title": "What is proven",
+   "text": "Some limits hold for every flyer that anyone could ever build, by the rules of our simulator, and a computer checked every step of the proofs: nothing flies at 10 bps, and no PL12 flyer beats 7.5. The gap between that and what we can build is huge, and showing it is more honest than showing only our records.\n::plan chart: Speed against PL: proven impossible, built, and the wide area between them."
+  },
+  "how-low": {
+   "title": "How low can it go?",
+   "text": "PL13 at 3.33 bps and PL9 at 3 are the next steps. We know that repairing our best flyers does not lead there, because the exact solver found nothing near them, and that no single segment stands in the way. So it takes another graph or another layout, and we say what we would try."
+  },
+  "small-limits": {
+   "title": "PL2 and PL1",
+   "text": "Is there a flyer at PL2, or at PL1? Java has them. Here we have neither a flyer nor a proof that there is none, only a list of things such a machine must contain. It is a lovely closed puzzle for someone who likes proofs more than searches."
+  }
+ },
+ "seen": {},
+ "verdict": {},
+ "order": [
+  "goal",
+  "  a-flyer",
+  "  fast-and-light",
+  "  records-then-now",
+  "  how-to-read",
+  "mechanics",
+  "  not-java",
+  "  a-tick",
+  "  piston-life",
+  "  sticking",
+  "  power",
+  "  any-order",
+  "theory",
+  "  segments",
+  "  words",
+  "  push-and-pull",
+  "  riders",
+  "  what-is-heavy",
+  "human",
+  "  human-observers",
+  "  human-3bps",
+  "  human-pl7",
+  "  human-limits",
+  "before",
+  "  moving-blocks",
+  "  rings",
+  "  one-piece",
+  "  asking-a-solver",
+  "  every-speed",
+  "  where-agents-fit",
+  "graph",
+  "  reading-a-graph",
+  "  what-it-forgets",
+  "  timing-from-graph",
+  "builder",
+  "  no-more-time",
+  "  piston-choices",
+  "  first-flyer",
+  "  squeezing",
+  "  what-lighter-means",
+  "  large-flyers",
+  "  tried-and-dropped",
+  "finding",
+  "  guess-the-pl",
+  "  the-mean-trap",
+  "  one-score",
+  "  breeding",
+  "results",
+  "  pl14",
+  "  strange-ones",
+  "  in-the-game",
+  "open",
+  "  proven",
+  "  how-low",
+  "  small-limits"
+ ]
+}
