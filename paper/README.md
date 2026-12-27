@@ -8,17 +8,17 @@ cargo build --release --target wasm32-unknown-unknown --lib
 python paper/paper.py
 ```
 
-That opens the page to read, edit and comment on. `?` there explains the rest. The published site does not have the paper yet.
+That opens the page: one document to write in, comments beside it (select words, then Comment), and an outline whose lines can be dragged. It saves by itself. Grey text under a heading with "plan" is a plan, white text is finished. The published site does not have the paper yet.
 
 ## Rounds
 
-The author judges plans (go on, rework, cut), comments, answers and edits, then clicks **Hand over**. Claude then:
+The author writes, comments and answers in any order, and clicks **Send to Claude** (or says so in the chat) whenever they like: nothing has to be complete. Claude then:
 
 1. reads `python paper/paper.py inbox`: everything since the last round;
 2. writes the next plans and leaves as a batch and puts it in with `grow FILE` (format: `read_batch` in [paper.py](paper.py)), answers with `reply`, closes with `close`, takes out with `cut`;
 3. runs `check`, and ends with `finish "what is new"`.
 
-Silence is a yes: a plan without a verdict may grow, a question without an answer goes by Claude's guess.
+Silence is not a no: plans without a comment may grow. A question without an answer stays open, and Claude first works on what does not depend on it. A comment that says to cut something is enough to do that.
 
 ## Rules for Claude
 
@@ -31,4 +31,4 @@ Silence is a yes: a plan without a verdict may grow, a question without an answe
 
 ## Figures
 
-A line of its own: `::flyer flyers/bank/pl3/compact_slime.flyer | caption`, `::strip front mmmww, back wwmmm | caption`, or `::plan kind: what it will show`. New kinds go into [figures.js](../viewer/paper/figures.js), and their name into `FIGURES` in paper.py.
+A line of its own: `::flyer flyers/bank/pl3/compact_slime.flyer | caption`, `::strip front mmmww, back wwmmm | caption`, or `::plan kind: what it will show`. New kinds go into [figures.js](../viewer/paper/figures.js), and their name into `FIGURES` in paper.py. The editor (document.js, paper.js) is made with ProseMirror: use what it has before writing something new.

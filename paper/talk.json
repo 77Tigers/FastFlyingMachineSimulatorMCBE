@@ -159,7 +159,12 @@
   "text": "How did your friend find this design, and how long did it take?",
   "round": 0,
   "open": true,
-  "replies": [],
+  "replies": [
+   {
+    "by": "author",
+    "text": "actually, we started with a simple loop with 5 chains (by both of us), and them twisted_marrow (tm) found ways to improve it."
+   }
+  ],
   "guess": "From the timing first, then blocks by hand in game"
  },
  {
@@ -170,7 +175,12 @@
   "text": "I date this before our own PL8 of October. Is that right?",
   "round": 0,
   "open": true,
-  "replies": [],
+  "replies": [
+   {
+    "by": "author",
+    "text": "I'll fill in the exact date later. it was tm's PL7 flyer. when it was uploaded is probably the date."
+   }
+  ],
   "guess": ""
  },
  {
@@ -181,7 +191,12 @@
   "text": "Did people think that 3 bps below PL12 was impossible? What did they get stuck on?",
   "round": 0,
   "open": true,
-  "replies": [],
+  "replies": [
+   {
+    "by": "author",
+    "text": "nobody even thought to try. it seemed way too ambitious"
+   }
+  ],
   "guess": "They thought PL11 might exist, but every change broke something elsewhere"
  },
  {
@@ -192,7 +207,12 @@
   "text": "Dead ends are fun for us and tiring for a reader. I want at most five, each with the same three things: the idea, what stopped it, what survived. The rest stays in the repo.",
   "round": 0,
   "open": true,
-  "replies": [],
+  "replies": [
+   {
+    "by": "author",
+    "text": "I agree. We could also keep them SUPER brief, like a short bullet point list. they really don't need a lot of them. they could also potentially go in the appendix (if we wanna add one). or we just focus on the ones relevant to our story"
+   }
+  ],
   "guess": ""
  },
  {
@@ -203,7 +223,12 @@
   "text": "Which attempt did you believe in most, and when did you stop?",
   "round": 0,
   "open": true,
-  "replies": [],
+  "replies": [
+   {
+    "by": "author",
+    "text": "contracts and building larger flyers using code, generic across speeds"
+   }
+  ],
   "guess": "The contracts, around the end of October"
  },
  {
@@ -214,7 +239,12 @@
   "text": "The solver made 139 of 170 single parts (16 October) and rebuilt both human 3 bps flyers at PL12. I found no complete record that came from it. Did I miss one?",
   "round": 0,
   "open": true,
-  "replies": [],
+  "replies": [
+   {
+    "by": "author",
+    "text": "sounds about right"
+   }
+  ],
   "guess": ""
  },
  {
@@ -225,7 +255,12 @@
   "text": "\"Led to the graph\" is my reading of the dates, October for this and December for the graph. How did the graph really come up?",
   "round": 0,
   "open": true,
-  "replies": [],
+  "replies": [
+   {
+    "by": "author",
+    "text": "well, the lesson is that the more algorithmic and general approach works BETTER than focusing on just one graph."
+   }
+  ],
   "guess": ""
  },
  {
@@ -247,7 +282,12 @@
   "text": "You asked for ALL the details here. I would explain every decision and every rule, but not every tuned number: those change weekly and nobody learns from them. Whoever wants them has the code.",
   "round": 0,
   "open": true,
-  "replies": [],
+  "replies": [
+   {
+    "by": "author",
+    "text": "You are right, change it."
+   }
+  ],
   "guess": ""
  },
  {
@@ -258,7 +298,12 @@
   "text": "Do we still have one of these flyers to show?",
   "round": 0,
   "open": true,
-  "replies": [],
+  "replies": [
+   {
+    "by": "author",
+    "text": "Yes, as you guess."
+   }
+  ],
   "guess": "No, but one is easy to make again"
  },
  {
@@ -273,6 +318,10 @@
    {
     "by": "author",
     "text": "Yes, as you guess."
+   },
+   {
+    "by": "claude",
+    "text": "In the chat you wrote that you saw no issues at all, except observers that detect block updates and the chunk order, which is slightly different. So some were built after all? Which ones? One sentence with a name is enough, and it goes with the limitations, as you say below."
    }
   ],
   "guess": "None of the recent ones yet"
@@ -332,6 +381,17 @@
   "by": "author",
   "kind": "comment",
   "text": "I don't think this is worth mentioning here. all limitations in one place.",
+  "round": 1,
+  "open": true,
+  "replies": [],
+  "quote": ""
+ },
+ {
+  "id": "T29",
+  "node": "where-agents-fit",
+  "by": "author",
+  "kind": "comment",
+  "text": "Cut. (You clicked Cut here on the old page. Add why, or delete this if it was a mistake.)",
   "round": 1,
   "open": true,
   "replies": [],

@@ -4,10 +4,28 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "paper": "esbuild paper/vendor.src.js --bundle --format=esm --log-level=warning --outfile=paper/vendor.js",
+    "pretest": "npm run --silent paper",
     "test": "node --test \"multiplayer/*.test.js\" \"graph/*.test.js\" \"paper/*.test.js\""
   },
   "dependencies": {
     "@trystero-p2p/nostr": "0.25.4",
+    "markdown-it": "^15.2.2",
+    "prosemirror-commands": "^1.7.3",
+    "prosemirror-dropcursor": "^1.8.4",
+    "prosemirror-gapcursor": "^1.4.1",
+    "prosemirror-history": "^1.5.3",
+    "prosemirror-inputrules": "^1.7.0",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-markdown": "^1.14.3",
+    "prosemirror-model": "^1.26.0",
+    "prosemirror-schema-list": "^1.6.1",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-tables": "^1.8.5",
+    "prosemirror-view": "^1.46.0",
     "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

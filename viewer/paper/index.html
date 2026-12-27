@@ -8,27 +8,26 @@
   <link rel="stylesheet" href="./paper.css">
   <script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
 </head>
-<body data-view="write">
+<body>
   <header class="bar">
     <strong class="name">Fast flyers</strong>
-    <div class="switch" role="group" aria-label="View"><button data-view="write" type="button" title="Plans, comments and tools (V)">Write</button><button data-view="read" type="button" title="Only the finished text, as readers get it (V)">Read</button></div>
-    <output id="progress"></output>
+    <div id="toolbar" role="toolbar" aria-label="Text">
+      <select id="style" aria-label="Style"><option value="0">Text</option><option value="1">Chapter</option><option value="2">Section</option><option value="3">Subsection</option></select>
+      <button type="button" data-act="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+      <button type="button" data-act="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+      <button type="button" data-act="bullets" title="List">• List</button>
+      <button type="button" data-act="numbers" title="Numbered list">1. List</button>
+      <button type="button" data-act="picture" title="Describe a picture that should come here">Picture</button>
+      <button type="button" data-act="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+      <button type="button" data-act="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
+    </div>
     <output id="status" role="status"></output>
-    <button id="next" type="button" title="Go to the next thing that waits for you (N)">Next</button>
-    <button id="hand" type="button"></button>
-    <button id="help" type="button" aria-label="Help" popovertarget="help-text">?</button>
+    <label class="check"><input id="preview" type="checkbox"> Preview</label>
+    <button id="send" type="button" class="main" title="Claude reads what you have so far. You need not be finished, and you can keep writing">Send to Claude</button>
   </header>
   <div class="page">
     <nav id="outline" aria-label="Outline"></nav>
-    <main id="paper"></main>
-  </div>
-  <button id="quote" type="button" hidden>Comment</button>
-  <dialog id="hand-dialog"><form method="dialog"><h2>Hand over to Claude</h2><p id="hand-facts"></p><textarea id="hand-note" rows="4" placeholder="Anything about this round as a whole? (optional)"></textarea><div class="buttons"><button value="yes" class="main">Hand over</button><button value="no">Not yet</button></div></form></dialog>
-  <div id="help-text" popover>
-    <p><b>Dotted line:</b> a plan for text that is not written yet. <b>No line:</b> finished text.</p>
-    <p><b>Go on:</b> grow this plan, or this text is good. <b>Rework:</b> not like this, say why. <b>Cut:</b> leave it out. What you say nothing about, Claude may grow too.</p>
-    <p>Select words to comment on just those. Double-click a text to edit it. When Claude wants to change what you wrote, you get a suggestion to accept or decline.</p>
-    <dl><dt>N</dt><dd>next thing that waits for you</dd><dt>J K</dt><dd>next, previous part</dd><dt>G R X</dt><dd>go on, rework, cut</dd><dt>E</dt><dd>edit</dd><dt>C</dt><dd>comment</dd><dt>V</dt><dd>write or read</dd><dt>Ctrl+Enter</dt><dd>save or send</dd><dt>Esc</dt><dd>leave without saving</dd></dl>
+    <main id="sheet"><div id="grip" draggable="true" title="Drag to move this part" hidden>⠿</div><div id="paper"></div><aside id="comments" aria-label="Comments"></aside><button id="add-comment" type="button" title="Comment (Ctrl+Alt+M)" hidden>Comment</button><div id="drop" hidden></div></main>
   </div>
   <script type="module" src="./paper.js"></script>
 </body>

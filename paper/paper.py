@@ -8,43 +8,48 @@
     python paper/paper.py cut ID ..       take nodes out, with all below them
     python paper/paper.py check           what the rules of paper/README.md object to
     python paper/paper.py finish TEXT     end the round: it is the author's turn, TEXT says what is new
-    python paper/paper.py wait            returns when the author hands over
+    python paper/paper.py wait            returns when the author clicks "Send to Claude"
 
 paper/outline.txt has the order, paper/text/ID.md one file per node, paper/talk.json the threads, paper/state.json who saw and wrote what."""
-import contextlib, difflib, hashlib, http.server, json, os, re, sys, time, urllib.parse, webbrowser
+import contextlib, difflib, hashlib, http.server, json, os, re, subprocess, sys, time, urllib.parse, webbrowser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PORT = 8770
+NAME = r"[a-z0-9]+(-[a-z0-9]+)*"
 LIMITS = {"plan": 60, "leaf": 200}
 FIGURES = ("flyer", "strip", "plan")
 ASKS = {"question": "??", "pushback": "!!", "check": "~~"}  # what Claude can leave on a node, and how a batch says so
 WORN = ("delve", "crucial", "it's worth noting", "it is worth noting", "seamless", "leverage", "robust", "in essence", "game-changer", "fascinating", "elegant", "not just", "simply put", "at its core")
-VERDICTS = ("go", "rework", "cut")
 
 
 class Refused(Exception):
     """Something that cannot be done, with a reason for whoever asked."""
 
 
-def write(path, text):
-    """Nobody ever reads half a file: Windows refuses the swap while someone else has it open, so try again then."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_name(f"{path.name}.{os.getpid()}.part")
-    part.write_text(text, encoding="utf-8", newline="\n")
-    for attempt in range(50):
+def patiently(act):
+    """Windows refuses to touch a file that another program has open for a moment, and what is being saved is not all there yet: then try again."""
+    for attempt in range(100):
         try:
-            return os.replace(part, path)
-        except PermissionError:
-            if attempt == 49:
+            return act()
+        except OSError:
+            if attempt == 99:
                 raise
             time.sleep(0.02)
+
+
+def write(path, text):
+    """Nobody ever reads half a file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(f"{path.name}.{os.getpid()}.part")
+    patiently(lambda: part.write_text(text, encoding="utf-8", newline="\n"))
+    patiently(lambda: os.replace(part, path))
 
 
 class Paper:
     def __init__(self, folder=ROOT / "paper"):
         self.folder = Path(folder)
-        self.load()
+        patiently(self.load)
 
     def load(self):
         read = lambda name, otherwise: json.loads((self.folder / name).read_text(encoding="utf-8")) if (self.folder / name).exists() else otherwise
@@ -55,13 +60,13 @@ class Paper:
                 self.order.append((line.strip(), (len(line) - len(line.lstrip())) // 2))
         self.nodes = {name: self.read_node(name) for name, _ in self.order}
         self.talk = read("talk.json", [])
-        self.state = {"round": 0, "turn": "claude", "note": "", "mine": {}, "seen": {}, "verdict": {}, "order": []} | read("state.json", {})
+        self.state = {"round": 0, "turn": "claude", "note": "", "mine": {}, "seen": {}, "removed": {}, "order": []} | read("state.json", {})
 
     def read_node(self, name):
         path = self.folder / "text" / f"{name}.md"
         head, _, text = path.read_text(encoding="utf-8").partition("\n\n")
         fields = dict(line.split(": ", 1) for line in head.splitlines() if ": " in line)
-        return {"title": fields.get("title", name), "kind": fields.get("kind", "plan"), "introduces": fields.get("introduces", ""), "long": fields.get("long", ""), "text": text.strip()}
+        return {"title": fields.get("title", ""), "kind": fields.get("kind", "plan"), "introduces": fields.get("introduces", ""), "long": fields.get("long", ""), "text": text.strip()}
 
     def save(self):
         for name, node in self.nodes.items():
@@ -72,7 +77,7 @@ class Paper:
                 write(path, text)
         for path in (self.folder / "text").glob("*.md"):
             if path.stem not in self.nodes:
-                path.unlink()
+                patiently(lambda path=path: path.unlink(missing_ok=True))
         write(self.folder / "outline.txt", "".join(f"{'  ' * depth}{name}\n" for name, depth in self.order))
         write(self.folder / "talk.json", json.dumps(self.talk, indent=1, ensure_ascii=False) + "\n")
         write(self.folder / "state.json", json.dumps(self.state, indent=1, ensure_ascii=False) + "\n")
@@ -93,7 +98,7 @@ class Paper:
         else:
             raise Refused("The paper is busy, try again")
         try:
-            self.load()
+            patiently(self.load)
             yield
             self.save()
         finally:
@@ -114,7 +119,7 @@ class Paper:
         return next((j for j in range(i + 1, len(self.order)) if self.order[j][1] <= depth), len(self.order))
 
     def add(self, name, parent=None, after=None):
-        if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name):
+        if not re.fullmatch(NAME, name):
             raise Refused(f"{name} is no name for a node: small letters, digits and -")
         if name in self.nodes:
             raise Refused(f"There is a {name} already")
@@ -130,28 +135,11 @@ class Paper:
         self.nodes[name] = {"title": name, "kind": "plan", "introduces": "", "long": "", "text": ""}
 
     def cut(self, name):
+        """Takes a branch out. What was in it stays in the state, so that a part that is cut in one place and pasted in another is still the same one."""
         i = self.at(name)
-        gone = [other for other, _ in self.order[i:self.end(i)]]
+        for other, _ in self.order[i:self.end(i)]:
+            self.state["removed"][other] = self.nodes.pop(other)
         del self.order[i:self.end(i)]
-        for other in gone:
-            del self.nodes[other]
-            for part in ("mine", "seen", "verdict"):
-                self.state[part].pop(other, None)
-        for thread in self.talk:
-            if thread["node"] in gone:
-                thread["open"] = False
-
-    def move(self, name, way):
-        i = self.at(name)
-        j, depth = self.end(i), self.order[i][1]
-        if way < 0:
-            before = next((k for k in range(i - 1, -1, -1) if self.order[k][1] <= depth), None)
-            if before is None or self.order[before][1] < depth:
-                return
-            self.order[before:j] = self.order[i:j] + self.order[before:i]
-        elif j < len(self.order) and self.order[j][1] == depth:
-            k = self.end(j)
-            self.order[i:k] = self.order[j:k] + self.order[i:j]
 
     def now(self, name):
         return {key: self.nodes[name][key] for key in ("title", "text")}
@@ -178,58 +166,90 @@ class Paper:
 
     # What the author does, from the page.
 
-    def do(self, op):
-        what, name = op.get("do"), op.get("node")
-        if what in ("edit", "verdict", "see", "comment", "add", "move"):
-            self.at(name)
-        if what == "edit":
-            if op["base"] != self.now(name):
-                raise Refused("This changed while you were writing")
-            self.nodes[name] |= {"title": op["title"].strip().replace("\n", " ") or name, "text": op["text"].replace("\r\n", "\n").strip()}
-            self.state["seen"][name] = self.now(name)
-        elif what == "verdict":
-            if op["verdict"] in VERDICTS:
-                self.state["verdict"][name] = op["verdict"]
-                self.state["seen"][name] = self.now(name)
+    def merge(self, parts, base):
+        """Takes over the document as the author has it now. `base` is what the page last had from here, so this knows who changed what.
+        If both changed a part, the author's words stay and Claude's become a suggestion."""
+        text = lambda one: {"title": one["title"], "text": one["text"]}
+        was = {one["id"]: one for one in base}
+        order, kept = [], set()
+        for one in parts:
+            name, new = one["id"], text(one)
+            if not re.fullmatch(NAME, name) or name in kept:
+                raise Refused(f"{name} is no name for a part")
+            before = text(was[name]) if name in was else None
+            if name in self.nodes:
+                now = self.now(name)
+                if new != before:
+                    if now not in (before, new):
+                        self.thread(name, "claude", "suggest", "I changed this while you were writing.", title=now["title"], new=now["text"])
+                    self.nodes[name] |= new
+            elif before == new:
+                continue  # Claude took it out, and the author had nothing to do with it
             else:
-                self.state["verdict"].pop(name, None)
-        elif what == "see":
-            self.state["seen"][name] = self.now(name)
+                self.nodes[name] = (self.state["removed"].pop(name, None) or {"kind": "plan", "introduces": "", "long": ""}) | new
+            kept.add(name)
+            order.append((name, one["depth"]))
+        for name in was:
+            if name not in kept and name in self.nodes:
+                self.state["removed"][name] = self.nodes.pop(name)
+        if [(one["id"], one["depth"]) for one in parts] != [(one["id"], one["depth"]) for one in base]:
+            before = None  # what Claude added meanwhile goes behind what it stood behind
+            for name, depth in self.order:
+                if name in self.nodes and name not in kept:
+                    place = next((i + 1 for i, (other, _) in enumerate(order) if other == before), len(order))
+                    order.insert(place, (name, depth))
+                before = name if name in self.nodes else before
+            self.order = order
+        self.order = [(name, depth) for name, depth in self.order if name in self.nodes]
+        deepest = -1  # no part can be two levels below the one before it
+        for i, (name, depth) in enumerate(self.order):
+            deepest = min(max(int(depth), 0), deepest + 1)
+            self.order[i] = name, deepest
+
+    def do(self, op):
+        what = op.get("do")
+        if what == "save":
+            self.merge(op["parts"], op["base"])
+            for number, place in op.get("places", {}).items():  # the words that a comment is about change with the text
+                thread = next((one for one in self.talk if one["id"] == number), None)
+                if thread and place["node"] in self.nodes:
+                    thread |= {"node": place["node"], "quote": place["quote"]}
         elif what == "comment":
-            self.thread(name, "author", "comment", op["text"].strip(), quote=op.get("quote", "").strip())
+            return self.thread(op["node"], "author", "comment", said(op), quote=op.get("quote", "").strip())["id"]
         elif what == "reply":
             thread = self.find(op["thread"])
-            thread["replies"].append({"by": "author", "text": op["text"].strip()})
+            thread["replies"].append({"by": "author", "text": said(op)})
             thread["open"] = True
-        elif what == "close":
-            self.find(op["thread"])["open"] = False
+        elif what in ("rewrite", "erase"):
+            thread = self.find(op["thread"])
+            number = op.get("reply")
+            one = thread if number is None else thread["replies"][number]
+            if one["by"] != "author":
+                raise Refused("This is not yours")
+            if what == "rewrite":
+                one["text"] = said(op)
+            elif number is None:
+                self.talk.remove(thread)
+            else:
+                del thread["replies"][number]
+        elif what in ("resolve", "reopen"):
+            self.find(op["thread"])["open"] = what == "reopen"
         elif what == "accept":
             thread = self.find(op["thread"])
             if thread["kind"] != "suggest" or not thread["open"]:
                 raise Refused("This is no open suggestion")
             self.nodes[thread["node"]] |= {"title": thread["title"], "text": thread["new"]}
-            self.state["mine"][thread["node"]] = self.state["seen"][thread["node"]] = self.now(thread["node"])
+            self.state["mine"][thread["node"]] = self.now(thread["node"])
             thread["open"] = False
-        elif what == "add":
-            names = (f"new-{n}" for n in range(1, 10_000))
-            new = next(one for one in names if one not in self.nodes)
-            self.add(new, after=name)
-            self.nodes[new]["title"] = "New part"
-            self.state["seen"][new] = self.now(new)
-            return new
-        elif what == "move":
-            self.move(name, op["way"])
-        elif what == "hand over":
-            self.state |= {"turn": "claude", "note": op.get("note", "").strip()}
-        elif what == "take back":
-            self.state |= {"turn": "author", "note": ""}
+        elif what == "send":
+            self.state |= {"turn": "claude", "note": "", "seen": {name: self.now(name) for name in self.nodes}}
         else:
             raise Refused(f"What is {what}?")
 
     # What Claude does.
 
     def grow(self, batch):
-        """Puts nodes in. What the author wrote is never replaced: there the new text becomes a suggestion, unless a comment or a verdict asked for it (`replace`)."""
+        """Puts nodes in. What the author wrote is never replaced: there the new text becomes a suggestion, unless a comment asked for it (`replace`)."""
         for item in batch:
             name = item["id"]
             if name not in self.nodes:
@@ -242,7 +262,6 @@ class Paper:
                 else:
                     self.nodes[name] |= {"title": item["title"] or self.nodes[name]["title"], "text": item["text"]}
                     self.state["mine"][name] = self.now(name)
-                    self.state["verdict"].pop(name, None)
                 self.nodes[name] |= {key: fields[key] for key in ("kind", "introduces", "long") if key in fields}
             for kind, text, guess in item["asks"]:
                 self.thread(name, "claude", kind, text, guess=guess)
@@ -254,9 +273,6 @@ class Paper:
         out = [f"Round {self.state['round']}, turn: {self.state['turn']}. {self.state['note']}".strip()]
         for name, _ in self.order:
             node, lines = self.nodes[name], []
-            verdict = self.state["verdict"].get(name)
-            if verdict:
-                lines.append(f"  verdict: {verdict}")
             if name not in self.state["mine"]:
                 lines.append("  written by the author:\n" + indent(f"{node['title']}\n{node['text']}"))
             elif self.changed_by_author(name):
@@ -273,8 +289,10 @@ class Paper:
         order = ["  " * depth + name for name, depth in self.order]
         if self.state["order"] and order != self.state["order"]:
             out.append("\nThe order changed:\n" + indent("\n".join(list(difflib.unified_diff(self.state["order"], order, lineterm="", n=1))[2:])))
-        unseen = [name for name in self.nodes if self.state["seen"].get(name) != self.now(name)]
-        out.append(f"\nNot looked at yet by the author: {len(unseen)} of {len(self.nodes)}")
+        gone = [name for name in self.state["mine"] if name not in self.nodes]
+        if gone:
+            out.append(f"\nTaken out by the author (the text is under `removed` in state.json): {', '.join(gone)}")
+            out += [f"  {thread['id']} on {thread['node']}: {thread['text']}" for thread in self.talk if thread["node"] in gone and self.waits_for(thread) == "claude"]
         return "\n".join(out)
 
     def finish(self, note):
@@ -318,16 +336,21 @@ class Paper:
         return found
 
     def for_page(self):
-        problems = self.problems()
         return {"round": self.state["round"], "turn": self.state["turn"], "note": self.state["note"], "version": self.version(),
-                "nodes": [{"id": name, "depth": depth, **self.nodes[name], "seen": self.state["seen"].get(name), "verdict": self.state["verdict"].get(name),
-                           "yours": self.changed_by_author(name) or name not in self.state["mine"], "problems": problems[name]} for name, depth in self.order],
-                "talk": [thread | {"waits": self.waits_for(thread)} for thread in self.talk]}
+                "parts": [{"id": name, "depth": depth, **self.nodes[name], "seen": self.state["seen"].get(name)} for name, depth in self.order],
+                "talk": [thread | {"waits": self.waits_for(thread)} for thread in self.talk if thread["node"] in self.nodes]}
 
     def version(self):
         """Changes whenever a file does, also when an editor changed it."""
         files = [self.folder / name for name in ("outline.txt", "talk.json", "state.json")] + sorted((self.folder / "text").glob("*.md"))
         return hashlib.sha256("".join(f"{path.name}{path.stat().st_mtime_ns}" for path in files if path.exists()).encode()).hexdigest()[:16]
+
+
+def said(op):
+    text = op["text"].strip()
+    if not text:
+        raise Refused("There is nothing in it")
+    return text
 
 
 def indent(text):
@@ -363,6 +386,18 @@ def read_batch(text):
             raise Refused(f"{match[1]}: a node is a plan or a leaf")
         batch.append({"id": match[1], "parent": match[2], "title": match[3], "fields": fields, "text": "\n".join(lines).strip(), "asks": asks})
     return batch
+
+
+BUNDLE = ROOT / "viewer/paper/vendor.js"
+
+
+def bundle():
+    """The editor that the page uses comes in many small packages: they become one file, again when they change."""
+    source, lock = ROOT / "viewer/paper/vendor.src.js", ROOT / "viewer/package-lock.json"
+    if not BUNDLE.exists() or BUNDLE.stat().st_mtime < max(source.stat().st_mtime, lock.stat().st_mtime):
+        if not (ROOT / "viewer/node_modules/esbuild").exists():
+            raise SystemExit("First: npm ci --prefix viewer")
+        subprocess.run("npm run --silent paper", cwd=ROOT / "viewer", shell=True, check=True)
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -407,9 +442,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header("Location", "/paper/")
             return self.end_headers()
         if path == "/api/version":
-            return self.answer(200, {"version": self.paper().version()})
+            return self.answer(200, {"version": patiently(self.paper().version)})
         if path == "/api/paper":
-            return self.answer(200, self.paper().for_page())
+            return self.answer(200, patiently(lambda: self.paper().for_page()))
         super().do_GET()
 
     def do_POST(self):
@@ -439,6 +474,7 @@ def serve(folder=ROOT / "paper", port=PORT):
 def main(args):
     paper, (what, *rest) = Paper(), args or ["serve"]
     if what == "serve":
+        bundle()
         server = serve()
         print(f"http://127.0.0.1:{PORT}/paper/", flush=True)
         if "--quiet" not in rest:
@@ -467,6 +503,7 @@ def main(args):
                 for name in rest:
                     if what == "cut":
                         paper.cut(name)
+                        paper.state["mine"].pop(name, None)
                     else:
                         paper.find(name)["open"] = False
     else:

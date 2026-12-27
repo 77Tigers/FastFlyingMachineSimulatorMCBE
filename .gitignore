@@ -72,3 +72,5 @@ __pycache__/
 # The paper while it is being changed.
 /paper/.lock
 /paper/**/*.part
+# The editor library as one file (npm run paper).
+/viewer/paper/vendor.js

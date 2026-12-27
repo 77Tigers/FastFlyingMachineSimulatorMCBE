@@ -1,4 +1,4 @@
-// The figures of the paper. A line `::kind what | caption` in the text becomes a <figure>, and `draw` puts the drawing in.
+// The figures of the paper. `draw` fills the .drawing of a <figure data-kind data-what>.
 import * as THREE from 'three';
 import {parseFlyer} from '../flyer-io.js?v=__IO_HASH__';
 import {loadWasm,runEngine} from '../engine.js?v=__ENGINE_HASH__';
@@ -11,10 +11,7 @@ export function draw(figure){
   const {kind,what}=figure.dataset,into=figure.querySelector('.drawing');
   if(kind==='flyer')return flyer(into,what);
   if(kind==='strip')return strip(into,what);
-  into.className='drawing planned';
-  const [name,...rest]=kind==='plan'?what.split(': '):['Unknown figure',kind];
-  const head=document.createElement('b');head.textContent=rest.length?name:'Figure';
-  into.append(head,rest.length?rest.join(': '):name);
+  into.className='drawing planned';into.textContent=kind==='plan'?`Picture to make: ${what}`:`Unknown picture: ${kind}`;
 }
 
 /** `A mmmww, B wwmmm`: when segments move. */
@@ -59,7 +56,7 @@ class Player{
     this.dirty=true;
     canvas.addEventListener('pointerdown',event=>canvas.setPointerCapture(event.pointerId));
     canvas.addEventListener('pointermove',event=>{
-      if(!event.buttons)return;
+      if(!canvas.hasPointerCapture(event.pointerId))return;
       this.turn.side-=event.movementX*.008;this.turn.up=Math.min(1.5,Math.max(-1.2,this.turn.up+event.movementY*.008));this.dirty=true;
     });
   }
