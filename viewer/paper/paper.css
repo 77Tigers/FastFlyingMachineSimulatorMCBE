@@ -67,7 +67,7 @@ th{color:var(--dim);font-weight:600}
 #comments{position:relative;font-size:13.5px;line-height:1.45}
 .selecting :is(#comments,#outline),.drawing{user-select:none}
 .drawing ::selection,.drawing::selection{background:transparent}
-.card{position:absolute;left:0;right:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer}
+.card{scroll-margin:60px 0 12px;position:absolute;left:0;right:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer}
 .card.asks{border-left:3px solid var(--warn)}
 .card.active{z-index:2;border-color:var(--on);box-shadow:0 3px 14px #0009;cursor:auto}
 .card header{display:flex;align-items:center;gap:2px;height:22px;color:var(--dim);font-size:12px}
@@ -102,10 +102,14 @@ figure[data-kind=plan] figcaption{margin-top:2px;color:#a9babf}
 /* What readers get. */
 .preview :is(#comments,#grip,#add-comment,#toolbar){display:none!important}
 .preview #sheet{grid-template-columns:minmax(0,700px)}
-.preview .plan:not(h1,h2,h3),.preview .plan::after,.preview .unwritten{display:none!important}
+.preview .plan:not(h1,h2,h3),.preview figure[data-kind=plan],.preview .plan::after,.preview .unwritten{display:none!important}
 .preview .ProseMirror .about{background:none;border:0;cursor:auto}
 .preview .ProseMirror .fresh{box-shadow:none}
 
 @media(max-width:1250px){.page{grid-template-columns:minmax(0,1fr)}#outline{display:none}}
 @media(max-width:1010px){#sheet{grid-template-columns:minmax(0,1fr) 250px;gap:0 18px;padding:14px 12px 0 30px}.bar .name,#toolbar button{display:none}}
 @media(max-width:700px){#sheet{grid-template-columns:minmax(0,1fr)}#comments{position:fixed;z-index:6;inset:auto 8px 8px}.card{position:static;display:none}.card.active{display:block;max-height:50vh;overflow:auto}#status{display:none}.bar{justify-content:space-between}}
+.strip td.f{background:#7a5a17;color:#ffeabf}.strip td.x{background:#3a2023;color:#ffb9ad}
+.ticks{display:flex;gap:4px;margin-top:6px;line-height:1.5}
+.ticks button{flex:1;min-width:0;padding:0}
+.said{min-height:3em;margin-top:6px;font-size:15px;line-height:1.5}

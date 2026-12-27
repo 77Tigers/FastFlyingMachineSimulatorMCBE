@@ -2,4 +2,4 @@ title: What people already built
 kind: plan
 introduces: chain
 
-Human flyers were far better than anything our first programs made, and most good ideas in this paper were in them already. The chapter takes three of them apart, so that the reader sees the theory at work and knows what there was to beat.
+The flyers that all of this began with, and the best source of ideas we had. One table for the records, and then one flyer taken apart completely, as its structure comes back in everything that we built later. The others go to the appendix, and only if there is something to learn from them.

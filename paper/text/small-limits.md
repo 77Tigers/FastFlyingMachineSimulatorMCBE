@@ -1,4 +1,8 @@
-title: PL2 and PL1
-kind: plan
+title: Where this does not work
+kind: leaf
 
-Is there a flyer at PL2, or at PL1? Java has them. Here we have neither a flyer nor a proof that there is none, only a list of things such a machine must contain. It is a lovely closed puzzle for someone who likes proofs more than searches.
+All of this is about speed. At PL1 and PL2 there is a different question: does anything fly at all?
+
+Java has such flyers, but our method does not carry over to them. The builder places segments of glue that all move along one line. At PL1 a push moves a single block, so there are no segments, and it is proven for our simulator that a flyer would need pistons that push sideways.
+
+Whether one exists in Bedrock is open.

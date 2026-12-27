@@ -1,5 +1,5 @@
 title: What makes a flyer heavy
 kind: plan
 
-The heaviest single push decides the PL, so what counts is the worst segment, not the total. The reader sees where its blocks go: glue that touches pistons, pistons that ride along, power, and glue that only holds the piece together. That last part is the one we fight in chapter 7.
+The pistons that ride along are fixed by the speed, on average. The rest of a push can be made smaller: glue that touches pistons, power, and glue that only holds a segment together. The reader sees that split for three real flyers. Only the heaviest push counts, so spreading the pistons well is half of the work.
 ::plan chart: The blocks of the heaviest push of three flyers, split into these four parts.

@@ -1,6 +1,5 @@
 title: Segments
 kind: plan
-introduces: segment
 
-A segment is a piece of glued blocks that always moves as one. Seeing a flyer as a few segments, instead of 145 blocks, is the first real step towards understanding it. This needs a picture more than words.
+A flyer is a handful of segments, and seeing those instead of 145 blocks is the first real step. The reader does it once with a real flyer. Pistons that ride along belong to no segment, which surprises people, so that gets shown too.
 ::plan flyer: The human 3 bps flyer. A button gives every segment its own colour, another one pulls them apart.

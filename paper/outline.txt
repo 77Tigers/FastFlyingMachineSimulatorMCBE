@@ -1,5 +1,5 @@
 goal
-  a-flyer
+  the-numbers
   fast-and-light
   records-then-now
   how-to-read
@@ -10,6 +10,7 @@ mechanics
   sticking
   power
   any-order
+  left-out
 theory
   segments
   words
@@ -17,17 +18,13 @@ theory
   riders
   what-is-heavy
 human
-  human-observers
+  human-records
   human-3bps
-  human-pl7
+    human-loop
+    human-smaller
   human-limits
 before
-  moving-blocks
-  rings
-  one-piece
-  asking-a-solver
-  every-speed
-  where-agents-fit
+  tried-first
 graph
   reading-a-graph
   what-it-forgets
@@ -48,8 +45,12 @@ finding
 results
   pl14
   strange-ones
-  in-the-game
 open
+  better-builder
+    which-graph
+    whole-layouts
+    wider-moves
   proven
   how-low
   small-limits
+appendix

@@ -1,4 +1,6 @@
 title: Why it stopped there
-kind: plan
+kind: leaf
 
-What did people believe was possible, and what made the next step too hard by hand? The answer should lead straight to the next chapter: moving one block changes everything around it, and a human can only keep so much of that in mind.
+Nobody tried 3 bps at PL11. It seemed far too ambitious.
+
+With PL12 many pushes of that flyer are full. Take one block away in one place, and a piston somewhere else loses its glue or its power. Fix that, and another segment gets heavier.

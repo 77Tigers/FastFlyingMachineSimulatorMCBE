@@ -1,5 +1,12 @@
 title: Where it stood and where it stands
-kind: plan
+kind: leaf
 
-The reader sees the size of the result before the method: the lowest PL at each speed, for flyers built by people and for ours. This earns the attention that the long chapters need. It has to be fair to the people who built theirs without a computer.
-::plan chart: Speed across, push limit up. One line for human flyers, one for ours, each point opens its flyer.
+| speed | best before | now |
+|---|---|---|
+| 2.5 bps | PL8 | PL6 |
+| 3 bps | PL12 | PL10 |
+| 3.33 bps | nobody counted | PL14 |
+
+This is the PL14 one. A program chose who pushes whom, and another program placed all of its blocks.
+
+::flyer flyers/bank/pl14/twenty_one_segments_333.flyer | 3.33 bps at PL14: 21 segments, 280 blocks.

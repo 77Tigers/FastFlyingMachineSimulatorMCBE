@@ -1,4 +1,4 @@
 title: The goal
 kind: plan
 
-The reader should know within a minute what we are after and whether they care. It opens with a flyer that moves, not with definitions. It ends with a map of the chapters, so that someone who only wants the builder can leave right here.
+We look for flyers that are fast and still work at a low push limit. The reader sees what the two numbers mean, why one costs the other, and how far we got, all within two minutes. No introduction to flyers: whoever opens this knows them.

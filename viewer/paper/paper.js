@@ -204,7 +204,7 @@ function card(thread){
   }
   if(thread.guess)one.append(make('p','guess',`Claude's guess: ${thread.guess}`));
   thread.replies.forEach((reply,i)=>one.append(head(reply.by==='claude'?'Claude':'You',reply.text,reply.by,i)));
-  if(thread.id===active||thread.waits==='author'||drafts.has(thread.id))one.append(writer(thread.id,'Reply',text=>send({do:'reply',thread:thread.id,text}),()=>{}));
+  one.append(writer(thread.id,'Reply',text=>send({do:'reply',thread:thread.id,text}),()=>{}));
   return one;
 }
 /** A field with buttons as soon as there is something in it. What is typed stays until it is sent or cancelled. */
@@ -224,20 +224,18 @@ function undoable(id){const link=button('Undo',()=>send({do:'reopen',thread:id})
 function activate(id){
   if(state().active!==id)view.dispatch(view.state.tr.setMeta(shown,{active:id}).setMeta('addToHistory',false));
   for(const one of $('comments').children)one.classList.toggle('active',one.dataset.thread===id);
-  if(id&&!$('comments').querySelector(`[data-key="${id}"]`))cards();else arrange();
+  if(id)$('comments').querySelector(`[data-thread="${id}"]`)?.scrollIntoView({block:'nearest',behavior:'instant'});
 }
-/** Every card stands beside its words. If they are too close, the chosen one keeps its place and the others make room. */
+/** Every card stands beside its words, or right below the card before it. Choosing one moves nothing. */
 function arrange(){
   if(innerWidth<=700)return;
-  const top=$('comments').getBoundingClientRect().top,parts=partsIn(view.state.doc),{places,active}=state(),found=[];
+  const top=$('comments').getBoundingClientRect().top,parts=partsIn(view.state.doc),{places}=state(),found=[];
   for(const one of $('comments').children){
     const id=one.dataset.thread,place=places.get(id),thread=paper.talk.find(thread=>thread.id===id),part=parts.find(part=>part.id===thread?.node),at=place&&place.from<place.to?place.from:part?part.from+1:fresh?.from||1;
     found.push({one,at,y:view.coordsAtPos(Math.min(at,view.state.doc.content.size)).top-top});
   }
   found.sort((a,b)=>a.at-b.at||a.one.dataset.thread.localeCompare(b.one.dataset.thread,'en',{numeric:true}));
-  const middle=Math.max(0,found.findIndex(({one})=>one.dataset.thread===active)),height=i=>found[i].one.offsetHeight+8;
-  for(let i=middle+1;i<found.length;i++)found[i].y=Math.max(found[i].y,found[i-1].y+height(i-1));
-  for(let i=middle-1;i>=0;i--)found[i].y=Math.min(found[i].y,found[i+1].y-height(i));
+  for(let i=1;i<found.length;i++)found[i].y=Math.max(found[i].y,found[i-1].y+found[i-1].one.offsetHeight+8);
   for(const {one,y} of found)one.style.top=`${y}px`;
 }
 /** Starts a comment on the chosen words, or on the paragraph with the cursor. */

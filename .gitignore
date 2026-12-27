@@ -74,3 +74,5 @@ __pycache__/
 /paper/**/*.part
 # The editor library as one file (npm run paper).
 /viewer/paper/vendor.js
+# Small scenes for the figures of the paper.
+!/paper/scenes/*.flyer

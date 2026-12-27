@@ -1,4 +1,11 @@
 title: If you come from Java
-kind: plan
+kind: leaf
 
-Java players carry three habits that break everything here: quasi-connectivity, sticky pistons that drop their block after a short pulse, and a fixed update order. The reader should unlearn them before the details begin. One short table, Java on the left and Bedrock on the right.
+| | Java | Bedrock |
+|---|---|---|
+| Quasi-connectivity | a piston also takes power from the space above it | does not exist |
+| Short pulses | a sticky piston can leave its block behind | it always pulls its block back |
+| Update order | always the same | random, every tick |
+| Honey | does not conduct redstone | conducts it, like slime |
+
+The third one changes how you design. In Java you can rely on one piston acting before another. Here a flyer has to work in every order.

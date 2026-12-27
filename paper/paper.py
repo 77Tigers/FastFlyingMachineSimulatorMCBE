@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PORT = 8770
 NAME = r"[a-z0-9]+(-[a-z0-9]+)*"
 LIMITS = {"plan": 60, "leaf": 200}
-FIGURES = ("flyer", "strip", "plan")
+FIGURES = ("flyer", "steps", "strip", "plan")
 ASKS = {"question": "??", "pushback": "!!", "check": "~~"}  # what Claude can leave on a node, and how a batch says so
 WORN = ("delve", "crucial", "it's worth noting", "it is worth noting", "seamless", "leverage", "robust", "in essence", "game-changer", "fascinating", "elegant", "not just", "simply put", "at its core")
 
@@ -320,8 +320,8 @@ class Paper:
                 kind, _, rest = figure[2:].partition(" ")
                 if kind not in FIGURES:
                     say(f"no such figure: {kind}")
-                elif kind == "flyer" and not (ROOT / rest.split("|")[0].strip()).is_file():
-                    say(f"no such flyer: {rest.split('|')[0].strip()}")
+                elif kind in ("flyer", "steps") and not (ROOT / re.split("[|;]", rest)[0].strip()).is_file():
+                    say(f"no such flyer: {re.split('[|;]', rest)[0].strip()}")
             if node["kind"] == "leaf":
                 if len(figures) > 1:
                     say("more than one figure")
@@ -407,7 +407,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def translate_path(self, path):
         path = urllib.parse.unquote(urllib.parse.urlsplit(path).path)
-        for start, folder in (("/vendor/", ROOT / "viewer/node_modules/three/build"), ("/flyers/", ROOT / "flyers"), ("/", ROOT / "viewer")):
+        for start, folder in (("/vendor/", ROOT / "viewer/node_modules/three/build"), ("/flyers/", ROOT / "flyers"), ("/paper/scenes/", ROOT / "paper/scenes"), ("/", ROOT / "viewer")):
             if path == "/fastflyer.wasm":
                 return str(ROOT / "target/wasm32-unknown-unknown/release/fastflyer.wasm")
             if path.startswith(start):

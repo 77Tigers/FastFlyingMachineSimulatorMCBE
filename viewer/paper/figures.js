@@ -11,16 +11,17 @@ export function draw(figure){
   const {kind,what}=figure.dataset,into=figure.querySelector('.drawing');
   if(kind==='flyer')return flyer(into,what);
   if(kind==='strip')return strip(into,what);
+  if(kind==='steps')return steps(into,what);
   into.className='drawing planned';into.textContent=kind==='plan'?`Picture to make: ${what}`:`Unknown picture: ${kind}`;
 }
 
-/** `A mmmww, B wwmmm`: when segments move. */
+/** `A mmmww, B wwmmm`: when segments move. A piston can also fire (F) and be busy with that (x). */
 function strip(into,what){
   into.className='drawing strip';
-  const table=document.createElement('table'),rows=what.split(',').map(row=>row.trim().split(/\s+/)).map(row=>row.length>1?row:['',row[0]]);
+  const table=document.createElement('table'),rows=what.split(',').map(row=>{const all=row.trim().split(/\s+/),word=all.pop();return [all.join(' '),word];});
   for(const [name,word] of rows){
     const row=table.insertRow(),head=document.createElement('th');head.textContent=name;row.append(head);
-    for(const letter of word||''){const cell=row.insertCell();cell.textContent=letter;cell.className=letter==='m'?'m':'w';}
+    for(const letter of word||''){const cell=row.insertCell();cell.textContent=letter;cell.className=letter.toLowerCase();}
   }
   into.append(table);
 }
@@ -35,7 +36,7 @@ const seen=new IntersectionObserver(entries=>{
 },{rootMargin:'80px'});
 function animate(now){
   shared.frame=0;
-  for(const player of shared.shown)if(player.canvas.isConnected)player.show(now);else{seen.unobserve(player.canvas);shared.shown.delete(player);}
+  for(const player of shared.shown)if(!player)shared.shown.delete(player);else if(player.canvas.isConnected)player.show(now);else{seen.unobserve(player.canvas);shared.shown.delete(player);}
   if(shared.shown.size)shared.frame=requestAnimationFrame(animate);
 }
 
@@ -126,16 +127,41 @@ class Player{
   }
 }
 
-async function flyer(into,path){
+async function load(canvas,path){
+  engine||=loadWasm('../fastflyer.wasm?v=__WASM_HASH__');
+  const [response]=await Promise.all([fetch(`../${path}`),engine]);
+  if(!response.ok)throw Error(`There is no ${path}`);
+  seen.observe(canvas);
+  return canvas.player=new Player(canvas,new Uint8Array(await response.arrayBuffer()));
+}
+function stage(into){
   into.className='drawing flyer';
-  const canvas=document.createElement('canvas'),controls=document.createElement('div');controls.className='controls';
-  canvas.setAttribute('role','img');canvas.setAttribute('aria-label','A flyer in 3D. Drag to look around');
-  into.append(canvas,controls);
+  const canvas=document.createElement('canvas');canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Blocks in 3D. Drag to look around');
+  into.append(canvas);return canvas;
+}
+const failed=(into,error)=>{into.className='drawing planned';into.replaceChildren(`This cannot be shown: ${error.message}`);};
+
+/** `file; at the start; what tick 0 does; what tick 1 does; ..`: a few ticks, each with a line that says what happens. */
+async function steps(into,what){
+  const [path,...says]=what.split(';').map(part=>part.trim()),canvas=stage(into),row=document.createElement('div'),said=document.createElement('div');
+  row.className='ticks';said.className='said';into.append(row,said);
   try{
-    engine||=loadWasm('../fastflyer.wasm?v=__WASM_HASH__');
-    const [response]=await Promise.all([fetch(`../${path}`),engine]);
-    if(!response.ok)throw Error(`There is no ${path}`);
-    const player=canvas.player=new Player(canvas,new Uint8Array(await response.arrayBuffer()));
+    const player=await load(canvas,path),buttons=says.map((_,i)=>{
+      const one=document.createElement('button');one.type='button';one.textContent=i?`tick ${i-1}`:'before';one.onclick=()=>go(i);row.append(one);return one;
+    });
+    const go=i=>{ // the blocks move while they get to a later tick, one tick at a time
+      while(player.tick>i)player.step(-1);
+      while(player.tick<i)player.step(1);
+      said.textContent=says[i];buttons.forEach((one,j)=>one.setAttribute('aria-pressed',i===j));
+    };
+    go(0);
+  }catch(error){failed(into,error);}
+}
+
+async function flyer(into,path){
+  const canvas=stage(into),controls=document.createElement('div');controls.className='controls';into.append(controls);
+  try{
+    const player=await load(canvas,path);
     const button=(text,label,act)=>{const one=document.createElement('button');one.type='button';one.textContent=text;one.title=label;one.setAttribute('aria-label',label);one.onclick=act;controls.append(one);return one;};
     const count=document.createElement('span');count.className='count';
     const tell=player.told=()=>{
@@ -147,6 +173,5 @@ async function flyer(into,path){
     const back=button('‹','One tick back',()=>stop(-1));button('›','One tick on',()=>stop(1));
     const speed=button('Normal','Speed',()=>{player.speed=(player.speed+1)%Player.SPEEDS.length;speed.textContent=Player.SPEEDS[player.speed][1];});speed.style.width='82px';
     controls.append(count);tell();
-    seen.observe(canvas);
-  }catch(error){into.className='drawing planned';into.replaceChildren(`This flyer cannot be shown: ${error.message}`);}
+  }catch(error){failed(into,error);}
 }

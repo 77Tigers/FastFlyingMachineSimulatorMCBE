@@ -1,6 +1,11 @@
 title: What happens in one tick
-kind: plan
-introduces: tick
+kind: leaf
 
-Each redstone tick has two halves: first all power is worked out, then all pistons act one by one. The reader should be able to say why a power source that moves now can only fire a piston later. This order is what every timing later is built on.
-::plan stepper: Four blocks and one piston. Step through power, then pistons, with the blocks that just changed lit up.
+Every tick has two halves:
+
+1. **Power.** For every piston, the game looks whether it is powered, with all blocks as they are at that moment.
+2. **Pistons.** One after the other they act: fire, retract or finish a move.
+
+Power is not looked at again during the second half. So whatever a piston moves in this tick can only power something in a later one.
+
+A block that starts to move is on its way for 2 ticks. During that time it gives no power, gets none, and nothing else can move it.

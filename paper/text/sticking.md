@@ -1,6 +1,17 @@
 title: What comes along with a push
-kind: plan
+kind: leaf
 introduces: load
 
-A push takes the block in front, whatever stands in its way, and all that sticks to slime or honey. The reader should be able to count the load of a push by eye. Slime and honey ignore each other, which is the only reason that two parts can slide past each other.
-::plan stepper: Click a piston in a small build and see the blocks it would move, numbered in the order they are found.
+A push moves the block in front of the piston, and then it spreads:
+
+- whatever is in the way of a moving block moves too;
+- slime takes along everything that it touches, and so does honey, but **slime and honey ignore each other**;
+- glazed terracotta sticks to nothing.
+
+How many blocks that makes is the **load** of the push. The piston that pushes does not count. If the load is above the push limit, nothing moves at all.
+
+Two things never come along: blocks that are already moving, and pistons that are busy. Glue simply lets go of those. But if one of them is *in the way*, the whole push fails.
+
+That difference matters more than any other rule here. It is why a segment can drive off and leave a piston behind, and pick it up later.
+
+::plan stepper: Click a piston in a small build and see the blocks that it would move, numbered in the order they are found.

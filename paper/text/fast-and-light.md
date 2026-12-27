@@ -1,9 +1,24 @@
-title: Fast is easy, light is hard
+title: Why speed costs push limit
 kind: leaf
-introduces: push limit, PL, bps
+introduces: segment
 
-Two numbers matter. **Speed** is counted in blocks per second (bps). The six blocks above make 1.67.
+Take a flyer at *v* blocks per second. Moving one block takes 2 ticks, so everything on it is moving for *v*/5 of the time. The pistons too, or they fall behind.
 
-**Push limit** (PL) is the most blocks that any piston of the flyer has to move at once. The game allows 12, so anything heavier cannot fly in a normal world.
+But a piston that fires cannot be moved for 4 ticks. It can only fire while it need not move, which leaves room for 10(1 - *v*/5)/4 shots per second.
 
-Going faster means that the parts have to move more often in the same time. That takes more pistons, the pistons have to travel along, and every piston that travels is one more block to push. So speed costs push limit, and the question of this whole paper is how little it can cost.
+Now take a **segment**: blocks that are glued together and move as one. It needs *v* pushes or pulls per second. Divide the two, and every segment needs at least
+
+**2v / (5 - v) pistons.**
+
+All of those have to be carried along, and each of them moves as often as a segment does. So this is also how many pistons an average push takes along, on top of the segment itself:
+
+| speed | pistons per push |
+|---|---|
+| 2.5 bps | 2 |
+| 3 bps | 3 |
+| 3.33 bps | 4 |
+| 3.75 bps | 6 |
+| 4 bps | 8 |
+| 4.5 bps | 18 |
+
+At 3.33 bps and PL12, that leaves 8 blocks for the segment and its power. And 5 bps would take infinitely many pistons.

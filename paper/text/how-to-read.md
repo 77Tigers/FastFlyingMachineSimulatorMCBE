@@ -1,4 +1,8 @@
 title: Which chapters are for you
-kind: plan
+kind: leaf
 
-Three kinds of reader get a short route each: only how flyers work (1 to 4), only the algorithm (3, 6, 7 and 8), or the whole story. It also says where the code, the flyers and the live editor are. A few lines, no more, as nobody reads these for fun.
+- **How fast flyers work:** chapters 2 to 4.
+- **The algorithm:** chapter 3, then 6 to 8. If you come from Java, read the start of chapter 2 as well.
+- **What came out, and what is left to do:** chapters 9 and 10.
+
+Everything is on this site: the bank with all flyers, and the editor that builds new ones while you watch. The code is on [GitHub](https://github.com/77Tigers/FastFlyingMachineSimulatorMCBE).
