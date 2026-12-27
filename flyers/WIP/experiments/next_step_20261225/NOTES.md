@@ -185,3 +185,17 @@ Three lightest of 20 builds (core: four of 24) and as many heaviest. *Light at t
 - First runs mixed up k with the seed: odd seeds have the habit `alike`, so odd k looked stuck. `habit.py`, 6,000 placements without heat on finished flyers: N3 weight -0.35 without the habit, -0.31 fresh, -0.17 always (PL -0.27, -0.27, 0.00); the core and N2 no difference beyond the error.
 
 **Swing with one team of 4 instead of two**: +0.03 +- 0.08 (15 graphs, 5 builds). So it is not the second team that hides a gain.
+
+### Why don't big changes help? (2026-12-27, asked by the user; plan written before the data)
+The first runs gave a big change a quick, cold repair (4,000 placements; a whole build has 20,000 to 40,000 with heat), so they cannot say that big changes do not help. Theories and what each predicts:
+1. **Suitcase**: many small faults that block each other. Heavy flyers are a bit heavier everywhere; which part is made anew does not matter much; slow cooling helps, more steps help slowly; memory fades gradually with heat and with the size of the change.
+2. **One bad region**: the excess sits in a few segments; for a heavy flyer one particular part, made anew slowly, brings most of the gain, again when repeated.
+3. **Bad frame**: a part made anew slowly inside the old rest gets no lighter than it was; only making nearly everything anew helps, and then the old weight is forgotten.
+4. (nothing to explain) **Only the time counts**: a big change is as good as a new build with the same number of steps.
+Measured: *memory* = slope of the weight at the end against the weight at the start, over ALL builds of a graph and not only the heaviest and lightest (picking those makes heavy ones look better the second time by luck alone). 1 = falls back, 0 = forgotten. *Gain* = mean change. Always beside a new build with the same number of steps.
+**The ring test** (idea from the user's side chat; predictions before the data): one place is loosened (heat), and only what lies at most r joints from it may move, r = 0, 1, 2.. up to all. The same number of placements that count for each; those that would move a nailed piston are given back. (The first `frozen` runs did not give them back: a flaw, they had less real search.)
+- Suitcase: the gain grows with r until about the whole flyer may move. Local fault: r = 1 already gives the full gain. This also settles cause or side effect of moved joints, as how many may move is set by hand.
+**Turns** (written before the data): the gain grows with r in proportion, which many small faults that have nothing to do with each other would give as well. So: the same number of placements, cut into turns, each with its own heating and cooling at another random place, against turns in which everything may move. As good: faults are local and independent. Worse: the parts have to move together.
+**Answer: see [why_big/REPORT.md](why_big/REPORT.md).** With heat and time a big change ends as light as only heating, never lighter; it first makes a debt that takes about a new build to pay. Rebuilt with the rest nailed down nothing gets lighter; the gain grows with the share of the flyer that may move (3 graphs); small parts in turns are worse than everything at once (+0.30 +- 0.09). One bad part: only a weak trace (0.15 against 0.55 luck). This corrects "The size of a change" above, where the repair was short and cold.
+
+**The habit `alike`**: never (58 small graphs, crews of 8, 6 builds) -0.01 +- 0.04, heaviest -0.13 +- 0.07, lowest PL +5 +- 3%; decided fresh each time -0.02 +- 0.05. So it can go altogether.
