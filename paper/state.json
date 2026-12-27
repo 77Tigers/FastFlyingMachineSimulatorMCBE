@@ -224,8 +224,20 @@
    "text": "Is there a flyer at PL2, or at PL1? Java has them. Here we have neither a flyer nor a proof that there is none, only a list of things such a machine must contain. It is a lovely closed puzzle for someone who likes proofs more than searches."
   }
  },
- "seen": {},
- "verdict": {},
+ "seen": {
+  "a-flyer": {
+   "title": "What a flyer is",
+   "text": "A flyer is a machine of slime, honey and pistons that moves itself through the air. This is about the smallest one that works:\n\n::flyer flyers/bank/pl3/compact_slime.flyer | Six blocks. Drag to look around, or step through it one tick at a time.\n\nIt has two halves. The front one is a slime block with an observer and a sticky piston, the back one a slime block with an observer and a normal piston. The back pushes the front one block ahead. The front then pulls the back after it. Each half has an observer that notices the move and starts the other one, so it never stops.\n\nEverything in this paper is a bigger version of that: parts that push and pull each other forward, and never all at once."
+  },
+  "mechanics": {
+   "title": "How Bedrock moves blocks",
+   "text": "Everything later depends on exact timing, so this chapter gives the rules that our simulator uses, and nothing that flyers do not need. Java players find their differences first. Experts can skim the pictures and stop where one surprises them."
+  }
+ },
+ "verdict": {
+  "a-flyer": "rework",
+  "mechanics": "go"
+ },
  "order": [
   "goal",
   "  a-flyer",

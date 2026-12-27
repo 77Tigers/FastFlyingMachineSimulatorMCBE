@@ -6,8 +6,13 @@
   "kind": "question",
   "text": "What do you want to call this, and what should the address be?",
   "round": 0,
-  "open": true,
-  "replies": [],
+  "open": false,
+  "replies": [
+   {
+    "by": "author",
+    "text": "building fast flyers algorithmically in MCBE (with correct capitaliation)."
+   }
+  ],
   "guess": "\"How to build fast flyers\", at /paper"
  },
  {
@@ -18,7 +23,12 @@
   "text": "\"About the smallest one that works\": it is one of the three PL3 flyers in our bank. Is there a well-known smaller one? I would rather not claim more than that.",
   "round": 0,
   "open": true,
-  "replies": [],
+  "replies": [
+   {
+    "by": "author",
+    "text": "It is right."
+   }
+  ],
   "guess": ""
  },
  {
@@ -62,7 +72,12 @@
   "text": "I would not write \"exact mechanics of BE\", as you put it. These are the rules of our simulator. They match the game wherever it was tested, and saying which parts were tested is more convincing than claiming all of it.",
   "round": 0,
   "open": true,
-  "replies": [],
+  "replies": [
+   {
+    "by": "author",
+    "text": "yeah, we can describe the rules of our simulator, being clear about the limitations (observers can't detect block updates lol)."
+   }
+  ],
   "guess": ""
  },
  {
@@ -73,7 +88,12 @@
   "text": "How was the simulator checked against the real game, and by whom?",
   "round": 0,
   "open": true,
-  "replies": [],
+  "replies": [
+   {
+    "by": "author",
+    "text": "it was from my understanding of the game."
+   }
+  ],
   "guess": "Your own tests in game, plus human flyers that behave the same in both"
  },
  {
@@ -83,7 +103,7 @@
   "kind": "check",
   "text": "Honey and slime, and observers, behave the same in both editions as far as flyers care. True?",
   "round": 0,
-  "open": true,
+  "open": false,
   "replies": [],
   "guess": ""
  },
@@ -249,7 +269,12 @@
   "text": "Which of our own flyers have you built in the real game, and did they work?",
   "round": 0,
   "open": true,
-  "replies": [],
+  "replies": [
+   {
+    "by": "author",
+    "text": "Yes, as you guess."
+   }
+  ],
   "guess": "None of the recent ones yet"
  },
  {
@@ -260,7 +285,56 @@
   "text": "The notes say that Java has PL1 and PL2 flyers. Can we name one or link to it?",
   "round": 0,
   "open": true,
-  "replies": [],
+  "replies": [
+   {
+    "by": "author",
+    "text": "it is right. honestly, idk if this section belongs here. we should instead state that our method does not cleanly transfer to these domains, and briefly mention the java work."
+   }
+  ],
   "guess": ""
+ },
+ {
+  "id": "T25",
+  "node": "a-flyer",
+  "by": "author",
+  "kind": "comment",
+  "text": "this is way too simple.",
+  "round": 1,
+  "open": true,
+  "replies": [],
+  "quote": ""
+ },
+ {
+  "id": "T26",
+  "node": "not-java",
+  "by": "author",
+  "kind": "comment",
+  "text": "like the table idea. it should be a short section. also, honey is different. it does not conduct redstone in java.",
+  "round": 1,
+  "open": true,
+  "replies": [],
+  "quote": ""
+ },
+ {
+  "id": "T27",
+  "node": "open",
+  "by": "author",
+  "kind": "comment",
+  "text": "agree. we should also include future research directions when it comes to the builder. in fact, we should focus on the builder more IMO. although I haven't looked too closely at the builder sections yet.",
+  "round": 1,
+  "open": true,
+  "replies": [],
+  "quote": ""
+ },
+ {
+  "id": "T28",
+  "node": "in-the-game",
+  "by": "author",
+  "kind": "comment",
+  "text": "I don't think this is worth mentioning here. all limitations in one place.",
+  "round": 1,
+  "open": true,
+  "replies": [],
+  "quote": ""
  }
 ]
