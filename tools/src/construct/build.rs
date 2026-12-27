@@ -23,6 +23,7 @@ mod free;
 mod glue;
 mod joints;
 pub mod known;
+pub mod lab;
 mod lists;
 mod place;
 mod points;

@@ -8,6 +8,10 @@ impl Price {
     pub(super) fn new(growth: f64) -> Arc<Self> {
         Arc::new(Price((0..1200).map(|weight| growth.powi(weight)).collect()))
     }
+    /// Only blocks above a limit count, and all the same; the others hardly.
+    pub(super) fn over(limit: usize) -> Arc<Self> {
+        Arc::new(Price((0..1200).map(|weight: usize| 1.0 + 0.02 * weight as f64 + weight.saturating_sub(limit) as f64).collect()))
+    }
     pub(super) fn of(&self, load: usize) -> f64 {
         // Beyond what a number can hold the last price counts for every block.
         self.0.get(load).copied().unwrap_or_else(|| self.0[self.0.len() - 1] * (load + 2 - self.0.len()) as f64)
@@ -75,7 +79,7 @@ impl Builder<'_> {
     /// Blocks that a segment only seems to have, for its price: the more, the more often it was one of the heaviest lately. So the segment that
     /// is hard to make lighter costs more and more, until others give way.
     pub(super) fn press(&self, s: usize) -> usize {
-        (PRESS * self.heaviest[s]).round() as usize
+        (super::lab::setting("PRESS", PRESS) * self.heaviest[s]).round() as usize
     }
     /// How heavy each segment seems.
     pub(super) fn felt(&self, (own, ride): &Weights) -> Vec<usize> {

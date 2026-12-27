@@ -86,7 +86,7 @@ impl Builder<'_> {
     }
 
     /// The pistons, those closest to a place first.
-    fn near<'b>(&mut self, state: &'b State, (i, x): At) -> Vec<&'b Placed> {
+    pub(super) fn near<'b>(&mut self, state: &'b State, (i, x): At) -> Vec<&'b Placed> {
         let (y, z) = lane(i);
         let mut near: Vec<(i32, &Placed)> = state.pistons.iter().map(|p| {
             let to = lane(p.at.0);
@@ -98,6 +98,14 @@ impl Builder<'_> {
 
     /// Lets one of the squeezers change the flyer near a place.
     pub(super) fn change(&mut self, state: &State, at: At, most: f64) -> Option<Weighed> {
+        let shifts = super::lab::setting("SHIFT", 0.0) as usize;
+        if shifts > 0 && !self.loose && state.symmetry.is_none() && self.mixer.below(1000) < shifts {
+            self.used = 0;
+            let from = self.steps;
+            let new = self.shift_side(state, at, most);
+            if self.steps == from { self.steps += 1; }
+            return new;
+        }
         let mut turn = self.mixer.below(self.mix.iter().sum());
         let which = self.mix.iter().position(|&turns| {
             let own = turn < turns;
@@ -109,7 +117,7 @@ impl Builder<'_> {
     }
 
     /// One of the pistons closest to a place.
-    fn close<'b>(&mut self, state: &'b State, at: At) -> &'b Placed {
+    pub(super) fn close<'b>(&mut self, state: &'b State, at: At) -> &'b Placed {
         let near = self.near(state, at);
         near[self.mixer.below(near.len().min(6))]
     }
@@ -125,7 +133,7 @@ impl Builder<'_> {
     }
 
     /// Takes some neighbouring pistons out and puts them back.
-    fn replace(&mut self, state: &State, mut at: At, most: f64) -> Option<Weighed> {
+    pub(super) fn replace(&mut self, state: &State, mut at: At, most: f64) -> Option<Weighed> {
         if self.mixer.below(2) == 0 {
             at = self.close(state, at).at;
         }
@@ -136,7 +144,7 @@ impl Builder<'_> {
     }
 
     /// Shares out some of the moves of a segment another way.
-    fn reshare(&mut self, state: &State, at: At, most: f64) -> Option<Weighed> {
+    pub(super) fn reshare(&mut self, state: &State, at: At, most: f64) -> Option<Weighed> {
         let g = self.close(state, at).job.0;
         let mut gone = state.choice[g].to_vec();
         self.mixer.shuffle(&mut gone);

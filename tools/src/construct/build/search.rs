@@ -157,7 +157,8 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
     // The lightest one so far: another flyer may go on in its place.
     let mut best: Option<Found> = None;
     for round in 0..ROUNDS {
-        b.price = Price::new(GROWTH.0 + (GROWTH.1 - GROWTH.0) * round as f64 / (ROUNDS - 1) as f64);
+        let first = super::lab::setting("GROW", GROWTH.0);
+        b.price = Price::new(first + (GROWTH.1 - first) * round as f64 / (ROUNDS - 1) as f64);
         for _ in 0..if round == 0 && b.points { PLANS } else { 0 } {
             b.loose = true;
             found = sorted(crew.share(0..count, b.first(steps / count / ROUNDS, None)).await).swap_remove(me / size);
@@ -308,7 +309,7 @@ impl Builder<'_> {
     /// How much heavier a flyer may get on the way, at first. What is there already should not fall apart, so there it counts how heavy one
     /// segment is. Nor should a planned one.
     pub(super) fn heat(&self, known: bool) -> f64 {
-        if known { (2.0 / self.n as f64).min(0.5) } else if self.points { 0.1 } else { 0.5 }
+        if known { (2.0 / self.n as f64).min(0.5) } else if self.points { super::lab::setting("HOT", 0.1) } else { super::lab::setting("HOT_SMALL", 0.5) }
     }
 
     /// The energy that a flyer may get.
@@ -333,13 +334,21 @@ impl Builder<'_> {
 
     /// Does to `state` what was done to `base` to get `new`. Both come from `base`.
     fn graft(&mut self, state: &State, base: &State, new: &State) -> Option<State> {
+        self.graft_some(state, base, new, None)
+    }
+
+    /// Only what was done to these pistons, if any are given, whether they moved or not.
+    pub(super) fn graft_some(&mut self, state: &State, base: &State, new: &State, some: Option<&dyn Fn(Job) -> bool>) -> Option<State> {
+        let does = |job: Job| some.is_none_or(|some| some(job));
         let other = |a: &State, b: &State| -> Vec<Placed> {
             let there: HashMap<Job, (usize, At)> = b.pistons.iter().map(|q| (q.job, (q.spot, q.at))).collect();
-            a.pistons.iter().filter(|p| there.get(&p.job) != Some(&(p.spot, p.at))).cloned().collect()
+            a.pistons.iter().filter(|p| some.is_some() || there.get(&p.job) != Some(&(p.spot, p.at))).cloned().collect()
         };
-        let (gone, come) = (other(base, new), other(new, base));
+        let (mut gone, mut come) = (other(base, new), other(new, base));
+        gone.retain(|p| does(p.job));
+        come.retain(|p| does(p.job));
         let mut next = state.clone();
-        for (g, shares) in new.choice.iter().enumerate().filter(|&(g, shares)| *shares != base.choice[g]) {
+        for (g, shares) in new.choice.iter().enumerate().filter(|&(g, shares)| does((g, 0, 0)) && *shares != base.choice[g]) {
             if state.choice[g] != base.choice[g] {
                 return None;
             }
@@ -347,6 +356,8 @@ impl Builder<'_> {
         }
         self.remove(&mut next, |p| gone.iter().any(|g| g.job == p.job)).then_some(())?;
         self.rejoin(&mut next).ok()?;
+        // Of a mixture all glue that only connects is made anew: that of the old flyer would be in the way.
+        if some.is_some() { (0..self.n).for_each(|s| self.bare(&mut next, s)); self.untie(&mut next); }
         let mut atoms = self.atoms(&next);
         // Numbers that no other orbit has, as few as possible: this is done over and over.
         let mut orbits: Vec<usize> = come.iter().map(|p| p.orbit).collect();
@@ -389,8 +400,8 @@ impl Builder<'_> {
             }
             next.pistons.push(Placed { orbit: first + orbits.partition_point(|&o| o < p.orbit), source, blocks, ..p });
         }
-        for s in (0..self.n).filter(|&s| new.glue[s] != base.glue[s]) {
-            for &at in &new.glue[s] {
+        for s in (0..self.n).filter(|&s| some.is_some() || new.glue[s] != base.glue[s]) {
+            for &at in if some.is_none() { &new.glue[s] } else { &base.glue[s] } {
                 if !next.glue[s].contains(&at) && self.put(&mut next, &atoms, s, at) {
                     atoms.push((Atom::Glue(s), at));
                 }
@@ -398,7 +409,7 @@ impl Builder<'_> {
         }
         let bare = next.clone();
         // The others are connected already, and have nothing to spare.
-        let mut touched: Vec<bool> = (0..self.n).map(|s| next.glue[s] != state.glue[s]).collect();
+        let mut touched: Vec<bool> = (0..self.n).map(|s| some.is_some() || next.glue[s] != state.glue[s]).collect();
         for p in next.pistons.iter().filter(|p| p.orbit >= first) {
             for source in p.blocks.iter().chain([&p.source]).filter_map(|&i| next.sources[i].as_ref()) {
                 (touched[source.segment], touched[self.passer(source)]) = (true, true);

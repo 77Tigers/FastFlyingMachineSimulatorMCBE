@@ -1,5 +1,6 @@
 //! The graph constructor on the command line. `graph-construct` alone lists what it can do.
 mod fuzz;
+mod lab;
 mod make;
 mod options;
 mod race;
@@ -73,6 +74,11 @@ const COMMANDS: &[Command] = &[
         name: "race", usage: "TARGETS FILE... [--seeds N] [--cap SECONDS] [--only TEXT] [--hard] [--patience N] | --targets FILE...",
         help: "how long it takes until a flyer for a timing FILE has a known PL. TARGETS has lines \"name PL PL\": what a usual build gets, and a long one (--hard). With --patience it stops by itself instead, after N times the work that the lowest PL took, and shows the PLs. --targets measures those two PLs (5 usual builds, the middle one; the best of 2 with 14 times the steps)",
         flags: &["--hard", "--targets"], values: &["--seeds", "--cap", "--only", "--patience"], run: race::race,
+    },
+    Command {
+        name: "lab", usage: "TIMING FLYER --phases \"STEPS:HEAT:HEAT[:PART,PART..] ..\" [--groups A-B,C-D-E] [--shift N] [--repair N] [--growth A,B] [--press] [--aim] [--over] [--pull N] [--back] [--every N] [--seed N] [-o BEST] [--last LAST] [--plant A-B:AXIS:BLOCKS] | --needed | --far BLOCKS,BLOCKS --relax STEPS --groups ..",
+        help: "an experiment: one builder goes on from a flyer, as hot as every phase says; what happened as JSON",
+        flags: &["--press", "--aim", "--over", "--back", "--needed"], values: &["--phases", "--groups", "--shift", "--repair", "--growth", "--every", "--seed", "-o", "--last", "--far", "--relax", "--plant", "--pull"], run: lab::lab,
     },
     Command { name: "fuzz", usage: "N FLYER... [--why]", help: "changes each flyer N times at random: does the physics agree with the simulator?", flags: &["--why"], values: &[], run: fuzz::fuzz },
 ];
