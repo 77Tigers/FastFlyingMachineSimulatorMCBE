@@ -21,7 +21,7 @@ From 10 segments on, a new flyer starts from a layout (`tools/src/construct/buil
 expects the lowest PL, and only then come the blocks. If the graph allows it, half of the builders make that layout its own image after half a turn or a quarter turn.
 Along the way it flies, each segment begins about 2.3 blocks ahead of the one that pushes it and behind the one that pulls it (`LEAN` in the same file), as in light flyers: layouts that begin like that end lighter.
 `build --steps N --builders 1|2|4|8` sets how many builders work together; the result depends on the seed and on that number.
-What changes a flyer are the *squeezers* (the list `SQUEEZERS` in `tools/src/construct/build.rs`: a flyer in, a changed one out).
+What changes a flyer are the *squeezers* (the list `SQUEEZERS` in `tools/src/construct/build/squeeze.rs`: a flyer in, a changed one out).
 `graph-construct squeeze DIR --mix NAME=TURNS,..` shows in about 5 s whether other turns for them are better, with small builds and by going on from saved
 flyers; `--full` does the usual builds, about 90 s per mix. The test graphs are in `flyers/WIP/experiments/graph_constructor_20261216/timings`.
 `graph-construct race TARGETS FILE.. [--seeds N] [--cap SECONDS]` measures what a faster builder is for: the time until a known PL is there, per timing file and

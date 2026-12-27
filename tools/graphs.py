@@ -6,9 +6,15 @@ import collections, json, math, os, re, subprocess, threading
 
 
 def parse(said):
-    """The graph in a timing file, or in what `graph-construct timing` prints."""
-    lines = [line.split() for line in said.splitlines() if line.startswith(('word ', 'arrow '))]
-    return [p[1] for p in lines if p[0] == 'word'], {(int(p[1]), p[2], int(p[3])): int(p[4]) for p in lines if p[0] == 'arrow'}
+    """The graph in a timing file, or in what `graph-construct timing` prints. A dot, a move that one of several segments makes, counts as made by the first of them."""
+    lines = [line.split() for line in said.splitlines()]
+    words = [p[1] for p in lines if p[:1] == ['word']]
+    mover = list(range(len(words))) + [int(p[1]) for p in lines if p[:1] == ['dot']]
+    arrows = collections.Counter()
+    for p in lines:
+        if p[:1] == ['arrow']:
+            arrows[int(p[1]), p[2], mover[int(p[3])]] += int(p[4])
+    return words, dict(arrows)
 
 
 def text(graph):

@@ -1,0 +1,3 @@
+# core_ask.sh FLYER PL NEAR SECONDS "FREE" ..: can these segments get to PL if the rest stays? (exact solver) -> out/core_ask.log
+cd "$(dirname "$0")"; f=$1; pl=$2; near=$3; t=$4; shift 4; X=$(cygpath -m $(realpath ../../../../target/release/graph-construct.exe))
+for free in "$@"; do b=$(date +%s); a=$(python ../../../../tools/exact_layout.py $f --free $free --near $near --pl $pl --hard --part --lazy --exe $X --jobs 3 --time $t --out out/core_$(basename $f .flyer)_$free.flyer 2>&1 | grep -oE "INFEASIBLE|UNKNOWN|FEASIBLE|OPTIMAL|Error.*" | tail -1); echo "$f PL$pl near $near free $free: $a $(( $(date +%s)-b )) s" | tee -a out/core_ask.log; done
