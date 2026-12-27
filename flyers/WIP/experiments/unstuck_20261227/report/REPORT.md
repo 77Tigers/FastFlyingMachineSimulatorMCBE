@@ -67,10 +67,10 @@ That explains why they are so stubborn. A wall costs the same wherever it is, so
 
 - **A move that shifts everything in front by one block** (test B) does work here, because in a chain it breaks only one joint: 5.2 ± 0.9 blocks fewer than the usual changes at N3 (230,000 placements), 3.0 ± 0.9 at N4 (57,600).
 - **Passing on in one direction**: I made blocks cheaper at one end, so that faults drift there. To the front helps at N3 (another 2.4 ± 0.7 fewer), to the back hurts. At N4 it did nothing in the short run, and in the long one the error is too large (3.8 ± 4.0 fewer).
-- **Turning everything in front** should have been the perfect move after that picture. It was hardly better than shifts (6.2 ± 0.5 against 6.9 ± 0.6 blocks). I think the wall segment itself then still has to be built anew, and my move does not do that.
+- **Turning everything in front** should have been the perfect move after that picture. In the short run it was hardly better than shifts (6.2 ± 0.5 against 6.9 ± 0.6 blocks after 230,000 placements). I think the wall segment itself then still has to be built anew, and my move does not do that. **With four times the time it does work**: 1.8 ± 0.5 blocks are left, against 4.0 with shifts alone (920,000 placements, 8 chains each), and with a slope to the front 2.6 ± 0.7 against 3.0 ± 0.5, which is no clear difference.
 - **A hot zone that moves along the chain** did not help in any direction, though I expected it to.
 
-No chain got rid of its last wall. The best ones have one left, in 24 segments. Nothing is copied here, so it cannot make all flyers alike.
+**4 of those 16 chains with turns have no wall left at all**: every segment that counts weighs 8. With shifts alone this never happened (0 of 24). At N4, after 230,000 placements, it is 1 of 16, and most chains there are still far from it (8.8 and 11.9 blocks too many). Nothing is copied here, so it cannot make all flyers alike.
 
 ## 4. What is the best cooling?
 
@@ -154,7 +154,7 @@ One warning about my own tests: they said that a part of the real builder (heavy
 
 - Slope to the front at N4, and why it should be harder there.
 - Chains of 24 are longer than those in our records (4 to 8).
-- The PL of those chains is still 10 at N3 and 12 to 13 at N4: one wall that is left is enough.
+- The PL of those chains is still 10 at N3 and 12 to 13 at N4: one wall that is left is enough. Only the 4 perfect ones at N3 are better.
 - What makes an outline good, outside the core.
 - In section 2 only flyers count in which all three cases fit (13 of 24, 15 of 24, 7 of 16), in section 6 3 of 19 tries are left out because the way back could not be checked. The needed changes are what my way back found; it may miss smaller ones.
 - I looked at many things, so one or two of the results near 2 errors are probably luck.
@@ -162,7 +162,7 @@ One warning about my own tests: they said that a part of the real builder (heavy
 ## What I would do next
 
 1. **Put the shift into the builder, only for long chains.** How often it comes should follow from the graph: how many segments hang on a joint. With it we can finally try middles with several chains at N3 and N4 with the builder.
-2. **A better move for walls**: turn everything in front *and* build the wall segment anew.
+2. **A better move for walls**: turn everything in front *and* build the wall segment anew. Plain turns get there already, but slowly.
 3. **Use the outline**: more, shorter builds from different outlines, and stop early with outlines that do badly. The builder does this a bit already.
 4. **A last step for the PL**: only 2 to 5 pistons are needed, so try all of them around the heaviest segment, or ask the exact solver. One quick try with the solver found nothing in 85 seconds.
 5. Repeating patterns: you asked me to remind you. **I'd wait with it**, as passing on already does part of the job without copying.

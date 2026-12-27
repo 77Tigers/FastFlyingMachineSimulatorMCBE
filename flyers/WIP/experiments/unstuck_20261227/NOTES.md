@@ -20,7 +20,7 @@ When the report is saved: keep the best chains of N2 (5), N3 (8), N4 (10) and ma
 | 7 | Which changes were necessary when the PL fell? | done |
 | 8 | A random direction in latent space (only if 1 and 7 show basins) | done |
 | 9 | Why does the weight fall but not the PL? | done |
-| 10 | Report with pictures | open |
+| 10 | Report with pictures | done |
 | 11 | Whole flyers with the best chains | open |
 
 ## Predictions (written before the runs)
@@ -63,7 +63,7 @@ When the report is saved: keep the best chains of N2 (5), N3 (8), N4 (10) and ma
 **6g. The same at N4** (`kinks.py`, `tilt.py`, 8 chains of 24, PL10 is possible and is as straight as at N3). Of the segments with straight joints on both sides 80% weigh 10, with one kink 32%, with two 0% (70% weigh 12, 27% 13). More placements with little heat, blocks above 10 in 20 segments, from 24: usual 18.1, with shifts 15.1 (-3.0 +- 0.9 per chain). A slope to the front does nothing after 57,600 placements (+0.1 +- 1.6, with shifts +1.7 +- 0.9), after 230,000 with shifts -3.8 +- 4.0: open. Per chain at N3 (`paired.py`): shifts -2.8 +- 0.3 and -5.2 +- 0.9 (57,600 and 230,000), slope to the front -1.4 +- 0.8 and -2.9 +- 1.3, both together against only shifts -1.0 +- 0.9 and -2.4 +- 0.7; slope to the back +3.3 +- 0.9 and +5.5 +- 1.6.
 **5. Heat only the bad places** (`spots.py`, out/spots.txt): as good as everything, better than as many segments by chance, clearly only in n4 (level at 0.1: -0.14, -0.14, -0.15 against -0.05 +- 0.03). Prediction half right: not worse than everything.
 **6h. The faults that are left are walls** (`walls.py`, N3 chains after 920,000 placements with shifts): 4.0, 3.0 +- 0.5 (front end cheap) and 4.9 blocks above 8. 404 of 410 segments at 8 have exactly the best pattern in one of its 4 directions; the 39 single faults left lie between stretches that are turned a quarter (26), the same way (8, perhaps shifted), the other way round (4), otherwise (1). 5 of 8 chains with the front end cheap have a single one.
-**6i. Turns are hardly better than shifts** (`tilt.py .. turns`): 57,600: 8.5 +- 0.9 against 10.1, 230,000: 6.2 +- 0.5 against 6.9 (flat), 4.4 +- 1.0 against 4.5 (front). Prediction failed. The wall segment itself has to be built anew too, the move does not do that.
+**6i. Turns are hardly better than shifts** (`tilt.py .. turns`): 57,600: 8.5 +- 0.9 against 10.1, 230,000: 6.2 +- 0.5 against 6.9 (flat), 4.4 +- 1.0 against 4.5 (front). Prediction failed. The wall segment itself has to be built anew too, the move does not do that. **After 920,000 they do win** (`out/turns_920.txt`): flat 1.8 +- 0.5 against 4.0, front 2.6 +- 0.7 against 3.0 +- 0.5; 4 of 16 chains without any fault, with shifts alone 0 of 24. N4 after 230,000 (`out/turns4_230.txt`): 11.9 +- 1.0 (flat) and 8.8 +- 1.5 (front), 1 of 16 without a fault. So the prediction was right, but only with much time.
 **6j. Shifts in the real builder** (`SHIFT`, 0, 30, 100 of 1000 turns, `out/shift_real*.txt`): chains of 24 at N3 17.2 +- 1.3, 13.8 +- 1.4, 10.2 +- 1.0 blocks above 8; at N4 24.6 +- 3.0, 16.8 +- 3.5, 10.0 +- 3.3 above 10 (PL 12.9 -> 12.1). 18 usual graphs of 12 to 35 segments: level +0.06 +- 0.06 and +0.10 +- 0.07. So only for long chains.
 
 ## Later
