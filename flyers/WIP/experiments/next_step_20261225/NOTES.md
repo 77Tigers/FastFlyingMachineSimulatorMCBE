@@ -164,3 +164,24 @@ Research, no tuning (the user). In four steps; "weight" is log of the sum of 1.6
 **Dead ends** (`dead_ends.py`): segments that move nobody. In that N4 graph one hangs on segment 8, the heaviest: without it 21.74 -> 21.12, PL16 in 15 of 24 builds instead of 1. But not in general: 69% of our 703 N4 graphs have some, and without all of them 8 other graphs are no lighter (+0.02 +- 0.24, three of four at N4 heavier). They have more power blocks than they need for themselves (3.9 of 2), so they may carry power for others. Where one hangs seems to matter; not tested further.
 
 **The usual PL** (`Estimate::expected`) has no mean load any more: 1.04 times the mean of the two heaviest partners + 0.93. Error 1.55 PL (1.51 with the mean, 1.59 with the heaviest only); light segments elsewhere do not change it.
+
+### The size of a change (2026-12-27; the user's question answered with `anew.py`)
+How many neighbouring segments must be made anew at once before a flyer becomes another one and does not fall back? k segments out and in again, then 3,000 to 4,000 placements that only take what is no heavier. Lone builders, `alike` fresh.
+Three lightest of 20 builds (core: four of 24) and as many heaviest. *Light at the end* = nearer to the light ones than to the heavy ones.
+
+| graph | k = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 9 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| core N4, 9 segments, from light | 100% | 95% | 78% | 58% | 22% | 0% | 2% | 0% | 0% |
+| the same, from heavy | 15% | 10% | 15% | 13% | 5% | 0% | 0% | 0% | 0% |
+| N3, 13 segments, from light | 100% | 97% | 87% | 67% | 80% | 37% | 30% | 10% | 3% |
+| the same, from heavy | 37% | 33% | 33% | 13% | 17% | 7% | 10% | 3% | 0% |
+| N2, 7 segments, from light | 100% | 93% | 37% | 10% | 0% | 0% | 0% | 0% | |
+| the same, from heavy | 27% | 33% | 23% | 7% | 3% | 0% | 0% | 0% | |
+
+- **A light flyer survives until about a third of it is made anew** (half the time: 3 of 9, 4 to 5 of 13, not quite 2 of 7). So a small light part does not make the rest light: about two thirds have to be right together.
+- **From a heavy flyer no big change is better than small ones.** 0 to 2 segments do best, from 3 or 4 on it gets worse. With some heat (`HOT=0.15`) the same. So these are no deep valleys that a big move jumps out of, and big moves in the stiff part are not worth building at these sizes.
+- Not tested: joints of flyer B copied into flyer A. Here the kept part is B and the rest is new. Few flyers per graph, tries of one flyer are not independent.
+- In the core most is lost with segments 0, 2, 7 anew (+2.2 weight), least with the chain 4, 5, 6 (+0.5).
+- First runs mixed up k with the seed: odd seeds have the habit `alike`, so odd k looked stuck. `habit.py`, 6,000 placements without heat on finished flyers: N3 weight -0.35 without the habit, -0.31 fresh, -0.17 always (PL -0.27, -0.27, 0.00); the core and N2 no difference beyond the error.
+
+**Swing with one team of 4 instead of two**: +0.03 +- 0.08 (15 graphs, 5 builds). So it is not the second team that hides a gain.

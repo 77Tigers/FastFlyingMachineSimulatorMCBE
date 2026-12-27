@@ -9,6 +9,7 @@ import graphs, next_step
 
 exe, name, (steps, seeds, lo, hi, count), values = os.path.abspath(sys.argv[1]), sys.argv[2], map(int, sys.argv[3:8]), sys.argv[8:]
 logs = os.environ.get('LOGS', 'score_333 score_357_guess score_357 N3_from_nothing fam57c bred6').split()  # others for graphs that were not used before
+builders = int(os.environ.get('BUILDERS', 8))
 found = {}
 for d in logs:
     for r in graphs.rows_of(f'{ROOT}/flyers/WIP/experiments/pulled_roots_20261226/out/{d}/log.jsonl'):
@@ -25,14 +26,14 @@ def one(value, i, seed):
     path = f'{tmp}/{values.index(value)}_{i}_{seed}'
     with open(path + '.t', 'w') as f: f.write(pick[i]['text'])
     import subprocess
-    said = subprocess.run([os.path.abspath(value) if name == 'EXE' else exe, 'build', '--timing', path + '.t', '--steps', str(steps * len(pick[i]['loads']) // 10), '--seed', str(seed), '-o', path + '.flyer'], capture_output=True, text=True, env={**os.environ, name: value}).stdout
+    said = subprocess.run([os.path.abspath(value) if name == 'EXE' else exe, 'build', '--timing', path + '.t', '--steps', str(steps * len(pick[i]['loads']) // 10), '--seed', str(seed), '--builders', str(builders), '-o', path + '.flyer'], capture_output=True, text=True, env={**os.environ, name: value}).stdout
     loads = graphs.loads_in(said)
     took[value] += time.time() - began
     weights[value][i].append(float(np.log(np.sum(1.6 ** np.array(loads, float))) / np.log(1.6)) if loads and '(0 problems)' in said else float('nan'))
     levels[value][i].append(next_step.level(loads) if loads and '(0 problems)' in said else float('nan'))
 
 
-with ThreadPoolExecutor(2) as pool:
+with ThreadPoolExecutor(16 // builders) as pool:
     for job in [pool.submit(one, v, i, seed) for seed in range(1, seeds + 1) for i in range(len(pick)) for v in values]: job.result()
 for i, r in enumerate(pick): print(r['moves'], len(r['loads']), 'segments:', ' | '.join(' '.join(f'{y:.2f}' for y in sorted(levels[v][i])) for v in values))
 for v in values:
