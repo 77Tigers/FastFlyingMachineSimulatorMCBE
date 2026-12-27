@@ -2235,6 +2235,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl6/ladder24_2p5.flyer": {
+      "sha256": "c1018b0107690d72fe8230da9b901aa6696d9213cddf31584a36ca4b746f9e32",
+      "ticks": 10000,
+      "distance": 2500,
+      "speed_bps": 2.5,
+      "extensions": 60000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl6/ring8_2p5.flyer": {
       "sha256": "acf6b70afbe63c36fa851e800391099e569183e0ac07b6e2d07887d080d4660b",
       "ticks": 10000,
