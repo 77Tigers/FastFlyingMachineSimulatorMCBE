@@ -732,6 +732,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl15/two_roots_apart_333.flyer": {
+      "sha256": "04603cca9221d046000f1fb64657697369288114af24547bc45acc89d81deb16",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
+      "extensions": 70002,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl15/two_segments_3bps.flyer": {
       "sha256": "1fb52b1108263c9dee306e15a725fa529b1780d59de38c821d299073bd42650e",
       "ticks": 10000,

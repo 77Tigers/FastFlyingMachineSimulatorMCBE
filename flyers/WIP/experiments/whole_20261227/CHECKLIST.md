@@ -3,7 +3,8 @@ Goal: a whole flyer, 80 of 80 cases. Rules: CLAUDE.md. N4 first (8 blocks too ma
 
 | step | state |
 |---|---|
-| evolve.py from the two roots 2 ticks apart (N4), bank what is PL14 | open |
+| evolve.py from the two roots 2 ticks apart (N4), bank what is PL14 | done: PL15 overall, 7 too many for PL13 |
+| final report to the user | open |
 | tubes and short pulled backs at N3 and N4 | later |
 | hub inside the ring at N4 | later |
 | notes, bank, commit | later |
@@ -25,3 +26,5 @@ Log:
 - 23:15 evolve_cores: PL14 with 22 segments within a minute from a PL15, but same core as the record (out/same_core.py), so no new core. Banked twenty_four_segments_333 (7 too many) and twenty_two_segments_333 (10). Now only really different cores: out/evolve_other
 - 23:22 the other cores turned into the record's core by themselves; now with that core banned (out/evolve_ban)
 - 23:35 other core at PL14, 11 too many for PL13, banked twenty_three_segments_other_core_333. evolve.py from the two-root graphs until 23:52 (out/evolve_roots2): 15.7 -> 14.67 in 3 minutes, 9 too many for PL13
+- 23:43 two roots: 7 too many for PL13, as few as the record, PL15 overall, 80/80
+- 23:52 single changes and a knock-out from there: nothing better. Solver: root 1 not at 13 within 2 blocks

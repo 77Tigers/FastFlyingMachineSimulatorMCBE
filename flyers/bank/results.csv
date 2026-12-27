@@ -293,3 +293,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 14,twenty_four_segments_333,14,3348,3334,308,80002
 14,twenty_two_segments_333,15,3349,3334,293,73335
 14,twenty_three_segments_other_core_333,15,3349,3334,305,76669
+15,two_roots_apart_333,13,3347,3334,272,70002
