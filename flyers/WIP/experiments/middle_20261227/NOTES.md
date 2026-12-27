@@ -6,7 +6,7 @@ The back may be anything and weigh anything. What counts is the highest load of 
 | --- | --- | --- | --- |
 | **N2** (2.5 bps) | 6 | **5** | four whole flyers, middles of 14, 18, 22 and 26 segments per chain, 80 of 80 cases each |
 | N3 (3 bps) | 8 | 8, 7 is open (not with the pattern of N2, see below) | |
-| N4 (3.33 bps) | 10 | 10, 9 is open | |
+| N4 (3.33 bps) | 10 | 10, 9 is open (not with the pattern of N2, see below) | |
 
 ## N2 at PL5
 [14](n2_pl5_middle_and_front.flyer), [18](n2_pl5_18_long.flyer), [22](n2_pl5_22_long.flyer), [26](n2_pl5_26_long.flyer) segments per chain: the same middle again and again, the same front, another back. The first two or three segments of each chain count as back.
@@ -16,6 +16,12 @@ The back may be anything and weigh anything. What counts is the highest load of 
 
 ## N3 at PL7 with the pattern of N2: no
 Two segments that repeat, 2 pushes from behind and the last move a pull from the front: 0 of 24 ways at step -3 and -2 (blocks of a segment within 4 x 4 lanes and 4 long, next copy at most 2 lanes aside, straight on or half a turn). Steps -4 and -5 only with 3 lanes: none either.
+
+## N4 at PL9 with the pattern of N2: no
+Two segments that repeat, 3 pushes from behind and the last move a pull from the front: 0 of 36 ways (steps -4 and -3, next copy at most 1 lane aside, straight on or half a turn, blocks within 4 x 4 lanes and 3 long; room for a second segment is wider). An earlier run with 2 lanes and step -2 ran out of time. No control with a higher PL for N4 yet.
+
+## Two chains side by side that pull each other (N3): undecided
+The second chain begins 2 ticks later; every segment is pushed once by its own chain and pulled once by each: `"0 2 | 2>0:1 3>1:1 0<2:1 1<3:1 0<3:1 1<4:1"`. 25 minutes at PL12 gave no layout and no proof. Too large for the solver like this.
 
 ## Two pulls per segment (the second segment in front pulls too): no
 N3 PL7: 0 of 180 ways with one repeating segment, 0 of 60 with two. N4 PL9: 0 of 144. Controls: with one pull the solver does find PL8 at N3 (half a turn, 1, 1 aside, step -2), so it can handle pulls. With two pulls it finds nothing at PL12 either (36 ways; the wider run broke off, probably memory, the one with two segments ran out of time without finding any). The builder agrees: 20 copies end at 14 to 16 (N3), 16 copies at 21 to 23 (N4). Its short chains at 10 had help from the back.
