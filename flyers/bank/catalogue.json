@@ -2244,6 +2244,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl6/branched23_2p5.flyer": {
+      "sha256": "5482b054e4b15d59b9caea7848f3614409a4be7689a7978c9e2ba4b0e52a9c94",
+      "ticks": 10000,
+      "distance": 2500,
+      "speed_bps": 2.5,
+      "extensions": 57500,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl6/ladder24_2p5.flyer": {
       "sha256": "c1018b0107690d72fe8230da9b901aa6696d9213cddf31584a36ca4b746f9e32",
       "ticks": 10000,

@@ -71,6 +71,30 @@ By hand, for one shape with a puller 1 and 2 places in front: with 2 glue blocks
 
 **Branches** ([fork.py](fork.py)): a side chain that grows out of any one segment of these flyers. N2 (8,000 steps, 4 builds per place): PLs 7 7 8 8 without; with a side chain of 3 segments from the right place also 7 7 8 8, from most places 8 8 8 8, near the front 9. N3 (6,000 steps, 3 builds): 12 13 13 without; with one of 2 segments the same from 3 of 11 places, 12 12 12 from the foremost. The segment that branches gives m - 1 moves too many and is mostly not the heaviest. So a branch costs nothing *at these push limits*. Whether that holds for a chain that is packed at 5 or 8 is not known.
 
+## Branches at the lowest push limit (2.5 bps, PL6)
+"Branches will obviously work at such high PLs, the question is near the minimum" (user). **They do at PL6: [branched23_n2_pl6.flyer](branched23_n2_pl6.flyer)**, 23 segments, 80 of 80 cases: one back segment, two chains, each forks, two tips. It has as many segments at 6 as any ladder.
+
+[fork6.py](fork6.py): the PL6 ladder with 7 segments per chain, both chains fork (after segment i and j), the two side chains meet in a tip of their own.
+- **Why it is free.** By the counting law a fork needs one segment that gives a move too many, one piston more. In the ladder the segments take turns: 3 pistons (load 6), 1 piston (load 5). *A light one has room for exactly one piston.* And the first segment of a side chain has nobody to pull behind it, so it gives one too few.
+- So forks at even places (light segments) should reach PL6, at odd places not. Short builds could not tell (all PL7). After longer ones: forks at 4,7 and 6,7 stopped with one single segment at 7, in both flyers the fork at 7. Forks at 2,6 and 6,6: PL6 in 1 of 16 builds each (60,000 steps), forks at 6; 4,6: 16 of 16 at PL7, best with only the tip at 7, forks at 6.
+- **The rule for other speeds:** find a middle in which some segments are lighter than the rest, and fork there. The N3 and N4 chains that are only pushed have all segments alike (8 and 10), so there a fork costs what the side chain needs, unless the work is shared.
+
+## Which pulls are cheap? The number of partners
+[mixes.py](mixes.py): every regular pattern in which each move is pulled (move i by segment k + i + 1) or pushed (by k - m). 5,000 steps, 3 or 4 builds each, one for N4; best build:
+
+| | only pushed | only the last move pulled | only the first pulled | everything pulled |
+| --- | --- | --- | --- | --- |
+| N2, 12 segments | 9 | **8** | 11 | 12 |
+| N3, 14 segments | 14 | **13** | 16 | 22 |
+| N4, 16 segments | **21** | **21** | 23 | 37 |
+
+- The last move is pulled by the same neighbour that is pushed, so no new partner. Every other pull brings a new one, and costs about 2 to 16 PL.
+- **Balance alone is worth little:** N3 with the first two moves pulled is perfectly balanced (F = 0) and gets PL23, the worst of all 8.
+- This is why pulling-only is so hard: move i needs a puller that begins 2(i + 1) ticks later, so every segment has m different pullers, and pulls m others.
+
+## Better backs for N3 without a loop
+[backs.py](backs.py): in strands.py the first three segments are pulled by three others each. Now each of their 9 moves may also be pushed by segment k + 2 (it begins at the right tick and is there already as a partner). All 512 ways, 3,000 steps: PL12 to 20, all pulled was not among the best 12. With 200,000 to 250,000 steps two backs are better than all pulled: `hhp_ppp_hhp` and `ppp_ppp_hhp` (h pushed, p pulled, per segment). PL11 in nearly all builds, and with [climb.py](climb.py) **only 2 segments are left at 11** (15 and 20 segments). Not PL10 yet: most builds with 18 to 24 segments stop with 3 to 6 at 11, and 16 short tries each with more heat (0.2, `near.sh`) from the best of them did not get below 11 either.
+
 ## N3 (3 bps) and N4 (3.33 bps): the chain fits on, the back does not get lighter from it
 The best chains there only push (8 and 10). The first segment of a chain needs 3 (4) pushes from the back, which gets nothing in return. So the back should end in a segment that carries nothing yet. The record graphs of the bank have such ends, where a chain begins anyway: `grow.py` makes that end longer (only the graph is used, not the blocks), `many.sh` builds from nothing.
 
