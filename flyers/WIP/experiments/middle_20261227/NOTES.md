@@ -10,6 +10,7 @@ The back may be anything and weigh anything. What counts is the highest load of 
 
 ## N2 at PL5
 [14](n2_pl5_middle_and_front.flyer), [18](n2_pl5_18_long.flyer), [22](n2_pl5_22_long.flyer), [26](n2_pl5_26_long.flyer) segments per chain: the same middle again and again, the same front, another back. The first two or three segments of each chain count as back.
+**Correction (evening):** the front of these flyers gets its power from the heavy back, which reaches along the whole flyer (10 pistons near the tip lose their power without it, `whole_20261227/alone.py`). So the middle stands on its own, the front does not.
 - **Middle:** a segment is pushed by the one behind it, and its last move is a pull by the one in front. Both use *the same block of glue*: the pusher on one side, the puller on the other. 2 glue, 1 power, 2 pistons = 5. It repeats every two segments (the materials every four). With one segment that repeats 5 is impossible (`out/sweep_n2_pl5.txt`, 19 ways to be moved), and 4 is impossible with this unit of two (300 ways to put the next copy).
 - **Front:** a single chain cannot end like that: the last segment has nobody in front that pulls it, so the one behind it brings three pistons and gets 6. **Two chains that meet in one segment** solve it (`tip.py`): each pushes it once and it pulls both. Then everyone brings as many pistons as it gets.
 - Found by: `tools/chain_floor.py` (exact, endless middle) -> `merge.py` (second chain turned by half a turn at every place, the builder makes tip and back) -> `longer.py` (more copies).
