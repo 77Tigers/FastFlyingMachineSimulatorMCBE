@@ -489,6 +489,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl14/twenty_three_segments_other_core_333.flyer": {
+      "sha256": "390afab33f46174eb23122563be03ac7388292af571725e5b88c87ad45ed479d",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
+      "extensions": 76669,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl14/twenty_two_segments_333.flyer": {
       "sha256": "ccdb7b4360fb640989b8b30e9486cc5424aac1e490527a870eafdd7934232245",
       "ticks": 10000,
