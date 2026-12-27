@@ -21,30 +21,29 @@ def ring(a):
     words = [''.join(words[k % p][(t - a.lag * (k // p)) % a.cycle] for t in range(a.cycle)) for k in range(n)]
     arrows = [((s + p * u) % n, (v + p * u) % n, way, count) for u in range(a.copies) for s, v, way, count in arrows]
     lines = [f'word {w}' for w in words] + [f'arrow {v} {way} {s} {count}' for s, v, way, count in arrows]  # the timing names the victim first
-    with tempfile.TemporaryDirectory() as d:
-        t = Path(d) / 'ring.t'; t.write_text('\n'.join(lines) + '\n'); f = Path(d) / 'ring.flyer'
-        for seed in range(1, 6):
-            said = subprocess.run([a.exe, 'build', '--timing', str(t), '--steps', '300', '--seed', str(seed), '-o', str(f)], capture_output=True, text=True)
-            if f.exists(): break
-        else: raise SystemExit(f'the ring cannot be built: {said.stdout}{said.stderr}')
-        w = json.loads(subprocess.run([a.exe, 'world', str(f)], capture_output=True, text=True, check=True).stdout)
-        there = [(int(v), int(s)) for v, s in re.findall(r'^arrow (\d+) \w+ (\d+)', subprocess.run([a.exe, 'timing', str(f)], capture_output=True, text=True, check=True).stdout, re.M)]
     # a flyer has its segments in any order: which one is which follows from their words and from who moves whom
-    moved = collections.defaultdict(set)
-    for v, s in there: moved[v].add(s)
     want = collections.defaultdict(set); near = collections.defaultdict(set)
     for s, v, _, _ in arrows: want[v].add(s); near[s].add(v); near[v].add(s)
     ticks = [[t for t in range(a.cycle) if x[t] == '1'] for x in words]; order = [0]
     while len(order) < n: order.append(next((k for k in range(n) if k not in order and near[k] & set(order)), None) if any(near[k] & set(order) for k in range(n) if k not in order) else next(k for k in range(n) if k not in order))
-    def match(name):
+    def match(w, moved, name):
         if len(name) == n: return name
         k = order[len(name)]
         for s in range(n):
             if s in name.values() or w['segments'][s] != ticks[k]: continue
             new = {**name, k: s}
-            if all((new[x] in moved[new[y]]) == (x in want[y]) for x in new for y in new if k in (x, y) and x != y) and (done := match(new)): return done
-    name = match({})
-    if not name: raise SystemExit('the segments of the flyer are not those of the unit')
+            if all((new[x] in moved[new[y]]) == (x in want[y]) for x in new for y in new if k in (x, y) and x != y) and (done := match(w, moved, new)): return done
+    name = said = None
+    with tempfile.TemporaryDirectory() as d:
+        t = Path(d) / 'ring.t'; t.write_text('\n'.join(lines) + '\n')
+        for seed in range(1, 6):
+            f = Path(d) / f'ring{seed}.flyer'; said = subprocess.run([a.exe, 'build', '--timing', str(t), '--steps', '300', '--seed', str(seed), '-o', str(f)], capture_output=True, text=True)
+            if not f.exists(): continue
+            w = json.loads(subprocess.run([a.exe, 'world', str(f)], capture_output=True, text=True, check=True).stdout); moved = collections.defaultdict(set)
+            for v, s in re.findall(r'^arrow (\d+) \w+ (\d+)', subprocess.run([a.exe, 'timing', str(f)], capture_output=True, text=True, check=True).stdout, re.M): moved[int(v)].add(int(s))
+            # segments that touch by chance can move each other in place of the one that was asked for: then the next seed
+            if name := match(w, moved, {}): break
+    if not name: raise SystemExit(f'no ring could be built that has the timing of the unit: {said.stdout}{said.stderr}')
     w['segments'] = [w['segments'][name[k]] for k in range(n)]; w['slime'] = [w['slime'][name[k]] for k in range(n)]; name = {s: k for k, s in name.items()}
     for q in w['spots']:
         q['victim'] = name[q['victim']]
