@@ -88,7 +88,8 @@ By hand, for one shape with a puller 1 and 2 places in front: with 2 glue blocks
 | N3, 14 segments | 14 | **13** | 16 | 22 |
 | N4, 16 segments | **21** | **21** | 23 | 37 |
 
-- The last move is pulled by the same neighbour that is pushed, so no new partner. Every other pull brings a new one, and costs about 2 to 16 PL.
+**Do not read this as what such chains weigh (the user noticed).** These are whole flyers without a loop, so the PL includes the back (which is always pulled) and the front, and the m strands are only 3 to 6 segments long each, tied together at the back: nearly every segment is close to an end. And the builds are very short. The exact solver has the endless pushed chain at 6, 8 and 10, here its middle segments weigh 6 to 9, 11 to 14 and 15 to 21. With 300,000 steps the N3 flyers of this kind go from 12 or 13 to 11. Only the order within a row says something, how much a pull costs does not follow from it.
+- The last move is pulled by the same neighbour that is pushed, so no new partner. Every other pull brings a new one, and was heavier in all these builds.
 - **Balance alone is worth little:** N3 with the first two moves pulled is perfectly balanced (F = 0) and gets PL23, the worst of all 8.
 - This is why pulling-only is so hard: move i needs a puller that begins 2(i + 1) ticks later, so every segment has m different pullers, and pulls m others.
 
