@@ -14,7 +14,7 @@ pub fn lab(options: &Options) {
     let groups = options.get("--groups").map_or(vec![], |g| g.split(',').map(|g| g.split('-').map(|s| s.parse().unwrap()).collect()).collect());
     let growth = options.get("--growth").map(|g| { let (a, b) = g.split_once(',').unwrap(); (n(a), n(b)) });
     let plant = options.get("--plant").map(|p| { let v: Vec<&str> = p.split(':').collect(); (v[0].split('-').map(|s| s.parse().unwrap()).collect(), v[1].parse().unwrap(), v[2].parse().unwrap()) });
-    let setup = Setup { plant, phases, groups, growth, shift: options.number("--shift").unwrap_or(0), repair: options.number("--repair").unwrap_or(4), every: options.number("--every").unwrap_or(0), press: options.has("--press"), aim: options.has("--aim"), over: options.has("--over"), pull: options.get("--pull").map_or(0.0, n), back: options.has("--back") };
+    let setup = Setup { plant, phases, groups, growth, shift: options.number("--shift").unwrap_or(0), repair: options.number("--repair").unwrap_or(4), every: options.number("--every").unwrap_or(0), press: options.has("--press"), aim: options.has("--aim"), turns: options.has("--turns"), over: options.has("--over"), hold: options.number("--hold"), pull: options.get("--pull").map_or(0.0, n), back: options.has("--back") };
     if options.has("--needed") { return println!("{}", needed(&plan, &setup, options.number("--relax").unwrap_or(0), options.number("--seed").unwrap_or(1), &from).unwrap_or("null".into())); }
     if let Some(far) = options.get("--far") {
         let far: Vec<i32> = far.split(',').map(|x| x.parse().unwrap()).collect();

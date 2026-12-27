@@ -39,7 +39,20 @@ const OWN: usize = 2;
 /// So many symmetries of one plan are enough.
 const ENOUGH: usize = 16;
 
-fn turned(turn: usize, (y, z): Lane) -> Lane {
+/// Which way an observer or a lightning rod looks after a turn.
+pub(super) fn faced(turn: usize, kind: Kind) -> Kind {
+    let to = |d: u8| {
+        let (to, x) = step((0, 0), 0, d);
+        (0..6).find(|&d| step((0, 0), 0, d) == (turned(turn, to), x)).unwrap()
+    };
+    match kind {
+        Kind::Observer(d) => Kind::Observer(to(d)),
+        Kind::Rod(d) => Kind::Rod(to(d)),
+        kind => kind,
+    }
+}
+
+pub(super) fn turned(turn: usize, (y, z): Lane) -> Lane {
     let (y, z) = if turn & 4 != 0 { (z, y) } else { (y, z) };
     (if turn & 1 != 0 { -y } else { y }, if turn & 2 != 0 { -z } else { z })
 }

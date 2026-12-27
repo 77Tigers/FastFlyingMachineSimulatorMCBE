@@ -76,9 +76,9 @@ const COMMANDS: &[Command] = &[
         flags: &["--hard", "--targets"], values: &["--seeds", "--cap", "--only", "--patience"], run: race::race,
     },
     Command {
-        name: "lab", usage: "TIMING FLYER --phases \"STEPS:HEAT:HEAT[:PART,PART..] ..\" [--groups A-B,C-D-E] [--shift N] [--repair N] [--growth A,B] [--press] [--aim] [--over] [--pull N] [--back] [--every N] [--seed N] [-o BEST] [--last LAST] [--plant A-B:AXIS:BLOCKS] | --needed | --far BLOCKS,BLOCKS --relax STEPS --groups ..",
+        name: "lab", usage: "TIMING FLYER --phases \"STEPS:HEAT:HEAT[:PART,PART..] ..\" [--groups A-B,C-D-E] [--shift N [--turns]] [--repair N] [--growth A,B] [--press] [--aim] [--over] [--pull N] [--hold LOAD] [--back] [--every N] [--seed N] [-o BEST] [--last LAST] [--plant A-B:AXIS:BLOCKS] | --needed | --far BLOCKS,BLOCKS --relax STEPS --groups ..",
         help: "an experiment: one builder goes on from a flyer, as hot as every phase says; what happened as JSON",
-        flags: &["--press", "--aim", "--over", "--back", "--needed"], values: &["--phases", "--groups", "--shift", "--repair", "--growth", "--every", "--seed", "-o", "--last", "--far", "--relax", "--plant", "--pull"], run: lab::lab,
+        flags: &["--press", "--aim", "--turns", "--over", "--back", "--needed"], values: &["--phases", "--groups", "--shift", "--repair", "--growth", "--every", "--seed", "-o", "--last", "--far", "--relax", "--plant", "--pull", "--hold"], run: lab::lab,
     },
     Command { name: "fuzz", usage: "N FLYER... [--why]", help: "changes each flyer N times at random: does the physics agree with the simulator?", flags: &["--why"], values: &[], run: fuzz::fuzz },
 ];

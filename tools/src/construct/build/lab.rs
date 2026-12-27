@@ -24,6 +24,7 @@ pub struct Setup {
     /// Groups of segments that may move together, and how many of 1000 turns try that. Then so many placements per piston that was cut.
     pub groups: Vec<Vec<usize>>,
     pub shift: usize,
+    pub turns: bool,
     pub repair: usize,
     /// How fast the price grows per block, at first and at last. None: as in a build.
     pub growth: Option<(f64, f64)>,
@@ -35,6 +36,8 @@ pub struct Setup {
     pub pull: f64,
     /// Does only count what is above the PL that is one lower than that of the lightest flyer so far?
     pub over: bool,
+    /// May segments that get no heat not get heavier than this, if they are not already?
+    pub hold: Option<usize>,
     /// A line of the trace after so many placements.
     pub every: usize,
     /// Goes on with the lightest flyer when a phase begins.
@@ -68,6 +71,12 @@ impl Builder<'_> {
         format!("{{\"middle\":{},\"pistons\":{}}}", list(middle), list(pistons.into_iter().map(list)))
     }
 
+    /// One block along any axis; with turns every other time a turn or a mirror too, or alone.
+    fn any_way(&mut self, turns: bool) -> (usize, i32, usize) {
+        let turn = if turns && self.mixer.below(2) == 0 { 1 + self.mixer.below(7) } else { 0 };
+        (self.mixer.below(3), if turn > 0 { self.mixer.below(3) as i32 - 1 } else { 2 * self.mixer.below(2) as i32 - 1 }, turn)
+    }
+
     /// Moves what hangs on the rest by a single joint by one block: the pair of partners near this place, if nothing else holds the two sides together.
     pub(super) fn shift_side(&mut self, state: &State, at: At, most: f64) -> Option<Weighed> {
         let near = self.close(state, at);
@@ -86,12 +95,12 @@ impl Builder<'_> {
         }
         if side.contains(&pair[1]) { return None; }
         if 2 * side.len() > self.n { side = (0..self.n).filter(|s| !side.contains(s)).collect(); }
-        let way = (self.mixer.below(3), 2 * self.mixer.below(2) as i32 - 1);
+        let way = self.any_way(super::lab::setting("TURNS", 0.0) > 0.0);
         self.shift(state, &side, way, most, 4).filter(|new| self.energy(&new.1) <= most)
     }
 
     /// Moves this group some blocks along an axis. The pistons between it and the others come out and go back in, and are then moved for a while.
-    fn shift(&mut self, state: &State, group: &[usize], (axis, by): (usize, i32), most: f64, repair: usize) -> Option<Weighed> {
+    fn shift(&mut self, state: &State, group: &[usize], (axis, by, turn): (usize, i32, usize), most: f64, repair: usize) -> Option<Weighed> {
         let inside = |s: usize| group.contains(&s);
         // Everything that a piston holds together, with what only powers it.
         let cut: Vec<Job> = state.pistons.iter().filter(|p| {
@@ -103,12 +112,14 @@ impl Builder<'_> {
         if cut.is_empty() || cut.len() == state.pistons.len() { return None; }
         let mut next = state.clone();
         self.remove(&mut next, |p| cut.contains(&p.job)).then_some(())?;
-        let to = |at: At| -> At { let l = lane(at.0); match axis { 0 => (number((l.0 + by, l.1)), at.1), 1 => (number((l.0, l.1 + by)), at.1), _ => (at.0, at.1 + by) } };
+        // A turn, or a mirror, goes around a joint at the edge.
+        let hinge = lane(state.pistons.iter().find(|p| cut.contains(&p.job))?.at.0);
+        let to = |at: At| -> At { let l = lane(at.0); let l = super::symmetry::turned(turn, (l.0 - hinge.0, l.1 - hinge.1)); let l = (l.0 + hinge.0, l.1 + hinge.1); match axis { 0 => (number((l.0 + by, l.1)), at.1), 1 => (number((l.0, l.1 + by)), at.1), _ => (number(l), at.1 + by) } };
         for &s in group {
             let glue: Vec<At> = next.glue[s].iter().map(|&at| to(at)).collect();
             next.glue.set(s, &glue);
         }
-        for o in next.sources.iter_mut().flatten().filter(|o| inside(o.segment)) { (o.at, o.through) = (to(o.at), o.through.map(to)); }
+        for o in next.sources.iter_mut().flatten().filter(|o| inside(o.segment)) { (o.at, o.kind, o.through) = (to(o.at), super::symmetry::faced(turn, o.kind), o.through.map(to)); }
         let plan = self.plan;
         let of = |p: &Placed| inside(plan.world.pistons[p.spot].victim);
         for p in next.pistons.iter_mut().filter(|p| of(p)) {
@@ -151,7 +162,7 @@ pub fn experiment(plan: &Plan, setup: &Setup, seed: u64, from: &Layout) -> Optio
     let mut now: Found = b.first(usize::MAX, Some(&from))?;
     let (begin, begins, origin) = (b.sums(&now.weights), b.shape(&now.state), b.steps);
     if let Some((group, axis, by)) = &setup.plant {
-        let new = b.shift(&now.state, group, (*axis, *by), 0.0, setup.repair)?;
+        let new = b.shift(&now.state, group, (*axis, *by, 0), 0.0, setup.repair)?;
         now = b.found(new.0);
     }
     let origin = if setup.plant.is_some() { b.steps } else { origin };
@@ -204,7 +215,7 @@ pub fn experiment(plan: &Plan, setup: &Setup, seed: u64, from: &Layout) -> Optio
             let (most, old, from) = (b.most(now.energy, heat), now.energy, b.steps);
             let (kind, new) = if b.mixer.below(1000) < setup.shift && !setup.groups.is_empty() {
                 let group = &setup.groups[b.mixer.below(setup.groups.len())];
-                let way = (b.mixer.below(3), 2 * b.mixer.below(2) as i32 - 1);
+                let way = b.any_way(setup.turns);
                 ("shift", b.shift(&now.state, group, way, most, setup.repair))
             } else {
                 let new = b.change(&now.state, at.at, if setup.pull > 0.0 { most * 1.3 } else { most });
@@ -212,6 +223,10 @@ pub fn experiment(plan: &Plan, setup: &Setup, seed: u64, from: &Layout) -> Optio
             };
             if b.steps == from { b.steps += 1; }
             let same = |new: &Weighed| new.0.pistons.len() == now.state.pistons.len() && new.0.pistons.iter().all(|p| now.state.pistons.iter().any(|q| (p.job, p.spot, p.at) == (q.job, q.spot, q.at)));
+            let new = new.filter(|new| setup.hold.is_none_or(|hold| {
+                let (was, is) = (b.sums(&now.weights), b.sums(&new.1));
+                (0..b.n).all(|s| phase.field[s] > 0.0 || is[s] <= was[s].max(hold))
+            }));
             let other = new.as_ref().is_some_and(|new| !same(new));
             let pull = if gone * 4 < all * 3 { setup.pull } else { 0.0 };
             let most = match &new { Some(new) if pull > 0.0 => most * (1.0 + (pull * (gone_to(&new.0) - gone_to(&now.state))).clamp(-0.3, 0.3)), _ => most };
@@ -245,7 +260,7 @@ pub fn stiffness(plan: &Plan, setup: &Setup, far: &[i32], relax: usize, seed: u6
     for group in &setup.groups {
         for (axis, by) in (0..3).flat_map(|axis| far.iter().map(move |&by| (axis, by))) {
             let head = format!("\"group\":{},\"axis\":{axis},\"by\":{by},{begin}", list(group));
-            let Some(new) = b.shift(&first.state, group, (axis, by), 0.0, setup.repair) else { out.push(format!("{{{head},\"after\":null}}")); continue };
+            let Some(new) = b.shift(&first.state, group, (axis, by, 0), 0.0, setup.repair) else { out.push(format!("{{{head},\"after\":null}}")); continue };
             let after = b.sums(&new.1);
             let mut now = b.found(new.0);
             let end = b.steps + relax;
