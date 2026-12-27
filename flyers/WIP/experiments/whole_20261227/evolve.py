@@ -19,6 +19,7 @@ def heat(t, f, steps, hot, seed, out):
         if os.path.exists(last) and d['end'] and then(d['end']) <= then(got): os.replace(last, out); got = d['end']
     if os.path.exists(last): os.remove(last)
     return got
+BANNED = os.environ.get('BANNED', '').split()  # cores (cores.py) that no graph may get
 class Evolve:
     def __init__(self, space, out, seed):
         self.space, self.out, self.rng, self.lock = space, out, random.Random(seed), threading.Lock(); self.pool = {}; self.went = {k: collections.deque(maxlen=300) for k in KINDS}; self.took = {k: [1., 1.] for k in KINDS}; self.best, self.n, self.top = 99, 0, (99, 99)
@@ -52,7 +53,7 @@ class Evolve:
             if any(x >= len(graph[0]) for a in graph[1] for x in (a[0], a[2])): shutil.copy(p['flyer'], os.path.join(self.out, f'odd_{n}.flyer')); raise ValueError(f'a mover that is no segment, see odd_{n}.flyer')
             inner = self.space.inner(graph); new = None
             for _ in range(200):
-                if inner and (new := self.space.child(inner, rng, loads)) and graphs.whole(self.space.graph(new)): break
+                if inner and (new := self.space.child(inner, rng, loads)) and graphs.whole(self.space.graph(new)) and not (BANNED and __import__('cores').core(self.space, new) in BANNED): break
                 new = None
             if not new: 
                 with self.lock: p['busy'] -= 1; p['own']['child'].append(FAILED); return
