@@ -4,7 +4,7 @@ Goal: a whole flyer, 80 of 80 cases. Rules: CLAUDE.md. N4 first (8 blocks too ma
 | step | state |
 |---|---|
 | evolve.py from the two roots 2 ticks apart (N4), bank what is PL14 | done: PL15 overall, 7 too many for PL13 |
-| final report to the user | open |
+| final report to the user | done |
 | tubes and short pulled backs at N3 and N4 | later |
 | hub inside the ring at N4 | later |
 | notes, bank, commit | later |
