@@ -3,7 +3,7 @@ Goal: a whole flyer, 80 of 80 cases. Rules: CLAUDE.md. N4 first (8 blocks too ma
 
 | step | state |
 |---|---|
-| change single arrows of our best flyers while the blocks stay, climb from there (N4, N3) | open |
+| evolve.py from the two roots 2 ticks apart (N4), bank what is PL14 | open |
 | tubes and short pulled backs at N3 and N4 | later |
 | hub inside the ring at N4 | later |
 | notes, bank, commit | later |
@@ -24,3 +24,4 @@ Log:
 - 23:07 climb from two roots: 15.9, not better than by hand. N3 two roots 2 ticks apart 11.0 (random 12.0, one root 10.8). Now the new one-root cores in evolve.py without the record (out/evolve_cores)
 - 23:15 evolve_cores: PL14 with 22 segments within a minute from a PL15, but same core as the record (out/same_core.py), so no new core. Banked twenty_four_segments_333 (7 too many) and twenty_two_segments_333 (10). Now only really different cores: out/evolve_other
 - 23:22 the other cores turned into the record's core by themselves; now with that core banned (out/evolve_ban)
+- 23:35 other core at PL14, 11 too many for PL13, banked twenty_three_segments_other_core_333. evolve.py from the two-root graphs until 23:52 (out/evolve_roots2): 15.7 -> 14.67 in 3 minutes, 9 too many for PL13
