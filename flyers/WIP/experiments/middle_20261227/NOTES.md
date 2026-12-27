@@ -5,7 +5,7 @@ The back may be anything and weigh anything. What counts is the highest load of 
 | | before (one chain, only pushes) | now | proof |
 | --- | --- | --- | --- |
 | **N2** (2.5 bps) | 6 | **5** | four whole flyers, middles of 14, 18, 22 and 26 segments per chain, 80 of 80 cases each |
-| N3 (3 bps) | 8 | 8, 7 is open | |
+| N3 (3 bps) | 8 | 8, 7 is open (not with the pattern of N2, see below) | |
 | N4 (3.33 bps) | 10 | 10, 9 is open | |
 
 ## N2 at PL5
@@ -13,6 +13,9 @@ The back may be anything and weigh anything. What counts is the highest load of 
 - **Middle:** a segment is pushed by the one behind it, and its last move is a pull by the one in front. Both use *the same block of glue*: the pusher on one side, the puller on the other. 2 glue, 1 power, 2 pistons = 5. It repeats every two segments (the materials every four). With one segment that repeats 5 is impossible (`out/sweep_n2_pl5.txt`, 19 ways to be moved), and 4 is impossible with this unit of two (300 ways to put the next copy).
 - **Front:** a single chain cannot end like that: the last segment has nobody in front that pulls it, so the one behind it brings three pistons and gets 6. **Two chains that meet in one segment** solve it (`tip.py`): each pushes it once and it pulls both. Then everyone brings as many pistons as it gets.
 - Found by: `tools/chain_floor.py` (exact, endless middle) -> `merge.py` (second chain turned by half a turn at every place, the builder makes tip and back) -> `longer.py` (more copies).
+
+## N3 at PL7 with the pattern of N2: no
+Two segments that repeat, 2 pushes from behind and the last move a pull from the front: 0 of 24 ways at step -3 and -2 (blocks of a segment within 4 x 4 lanes and 4 long, next copy at most 2 lanes aside, straight on or half a turn). Steps -4 and -5 only with 3 lanes: none either.
 
 ## Which way a pull can go
 From `graph-construct options`: a push comes from a segment that begins to move 4 ticks later, for every move. The pull of move number i (from 0) comes from one that begins 2(i + 1) ticks later. In a chain where each begins 4 ticks before the one behind it, the next one in front can pull the last move, the second one in front (N3) the first move and (N4) the second move.
