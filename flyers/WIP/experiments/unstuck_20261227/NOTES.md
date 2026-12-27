@@ -21,7 +21,7 @@ When the report is saved: keep the best chains of N2 (5), N3 (8), N4 (10) and ma
 | 8 | A random direction in latent space (only if 1 and 7 show basins) | done |
 | 9 | Why does the weight fall but not the PL? | done |
 | 10 | Report with pictures | done |
-| 11 | Whole flyers with the best chains | open |
+| 11 | Whole flyers with the best chains ([notes](../whole_20261227/NOTES.md)) | open: N2 PL6 any length, N4 PL14, N3 PL11; goal of the user: N2 at PL5 as a whole |
 
 ## Predictions (written before the runs)
 **1 (14:35).** Without heat for a long time. *Flat*: a good part of the changes is free (same weight) and the flyer drifts block after block without end, weight hardly falls. *Local minimum*: nearly no free changes, it stops after less than a block. *Stiff loops*: single changes are dear, but shifting a group by one block (joints at its edge repaired) finds lighter flyers from where single changes no longer do. My bet: flat in the light segments (chains), stuck in the heavy ones.

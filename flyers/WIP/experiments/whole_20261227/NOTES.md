@@ -3,7 +3,7 @@
 Asked by the user: keep the best chains of N2, N3 and N4, and make the back and the front lighter. "If I wanted to make a flyer at this really low push limit, what would I be forced to do?"
 
 ## N2 (2.5 bps): a whole flyer at PL6 with a middle as long as one likes
-[ladder16_pl6.flyer](ladder16_pl6.flyer) (7 segments per chain) and [ladder24_pl6.flyer](ladder24_pl6.flyer) (11 per chain): **PL6 everywhere, 80 of 80 cases at 2.5 bps.** PL6 is also the record of 2.5 bps, so the long middle costs nothing.
+[ladder16_pl6.flyer](ladder16_pl6.flyer) (7 segments per chain), [ladder24_pl6.flyer](ladder24_pl6.flyer) (11 per chain) and [ladder32_pl6.flyer](ladder32_pl6.flyer) (15 per chain, with `climb.py`): **PL6 everywhere, 80 of 80 cases at 2.5 bps.** PL6 is also the record of 2.5 bps, so the long middle costs nothing.
 
 **What one is forced to do.** The pistons that move a segment ride on others, so all segments together carry as many pistons as they get moves. If one segment carries more than it gets, it is too heavy. So near PL6 *every* segment has to give two moves and get two.
 - A chain does that by itself in the middle: pushed by the one behind, pulled by the one in front.
@@ -12,10 +12,11 @@ Asked by the user: keep the best chains of N2, N3 and N4, and make the back and 
 - That is exactly the graph of `bank/pl6/ring8_2p5`, which I first used as "a back" with chains stuck on. It is a back, a front and two chains of 3. It only has to be made longer ([ladder.py](ladder.py)). The words of the segments repeat every 4 segments, half a cycle later.
 - The back segment weighs 3 to 4, so the back is even the lightest part.
 
-**Is PL5 possible?** Not with this kind of ladder, as the builder makes it: loads go 6, 5, 6, 5 (2 glue, 1 power, 3 pistons, then 2 glue, 2 power, 1 piston), 11 blocks per two segments. No proof.
+**The goal is PL5 for the whole flyer (user, 17:50).** Not with this kind of ladder, as the builder makes it: loads go 6, 5, 6, 5 (2 glue, 1 power, 3 pistons, then 2 glue, 2 power, 1 piston), 11 blocks per two segments. No proof.
 - [paths.py](paths.py) builds *all* ladders of this kind (all words, chains of 1 + 1, 3 + 3, 4 + 4, 3 + 4, 3 + 5, 5 + 5, 5 + 6 and 7 + 7 segments): none came to PL5; the lightest again had 11 blocks per two segments in the chains.
 - The known middle at PL5 (`middle_20261227`) is another kind: there the push is the *first* move, here it is the last. [closed.py](closed.py): from a back that is pulled by both chains one never gets to that kind. Its back needs a loop, and a loop has to reach back.
 - [twist.py](twist.py): the PL5 middle with a loop made of the chains themselves (a segment of one chain pushes the last one of the other). It works for all ways tried, but at PL8 (20,000 steps). `pairs.py`: ring8 as a back, then two chains of the PL5 kind: PL8 too.
+- [ring4.py](ring4.py): what is forced if every segment gives two, gets two, and all are of the PL5 kind. The last segment of a chain misses its first move and has one move to give. Four chains, whose last segments begin 2 ticks after each other, can pull each other in a ring; two chains meet in a tip, so two tips. By the distances of `options` that ring has to reach only 2 blocks in all, two last segments that push each other 6. **The count is perfect, the flyers are not:** PL9 with 24,000 steps, PL8 and 9 with 250,000 (12, 16, 20 segments), no better than twist.py. So a balanced graph alone is not enough. Not known: which part makes them heavy, the ring or the tips, or whether the builder just does not find the PL5 chains when they are this short.
 - The two chains of `middle_20261227` run apart sideways, 1 lane each per 2 segments. So a longer middle always has a wider and heavier back (17 and more). Two chains that run side by side exist (`HOW=same,swap merge.py`, out/par_1.flyer: all at 5 but the first segments), with ring8 behind them the back is still at 17 or more.
 
 ## N3 (3 bps) and N4 (3.33 bps): the chain fits on, the back does not get lighter from it
@@ -25,12 +26,26 @@ The best chains there only push (8 and 10). The first segment of a chain needs 3
 | --- | --- | --- | --- | --- |
 | N3 | nineteen_segments_3bps + 6 | 8 8 8 8 8 9 | PL11 | PL11, best with 1 segment at 11 |
 | N3 | twenty_one_segments_3bps + 4 or + 6 | 8 to 10 | PL11 | PL11, best with 2 at 11 |
-| N4 | twenty_one_segments_333 + 5 | 10 10 10 10 9 | PL15 | PL15, best with 1 segment at 15 |
+| N4 | twenty_one_segments_333 + 5 | 10 10 10 10 11 | **PL14** ([flyer](n4_pl14_26_segments.flyer), 80 of 80) | PL15 |
 
-Records without a chain: PL10 and PL14. `on.sh` and `on2.sh` go on from our own best ones.
+Records without a chain: PL10 and PL14. `on.sh` and `on2.sh` go on from our own best ones. The N4 flyer came from one with a single segment at 15: 16 short tries with a little heat (`kick.py`, 20,000 steps, heat 0.1), one of them got to PL14. It is 8 blocks too heavy for PL13, the PL14 of the bank 11. `climb.py` repeats that.
 
 **The idea of N2 does not carry over directly.** [ladders.py](ladders.py): the neighbour in front can only pull the *last* move, at every speed (1 of 3, 1 of 4). A back segment that is only pulled then needs 3 (4) helpers in front that start at different times, and these need pushes from other places again. With 2 of 4 a ladder like that of N2 would be perfect at N4, but there is no such timing.
 
+## Copies of the lightest chain next to each other (idea of the user)
+[copies.py](copies.py): 2 to 4 copies of the chain that only pushes, and *nothing else*. The last segment of each copy is only pulled, by segments of all copies, and nobody gives more than one move too many. The front ends carry nothing. No other back is needed, and **every graph tried could be built**. One build each unless it says otherwise:
+
+| | copies x length | steps | PLs |
+| --- | --- | --- | --- |
+| N3 | 2 x 5 | 2,000 | 13 to 16, with 20,000 steps the best stay at 13 |
+| N3 | 2 x 8, 3 x 8, 4 x 8 | 8,000 | 14 to 15, 14 to 16, 15 to 17 |
+| N4 | 4 x 6 | 2,000 | 22 to 28 |
+| N2 | 2 x 6, 3 x 6 | 8,000 | 8 to 9, 8 to 11 |
+
+So it works at once, but as graphs from chance it is 3 PL (N3) and far more (N4) behind the records, and more copies did not help. Longer builds were only done for 2 x 5. The front parts do get light (7 to 10), the first 4 or 5 of each copy, who pull and are pulled, do not. Here the builder places everything itself.
+
+**Laid out neatly first** ([neat.py](neat.py), N3): two copies of the best chain (straight, 8 per segment, from the exact solver) at 500 random places next to each other, straight or half a turn, and the builder only makes the first 5 segments of each. 459 did not overlap and all of them were built. The front parts stay perfect: 8 8 8 7. The back is at PL14 to 32 after 10,000 steps, 1 of 459 at 14; the best 12 for 40,000 steps more ([neat_on.py](neat_on.py)) 5 at 14 and 7 at 15. So a neat layout gives a perfect middle and front for nothing, but the back got no lighter than with free copies (13). More than two copies laid out like this, and at N2 and N4: not tried.
+
 ## Open leads
-- [balance.py](balance.py), [force.py](force.py): a solver that is asked for graphs in which every segment gives as many moves as it gets and as little as possible has to reach. It finds the smallest N2 ladder (4 segments) by itself, in 6 s. For N3 with 8 and 12 segments 15 to 30 seconds per question were not enough: no answer, not a "no". That would be a way to *derive* graphs instead of searching for them.
+- [balance.py](balance.py), [force.py](force.py): a solver that is asked for graphs in which every segment gives as many moves as it gets and hardly has to reach. It finds the smallest N2 ladder (4 segments) by itself in 6 s. **At N3 it failed the test:** its best graphs after 75 to 100 s (10 and 11 segments, one move more allowed) can be built, but at PL19 to 21 (20,000 steps). So few blocks of reach in its count say little about the real weight: its distances ignore the lanes, and that somebody with many partners needs glue on many sides.
 - A proof that ladders cannot be PL5 (`chain_floor.py` with the words of ladder.py as a unit): 25 minutes gave nothing, also not the PL6 that exists. Too large for the solver like this.
