@@ -20,3 +20,4 @@ Log:
 - user: several roots, laid out cleverly; tilings. N4: two ladders of different parity, each its own root, could drop the 4-partner ties. thin.py ROOTS
 - 22:43 strain.py: every link wants its source 2.7 blocks behind (push) or ahead (pull); the leftover of a graph predicts the level as well as the estimate, together error 0.84 -> 0.59 (N3), 1.31 -> 0.99 (N4). Climbing with both gives N3 graphs that really build at 10.8 to 11.0. N4: climb5.sh
 - 22:48 est5: 56 N4 graphs from estimate + strain, many at 14.8 to 15.0 with 10,000 steps like the record graph (14.8). Knock-out running (out/knock5.log)
+- 23:00 user: two roots 2 ticks apart, N4: 15.7 with 10,000 steps (other two-root graphs 18.9+, record graph 14.8). Climb from those: rounds r2
