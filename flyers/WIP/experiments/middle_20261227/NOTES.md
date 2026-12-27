@@ -17,6 +17,10 @@ The back may be anything and weigh anything. What counts is the highest load of 
 ## N3 at PL7 with the pattern of N2: no
 Two segments that repeat, 2 pushes from behind and the last move a pull from the front: 0 of 24 ways at step -3 and -2 (blocks of a segment within 4 x 4 lanes and 4 long, next copy at most 2 lanes aside, straight on or half a turn). Steps -4 and -5 only with 3 lanes: none either.
 
+## Two pulls per segment (the second segment in front pulls too): no
+N3 PL7: 0 of 180 ways with one repeating segment, 0 of 60 with two. N4 PL9: 0 of 144. Controls: with one pull the solver does find PL8 at N3 (half a turn, 1, 1 aside, step -2), so it can handle pulls. With two pulls it finds nothing at PL12 either (36 ways; the wider run broke off, probably memory, the one with two segments ran out of time without finding any). The builder agrees: 20 copies end at 14 to 16 (N3), 16 copies at 21 to 23 (N4). Its short chains at 10 had help from the back.
+So this pattern is heavy, it is not that one block is missing.
+
 ## Which way a pull can go
 From `graph-construct options`: a push comes from a segment that begins to move 4 ticks later, for every move. The pull of move number i (from 0) comes from one that begins 2(i + 1) ticks later. In a chain where each begins 4 ticks before the one behind it, the next one in front can pull the last move, the second one in front (N3) the first move and (N4) the second move.
 
