@@ -25,14 +25,51 @@ Asked by the user: keep the best chains of N2, N3 and N4, and make the back and 
 **Only pulled chains (question of the user).** [pulled.py](pulled.py): each segment begins 2 ticks after the one behind it and is pulled by the next one and by the second one in front. The back needs nobody at all, there is no loop; only the two foremost are pushed (3 moves in all). It flies for 4 to 16 segments at the first try: PL10 with 4, PL11 with 5 and 6, PL12 and 13 with 12 and 16 (40,000 steps, 2 builds each, one builder). Middles weigh 9 to 13. The exact solver (`pulling.sh`): with one repeating segment this chain cannot be PL8 (0 of 144 ways left, no time-outs). Not known: 9, and units of two segments. For the push and pull chain one repeating segment was not enough for PL5 either, two were.
 
 ## The front is not solved at PL5 (evening of 2026-12-27)
-**A mistake of mine.** I took the tip of `middle_20261227` as done: "middle and front at 5". [alone.py](alone.py) takes the back away and asks which pistons still have power: in all three flyers tested (18, 26 and 14 segments per chain; the one with 22 could not be read as two chains) **10 pistons near the tip have none**. The heavy back reaches along the whole flyer and powers the front. For the side challenge that was allowed (the back may be anything), for a whole PL5 flyer it is worthless. The middle itself is fine, it stands alone.
+**A mistake of mine.** I took the tip of `middle_20261227` as done: "middle and front at 5". [alone.py](alone.py) takes the back away and asks which pistons still have power: in all three flyers tested (18, 26 and 14 segments per chain; the one with 22 could not be read as two chains) **10 pistons near the tip have none**. The heavy back reaches along the whole flyer and powers the front. **That was never allowed, also not in the side challenge (user): middle and front have to stand on their own.** So "N2 front at 5" is withdrawn. The middle itself is fine, it stands alone.
 
 - [pieces.py](pieces.py): takes pieces out of flyers, turns, moves and *delays* them, and puts them together (needed to lay out pairs of chains 2 ticks apart). Tested: one piece in all 8 turns and 4 delays, always the same loads and the same count of problems.
 - [tips.py](tips.py): two exact chains at random places, the builder makes the tip, three segments per chain and the back (last two push each other). 495 places with the tip from nothing: highest load near the front 8 in 73, 9 or more in the others, never 7. 142 places with the tip as the next segment of the first chain: 8 in 2. The best 40 for 40,000 steps more (`tips_on.py`): 8 in 47 of 80, never 7.
 - So the best whole flyer with chains at 5 is at **PL8**, and there **the front weighs as much as the back**: tip 8, back 7 to 8, middle 5.
-- [tip_exact.py](tip_exact.py): the exact solver on such a front. At three places, blocks at most 2 away from where they are, the rest of the chains fixed: PL7 is impossible with 2 free segments per chain (2 places), PL6 with 2 and with 3 (one place each). One more place (`out/tip_queue.log`) cannot be PL7 with 3 free ones, one ran out of time.
+- [tip_exact.py](tip_exact.py): the exact solver on such a front. At three places, blocks at most 2 away from where they are, the rest of the chains fixed: PL7 is impossible with 2 free segments per chain (2 places), PL6 with 2 and with 3 (one place each). PL7 with 3 free ones: impossible at 11 of 12 places (`out/tip_queue.log`), one ran out of time.
 - [single.py](single.py): one exact chain that ends alone. The foremost segment is pushed for both moves by the second one, which has 3 pistons; the foremost has only one and could take the power (idea of the user: ends have room, one redstone block powers 3 or 4 pistons). Builder, 24 tries: 8 at best, at both ends. **Exact solver** ([single_exact.py](single_exact.py)), the rest of the chain fixed: the front cannot be PL7 with 2, 3 or 4 free segments (blocks up to 2 away), nor with 3 free ones up to 3 away, and not PL8 with 3; PL9 is found (control). The back cannot be PL7 with 3 or 4 free ones when it is pushed by the one in front of it.
 - So *this* PL5 chain has bad ends: the count of blocks says they have room, the places of the blocks do not allow it. Not covered: blocks further away, more free segments, other PL5 chains, power from another chain beside it.
+
+## A counting law for chains, branches and transitions (thought out, not measured)
+Every piston rides on the segment that gives the move. So to be light, a segment should not give more than the m moves it gets. Cut a flyer anywhere between back and front, and let F be the pulls that cross the cut backwards minus the pushes that cross it forwards.
+
+**F = moves that the part behind the cut gets from the part in front, net. Along a stretch where everybody gives exactly m, F does not change.**
+
+| chain | F at N2 | at N3 | at N4 |
+| --- | --- | --- | --- |
+| only pushed by the one behind | -2 | -3 | -4 |
+| last move pulled by the one in front, the rest pushed from behind | 0 | -1 | -2 |
+| only pulled, move i by the one i + 1 places in front | +3 | +6 | +10 |
+
+What follows:
+- **Ends.** F is 0 behind the back and in front of the front. So behind a chain with F > 0 the last segments together give F moves too few (they have room to spare), and in front of a chain with F < 0 the first ones do. A chain with F = 0 needs nothing at either end in the count (that is the ladder of N2).
+- **Transitions.** Going to the front from F to F' somebody has to give F - F' moves too many. Pulled -> one push and one pull -> pushed costs 3 + 2 = 5 extra pistons at N2, 6 + 1 + 2 = 9 at N3 and 10 + 2 + 2 = 14 at N4 (the 1 and 2 in the middle are the chains with one pull). The same number is saved at the two ends. The other way round, pushed at the back and pulled at the front, saves them in the middle and costs them at the ends.
+- So a transition is never free, but the cost can be spread out: if five segments in a row each give one move too many, each is one piston heavier. At N2 that means PL6 at least if the chain is packed at 5. At N3 and N4 there is more room for it: the pushed chain is at 8 and 10, the goals are 9 and 13.
+- **Branches.** Where chains with F1 and F2 grow out of one with F, nothing is lost if F1 + F2 = F. At N2 all chains with one push and one pull have F = 0, but a segment there has only 2 ins and 2 outs, so it cannot be joined to three neighbours by full links. Two chains can *swap* partners for nothing, a real fork needs one segment that gives 3. At N3 and N4 a segment has 3 and 4 ins and outs, so there the count allows real forks, for example F = -1 into 0 and -1. Whether the timing allows the links is another question (`ladders.py`: the neighbour in front can only pull the last move).
+
+## From pulled to pushed in one flyer, and branches (ideas of the user, evening of 2026-12-27)
+**[strands.py](strands.py): it works, without any loop, at any length.** Segment k begins 2 ticks after k - 1. Its move i can be pulled by segment k + i + 1, every move can be pushed by segment k - m. So m strands run beside each other. At the back all moves are pulled, in the middle only the last one, at the front none.
+
+| | pulls per segment from the back | 4,000 to 9,000 steps | 300,000 steps |
+| --- | --- | --- | --- |
+| N2 | 2,2,1,1,1,1,0,0,0 (9 segments) | PL7 (30,000 steps, 2 builds: 8) | PL7, 2 of 2 ([flyer](strands9_n2_pl7.flyer)); from there 156 short tries, none at 6 |
+| N3 | 3,3,3, then 6 to 13 times 1, then 0,0,0 (or 0,0 / 0,0,0,0) | PL12 | PL11 in 6 of 7 builds with 13 to 18 segments ([flyer with 18](strands18_n3_pl11.flyer), 5 segments at 11) |
+| N4 | 4,4,4,4,1,1,1,1,1,1,0,0,0,0 | PL20 | PL19 (150,000, one build) |
+
+For comparison, 5,000 steps with the record graphs: N3 PL12 (nineteen and twenty-one segments), N4 PL16 and 17. So at N3 this simple pattern begins as light as the graphs that came out of long searches, at N4 it does not.
+- A sudden change (3 pulls, then 1) is better than a slow one (3, 2, 1): one build each.
+- The middle is the lightest part (9 and 10 at N3, 4 to 6 at N2), the two transitions are the heavy ones. That is where the counting law says somebody has to give too much.
+- **Spreading that out over all segments makes it worse** ([spread.py](spread.py)): nobody gives more than one move too many, but each segment has its own mix of sources: N2 PL9 to 13, N3 16 to 20, N4 26 to 33. So a regular pattern counts for more than an even load of moves. This is also why `force.py` and ring4 failed.
+- 80 of 80 cases for the N2 and N3 flyers in this folder.
+
+**Pulled only.** `pulled.py` (all pulled but the two foremost): PL10 with 4 segments ([flyer](pulled4_n2_pl10.flyer)). Exact solver, one shape that repeats: 2 of the 4 ways are impossible at PL8, one more at PL7; the last one (pulled by the ones 2 and 3 places back in time order) is open at PL6 to 8, most of it ran out of time. A run with four times the time was stopped by me after about 20 minutes without an answer.
+By hand, for one shape with a puller 1 and 2 places in front: with 2 glue blocks either a piston would stand in the block that it pulls or in front of its own glue, so PL5 is impossible. The second puller stands 2 places in front, and a segment that reaches there needs at least one more glue.
+
+**Branches** ([fork.py](fork.py)): a side chain that grows out of any one segment of these flyers. N2 (8,000 steps, 4 builds per place): PLs 7 7 8 8 without; with a side chain of 3 segments from the right place also 7 7 8 8, from most places 8 8 8 8, near the front 9. N3 (6,000 steps, 3 builds): 12 13 13 without; with one of 2 segments the same from 3 of 11 places, 12 12 12 from the foremost. The segment that branches gives m - 1 moves too many and is mostly not the heaviest. So a branch costs nothing *at these push limits*. Whether that holds for a chain that is packed at 5 or 8 is not known.
 
 ## N3 (3 bps) and N4 (3.33 bps): the chain fits on, the back does not get lighter from it
 The best chains there only push (8 and 10). The first segment of a chain needs 3 (4) pushes from the back, which gets nothing in return. So the back should end in a segment that carries nothing yet. The record graphs of the bank have such ends, where a chain begins anyway: `grow.py` makes that end longer (only the graph is used, not the blocks), `many.sh` builds from nothing.
