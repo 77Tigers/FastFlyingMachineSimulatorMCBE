@@ -77,7 +77,13 @@ const COMMANDS: &[Command] = &[
     Command { name: "fuzz", usage: "N FLYER... [--why]", help: "changes each flyer N times at random: does the physics agree with the simulator?", flags: &["--why"], values: &[], run: fuzz::fuzz },
 ];
 
+/// A flyer, or a part of one as the text that `arrange` reads.
 fn open(file: &str) -> Result<Layout, String> {
+    if file.ends_with(".txt") {
+        let (mut layout, text) = (show::empty(), std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?);
+        show::place(&mut layout, &text);
+        return Ok(layout);
+    }
     Flyer::load(file).map_err(|e| e.to_string()).and_then(|flyer| import::layout(&flyer)).map_err(|e| format!("{file}: {e}"))
 }
 

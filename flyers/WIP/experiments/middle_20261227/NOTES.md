@@ -1,0 +1,29 @@
+# How light can the middle and the front be? (side challenge of the user, 2026-12-27)
+
+The back may be anything and weigh anything. What counts is the highest load of the middle (it must repeat, as often as one likes) and of the front, for N2, N3 and N4. A real, whole flyer has to show it.
+
+| | before (one chain, only pushes) | now | proof |
+| --- | --- | --- | --- |
+| **N2** (2.5 bps) | 6 | **5** | four whole flyers, middles of 14, 18, 22 and 26 segments per chain, 80 of 80 cases each |
+| N3 (3 bps) | 8 | 8, 7 is open | |
+| N4 (3.33 bps) | 10 | 10, 9 is open | |
+
+## N2 at PL5
+[14](n2_pl5_middle_and_front.flyer), [18](n2_pl5_18_long.flyer), [22](n2_pl5_22_long.flyer), [26](n2_pl5_26_long.flyer) segments per chain: the same middle again and again, the same front, another back. The first two or three segments of each chain count as back.
+- **Middle:** a segment is pushed by the one behind it, and its last move is a pull by the one in front. Both use *the same block of glue*: the pusher on one side, the puller on the other. 2 glue, 1 power, 2 pistons = 5. It repeats every two segments (the materials every four). With one segment that repeats 5 is impossible (`out/sweep_n2_pl5.txt`, 19 ways to be moved), and 4 is impossible with this unit of two (300 ways to put the next copy).
+- **Front:** a single chain cannot end like that: the last segment has nobody in front that pulls it, so the one behind it brings three pistons and gets 6. **Two chains that meet in one segment** solve it (`tip.py`): each pushes it once and it pulls both. Then everyone brings as many pistons as it gets.
+- Found by: `tools/chain_floor.py` (exact, endless middle) -> `merge.py` (second chain turned by half a turn at every place, the builder makes tip and back) -> `longer.py` (more copies).
+
+## Which way a pull can go
+From `graph-construct options`: a push comes from a segment that begins to move 4 ticks later, for every move. The pull of move number i (from 0) comes from one that begins 2(i + 1) ticks later. In a chain where each begins 4 ticks before the one behind it, the next one in front can pull the last move, the second one in front (N3) the first move and (N4) the second move.
+
+Every piston fires once per cycle, so PL >= moves x (1 + blocks per piston). For 7 at N3 there may be 1.33 blocks per piston, for 9 at N4 1.25.
+
+## How much is the builder's fault? (question of the user)
+The endless chain of only pushes has a known best: 6, 8, 10. What the builder makes of 16 and 32 copies (`flaw.py`, 120,000 steps, 2 builds, without the first 3 copies and the last): **N2 6 and 6 to 7, N3 10 and 10, N4 12 and 13**. So at N2 it is about right, at N3 2 too many, at N4 2 to 3 too many, and four times the steps hardly help. **Chains from the builder say nothing about what is possible at N3 and N4**; there only the exact solver counts. With 8 copies or fewer the back helps the chain (it reaches forward with power), and then loads *below* the floor come out: also not to be trusted.
+
+That N3 and N4 with pulls gave 11 and 15 in the builder is therefore no evidence against them.
+
+## Tools
+- [`tools/chain_floor.py`](../../../../tools/chain_floor.py) `--unit`: any number of segments that repeat, with any arrows. `--out` writes a text that `graph-construct build --timing T --from FILE.txt` goes on from.
+- `chain.py` a back and copies of a unit from the builder; `sweep.py` all ways to move one repeating segment; `whole.py` one chain with a known middle; `extend.py` more copies in the text; `order.py`, `front.py` for looking and repairing.

@@ -430,14 +430,18 @@ def in_pieces(cells):
                 if to in left and (dx or 'Glue' in (kind[to], kind[y, z, x])): left.discard(to); todo.append(to)
     return count
 
-def write(a, state):
-    """The layout as a flyer in a.out."""
+def text(state):
+    """The blocks and pistons as `graph-construct arrange` reads them."""
     some = lambda these: ','.join(map(str, these)) or '-'; lines = [f"cell {s} {k.replace('(', ':').replace(')', '')} {y} {z} {x}" for s, k, y, z, x in state['cells']]
     for d, (y, z, x) in state['pistons']:
         lines.append(f"piston {d['victim']} {int(d['sticky'])} {d['face']} {d['column']} {y} {z} {x}")
         for r in d['roles']: lines.append(f"role {','.join(f'{fire}:{hold}' for fire, hold in r['shots'])} {r['x']} {some(r['moves'])} {some(r['wait'])} {some(r['shoves'])} " + ' '.join('*' if any_ else some(by) for any_, by in r['carry']))
-    text = Path(a.out).with_suffix('.txt'); text.write_text('\n'.join(lines))
-    made = subprocess.run([a.exe, 'arrange', a.flyer, str(text), a.out], capture_output=True, text=True); print(made.stdout.strip())
+    return '\n'.join(lines)
+
+def write(a, state):
+    """The layout as a flyer in a.out."""
+    file = Path(a.out).with_suffix('.txt'); file.write_text(text(state))
+    made = subprocess.run([a.exe, 'arrange', a.flyer, str(file), a.out], capture_output=True, text=True); print(made.stdout.strip())
     if made.returncode: raise SystemExit(f'the layout was found, but {a.out} could not be written: {made.stderr.strip()}')
 
 def main():

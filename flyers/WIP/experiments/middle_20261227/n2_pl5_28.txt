@@ -1,0 +1,224 @@
+word 10100000 slime
+word 00001010 honey
+word 10100000 honey
+word 00001010 slime
+word 10100000 slime
+word 00001010 honey
+word 10100000 honey
+word 00001010 slime
+word 10100000 slime
+word 00001010 honey
+word 10100000 honey
+word 00001010 slime
+word 10100000 slime
+word 00001010 honey
+word 10100000 honey
+word 00001010 slime
+word 10100000 slime
+word 00001010 honey
+word 10100000 honey
+word 00001010 slime
+word 10100000 slime
+word 00001010 honey
+word 10100000 honey
+word 00001010 slime
+word 10100000 slime
+word 00001010 honey
+word 10100000 honey
+word 00001010 slime
+cell 0 Glue -1 1 1
+cell 0 Glue 0 1 1
+cell 1 Glue -2 1 4
+cell 1 Glue -2 2 4
+cell 0 Redstone 0 1 0
+cell 1 Rod:2 -2 2 3
+cell 26 Glue -2 0 5
+cell 26 Glue -1 0 5
+cell 27 Glue -3 0 8
+cell 27 Glue -3 1 8
+cell 26 Redstone -1 0 4
+cell 27 Rod:2 -3 1 7
+cell 2 Glue 0 2 -3
+cell 2 Glue 1 2 -3
+cell 3 Glue -1 2 0
+cell 3 Glue -1 3 0
+cell 2 Redstone 1 2 -4
+cell 3 Rod:2 -1 3 -1
+cell 24 Glue -3 -1 9
+cell 24 Glue -2 -1 9
+cell 25 Glue -4 -1 12
+cell 25 Glue -4 0 12
+cell 24 Redstone -2 -1 8
+cell 25 Rod:2 -4 0 11
+cell 4 Glue 1 3 -7
+cell 4 Glue 2 3 -7
+cell 5 Glue 0 3 -4
+cell 5 Glue 0 4 -4
+cell 4 Redstone 2 3 -8
+cell 5 Rod:2 0 4 -5
+cell 22 Glue -4 -2 13
+cell 22 Glue -3 -2 13
+cell 23 Glue -5 -2 16
+cell 23 Glue -5 -1 16
+cell 22 Redstone -3 -2 12
+cell 23 Rod:2 -5 -1 15
+cell 6 Glue 2 4 -11
+cell 6 Glue 3 4 -11
+cell 7 Glue 1 4 -8
+cell 7 Glue 1 5 -8
+cell 6 Redstone 3 4 -12
+cell 7 Rod:2 1 5 -9
+cell 20 Glue -5 -3 17
+cell 20 Glue -4 -3 17
+cell 21 Glue -6 -3 20
+cell 21 Glue -6 -2 20
+cell 20 Redstone -4 -3 16
+cell 21 Rod:2 -6 -2 19
+cell 8 Glue 3 5 -15
+cell 8 Glue 4 5 -15
+cell 9 Glue 2 5 -12
+cell 9 Glue 2 6 -12
+cell 8 Redstone 4 5 -16
+cell 9 Rod:2 2 6 -13
+cell 18 Glue -6 -4 21
+cell 18 Glue -5 -4 21
+cell 19 Glue -7 -4 24
+cell 19 Glue -7 -3 24
+cell 18 Redstone -5 -4 20
+cell 19 Rod:2 -7 -3 23
+cell 10 Glue 4 6 -19
+cell 10 Glue 5 6 -19
+cell 11 Glue 3 6 -16
+cell 11 Glue 3 7 -16
+cell 10 Redstone 5 6 -20
+cell 11 Rod:2 3 7 -17
+cell 16 Glue -7 -5 25
+cell 16 Glue -6 -5 25
+cell 17 Glue -8 -5 28
+cell 17 Glue -8 -4 28
+cell 16 Redstone -6 -5 24
+cell 17 Rod:2 -8 -4 27
+cell 12 Glue 5 7 -23
+cell 12 Glue 6 7 -23
+cell 13 Glue 4 7 -20
+cell 13 Glue 4 8 -20
+cell 12 Redstone 6 7 -24
+cell 13 Rod:2 4 8 -21
+cell 14 Glue 6 8 -27
+cell 14 Glue 7 8 -27
+cell 15 Glue 5 8 -24
+cell 15 Glue 5 9 -24
+cell 14 Redstone 7 8 -28
+cell 15 Rod:2 5 9 -25
+piston 0 0 1 0 -1 1 0
+role 0:0 0 4,6 - - - - - - * - * -
+piston 0 1 -1 1 -1 1 4
+role 0:0 0 4,6 - - - - - - * - * -
+piston 1 1 -1 2 -2 1 5
+role 4:0 0 0,2 - - * - * - - - - -
+piston 1 0 1 3 -2 1 1
+role 4:0 0 0,2 - - * - * - - - - -
+piston 26 0 1 4 -2 0 2
+role 0:0 2 4,6 - - - - - - * - * -
+piston 26 1 -1 5 -2 0 6
+role 0:0 2 4,6 - - - - - - * - * -
+piston 27 1 -1 6 -3 0 7
+role 4:0 2 0,2 - - * - * - - - - -
+piston 27 0 1 7 -3 0 3
+role 4:0 2 0,2 - - * - * - - - - -
+piston 2 0 1 8 0 2 -2
+role 0:0 -2 4,6 - - - - - - * - * -
+piston 2 1 -1 9 0 2 2
+role 0:0 -2 4,6 - - - - - - * - * -
+piston 3 1 -1 10 -1 2 3
+role 4:0 -2 0,2 - - * - * - - - - -
+piston 3 0 1 11 -1 2 -1
+role 4:0 -2 0,2 - - * - * - - - - -
+piston 24 0 1 12 -3 -1 4
+role 0:0 4 4,6 - - - - - - * - * -
+piston 24 1 -1 13 -3 -1 8
+role 0:0 4 4,6 - - - - - - * - * -
+piston 25 1 -1 14 -4 -1 9
+role 4:0 4 0,2 - - * - * - - - - -
+piston 25 0 1 15 -4 -1 5
+role 4:0 4 0,2 - - * - * - - - - -
+piston 4 0 1 16 1 3 -4
+role 0:0 -4 4,6 - - - - - - * - * -
+piston 4 1 -1 17 1 3 0
+role 0:0 -4 4,6 - - - - - - * - * -
+piston 5 1 -1 18 0 3 1
+role 4:0 -4 0,2 - - * - * - - - - -
+piston 5 0 1 19 0 3 -3
+role 4:0 -4 0,2 - - * - * - - - - -
+piston 22 0 1 20 -4 -2 6
+role 0:0 6 4,6 - - - - - - * - * -
+piston 22 1 -1 21 -4 -2 10
+role 0:0 6 4,6 - - - - - - * - * -
+piston 23 1 -1 22 -5 -2 11
+role 4:0 6 0,2 - - * - * - - - - -
+piston 23 0 1 23 -5 -2 7
+role 4:0 6 0,2 - - * - * - - - - -
+piston 6 0 1 24 2 4 -6
+role 0:0 -6 4,6 - - - - - - * - * -
+piston 6 1 -1 25 2 4 -2
+role 0:0 -6 4,6 - - - - - - * - * -
+piston 7 1 -1 26 1 4 -1
+role 4:0 -6 0,2 - - * - * - - - - -
+piston 7 0 1 27 1 4 -5
+role 4:0 -6 0,2 - - * - * - - - - -
+piston 20 0 1 28 -5 -3 8
+role 0:0 8 4,6 - - - - - - * - * -
+piston 20 1 -1 29 -5 -3 12
+role 0:0 8 4,6 - - - - - - * - * -
+piston 21 1 -1 30 -6 -3 13
+role 4:0 8 0,2 - - * - * - - - - -
+piston 21 0 1 31 -6 -3 9
+role 4:0 8 0,2 - - * - * - - - - -
+piston 8 0 1 32 3 5 -8
+role 0:0 -8 4,6 - - - - - - * - * -
+piston 8 1 -1 33 3 5 -4
+role 0:0 -8 4,6 - - - - - - * - * -
+piston 9 1 -1 34 2 5 -3
+role 4:0 -8 0,2 - - * - * - - - - -
+piston 9 0 1 35 2 5 -7
+role 4:0 -8 0,2 - - * - * - - - - -
+piston 18 0 1 36 -6 -4 10
+role 0:0 10 4,6 - - - - - - * - * -
+piston 18 1 -1 37 -6 -4 14
+role 0:0 10 4,6 - - - - - - * - * -
+piston 19 1 -1 38 -7 -4 15
+role 4:0 10 0,2 - - * - * - - - - -
+piston 19 0 1 39 -7 -4 11
+role 4:0 10 0,2 - - * - * - - - - -
+piston 10 0 1 40 4 6 -10
+role 0:0 -10 4,6 - - - - - - * - * -
+piston 10 1 -1 41 4 6 -6
+role 0:0 -10 4,6 - - - - - - * - * -
+piston 11 1 -1 42 3 6 -5
+role 4:0 -10 0,2 - - * - * - - - - -
+piston 11 0 1 43 3 6 -9
+role 4:0 -10 0,2 - - * - * - - - - -
+piston 16 0 1 44 -7 -5 12
+role 0:0 12 4,6 - - - - - - * - * -
+piston 16 1 -1 45 -7 -5 16
+role 0:0 12 4,6 - - - - - - * - * -
+piston 17 1 -1 46 -8 -5 17
+role 4:0 12 0,2 - - * - * - - - - -
+piston 17 0 1 47 -8 -5 13
+role 4:0 12 0,2 - - * - * - - - - -
+piston 12 0 1 48 5 7 -12
+role 0:0 -12 4,6 - - - - - - * - * -
+piston 12 1 -1 49 5 7 -8
+role 0:0 -12 4,6 - - - - - - * - * -
+piston 13 1 -1 50 4 7 -7
+role 4:0 -12 0,2 - - * - * - - - - -
+piston 13 0 1 51 4 7 -11
+role 4:0 -12 0,2 - - * - * - - - - -
+piston 14 0 1 52 6 8 -14
+role 0:0 -14 4,6 - - - - - - * - * -
+piston 14 1 -1 53 6 8 -10
+role 0:0 -14 4,6 - - - - - - * - * -
+piston 15 1 -1 54 5 8 -9
+role 4:0 -14 0,2 - - * - * - - - - -
+piston 15 0 1 55 5 8 -13
+role 4:0 -14 0,2 - - * - * - - - - -

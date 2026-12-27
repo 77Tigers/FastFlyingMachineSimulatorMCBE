@@ -204,14 +204,12 @@ pub fn world(options: &Options) {
         all(plan.world.pistons.iter().map(piston).collect()), plan.spots.iter().map(|s| s.plate).collect::<Vec<_>>(), all(shares), all(groups));
 }
 
-/// The other way: a flyer with the segments of FLYER and the blocks and pistons of TEXT, a line of words for each cell, each piston and each of its roles.
-/// Without a FLYER (-) TEXT begins with a line for each segment.
-pub fn arrange(options: &Options) {
-    let mut layout = match options.word(0, "FLYER") {
-        "-" => Layout { world: World::new(0, vec![]), cells: vec![], pistons: vec![], counted: None },
-        file => answer(open(file)),
-    };
-    let text = answer(std::fs::read_to_string(options.word(1, "TEXT")).map_err(|e| e.to_string()));
+pub fn empty() -> Layout {
+    Layout { world: World::new(0, vec![]), cells: vec![], pistons: vec![], counted: None }
+}
+
+/// Gives a layout the blocks and pistons of a text: see `arrange`.
+pub fn place(layout: &mut Layout, text: &str) {
     let number = |word: &str| word.parse::<i32>().unwrap_or_else(|_| panic!("{word} is no number"));
     let list = |word: &str| word.split(',').filter(|w| *w != "-").map(|w| number(w) as usize).collect::<Bits>();
     let carry = |word: &str| {
@@ -252,9 +250,19 @@ pub fn arrange(options: &Options) {
     }
     layout.relays();
     layout.carriers();
+}
+
+/// The other way: a flyer with the segments of FLYER and the blocks and pistons of TEXT, a line of words for each cell, each piston and each of its roles.
+/// Without a FLYER (-) TEXT begins with a line for each segment.
+pub fn arrange(options: &Options) {
+    let mut layout = match options.word(0, "FLYER") {
+        "-" => empty(),
+        file => answer(open(file)),
+    };
+    place(&mut layout, &answer(std::fs::read_to_string(options.word(1, "TEXT")).map_err(|e| e.to_string())));
     println!("loads {:?}", layout.loads());
     layout.problems().iter().take(10).for_each(|p| println!("      {p}"));
-    let limit = options.maybe(3).map_or(layout.limit(), |n| number(n) as usize);
+    let limit = options.maybe(3).map_or(layout.limit(), |n| n.parse().expect("LIMIT"));
     layout.flyer(limit).save(options.word(2, "OUT")).unwrap();
     if let Some((tick, cell)) = layout.stray(limit, 4) { println!("does not fly: at tick {tick} this is not where it should be: {cell:?}"); }
 }
