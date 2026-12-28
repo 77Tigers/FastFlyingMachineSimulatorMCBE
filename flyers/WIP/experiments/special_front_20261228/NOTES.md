@@ -73,11 +73,40 @@ Taking the steps literally (`climb.py`: a light front, and one new segment behin
 
 With the front fixed the front stays light and the new segment gets 21 to 23: there is no room for its pullers, as a light front has no spare places. **A front can only be used as a brick if it was built with the brick behind it in mind**: the pullers have to be part of it from the start.
 
+## 5. Whole flyers whose back gives few pushes (`few.py`)
+Ruben: search for 2-push fronts that have the places for the next segment in them already. A front that pulls its own back segment 2, 3 or 4 times (`fronts.py` with PULLS) is heavy as a piece: 17.0, 19.0, 19.5 after 6 minutes. So `few.py` searches whole flyers at once, with `tools/breed.py` and one rule for the pushes that the back gives; half of the designs are copies half a cycle apart, that can pull each other's back.
+
+**These are the first good flyers here whose back gives only 2 pushes. All numbers are of whole flyers, 6 threads:**
+
+| the back gives | after 10 minutes, two searches | after more |
+| --- | --- | --- |
+| at most 3 (or 4) to anybody: no rule | 14.75 and 15.0 | |
+| at most 2 | 14.88 and 15.67 | 14.75 after 32 minutes |
+| 2 to one, 1 to another | 15.0 (39 segments) | |
+| 1 to one, 1 to another (8 minutes) | 16.0 (44 segments) | |
+
+So the rule does not make a search faster; two searches per kind are too few to say that it makes it slower.
+
+![the odd back](fronts/odd_back.jpg)
+**The lightest one is a new design** ([in the bank](../../../bank/pl15/odd_back_one_push_each_19_segments_333.flyer), 80 of 80): 19 segments, PL15, 4 blocks too many for PL14. Its only back segment moves as `m...m.m.m...`, gives one push each to two segments, and weighs 14. It came from changed copies of the search with at most 2, not from the search that asked for 1 + 1. To go on from its blocks (18 builds, up to 9 times 40,000 steps) did not take off a single block.
+Another one in the bank: [17 segments, PL15, 2 pushes to one segment](../../../bank/pl15/back_gives_two_pushes_17_segments_333.flyer). Its back weighs 15: 7 glue, 2 connecting glue, 2 power, 4 pistons. That is section 2 again: with 2 pushes to one segment it needs its own power.
+
+## 6. Is the builder worse at large ones? (`more.py`)
+The best graph of each search, built from nothing with more and more steps per segment, 5 builds each; middle one, and in brackets the lightest:
+
+| segments | the best flyer of the search | 12,000 steps | 36,000 | 108,000 |
+| --- | --- | --- | --- | --- |
+| 19 | 14.75 | 15.5 (14.88) | 15.0 (14.75) | 15.5 (14.9) |
+| 24 | 14.75 | 16.5 (15.75) | 15.5 (14.83) | 15.5 (15.5) |
+| 39 | 15.0 | 16.5 (16.5) | 16.5 (16.0) | 16.0 (16.0) |
+| 44 | 16.0 | 16.67 (16.0) | 16.5 (16.0) | 16.0 (15.83) |
+
+The best flyer of the 39 segments was made by going on from the blocks of others. From nothing even 9 times the steps do not come closer than 16.0 in any of 15 builds: **a flyer that exists is 1 PL lighter than what the builder finds for its graph.** With 19 and 24 segments the lightest builds come within 0.1 of it. With 44 there is no such gap, but there the search itself had only a few minutes, so perhaps nobody has found the light one yet. And the two large ones still gain at 108,000 steps, the small ones do not. So yes, the builder struggles with large ones, by up to 1 PL here. That is not all of it: with that 1 PL the large ones are about as good as the small ones, not better.
+
 ## What this says about the idea
 The three pushes are not what makes the back heavy, or not alone. A push that the back does not make has to be made by the front, for about the same price (counting law: a piston makes one move). What can be saved is power and connecting glue, and that depends on which segments stand beside the back.
 
 ## Not tried
 - `fixed` with a layer around it that is free, or only the ends fixed.
-- Fronts that have the two pullers for the next segment in them already, as places that may not be used up.
 - Two fronts of 13.75 that give each other their 2 pushes. The pushes would then go in a circle; at N4 a loop costs 2 to 3 PL more.
 - One seed per graph in `climb.py`; the searches were 5 to 8 minutes. The direction is clear, the numbers may go down by some tenths.
