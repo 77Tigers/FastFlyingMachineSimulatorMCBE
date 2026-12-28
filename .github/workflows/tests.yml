@@ -1,8 +1,9 @@
 name: Tests
 
+# Only when something comes into master, or by hand: everybody runs the tests on their own computer before a push.
 on:
   push:
-  pull_request:
+    branches: [master]
   workflow_dispatch:
 
 permissions:

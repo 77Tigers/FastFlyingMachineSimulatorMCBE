@@ -1,8 +1,7 @@
-"""Did the last finished runs on GitHub pass? github_runs.py [--wait] [BRANCH]: for this branch (the one that is checked out if none is given) and for master.
---wait: first waits until those of the commit that was pushed last are done (5 to 10 minutes: run it in the background).
+"""Did the last finished runs on GitHub pass? github_runs.py [BRANCH], for master if none is given, as only that one is tested there by itself.
 Prints one line per workflow; for a failed one also the step that failed and since when it fails. Exit code 1 if one failed. No login needed.
 `.githooks/pre-push` calls it at every push (on once per clone: git config core.hooksPath .githooks)."""
-import json, re, subprocess, sys, time, urllib.request
+import json, re, subprocess, sys, urllib.request
 
 git = lambda *a: subprocess.run(['git', *a], capture_output=True, text=True).stdout.strip()
 
@@ -15,13 +14,8 @@ def ask(path):
 
 
 def main():
-    names = [a for a in sys.argv[1:] if a != '--wait']
-    here, failed = (names or [git('branch', '--show-current')])[0], False
-    if '--wait' in sys.argv:
-        pushed = git('rev-parse', f'origin/{here}')
-        while not (runs := ask(f'actions/runs?head_sha={pushed}')['workflow_runs']) or any(r['status'] != 'completed' for r in runs):
-            time.sleep(60)  # without a login GitHub answers 60 times an hour
-    for branch in dict.fromkeys([here, 'master']):
+    failed = False
+    for branch in sys.argv[1:] or ['master']:
         runs = [r for r in ask(f'actions/runs?branch={branch}&per_page=50')['workflow_runs'] if r['conclusion'] in ('success', 'failure', 'timed_out', 'startup_failure')]
         for name in sorted({r['name'] for r in runs}):
             own = [r for r in runs if r['name'] == name]  # the newest first
