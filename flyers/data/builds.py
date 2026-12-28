@@ -19,7 +19,8 @@ def shape(words, arrows, n):
     first = [sorted(w[t:] + w[:t] for w in words) for t in range(len(words[0]))]; return min(at(t) for t, f in enumerate(first) if f == min(first))
 def graph_of(r):
     """(words or None, arrows, moves, cycle) from any of the formats, or None."""
-    t = r.get('graph') if isinstance(r.get('graph'), str) else r.get('text'); w, a = r.get('words') or r.get('w'), r.get('arrows') or r.get('a')
+    t = next((x for x in (r.get('text'), r.get('graph')) if isinstance(x, str) and ('arrow' in x or x.startswith('[['))), None);  # in many logs `graph` is only a name
+    w, a = r.get('words') or r.get('w'), r.get('arrows') or r.get('a')
     if w and a and not isinstance(a[0], str): arrows = {}; [arrows.__setitem__((int(v), k, int(s)), arrows.get((int(v), k, int(s)), 0) + c) for v, k, s, c in a]; return list(w), arrows, w[0].count('1'), len(w[0])
     if a and isinstance(a[0], str) and '>' in a[0] + '<' and r.get('cycle'):  # like "C<A 1", as on the page; the segments by their names
         P = [re.match(r'(\w+)([<>])(\w+) ([\d.]+)$', x) for x in a]

@@ -732,6 +732,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl15/twins_whose_roots_pull_each_other_333.flyer": {
+      "sha256": "7ac63b34f9a23f2858112d658429544c2d34b3ee212a7faade02d19d3ccbc91c",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 73333,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl15/two_copies_half_a_cycle_apart.flyer": {
       "sha256": "70195484af511672ef91037fbd9803fbc7fb714c458fc309ad282c2d3da0146c",
       "ticks": 10000,

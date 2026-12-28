@@ -33,16 +33,16 @@ More of them (morning of the 28th):
 
 A segment that is pushed for all its moves starts 4 ticks before its pusher. At N3 and N5 (cycles of 10 and 14 ticks) a chain of such pushes comes along all start times. **At N2 and N4 (8 and 12 ticks) it only ever gets every second one.** But a root wants a
 puller for each of its moves, and those have to start 2, 4, 6 and 8 ticks after it: half of them are of the other half. So an N4 flyer needs one of two things:
-- a **bridge**: a segment that does not make its moves in a row and stands between the halves. Of all 4854 different graphs up to PL16 nearly every one with a single root has exactly one bridge;
+- a **bridge**: a segment that does not make its moves in a row and stands between the halves. Nearly every graph up to PL16 with a single root has exactly one bridge;
 - or a **second root** in the other half: the twins.
 
-What kind of bridge (moves that it is pushed + pushes that it gives), lightest flyer of each kind: 2+2 13.86, 3+2 14.0, two roots 14.67, 1+2 14.67, 4+3 14.86 (only 3 graphs ever tried), 2+1 14.86, the others 15.5 or more.
-All flyers at PL14 are of the first two kinds, and all searches ran there. `one_way.py` keeps a search to one kind.
+What kind of bridge (moves that it is pushed + pushes that it gives), lightest flyer of each kind (with the full database): 2+2 13.86, 3+2 14.0, 1+2 14.0, two roots 14.5, one half 14.67, 4+3, 3+3 and 2+1 14.8, no root but a push loop 14.5.
+Nearly all flyers at PL14 are of the first two kinds, and nearly all searches ran there. `one_way.py` keeps a search to one kind.
 
 ### The third way: only one half, and no loop (`one_half.py`)
 Neither a bridge nor a second root, found by asking which words could do with one half. **The root does not make its moves in a row** (.1.111, "m.mmm."): three of its pullers are then of the same half, the first three segments of the chain, right in front of it. For the fourth
 pull, and for the first move of segment 1, one odd segment Q (111.1.) is enough. Q stands beside the chain: segment 3 pushes it three times, segment 1 once. So the root and all its pullers are 0, 1, 2, 3 and Q, and nobody reaches back more than three segments.
-None of the 44,000 builds in the database was of this kind. Six segments fly at PL17 at the first try. The search from there (`one_way.py "(1, 1, None)"`, 6 jobs): PL16 after 1 minute, **PL15 with 5 segments at 15 (17 segments) after 6 minutes**, 405 builds.
+None of the builds up to PL15 in the database was of this kind before, and 7 up to PL16 (114,000 builds, see the end). Six segments fly at PL17 at the first try. The search from there (`one_way.py "(1, 1, None)"`, 6 jobs): PL16 after 1 minute, **PL15 with 5 segments at 15 (17 segments) after 6 minutes**, 405 builds.
 In 50 more minutes with 9 jobs it stayed at 14.75, always the same four: the root and the three segments in front of it. The solver found nothing lighter around them either (two of them free at a time, 25 minutes: 3 blocks too many or more is proven for most pairs).
 
 **Applied: designs can be of this kind now.** `Space.dress` in [graphs.py](../../../../tools/graphs.py) only ever let a move that is left over be *pulled*. In Q one move is pushed by a second segment, so this kind could not come up: 0 of 20,000 designs. Now a second pusher is allowed.
@@ -103,3 +103,11 @@ At N3 and N5 one tree has all start times, and copies *at the same time* gave no
 Better in 7 of 10, but the middle one only goes from 15.6 to 15.5. So it is a small gain, much less than the first two races promised. (1 and 2 still had copies at the same time. 3 to 8 ran with too much else on the computer, 20 builds instead of 60. 9 and 10 had 7 jobs and 10 minutes, alone.) N2 with seed 3: 6.50 both; N3 with seed 3: 11.50 both.
 
 With `pool_run2` a design from nothing was at 14.88 after its first 12,000 steps: twins of 14, root pulled by its own 1 and 2 and by 1 and 3 of the other one. After more steps 14.75: only the root and segment 2 of each twin at 15. The solver uses the symmetry: with root, segments 1 and 2 free at the same time it needed 81 seconds to prove that nothing is lighter with blocks up to 2 away.
+
+## The database was not complete (found at 12:15)
+`flyers/data/builds.py` left out every log in which `graph` is only a name, and that is what `breed.py` writes: **70,000 of 114,000 builds were missing, without any word of it** (it said "left out", and I did not look). Repaired, with a test, and all logs of all experiments are in now.
+What I had said from the smaller one, checked again:
+- "Nobody ever built a flyer with one half": still true up to PL15.
+- "A root that gives push 3 was never below 14 at 3.33 bps": **wrong**. It was 13 once (in a flyer with 21 segments, 14.75). So such a root is rare, but not impossible.
+- The table of the kinds of backs above has the new numbers.
+- `roles.py`, `role_test.py` and the burden were compared on the smaller database; not repeated.

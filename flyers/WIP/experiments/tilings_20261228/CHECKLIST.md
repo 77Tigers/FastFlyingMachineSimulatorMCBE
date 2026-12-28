@@ -6,10 +6,11 @@
 - [x] tools: `shift`, old blocks in breed.py, full screen: tested, notes, pushed (41d62d72)
 - [x] tilings of one segment, exact (`graph-construct tile`): N2, N3 all mixtures, N4 0 to 2 pulls; 3 and 4 pulls only from below
 - [x] tubes at N4: 11 or more with 2 pulls, the others not asked; wall at N4: PL10; N5: PL13 with 1 pull
-- [ ] tilings of two segments per box
+- [ ] tilings of two segments per box: not done
 - [x] pictures of the best tilings (`out/tiles.png`)
-- [ ] weird ideas for PL13, table in ../weird_20261228/NOTES.md. Open row: backs with only one half of the start times (`one_half.py`, `one_way.py "(1, 1, None)"`), other kinds of backs (`kinds.py`); race of the new `Space.dress` (`race.sh`)
-- [ ] RESEARCH_LOG, TO_APPLY, bank, memory; report at 13:00
+- [x] weird ideas for PL13, table in ../weird_20261228/NOTES.md: nothing below the record; new kinds of backs at 14.5 to 14.75
+- [x] RESEARCH_LOG, TO_APPLY, bank (3 flyers), memory
+- [ ] report at 13:00
 
 ## Log
 05:31 tiles exact; twins found; exact_layout.py keeps symmetries with a shift in time
@@ -19,3 +20,4 @@
 09:36 N3 kinds of backs run (islands3.txt); half family at 14.67, proof by the solver that its shape is done; battery, fork: no help
 10:05 copies of one tree are in tools/graphs.py (branch in the worktree), race against the version before
 11:17 second race with copies only at different times; twins of 14 at 14.75, solver proves the core as it is
+12:15 database had left out all logs of breed.py (70,000 builds): repaired, claims checked again

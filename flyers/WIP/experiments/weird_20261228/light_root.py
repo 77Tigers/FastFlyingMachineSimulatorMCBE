@@ -1,5 +1,5 @@
 """breed.py with roots that push little: light_root.py EXE OUT MINUTES JOBS --speed MOVES/CYCLE [--gives 2] [--twins] [START..]  (START before the options)
-A root (only pulled) that gives push 3 was never below PL14 at 3.33 bps, in 44,000 builds; with push 2 it was at 13. So here no root ever gives more than --gives pushes, and its child gets the other moves from pullers.
+A root (only pulled) that gives push 3 was below 14 only once at 3.33 bps, in 114,000 builds; with push 2 it is more often at 13. So here no root ever gives more than --gives pushes, and its child gets the other moves from pullers.
 --twins: only flyers of two equal halves (copies.py); a START that is too heavy at the root is still used, its children have to be right."""
 import os, sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), *4 * ['..']); sys.path.append(os.path.join(ROOT, 'tools')); import breed, copies, graphs
