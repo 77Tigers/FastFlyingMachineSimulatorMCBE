@@ -133,7 +133,7 @@ It can take the place of any two chains that hang on segments half a cycle apart
 
 **No swap helps: even the best one per flyer is 0.5 to 1.1 PL heavier.** Both parts are heavy: the front is at 16 instead of 13, and the old part gets heavier too, also the two segments that now have less to push (mostly 15 or 16). What I think, not tested: the front wants its two back segments close together, and in these flyers the two chains go their own ways; then glue has to bridge that. In the piece the two back segments stand right beside each other and weigh 11. So it wants a back that is made for it.
 
-## 9. A back for the front (`backfor.py`, `backs_help.py`, `last_pull.py`, `middle.py`, `kinds.py`)
+## 9. A back for the front (`backfor.py`, `backs_help.py`, `last_pull.py`, `middle.py`, `side.py`, `kinds.py`)
 Start: the graphs of the two fronts of section 7 (1 and 2 pushes per back segment) with ladders of up to 11 segments. In steps the flyer makes more of the 4 pulls of each back segment itself; at most 2 pushes per back segment; the back segments count too. Searches of 12 minutes on 5 threads each.
 
 | pulls per back segment from outside | best level | segments |
@@ -151,6 +151,7 @@ So the last pull costs the most, 1.75 with the same search time and 1.0 at the e
 - **Another segment for the last pull:** 40 builds on the best graphs with 1 missing pull, all 15.8 or more; from the blocks of the piece mostly worse than from nothing.
 - **A second pair of ladders on the same back segments** (1 push to each): 17.75 as a whole flyer, 15.92 with 1 pull from outside. Few builds.
 - **Ladders whose first segments get 2 pushes and 2 pulls**, to pass pulls back step by step: 15.5 with one such segment per ladder, 16.75 or more with two or three (324 builds, 20,000 steps).
+- **A dead end H beside segment 3 of each ladder** (`side.py`), pushed by segment 2, that makes the far pull on the other back so that segment 3 does not have to: heavier. 240 builds, 40,000 steps, 8 seeds per graph, the best of four kinds of H and 3 lengths against the same graphs without H: 14.50 against 13.88 with 1 pull from outside, 15.75 against 14.83 as a whole flyer. H is no light helper: it weighs 13 to 16 itself, as it has to reach back just as far. In the older logs whole flyers with such a dead end that pulls a back were not below 15.9 either (14.67 without, but from many more builds).
 - **1 push per back segment** is worse than 2 at every step: 14.5 against 12.9, 15.5 against 13.75, 16.5 against 15.75.
 - All good ones together, 15 more minutes on 12 threads: **14.67, 22 segments, one back segment with 2 pushes to one chain that splits further on, 3 blocks too many for PL14**; with two back segments 14.75, 18 segments, 4 blocks too many. Both 80/80 and in the bank. The first is a design of the search itself, not made from the front.
 
