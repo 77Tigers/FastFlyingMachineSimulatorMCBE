@@ -506,8 +506,7 @@ function stretching(heavy){
 function oddness(arrow){
   const {flyer:one,at}=now.byArrow.get(nameOf(arrow))??{},odd=!fresh()&&port.editing()&&one?.rows?.odd.find(([i])=>i===at);
   if(!odd)return '';
-  const act=arrow.kind,[,later]=odd,when=later===0?`they move at the same time`:later?`${arrow.src} moves ${later} rt after ${arrow.dst}`:'the other arrows do not leave it the right time';
-  return `${arrow.src} cannot ${act} ${arrow.dst} if all segments make their moves in a row: ${when}. Without this arrow the timing can be lighter`;
+  return odd[1]===0?`${arrow.src} and ${arrow.dst} move together`:odd[1]?`${arrow.src} moves ${odd[1]} rt after ${arrow.dst}`:'Does not fit the timing';
 }
 /** Can the segment of a dragged arrow push or pull this one, with all moves of all segments in a row? */
 function fits(from,to,kind){
@@ -577,10 +576,11 @@ function say(text){$('graph-note').textContent=text||(!graph.nodes.length&&port.
 let message='',messageTimer=0,wrongs=[],state={text:'',bad:false};
 function showState(){
   const building=port.editing()?state.text:'',parts=[...building?[building]:[],...wrongs];
-  const hint=hover?.arrow&&varies(hover.arrow)?`Not the same every cycle: ${rounded(hover.arrow.moves)} on average. Which piston fires first is random`:hover?.arrow&&oddness(hover.arrow)||'';
+  // What is wrong stays there while the mouse moves over arrows.
+  const bad=!!wrongs.length||!!building&&state.bad,arrow=!bad&&hover?.arrow,hint=arrow?varies(arrow)?`${rounded(arrow.moves)} on average, by chance`:oddness(arrow):'';
   $('graph-state').textContent=message||hint||parts.join(' · ')||(flyer?.graph&&!fresh()?'The flyer has another graph':'');
   $('graph-state').title=$('graph-state').textContent;
-  $('graph-state').classList.toggle('warning',!!message||!hint&&(!!wrongs.length||!!building&&state.bad));
+  $('graph-state').classList.toggle('warning',!!message||bad);
   $('graph-state').classList.toggle('idle',!message&&!parts.length);
 }
 function note(text){
