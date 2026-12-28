@@ -157,6 +157,14 @@ So the last pull costs the most, 1.75 with the same search time and 1.0 at the e
 
 **The front does not get us below PL14 this way.** It is light because others pull the back. Those pulls cost as much here as in any other flyer: with 2 pushes per back segment all layouts so far end between 14.67 and 14.85, and the PL14 record (13.9) has a back with 3 pushes.
 
+## 10. The rhythm of the back, on paper (`rhythm.py`, `back_rhythms.py`)
+Only timing, no blocks. At 3.33 bps there are three rhythms: `mmmmww`, `mmmwmw`, `mmwmmw`. Depth: push steps from a back.
+- In every rhythm one segment can make only one pull on a given other one per cycle, so a back always needs four different pullers.
+- With ladder steps of 3 or more pushes the four pulls on a back come at best from these depths: `mmmmww` alone 1 1 2 2, with an equal copy 0 1 1 1 (0 is the other back); `mmmwmw` alone 1 2 3 4, with a copy 0 1 1 2; `mmwmmw` impossible, also with a copy. So with steps of 3 the odd rhythms are further away, not closer.
+- Two equal copies, each back pushes two segments, and just those four segments make all pulls of both backs: impossible for `mmmmww` and `mmmwmw`; possible for `mmwmmw` with 1 push to each (4 ways, copies 6 ticks apart).
+- In the database, best whole flyers per rhythm of the back: `mmmmww` 13.86, `mmmwmw` 14.67, `mmwmmw` 16.00 (815 builds) and with two or more backs 17.75 (194 builds). Of `mmwmmw` with two backs that push two segments each: no build at all.
+- Not known: how the front segments get their other three moves; that may only move the far pulls one step ahead.
+
 ## What this says about the idea
 The three pushes are not what makes the back heavy, or not alone. A push that the back does not make has to be made by the front, for about the same price (counting law: a piston makes one move). What can be saved is power and connecting glue, and that depends on which segments stand beside the back.
 
