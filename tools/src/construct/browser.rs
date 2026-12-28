@@ -188,7 +188,7 @@ pub unsafe extern "C" fn gc_estimate(text: *const u8, length: usize) -> u32 {
     let read = std::str::from_utf8(bytes(text, length)).map_err(|e| e.to_string()).and_then(Graph::read);
     put(read.map(|(graph, wish)| Output { bytes: estimate(&graph, &wish).json(&graph).into_bytes(), ..Output::default() }))
 }
-/// Which arrows keep the segments of a graph from making all their moves in a row, and which others would not, see `Rows::json`; `null` if there is no
+/// Which arrows fit a graph whose segments make all their moves in a row, see `Rows::json`; `null` if there is no
 /// such timing for any graph. The graph is the one of `gc_estimate`.
 ///
 /// # Safety
@@ -196,7 +196,7 @@ pub unsafe extern "C" fn gc_estimate(text: *const u8, length: usize) -> u32 {
 #[no_mangle]
 pub unsafe extern "C" fn gc_rows(text: *const u8, length: usize) -> u32 {
     let read = std::str::from_utf8(bytes(text, length)).map_err(|e| e.to_string()).and_then(Graph::read);
-    put(read.map(|(graph, _)| Output { bytes: Rows::new(&graph).map_or("null".into(), |rows| rows.json(&graph)).into_bytes(), ..Output::default() }))
+    put(read.map(|(graph, _)| Output { bytes: Rows::new(&graph).map_or("null".into(), |rows| rows.json()).into_bytes(), ..Output::default() }))
 }
 /// The words with so many moves in a cycle, see `schedule::words`, with spaces between them.
 #[no_mangle]

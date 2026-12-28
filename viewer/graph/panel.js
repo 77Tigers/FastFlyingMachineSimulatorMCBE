@@ -504,15 +504,6 @@ function stretching(heavy){
   }
   return found;
 }
-/** Why an arrow keeps the segments from making all their moves in a row, which would be lighter; '' if it does not, if the flyer in view shows how it goes,
- * or if the graph has no timing yet: then other things are wrong first. */
-function oddness(arrow){
-  const {flyer:one,at}=now.byArrow.get(nameOf(arrow))??{};
-  if(fresh()||!port.editing()||!one?.timing?.words||!finished(one))return '';
-  const odd=one.rows.odd.find(([i])=>i===at);
-  if(!odd)return '';
-  return odd[1]===0?`${arrow.src} and ${arrow.dst} move together`:odd[1]?`${arrow.src} moves ${odd[1]} rt after ${arrow.dst}`:'Does not fit the timing';
-}
 /** Can the segment of a dragged arrow push or pull this one, with all moves of all segments in a row? */
 function fits(from,to,kind){
   const a=now.byName.get(from),b=now.byName.get(to);
@@ -582,7 +573,7 @@ let message='',messageTimer=0,wrongs=[],state={text:'',bad:false};
 function showState(){
   const building=port.editing()?state.text:'',parts=[...building?[building]:[],...wrongs];
   // What is wrong stays there while the mouse moves over arrows.
-  const bad=!!wrongs.length||!!building&&state.bad,arrow=!bad&&hover?.arrow,hint=arrow?varies(arrow)?`${rounded(arrow.moves)} on average, by chance`:oddness(arrow):'';
+  const bad=!!wrongs.length||!!building&&state.bad,arrow=!bad&&hover?.arrow,hint=arrow&&varies(arrow)?`${rounded(arrow.moves)} on average, by chance`:'';
   $('graph-state').textContent=message||hint||parts.join(' · ')||(flyer?.graph&&!fresh()?'The flyer has another graph':'');
   $('graph-state').title=$('graph-state').textContent;
   $('graph-state').classList.toggle('warning',!!message||bad);
@@ -1133,7 +1124,7 @@ function paint(){
   drawn.forEach(({arrow,line,status})=>{
     const extra=longer.arrows.get(nameOf(arrow));
     const {flyer:one,at,waiting}=now.byArrow.get(nameOf(arrow))??{},[a,b]=line.at(.5),on=(lit(arrow)||extra)&&'on',more=!after&&live!==null&&arrowFacts(arrow);
-    const path=el('path',{d:line.d,class:classes('arrow',arrow.kind,on,!fresh()&&(one?.open?.has(at)&&'open'),!fresh()&&waiting&&'waiting',!after&&oddness(arrow)&&'odd',editing&&hover?.arrow===arrow&&'hover',
+    const path=el('path',{d:line.d,class:classes('arrow',arrow.kind,on,!fresh()&&(one?.open?.has(at)&&'open'),!fresh()&&waiting&&'waiting',editing&&hover?.arrow===arrow&&'hover',
       !after&&stretched.has(arrow)&&'stretch',live!==null&&more?.ticks.includes(live)&&'firing',status),
       'stroke-width':strokeWidth(arrow.moves),...!isLine(arrow)&&{'marker-end':`url(#arrow-${arrow.kind})`}},layer);
     if(isLine(arrow)){painted?.arrows.push([path]);return;}

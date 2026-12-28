@@ -36,8 +36,8 @@ function answer({call,output},name,lines){
   return JSON.parse(out);
 }
 
-/** The function that says what keeps the segments of a graph from making all their moves in a row, the lightest timing from 3 bps on (see rows.rs): {odd: [arrow, how many
- * rt later the one that brings its pistons starts than its victim, or null], push, pull: per segment those that it can push or pull}, or null if no graph has such a timing. */
+/** The function that says which segments an arrow can go between if all of them make all their moves in a row, the lightest timing from 3 bps on (see rows.rs):
+ * {push, pull: per segment those that it can push or pull}, or null if no graph has such a timing. */
 export const rowsFinder=constructor=>(count,arrows,moves,cycle,{dots=[]}={})=>answer(constructor,'gc_rows',graphLines(count,arrows,moves,cycle,dots));
 
 /** The function that estimates a graph, every segment of which should move `moves` times in a cycle of `cycle` rt (those that get fewer are
