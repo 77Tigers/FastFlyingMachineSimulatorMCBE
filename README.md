@@ -63,6 +63,6 @@ They fly in our simulator, which follows the [rules of the game](docs/SIMULATION
 
 ## For developers
 
-The simulator and the builder are in Rust, the page is plain JavaScript with WebAssembly, and there is a small Python library. [How to build, test and find your way](docs/DEVELOPING.md), and [what we found out so far](flyers/RESEARCH_LOG.md).
+The simulator and the builder are in Rust, the page is plain JavaScript with WebAssembly, and there is a small Python library. [How to build, test and find your way](docs/DEVELOPING.md).
 
 [MIT licence](LICENSE)

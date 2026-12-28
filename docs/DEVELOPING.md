@@ -12,7 +12,6 @@ What is where:
 | [`flyers/extension_bank/`](../flyers/extension_bank/README.md) | parts of flyers with prescribed moves |
 | [`flyers/2way_bank/`](../flyers/2way_bank/) | flyers that can go both ways |
 | [`formal/`](../formal/README.md) | the simulator in Lean, and proofs about what no flyer can do |
-| [`flyers/RESEARCH_LOG.md`](../flyers/RESEARCH_LOG.md) | what is known, and what is being worked on |
 
 ## Quick start
 
