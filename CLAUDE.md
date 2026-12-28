@@ -11,6 +11,9 @@ somewhere, repair the score. Other numbers (`close`, loads, partners) are for pe
 
 **A finding is only done when it is applied.** Whoever finds something that makes flyers, predictions or searches better puts it into the shared tools (`tools/`, the page) wherever it can help, and tests it there. If it stays out, the notes say why. Findings that still have to be applied are in [docs/TO_APPLY.md](docs/TO_APPLY.md); look there before you start something new.
 
+**Never draw a flyer or a graph yourself**: no matplotlib cubes, no SVG, no HTML of your own. `python tools/picture.py OUT.png FILE..` takes the picture from our own page, so it has the blocks of the game: flyers, graphs (`.t`, page text, a line of a log), or both side by side (`--show both`).
+If it cannot show what you need, extend it or the page. Look at every picture before you show it. Charts of numbers (axes, bars) are fine with matplotlib.
+
 **Run the tests on your own computer before a push.** GitHub only runs them when something comes into master (or by hand), and that run has to pass: every `git push` says how the last one ended, so repair it if it failed. Never wait for a run. A test that needs a new package needs it in `.github/workflows/tests.yml` too.
 
 **General solutions work better.** Nothing that is made for one push limit, one speed or one timing (14, 12 ticks, mmmmww) if it can be made for all of them: the limit and the timing come from the flyer.

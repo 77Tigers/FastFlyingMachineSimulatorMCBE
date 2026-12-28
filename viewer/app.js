@@ -654,6 +654,37 @@ function frameCamera() {
   camera.position.set(center[0]+distance*.85,center[1]+distance*.65,center[2]+distance*.9);
   camera.lookAt(...center);
 }
+/** Looks at all blocks that are there now from this side, as close as it can: `turn` degrees around the flyer (0: from behind, 90: from its right), `height`
+ * degrees up. For tools/picture.py. */
+window.lookAtFlyer=(turn,height)=>{
+  const [around,up]=[turn,height].map(THREE.MathUtils.degToRad),away=new THREE.Vector3(-Math.cos(around)*Math.cos(up),Math.sin(up),Math.sin(around)*Math.cos(up));
+  camera.position.copy(away);camera.lookAt(0,0,0);
+  const back=camera.quaternion.clone().invert(),tall=Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*.94,wide=tall*camera.aspect;
+  const corners=[],box=new THREE.Box3(),placed=new THREE.Matrix4();
+  content.updateMatrixWorld(true);
+  content.traverse(object=>{
+    if(!object.geometry)return;
+    object.geometry.computeBoundingBox();
+    for(let n=0;n<(object.isInstancedMesh?object.count:1);n++){
+      if(object.isInstancedMesh)object.getMatrixAt(n,placed);else placed.identity();
+      const {min,max}=box.copy(object.geometry.boundingBox).applyMatrix4(placed.premultiply(object.matrixWorld));
+      for(let i=0;i<8;i++)corners.push(new THREE.Vector3(i&1?max.x:min.x,i&2?max.y:min.y,i&4?max.z:min.z).applyQuaternion(back));
+    }
+  });
+  // The planes through the edges of the picture touch the outermost corners: how far each of those goes out where z is 0.
+  const out=(axis,sign,slope)=>Math.max(...corners.map(at=>sign*at[axis]+at.z*slope));
+  const z=Math.max((out('x',1,wide)+out('x',-1,wide))/2/wide,(out('y',1,tall)+out('y',-1,tall))/2/tall);
+  // As much room on both sides in the picture, where what is near looks larger.
+  const middle=axis=>{
+    let [low,high]=[-1,1].map(sign=>sign*Math.max(...corners.map(at=>Math.abs(at[axis]))));
+    for(let i=0;i<40;i++){
+      const mid=(low+high)/2,seen=corners.map(at=>(at[axis]-mid)/(z-at.z));
+      if(Math.max(...seen)+Math.min(...seen)>0)low=mid;else high=mid;
+    }
+    return low;
+  };
+  cameraVelocity.set(0,0,0);camera.position.set(middle('x'),middle('y'),z).applyQuaternion(camera.quaternion);
+};
 /** Is all of the flyer in view? */
 function wholeInView(){
   camera.updateMatrixWorld();

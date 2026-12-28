@@ -7,7 +7,7 @@
 - [x] tilings of one segment, exact (`graph-construct tile`): N2, N3 all mixtures, N4 0 to 2 pulls; 3 and 4 pulls only from below
 - [x] tubes at N4: 11 or more with 2 pulls, the others not asked; wall at N4: PL10; N5: PL13 with 1 pull
 - [ ] tilings of two segments per box: not done
-- [x] pictures of the best tilings (`out/tiles.png`)
+- [x] pictures of the best tilings (`tiles.jpg`)
 - [x] weird ideas for PL13, table in ../weird_20261228/NOTES.md: nothing below the record; new kinds of backs at 14.5 to 14.75
 - [x] RESEARCH_LOG, TO_APPLY, bank (4 flyers), memory
 - [x] report at 13:00

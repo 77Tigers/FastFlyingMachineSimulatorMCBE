@@ -24,7 +24,13 @@ pub fn tile(options: &Options) {
         while let Some(shape) = shapes.get(next.fetch_add(1, Ordering::Relaxed)) {
             if want.load(Ordering::Relaxed) == 0 { return; }
             tiler.tiles(shape, most, &|p| want.load(Ordering::Relaxed) >> p & 1 == 1, &mut |tile| {
-                if all || want.fetch_and(!(1 << tile.pulls), Ordering::Relaxed) >> tile.pulls & 1 == 1 { println!("{}", write(&tiler, own, &tile)); }
+                if all || want.fetch_and(!(1 << tile.pulls), Ordering::Relaxed) >> tile.pulls & 1 == 1 { 
+                    println!("{}", write(&tiler, own, &tile));
+                    if let Some(out) = options.get("-o") {
+                        let piece = tiler.piece(&tile, options.number("--steps").unwrap_or(2));
+                        piece.flyer(tile.load).save(format!("{}_{}_pulls.flyer", out.trim_end_matches(".flyer"), tile.pulls)).unwrap();
+                    }
+                }
             }, &mut pairs);
         }
     };
