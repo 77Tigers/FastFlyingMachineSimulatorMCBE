@@ -525,6 +525,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl15/back_gives_two_pushes_17_segments_333.flyer": {
+      "sha256": "0136d4d5616abf1fdbb78a9a39c7e7493b9c66bc5997a19cc67197f03b2420fd",
+      "ticks": 10000,
+      "distance": 3332,
+      "speed_bps": 3.332,
+      "extensions": 56669,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl15/climbed_six_all_at_15.flyer": {
       "sha256": "dae4fa86af1199bec739a8624bce1cef357af1bbadc1ca2ca16c9161a4735bbf",
       "ticks": 10000,

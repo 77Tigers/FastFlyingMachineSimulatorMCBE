@@ -1,6 +1,6 @@
-"""Searches for a front that takes few pushes from the back and pulls it once. fronts.py EXE OUT MINUTES JOBS PUSHES [SIZES [MOST]]: PUSHES like 1,2 (how many the root may give, in all), SIZES like 3-9 (segments of the front), MOST: so many of them at most to one segment.
+"""Searches for a front that takes few pushes from the back and pulls it once. fronts.py EXE OUT MINUTES JOBS PUSHES [SIZES [MOST [PULLS]]]: PUSHES like 1,2 (how many the root may give, in all), SIZES like 3-9 (segments of the front), MOST: so many of them at most to one segment, PULLS: how many moves of the root the front makes (1).
 
-Segment 0 is the root of the back: one of its moves is a pull by the front, the other three are pulls by segments that something outside moves (the last three), so what those weigh does not count. Everybody else is moved by the front or by the root.
+Segment 0 is the root of the back: PULLS of its moves are pulls by the front, the others are pulls by segments that something outside moves (the last ones), so what those weigh does not count. Everybody else is moved by the front or by the root.
 The search itself is that of tools/breed.py with its score; only the designs and the changes are made here."""
 import collections, itertools, os, sys, threading, time
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), *4 * ['..']); sys.path.append(os.path.join(ROOT, 'tools'))
@@ -53,7 +53,7 @@ class Fronts(graphs.Space):
         given = sum(s == 0 for _, s in made.values())
         used = {s for _, s in made.values()}
         # Whoever helps nobody is no use, but as an end it may be.
-        return given in self.pushes and sum(v == 0 and s < n for (v, _), (_, s) in made.items()) == 1 and all(v in used for v in range(1, n)) and graphs.whole(self.graph((words, made)))
+        return given in self.pushes and sum(v == 0 and s < n for (v, _), (_, s) in made.items()) == 4 - OUTSIDE and all(v in used for v in range(1, n)) and graphs.whole(self.graph((words, made)))
 
     def fill(self, words, made, rng):
         """Lets somebody make every move that nobody makes: mostly those that are partners already."""
@@ -71,6 +71,15 @@ class Fronts(graphs.Space):
             made[v, t] = kind, s; friends[v].add(s); friends[s].add(v)
         return made
 
+    def pulled(self, words, ticks, made, n, rng):
+        """Somebody of the front pulls the root at these times."""
+        for t in ticks:
+            pullers = [s for s in range(1, n) if t in self.by['pull'][words[s], words[0]]]
+            if not pullers: return None
+            friends = {s for (v, _), (_, s) in made.items() if v == 0} | {v for (v, _), (_, s) in made.items() if s == 0}
+            made[0, t] = 'pull', rng.choices(pullers, [3 if s in friends else 1 for s in pullers])[0]
+        return made
+
     def design(self, size, rng):
         size = rng.choice(self.sizes)
         w = [self.root]
@@ -79,12 +88,11 @@ class Fronts(graphs.Space):
             if not near: return None
             w.append(rng.choice([x for x in near if x in self.plain] or near) if rng.random() < .75 else rng.randrange(len(self.words)))
         ticks = self.moves(self.root)
-        t = rng.choice(ticks)
-        pullers = [s for s in range(1, size + 1) if t in self.by['pull'][w[s], w[0]]]
-        if not pullers: return None
-        made, words = {(0, t): ('pull', rng.choice(pullers))}, list(w)
+        own = rng.sample(ticks, 4 - OUTSIDE)
+        made, words = self.pulled(w, own, {}, size + 1, rng), list(w)
+        if made is None: return None
         for u in ticks:
-            if u != t:
+            if u not in own:
                 made[0, u] = 'pull', len(words); words.append(next(x for x in self.plain if u in self.by['pull'][x, self.root]))
         made = self.fill(words, made, rng)
         return ((words, made), self.cost(words, made)) if made and self.fine(words, made) else None
@@ -102,17 +110,18 @@ class Fronts(graphs.Space):
             made[v, t] = rng.choice(how), n
         elif kind < .35 and n > 2:
             gone = rng.randrange(1, n)
-            if made[0, next(t for t in self.moves(words[0]) if made[0, t][1] < n)][1] == gone: return None
             del words[gone]
             down = lambda s: s - (s > gone)
             made = {(down(v), t): (k, down(s)) for (v, t), (k, s) in made.items() if gone not in (v, s)}
         elif kind < .5:  # another word
             v = rng.randrange(1, n); words[v] = rng.randrange(len(self.words))
             made = {(x, t): (k, s) for (x, t), (k, s) in made.items() if x != v and (s != v or t in self.by[k][words[s], words[x]])}
-            if sum(x == 0 for x, _ in made) < 4: return None
+        elif kind < .6:  # somebody else pulls the root
+            own = [t for t in self.moves(words[0]) if made[0, t][1] < n]; del made[0, rng.choice(own)]
         else:
             for _ in range(1 + graphs.some(rng, 1)): made.pop(rng.choice([m for m in made if m[0]]), None)
-        made = self.fill(words, made, rng)
+        made = self.pulled(words, [t for t in self.moves(words[0]) if (0, t) not in made], made, len(words) - OUTSIDE, rng)
+        made = made and self.fill(words, made, rng)
         return (words, made) if made and self.fine(words, made) else None
 
 
@@ -144,6 +153,7 @@ def build(exe, graph, steps, seed, path, builders=1, old=None, seconds=None):
 if __name__ == '__main__':
     exe, out, minutes, jobs, pushes = os.path.abspath(sys.argv[1]), sys.argv[2], float(sys.argv[3]), int(sys.argv[4]), {int(p) for p in sys.argv[5].split(',')}
     low, high = map(int, (sys.argv[6] if len(sys.argv) > 6 else '3-9').split('-'))
+    if len(sys.argv) > 8: OUTSIDE = 4 - int(sys.argv[8])
     graphs.build, next_step.USUAL, next_step.REFERENCE = build, 9, 1500  # these are small: more of them say more than longer ones
     breed.ONWARD = ()  # every build from nothing: they are small
     os.makedirs(os.path.join(out, 'flyers'), exist_ok=True)
