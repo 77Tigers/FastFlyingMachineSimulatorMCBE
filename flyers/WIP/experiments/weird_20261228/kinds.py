@@ -13,7 +13,7 @@ if __name__ == '__main__':
         if way[0] == a.roots and graphs.whole(g): found[way + (norm(g[0][0]),)][graphs.text(g)] = d[1], g
     burden = lambda g: (graphs.estimate(a.exe, g) or {}).get('burden', 99); kinds = {}
     with ThreadPoolExecutor(a.jobs) as pool:
-        for k, all_ in found.items():
+        for k, all_ in sorted(found.items(), key=lambda x: min(c for c, _ in x[1].values()))[:3 * a.most]:
             some = sorted(all_.values(), key=lambda x: x[0])[:4 * a.per]; kinds[k] = sorted(zip(pool.map(lambda x: burden(x[1]), some), range(len(some)), [g for _, g in some]))[:a.per]
     kinds = sorted(kinds.items(), key=lambda x: x[1][0][0])[:a.most]; print(len(found), 'kinds;', *[f'{k}: {b[0][0]:.1f}' for k, b in kinds[:20]], sep='\n  ', flush=True)
     helix.run(a, 'kinds', [(str(k), g) for k, b in kinds for _, _, g in b])

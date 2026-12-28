@@ -29,6 +29,8 @@ More of them (morning of the 28th):
 | Only roles that were at 13 before (`anneal.py --limit 13`) | table of roles | 16.8 to 20: a role says little, its neighbours decide |
 
 ## Half of the start times is missing (`classes.py`)
+![clocks](clocks.png)
+
 A segment that is pushed for all its moves starts 4 ticks before its pusher. At N3 and N5 (cycles of 10 and 14 ticks) a chain of such pushes comes along all start times. **At N2 and N4 (8 and 12 ticks) it only ever gets every second one.** But a root wants a
 puller for each of its moves, and those have to start 2, 4, 6 and 8 ticks after it: half of them are of the other half. So an N4 flyer needs one of two things:
 - a **bridge**: a segment that does not make its moves in a row and stands between the halves. Of all 4854 different graphs up to PL16 nearly every one with a single root has exactly one bridge;
@@ -68,3 +70,8 @@ In the 4+0 4+3 flyer the other half of the start times does nothing: nobody need
 ### Twins again
 - `odd_twins.py`: twins whose roots have the odd word, so that the other twin gives what Q gave: 15.5 with 12 to 16 segments.
 - `copies.py` from there drew a design with **roots that pull each other**: root pulled by its segments 1 and 2, and by the other root and its segment 1. PL15 (14.83) at the first build of 12,000 steps, then 14.75 with 22 segments.
+
+### What the four heavy segments are heavy from (`off.sh`)
+The solver may leave out one rule at a time, with two of the four heavy segments free, the rest as it is. Without the need for power they lose 3 or 4 blocks each. Without the rule that a segment has to be in one piece the root loses 5 and segment 3 loses 5. Everything else saves 1 at most.
+So a heavy segment is heavy from connecting glue and from redstone. In the tilings a segment with four pistons needs one redstone block in all, as neighbours share it.
+- **A battery** (`battery.py`): one more segment beside them that light segments pull along and that only brings redstone. It does not pay: 15.75 at best against 14.75 without it (429 tries), at the record's graphs 14.5 against 13.9 (127 tries). It is a second root, with four more pistons and pullers that reach far back.

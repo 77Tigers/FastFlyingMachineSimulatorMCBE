@@ -1,0 +1,2 @@
+# Which rule costs the blocks? The exact solver with one rule left out at a time: off.sh FLYER PL "FREE FREE .." SECONDS   (what comes out does not fly)
+cd "$(dirname "$0")/../../../.."; for f in $3; do for o in "" stick blocks power quiet carry near pistons whole; do echo "free $f without ${o:-nothing}: $(timeout $(($4+40)) python tools/exact_layout.py $1 --pl $2 --free $f --near 2 --shift 2 --time $4 --jobs 3 --lazy --exe $PWD/target/release/graph-construct.exe ${o:+--off $o} 2>&1 | grep over | sed 's/.*clashes: //' | cut -c1-110 | tail -1)"; done; done
