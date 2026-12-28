@@ -2,7 +2,7 @@
 
     python tools/breed.py EXE OUT MINUTES JOBS --speed MOVES/CYCLE [START..]
 
-The steps: build a new design of some size, build a changed copy of a graph, or build a graph again, each with a few or many steps; or go on from the blocks of a flyer that this search has built (`on`), also with a changed graph (`change`), which takes far fewer steps. START, if there are any: flyers, timing files (.t) or logs (.jsonl) whose graphs and builds are known from the beginning.
+The steps: build a new design of some size, build a changed copy of a graph, or build a graph again, each with a few or many steps; or go on from the blocks of a flyer that this search has built (`on`), also with a changed graph (`change`), which takes far fewer steps. START, if there are any: flyers, timing files (.t) or logs (.jsonl) whose graphs and builds are known from the beginning. A log has to be whole: the search also learns from it how much more steps help, and a selection of light builds teaches it that they do not (one search then did 742 short builds of 761).
 OUT/log.jsonl has all builds, OUT/flyers the light ones; the same command again goes on with them."""
 import argparse, collections, hashlib, json, math, os, random, subprocess, sys, threading, time
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))

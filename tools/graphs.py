@@ -239,9 +239,10 @@ class Space:
 
     def design(self, size, rng):
         """A random graph with few partners per segment, as a partner weighs about one block, however many moves the two make for each other: a tree of pushes from one root that is only pulled, and the moves that are left are made by whoever costs least.
-        Half of them are several equal copies of such a tree, each some ticks after the one before: one tree often lacks start times that a copy of it has. (inner graph, cost), or None if this try gave none."""
+        Half of them are several equal copies of such a tree, each some ticks after the one before: one tree often lacks start times that a copy of it has. Copies at the same time would lend each other nothing. (inner graph, cost), or None if this try gave none."""
         copies = 1 if rng.random() < .5 else 2 + some(rng, 1)
-        ticks = rng.choice([t for t in range(0, self.cycle, 2) if copies * t % self.cycle == 0])
+        ticks = [t for t in range(2, self.cycle, 2) if copies * t % self.cycle == 0]
+        copies, ticks = (copies, rng.choice(ticks)) if ticks else (1, 0)
         size = max(1, round(size / copies))
         nodes = self.tree(size, rng, some(rng, size / 10))
         made = nodes and self.dress(nodes, copies, ticks)

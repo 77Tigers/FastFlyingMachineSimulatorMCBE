@@ -79,3 +79,11 @@ So a heavy segment is heavy from connecting glue and from redstone. In the tilin
 ### More with one half
 - 577 steps of `evolve.py`, 40 more minutes of `one_way.py` and plain repeats of 4,000 steps: 14.67 (19 segments, only the root and segments 2 and 3 at 15). The solver, with two or three of them free: proof for each set that it cannot be lighter with blocks up to 2 from where they are. So this shape of the core is as light as it gets there.
 - **Two chains in front of the root** (`one_half_fork.py`), so that segments 1 to 3 share their jobs: all 236 ways, 15.67 with 12 segments. No better.
+
+**A mistake of mine:** `pool_run` got only the light builds of all logs as a start. From those the score learned that more steps do not help, and it did 742 builds of 12,000 steps out of 761. `half4` had a bit of the same. A start log has to be whole; `breed.py` says so now. `pool_run2` is the same with whole logs.
+
+### Applied: equal copies in `breed.py`
+`race_twins.sh`: `copies.py` (only equal copies) against `breed.py`, 4 jobs, 8 minutes, from nothing: N4 14.75 against 16.67 and 14.83 against 15.88. N2 7.50 against 6.50 and 7.75 against 6.50, as the lightest there have only 3 segments.
+So now half of the designs in `Space.design` are 2, 3 or more equal copies of one tree, any number and any shift that closes, and `Space.child` changes them alike (tests/test_graphs.py). `race.sh`, before and after:
+
+TABLE

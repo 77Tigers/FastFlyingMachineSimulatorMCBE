@@ -18,7 +18,7 @@ All copies turned the same way, mmww, mmmww, mmmmww. Every number is exact: one 
 | N4 (3.33 bps) | 10 | 10 | 10 | 12 or more | 13 or more |
 | N5 (3.57 bps) | 14 or more | **13** | ? | ? | ? |
 
-N5 is not finished: 13 was found with 6 blocks of its own, at 12 there is nothing with 5 (see `out/more5.txt` for 6); 0 pulls was asked at 13 with 5. N4 with 3 pulls: nothing at 12 with 6.
+N5 is not finished: 13 was found with 6 blocks of its own; at 12 there is nothing with up to 6 for 0, 1 and 2 pulls; 0 pulls was asked at 13 with 5 only. N4 with 3 pulls: nothing at 12 with up to 6 (7 was cut off after 15 minutes), with 4 pulls nothing at 13 with 6 (`more.sh`).
 
 ![tiles](tiles.png)
 Left one segment: green glue, red redstone, brown and dark green the pistons that push and pull it. Right a piece of the endless flyer, one colour per segment. (`picture.py`) What one sees:
