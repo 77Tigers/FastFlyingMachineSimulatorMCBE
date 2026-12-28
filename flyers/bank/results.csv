@@ -301,3 +301,6 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 23,nine_ladders_63_segments_333,0,3333,3333,1261,210001
 15,back_gives_two_pushes_17_segments_333,3,3335,3332,238,56669
 15,odd_back_one_push_each_19_segments_333,5,3338,3333,261,63334
+15,front_with_own_back_12_segments_333,7,3341,3334,166,39999
+15,back_gives_two_pushes_22_segments_333,11,3345,3334,304,73333
+15,two_backs_two_pushes_each_18_segments_333,7,3340,3333,247,60000

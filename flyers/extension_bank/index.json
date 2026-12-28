@@ -36655,6 +36655,277 @@
       },
       "path": "flyers/extension_bank/n4/n4_40",
       "note": "front of two ladders with 2 pushes per back segment; the back segments are in it, and three of the pulls of each come from outside"
+    },
+    {
+      "id": "n4_41",
+      "family": "N4",
+      "period_ticks": 12,
+      "advance": 4,
+      "bps": 3.333,
+      "key": "N4|C:mmmmww/mwwmmm|S:mmmmww|push@0|T:mmmmww*16",
+      "source_flyer": null,
+      "cells": 241,
+      "recurrence": "bounded",
+      "boundary_envelope": {
+        "min": [
+          3,
+          -2,
+          11
+        ],
+        "max": [
+          29,
+          11,
+          21
+        ]
+      },
+      "ports": [
+        {
+          "name": "s0",
+          "role": "output",
+          "at": [
+            5,
+            4,
+            18
+          ],
+          "word": "mmmmww"
+        },
+        {
+          "name": "s1",
+          "role": "output",
+          "at": [
+            8,
+            2,
+            16
+          ],
+          "word": "mmwwmm"
+        },
+        {
+          "name": "s2",
+          "role": "output",
+          "at": [
+            11,
+            1,
+            15
+          ],
+          "word": "wwmmmm"
+        },
+        {
+          "name": "s3",
+          "role": "output",
+          "at": [
+            13,
+            3,
+            14
+          ],
+          "word": "mmmmww"
+        },
+        {
+          "name": "s4",
+          "role": "output",
+          "at": [
+            16,
+            2,
+            15
+          ],
+          "word": "mmwwmm"
+        },
+        {
+          "name": "s5",
+          "role": "output",
+          "at": [
+            20,
+            3,
+            17
+          ],
+          "word": "wwmmmm"
+        },
+        {
+          "name": "s6",
+          "role": "output",
+          "at": [
+            22,
+            3,
+            16
+          ],
+          "word": "mmmmww"
+        },
+        {
+          "name": "s7",
+          "role": "output",
+          "at": [
+            26,
+            3,
+            17
+          ],
+          "word": "mmwwmm"
+        },
+        {
+          "name": "s8",
+          "role": "output",
+          "at": [
+            6,
+            5,
+            14
+          ],
+          "word": "mwwmmm"
+        },
+        {
+          "name": "s9",
+          "role": "output",
+          "at": [
+            8,
+            7,
+            16
+          ],
+          "word": "wmmmmw"
+        },
+        {
+          "name": "s10",
+          "role": "output",
+          "at": [
+            10,
+            8,
+            17
+          ],
+          "word": "mmmwwm"
+        },
+        {
+          "name": "s11",
+          "role": "output",
+          "at": [
+            14,
+            6,
+            18
+          ],
+          "word": "mwwmmm"
+        },
+        {
+          "name": "s12",
+          "role": "output",
+          "at": [
+            16,
+            7,
+            17
+          ],
+          "word": "wmmmmw"
+        },
+        {
+          "name": "s13",
+          "role": "output",
+          "at": [
+            19,
+            6,
+            15
+          ],
+          "word": "mmmwwm"
+        },
+        {
+          "name": "s14",
+          "role": "output",
+          "at": [
+            23,
+            6,
+            16
+          ],
+          "word": "mwwmmm"
+        },
+        {
+          "name": "s15",
+          "role": "output",
+          "at": [
+            26,
+            6,
+            15
+          ],
+          "word": "wmmmmw"
+        },
+        {
+          "name": "s16",
+          "role": "input",
+          "at": [
+            11,
+            0,
+            16
+          ],
+          "word": "wwmmmm",
+          "caps": [
+            null,
+            null,
+            12,
+            12,
+            12,
+            12
+          ]
+        },
+        {
+          "name": "s17",
+          "role": "input",
+          "at": [
+            8,
+            5,
+            16
+          ],
+          "word": "mwwmmm",
+          "caps": [
+            10,
+            null,
+            null,
+            10,
+            10,
+            10
+          ]
+        },
+        {
+          "name": "s18",
+          "role": "input",
+          "at": [
+            10,
+            9,
+            16
+          ],
+          "word": "mmmwwm",
+          "caps": [
+            12,
+            12,
+            12,
+            null,
+            null,
+            12
+          ]
+        },
+        {
+          "name": "s19",
+          "role": "input",
+          "at": [
+            7,
+            4,
+            16
+          ],
+          "word": "mmmmww",
+          "caps": [
+            10,
+            10,
+            10,
+            10,
+            null,
+            null
+          ]
+        }
+      ],
+      "prescribed_strokes_per_period": 16,
+      "reference": {
+        "endogenous_max_load": 13,
+        "orders_80_samples": {
+          "before_natural": true,
+          "after_natural": true,
+          "interleaved": true
+        }
+      },
+      "best": {
+        "status": "own design, graph constructor (special_front_20261228)"
+      },
+      "path": "flyers/extension_bank/n4/n4_41",
+      "note": "two ladders of 8 with 2 pushes per back segment; the back segments are in it, and two of the pulls of each come from outside"
     }
   ]
 }

@@ -133,6 +133,29 @@ It can take the place of any two chains that hang on segments half a cycle apart
 
 **No swap helps: even the best one per flyer is 0.5 to 1.1 PL heavier.** Both parts are heavy: the front is at 16 instead of 13, and the old part gets heavier too, also the two segments that now have less to push (mostly 15 or 16). What I think, not tested: the front wants its two back segments close together, and in these flyers the two chains go their own ways; then glue has to bridge that. In the piece the two back segments stand right beside each other and weigh 11. So it wants a back that is made for it.
 
+## 9. A back for the front (`backfor.py`, `backs_help.py`, `last_pull.py`, `middle.py`, `kinds.py`)
+Start: the graphs of the two fronts of section 7 (1 and 2 pushes per back segment) with ladders of up to 11 segments. In steps the flyer makes more of the 4 pulls of each back segment itself; at most 2 pushes per back segment; the back segments count too. Searches of 12 minutes on 5 threads each.
+
+| pulls per back segment from outside | best level | segments |
+|---|---|---|
+| 3 (section 7) | 12 | 8 |
+| 2 | 12.90, PL13, 80/80 in all three orders (extension bank n4_41) | 16 |
+| 1 | 13.75, PL14 (not run in the simulator) | 22 |
+| 0, a whole flyer | 15.50 after 12 minutes, 14.75 after all searches below | 16, 18 |
+
+So the last pull costs the most, 1.75 with the same search time and 1.0 at the end.
+
+**Who can make the pulls.** By timing the four moves of a back segment can only be made by: segment 1, 4, 7.. of the own ladder; 2, 5, 8.. of the own; 1, 4, 7.. of the other; 3, 6, 9.. of the other or the other back segment itself. So one pull has to reach back over three segments, or the back segments pull each other.
+
+- **Back segments that pull each other:** better with 4 or 5 segments per ladder (16.75 against 17.75, 15.5 against 16.5; 40,000 steps, 4 seeds), no better with 6 or 8. Whole flyers from there come to 14.83 with 12 segments, but the best one has the pull by segment 3 again.
+- **Another segment for the last pull:** 40 builds on the best graphs with 1 missing pull, all 15.8 or more; from the blocks of the piece mostly worse than from nothing.
+- **A second pair of ladders on the same back segments** (1 push to each): 17.75 as a whole flyer, 15.92 with 1 pull from outside. Few builds.
+- **Ladders whose first segments get 2 pushes and 2 pulls**, to pass pulls back step by step: 15.5 with one such segment per ladder, 16.75 or more with two or three (324 builds, 20,000 steps).
+- **1 push per back segment** is worse than 2 at every step: 14.5 against 12.9, 15.5 against 13.75, 16.5 against 15.75.
+- All good ones together, 15 more minutes on 12 threads: **14.67, 22 segments, one back segment with 2 pushes to one chain that splits further on, 3 blocks too many for PL14**; with two back segments 14.75, 18 segments, 4 blocks too many. Both 80/80 and in the bank. The first is a design of the search itself, not made from the front.
+
+**The front does not get us below PL14 this way.** It is light because others pull the back. Those pulls cost as much here as in any other flyer: with 2 pushes per back segment all layouts so far end between 14.67 and 14.85, and the PL14 record (13.9) has a back with 3 pushes.
+
 ## What this says about the idea
 The three pushes are not what makes the back heavy, or not alone. A push that the back does not make has to be made by the front, for about the same price (counting law: a piston makes one move). What can be saved is power and connecting glue, and that depends on which segments stand beside the back.
 
