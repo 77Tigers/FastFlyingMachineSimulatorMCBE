@@ -1,5 +1,7 @@
 # FastFlyer
 
+**[Open FastFlyer in your browser](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/)**: watch the flyers of the bank, edit them, or draw a graph and get a flyer. Nothing to install.
+
 Slime and honey block flyers for Minecraft: a simulator, a builder that makes a flyer from a graph, a page to see and edit both, and a bank of the best flyers.
 
 **Push limit (PL)** is the heaviest move that a flyer needs, **bps** its speed in blocks per second. Lower PL at the same speed is better.
