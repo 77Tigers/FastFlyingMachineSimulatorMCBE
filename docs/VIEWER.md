@@ -72,7 +72,7 @@ free. Every builder keeps the lightest few flyers of every size and changes one 
 brought nothing lower. `graph-construct explore FLYER SECONDS [SEED] [OUT]` does the same.
 The **blocks** below it are what a new flyer may be made of: a click leaves one out. A timing file has a line `without honey rod` for that, `explore` takes
 `--without honey,rod`. With Explore that goes for pistons and sticky pistons as well; otherwise the arrows say which pistons there are.
-**Moves** and **Cycle** below the graph are what every segment should get and in how many rt; empty they are the most that one gets, and the usual cycle for it. Opening or pasting a finished graph fills in the moves, so one move too many is marked at its segment (`5 of 4 moves`, the estimate leaves it out) and does not make it another, faster flyer. An orange arrow keeps the segments from making all their moves in a row; while an arrow is dragged, segments that it would not fit fade.
+**Moves** and **Cycle** below the graph are what every segment should get and in how many rt; empty they are the most that one gets, and the usual cycle for it. Opening or pasting a finished graph fills in the moves, so one move too many is marked at its segment (`5 of 4 moves`, the estimate leaves it out) and does not make it another, faster flyer. In a graph that works, an orange arrow keeps the segments from making all their moves in a row, which would be lighter; while an arrow is dragged, segments that it would not fit fade.
 
 **Suggestions** are small changes of the graph that should lower the PL and keep the speed: `suggest.js` searches up to three
 changes together by the estimate, from four suggesters (shorten a long heavy segment, give the second pusher the power, fewer partners,

@@ -58,6 +58,8 @@ function tidyDots(graph){
   }
 }
 const flyersIn=graph=>flyersOf(graph.nodes.length,numbered(graph),graph.moves).filter(({got})=>got.some(moves=>moves));
+/** Does every segment of a flyer get the moves that it should? */
+const finished=({got,moves})=>got.every(value=>Math.abs(value-moves)<1e-6);
 /** A finished graph says how many moves its segments should get, so that one move too many does not make it another flyer. */
 const settled=graph=>({...graph,moves:graph.moves??evenMoves(graph.nodes.length,numbered(graph))});
 /** What makes graphs the same: all but where the segments are drawn. */
@@ -502,9 +504,12 @@ function stretching(heavy){
   }
   return found;
 }
-/** Why an arrow keeps the segments from making all their moves in a row, which would be lighter; '' if it does not, or if the flyer in view shows how it goes. */
+/** Why an arrow keeps the segments from making all their moves in a row, which would be lighter; '' if it does not, if the flyer in view shows how it goes,
+ * or if the graph has no timing yet: then other things are wrong first. */
 function oddness(arrow){
-  const {flyer:one,at}=now.byArrow.get(nameOf(arrow))??{},odd=!fresh()&&port.editing()&&one?.rows?.odd.find(([i])=>i===at);
+  const {flyer:one,at}=now.byArrow.get(nameOf(arrow))??{};
+  if(fresh()||!port.editing()||!one?.timing?.words||!finished(one))return '';
+  const odd=one.rows.odd.find(([i])=>i===at);
   if(!odd)return '';
   return odd[1]===0?`${arrow.src} and ${arrow.dst} move together`:odd[1]?`${arrow.src} moves ${odd[1]} rt after ${arrow.dst}`:'Does not fit the timing';
 }
@@ -658,7 +663,7 @@ function wantFlyer(){
 function problem(){
   const [one,...more]=now.flyers;
   return !one?'Draw some arrows first':more.length?'These are separate flyers: connect them, or delete all but one'
-    :one.nodes.length<segmentsOf(graph).length?'Some segments have no arrows':one.got.some(value=>Math.abs(value-one.moves)>1e-6)?'Every segment needs the same number of moves'
+    :one.nodes.length<segmentsOf(graph).length?'Some segments have no arrows':!finished(one)?'Every segment needs the same number of moves'
     :one.arrows.some(arrow=>arrow.moves%1)?'Arrows need whole numbers of moves':one.timing&&!one.timing.words?one.timing.complete?'No timing works for this graph':'Found no timing for this graph':'';
 }
 /** `on`: the flyer in view is one of this graph, look for a lighter one. */
@@ -795,7 +800,7 @@ function plAfter(one){
 }
 function wantAdvice(){
   const [one,...more]=now.flyers,fixed=$('may').value==='same'||locked.size>0,open=port.editing()&&!exploring()&&!fixed;
-  const whole=open&&one&&!more.length&&one.nodes.length===segmentsOf(graph).length&&one.got.every(value=>Math.abs(value-one.moves)<1e-6)
+  const whole=open&&one&&!more.length&&one.nodes.length===segmentsOf(graph).length&&finished(one)
     &&one.arrows.every(arrow=>arrow.moves%1===0)&&Number.isInteger(one.cycle)&&2*one.moves<one.cycle;
   const ready=whole&&!one.pending&&one.timing?.words,key=ready?JSON.stringify([one.dots,one.arrows,one.cycle,one.job.prefer.map(word=>word?.join('')??'')]):'';
   if(key===advice.key)return check();
