@@ -86,4 +86,15 @@ So a heavy segment is heavy from connecting glue and from redstone. In the tilin
 `race_twins.sh`: `copies.py` (only equal copies) against `breed.py`, 4 jobs, 8 minutes, from nothing: N4 14.75 against 16.67 and 14.83 against 15.88. N2 7.50 against 6.50 and 7.75 against 6.50, as the lightest there have only 3 segments.
 So now half of the designs in `Space.design` are 2, 3 or more equal copies of one tree, any number and any shift that closes, and `Space.child` changes them alike (tests/test_graphs.py). `race.sh`, before and after:
 
-TABLE
+| 4 jobs, 8 minutes | seed 1 before | after | seed 2 before | after |
+| --- | --- | --- | --- | --- |
+| N4 | 16.00 | **14.88** | 16.00 | **15.50** |
+| N5 | 19.75 | 19.83 | 19.80 | 19.75 |
+| N3 | 10.83 | 10.89 | 11.00 | 11.50 |
+| N2 | 6.67 | 7.00 | 6.50 | 6.50 |
+
+At N3 and N5 one tree has all start times, and copies *at the same time* gave nothing but twice as much to build. So now copies are always at different times (then N3 and N5 mostly get single trees), and once more with other seeds:
+
+TABLE3
+
+With `pool_run2` a design from nothing was at 14.88 after its first 12,000 steps: twins of 14, root pulled by its own 1 and 2 and by 1 and 3 of the other one. After more steps 14.75: only the root and segment 2 of each twin at 15. The solver uses the symmetry: with root, segments 1 and 2 free at the same time it needed 81 seconds to prove that nothing is lighter with blocks up to 2 away.

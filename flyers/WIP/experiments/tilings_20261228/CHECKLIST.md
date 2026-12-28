@@ -5,7 +5,7 @@
 
 - [x] tools: `shift`, old blocks in breed.py, full screen: tested, notes, pushed (41d62d72)
 - [x] tilings of one segment, exact (`graph-construct tile`): N2, N3 all mixtures, N4 0 to 2 pulls; 3 and 4 pulls only from below
-- [ ] open: tubes (bundles of turned chains) at N4, `tubes.sh` runs
+- [x] tubes at N4: 11 or more with 2 pulls, the others not asked; wall at N4: PL10; N5: PL13 with 1 pull
 - [ ] tilings of two segments per box
 - [x] pictures of the best tilings (`out/tiles.png`)
 - [ ] weird ideas for PL13, table in ../weird_20261228/NOTES.md. Open row: backs with only one half of the start times (`one_half.py`, `one_way.py "(1, 1, None)"`), other kinds of backs (`kinds.py`); race of the new `Space.dress` (`race.sh`)
@@ -17,3 +17,5 @@
 07:08 one_half.py: a new kind of back (root with an odd word, one half, no bridge): PL15 with 4 at 15 in ten minutes from nothing
 07:35 graphs.Space.dress lets left over moves be pushed too; race against the old one runs
 09:36 N3 kinds of backs run (islands3.txt); half family at 14.67, proof by the solver that its shape is done; battery, fork: no help
+10:05 copies of one tree are in tools/graphs.py (branch in the worktree), race against the version before
+11:17 second race with copies only at different times; twins of 14 at 14.75, solver proves the core as it is
