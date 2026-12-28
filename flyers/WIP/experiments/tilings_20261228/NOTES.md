@@ -21,7 +21,7 @@ All copies turned the same way, mmww, mmmww, mmmmww. Every number is exact: one 
 N5 is not finished: 13 was found with 6 blocks of its own; at 12 there is nothing with up to 6 for 0, 1 and 2 pulls; 0 pulls was asked at 13 with 5 only. N4 with 3 pulls: nothing at 12 with up to 6 (7 was cut off after 15 minutes), with 4 pulls nothing at 13 with 6 (`more.sh`).
 
 ![tiles](tiles.png)
-Left one segment: green glue, red redstone, brown and dark green the pistons that push and pull it. Right a piece of the endless flyer, one colour per segment. (`picture.py`) What one sees:
+One segment and the pistons that move it, right before it starts, and the same with the copies that carry those pistons. The flyer goes to the right. (`picture.py`) What one sees:
 - **4, 7, 10, 13: every further move in a row costs 3 PL**, with one pull each time.
 
 - **Mixing helps, only pulling is terrible.** One pull is the best or as good as the best everywhere. With only pulls it is 3 to 4 PL worse, because a sticky piston that has just pulled still touches the segment, which then carries it along
