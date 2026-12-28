@@ -104,6 +104,21 @@ The best graph of each search, built from nothing with more and more steps per s
 
 The best flyer of the 39 segments was made by going on from the blocks of others. From nothing even 9 times the steps do not come closer than 16.0 in any of 15 builds: **a flyer that exists is 1 PL lighter than what the builder finds for its graph.** With 19 and 24 segments the lightest builds come within 0.1 of it. With 44 there is no such gap, but there the search itself had only a few minutes, so perhaps nobody has found the light one yet. And the two large ones still gain at 108,000 steps, the small ones do not. So yes, the builder struggles with large ones, by up to 1 PL here. That is not all of it: with that 1 PL the large ones are about as good as the small ones, not better.
 
+## 7. The PL12 front: two ladders that help each other (`bricks.py`, `family.py`, `check.py`)
+Back to the front alone: only its own segments count, with a cap on the pushes that all back segments give together. `bricks.py`, 10 minutes each: 2 pushes in total 13.83 (18 segments), 4 (2 back segments with 2 each) 12.75, 6 (3 each) 9.5. The good ones with 4 were all the same: **two ladders half a cycle apart, whose first segments pull each other** (or are pulled by each other's second). A ladder can only make every second start time; here the other one makes the missing pull.
+`family.py` then built all 22 graphs of that kind per length, and the best with more tries (80,000 steps):
+
+| segments per ladder | front (all segments) | the two back segments |
+| --- | --- | --- |
+| 3 | **12 12 12 12 11 11** | **12, 12** |
+| 4 | 12 12 12 12 12 12 10 10 | 13, 13 |
+| 5 | 13 13 and eight of 12 or less | 12, 12 |
+
+![the PL12 front](fronts/pl12_front.jpg)
+**The first one is in the extension bank as [n4_40](../../../extension_bank/n4/n4_40/NOTES.md)**: 80 of 80 samples in all three orders at push limit 12, in the simulator. `check.py` makes such a contract of any piece. Section 1 only had fronts of one back segment, so it said 13.5 for 2 pushes; that was the wrong family, not a limit.
+
+What is still missing for a flyer: each of the two back segments is pulled three times from outside. With 1 push per back segment (2 in total) the lightest front is at **PL13** (13 six times, 12 twice; 4 segments per ladder), and its back segments weigh only 11, also seen in the simulator (`fronts/one_push_pl13.*`).
+
 ## What this says about the idea
 The three pushes are not what makes the back heavy, or not alone. A push that the back does not make has to be made by the front, for about the same price (counting law: a piston makes one move). What can be saved is power and connecting glue, and that depends on which segments stand beside the back.
 

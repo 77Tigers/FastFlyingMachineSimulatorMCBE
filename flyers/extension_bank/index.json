@@ -36428,6 +36428,233 @@
       },
       "path": "flyers/extension_bank/n4/n4_39",
       "note": "hand-built with tools/spacetime.py"
+    },
+    {
+      "id": "n4_40",
+      "family": "N4",
+      "period_ticks": 12,
+      "advance": 4,
+      "bps": 3.333,
+      "key": "N4|C:mmmmww/mwwmmm|S:mmmmww|push@0|T:mmmmww*8",
+      "source_flyer": null,
+      "cells": 147,
+      "recurrence": "bounded",
+      "boundary_envelope": {
+        "min": [
+          9,
+          -2,
+          10
+        ],
+        "max": [
+          23,
+          7,
+          23
+        ]
+      },
+      "ports": [
+        {
+          "name": "s0",
+          "role": "output",
+          "at": [
+            12,
+            2,
+            14
+          ],
+          "word": "mmmmww"
+        },
+        {
+          "name": "s1",
+          "role": "output",
+          "at": [
+            15,
+            1,
+            15
+          ],
+          "word": "mmwwmm"
+        },
+        {
+          "name": "s2",
+          "role": "output",
+          "at": [
+            18,
+            0,
+            17
+          ],
+          "word": "wwmmmm"
+        },
+        {
+          "name": "s3",
+          "role": "output",
+          "at": [
+            20,
+            1,
+            18
+          ],
+          "word": "mmmmww"
+        },
+        {
+          "name": "s4",
+          "role": "output",
+          "at": [
+            13,
+            3,
+            19
+          ],
+          "word": "mwwmmm"
+        },
+        {
+          "name": "s5",
+          "role": "output",
+          "at": [
+            15,
+            4,
+            18
+          ],
+          "word": "wmmmmw"
+        },
+        {
+          "name": "s6",
+          "role": "output",
+          "at": [
+            17,
+            5,
+            16
+          ],
+          "word": "mmmwwm"
+        },
+        {
+          "name": "s7",
+          "role": "output",
+          "at": [
+            21,
+            4,
+            15
+          ],
+          "word": "mwwmmm"
+        },
+        {
+          "name": "s8",
+          "role": "input",
+          "at": [
+            16,
+            0,
+            12
+          ],
+          "word": "wmmmmw",
+          "caps": [
+            null,
+            12,
+            12,
+            12,
+            12,
+            null
+          ]
+        },
+        {
+          "name": "s9",
+          "role": "input",
+          "at": [
+            14,
+            1,
+            20
+          ],
+          "word": "wwmmmm",
+          "caps": [
+            null,
+            null,
+            9,
+            9,
+            9,
+            9
+          ]
+        },
+        {
+          "name": "s10",
+          "role": "input",
+          "at": [
+            15,
+            3,
+            14
+          ],
+          "word": "mwwmmm",
+          "caps": [
+            12,
+            null,
+            null,
+            12,
+            12,
+            12
+          ]
+        },
+        {
+          "name": "s11",
+          "role": "input",
+          "at": [
+            16,
+            5,
+            21
+          ],
+          "word": "mmwwmm",
+          "caps": [
+            12,
+            12,
+            null,
+            null,
+            12,
+            12
+          ]
+        },
+        {
+          "name": "s12",
+          "role": "input",
+          "at": [
+            13,
+            4,
+            13
+          ],
+          "word": "mmmwwm",
+          "caps": [
+            9,
+            9,
+            9,
+            null,
+            null,
+            9
+          ]
+        },
+        {
+          "name": "s13",
+          "role": "input",
+          "at": [
+            14,
+            2,
+            19
+          ],
+          "word": "mmmmww",
+          "caps": [
+            12,
+            12,
+            12,
+            12,
+            null,
+            null
+          ]
+        }
+      ],
+      "prescribed_strokes_per_period": 24,
+      "reference": {
+        "endogenous_max_load": 12,
+        "orders_80_samples": {
+          "before_natural": true,
+          "after_natural": true,
+          "interleaved": true
+        }
+      },
+      "best": {
+        "status": "own design, graph constructor (special_front_20261228)"
+      },
+      "path": "flyers/extension_bank/n4/n4_40",
+      "note": "front of two ladders with 2 pushes per back segment; the back segments are in it, and three of the pulls of each come from outside"
     }
   ]
 }

@@ -81,7 +81,7 @@ moves. The average is a lower bound for the push limit of that flyer; what is ab
 
 [`tools/extension_contract.py`](../tools/extension_contract.py) checks a part of a flyer whose other moves are prescribed, [`tools/extension_explain.py`](../tools/extension_explain.py)
 says why a move is missing, and [`tools/extension_design.py`](../tools/extension_design.py) compiles a design into contracts ([EXTENSION_DESIGN.md](../flyers/docs/EXTENSION_DESIGN.md)).
-The stored ones are in the [extension bank](../flyers/extension_bank/README.md).
+The stored ones are in the [extension bank](../flyers/extension_bank/README.md). `extension-prescribe .. --save FILE` writes the flyer as it is after the last tick.
 
 ## Proofs
 

@@ -10,7 +10,7 @@ use std::{
 };
 
 const MAX_TICKS: usize = 1_000_000;
-const USAGE: &str = "usage: extension-prescribe FILE TICKS SCRIPT before|after|interleaved [RNG PHASE_X PHASE_Z]";
+const USAGE: &str = "usage: extension-prescribe FILE TICKS SCRIPT before|after|interleaved [RNG PHASE_X PHASE_Z] [--save FILE]";
 
 type Schedule = BTreeMap<usize, Vec<PrescribedMove>>;
 
@@ -104,7 +104,13 @@ fn parse_order(value: &str) -> Result<PrescribedOrder, String> {
 }
 
 fn run() -> Result<(), String> {
-    let args: Vec<String> = env::args().skip(1).collect();
+    let mut args: Vec<String> = env::args().skip(1).collect();
+    // Where the flyer goes as it is after the last tick.
+    let save = match args.iter().position(|arg| arg == "--save") {
+        Some(at) if at + 2 == args.len() => args.drain(at..).nth(1),
+        Some(_) => return Err(USAGE.to_owned()),
+        None => None,
+    };
     if args.len() != 4 && args.len() != 7 {
         return Err(USAGE.to_owned());
     }
@@ -184,6 +190,10 @@ fn run() -> Result<(), String> {
     }
     if session.has_pending_moves() {
         return Err("script ended with prescribed moves still pending".to_owned());
+    }
+    if let Some(file) = save {
+        let flyer = session.into_flyer().map_err(|_| "the last tick is not over yet".to_owned())?;
+        flyer.save(&file).map_err(|error| format!("cannot save {file}: {error}"))?;
     }
     Ok(())
 }
