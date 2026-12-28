@@ -76,9 +76,9 @@ const COMMANDS: &[Command] = &[
         flags: &["--hard", "--targets"], values: &["--seeds", "--cap", "--only", "--patience"], run: race::race,
     },
     Command {
-        name: "tile", usage: "WORD --blocks N --pl N [--pulls N] [--turns] [--wall | --ring | --alone] [--more] [--all]",
-        help: "endless flyers of which every segment is a copy of one and the same, that has N blocks of its own and moves like WORD (as in `free`): per number of pulls one that needs at most this push limit, or --all, as JSON lines. It tries everything: what it does not find does not exist. --turns: copies may also be turned and mirrored. --wall: it goes on to the sides but not along x. --ring: nowhere, so at most eight copies around one axis (with --turns), a flyer that can be built. --alone: only what one segment weighs that is moved like that and moves nothing itself. --more: observers and lightning rods too",
-        flags: &["--turns", "--wall", "--ring", "--alone", "--more", "--all"], values: &["--blocks", "--pl", "--pulls", "--jobs"], run: tile::tile,
+        name: "tile", usage: "WORD --blocks N --pl N [--pulls N] [--turns] [--wall | --tube | --ring | --alone] [--more] [--all]",
+        help: "endless flyers of which every segment is a copy of one and the same, that has N blocks of its own and moves like WORD (as in `free`): per number of pulls one that needs at most this push limit, or --all, as JSON lines. It tries everything: what it does not find does not exist. --turns: copies may also be turned and mirrored. --wall: it goes on to the sides but not along x. --tube: along one line only, so a chain, or with --turns up to eight of them side by side. --ring: nowhere, so at most eight copies around one axis (with --turns), a flyer that can be built. --alone: only what one segment weighs that is moved like that and moves nothing itself. --more: observers and lightning rods too",
+        flags: &["--turns", "--wall", "--tube", "--ring", "--alone", "--more", "--all"], values: &["--blocks", "--pl", "--pulls", "--jobs"], run: tile::tile,
     },
     Command { name: "fuzz", usage: "N FLYER... [--why]", help: "changes each flyer N times at random: does the physics agree with the simulator?", flags: &["--why"], values: &[], run: fuzz::fuzz },
 ];

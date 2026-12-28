@@ -56,7 +56,7 @@ class Search:
         self.see(row)
         if len(self.rows) >= self.next:
             done = [r for r in self.rows if r.get('seconds')]
-            self.again(next_step.Learned().here([k.builds for k in self.known.values()], self.children, [(r['steps'], r['size'], r['seconds']) for r in done], [r['thinking'] for r in done if r['name'] not in ('again', 'on')]))
+            self.again(next_step.Learned().here([k.builds for k in self.known.values()], self.children, [(r['steps'], r['size'], r['seconds']) for r in done], [r['thinking'] for r in done if 'thinking' in r and r['name'] not in ('again', 'on')]))
 
     def see(self, row, before=None):
         """What one build teaches."""

@@ -3,13 +3,13 @@
 2. Tilings: understand them, lowest PL for many mixtures of pushes and pulls, at 2.5, 3 and 3.33 bps; what neighbours can do for each other.
 3. As MANY weird ideas for PL13 at 3.33 bps as possible, with what the tilings teach. Not more of the same.
 
-- [ ] test of `shift` passes; race of the old blocks judged; commit and push
-- [ ] race from flyers that are light already
-- [ ] tilings of one segment: all mixtures at N2, N3, N4 (proofs where possible)
-- [ ] tilings of two segments
-- [ ] pictures of the best tilings
-- [ ] edges: back wall, tube, turning from pulls into pushes, two tilings together
-- [ ] weird ideas, a list with what came out of each
-- [ ] notes, RESEARCH_LOG, TO_APPLY, bank, memory; report at 13:00
+- [x] tools: `shift`, old blocks in breed.py, full screen: tested, notes, pushed (41d62d72)
+- [x] tilings of one segment, exact (`graph-construct tile`): N2, N3 all mixtures, N4 0 to 2 pulls; 3 and 4 pulls only from below
+- [ ] open: tubes (bundles of turned chains) at N4, `tubes.sh` runs
+- [ ] tilings of two segments per box
+- [x] pictures of the best tilings (`out/tiles.png`)
+- [ ] weird ideas for PL13, table in ../weird_20261228/NOTES.md. Open row: twins (12 segments at PL15 in seconds): evolve them (`copies.py --onward`), polish with the solver (`polish.sh`)
+- [ ] RESEARCH_LOG, TO_APPLY, bank, memory; report at 13:00
 
 ## Log
+05:31 tiles exact; twins found; exact_layout.py keeps symmetries with a shift in time

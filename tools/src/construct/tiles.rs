@@ -168,6 +168,8 @@ pub enum Reach {
     Space,
     /// To the sides, but not along x: a wall, of which every segment is at the very back and at the very front.
     Wall,
+    /// Along one line: a chain, or some of them side by side that are turned and mirrored images of each other.
+    Tube,
     /// Nowhere: at most eight copies, turned and mirrored around one axis.
     Ring,
     /// Just one segment. Who brings its pistons and what powers them is left open, and it brings none itself: so light it can be at least if it is moved like that.
@@ -418,12 +420,21 @@ impl Search<'_> {
         let ways: Vec<Copy> = steps.iter().flat_map(|&s| [s, t.undo(s)]).collect();
         let mut seen: HashSet<u64, BuildHasherDefault<Quick>> = HashSet::default();
         seen.insert(HERE.key());
+        // The first copy that is not turned: how far it is on the average, times `lags`.
+        let mut line: Option<[i32; 3]> = None;
         let (mut out, mut next) = (vec![HERE], 0);
         while next < out.len() {
             for &way in &ways {
                 let new = t.after(out[next], way);
                 if far(&new) > side || new.x.abs() > along || !seen.insert(new.key()) { continue; }
-                if new.turn == 0 && (t.over == Reach::Ring || t.over == Reach::Wall && new.to == (0, 0)) { return None; }
+                if new.turn == 0 {
+                    let way = [new.to.0 * t.lags as i32, new.to.1 * t.lags as i32, new.x * t.lags as i32 - t.moves * new.lag as i32];
+                    let bends = match line {
+                        Some([y, z, x]) => way[0] * z != way[1] * y || way[0] * x != way[2] * y || way[1] * x != way[2] * z,
+                        None => { line = Some(way); false }
+                    };
+                    if match t.over { Reach::Ring => true, Reach::Tube => bends, Reach::Wall => new.to == (0, 0), _ => false } { return None; }
+                }
                 if far(&new) <= self.wide && new.x.abs() <= self.long && self.blocked(new) { return None; }
                 out.push(new);
             }

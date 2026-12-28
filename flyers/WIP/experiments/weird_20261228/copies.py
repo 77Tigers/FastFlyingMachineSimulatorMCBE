@@ -1,10 +1,22 @@
-"""Flyers of several copies of one unit, each some ticks later than the one beside it, that give each other the start times that they lack: breed.py with other graphs. copies.py EXE OUT MINUTES JOBS --speed MOVES/CYCLE [--copies 2,3,4,6] [--roots | --loops] [START..]
+"""Flyers of several copies of one unit, each some ticks later than the one beside it, that give each other the start times that they lack: breed.py with other graphs. copies.py EXE OUT MINUTES JOBS --speed MOVES/CYCLE [--copies 2,3,4,6] [--loops] [--onward] [START..]  (START before the options)
 Everything that changes changes in all copies. A unit is a tree of pushes (its root is only pulled); --loops: the root of each unit may also be pushed by a copy beside it."""
 import collections, os, random, sys
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), *4 * ['..']); sys.path.append(os.path.join(ROOT, 'tools')); import breed, graphs
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), *4 * ['..']); sys.path.append(os.path.join(ROOT, 'tools')); import breed, graphs, next_step
 class Copies(graphs.Space):
     many, loops = (2, 3, 4, 6), False
     def later(self, w, d): x = self.words[w]; d %= self.cycle; return self.number[x[-d:] + x[:-d] if d else x]
+    def inner(self, graph):
+        """Which piston makes which move, alike in all copies if the graph has copies."""
+        got = super().inner(graph)
+        if not got: return got
+        words, made = got; n = len(words)
+        for k in (k for k in range(n, 1, -1) if n % k == 0):
+            p = n // k
+            for d in range(0, self.cycle, 2):
+                if k * d % self.cycle or any(self.later(words[i], d) != words[(i + p) % n] for i in range(n)): continue
+                unit = tuple(words[:p]), {(v, t): (how, s // p, s % p) for (v, t), (how, s) in made.items() if v < p}; new = self.unfold(k, d, unit)
+                if self.graph(new)[1] == graph[1]: return new
+        return got
     def fold(self, inner):
         """(copies, ticks between two, unit): the unit has its own words, and per move (kind, how many copies further, segment)."""
         words, made = inner; n = len(words)
@@ -60,8 +72,19 @@ class Copies(graphs.Space):
             more = lambda c: 0 if c[1:] in friends[v] else min(1, len(friends[c[2]]) - 1) + .5 * max(0, len(friends[c[2]]) - 2) + .3 * max(0, depth[c[2]] - depth[v] - 2) + rng.random() * .8
             c = min(can, key=more); cost += more(c); link(v, t, *c)
         return self.unfold(k, d, (words, made)), cost / p + sum(max(0, len(f) - 2) for f in friends) / p
+class Onward(breed.Search):
+    """Only goes on from the blocks of flyers that are there (`change` and `on`), by the same score."""
+    def choose(self, left):
+        always, pace = self.learned.seconds; found = -1, None, None, None; pool = [k for k in self.known.values() if k.flyer and k.inner and self.space.fold(k.inner)[0] > 1]; steps = next_step.REFERENCE // 9
+        while always + pace * steps * next_step.USUAL / 1e6 < left:
+            for kind in breed.ONWARD:
+                score = self.onward.gains(kind, steps, [k.level - self.best for k in pool], [k.own[kind] for k in pool], [k.busy for k in pool]) / (always + pace * steps * next_step.USUAL / 1e6) / [1 + self.nothing[kind, k.name] for k in pool]
+                best = max(range(len(pool)), key=lambda i: (score[i], self.rng.random())); found = max(found, (float(score[best]), kind, steps, pool[best]), key=lambda one: one[0])
+            steps *= 3
+        return found
 if __name__ == '__main__':
     argv = sys.argv[1:]
     if '--copies' in argv: i = argv.index('--copies'); Copies.many = tuple(map(int, argv[i + 1].split(','))); del argv[i:i + 2]
     if '--loops' in argv: Copies.loops = True; argv.remove('--loops')
+    if '--onward' in argv: argv.remove('--onward'); breed.Search = Onward
     sys.argv = [sys.argv[0], *argv]; graphs.Space = Copies; breed.main()

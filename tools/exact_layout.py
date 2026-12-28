@@ -130,13 +130,21 @@ class Turn:
     def late(self, ticks): return sorted((t + self.ticks) % self.segments[0].c for t in ticks)
 
 def symmetry(w, W):
-    """The turns of the flyer that map it onto itself, the identity first."""
-    cells = {(y, z, x): (s, k if k == 'Glue' else 'other') for s, k, y, z, x in w['cells']}; first = next(iter(cells)); out = []
-    for a, b, c, d in [(1, 0, 0, 1), (0, -1, 1, 0), (-1, 0, 0, -1), (0, 1, -1, 0), (1, 0, 0, -1), (-1, 0, 0, 1), (0, 1, 1, 0), (0, -1, -1, 0)]:
-        for to in cells:
-            y, z, x = first; turn = Turn(W.segments, {}, (a, b, c, d), to[0] - a * y - b * z, to[1] - c * y - d * z, to[2] - x); names = turn.names
-            if all((n := cells.get((*turn.lane(*at[:2]), at[2] + turn.ahead))) and n[1] == k and names.setdefault(s, n[0]) == n[0] and w['segments'][s] == w['segments'][n[0]] for at, (s, k) in cells.items()):
-                turn.names = [names[s] for s in range(len(names))]; out.append(turn)
+    """The turns of the flyer that map it onto itself, the identity first. A segment may do the same as the one whose place it takes some ticks later."""
+    own = {}
+    for s, k, y, z, x in w['cells']: own.setdefault(s, {})[y, z, x] = 'Glue' if k == 'Glue' else 'other'
+    c, out, first = W.segments[0].c, [], next(iter(own[0])); words = [set(m) for m in w['segments']]
+    for ticks in range(c):
+        can = [[n for n in own if words[n] == {(t + ticks) % c for t in words[s]} and len(own[n]) == len(own[s])] for s in range(len(own))]
+        for a, b, d, e in [(1, 0, 0, 1), (0, -1, 1, 0), (-1, 0, 0, -1), (0, 1, -1, 0), (1, 0, 0, -1), (-1, 0, 0, 1), (0, 1, 1, 0), (0, -1, -1, 0)] if all(can) else ():
+            for n, to in ((n, to) for n in can[0] for to in own[n]):
+                y, z, x = first; turn = Turn(W.segments, {0: n}, (a, b, d, e), to[0] - a * y - b * z, to[1] - d * y - e * z, to[2] - x + W.segments[n].made(ticks), ticks)
+                for s in range(len(own)):
+                    for n in can[s] if s else [n]:
+                        turn.names[s] = n
+                        if all(own[n].get(turn.cell(s, at)) == k for at, k in own[s].items()): break
+                    else: break
+                else: turn.names = [turn.names[s] for s in range(len(own))]; out.append(turn)
     out.sort(key=lambda g: g.names != list(range(len(g.names)))); return out
 
 def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):

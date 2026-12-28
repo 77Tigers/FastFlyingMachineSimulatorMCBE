@@ -10,7 +10,7 @@ pub fn tile(options: &Options) {
     let moves = own.moves.count();
     let (blocks, most) = (options.number("--blocks").expect("--blocks N"), options.number("--pl").expect("--pl N"));
     let (began, turns) = (Instant::now(), if options.has("--turns") { 8 } else { 1 });
-    let over = if options.has("--ring") { Reach::Ring } else if options.has("--wall") { Reach::Wall } else if options.has("--alone") { Reach::Alone } else { Reach::Space };
+    let over = if options.has("--ring") { Reach::Ring } else if options.has("--wall") { Reach::Wall } else if options.has("--tube") { Reach::Tube } else if options.has("--alone") { Reach::Alone } else { Reach::Space };
     let tiler = Tiler::new(own, turns, over, Without::default()).unwrap_or_else(|e| panic!("{e}"));
     let shapes = Shape::all(blocks, options.has("--more"), over == Reach::Alone);
     let (kinds, spots, shares) = tiler.size();
