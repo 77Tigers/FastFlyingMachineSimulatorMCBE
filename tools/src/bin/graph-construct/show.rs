@@ -256,6 +256,28 @@ pub fn place(layout: &mut Layout, text: &str) {
     layout.carriers();
 }
 
+/// A layout as the text that `place` reads: also one that does not fly, such as a piece of a larger flyer.
+pub fn write(layout: &Layout) -> String {
+    let list = |all: &mut dyn Iterator<Item = usize>| { let all: Vec<_> = all.map(|n| n.to_string()).collect(); if all.is_empty() { "-".into() } else { all.join(",") } };
+    let mut out = String::new();
+    for (segment, slime) in layout.world.segments.iter().zip(&layout.world.slime) {
+        out += &format!("word {} {}\n", bits(&segment.moves, segment.c), if *slime { "slime" } else { "honey" });
+    }
+    for c in &layout.cells {
+        let kind = match c.kind { Kind::Rod(d) => format!("Rod:{d}"), Kind::Observer(d) => format!("Observer:{d}"), kind => format!("{kind:?}") };
+        out += &format!("cell {} {kind} {} {} {}\n", c.segment, c.lane.0, c.lane.1, c.x);
+    }
+    for (q, (lane, x)) in layout.world.pistons.iter().zip(&layout.pistons) {
+        out += &format!("piston {} {} {} {} {} {} {x}\n", q.victim, u8::from(q.sticky), q.face, q.column, lane.0, lane.1);
+        for r in &q.roles {
+            let shots: Vec<_> = r.shots.iter().map(|s| format!("{}:{}", s.fire, s.hold)).collect();
+            let carry: Vec<String> = r.carry.iter().map(|c| if c.any { "*".into() } else { list(&mut c.iter()) }).collect();
+            out += &format!("role {} {} {} {} {} {}\n", shots.join(","), r.x, list(&mut r.track.moves.iter()), list(&mut r.wait.iter()), list(&mut r.shoves.iter()), carry.join(" "));
+        }
+    }
+    out
+}
+
 /// The other way: a flyer with the segments of FLYER and the blocks and pistons of TEXT, a line of words for each cell, each piston and each of its roles.
 /// Without a FLYER (-) TEXT begins with a line for each segment.
 pub fn arrange(options: &Options) {

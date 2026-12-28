@@ -1,5 +1,5 @@
 //! `tile`: see `construct/tiles.rs`.
-use super::{options::Options, show::{bits, tracks}};
+use super::{options::Options, show::{self, bits, tracks}};
 use fastflyer_tools::construct::{side_by_side, physics::Track, tiles::{Copy, Pairs, Reach, Shape, Tile, Tiler}, timing::Without};
 use fastflyer_tools::default_jobs;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -28,7 +28,11 @@ pub fn tile(options: &Options) {
                     println!("{}", write(&tiler, own, &tile));
                     if let Some(out) = options.get("-o") {
                         let piece = tiler.piece(&tile, options.number("--steps").unwrap_or(2));
-                        piece.flyer(tile.load).save(format!("{}_{}_pulls.flyer", out.trim_end_matches(".flyer"), tile.pulls)).unwrap();
+                        // As text it keeps its segments and pistons, though it cannot fly: `build --from` goes on from that.
+                        match out.strip_suffix(".txt") {
+                            Some(name) => std::fs::write(format!("{name}_{}_pulls.txt", tile.pulls), show::write(&piece)).unwrap(),
+                            None => piece.flyer(tile.load).save(format!("{}_{}_pulls.flyer", out.trim_end_matches(".flyer"), tile.pulls)).unwrap(),
+                        }
                     }
                 }
             }, &mut pairs);
