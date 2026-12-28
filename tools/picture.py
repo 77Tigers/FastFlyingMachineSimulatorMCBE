@@ -5,13 +5,17 @@ picture.py OUT.png WHAT..   WHAT is one of
   FILE.t, FILE.json      a graph: a timing file of the builder, or what the page copies ({"arrows":["A>B 3", ..]})
   LOG.jsonl:N            the graph in line N (from 1) of a log of builds
   TITLE=..               any of these with a title of its own; without one a flyer has its name, push limit and speed above it
-Several of them stand next to each other in one picture. OUT.jpg is several times smaller than OUT.png: take that for what goes into git. A graph without a flyer has the loads that the page estimates, with a "?".
+OUT.webp or OUT.gif: one flyer that flies, in a loop without a seam. Several of them stand next to each other in one picture. OUT.jpg is several times smaller than OUT.png: take that for what goes into git. A graph without a flyer has the loads that the page estimates, with a "?".
 From Python: `from picture import pictures; pictures('out.png', ['a.flyer', 'A title=b.flyer'], show='both')`.
 It needs `pip install playwright`, Chrome or Edge, and what the page needs (docs/VIEWER.md); the page is made from the files as they are now."""
-import argparse, base64, contextlib, functools, html, http.server, json, math, os, pathlib, re, sys, tempfile, threading
+import argparse, base64, contextlib, functools, html, http.server, io, json, math, os, pathlib, re, sys, tempfile, threading
+
+from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, 'flyers', 'data')]
+FRAME, FLOOR = 75, 16  # about so many ms per picture of a film; the pattern of the floor comes again after so many blocks
+TURN, HEIGHT = 125, 28
 # Only the flyer and the graph: no buttons, no borders.
 BARE = '''.bar,.strip,.settings,#splitter,.graph-note,#chat{display:none!important}.page{grid-template:minmax(0,1fr)/minmax(0,1fr)!important}
 .stage[data-shows=both]{grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr)!important}.side::after{display:none!important}'''
@@ -98,12 +102,40 @@ class Page:
                 if (performance.now() - since > 1000) done(); else setTimeout(look, 50);
             }; look(); })''')
 
-    def shot(self, what, show='flyer', turn=125, height=28, tick=0, size=(900, 640), layout='seen', heaviest=False, floor=True):
+    def shot(self, what, **how):
         """(PNG, name, facts) of a flyer or a graph."""
+        page, name, facts = self.look(what, **how)
+        png = page.screenshot()
+        page.context.close()
+        return png, name, facts
+
+    def film(self, what, out, **how):
+        """A flyer that flies, for as many cycles as it takes until the floor looks the same too."""
+        page = self.look(what, scale=1, clock=True, **how)[0]
+        cycle, bps = float(page.input_value('#cycle') or page.get_attribute('#cycle', 'placeholder')), float(page.text_content('#speed').split()[0])  # 10 redstone ticks per second
+        moves = round(cycle * bps / 10)
+        cycles = math.lcm(moves, FLOOR) // moves
+        page.evaluate("document.getElementById('play').click()")
+        page.clock.run_for(3000)  # until the camera follows evenly
+        page.evaluate('([turn, height]) => lookAtFlyer(turn, height, .86)', [how.get('turn', TURN), how.get('height', HEIGHT)])
+        frames = []
+        long = round(cycle * cycles * 100)
+        frame = long / round(long / FRAME)
+        for k in range(round(long / frame)):
+            page.clock.run_for(round((k + 1) * frame) - round(k * frame))
+            frames.append(Image.open(io.BytesIO(page.screenshot())).convert('RGB'))
+        page.context.close()
+        more = {'quality': 35, 'method': 6} if out.endswith('.webp') else {}
+        frames[0].save(out, save_all=True, append_images=frames[1:], duration=round(frame), loop=0, **more)
+
+    def look(self, what, show='flyer', turn=TURN, height=HEIGHT, tick=0, size=(900, 640), layout='seen', heaviest=False, floor=True, scale=1.5, clock=False):
+        """(the page with nothing but this flyer or graph, name, facts)."""
         flyer = what.endswith('.flyer')
-        context = self.browser.new_context(viewport={'width': size[0], 'height': size[1]}, device_scale_factor=1.5)
+        context = self.browser.new_context(viewport={'width': size[0], 'height': size[1]}, device_scale_factor=scale)
         show = show if flyer else 'graph'
         page, wrong = context.new_page(), []
+        if clock:
+            page.clock.install()
         page.on('pageerror', lambda error: wrong.append(str(error)))
         page.goto(f'http://127.0.0.1:{self.server.server_port}/')
         page.wait_for_function("!document.querySelector('#export').disabled && document.querySelector('#bank-summary').textContent")
@@ -143,9 +175,7 @@ class Page:
         limit, name = page.input_value('#push-limit'), os.path.splitext(os.path.basename(what))[0].replace('_', ' ')
         if wrong or page.locator('#status.error').count():
             sys.exit(f"{what}: {'; '.join(wrong) or said['status']}")
-        png = page.screenshot()
-        context.close()
-        return png, name, ' · '.join(x for x in (f"PL {said['pl'] or limit}", said['speed']) if x)
+        return page, name, ' · '.join(x for x in (f"PL {said['pl'] or limit}", said['speed']) if x)
 
     def sheet(self, shots, out, size, columns):
         """All shots with their titles in one picture."""
@@ -158,6 +188,11 @@ class Page:
 
 def pictures(out, whats, show='flyer', size=(900, 640), columns=None, **how):
     with Page() as page:
+        if out.endswith(('.gif', '.webp')):
+            if len(whats) > 1 or not whats[0].endswith('.flyer'):
+                sys.exit('one flyer at a time can fly')
+            size = (size[0] * (2 if show == 'both' else 1), size[1])
+            return page.film(whats[0], out, show=show, size=size, **how)
         shots, wide = [], show == 'both'
         size = (size[0] * (2 if wide else 1), size[1])  # a graph alone in such a picture gets both halves
         for what in whats:
@@ -172,8 +207,8 @@ if __name__ == '__main__':
     ask.add_argument('out')
     ask.add_argument('what', nargs='+')
     ask.add_argument('--show', choices=('flyer', 'both', 'graph'), default='flyer')
-    ask.add_argument('--turn', type=float, default=125, help='where the camera is, in degrees around the flyer: 0 behind it, 90 on its right, 180 in front (125)')
-    ask.add_argument('--height', type=float, default=28, help='degrees that the camera looks down (28)')
+    ask.add_argument('--turn', type=float, default=TURN, help='where the camera is, in degrees around the flyer: 0 behind it, 90 on its right, 180 in front (125)')
+    ask.add_argument('--height', type=float, default=HEIGHT, help='degrees that the camera looks down (28)')
     ask.add_argument('--tick', type=int, default=0, help='play so many ticks first')
     ask.add_argument('--layout', choices=('seen', 'up', 'back', 'circle'), default='seen', help='how the graph is arranged: as the camera sees the flyer, back to front upwards or to the right, or its main ring as a circle')
     ask.add_argument('--heaviest', action='store_true', help='mark the segments with the highest load')

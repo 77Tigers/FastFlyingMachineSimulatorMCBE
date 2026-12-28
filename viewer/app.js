@@ -655,11 +655,11 @@ function frameCamera() {
   camera.lookAt(...center);
 }
 /** Looks at all blocks that are there now from this side, as close as it can: `turn` degrees around the flyer (0: from behind, 90: from its right), `height`
- * degrees up. For tools/picture.py. */
-window.lookAtFlyer=(turn,height)=>{
+ * degrees up. `part`: how much of the picture it fills. For tools/picture.py. */
+window.lookAtFlyer=(turn,height,part=.94)=>{
   const [around,up]=[turn,height].map(THREE.MathUtils.degToRad),away=new THREE.Vector3(-Math.cos(around)*Math.cos(up),Math.sin(up),Math.sin(around)*Math.cos(up));
   camera.position.copy(away);camera.lookAt(0,0,0);
-  const back=camera.quaternion.clone().invert(),tall=Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*.94,wide=tall*camera.aspect;
+  const back=camera.quaternion.clone().invert(),tall=Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*part,wide=tall*camera.aspect;
   const corners=[],box=new THREE.Box3(),placed=new THREE.Matrix4();
   content.updateMatrixWorld(true);
   content.traverse(object=>{

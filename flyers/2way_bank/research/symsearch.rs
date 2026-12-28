@@ -48,7 +48,7 @@ fn save(g:&[Gene],out:&str)->Result<()>{
  b.save(format!("{out}/B.flyer"))?;Ok(())
 }
 fn main()->Result<()>{
- let args:Vec<_>=std::env::args().collect();let seconds=args.get(1).and_then(|s|s.parse().ok()).unwrap_or(180);let seed=args.get(2).and_then(|s|s.parse().ok()).unwrap_or(1);let out=args.get(3).map(|s|s.as_str()).unwrap_or("2way_bank/symmetric");
+ let args:Vec<_>=std::env::args().collect();let seconds=args.get(1).and_then(|s|s.parse().ok()).unwrap_or(180);let seed=args.get(2).and_then(|s|s.parse().ok()).unwrap_or(1);let out=args.get(3).map(|s|s.as_str()).unwrap_or("flyers/2way_bank/symmetric");
  let mut r=Rng(seed);let mut pool=vec![];
  for sx in -3..=0{for sz in -3..=3{
   let base=Flyer::load("flyers/bank/pl3/compact_slime.flyer")?;let mut g=vec![];

@@ -6,7 +6,7 @@
 2. **The gap between the estimate and the constructor as small as possible**, carefully (do not overshoot), also and especially for weird timings.
 3. No regressions at other speeds and graphs. **Tricks that save PL are the most important** ("SUPER important"), weird and wacky ones too.
 
-Background: [plan of the constructor](../../../../GRAPH_CONSTRUCTOR_PLAN.md), [notes](NOTES.md), [log](CHECKLIST.md).
+Background: [plan of the constructor](../../../../docs/GRAPH_CONSTRUCTOR_PLAN.md), [notes](NOTES.md), [log](CHECKLIST.md).
 
 ## Rules
 

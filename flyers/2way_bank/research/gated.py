@@ -7,7 +7,7 @@ each body to be glue-connected, with at most 12 permanent blocks.
 """
 import argparse, itertools, json, sys, time
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from ortools.sat.python import cp_model
 from fastflyer import Flyer, Block, Kind
 
@@ -16,7 +16,7 @@ def add(a,b): return tuple(x+y for x,y in zip(a,b))
 def sx(a,x): return add(a,(x,0,0))
 
 def main():
- ap=argparse.ArgumentParser();ap.add_argument('--time',type=int,default=300);ap.add_argument('--out',default='2way_bank/gated');ap.add_argument('--size',type=int,default=4);ap.add_argument('--cap',type=int,default=12);ap.add_argument('--seed',type=int,default=1);a=ap.parse_args()
+ ap=argparse.ArgumentParser();ap.add_argument('--time',type=int,default=300);ap.add_argument('--out',default='flyers/2way_bank/gated');ap.add_argument('--size',type=int,default=4);ap.add_argument('--cap',type=int,default=12);ap.add_argument('--seed',type=int,default=1);a=ap.parse_args()
  out=Path(a.out);out.mkdir(parents=True,exist_ok=True)
  m=cp_model.CpModel();box=list(itertools.product(range(-2,4),range(a.size),range(a.size)));B=set(box)
  ks=['g','T','N','S']+['O'+str(i) for i in range(6)]

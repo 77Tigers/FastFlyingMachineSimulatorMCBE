@@ -1,6 +1,6 @@
 # Five directions (2026-12-24, 14:13 to midnight)
 
-**Goal (user):** split the time about evenly over the five directions, more for the promising ones. Think a lot per minute. Branch `five-directions`.
+**Goal (user):** split the time about evenly over the five directions, more for the promising ones. Think a lot per minute. (Its branch is merged and deleted.)
 
 1. **Why speed costs push limit.** The lightest segment, pair and three that can do their jobs, for 3 and 3.33 bps. A floor, or what the back of a lighter flyer looks like.
 2. **A different back for PL14 at 3.33 bps.** Not the loop of three pushes, which weighs 43.

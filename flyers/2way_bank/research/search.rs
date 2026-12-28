@@ -41,8 +41,8 @@ fn main()->Result<()> {
         for _ in 0..a[4].parse::<usize>()? {f.tick()?;}
         f.save(&a[3])?;return Ok(())
     }
-    let dir=a.get(1).map(|s|s.as_str()).unwrap_or("2way_bank/seeds");
-    let out=a.get(2).map(|s|s.as_str()).unwrap_or("2way_bank/candidates"); std::fs::create_dir_all(out)?;
+    let dir=a.get(1).map(|s|s.as_str()).unwrap_or("flyers/2way_bank/seeds");
+    let out=a.get(2).map(|s|s.as_str()).unwrap_or("flyers/2way_bank/candidates"); std::fs::create_dir_all(out)?;
     let mut log=std::fs::File::create(format!("{out}/search.csv"))?;
     writeln!(log,"seed,sticky_mask,best_positive,best_negative,positive_state,negative_state")?;
     for path in fastflyer_tools::flyers_in(dir)? {

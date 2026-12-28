@@ -295,7 +295,7 @@ def analyze(rows: list[dict[str, Any]], port_at: tuple[int, int, int], tick: int
             "candidate_scope": "extension front, forward obstructions, and adhesion only; sticky pull reach is not enumerated",
             "actual_piston_actions_near_port": actual_actions,
             "relevant_power_sources": sources,
-            "mechanics_note": "Powered status is computed from the pre-power snapshot using SIMULATION.md rules. Candidate pushers are approximate geometric reach, not proof of a legal extension or a complete actuator inventory."}
+            "mechanics_note": "Powered status is computed from the pre-power snapshot using docs/SIMULATION.md rules. Candidate pushers are approximate geometric reach, not proof of a legal extension or a complete actuator inventory."}
 
 
 def _trace_executable() -> Path:

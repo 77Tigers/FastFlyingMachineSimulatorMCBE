@@ -3,14 +3,14 @@ Finite CP-SAT construction model; every solution must pass the real simulator.
 """
 import argparse,itertools,json,sys
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0,str(Path(__file__).resolve().parents[3]))
 from ortools.sat.python import cp_model
 from fastflyer import Flyer,Block,Kind
 D=[(1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)]
 def add(a,b):return tuple(x+y for x,y in zip(a,b))
 def sx(p,x):return add(p,(x,0,0))
 def main():
- ap=argparse.ArgumentParser();ap.add_argument('--time',type=int,default=300);ap.add_argument('--out',default='2way_bank/hopgated');ap.add_argument('--size',type=int,default=4);ap.add_argument('--cap',type=int,default=12);ap.add_argument('--seed',type=int,default=1);a=ap.parse_args()
+ ap=argparse.ArgumentParser();ap.add_argument('--time',type=int,default=300);ap.add_argument('--out',default='flyers/2way_bank/hopgated');ap.add_argument('--size',type=int,default=4);ap.add_argument('--cap',type=int,default=12);ap.add_argument('--seed',type=int,default=1);a=ap.parse_args()
  out=Path(a.out);out.mkdir(parents=True,exist_ok=True)
  m=cp_model.CpModel();box=list(itertools.product(range(-2,4),range(a.size),range(a.size)));bs=set(box)
  ks=['g','T','U','N','S']+[c+str(i) for c in ('O','Q') for i in range(6)]

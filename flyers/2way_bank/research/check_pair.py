@@ -1,7 +1,7 @@
 """Check allowed A/B differences, including normalization during .flyer saving."""
 import argparse,json,sys
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0,str(Path(__file__).resolve().parents[3]))
 from fastflyer import Flyer,Kind,DIRECTIONS
 
 def check(a,b,limit=12):

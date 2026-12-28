@@ -1,6 +1,6 @@
 # The graph constructor
 
-A carry graph in, a flyer out. The plan behind it is in [GRAPH_CONSTRUCTOR_PLAN.md](../GRAPH_CONSTRUCTOR_PLAN.md), the page that uses it in [VIEWER.md](VIEWER.md).
+A carry graph in, a flyer out. The plan behind it is in [GRAPH_CONSTRUCTOR_PLAN.md](GRAPH_CONSTRUCTOR_PLAN.md), the page that uses it in [VIEWER.md](VIEWER.md).
 
 **Graph constructor.** `node tools/graph_build.mjs [--cycle RT] [-o OUT.flyer] "A>B 3" "B<A 1" ..` builds a flyer from a carry graph (`"A-dot1" "C-dot1" "dot1>B 3"`: A or C may bring those),
 in about a second for small graphs. It needs `target/release/graph-construct` (build command in [TOOLS.md](TOOLS.md)), which can also

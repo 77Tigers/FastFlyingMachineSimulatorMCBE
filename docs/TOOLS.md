@@ -28,7 +28,7 @@ and `cells` (every block at every even tick).
 ## Pictures
 
 [`tools/picture.py`](../tools/picture.py) `OUT.png FILE..` is how we make pictures of flyers and graphs: it opens our own page without a window, so they look as in the simulator. Never draw them in another way.
-A FILE is a flyer, a graph (`.t`, or the text that the page copies) or `LOG.jsonl:N` for the graph in line N of a log of builds; `"TITLE=FILE"` gives it a title. Several of them come next to each other in one picture. `OUT.jpg` is several times smaller: take that for what goes into git.
+A FILE is a flyer, a graph (`.t`, or the text that the page copies) or `LOG.jsonl:N` for the graph in line N of a log of builds; `"TITLE=FILE"` gives it a title. Several of them come next to each other in one picture. `OUT.jpg` is several times smaller: take that for what goes into git. `OUT.webp` or `OUT.gif` with one flyer lets it fly, in a loop without a seam (about a minute).
 
 ```sh
 python tools/picture.py out.png a.flyer                         # the blocks

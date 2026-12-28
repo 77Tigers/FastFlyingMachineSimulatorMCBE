@@ -23,5 +23,5 @@ observers begin powered selects the direction.
 Sources: `../research/hopgated.py`, saved design `../hop_sym22/design.json`.
 Evidence: `A_samples.csv`, `B_samples.csv`, `pair_check.json`.
 
-Preview server: `python 2way_bank/research/preview_server.py` from the repository
-root; open `http://127.0.0.1:8767/?flyer=2way_bank/pl16_reference/A.flyer`.
+Preview server: `python flyers/2way_bank/research/preview_server.py` from the repository
+root; open `http://127.0.0.1:8767/?flyer=flyers/2way_bank/pl16_reference/A.flyer`.
