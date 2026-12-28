@@ -9,8 +9,8 @@ for f in glob.glob(os.path.join(ROOT, 'flyers/WIP/experiments/*/out/**/*.jsonl')
 done = 0
 with open(out, 'w') as log:
     for level, r in sorted(best.values(), key=lambda x: x[0]):
-        got = super(copies.Copies, space).inner(graphs.parse(r['text']) if hasattr(graphs, 'parse') else graphs.read(r['text']))
+        got = space.inner(graphs.parse(r['text']) if hasattr(graphs, 'parse') else graphs.read(r['text']))
         if not got: continue
-        words, made = got; g = space.graph(space.unfold(k, d, (words, {x: (how, 0, s) for x, (how, s) in made.items()}))); print(round(level, 2), len(words), r.get('flyer'), flush=True)
+        words, made = got; g = space.graph(space.unfold(k, d, (words, {x: (how, (0, s)) for x, (how, s) in made.items()}))); print(round(level, 2), len(words), r.get('flyer'), flush=True)
         log.write(json.dumps(dict(name=f'{k} copies', moves=m, cycle=c, size=k * len(words), loads=r['loads'] * k, steps=r.get('steps'), seconds=r.get('seconds'), text=graphs.text(g))) + '\n'); done += 1
         if done == many: break
