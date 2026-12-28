@@ -1,6 +1,6 @@
 # The graph constructor
 
-A carry graph in, a flyer out. The plan behind it is in [GRAPH_CONSTRUCTOR_PLAN.md](../GRAPH_CONSTRUCTOR_PLAN.md), the page that uses it in [VIEWER.md](VIEWER.md).
+A carry graph in, a flyer out. The plan behind it is in [GRAPH_CONSTRUCTOR_PLAN.md](GRAPH_CONSTRUCTOR_PLAN.md), the page that uses it in [VIEWER.md](VIEWER.md).
 
 **Graph constructor.** `node tools/graph_build.mjs [--cycle RT] [-o OUT.flyer] "A>B 3" "B<A 1" ..` builds a flyer from a carry graph (`"A-dot1" "C-dot1" "dot1>B 3"`: A or C may bring those),
 in about a second for small graphs. It needs `target/release/graph-construct` (build command in [TOOLS.md](TOOLS.md)), which can also
@@ -19,8 +19,9 @@ the one that the arrow starts from is the one that brings it, and where the cycl
 Most graphs that have no timing otherwise get one that way. On large flyers up to four of its eight builders (threads, or workers of the page) work on the same flyer, at different places.
 From 10 segments on, a new flyer starts from a layout (`tools/src/construct/build/points.rs`): all pistons are points that move to where a formula
 expects the lowest PL, and only then come the blocks. If the graph allows it, half of the builders make that layout its own image after half a turn or a quarter turn.
-In every second builder, segments that play the same part in the graph share out their moves the same way (`tools/src/construct/build/mates.rs`).
-What changes a flyer are the *squeezers* (the list `SQUEEZERS` in `tools/src/construct/build.rs`: a flyer in, a changed one out).
+Along the way it flies, each segment begins about 2.3 blocks ahead of the one that pushes it and behind the one that pulls it (`LEAN` in the same file), as in light flyers: layouts that begin like that end lighter.
+`build --steps N --builders 1|2|4|8` sets how many builders work together; the result depends on the seed and on that number.
+What changes a flyer are the *squeezers* (the list `SQUEEZERS` in `tools/src/construct/build/squeeze.rs`: a flyer in, a changed one out). One of them, `shift`, moves everything on one side of a joint by a block (`side.rs`): long chains get lighter by it, as their stretches seldom fit together at first.
 `graph-construct squeeze DIR --mix NAME=TURNS,..` shows in about 5 s whether other turns for them are better, with small builds and by going on from saved
 flyers; `--full` does the usual builds, about 90 s per mix. The test graphs are in `flyers/WIP/experiments/graph_constructor_20261216/timings`.
 `graph-construct race TARGETS FILE.. [--seeds N] [--cap SECONDS]` measures what a faster builder is for: the time until a known PL is there, per timing file and
@@ -30,9 +31,28 @@ PLs that it ends with. The targets are in `flyers/WIP/experiments/builder_speed_
 In a long cycle a piston may fire more than once, each time at the same block. A pusher may also shove its victim along when its own segment takes it, and pistons may go along by chance, as in mv4. What a piston can do is in one place,
 `tools/src/construct/behaviours.rs`: every order of updates is followed. `graph-construct behaviours WORD..` lists it for segments with these words (such as
 010010010010), and `graph-construct known FLYER..` checks that it has everything that the pistons of real flyers do. The timing that `build` reads has a line
-`word 0100..` per segment and lines `arrow VICTIM push|pull SOURCE [MOVES]`, and `dot 0 2` for a dot with lines from segments 0 and 2 (dots are numbered on from the segments, and an arrow can have one as its source); without any arrows every segment may move every other one.
+`word 0100..` per segment and lines `arrow VICTIM push|pull SOURCE [MOVES]`, and `dot 0 2` for a dot with lines from segments 0 and 2 (dots are numbered on from the segments, and an arrow can have one as its source); without any arrows every segment may move every other one. `given 3`: something outside moves segment 3, so this is a piece of an endless flyer; for those half of the new builds make chains of equal segments (steps, [notes](../flyers/WIP/experiments/steps_20261228/NOTES.md)).
 The same graph always gives the same flyer. Built flyers get a quick check only: run the 80 cases before banking.
 
 **Graph search.** `python tools/graph_search.py MOVES CYCLE PL` finds a carry graph of flat segments under a push limit, or says
 that none exists under the rules of `estimate.rs` (needs OR-Tools and `graph-construct`; options in the file). `node tools/graph_pl.mjs "A>B 3" ..`
-prints the estimate and the timing of one graph. `python tools/estimate_fit.py` builds many graphs to see how good the estimate is, and fits the `expected` PL that it returns beside it. Tools in JavaScript get both from `tools/constructor.mjs`, which compiles the constructor to WebAssembly like the page has it. `rows.rs` says which arrows of a graph keep its segments from making all their moves in a row, and which new ones would not: the page marks and fades with that.
+prints the estimate and the timing of one graph. `python tools/estimate_fit.py` builds many graphs to see how good the estimate is, and fits the `expected` PL that it returns beside it. It has two answers for two questions: `expected` is the PL that a graph will usually get, `burden` tells which of several graphs gets the lightest flyer (all heavy segments count, and how far the pistons pull the segments apart: `strain`, per arrow). Whoever chooses between graphs that are not built yet goes by `burden` ([how it was found](../flyers/WIP/experiments/strain_20261228/NOTES.md)). Tools in JavaScript get both from `tools/constructor.mjs`, which compiles the constructor to WebAssembly like the page has it. `rows.rs` says which arrows of a graph keep its segments from making all their moves in a row, and which new ones would not: the page marks and fades with that.
+
+**How long a build takes.** Steps are counted per piston, so a flyer of twice the size needs twice as many. One step should cost about the same whatever the size: its boards only cover what is close to the piston (`Window`), a path for glue is first looked for in a small box, and what gets stuck when a loose flyer is connected only undoes
+what is around it (`route`). What still grows with the flyer: copies of the state and the weighing. From 22 to 42 segments a step takes 1.5 times as long (3 times until 2026-12-26), and 82 segments get a flyer in 15 s (before: none in 105 s).
+
+## Which graph next? One score
+
+`python tools/breed.py EXE OUT MINUTES JOBS --speed MOVES/CYCLE [START..]` looks for graphs with light flyers at any speed (`4/12` is 3.33 bps), from nothing or from flyers, timing files and logs. New graphs are chosen by `burden`, for a quarter of the time that the build will take. Half of the designs are one tree of pushes, the other half are 2, 3 or more equal copies of one, each some ticks after the one before, which can give each other start times that one tree lacks; such a graph then mostly changes in all copies alike. At every step it can build a new design, a changed copy of any graph that it knows, or any graph once more, with 12,000 steps or 3, 9, 27.. times as many. Or it goes on from the blocks of a flyer that it has built, with a graph that is changed a little (`change`) or the same one (`on`), with 1333 steps or 3, 9.. times as many. Every build takes one thread, so JOBS is the number of threads.
+Nothing has an upper limit: size, steps, splits, reach, number of changes. **One number decides all of that: how much PL per second the step is expected to gain below the best flyer so far** ([tools/next_step.py](../tools/next_step.py)). EXE is a `graph-construct`; a copy of it, as a new build cannot replace a program that runs. OUT/log.jsonl has all builds, and the same command goes on from there.
+
+How the score knows what to expect: every graph has a *level*, the PL with a fraction that a build of 12,000 steps gives in the middle. More steps lower it along a curve, builds of one graph differ by luck, and a changed copy is mostly somewhat heavier than its parent. A build makes the level of its graph better known, and a short one is also
+worth what it tells about a long one. These numbers differ much between speeds (from 12,000 to 324,000 steps a flyer gets 0.3 PL lighter at 3 bps and 1.1 at 3.57), so every search learns its own while it goes on. They have to be learned from builds in order: graphs that get long builds are those that were lucky with short ones.
+Size is never a penalty: the seconds are those of a flyer of 20 segments, and if large flyers gain more from long builds that counts for them, but never against them. `python tools/next_step.py LOG..` learns the numbers from logs and shows whether the chances come true for graphs that were left out.
+Designs and changes of graphs are in [tools/graphs.py](../tools/graphs.py), the test in `tests/test_next_step.py`.
+
+## How close is a flyer to the next push limit?
+
+`graph-construct close FLYER..` says it in blocks: the PL, how many blocks are too many for the next push limit, and for the one after that. The PL alone does not tell: 15 in three segments is far closer to 14 than 15 in all of them. **Never use the mean load of the segments** (long light chains that do nothing make it better), nor
+a sum over all segments: there was one, `worth`, and with it 40 segments that are all at 14 were behind a PL15 of 21 segments.
+

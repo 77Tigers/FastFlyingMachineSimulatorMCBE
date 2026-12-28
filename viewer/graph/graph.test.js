@@ -7,7 +7,7 @@ import {identify,movesOf,applyMoves} from './blocks.js';
 import {recorder} from './cycle.js';
 import {layout,distance,pureRing} from './view.js';
 import {mainRing,bodiesOf} from './view.js';
-import {flyersOf,usualCycle} from './estimate.js';
+import {flyersOf,usualCycle,withinMoves,evenMoves} from './estimate.js';
 import {read,write} from './text.js';
 import {rowsFinder} from './constructor.js';
 import {suggest,SUGGESTERS,factsOf,randomChanges,describe} from './suggest.js';
@@ -117,7 +117,7 @@ test('graphs survive being written and read, and bad text is refused',()=>{
     arrows:[{src:'A',dst:'B',kind:'push',moves:3},{src:'B',dst:'A',kind:'pull',moves:.25}]};
   const text=write(graph);
   assert.equal(text,'{"segments":{"A":[0,0],"B":[120,-40.5]},"arrows":["A>B 3","B<A 0.25"],"cycle":13}');
-  assert.deepEqual(read(text),{...graph,placed:true});
+  assert.deepEqual(read(text),{...graph,moves:null,placed:true});
   const bare=read('{"arrows":["A>B 3","B>C 3"]}');
   assert.deepEqual([bare.nodes.map(node=>node.name),bare.cycle,bare.placed],[['A','B','C'],null,false]);
   for(const bad of ['hello','[]','3','{"arrows":["A>A 1"]}','{"arrows":["A>B"]}','{"arrows":["A>B 0"]}','{"segments":{"A b":[0,0]}}','{"arrows":[],"cycle":-1}'])
@@ -131,7 +131,7 @@ test('suggestions keep every segment at its moves, lower the estimate, and say w
   // As if a segment weighs what it brings and its partners: the real estimate is in Rust.
   const estimate=(count,arrows)=>{
     const loads=Array.from({length:count},(_,i)=>arrows.reduce((sum,{src,dst,kind,moves})=>sum+(src===i?moves:0)+(dst===i?kind==='pull'?1.5:1:0),0));
-    return {pl:Math.max(...loads),loads,stretch:loads.map((_,i)=>arrows.flatMap(({dst},a)=>dst===i?[a]:[])),timing:{words:[]}};
+    return {pl:Math.max(...loads),burden:Math.max(...loads),loads,stretch:loads.map((_,i)=>arrows.flatMap(({dst},a)=>dst===i?[a]:[])),timing:{words:[]}};
   };
   const graph={count:4,arrows,moves:2,cycle:8},result=estimate(4,arrows),facts=factsOf(graph,result);
   const moves=({count,arrows})=>{const got=Array(count).fill(0);for(const {dst,moves} of arrows)got[dst]+=moves;return got;};
@@ -248,4 +248,16 @@ test('says which arrows keep the segments from making all moves in a row',()=>{
   const got=find(2,[{src:0,dst:1,kind:'push',moves:3},{src:-1,dst:0,kind:'pull',moves:1}],4,12,{dots:[[0,1]]});
   assert.deepEqual(got.odd,[[1,0]]);
   assert.deepEqual(sent,['gc_rows','graph 2 4 12\narrow 1 push 0 3\narrow 0 pull 2 1\ndot 0 1']);
+});
+
+test('a move too many is wrong at its own segment and changes nothing for the others',()=>{
+  const arrow=(src,dst,moves,kind='push')=>({src,dst,kind,moves}),arrows=[arrow(0,1,3),arrow(1,0,3),arrow(1,0,2,'pull')];
+  assert.equal(flyersOf(2,arrows)[0].moves,5);
+  const [one]=flyersOf(2,arrows,3);
+  assert.deepEqual([one.moves,one.got,withinMoves(one).map(({moves})=>moves)],[3,[5,3],[3,1,2]]);
+  assert.deepEqual(withinMoves(flyersOf(2,arrows,2)[0]).map(({moves})=>moves),[2,0,2]);
+  assert.deepEqual([evenMoves(2,arrows),evenMoves(2,arrows.slice(0,2)),evenMoves(3,arrows.slice(0,2)),evenMoves(2,[])],[null,3,null,null]);
+  const text='{"segments":{"A":[0,0],"B":[1,0]},"arrows":["A>B 3","B>A 4"],"moves":3,"cycle":12}';
+  assert.equal(write(read(text)),text);
+  assert.throws(()=>read('{"arrows":["A>B 1"],"moves":-1}'),/Bad moves/);
 });

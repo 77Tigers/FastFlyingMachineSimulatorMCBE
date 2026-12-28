@@ -148,6 +148,8 @@ pub struct Plan {
     /// Per segment: so much heavier does it count than it is.
     pub extra: Vec<usize>,
     pub without: Without,
+    /// Does something outside move some of its segments?
+    pub piece: bool,
     /// What the builders share, when there are any.
     pub(super) tables: OnceLock<super::build::Tables>,
 }
@@ -207,7 +209,7 @@ impl Plan {
         if timing.words.is_empty() {
             return Err("there are no segments".into());
         }
-        if let Some(s) = (0..timing.words.len()).find(|&s| timing.arrows.keys().all(|a| a.0 != s)) {
+        if let Some(s) = (0..timing.words.len()).find(|&s| !timing.given.contains(&s) && timing.arrows.keys().all(|a| a.0 != s)) {
             return Err(format!("nothing can move segment {s}"));
         }
         // Arrows between segments that move alike have the same pistons, so every kind of arrow is planned once, by any of some
@@ -307,7 +309,7 @@ impl Plan {
     fn empty(timing: &Timing) -> Self {
         let world = World::new(timing.c, timing.words.clone());
         let extra = (0..timing.words.len()).map(|s| timing.extra.get(&s).copied().unwrap_or(0)).collect();
-        Plan { world, spots: vec![], groups: vec![], knots: vec![], extra, without: timing.without, tables: OnceLock::new() }
+        Plan { world, spots: vec![], groups: vec![], knots: vec![], extra, without: timing.without, piece: !timing.given.is_empty(), tables: OnceLock::new() }
     }
 
     /// Does this spot work? `same`: per segment a number, those with the same number have the same material.

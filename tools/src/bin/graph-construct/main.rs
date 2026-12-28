@@ -5,10 +5,14 @@ mod options;
 mod race;
 mod show;
 mod squeeze;
+mod tile;
 
 use fastflyer::Flyer;
 use fastflyer_tools::construct::{import, layout::Layout, plan::Plan, timing::Timing};
 use options::Options;
+
+#[global_allocator]
+static MEMORY: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 struct Command {
     name: &'static str,
@@ -23,9 +27,9 @@ struct Command {
 
 const COMMANDS: &[Command] = &[
     Command {
-        name: "build", usage: "[--from FLYER] [--timing TIMING] [--steps N | --patience N] [--seed N] [--seeds N] [-o OUT] [--why]",
+        name: "build", usage: "[--from FLYER] [--timing TIMING] [--steps N [--builders 1|2|4|8] | --patience N] [--seed N] [--seeds N] [-o OUT] [--why]",
         help: "makes a flyer for a timing (from standard input if there is no --timing, or that of the flyer). With --seeds it compares so many builds. --why: what came to nothing, and why",
-        flags: &["--why"], values: &["--from", "--timing", "--steps", "--patience", "--seed", "--seeds", "-o"], run: make::build,
+        flags: &["--why"], values: &["--from", "--timing", "--steps", "--builders", "--patience", "--seed", "--seeds", "-o"], run: make::build,
     },
     Command {
         name: "explore", usage: "FLYER SECONDS [SEED] [OUT] [--without BLOCK,BLOCK] [--same | --keep] [--lock SEGMENT,SEGMENT] [--why]",
@@ -36,14 +40,18 @@ const COMMANDS: &[Command] = &[
     Command { name: "behaviours", usage: "WORD...", help: "what pistons can do between segments with these words", flags: &[], values: &[], run: show::behave },
     Command { name: "known", usage: "FLYER...", help: "does `behaviours` have what the pistons of these flyers do?", flags: &[], values: &[], run: show::known },
     Command {
-        name: "estimate", usage: "[--why]", help: "the push limit that a graph should need and a timing for it, as JSON (the graph on standard input: see construct/estimate.rs). --why: its pistons",
-        flags: &["--why"], values: &[], run: show::estimate,
+        name: "estimate", usage: "[--why | --many]", help: "the push limit that a graph should need and a timing for it, as JSON (the graph on standard input: see construct/estimate.rs). --why: its pistons. --many: stays open, for graphs that each end with a line \"end\"; one line per answer, null for what is no graph",
+        flags: &["--why", "--many"], values: &[], run: show::estimate,
     },
     Command {
         name: "options", usage: "MOVES CYCLE RESTS [even]", help: "all words, and the pushes and pulls that are possible between any two of them, as JSON",
         flags: &[], values: &[], run: show::options,
     },
     Command { name: "timing", usage: "FLYER", help: "the timing of a flyer, as `build` reads it", flags: &[], values: &[], run: show::timing },
+    Command {
+        name: "close", usage: "FLYER...", help: "the PL of each flyer, and how many blocks are too many for the next two push limits, the lowest first",
+        flags: &[], values: &[], run: show::ranking,
+    },
     Command { name: "check", usage: "FLYER...", help: "does the constructor's physics accept these flyers?", flags: &[], values: &[], run: show::check },
     Command {
         name: "read", usage: "FLYER...", help: "can the builder go on from these flyers? If not, what it would have to build anew, and why",
@@ -54,7 +62,7 @@ const COMMANDS: &[Command] = &[
         flags: &[], values: &[], run: show::parts,
     },
     Command { name: "pistons", usage: "FLYER", help: "what every piston of a flyer does, and the blocks around it", flags: &[], values: &[], run: show::pistons },
-    Command { name: "world", usage: "FLYER", help: "a flyer and all pistons that its timing allows, with what each does, as JSON (for tools/exact_layout.py)", flags: &[], values: &[], run: show::world },
+    Command { name: "world", usage: "FLYER|TIMING", help: "a flyer (or just a timing, then without blocks) and all pistons that its timing allows, with what each does, as JSON (for tools/exact_layout.py)", flags: &[], values: &[], run: show::world },
     Command { name: "arrange", usage: "FLYER|- TEXT OUT [LIMIT]", help: "writes a flyer with the segments of FLYER (or -: those of TEXT) and the blocks and pistons of TEXT (of tools/exact_layout.py), with this push limit if not the one it needs", flags: &[], values: &[], run: show::arrange },
     Command { name: "spots", usage: "TIMING", help: "all pistons that a timing allows, with the glue and the power that they need", flags: &[], values: &[], run: show::spots },
     Command {
@@ -67,10 +75,21 @@ const COMMANDS: &[Command] = &[
         help: "how long it takes until a flyer for a timing FILE has a known PL. TARGETS has lines \"name PL PL\": what a usual build gets, and a long one (--hard). With --patience it stops by itself instead, after N times the work that the lowest PL took, and shows the PLs. --targets measures those two PLs (5 usual builds, the middle one; the best of 2 with 14 times the steps)",
         flags: &["--hard", "--targets"], values: &["--seeds", "--cap", "--only", "--patience"], run: race::race,
     },
+    Command {
+        name: "tile", usage: "WORD --blocks N --pl N [--pulls N] [--turns] [--wall | --tube | --ring | --alone] [--pusher X] [--more] [--all] [-o OUT [--steps N]]",
+        help: "endless flyers of which every segment is a copy of one and the same, that has N blocks of its own and moves like WORD (as in `free`): per number of pulls one that needs at most this push limit, or --all, as JSON lines. It tries everything: what it does not find does not exist. --turns: copies may also be turned and mirrored. --wall: it goes on to the sides but not along x. --tube: along one line only, so a chain, or with --turns up to eight of them side by side. --ring: nowhere, so at most eight copies around one axis (with --turns), a flyer that can be built. --alone: only what one segment weighs that is moved like that and moves nothing itself. --pusher: only with the copy that pushes so much further ahead (natural is -1, in a loop it is about MOVES * 4 / CYCLE). --more: observers and lightning rods too. -o: also writes a piece of it as OUT_N_pulls.flyer, all copies within --steps steps (2) of one, to look at (tools/picture.py): it does not fly by itself",
+        flags: &["--turns", "--wall", "--tube", "--ring", "--alone", "--more", "--all"], values: &["--blocks", "--pl", "--pulls", "--pusher", "--jobs", "--steps", "-o"], run: tile::tile,
+    },
     Command { name: "fuzz", usage: "N FLYER... [--why]", help: "changes each flyer N times at random: does the physics agree with the simulator?", flags: &["--why"], values: &[], run: fuzz::fuzz },
 ];
 
+/// A flyer, or a part of one as the text that `arrange` reads.
 fn open(file: &str) -> Result<Layout, String> {
+    if file.ends_with(".txt") {
+        let (mut layout, text) = (show::empty(), std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?);
+        show::place(&mut layout, &text);
+        return Ok(layout);
+    }
     Flyer::load(file).map_err(|e| e.to_string()).and_then(|flyer| import::layout(&flyer)).map_err(|e| format!("{file}: {e}"))
 }
 

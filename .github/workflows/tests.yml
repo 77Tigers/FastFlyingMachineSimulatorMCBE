@@ -1,8 +1,9 @@
 name: Tests
 
+# Only when something comes into master, or by hand: everybody runs the tests on their own computer before a push.
 on:
   push:
-  pull_request:
+    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -44,6 +45,8 @@ jobs:
         run: cargo test --locked --manifest-path tools/Cargo.toml --lib
       - name: Test fast simulator equivalence
         run: cargo test --release --locked --manifest-path fastsim/Cargo.toml --target-dir target
+      - name: Install what the search tools need
+        run: python -m pip install numpy scipy
       - name: Test Python editing and native integrations
         run: python -m unittest discover -s tests -v
       - name: Test multiplayer sessions

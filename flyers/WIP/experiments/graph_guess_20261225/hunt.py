@@ -10,7 +10,7 @@ hunt.py show [N]                       the best so far"""
 import sys, os, re, json, random, subprocess, time, collections, pickle, math, threading
 import numpy as np
 import feats as F, data
-here = os.path.dirname(os.path.abspath(__file__)); root = os.path.abspath(here + '/../../../..'); exe = root + '/target/release/graph-construct.exe'; OUT = here + '/' + os.environ.get('OUT', 'out/hunt'); LOG = OUT + '/log.jsonl'; os.makedirs(OUT, exist_ok=True); FAR = int(os.environ.get('FAR', 5000))
+here = os.path.dirname(os.path.abspath(__file__)); root = os.path.abspath(here + '/../../../..'); exe = os.environ.get('GC', root + '/target/release/graph-construct.exe'); OUT = here + '/' + os.environ.get('OUT', 'out/hunt'); LOG = OUT + '/log.jsonl'; os.makedirs(OUT, exist_ok=True); FAR = int(os.environ.get('FAR', 5000))
 def name(words, arrows):
     """The same for graphs that only differ in the numbers of their segments or in when the clock starts, nearly always."""
     look = [F.BASE[F.NAMES[w][0]] for w in words]; into, back = [[] for _ in words], [[] for _ in words]

@@ -1,4 +1,4 @@
-//! Builds a flyer from a carry graph and its timing. Plan: `GRAPH_CONSTRUCTOR_PLAN.md`.
+//! Builds a flyer from a carry graph and its timing. Plan: `docs/GRAPH_CONSTRUCTOR_PLAN.md`.
 #[cfg(target_arch = "wasm32")]
 mod browser;
 pub mod behaviours;
@@ -14,6 +14,7 @@ pub mod physics;
 pub mod plan;
 pub mod rows;
 pub mod schedule;
+pub mod tiles;
 pub mod timing;
 pub mod ways;
 

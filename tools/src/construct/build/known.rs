@@ -321,7 +321,7 @@ mod tests {
     /// Builds a timing with half the usual steps, and flies the result.
     fn built(timing: &str, seed: u64) -> Layout {
         let plan = Plan::new(&Timing::read(timing).unwrap()).unwrap();
-        let layout = crate::construct::build::build(&plan, crate::construct::build::usual_steps(&plan) / 2, seed, None).unwrap();
+        let layout = crate::construct::build::build(&plan, crate::construct::build::usual_steps(&plan) / 2, seed, None, crate::construct::build::BUILDERS).unwrap();
         assert_eq!(layout.problems(), Vec::<String>::new());
         assert!(layout.flies(layout.limit(), 4, 30));
         layout

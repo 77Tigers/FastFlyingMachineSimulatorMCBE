@@ -23,6 +23,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
+import records  # noqa: E402
 from update_bank import engine_fingerprint  # noqa: E402
 from fastflyer import research  # noqa: E402
 
@@ -185,6 +186,7 @@ def main() -> None:
     if cat_changes:
         crlf = b"\r\n" in cat_path.read_bytes()
         cat_path.write_bytes((new_cat.replace("\n", "\r\n") if crlf else new_cat).encode("utf-8"))
+    records.main()
     print(f"banked {dest}")
 
 

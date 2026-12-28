@@ -1,6 +1,6 @@
 # Reading, editing and running flyers from code
 
-The file format is in [FORMAT.md](../FORMAT.md), the rules of a tick in [SIMULATION.md](../SIMULATION.md).
+The file format is in [FORMAT.md](FORMAT.md), the rules of a tick in [SIMULATION.md](SIMULATION.md).
 
 Python example:
 

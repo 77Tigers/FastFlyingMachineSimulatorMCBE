@@ -7,7 +7,7 @@
 //!
 //! Text format, one record per line:
 //!   P `phase_x` `phase_z` `push_limit`          header
-//!   B x y z cell                          a block (16-bit cell encoding, FORMAT.md)
+//!   B x y z cell                          a block (16-bit cell encoding, docs/FORMAT.md)
 //!   L x y z n x1 y1 z1 ... xn yn zn       a piston list (owner, then members)
 //!   T tick                                start of a tick
 //!   O n cx1 cz1 ... cxn czn               the tick's chunk order (world chunks)

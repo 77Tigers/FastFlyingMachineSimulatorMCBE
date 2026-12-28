@@ -35,17 +35,21 @@ def fit(paths):
     rows = [row for path in paths for row in map(json.loads, open(path)) if row['pl']]
     groups = collections.defaultdict(list)
     for row in rows: groups[' moves in '.join(row['graph'].split('\n')[0].split()[2:4])].append(row)
-    known = lambda rows: np.array([[r['est'], np.mean(r['loads']), np.mean(r['extra']), 1] for r in rows], float)
+    def heaviest(r):
+        """The heaviest two that are partners, half of what they weigh together."""
+        arrows = [line.split() for line in r['graph'].split('\n') if line.startswith('arrow')]
+        return max(r['loads'][int(a[1])] + r['loads'][int(a[3])] for a in arrows) / 2
+    known = lambda rows: np.array([[heaviest(r), 1] for r in rows], float)
     built = lambda rows: np.array([r['pl'] for r in rows], float)
     solve = lambda rows: np.linalg.lstsq(known(rows), built(rows), rcond=None)[0]
     for name, own in sorted(groups.items()):
         if len(own) < 30: continue
         y, others = built(own), solve([r for r in rows if r not in own])
-        for what, p in (('the estimate', known(own)[:, 0]), ('expected', known(own) @ others)):
+        for what, p in (('the estimate', np.array([r['est'] for r in own], float)), ('expected', known(own) @ others)):
             top = y[np.argsort(p, kind='stable')[:20]]
             print(f'{name}, {len(own)} graphs, {what:12}: built - {what} {np.mean(y - p):+.2f}, rms {np.sqrt(np.mean((y - p) ** 2)):.2f}, rank correlation {np.corrcoef(ranks(list(p)), ranks(list(y)))[0, 1]:.2f}, '
                   f'best of its top 20: PL{top.min():.0f} (of all: PL{y.min():.0f})')
-    print('heaviest segment, mean segment, mean extra length, constant:', np.round(solve(rows), 2))
+    print('heaviest pair, constant:', np.round(solve(rows), 2))
 
 
 if __name__ == '__main__':

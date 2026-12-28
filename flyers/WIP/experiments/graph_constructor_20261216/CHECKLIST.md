@@ -1,6 +1,6 @@
 # Graph constructor: checklist
 
-Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md). Started 2026-12-16 01:49, deadline 24 h later. Branch `graph-constructor`.
+Plan: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../docs/GRAPH_CONSTRUCTOR_PLAN.md). Started 2026-12-16 01:49, deadline 24 h later. Branch `graph-constructor`.
 
 - [x] Timing out of `timing.js` as JSON (words, pistons, carriers, power) for a graph; the real flyer's own timing in the same form
 - [x] Tables: forbidden x offsets per pair; accept every bank flyer, reject broken copies

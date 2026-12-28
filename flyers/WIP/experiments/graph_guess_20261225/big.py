@@ -1,0 +1,7 @@
+"""One long question about a state of lighten.py: big.py STATE OUT SECONDS JOBS FREE AIM NEAR [SHIFT] [MARGIN]   e.g. .. 2,1,0 14 1 : these free, each at most 14 (or 2:13,1:14,..), with power for all that a segment of the state feeds"""
+import sys, random, time, argparse, lighten as L, core as C
+n, out, sec, jobs, free, aim, near, *more = sys.argv[1:]; d, W, some, feeds, cells = L.load(n); core = d['core']; free = sorted(map(int, free.split(','))); l = dict(zip(core, d['loads'])); shift, margin = (list(map(int, more)) + [0, 1][len(more):])[:2]
+aim = {s: int(aim) for s in core} if ':' not in aim else {int(a): int(b) for a, b in (x.split(':') for x in aim.split(','))}; no = L.dark(W, core, cells, some, feeds); ask = [{-1} if i in no and not some[i][2] & set(free) else f for i, f in enumerate(feeds)]
+o = argparse.Namespace(near=int(near), margin=margin, below=2, shift=shift, loose=False, verbose=False, off=[], hard=True, plain=True, lazy=True, jobs=int(jobs), pl=14, aim=aim, time=float(sec), extra=None, leave=0); t = time.time(); st, got, mv = C.step(W, core, free, cells, some, ask, o, random.Random())
+g = got and C.loads(W, core, got, mv); print(n.split('/')[-1], list(l.values()), len(no), 'dark | free', free, 'near', near, 'shift', shift, st, getattr(o, 'rounds', ''), 'rounds', g and list(g.values()), f'{time.time() - t:.0f} s', flush=True)
+if got: print(L.save(out, d['file'], core, got, mv, g, n, len(L.dark(W, core, got, mv, feeds))))

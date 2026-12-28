@@ -1,5 +1,5 @@
 //! What can be worked out once for a plan, for all its builders: which blocks clash at which offsets, and when a block takes a piston along.
-use super::{Bits, Around, Symmetry, mates, MISSES, Atom, On, Plan, Memory, Role, middle, Job};
+use super::{Bits, Around, Symmetry, MISSES, Atom, On, Plan, Memory, Role, middle, Job};
 use super::joints::{AllJoints, Joints};
 use crate::construct::{physics::World, plan::Share};
 use std::collections::HashMap;
@@ -95,7 +95,8 @@ pub(in crate::construct) struct Tables {
     pub(super) around: Vec<Vec<[OnceLock<Around>; 2]>>,
     /// See `Symmetry::round`.
     pub(super) symmetries: OnceLock<Vec<Arc<Symmetry>>>,
-    pub(super) mates: OnceLock<mates::Mates>,
+    /// See `Symmetry::steps`.
+    pub(super) steps: OnceLock<Vec<Arc<Symmetry>>>,
     /// See `Plan::misses`.
     pub(super) misses: Mutex<[usize; MISSES.len()]>,
 }
@@ -190,7 +191,7 @@ impl Tables {
         if memory.clashes.read().unwrap().words != words {
             memory.clashes = Arc::new(RwLock::new(Clashing { words, ..Clashing::default() }));
         }
-        let mut tables = Tables { n, spots: plan.spots.len(), kinds, found: memory.clashes.clone(), blocks: memory.blocks.clone(), joined: Mutex::default(), words, middle: middle(words), rides, clock, near, touch: vec![], apart, likely, around, symmetries: OnceLock::new(), mates: OnceLock::new(), misses: Mutex::default() };
+        let mut tables = Tables { n, spots: plan.spots.len(), kinds, found: memory.clashes.clone(), blocks: memory.blocks.clone(), joined: Mutex::default(), words, middle: middle(words), rides, clock, near, touch: vec![], apart, likely, around, symmetries: OnceLock::new(), steps: OnceLock::new(), misses: Mutex::default() };
         tables.touch = tables.touches(plan, None);
         tables
     }

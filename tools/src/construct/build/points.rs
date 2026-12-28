@@ -7,7 +7,7 @@
 //!    Then all of it is connected (`route`).
 //!
 //! What was tried and measured: `flyers/WIP/experiments/builder_speed_20261219/point_layout/NOTES.md`.
-use super::{Shove, Job, State, At, lane, Builder, HashMap, Near, Symmetry, Arc, MIDDLE, number, Atom, Placed, Few, places, On, Source, Kind, behind};
+use super::{Area, Shove, Job, State, At, lane, Builder, HashMap, Near, Symmetry, Arc, MIDDLE, number, Atom, Placed, Few, places, On, Source, Kind, behind};
 use std::borrow::Cow;
 use std::ops::Range;
 
@@ -21,10 +21,15 @@ const AGAIN: usize = 80;
 const PER_BLOCK: f64 = 1.4;
 /// How much more a segment counts per block that it is heavier.
 const PRICE: f64 = 1.5;
+/// So many blocks a segment is ahead of the one that pushes it, and behind the one that pulls it, in the mean over all pistons of a light flyer. Layouts that
+/// begin like that end lighter: `flyers/WIP/experiments/next_step_20261225/NOTES.md`.
+const LEAN: f64 = 2.3;
 /// How strongly pistons that are close push each other away. Weak: in real flyers they stand side by side.
 const PUSH: f64 = 0.3;
 /// A piston gets a place at most this far from its point.
 const OFF: i32 = 2;
+/// So many times per segment one gets connected before a loose flyer is given up.
+const TRIES: usize = 40;
 
 type Place = [f64; 3];
 
@@ -287,7 +292,37 @@ impl Builder<'_> {
         ends
     }
 
-    /// A layout from random places.
+    /// Where along x every segment is when the clock starts, if all pistons together have their way: each wants what it pushes ahead of the segment that brings
+    /// it, or behind that if it pulls, by `LEAN` blocks in the mean over a cycle.
+    fn along(&self, points: &[Point]) -> Vec<f64> {
+        let ends: Vec<(usize, usize)> = points.iter().map(|p| {
+            let (victim, source) = (self.plan.world.pistons[p.spot].victim, self.plan.spots[p.spot].source);
+            if self.plan.world.pistons[p.spot].face < 0 { (victim, source) } else { (source, victim) }
+        }).collect();
+        let mut at = vec![0.0f64; self.n];
+        // Least squares, by going half the way to what all partners want, again and again.
+        for _ in 0..STEPS {
+            let (mut sum, mut count) = (vec![0.0; self.n], vec![0.0; self.n]);
+            for &(back, front) in &ends {
+                (sum[back], count[back]) = (sum[back] + at[front] - LEAN - at[back], count[back] + 1.0);
+                (sum[front], count[front]) = (sum[front] + at[back] + LEAN - at[front], count[front] + 1.0);
+            }
+            (0..self.n).for_each(|s| at[s] += sum[s] / f64::max(count[s], 1.0) / 2.0);
+        }
+        // How far each is ahead of an even flight in the mean.
+        let c = self.plan.world.c;
+        for (at, word) in at.iter_mut().zip(&self.plan.world.segments) {
+            let (mut x, mut mean, speed) = (0.0, 0.0, word.moves.count() as f64 / f64::from(c));
+            for t in 0..c {
+                mean += (x - speed * f64::from(t)) / f64::from(c);
+                x += f64::from(u8::from(word.goes(t)) + u8::from(word.goes(t - 1))) / 2.0;
+            }
+            *at -= mean;
+        }
+        at
+    }
+
+    /// A layout from random places, but along x in the order that the pistons want.
     fn lay(&mut self, symmetry: Option<Arc<Symmetry>>) -> Option<Lay> {
         let mut state = self.empty(symmetry);
         let mut jobs = vec![];
@@ -297,7 +332,11 @@ impl Builder<'_> {
         self.rejoin(&mut state).ok()?;
         let mut lay = self.points(state, &jobs, &HashMap::new())?;
         let wide = 0.6 * (lay.points.len() as f64).sqrt();
-        lay.at = lay.points.iter().map(|_| [wide * self.random(), wide * self.random(), 2.0 * self.random()]).collect();
+        let along = self.along(&lay.points);
+        lay.at = lay.points.iter().map(|p| {
+            let x = along[self.plan.world.pistons[p.spot].victim] - f64::from(self.plan.spots[p.spot].contact);
+            [wide * self.random(), wide * self.random(), 2.0 * self.random() + x]
+        }).collect();
         self.follow(&mut lay);
         self.ease(&mut lay, STEPS, false);
         Some(lay)
@@ -627,33 +666,52 @@ impl Builder<'_> {
         out
     }
 
-    /// Connects all segments of a loose flyer, the heavy ones first. One that gets stuck goes first the next time; when that does not help,
-    /// one of its pistons goes out and is put in at the end.
+    /// Connects all segments of a loose flyer, the heavy ones first. One that gets stuck goes before those around it, which are connected again after
+    /// it; the others keep what they have, or a large flyer would never get done. When that does not help, one of its pistons goes out and is put in at the end.
     pub(super) fn route(&mut self, loose: &State) -> Option<State> {
         let loads = self.loads(loose);
-        let (mut base, mut left, mut first) = (loose.clone(), vec![], vec![0; self.n]);
-        for k in 1..=200 {
-            let mut order: Vec<usize> = (0..self.n).filter(|&s| base.leads(s)).collect();
-            self.mixer.shuffle(&mut order);
-            order.sort_by_key(|&s| std::cmp::Reverse((first[s], loads[s])));
-            let mut next = base.clone();
-            self.loose = false;
-            let Some(&stuck) = order.iter().find(|&&s| {
-                let before = next.clone();
-                self.join(&before, &mut next, &[s]).is_none()
-            }) else {
-                for &s in &order { self.prune(&mut next, s); }
+        let (mut base, mut left, mut stuck) = (loose.clone(), vec![], vec![0; self.n]);
+        let mut todo: Vec<usize> = (0..self.n).filter(|&s| base.leads(s)).collect();
+        self.mixer.shuffle(&mut todo);
+        // The next one is at the end.
+        todo.sort_by_key(|&s| loads[s]);
+        let mut next = base.clone();
+        for _ in 0..TRIES * self.n {
+            let Some(&s) = todo.last() else {
+                self.loose = false;
+                for s in (0..self.n).filter(|&s| base.leads(s)) { self.prune(&mut next, s); }
                 return self.finish(next, left, 3, usize::MAX);
             };
+            let before = next.clone();
+            self.loose = false;
+            let joined = self.join(&before, &mut next, &[s]).is_some();
             self.loose = true;
-            first[stuck] = k;
-            if k % 4 == 0 {
-                let powers = |p: &Placed| [p.source].iter().chain(p.blocks.iter()).any(|&i| base.sources[i].as_ref().is_some_and(|o| o.segment == stuck || self.passer(o) == stuck));
-                let own: Vec<&Placed> = base.pistons.iter().filter(|p| p.needs.iter().any(|n| n.0 == stuck) || powers(p)).collect();
+            if joined {
+                todo.pop();
+                continue;
+            }
+            next = before;
+            stuck[s] += 1;
+            if stuck[s] % 4 == 0 {
+                let powers = |p: &Placed| [p.source].iter().chain(p.blocks.iter()).any(|&i| base.sources[i].as_ref().is_some_and(|o| o.segment == s || self.passer(o) == s));
+                let own: Vec<&Placed> = base.pistons.iter().filter(|p| p.needs.iter().any(|n| n.0 == s) || powers(p)).collect();
                 let (orbit, job) = own.get(self.mixer.below(own.len())).map(|p| (p.orbit, p.job))?;
-                self.remove(&mut base, |p| p.orbit == orbit);
+                for state in [&mut base, &mut next] { self.remove(state, |p| p.orbit == orbit); }
                 left.push(job);
             }
+            // The further around it, the more often it got stuck.
+            let area = Area::around(&base.glue[s], stuck[s]);
+            let done = |t: usize| next.leads(t) && !todo.contains(&t);
+            let mut again: Vec<usize> = (0..self.n).filter(|&t| done(t) && next.segments(t).any(|t| next.glue[t].iter().any(|&at| area.as_ref().is_none_or(|area| area.has(at))))).collect();
+            for t in again.iter().chain([&s]).flat_map(|&t| next.segments(t).collect::<Vec<_>>()).collect::<Vec<_>>() {
+                next.glue.set(t, &base.glue[t]);
+            }
+            self.untie(&mut next).then_some(())?;
+            self.mixer.shuffle(&mut again);
+            again.sort_by_key(|&t| (stuck[t], loads[t]));
+            todo.pop();
+            todo.extend(again);
+            todo.push(s);
         }
         None
     }

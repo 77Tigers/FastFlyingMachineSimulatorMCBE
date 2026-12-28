@@ -5,7 +5,7 @@ import argparse, json, os, random, subprocess, sys, time
 import core as C, view as V
 p = argparse.ArgumentParser(); add = p.add_argument; add('flyer'); add('first'); add('order'); add('out'); add('moved', nargs='*'); add('--seconds', type=float, default=160); add('--near', type=int, default=2); add('--below', type=int, default=3); add('--margin', type=int, default=1); add('--time', type=float, default=25); add('--jobs', type=int, default=3); add('--pl', type=int, default=14); add('--aim', type=lambda t: {int(p.split(':')[0]): int(p.split(':')[1]) for p in t.split(',')}, default={}); add('--seed', type=int, default=0); add('--plain', action='store_true', help='no weights at random, only another seed: any answer will do'); add('--width', type=int, default=2, help='so many answers of a step are tried'); a = p.parse_args()
 a.shift, a.loose, a.verbose, a.off, a.hard = 0, False, False, [], True
-rng = random.Random(a.seed or int(time.time())); w, W = V.world(a.flyer); every = V.freed(w, W, V.pistons(w, W)); slid = {m.split(':')[0]: int(m.split(':')[1]) for m in a.moved}; feeds = [V.feeder(W, w, q) for q in V.pistons(w, W)]
+rng = random.Random(a.seed or int(time.time())); w, W = V.world(a.flyer); every = V.freed(w, W, V.pistons(w, W)); slid = {m.split(':')[0]: int(m.split(':')[1]) for m in a.moved}; feeds = [V.feeder(W, w, q, True) for q in V.pistons(w, W)]
 flat = lambda s: {tuple(c[2:]): C.KIND.get(c[1], 'R') for c in w['cells'] if c[0] == s}
 if os.path.exists(a.first): old = json.load(open(a.first)); cells = {int(s): {tuple(c): k for c, k in v} for s, v in old['cells'].items()}; slid = {**old.get('slide', {}), **slid}
 else: old, cells = None, {int(s): flat(int(s)) for s in a.first.split(',') if s != '-'}

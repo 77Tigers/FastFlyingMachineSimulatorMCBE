@@ -37,14 +37,9 @@ function graphsOf(files,most){
     if(file.endsWith('.flyer')){
       let text;try{text=execFileSync(tool,['timing',file],{encoding:'utf8',stdio:['ignore','pipe','ignore']});}catch{continue;}
       const words=[...text.matchAll(/^word (\d+)/gm)].map(m=>[...m[1]].map(Number));
-      // A flyer's timing has its moves, one line each: an arrow counts those of a source, victim and kind. Two pistons for one move: left out.
-      const moves=[...text.matchAll(/^move (\d+) (\d+) (\w+) (\d+)/gm)],arrows=[],same=new Set();
-      for(const [,dst,tick,kind,src] of moves){
-        if(same.has(`${dst} ${tick}`))arrows.length=0;same.add(`${dst} ${tick}`);
-        const arrow=arrows.find(a=>a.dst===+dst&&a.src===+src&&a.kind===kind);
-        if(arrow)arrow.moves++;else arrows.push({dst:+dst,kind,src:+src,moves:1});
-      }
-      if(words.length<2||words.length>16||!arrows.length||same.size<moves.length)continue;
+      // Those with dots (a move that one of several segments makes) are left out.
+      const arrows=[...text.matchAll(/^arrow (\d+) (\w+) (\d+) (\d+)/gm)].map(([,dst,kind,src,moves])=>({dst:+dst,kind,src:+src,moves:+moves}));
+      if(words.length<2||words.length>16||!arrows.length||/^dot /m.test(text))continue;
       out.push({name:file.replace(/\\/g,'/').split('/').slice(-2).join('/'),file,real:Math.max(...JSON.parse(/loads (\[.*\])/.exec(text)[1])),
         count:words.length,arrows,moves:words[0].reduce((a,b)=>a+b,0),cycle:words[0].length,prefer:words});
     }else{

@@ -1,9 +1,11 @@
 //! Puts a piston where it costs least, with its glue and power, and takes pistons out.
-use super::{Spot, Near, At, Atom, SIDE, Feed, OBSERVER, On, BLOCK, ROD, PULSE, Builder, State, Weighed, Placed, Job, FAR, Area, Window, KINDS, Market, Miss, Costs, places, Few, ANY, GLUE, Source, Kind, behind, beyond};
+use super::{lane, Spot, Near, At, Atom, SIDE, Feed, OBSERVER, On, BLOCK, ROD, PULSE, Builder, State, Weighed, Placed, Job, FAR, Area, Window, KINDS, Market, Miss, Costs, places, Few, ANY, GLUE, Source, Kind, behind, beyond};
 use std::borrow::Cow;
 
 /// A piston is first looked a place for with no longer path of new glue than this, which is nearly always enough, and then with any.
 const SHORT: u16 = 6;
+/// The blocks of a source are at most so much further from its piston than the block that the piston needs, in every direction.
+const CLOSE: i32 = 3;
 
 impl Spot {
     /// What may power it. Only with `rich` also glue of other segments, see `Builder::rich`.
@@ -59,7 +61,7 @@ impl Builder<'_> {
                 source.take().iter().for_each(|o| [o.segment, self.passer(o)].iter().for_each(|&s| touched[s] = true));
             }
         }
-        for s in (0..self.n).filter(|&s| touched[s] && state.leads(s)).collect::<Vec<_>>() {
+        for s in state.leaders((0..self.n).filter(|&s| touched[s])) {
             self.prune(state, s);
         }
         self.untie(state)
@@ -73,18 +75,18 @@ impl Builder<'_> {
     }
 
     /// The same, with no new glue further than `deep` from what is there.
-    fn insert_near(&mut self, (state, weights): &Weighed, job: Job, tries: usize, deep: u16, most: f64) -> Option<Weighed> {
-        let (plan, prices) = (self.plan, self.price.clone());
+    fn insert_near(&mut self, old: &Weighed, job: Job, tries: usize, deep: u16, most: f64) -> Option<Weighed> {
+        let (plan, prices, (state, weights)) = (self.plan, self.price.clone(), old);
         let atoms = self.atoms(state);
         let mut area = Area::new(&atoms);
-        let w = Window::new(&area);
         let group = &plan.groups[job.0];
         let column = self.column(state, job);
         let around = self.tables.around(plan, job, self.rich);
         let options: Vec<(usize, usize, usize)> = self.spots(state, job, column).map(|(k, spot)| (spot, around.of[k], around.alike[k])).collect();
         let loads = self.felt(weights);
         let before = self.price.all(&loads);
-        let room = (most - before) / state.order() as f64;
+        let images = state.count(job) as f64;
+        let room = (most - before) / images;
         // So many blocks of a segment still fit in the energy that is left.
         let limit = deep;
         let deep: Vec<u16> = loads.iter().map(|&load| prices.fit(load, room, limit)).collect();
@@ -100,6 +102,8 @@ impl Builder<'_> {
         if options.iter().all(|o| plan.spots[o.0].source == source) && !close(&mut area, source) {
             return None;
         }
+        // All that a piston in there needs is close to it.
+        let w = Window::new(&area, far + CLOSE);
         // What the spots ask of every segment.
         let mut asked = vec![[false; KINDS]; self.n];
         let wants = around.used(options.iter().map(|o| o.1));
@@ -144,11 +148,11 @@ impl Builder<'_> {
         self.settled |= looked == 0 && filled;
         let (mut found, mut heavy): (Option<(f64, Weighed)>, bool) = (None, false);
         for (cost, o, at) in best {
-            if found.as_ref().is_some_and(|f| f.0 - before <= cost * state.order() as f64) {
+            if found.as_ref().is_some_and(|f| f.0 - before <= cost * images) {
                 break; // it cannot get better
             }
             if let Some(next) = self.place(state, &atoms, job, options[o].0, at, &costs, &loads, &riding[options[o].2]) {
-                let next = self.weigh(next);
+                let next = self.weigh_from(old, next);
                 let energy = self.energy(&next.1);
                 heavy |= energy > most;
                 if energy <= most && found.as_ref().is_none_or(|f| energy < f.0) {
@@ -182,7 +186,13 @@ impl Builder<'_> {
         let (plan, prices) = (self.plan, self.price.clone());
         let (want, victim) = (&plan.spots[spot], plan.world.pistons[spot].victim);
         let mut next = state.clone();
-        let mut atoms = atoms.to_vec();
+        // Only what is close can be in the way of the blocks around it.
+        let relays = plan.world.relays.iter().map(|r| r.ahead.abs()).max().unwrap_or(0);
+        let (here, along) = (lane(at.0), want.far() + relays + CLOSE + self.tables.middle);
+        let mut atoms: Vec<(Atom, At)> = atoms.iter().copied().filter(|&(_, (i, x))| {
+            let to = lane(i);
+            (to.0 - here.0).abs() + (to.1 - here.1).abs() <= 1 + CLOSE && (x - at.1).abs() <= along
+        }).collect();
         atoms.push((Atom::Piston(spot), at));
         let places = |n: &Near| places(at, n);
         next.orbits += 1;
@@ -265,10 +275,7 @@ impl Builder<'_> {
         self.mixer.shuffle(&mut touched);
         self.why = Miss::Join;
         self.join(state, &mut next, &touched)?;
-        let mut touched: Vec<usize> = touched.iter().filter_map(|&s| next.segments(s).min()).collect();
-        touched.sort_unstable();
-        touched.dedup();
-        for &s in &touched { self.prune(&mut next, s); }
+        for s in next.leaders(touched.into_iter()) { self.prune(&mut next, s); }
         Some(next)
     }
 

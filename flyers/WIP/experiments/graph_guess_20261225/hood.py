@@ -9,9 +9,12 @@ TOTAL = int(os.environ.get('TOTAL', 99))  # TOTAL=12: all segments of the loop t
 def light(w, a): return max(max(v, s) for v, _, s, _ in a) < len(w) and all(sum(c for *_, s, c in a if s in L) <= TOTAL for L in family.loops(w, a)) and all(sum(c for *_, s, c in a if s == x) <= HUB for L in family.loops(w, a) for x in L)
 def bad(r):
     loop = {x for q in r['reach'] for x in q[:2]}; return sum(max(0, x - 14) for x in r['loads']) + .1 * sum(r['loads'][i] - 14 for i in loop) + .05 * max(r['loads']) + .01 * (sum(r['loads']) - 14 * len(r['loads'])) - .3 * r['rung'] * (r['rung'] < 0)
-def kind(r): m = max((abs(x) for *_, x in r['reach']), default=0); return sum(m >= x for x in CUT)
+SPLIT = float(os.environ.get('SPLIT', 0))  # SPLIT=.6: class 0 is every flyer in which all of the loop reach back at least that far, and most builds go on from those; CUT has to be one number
+def kind(r):
+    if SPLIT: return int(len(r['reach']) != 3 or min(q[2] for q in r['reach']) < SPLIT)
+    m = max((abs(x) for *_, x in r['reach']), default=0); return sum(m >= x for x in CUT)
 def words(r):
-    if 'w' not in r: r['w'], r['a'], _ = bank.graph(r['file'])
+    if not r.get('own'): r['w'], r['a'], _ = bank.graph(r['file']); r['own'] = True  # the builder numbers the segments anew, and loads and reach are in its order: never the graph that was asked for
     return r['w'], [tuple(x) for x in r['a']]
 def job():
     if rng.random() < .45:
@@ -19,7 +22,7 @@ def job():
             for k in rng.sample(range(len(CUT) + 1), len(CUT) + 1):
                 here = sorted((r for r in R if light(*words(r)) and r['rung'] == g and kind(r) == k), key=bad); top = [r for r in here[:max(1, len(here) // 5)] if r['file'] not in went and bad(r) < 9.5 and light(*words(r))]
                 if top: went.add(top[0]['file']); return g + 1, top[0], words(top[0]), top[0]['file'], 'on'
-    k = rng.randrange(len(CUT) + 1); some = [r for r in R if light(*words(r))] or [r for r in R if len(words(r)[0]) == len(r['loads'])]; pool = sorted((r for r in some if kind(r) == k), key=bad) or R; r = pool[min(len(pool) - 1, int(rng.expovariate(1 / 6)))]; w, a = words(r)
+    k = rng.randrange(len(CUT) + 1) if not SPLIT else int(rng.random() < .1); some = [r for r in R if light(*words(r)) and len(words(r)[0]) == len(r['loads'])] or [r for r in R if len(words(r)[0]) == len(r['loads'])]; pool = sorted((r for r in some if kind(r) == k), key=bad) or R; r = pool[min(len(pool) - 1, int(rng.expovariate(1 / 6)))]; w, a = words(r)
     if rng.random() < .25 and light(w, a): return 0, r, (w, a), None, 'again'
     for _ in range(3000):
         g = w, a
@@ -35,9 +38,9 @@ def work(j):
         p = f'{out}/{int(time.time() * 100)}{j}.flyer'
         try:
             if not hunt.build(w, a, RUNG[g], s, p, src): continue
-            l, e = profiles.profile(p)
+            l, e = profiles.profile(p); w, a, _ = bank.graph(p)
         except Exception as x: print(repr(x)[:100]); continue
-        with lock: q = dict(file=p, parent=r['file'] if how == 'on' else 'x' + r['file'], rung=g, loads=l, reach=[[*x, y] for x, y in sorted(e.items())], graph=r['graph'] + ('*' if how == 'changed' else ''), how=how, w=w, a=a); R.append(q); open(log, 'a').write(json.dumps(q) + '\n')
+        with lock: q = dict(file=p, parent=r['file'] if how == 'on' else 'x' + r['file'], rung=g, loads=l, reach=[[*x, y] for x, y in sorted(e.items())], graph=r['graph'] + ('*' if how == 'changed' else ''), how=how, w=w, a=a, own=True); R.append(q); open(log, 'a').write(json.dumps(q) + '\n')
 def show():
     print(len(R), 'builds'); seen = 0
     for k in range(len(CUT) + 1):

@@ -23,13 +23,13 @@ pub fn build(options: &Options) {
         Ok(plan) => plan,
         Err(reason) => return println!("this timing cannot be built: {reason}"),
     };
-    let (planned, steps) = (began.elapsed(), options.number("--steps"));
+    let (planned, steps, builders) = (began.elapsed(), options.number("--steps"), options.number("--builders").unwrap_or(build::BUILDERS));
     if let Some(seeds) = options.number("--seeds") {
-        return compare(&plan, steps.unwrap_or_else(|| build::usual_steps(&plan)), seeds, known.as_ref(), options.has("--why"));
+        return compare(&plan, steps.unwrap_or_else(|| build::usual_steps(&plan)), seeds, known.as_ref(), builders, options.has("--why"));
     }
     let seed = options.number("--seed").unwrap_or(1);
     // Without --steps it stops by itself, as the page does.
-    let layout = if let Some(steps) = steps { build::build(&plan, steps, seed, known.as_ref()) } else {
+    let layout = if let Some(steps) = steps { build::build(&plan, steps, seed, known.as_ref(), builders) } else {
         let usual = build::Search::default();
         let search = build::Search { patience: options.number("--patience").unwrap_or(usual.patience), ..usual };
         search.run(&plan, seed, known.as_ref(), &|_, _| ()).map(|o| o.layout)
@@ -48,9 +48,9 @@ pub fn build(options: &Options) {
 }
 
 /// To compare versions of the builder: what other random numbers give.
-fn compare(plan: &Plan, steps: usize, seeds: u64, known: Option<&Layout>, why: bool) {
+fn compare(plan: &Plan, steps: usize, seeds: u64, known: Option<&Layout>, builders: usize, why: bool) {
     let began = Instant::now();
-    let mut all: Vec<(usize, f64)> = (1..=seeds).map(|seed| build::build(plan, steps, seed, known).map_or((99, 99.0), |l| (l.limit(), build::weight(&l.loads())))).collect();
+    let mut all: Vec<(usize, f64)> = (1..=seeds).map(|seed| build::build(plan, steps, seed, known, builders).map_or((99, 99.0), |l| (l.limit(), build::weight(&l.loads())))).collect();
     all.sort_by(|a, b| a.1.total_cmp(&b.1));
     if why {
         println!("{:?}", all.iter().map(|a| format!("{:.2}", a.1)).collect::<Vec<_>>());

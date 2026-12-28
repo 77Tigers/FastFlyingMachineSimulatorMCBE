@@ -1,6 +1,6 @@
 # Graph constructor (2026-12-16, branch graph-constructor)
 
-Carry graph in, working flyer out, fully automatic. Plan and rules: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../GRAPH_CONSTRUCTOR_PLAN.md);
+Carry graph in, working flyer out, fully automatic. Plan and rules: [GRAPH_CONSTRUCTOR_PLAN.md](../../../../docs/GRAPH_CONSTRUCTOR_PLAN.md);
 progress with times: [CHECKLIST.md](CHECKLIST.md).
 
 ## How it works

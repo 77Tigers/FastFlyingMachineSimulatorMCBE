@@ -1,0 +1,286 @@
+{
+ "free | 2.5": [
+  {
+   "said": 6.29,
+   "text": "word 00101000\nword 10000010\nword 00101000\nword 10000010\nword 10000010\narrow 0 pull 1 1\narrow 0 push 3 1\narrow 1 push 2 2\narrow 2 pull 4 1\narrow 2 push 3 1\narrow 3 pull 2 1\narrow 3 push 2 1\narrow 4 push 0 2\n"
+  },
+  {
+   "said": 6.29,
+   "text": "word 00101000\nword 10000010\nword 00101000\nword 10000010\nword 10000010\narrow 0 pull 4 1\narrow 0 push 1 1\narrow 1 pull 0 1\narrow 1 push 0 1\narrow 2 pull 3 1\narrow 2 push 1 1\narrow 3 push 2 2\narrow 4 push 0 2\n"
+  },
+  {
+   "said": 6.29,
+   "text": "word 00101000\nword 10000010\nword 00101000\nword 10000010\nword 10000010\narrow 0 pull 4 1\narrow 0 push 1 1\narrow 1 pull 0 1\narrow 1 push 2 1\narrow 2 pull 3 1\narrow 2 push 1 1\narrow 3 push 2 2\narrow 4 push 0 2\n"
+  }
+ ],
+ "free | 3": [
+  {
+   "said": 12.29,
+   "text": "word 1010100000\nword 1000001010\nword 0000101010\nword 0010101000\nword 1010000010\narrow 0 push 2 3\narrow 1 pull 4 1\narrow 1 push 0 2\narrow 2 pull 0 1\narrow 2 push 4 2\narrow 3 pull 2 1\narrow 3 push 1 2\narrow 4 pull 2 1\narrow 4 push 3 2\n"
+  },
+  {
+   "said": 12.38,
+   "text": "word 0010101000\nword 1010100000\nword 1000001010\nword 1010000010\nword 0000101010\nword 1000001010\nword 0010101000\nword 1000001010\narrow 0 push 5 3\narrow 1 pull 0 1\narrow 1 pull 5 1\narrow 1 push 4 1\narrow 2 pull 6 1\narrow 2 push 1 2\narrow 3 push 0 3\narrow 4 pull 1 1\narrow 4 pull 2 1\narrow 4 pull 3 1\narrow 5 pull 6 1\narrow 5 push 1 2\narrow 6 push 2 3\narrow 7 pull 6 1\narrow 7 push 1 2\n"
+  },
+  {
+   "said": 12.52,
+   "text": "word 0010101000\nword 1010100000\nword 1000001010\nword 1010000010\nword 0000101010\narrow 0 pull 3 1\narrow 0 pull 4 1\narrow 0 push 2 1\narrow 1 push 4 3\narrow 2 pull 3 1\narrow 2 push 1 2\narrow 3 pull 4 1\narrow 3 push 0 2\narrow 4 push 3 3\n"
+  }
+ ],
+ "free | 3.33": [
+  {
+   "said": 17.35,
+   "text": "word 101010000010\nword 100000101010\nword 101010100000\nword 000010101010\nword 101000001010\nword 000010101010\nword 001010101000\narrow 0 push 6 4\narrow 1 push 0 4\narrow 2 pull 4 1\narrow 2 push 5 3\narrow 3 pull 1 1\narrow 3 pull 2 1\narrow 3 push 4 2\narrow 4 push 2 4\narrow 5 pull 0 1\narrow 5 pull 2 1\narrow 5 push 4 2\narrow 6 pull 0 1\narrow 6 pull 5 1\narrow 6 push 1 2\n"
+  },
+  {
+   "said": 17.95,
+   "text": "word 101010000010\nword 100000101010\nword 101010100000\nword 000010101010\nword 101000001010\nword 000010101010\nword 001010101000\narrow 0 push 6 4\narrow 1 push 0 4\narrow 2 pull 1 1\narrow 2 pull 4 1\narrow 2 push 5 2\narrow 3 pull 1 1\narrow 3 pull 2 1\narrow 3 push 4 2\narrow 4 push 2 4\narrow 5 pull 0 1\narrow 5 pull 2 1\narrow 5 push 4 2\narrow 6 pull 0 1\narrow 6 pull 5 1\narrow 6 push 1 2\n"
+  },
+  {
+   "said": 18.54,
+   "text": "word 101010000010\nword 100000101010\nword 101010100000\nword 001010101000\nword 101000001010\nword 000010101010\nword 001010101000\narrow 0 push 6 4\narrow 1 push 0 4\narrow 2 pull 1 1\narrow 2 pull 4 1\narrow 2 push 5 2\narrow 3 pull 0 1\narrow 3 push 1 3\narrow 4 push 2 4\narrow 5 pull 0 1\narrow 5 pull 2 1\narrow 5 push 4 2\narrow 6 pull 0 1\narrow 6 pull 5 1\narrow 6 push 1 2\n"
+  }
+ ],
+ "pushed as often as pulled | 2.5": [
+  {
+   "said": 5.72,
+   "text": "word 10000010\nword 00101000\nword 10000010\nword 00101000\nword 10000010\narrow 0 pull 1 1\narrow 0 push 3 1\narrow 1 pull 2 1\narrow 1 push 0 1\narrow 2 pull 1 1\narrow 2 push 3 1\narrow 3 pull 2 1\narrow 3 push 0 1\narrow 4 pull 1 1\narrow 4 push 3 1\n"
+  },
+  {
+   "said": 6.25,
+   "text": "word 10000010\nword 00101000\nword 10000010\nword 00101000\nword 10000010\narrow 0 pull 1 1\narrow 0 push 3 1\narrow 1 pull 0 1\narrow 1 push 4 1\narrow 2 pull 1 1\narrow 2 push 3 1\narrow 3 pull 4 1\narrow 3 push 2 1\narrow 4 pull 1 1\narrow 4 push 3 1\n"
+  },
+  {
+   "said": 6.25,
+   "text": "word 10000010\nword 00101000\nword 10000010\nword 00101000\nword 10000010\narrow 0 pull 1 1\narrow 0 push 3 1\narrow 1 pull 2 1\narrow 1 push 0 1\narrow 2 pull 1 1\narrow 2 push 3 1\narrow 3 pull 0 1\narrow 3 push 4 1\narrow 4 pull 1 1\narrow 4 push 3 1\n"
+  }
+ ],
+ "pushed as often as pulled | 3": [
+  {
+   "said": 12.87,
+   "text": "word 1010100000\nword 1000001010\nword 0010101000\nword 1010000010\nword 1010100000\nword 0000101010\nword 1010000010\nword 1000001010\nword 0010101000\narrow 0 pull 7 1\narrow 0 push 5 2\narrow 1 pull 2 1\narrow 1 push 0 2\narrow 2 pull 1 1\narrow 2 pull 3 1\narrow 2 push 1 1\narrow 3 pull 4 1\narrow 3 push 2 2\narrow 4 pull 7 1\narrow 4 push 5 2\narrow 5 pull 4 1\narrow 5 push 6 2\narrow 6 pull 5 1\narrow 6 push 2 2\narrow 7 pull 3 1\narrow 7 pull 8 1\narrow 7 push 0 1\narrow 8 pull 7 1\narrow 8 push 1 1\narrow 8 push 7 1\n"
+  },
+  {
+   "said": 13.6,
+   "text": "word 1010100000\nword 1000001010\nword 0010101000\nword 1010000010\nword 1010100000\nword 0000101010\nword 1010000010\nword 1000001010\nword 0010101000\narrow 0 pull 7 1\narrow 0 push 5 2\narrow 1 pull 2 1\narrow 1 push 0 2\narrow 2 pull 1 1\narrow 2 pull 3 1\narrow 2 push 1 1\narrow 3 pull 4 1\narrow 3 push 2 2\narrow 4 pull 2 1\narrow 4 pull 7 1\narrow 4 push 5 1\narrow 5 pull 4 1\narrow 5 push 6 2\narrow 6 pull 5 1\narrow 6 push 2 2\narrow 7 pull 3 1\narrow 7 pull 8 1\narrow 7 push 0 1\narrow 8 pull 7 1\narrow 8 push 1 1\narrow 8 push 7 1\n"
+  },
+  {
+   "said": 13.69,
+   "text": "word 1010100000\nword 1000001010\nword 0010101000\nword 1010000010\nword 1010100000\nword 0000101010\nword 1010000010\nword 1000001010\nword 0010101000\narrow 0 pull 7 1\narrow 0 push 5 2\narrow 1 pull 2 1\narrow 1 push 0 2\narrow 2 pull 1 1\narrow 2 pull 3 1\narrow 2 push 1 1\narrow 3 pull 4 1\narrow 3 push 2 2\narrow 4 pull 7 1\narrow 4 push 5 2\narrow 5 pull 4 1\narrow 5 push 6 2\narrow 6 pull 5 1\narrow 6 push 2 2\narrow 7 pull 3 1\narrow 7 pull 8 1\narrow 7 push 0 1\narrow 8 pull 5 1\narrow 8 pull 7 1\narrow 8 push 1 1\n"
+  }
+ ],
+ "pushed as often as pulled | 3.33": [
+  {
+   "said": 19.74,
+   "text": "word 101000001010\nword 101010000010\nword 100000101010\nword 101010100000\nword 001010101000\nword 000010101010\nword 101000001010\narrow 0 pull 3 1\narrow 0 pull 5 1\narrow 0 push 3 2\narrow 1 pull 2 1\narrow 1 pull 4 1\narrow 1 push 4 2\narrow 2 pull 0 1\narrow 2 pull 4 1\narrow 2 push 1 2\narrow 3 pull 2 1\narrow 3 pull 5 1\narrow 3 push 5 2\narrow 4 pull 1 1\narrow 4 pull 6 1\narrow 4 push 2 2\narrow 5 pull 3 1\narrow 5 pull 6 1\narrow 5 push 6 2\narrow 6 pull 4 1\narrow 6 pull 5 1\narrow 6 push 3 2\n"
+  },
+  {
+   "said": 19.74,
+   "text": "word 101000001010\nword 101010000010\nword 100000101010\nword 101010100000\nword 001010101000\nword 000010101010\nword 101000001010\narrow 0 pull 3 1\narrow 0 pull 5 1\narrow 0 push 3 2\narrow 1 pull 2 1\narrow 1 pull 4 1\narrow 1 push 4 2\narrow 2 pull 0 1\narrow 2 pull 4 1\narrow 2 push 1 2\narrow 3 pull 2 1\narrow 3 pull 5 1\narrow 3 push 5 2\narrow 4 pull 1 1\narrow 4 pull 6 1\narrow 4 push 2 2\narrow 5 pull 3 1\narrow 5 pull 6 1\narrow 5 push 0 1\narrow 5 push 6 1\narrow 6 pull 4 1\narrow 6 pull 5 1\narrow 6 push 3 2\n"
+  },
+  {
+   "said": 19.79,
+   "text": "word 101000001010\nword 101010000010\nword 100000101010\nword 101010100000\nword 001010101000\nword 000010101010\nword 101000001010\narrow 0 pull 3 1\narrow 0 pull 5 1\narrow 0 push 3 2\narrow 1 pull 2 1\narrow 1 pull 4 1\narrow 1 push 4 2\narrow 2 pull 0 1\narrow 2 pull 4 1\narrow 2 push 1 2\narrow 3 pull 2 1\narrow 3 pull 5 1\narrow 3 push 5 2\narrow 4 pull 1 1\narrow 4 pull 6 1\narrow 4 push 2 2\narrow 5 pull 0 1\narrow 5 pull 3 1\narrow 5 push 0 1\narrow 5 push 6 1\narrow 6 pull 4 1\narrow 6 pull 5 1\narrow 6 push 3 2\n"
+  }
+ ],
+ "push and pull in turns | 2.5": [
+  {
+   "said": 6.51,
+   "text": "word 00101000\nword 10000010\nword 00101000\nword 10000010\nword 10000010\narrow 0 pull 3 1\narrow 0 push 3 1\narrow 1 pull 0 1\narrow 1 push 2 1\narrow 2 pull 1 1\narrow 2 push 1 1\narrow 3 pull 0 1\narrow 3 push 2 1\narrow 4 pull 0 1\narrow 4 push 2 1\n"
+  },
+  {
+   "said": 6.75,
+   "text": "word 00101000\nword 10000010\nword 00101000\nword 10000010\nword 10000010\narrow 0 pull 1 1\narrow 0 push 1 1\narrow 1 pull 0 1\narrow 1 push 2 1\narrow 2 pull 4 1\narrow 2 push 3 1\narrow 3 pull 2 1\narrow 3 push 2 1\narrow 4 pull 0 1\narrow 4 push 2 1\n"
+  },
+  {
+   "said": 6.89,
+   "text": "word 00101000\nword 10000010\nword 00101000\nword 10000010\nword 10000010\narrow 0 pull 3 1\narrow 0 push 1 1\narrow 1 pull 0 1\narrow 1 push 2 1\narrow 2 pull 1 1\narrow 2 push 1 1\narrow 3 pull 0 1\narrow 3 push 2 1\narrow 4 pull 0 1\narrow 4 push 2 1\n"
+  }
+ ],
+ "push and pull in turns | 3": [
+  {
+   "said": 14.78,
+   "text": "word 1010100000\nword 1010000010\nword 0010101000\nword 0000101010\nword 1000001010\nword 1010100000\narrow 0 pull 3 1\narrow 0 push 3 2\narrow 1 pull 0 1\narrow 1 pull 3 1\narrow 1 push 2 1\narrow 2 pull 1 1\narrow 2 pull 3 1\narrow 2 push 4 1\narrow 3 pull 1 1\narrow 3 push 1 2\narrow 4 pull 0 1\narrow 4 push 0 1\narrow 4 push 5 1\narrow 5 pull 2 1\narrow 5 pull 4 1\narrow 5 push 3 1\n"
+  },
+  {
+   "said": 14.78,
+   "text": "word 1010100000\nword 1010000010\nword 0010101000\nword 0000101010\nword 1000001010\nword 1010100000\narrow 0 pull 3 1\narrow 0 push 3 2\narrow 1 pull 0 1\narrow 1 pull 3 1\narrow 1 push 2 1\narrow 2 pull 1 1\narrow 2 pull 3 1\narrow 2 push 4 1\narrow 3 pull 1 1\narrow 3 push 1 2\narrow 4 pull 0 1\narrow 4 push 5 2\narrow 5 pull 2 1\narrow 5 pull 4 1\narrow 5 push 3 1\n"
+  },
+  {
+   "said": 14.78,
+   "text": "word 1010100000\nword 1010000010\nword 0010101000\nword 0000101010\nword 1000001010\nword 1010100000\narrow 0 pull 3 1\narrow 0 push 3 2\narrow 1 pull 0 1\narrow 1 pull 3 1\narrow 1 push 2 1\narrow 2 pull 1 1\narrow 2 pull 3 1\narrow 2 push 4 1\narrow 3 pull 1 1\narrow 3 push 1 2\narrow 4 pull 5 1\narrow 4 push 0 1\narrow 4 push 5 1\narrow 5 pull 2 1\narrow 5 pull 4 1\narrow 5 push 3 1\n"
+  }
+ ],
+ "push and pull in turns | 3.33": [],
+ "moved by one only | 2.5": [
+  {
+   "said": 6.83,
+   "text": "word 00101000\nword 00101000\nword 10000010\nword 10000010\narrow 0 pull 2 1\narrow 0 push 2 1\narrow 1 push 2 2\narrow 2 pull 0 1\narrow 2 push 0 1\narrow 3 push 1 2\n"
+  },
+  {
+   "said": 6.83,
+   "text": "word 00101000\nword 10000010\nword 00101000\nword 10000010\narrow 0 pull 1 1\narrow 0 push 1 1\narrow 1 pull 0 1\narrow 1 push 0 1\narrow 2 push 1 2\narrow 3 push 2 2\n"
+  },
+  {
+   "said": 6.83,
+   "text": "word 00101000\nword 10000010\nword 10000010\nword 00101000\narrow 0 pull 1 1\narrow 0 push 1 1\narrow 1 pull 0 1\narrow 1 push 0 1\narrow 2 push 0 2\narrow 3 push 2 2\n"
+  }
+ ],
+ "moved by one only | 3": [
+  {
+   "said": 13.48,
+   "text": "word 1000001010\nword 1010000010\nword 0010101000\nword 1010100000\nword 0000101010\narrow 0 push 3 3\narrow 1 push 2 3\narrow 2 push 0 3\narrow 3 push 4 3\narrow 4 push 1 3\n"
+  },
+  {
+   "said": 13.48,
+   "text": "word 1000001010\nword 1010000010\nword 1010100000\nword 0000101010\nword 0010101000\narrow 0 push 2 3\narrow 1 push 4 3\narrow 2 push 3 3\narrow 3 push 1 3\narrow 4 push 0 3\n"
+  },
+  {
+   "said": 13.48,
+   "text": "word 1010000010\nword 0010101000\nword 1010100000\nword 1000001010\nword 0000101010\narrow 0 push 1 3\narrow 1 push 3 3\narrow 2 push 4 3\narrow 3 push 2 3\narrow 4 push 0 3\n"
+  }
+ ],
+ "moved by one only | 3.33": [],
+ "every move by another one | 2.5": [
+  {
+   "said": 6.91,
+   "text": "word 10000010\nword 00101000\nword 10000010\nword 00101000\nword 00101000\nword 10000010\narrow 0 pull 4 1\narrow 0 push 3 1\narrow 1 pull 2 1\narrow 1 push 0 1\narrow 2 pull 3 1\narrow 2 push 1 1\narrow 3 pull 0 1\narrow 3 push 2 1\narrow 4 pull 5 1\narrow 4 push 2 1\narrow 5 push 1 1\narrow 5 push 3 1\n"
+  },
+  {
+   "said": 6.94,
+   "text": "word 10000010\nword 00101000\nword 10000010\nword 00101000\nword 00101000\nword 10000010\narrow 0 pull 4 1\narrow 0 push 3 1\narrow 1 pull 2 1\narrow 1 push 0 1\narrow 2 pull 3 1\narrow 2 push 1 1\narrow 3 pull 0 1\narrow 3 push 2 1\narrow 4 pull 5 1\narrow 4 push 2 1\narrow 5 push 3 1\narrow 5 push 4 1\n"
+  },
+  {
+   "said": 7.25,
+   "text": "word 10000010\nword 10000010\nword 00101000\nword 00101000\nword 10000010\narrow 0 pull 3 1\narrow 0 push 2 1\narrow 1 pull 2 1\narrow 1 push 3 1\narrow 2 pull 0 1\narrow 2 push 1 1\narrow 3 pull 4 1\narrow 3 push 1 1\narrow 4 push 2 1\narrow 4 push 3 1\n"
+  }
+ ],
+ "every move by another one | 3": [
+  {
+   "said": 15.29,
+   "text": "word 1010100000\nword 1010000010\nword 1000001010\nword 0000101010\nword 0010101000\narrow 0 pull 2 1\narrow 0 pull 4 1\narrow 0 push 3 1\narrow 1 pull 0 1\narrow 1 pull 3 1\narrow 1 push 4 1\narrow 2 pull 1 1\narrow 2 pull 4 1\narrow 2 push 0 1\narrow 3 pull 0 1\narrow 3 pull 2 1\narrow 3 push 1 1\narrow 4 pull 1 1\narrow 4 pull 3 1\narrow 4 push 2 1\n"
+  },
+  {
+   "said": 15.52,
+   "text": "word 1010000010\nword 1010100000\nword 1000001010\nword 0010101000\nword 0000101010\narrow 0 pull 1 1\narrow 0 pull 4 1\narrow 0 push 3 1\narrow 1 pull 2 1\narrow 1 pull 3 1\narrow 1 push 4 1\narrow 2 pull 0 1\narrow 2 pull 3 1\narrow 2 push 1 1\narrow 3 pull 0 1\narrow 3 pull 4 1\narrow 3 push 2 1\narrow 4 pull 1 1\narrow 4 pull 2 1\narrow 4 push 0 1\n"
+  },
+  {
+   "said": 15.54,
+   "text": "word 1010100000\nword 1000001010\nword 1010000010\nword 1000001010\nword 0000101010\nword 0010101000\narrow 0 pull 3 1\narrow 0 pull 5 1\narrow 0 push 4 1\narrow 1 pull 2 1\narrow 1 pull 5 1\narrow 1 push 0 1\narrow 2 pull 0 1\narrow 2 pull 4 1\narrow 2 push 5 1\narrow 3 pull 2 1\narrow 3 pull 5 1\narrow 3 push 0 1\narrow 4 pull 0 1\narrow 4 pull 3 1\narrow 4 push 2 1\narrow 5 pull 2 1\narrow 5 push 1 1\narrow 5 push 3 1\n"
+  }
+ ],
+ "every move by another one | 3.33": [],
+ "gives as much as it gets | 2.5": [
+  {
+   "said": 6.63,
+   "text": "word 00101000\nword 10000010\nword 10000010\nword 00101000\narrow 0 pull 2 1\narrow 0 push 1 1\narrow 1 pull 0 1\narrow 1 push 0 1\narrow 2 push 3 2\narrow 3 pull 2 1\narrow 3 push 1 1\n"
+  },
+  {
+   "said": 6.63,
+   "text": "word 00101000\nword 10000010\nword 10000010\nword 00101000\narrow 0 pull 2 1\narrow 0 push 1 1\narrow 1 push 0 2\narrow 2 push 3 2\narrow 3 pull 2 1\narrow 3 push 1 1\n"
+  },
+  {
+   "said": 6.63,
+   "text": "word 00101000\nword 10000010\nword 10000010\nword 00101000\narrow 0 push 2 2\narrow 1 pull 0 1\narrow 1 push 3 1\narrow 2 pull 0 1\narrow 2 push 3 1\narrow 3 pull 1 1\narrow 3 push 1 1\n"
+  }
+ ],
+ "gives as much as it gets | 3": [
+  {
+   "said": 12.9,
+   "text": "word 1010000010\nword 0010101000\nword 1010100000\nword 1000001010\nword 0000101010\narrow 0 pull 2 1\narrow 0 push 1 2\narrow 1 pull 0 1\narrow 1 push 3 2\narrow 2 push 4 3\narrow 3 pull 1 1\narrow 3 push 2 2\narrow 4 pull 3 1\narrow 4 push 0 2\n"
+  },
+  {
+   "said": 12.93,
+   "text": "word 1010000010\nword 0010101000\nword 1010100000\nword 1000001010\nword 0000101010\narrow 0 pull 1 1\narrow 0 pull 2 1\narrow 0 push 1 1\narrow 1 pull 0 1\narrow 1 push 3 2\narrow 2 push 4 3\narrow 3 pull 1 1\narrow 3 push 2 2\narrow 4 pull 3 1\narrow 4 push 0 2\n"
+  },
+  {
+   "said": 13.24,
+   "text": "word 1010000010\nword 0010101000\nword 1010100000\nword 1000001010\nword 0000101010\narrow 0 pull 2 1\narrow 0 push 1 2\narrow 1 push 3 3\narrow 2 push 4 3\narrow 3 pull 1 1\narrow 3 push 2 2\narrow 4 push 0 3\n"
+  }
+ ],
+ "gives as much as it gets | 3.33": [
+  {
+   "said": 20.3,
+   "text": "word 101000001010\nword 101010000010\nword 100000101010\nword 101010100000\nword 001010101000\nword 000010101010\narrow 0 pull 3 1\narrow 0 pull 4 1\narrow 0 pull 5 1\narrow 0 push 3 1\narrow 1 pull 3 1\narrow 1 pull 4 1\narrow 1 push 4 2\narrow 2 push 1 4\narrow 3 pull 2 1\narrow 3 pull 5 1\narrow 3 push 5 2\narrow 4 pull 0 1\narrow 4 push 2 3\narrow 5 pull 3 1\narrow 5 push 0 3\n"
+  },
+  {
+   "said": 21.72,
+   "text": "word 101000001010\nword 101010000010\nword 100000101010\nword 101010100000\nword 001010101000\nword 000010101010\narrow 0 pull 3 1\narrow 0 pull 4 1\narrow 0 pull 5 1\narrow 0 push 3 1\narrow 1 pull 3 1\narrow 1 pull 4 1\narrow 1 push 4 2\narrow 2 push 1 4\narrow 3 pull 2 1\narrow 3 push 5 3\narrow 4 pull 0 1\narrow 4 push 2 3\narrow 5 pull 3 1\narrow 5 push 0 3\n"
+  },
+  {
+   "said": 22.22,
+   "text": "word 101000001010\nword 101010000010\nword 100000101010\nword 101010100000\nword 001010101000\nword 000010101010\narrow 0 pull 3 1\narrow 0 pull 4 1\narrow 0 pull 5 1\narrow 0 push 3 1\narrow 1 pull 3 1\narrow 1 pull 4 1\narrow 1 push 4 2\narrow 2 push 1 4\narrow 3 pull 2 1\narrow 3 push 5 3\narrow 4 pull 0 1\narrow 4 push 2 3\narrow 5 pull 0 1\narrow 5 pull 3 1\narrow 5 push 0 2\n"
+  }
+ ],
+ "nobody moves who moves it | 2.5": [
+  {
+   "said": 6.73,
+   "text": "word 10000010\nword 00101000\nword 10000010\nword 00101000\nword 10000010\nword 00101000\narrow 0 push 1 2\narrow 1 push 4 2\narrow 2 pull 1 1\narrow 2 push 5 1\narrow 3 pull 0 1\narrow 3 push 2 1\narrow 4 pull 3 1\narrow 4 push 3 1\narrow 5 push 4 2\n"
+  },
+  {
+   "said": 6.73,
+   "text": "word 10000010\nword 00101000\nword 10000010\nword 00101000\nword 10000010\nword 00101000\narrow 0 push 1 2\narrow 1 push 4 2\narrow 2 pull 5 1\narrow 2 push 5 1\narrow 3 pull 0 1\narrow 3 push 2 1\narrow 4 pull 3 1\narrow 4 push 3 1\narrow 5 pull 4 1\narrow 5 push 4 1\n"
+  },
+  {
+   "said": 6.73,
+   "text": "word 10000010\nword 00101000\nword 10000010\nword 00101000\nword 10000010\nword 00101000\narrow 0 push 1 2\narrow 1 push 4 2\narrow 2 pull 5 1\narrow 2 push 5 1\narrow 3 pull 0 1\narrow 3 push 2 1\narrow 4 pull 3 1\narrow 4 push 3 1\narrow 5 push 4 2\n"
+  }
+ ],
+ "nobody moves who moves it | 3": [
+  {
+   "said": 12.51,
+   "text": "word 0010101000\nword 1000001010\nword 1010000010\nword 1010100000\nword 0000101010\narrow 0 push 1 3\narrow 1 push 3 3\narrow 2 push 0 3\narrow 3 push 4 3\narrow 4 pull 1 1\narrow 4 push 2 2\n"
+  },
+  {
+   "said": 12.66,
+   "text": "word 0010101000\nword 1000001010\nword 1010000010\nword 1010100000\nword 0000101010\nword 1000001010\narrow 0 push 1 3\narrow 1 push 3 3\narrow 2 push 0 3\narrow 3 push 4 3\narrow 4 pull 1 1\narrow 4 push 2 2\narrow 5 pull 0 1\narrow 5 pull 3 1\narrow 5 push 3 1\n"
+  },
+  {
+   "said": 12.73,
+   "text": "word 1010100000\nword 0010101000\nword 1000001010\nword 1010000010\nword 1010100000\nword 0000101010\narrow 0 push 5 3\narrow 1 push 2 3\narrow 2 push 4 3\narrow 3 pull 0 1\narrow 3 push 1 2\narrow 4 push 5 3\narrow 5 pull 2 1\narrow 5 push 3 2\n"
+  }
+ ],
+ "nobody moves who moves it | 3.33": [
+  {
+   "said": 16.95,
+   "text": "word 101010000010\nword 101010100000\nword 001010101000\nword 000010101010\nword 101000001010\nword 100000101010\narrow 0 pull 1 1\narrow 0 push 2 3\narrow 1 push 3 4\narrow 2 push 5 4\narrow 3 push 4 4\narrow 4 push 1 4\narrow 5 pull 0 1\narrow 5 pull 1 1\narrow 5 push 0 2\n"
+  },
+  {
+   "said": 17.35,
+   "text": "word 000010101010\nword 101010000010\nword 100000101010\nword 101010100000\nword 001010101000\nword 000010101010\nword 101000001010\narrow 0 push 6 4\narrow 1 push 4 4\narrow 2 push 1 4\narrow 3 pull 0 1\narrow 3 pull 2 1\narrow 3 push 5 2\narrow 4 push 2 4\narrow 5 pull 1 1\narrow 5 push 6 3\narrow 6 push 3 4\n"
+  },
+  {
+   "said": 17.66,
+   "text": "word 101010000010\nword 101010100000\nword 001010101000\nword 000010101010\nword 101000001010\nword 100000101010\narrow 0 push 2 4\narrow 1 push 3 4\narrow 2 push 5 4\narrow 3 push 4 4\narrow 4 push 1 4\narrow 5 pull 0 1\narrow 5 pull 1 1\narrow 5 pull 4 1\narrow 5 push 0 1\n"
+  }
+ ],
+ "one pushes five | 2.5": [
+  {
+   "said": 7.63,
+   "text": "word 10000010\nword 00101000\nword 00101000\nword 10000010\nword 10000010\nword 10000010\nword 00101000\nword 00101000\nword 10000010\nword 10000010\nword 00101000\narrow 0 push 1 1\narrow 0 push 2 1\narrow 1 pull 8 1\narrow 1 push 5 1\narrow 2 pull 3 1\narrow 2 push 5 1\narrow 3 pull 6 1\narrow 3 push 1 1\narrow 4 push 2 2\narrow 5 pull 6 1\narrow 5 push 1 1\narrow 6 pull 3 1\narrow 6 push 3 1\narrow 7 pull 9 1\narrow 7 push 4 1\narrow 8 pull 7 1\narrow 8 push 1 1\narrow 9 push 1 1\narrow 9 push 7 1\narrow 10 push 0 1\narrow 10 push 9 1\n"
+  },
+  {
+   "said": 7.63,
+   "text": "word 10000010\nword 00101000\nword 00101000\nword 10000010\nword 10000010\nword 10000010\nword 00101000\nword 00101000\nword 10000010\nword 10000010\nword 00101000\narrow 0 push 1 1\narrow 0 push 2 1\narrow 1 pull 8 1\narrow 1 push 5 1\narrow 2 pull 3 1\narrow 2 push 5 1\narrow 3 pull 6 1\narrow 3 push 1 1\narrow 4 push 2 2\narrow 5 pull 6 1\narrow 5 push 1 1\narrow 6 push 0 1\narrow 6 push 3 1\narrow 7 pull 9 1\narrow 7 push 4 1\narrow 8 pull 7 1\narrow 8 push 1 1\narrow 9 push 1 1\narrow 9 push 7 1\narrow 10 push 0 1\narrow 10 push 9 1\n"
+  },
+  {
+   "said": 7.71,
+   "text": "word 10000010\nword 00101000\nword 00101000\nword 10000010\nword 10000010\nword 10000010\nword 00101000\nword 00101000\nword 10000010\nword 10000010\narrow 0 push 1 1\narrow 0 push 2 1\narrow 1 pull 8 1\narrow 1 push 5 1\narrow 2 pull 3 1\narrow 2 push 5 1\narrow 3 pull 6 1\narrow 3 push 1 1\narrow 4 push 2 2\narrow 5 pull 6 1\narrow 5 push 1 1\narrow 6 push 0 1\narrow 6 push 3 1\narrow 7 pull 9 1\narrow 7 push 4 1\narrow 8 pull 7 1\narrow 8 push 1 1\narrow 9 push 1 1\narrow 9 push 7 1\n"
+  }
+ ],
+ "one pushes five | 3": [
+  {
+   "said": 14.79,
+   "text": "word 0010101000\nword 1010100000\nword 0010101000\nword 1010000010\nword 1000001010\nword 0010101000\nword 0010101000\nword 0000101010\nword 1010100000\nword 1000001010\nword 1010000010\nword 0010101000\narrow 0 pull 7 1\narrow 0 push 4 2\narrow 1 pull 2 1\narrow 1 pull 7 1\narrow 1 pull 9 1\narrow 2 pull 3 1\narrow 2 pull 7 1\narrow 2 push 4 1\narrow 3 pull 7 1\narrow 3 push 2 2\narrow 4 pull 1 1\narrow 4 pull 5 1\narrow 4 push 1 1\narrow 5 push 4 3\narrow 6 pull 10 1\narrow 6 push 4 1\narrow 6 push 9 1\narrow 7 push 3 3\narrow 8 pull 5 1\narrow 8 push 7 2\narrow 9 push 1 2\narrow 9 push 8 1\narrow 10 push 0 3\narrow 11 push 4 2\narrow 11 push 9 1\n"
+  },
+  {
+   "said": 14.96,
+   "text": "word 0010101000\nword 1010100000\nword 0010101000\nword 1010000010\nword 1000001010\nword 0010101000\nword 0010101000\nword 0000101010\nword 1010100000\nword 1000001010\nword 1010000010\nword 0010101000\narrow 0 pull 7 1\narrow 0 push 4 2\narrow 1 pull 2 1\narrow 1 pull 7 1\narrow 1 pull 9 1\narrow 2 pull 3 1\narrow 2 pull 7 1\narrow 2 push 4 1\narrow 3 pull 7 1\narrow 3 push 2 2\narrow 4 pull 1 1\narrow 4 pull 5 1\narrow 4 push 1 1\narrow 5 push 4 3\narrow 6 pull 10 1\narrow 6 push 4 2\narrow 7 push 3 3\narrow 8 pull 5 1\narrow 8 push 7 2\narrow 9 push 1 2\narrow 9 push 8 1\narrow 10 push 0 3\narrow 11 push 4 2\narrow 11 push 9 1\n"
+  },
+  {
+   "said": 15.33,
+   "text": "word 0010101000\nword 1010100000\nword 0010101000\nword 1010000010\nword 1000001010\nword 0010101000\nword 0010101000\nword 0000101010\nword 1010100000\nword 1000001010\nword 1010000010\nword 0010101000\narrow 0 pull 7 1\narrow 0 push 4 2\narrow 1 pull 2 1\narrow 1 pull 7 1\narrow 1 pull 9 1\narrow 2 push 4 3\narrow 3 pull 7 1\narrow 3 push 2 2\narrow 4 pull 1 1\narrow 4 pull 5 1\narrow 4 push 1 1\narrow 5 push 4 3\narrow 6 pull 10 1\narrow 6 push 4 1\narrow 6 push 9 1\narrow 7 push 3 3\narrow 8 pull 5 1\narrow 8 push 7 2\narrow 9 push 1 2\narrow 9 push 8 1\narrow 10 push 0 3\narrow 11 push 4 2\narrow 11 push 9 1\n"
+  }
+ ],
+ "one pushes five | 3.33": []
+}

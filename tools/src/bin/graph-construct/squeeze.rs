@@ -49,7 +49,7 @@ pub fn squeeze(options: &Options) {
             let saved = format!("target/squeeze/{}.{stage}.flyer", file.file_stem().unwrap().to_str().unwrap());
             if !std::path::Path::new(&saved).exists() {
                 std::fs::create_dir_all("target/squeeze").unwrap();
-                let layout = build::build(&plan, build::usual_steps(&plan) / part, 1, None).expect("no flyer found");
+                let layout = build::build(&plan, build::usual_steps(&plan) / part, 1, None, build::BUILDERS).expect("no flyer found");
                 layout.flyer(layout.limit()).save(&saved).unwrap();
             }
             open(&saved).unwrap()
