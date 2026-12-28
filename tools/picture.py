@@ -7,10 +7,8 @@ picture.py OUT.png WHAT..   WHAT is one of
   TITLE=..               any of these with a title of its own; without one a flyer has its name, push limit and speed above it
 OUT.webp or OUT.gif: one flyer that flies, in a loop without a seam. Several of them stand next to each other in one picture. OUT.jpg is several times smaller than OUT.png: take that for what goes into git. A graph without a flyer has the loads that the page estimates, with a "?".
 From Python: `from picture import pictures; pictures('out.png', ['a.flyer', 'A title=b.flyer'], show='both')`.
-It needs `pip install playwright`, Chrome or Edge, and what the page needs (docs/VIEWER.md); the page is made from the files as they are now."""
+It needs `pip install playwright` (and `pillow` for films), Chrome or Edge, and what the page needs (docs/VIEWER.md); the page is made from the files as they are now."""
 import argparse, base64, contextlib, functools, html, http.server, io, json, math, os, pathlib, re, sys, tempfile, threading
-
-from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, 'flyers', 'data')]
@@ -111,6 +109,7 @@ class Page:
 
     def film(self, what, out, **how):
         """A flyer that flies, for as many cycles as it takes until the floor looks the same too."""
+        from PIL import Image
         page = self.look(what, scale=1, clock=True, **how)[0]
         cycle, bps = float(page.input_value('#cycle') or page.get_attribute('#cycle', 'placeholder')), float(page.text_content('#speed').split()[0])  # 10 redstone ticks per second
         moves = round(cycle * bps / 10)
