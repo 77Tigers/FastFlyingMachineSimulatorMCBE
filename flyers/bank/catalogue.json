@@ -489,7 +489,7 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
-    "flyers/bank/pl14/twenty_three_segments_other_core_333.flyer": {
+    "flyers/bank/pl14/twenty_three_segments_forked_ladder_333.flyer": {
       "sha256": "390afab33f46174eb23122563be03ac7388292af571725e5b88c87ad45ed479d",
       "ticks": 10000,
       "distance": 3334,

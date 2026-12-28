@@ -9,6 +9,8 @@ segments at or below the next limit do not count (the older `worth` counted them
 **One score decides in searches**: the PL per second that a step is expected to gain below the best flyer so far, [tools/next_step.py](tools/next_step.py). `python tools/breed.py` is the search that uses it, for any speed. **Size is never a penalty**: large flyers are probably where the lightest ones are. Do not make up another number to choose graphs, steps or build lengths by; if the score is wrong
 somewhere, repair the score. Other numbers (`close`, loads, partners) are for people to look at. `python tools/next_step.py LOG..` tests it on real builds.
 
+**A finding is only done when it is applied.** Whoever finds something that makes flyers, predictions or searches better puts it into the shared tools (`tools/`, the page) wherever it can help, and tests it there. If it stays out, the notes say why. Findings that still have to be applied are in [docs/TO_APPLY.md](docs/TO_APPLY.md); look there before you start something new.
+
 **General solutions work better.** Nothing that is made for one push limit, one speed or one timing (14, 12 ticks, mmmmww) if it can be made for all of them: the limit and the timing come from the flyer.
 
 **Never leave data where it gets deleted** if it could be useful later: not in a temporary folder, not only in the folder of an agent. An `out/` folder of the experiment is fine, git ignores it but it stays on the computer. Git itself must stay small: only small packed logs that others
