@@ -1,4 +1,4 @@
-"""Flyers of several copies of one unit, each some ticks later than the one beside it, that give each other the start times that they lack: breed.py with other graphs. copies.py EXE OUT MINUTES JOBS --speed MOVES/CYCLE [--copies 2,3,4,6] [--loops] [--onward] [START..]  (START before the options)
+"""Flyers of several copies of one unit, each some ticks later than the one beside it, that give each other the start times that they lack: breed.py with other graphs. copies.py EXE OUT MINUTES JOBS --speed MOVES/CYCLE [--copies 2,3,4,6] [--loops] [--onward] [--plain: any graph] [START..]  (START before the options)
 Everything that changes changes in all copies. A unit is a tree of pushes (its root is only pulled); --loops: the root of each unit may also be pushed by a copy beside it."""
 import collections, os, random, sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), *4 * ['..']); sys.path.append(os.path.join(ROOT, 'tools')); import breed, graphs, next_step
@@ -75,7 +75,7 @@ class Copies(graphs.Space):
 class Onward(breed.Search):
     """Only goes on from the blocks of flyers that are there (`change` and `on`), by the same score."""
     def choose(self, left):
-        always, pace = self.learned.seconds; found = -1, None, None, None; pool = [k for k in self.known.values() if k.flyer and k.inner and self.space.fold(k.inner)[0] > 1]; steps = next_step.REFERENCE // 9
+        always, pace = self.learned.seconds; found = -1, None, None, None; pool = [k for k in self.known.values() if k.flyer and k.inner and (not hasattr(self.space, 'fold') or self.space.fold(k.inner)[0] > 1)]; steps = next_step.REFERENCE // 9
         while always + pace * steps * next_step.USUAL / 1e6 < left:
             for kind in breed.ONWARD:
                 score = self.onward.gains(kind, steps, [k.level - self.best for k in pool], [k.own[kind] for k in pool], [k.busy for k in pool]) / (always + pace * steps * next_step.USUAL / 1e6) / [1 + self.nothing[kind, k.name] for k in pool]
@@ -87,4 +87,6 @@ if __name__ == '__main__':
     if '--copies' in argv: i = argv.index('--copies'); Copies.many = tuple(map(int, argv[i + 1].split(','))); del argv[i:i + 2]
     if '--loops' in argv: Copies.loops = True; argv.remove('--loops')
     if '--onward' in argv: argv.remove('--onward'); breed.Search = Onward
-    sys.argv = [sys.argv[0], *argv]; graphs.Space = Copies; breed.main()
+    plain = '--plain' in argv; plain and argv.remove('--plain'); sys.argv = [sys.argv[0], *argv]
+    if not plain: graphs.Space = Copies
+    breed.main()

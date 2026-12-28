@@ -24,3 +24,27 @@ All copies turned the same way, mmww, mmmww, mmmmww. Every number is exact: one 
 - **Neighbours take 1 or 2 PL off.** The lightest endless *chain* (every copy one step further, nothing beside it) needs 6, 8 and 10 with pushes only ([chain_floor.py](../../../../tools/chain_floor.py)). At N2 it is 5 with neighbours: they power each other's pistons, so a segment needs less of its own.
 - At N2 with one pull a segment is **one slime block and one redstone block**, plus two pistons: PL4.
 - Turned and mirrored copies did not help where they were tried to the end (N2, N3 up to PL7), observers and lightning rods neither (N2).
+
+## Less than all of space
+`--wall` (no step leads straight ahead: a layer without end to the sides), `--tube --turns` (one chain, or up to eight around each other), `--ring --turns` (at most eight copies, a real flyer):
+
+| | all of space | wall | tube | ring of up to 8 |
+| --- | --- | --- | --- | --- |
+| N2 | 4 | 5 | 5 | none up to 8 |
+| N3 | 7 | 8 | 8 | none up to 11 (up to 6 blocks of its own) |
+| N4 | 10 | not asked | 11 or more (with 2 pulls) | not asked |
+
+So nearly all of the help from neighbours is already there in a single layer or a bundle.
+
+## What a loop costs (`bend.sh`)
+In a tiling the copy that pushes a segment stands behind it: 1 or 2 blocks back when it is where this one was 4 ticks before, which is 2 to 2.3 blocks back on the average. In a loop somebody has to push from further ahead, because it all comes round again: on the average
+by nothing. `--pusher X` asks for tilings where the pusher is X blocks ahead (natural: -1; a loop without end: 1 at N2, 1.2 at N3, 1.33 at N4 on the average):
+
+| lowest PL | -1 | 0 | 1 | 2 |
+| --- | --- | --- | --- | --- |
+| N2 | 4 | 7 | 7 | 8 |
+| N3 | 7 | 9 | 10 | 11 or more |
+| N4 | 10 | 13 or more | 13 or more | |
+
+**A segment that is part of a loop weighs 3 more than one in a chain.** That is why the loop of a flyer is always the heavy part, however long the chains are, and why N4 flyers with a push loop never came below PL14. A flyer needs either such a loop, or a root that is only pulled (and then
+the pullers have to reach back). It also says where a loop is cheapest: spread out over many segments it costs 3 for each, so better let few segments reach far that carry little else.

@@ -7,6 +7,7 @@ Take a row out when it is applied and tested, or when a test says no (then write
 
 | finding | how much | where it is now | where it belongs |
 | --- | --- | --- | --- |
+| **Twins**: designs of 2, 3, 4 or 6 equal ladders around each other, each some ticks later, and changes that change all of them alike | N4 from nothing: 14.9 after 3 minutes with 12 segments, `breed.py` alone about 15.8 after 6 | [copies.py](../flyers/WIP/experiments/weird_20261228/copies.py), a `graphs.Space` with other designs and children | `Space.design` and `Space.child` in `tools/graphs.py`, after a fair race at all speeds |
 | **What the 30 best graphs at three speeds have in common**: one root, one segment with an odd word right beside it, the root pushes two, one more split close to it | all 30 | [pulled_roots notes](../flyers/WIP/experiments/pulled_roots_20261226/NOTES.md), 12:05 | `Space.tree` in `tools/graphs.py` makes splits and odd words anywhere |
 | **Two roots 2 ticks apart** where one ladder does not have all start times | N4: 15.7 against 18.9 for other graphs with two roots, then as near to PL13 as the record | [two_roots.py](../flyers/WIP/experiments/whole_20261227/two_roots.py) | `Space.design` only ever makes one root |
 | **Which of two flyers with one block too many is better**: 11 10 10 is nearer to PL9 than 11 10 10 10 10, the level is the same | used as a tie-break only | `then` in evolve.py | `next_step.level`, after a test that the score gets better by it |

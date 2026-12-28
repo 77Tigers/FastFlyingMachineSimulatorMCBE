@@ -179,6 +179,8 @@ pub enum Reach {
 pub struct Tiler {
     /// How far it goes on.
     pub over: Reach,
+    /// If not left open: how much further along than the segment the copy is that pushes it (`Copy::x`). The further, the more the flyer has to bend back into itself, as a loop does.
+    pub pusher: Option<i32>,
     c: i32,
     moves: i32,
     lags: usize,
@@ -270,7 +272,7 @@ impl Tiler {
             }
         }
         let facts = world.pistons.iter().map(|_| OnceLock::new()).collect();
-        Ok(Tiler { over, c, moves, lags, beat, turns, back, reach: world.reach(), blocks, world, facts, spots, shares, columns })
+        Ok(Tiler { over, pusher: None, c, moves, lags, beat, turns, back, reach: world.reach(), blocks, world, facts, spots, shares, columns })
     }
 
     /// How many kinds of pistons, spots and shares there are.
@@ -525,6 +527,7 @@ impl Search<'_> {
         for p in out {
             let back = t.undo(p.by);
             if t.over == Reach::Alone { good.push(p); continue; }
+            if !t.world.pistons[p.kind].sticky && t.pusher.is_some_and(|x| x != p.by.x) { continue; }
             if !*alone.entry(p.by.key()).or_insert_with(|| self.spread(&[p.by], 1).is_some()) { continue; }
             if self.blocked(p.by) || self.blocked(back) || t.hits(&self.atoms, &p, p.by) || t.hits(&self.atoms, &p, back) || self.collide(&p, &p, p.by, false) { continue; }
             good.push(p);
