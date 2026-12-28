@@ -17,7 +17,22 @@ pub(super) const MOST_GONE: usize = 6;
 /// One in so many turns goes with what is seldom better and takes long to look through, see `Builder::rich`.
 pub(super) const SELDOM: usize = 4;
 
+/// One in so many turns makes the step of a flyer longer or shorter, if it is made of steps.
+const STRIDES: usize = 4;
+
 impl Builder<'_> {
+    /// The same pistons with another step: everything is built anew, as nothing fits any more.
+    fn stride(&mut self, state: &State, most: f64) -> Option<Weighed> {
+        let mut next = State { choice: state.choice.clone(), ..self.empty(state.symmetry.clone()) };
+        self.rejoin(&mut next).ok()?;
+        let mut by = [0; 3];
+        by[self.mixer.below(3)] = if self.mixer.below(2) == 0 { 1 } else { -1 };
+        if self.mixer.below(2) == 0 { by[self.mixer.below(3)] += if self.mixer.below(2) == 0 { 1 } else { -1 }; }
+        (next.middle, next.along) = ((state.middle.0 + by[0], state.middle.1 + by[1]), state.along + by[2]);
+        let jobs = Self::some(state.pistons.iter(), usize::MAX).into_iter().map(|p| p.1).collect();
+        self.insert_all(next, jobs, most)
+    }
+
     /// The moves of a group that are left after these shares, in all and per arrow. None if they do not go together.
     pub(super) fn left(group: &Group, choice: &[usize]) -> Option<(Bits, Vec<usize>)> {
         let (mut left, mut counts) = (group.moves.clone(), group.counts.clone());
@@ -46,7 +61,9 @@ impl Builder<'_> {
                 let images = state.shares(group, share)?;
                 let here: Vec<usize> = images.iter().filter(|i| i.0 == group).map(|i| i.1).collect();
                 let (left, counts) = Self::left(g, &[&state.choice[group], &here[..]].concat())?;
-                plan.covers(g, &left, &counts, same, &mut never).then_some(images)
+                // At the end of a step the image may have other moves to make.
+                let fits = |to: usize| Self::left(&plan.groups[to], &images.iter().filter(|i| i.0 == to).map(|i| i.1).chain(state.choice[to].iter().copied()).collect::<Vec<_>>()).is_some();
+                ((!state.symmetry.as_ref().is_some_and(|y| y.is_step()) || images.iter().all(|i| fits(i.0))) && plan.covers(g, &left, &counts, same, &mut never)).then_some(images)
             }).collect();
             if options.is_empty() {
                 return None;
@@ -102,6 +119,9 @@ impl Builder<'_> {
 
     /// Lets one of the squeezers change the flyer near a place.
     pub(super) fn change(&mut self, state: &State, at: At, most: f64) -> Option<Weighed> {
+        if state.symmetry.as_ref().is_some_and(|y| y.is_step()) && self.mixer.below(STRIDES) == 0 {
+            return self.stride(state, most);
+        }
         let mut turn = self.mixer.below(self.mix.iter().sum());
         let which = self.mix.iter().position(|&turns| {
             let own = turn < turns;
@@ -168,8 +188,7 @@ impl Builder<'_> {
         }
         let bare = next.clone();
         self.join(&bare, &mut next, &[s])?;
-        let s = next.segments(s).min().unwrap();
-        self.prune(&mut next, s);
+        for s in next.leaders([s].into_iter()) { self.prune(&mut next, s); }
         Some(self.weigh(next))
     }
 }

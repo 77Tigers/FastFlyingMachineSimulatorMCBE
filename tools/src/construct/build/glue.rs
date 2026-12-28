@@ -166,8 +166,8 @@ impl Builder<'_> {
     pub(super) fn connect(&mut self, state: &mut State, s: usize) -> bool {
         if state.glue[s].is_empty() {
             // So far it is only a power block: start with glue beside that.
-            let Some(source) = state.sources.iter().flatten().find(|o| o.segment == s) else { return true };
-            let (atoms, mut beside) = (self.atoms(state), around(source.at));
+            let Some(source) = Self::hung(state, s).first().copied() else { return true };
+            let (atoms, mut beside) = (self.atoms(state), around(source));
             self.mixer.shuffle(&mut beside);
             if !beside.iter().any(|&at| self.put(state, &atoms, s, at)) {
                 return false;
@@ -178,9 +178,9 @@ impl Builder<'_> {
             let glue = &state.glue[s];
             let pieces = pieces(glue);
             let mut goals: Vec<At> = glue.iter().zip(&pieces).filter(|p| *p.1 > 0).map(|p| *p.0).collect();
-            for source in state.sources.iter().flatten().filter(|o| o.segment == s) {
-                if !around(source.at).iter().any(|at| glue.contains(at)) {
-                    goals.extend(around(source.at));
+            for source in Self::hung(state, s) {
+                if !around(source).iter().any(|at| glue.contains(at)) {
+                    goals.extend(around(source));
                 }
             }
             if goals.is_empty() {
@@ -278,10 +278,15 @@ impl Builder<'_> {
         Some(())
     }
 
-    /// The glue of segment s that pistons need, or that power goes through.
+    /// The glue of segment s that pistons need, or that power goes through, also where only its images have those.
     pub(super) fn needed(&self, state: &State, s: usize) -> Vec<At> {
-        let pistons = state.pistons.iter().flat_map(|p| p.needs.iter().filter(|n| n.0 == s).map(|n| n.1));
-        pistons.chain(state.sources.iter().flatten().filter(|o| self.passer(o) == s).filter_map(|o| o.through)).collect()
+        let pistons = state.pistons.iter().flat_map(|p| p.needs.iter().copied());
+        state.seen(s, pistons.chain(state.sources.iter().flatten().filter_map(|o| Some((self.passer(o), o.through?))))).collect()
+    }
+
+    /// Where the blocks are that hang on the glue of segment s, also those that only its images have.
+    fn hung(state: &State, s: usize) -> Vec<At> {
+        state.seen(s, state.sources.iter().flatten().map(|o| (o.segment, o.at))).collect()
     }
 
     /// Leaves only the glue of segment s that is needed.
@@ -300,7 +305,7 @@ impl Builder<'_> {
             return;
         }
         let keep = self.needed(state, s);
-        let hung: Vec<At> = state.sources.iter().flatten().filter(|o| o.segment == s).map(|o| o.at).collect();
+        let hung = Self::hung(state, s);
         let mut glue = state.glue[s].to_vec();
         self.mixer.shuffle(&mut glue);
         let mut stays = match glue.len() {

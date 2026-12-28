@@ -61,7 +61,7 @@ impl Builder<'_> {
                 source.take().iter().for_each(|o| [o.segment, self.passer(o)].iter().for_each(|&s| touched[s] = true));
             }
         }
-        for s in (0..self.n).filter(|&s| touched[s] && state.leads(s)).collect::<Vec<_>>() {
+        for s in state.leaders((0..self.n).filter(|&s| touched[s])) {
             self.prune(state, s);
         }
         self.untie(state)
@@ -85,7 +85,8 @@ impl Builder<'_> {
         let options: Vec<(usize, usize, usize)> = self.spots(state, job, column).map(|(k, spot)| (spot, around.of[k], around.alike[k])).collect();
         let loads = self.felt(weights);
         let before = self.price.all(&loads);
-        let room = (most - before) / state.order() as f64;
+        let images = state.count(job) as f64;
+        let room = (most - before) / images;
         // So many blocks of a segment still fit in the energy that is left.
         let limit = deep;
         let deep: Vec<u16> = loads.iter().map(|&load| prices.fit(load, room, limit)).collect();
@@ -147,7 +148,7 @@ impl Builder<'_> {
         self.settled |= looked == 0 && filled;
         let (mut found, mut heavy): (Option<(f64, Weighed)>, bool) = (None, false);
         for (cost, o, at) in best {
-            if found.as_ref().is_some_and(|f| f.0 - before <= cost * state.order() as f64) {
+            if found.as_ref().is_some_and(|f| f.0 - before <= cost * images) {
                 break; // it cannot get better
             }
             if let Some(next) = self.place(state, &atoms, job, options[o].0, at, &costs, &loads, &riding[options[o].2]) {
@@ -274,10 +275,7 @@ impl Builder<'_> {
         self.mixer.shuffle(&mut touched);
         self.why = Miss::Join;
         self.join(state, &mut next, &touched)?;
-        let mut touched: Vec<usize> = touched.iter().filter_map(|&s| next.segments(s).min()).collect();
-        touched.sort_unstable();
-        touched.dedup();
-        for &s in &touched { self.prune(&mut next, s); }
+        for s in next.leaders(touched.into_iter()) { self.prune(&mut next, s); }
         Some(next)
     }
 
