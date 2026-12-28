@@ -5,6 +5,7 @@ mod options;
 mod race;
 mod show;
 mod squeeze;
+mod tile;
 
 use fastflyer::Flyer;
 use fastflyer_tools::construct::{import, layout::Layout, plan::Plan, timing::Timing};
@@ -61,7 +62,7 @@ const COMMANDS: &[Command] = &[
         flags: &[], values: &[], run: show::parts,
     },
     Command { name: "pistons", usage: "FLYER", help: "what every piston of a flyer does, and the blocks around it", flags: &[], values: &[], run: show::pistons },
-    Command { name: "world", usage: "FLYER", help: "a flyer and all pistons that its timing allows, with what each does, as JSON (for tools/exact_layout.py)", flags: &[], values: &[], run: show::world },
+    Command { name: "world", usage: "FLYER|TIMING", help: "a flyer (or just a timing, then without blocks) and all pistons that its timing allows, with what each does, as JSON (for tools/exact_layout.py)", flags: &[], values: &[], run: show::world },
     Command { name: "arrange", usage: "FLYER|- TEXT OUT [LIMIT]", help: "writes a flyer with the segments of FLYER (or -: those of TEXT) and the blocks and pistons of TEXT (of tools/exact_layout.py), with this push limit if not the one it needs", flags: &[], values: &[], run: show::arrange },
     Command { name: "spots", usage: "TIMING", help: "all pistons that a timing allows, with the glue and the power that they need", flags: &[], values: &[], run: show::spots },
     Command {
@@ -73,6 +74,11 @@ const COMMANDS: &[Command] = &[
         name: "race", usage: "TARGETS FILE... [--seeds N] [--cap SECONDS] [--only TEXT] [--hard] [--patience N] | --targets FILE...",
         help: "how long it takes until a flyer for a timing FILE has a known PL. TARGETS has lines \"name PL PL\": what a usual build gets, and a long one (--hard). With --patience it stops by itself instead, after N times the work that the lowest PL took, and shows the PLs. --targets measures those two PLs (5 usual builds, the middle one; the best of 2 with 14 times the steps)",
         flags: &["--hard", "--targets"], values: &["--seeds", "--cap", "--only", "--patience"], run: race::race,
+    },
+    Command {
+        name: "tile", usage: "WORD --blocks N --pl N [--pulls N] [--turns] [--wall | --ring | --alone] [--more] [--all]",
+        help: "endless flyers of which every segment is a copy of one and the same, that has N blocks of its own and moves like WORD (as in `free`): per number of pulls one that needs at most this push limit, or --all, as JSON lines. It tries everything: what it does not find does not exist. --turns: copies may also be turned and mirrored. --wall: it goes on to the sides but not along x. --ring: nowhere, so at most eight copies around one axis (with --turns), a flyer that can be built. --alone: only what one segment weighs that is moved like that and moves nothing itself. --more: observers and lightning rods too",
+        flags: &["--turns", "--wall", "--ring", "--alone", "--more", "--all"], values: &["--blocks", "--pl", "--pulls", "--jobs"], run: tile::tile,
     },
     Command { name: "fuzz", usage: "N FLYER... [--why]", help: "changes each flyer N times at random: does the physics agree with the simulator?", flags: &["--why"], values: &[], run: fuzz::fuzz },
 ];

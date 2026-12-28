@@ -15,11 +15,11 @@ pub fn free(options: &Options) {
     print!("{}", Timing::free(tracks(options.from(0)), Without::default(), |_, _| true).write());
 }
 
-fn tracks(words: &[String]) -> Vec<Track> {
+pub fn tracks(words: &[String]) -> Vec<Track> {
     words.iter().map(|w| Track::new(w.len() as i32, word(w))).collect()
 }
 
-fn bits(moves: &Bits, c: i32) -> String {
+pub fn bits(moves: &Bits, c: i32) -> String {
     (0..c as usize).map(|t| if moves.has(t) { '1' } else { '0' }).collect()
 }
 
@@ -182,8 +182,12 @@ pub fn pistons(options: &Options) {
 }
 
 pub fn world(options: &Options) {
-    let layout = answer(open(options.word(0, "FLYER")));
-    let plan = answer(Timing::of(&layout).and_then(|timing| Plan::new(&timing)));
+    let file = options.word(0, "FLYER|TIMING");
+    let (layout, plan) = if file.ends_with(".flyer") || file.ends_with(".txt") {
+        let layout = answer(open(file));
+        let plan = answer(Timing::of(&layout).and_then(|timing| Plan::new(&timing)));
+        (layout, plan)
+    } else { (empty(), super::plan(file)) };
     let list = |bits: &Bits| format!("{:?}", bits.iter().collect::<Vec<_>>());
     let all = |parts: Vec<String>| format!("[{}]", parts.join(","));
     let piston = |q: &Piston| {
@@ -197,8 +201,8 @@ pub fn world(options: &Options) {
         format!(r#"{{"victim":{},"arrow":{},"pull":{},"moves":{},"shoves":{},"pistons":{},"spots":{:?}}}"#, g.victim, s.arrow, plan.world.pistons[s.spots[0]].sticky, list(&s.moves), list(&s.shoves), s.pistons, s.spots)
     }).collect();
     let groups = plan.groups.iter().map(|g| format!(r#"{{"victim":{},"counts":{:?}}}"#, g.victim, g.counts)).collect();
-    println!(r#"{{"c":{},"segments":{},"slime":{:?},"cells":{},"pistons":{},"at":{},"spots":{},"plates":{:?},"shares":{},"groups":{}}}"#, layout.world.c,
-        all(layout.world.segments.iter().map(|s| list(&s.moves)).collect()), layout.world.slime,
+    println!(r#"{{"c":{},"segments":{},"slime":{:?},"cells":{},"pistons":{},"at":{},"spots":{},"plates":{:?},"shares":{},"groups":{}}}"#, plan.world.c,
+        all(plan.world.segments.iter().map(|s| list(&s.moves)).collect()), layout.world.slime,
         all(layout.cells.iter().map(|c| format!(r#"[{},"{:?}",{},{},{}]"#, c.segment, c.kind, c.lane.0, c.lane.1, c.x)).collect()),
         all(layout.world.pistons.iter().map(piston).collect()), all(layout.pistons.iter().map(|&((y, z), x)| format!("[{y},{z},{x}]")).collect()),
         all(plan.world.pistons.iter().map(piston).collect()), plan.spots.iter().map(|s| s.plate).collect::<Vec<_>>(), all(shares), all(groups));

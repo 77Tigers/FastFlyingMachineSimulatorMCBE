@@ -160,7 +160,7 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
             g, o, l = (M.new_bool_var(f'{what}{s}{at}') if s in free and (what != 'slick' or a.slick) else M.new_constant(is_now[what]) for what in is_now)
             glue[s, at], other[s, at], slick[s, at] = g, o, l
             if s in free: M.add_at_most_one(g, o, l)
-            if room and at == (0, 0, 0) and s == a.pin: M.add(g == 1)
+            if room and s == a.pin and (at[2], *at[:2]) <= (0, 0, 0): M.add(g == (at == (0, 0, 0)))  # its glue that is furthest back is here: so nothing is asked for twice, only moved
             for v, what in zip((g, o, l), is_now): hint[v] = is_now[what]
             for on, d in itertools.product((STILL, PULSE), range(6)):
                 is_now = k == f'{FACING[on]}({d})'
@@ -296,14 +296,14 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
         for g in turns: by_lane[g.lane(y, z)].append((x + g.ahead, v, q, g))
     def image(q, g):
         """The same piston for the image of its victim. Its place, unlike that of a block, has nothing to do with what a segment did before tick 0: that goes into its roles."""
-        if (q, g.names[0]) not in W.images:
+        if (q, g.names[0], g.ticks) not in W.images:
             d = json.loads(json.dumps(q.raw)); d['victim'] = g.names[q.victim]
             for r in d['roles']:
                 for what in ('moves', 'wait', 'shoves'): r[what] = g.late(r[what])
                 r['x'] -= Track(c, r['moves']).made(g.ticks); r['shots'] = sorted([(fire + g.ticks) % c, hold] for fire, hold in r['shots'])
                 r['carry'] = [[any_, [g.names[s] for s in by]] for any_, by in (r['carry'][(t - g.ticks) % c] for t in range(c))]
-            W.images[q, g.names[0]] = W.piston(d, (g.names[q.victim], *q.key[1:]))
-        return W.images[q, g.names[0]]
+            W.images[q, g.names[0], g.ticks] = W.piston(d, (g.names[q.victim], *q.key[1:]))
+        return W.images[q, g.names[0], g.ticks]
     for v, q, (y, z, x), plate, key in place if 'pistons' not in off else ():
         for X, u, p, g in by_lane[y, z]:
             if abs(X - x) > FAR or u.index == v.index and X == x and g.names[q.victim] == q.victim: continue

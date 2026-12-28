@@ -4,11 +4,15 @@ use super::{Builder, State, Weighed, Weights, At, Group, Bits, Job, Never, Place
 /// Changes a flyer near a place to make it lighter. Nothing if that does not work out, or if the energy would get above the last number.
 type Squeezer = fn(&mut Builder, &State, At, f64) -> Option<Weighed>;
 /// All squeezers: the name, how many of the turns it gets, and what it does.
-pub(super) const SQUEEZERS: [(&str, usize, Squeezer); 3] = [
+pub(super) const SQUEEZERS: [(&str, usize, Squeezer); 4] = [
     ("replace", 49, |b, state, at, most| b.replace(state, at, most)),
     ("share", 7, |b, state, at, most| b.reshare(state, at, most)),
     ("glue", 8, |b, state, at, most| b.reglue(state, at, most)),
+    ("shift", 7, |b, state, at, most| b.shift(state, at, most)),
 ];
+
+/// So many neighbouring pistons at most are built anew at once.
+pub(super) const MOST_GONE: usize = 6;
 
 /// One in so many turns goes with what is seldom better and takes long to look through, see `Builder::rich`.
 pub(super) const SELDOM: usize = 4;
@@ -109,7 +113,7 @@ impl Builder<'_> {
     }
 
     /// One of the pistons closest to a place.
-    fn close<'b>(&mut self, state: &'b State, at: At) -> &'b Placed {
+    pub(super) fn close<'b>(&mut self, state: &'b State, at: At) -> &'b Placed {
         let near = self.near(state, at);
         near[self.mixer.below(near.len().min(6))]
     }
@@ -125,11 +129,11 @@ impl Builder<'_> {
     }
 
     /// Takes some neighbouring pistons out and puts them back.
-    fn replace(&mut self, state: &State, mut at: At, most: f64) -> Option<Weighed> {
+    pub(super) fn replace(&mut self, state: &State, mut at: At, most: f64) -> Option<Weighed> {
         if self.mixer.below(2) == 0 {
             at = self.close(state, at).at;
         }
-        let gone = Self::some(self.near(state, at).into_iter(), 1 + self.mixer.below(6));
+        let gone = Self::some(self.near(state, at).into_iter(), 1 + self.mixer.below(MOST_GONE));
         let mut next = state.clone();
         self.remove(&mut next, |p| gone.iter().any(|g| g.0 == p.orbit));
         self.insert_all(next, gone.into_iter().map(|g| g.1).collect(), most)

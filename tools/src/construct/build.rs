@@ -28,6 +28,7 @@ mod place;
 mod points;
 mod price;
 mod search;
+mod side;
 mod squeeze;
 mod symmetry;
 mod tables;

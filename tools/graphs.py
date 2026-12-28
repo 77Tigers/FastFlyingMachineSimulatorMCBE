@@ -74,12 +74,14 @@ def loads_of(exe, graph):
     return said and said['loads']
 
 
-def build(exe, graph, steps, seed, path, builders=8):
-    """The loads of the flyer that it writes to PATH.flyer, or None. `steps`: for a flyer of 10 segments, larger ones get more in proportion. `builders`: threads, 1 if many builds go on at the same time."""
+def build(exe, graph, steps, seed, path, builders=8, old=None, seconds=None):
+    """The loads of the flyer that it writes to PATH.flyer, or None. `steps`: for a flyer of 10 segments, larger ones get more in proportion. `builders`: threads, 1 if many builds go on at the same time. `old`: a flyer to go on from, the graph may be another one. `seconds`: gives up after so long (subprocess.TimeoutExpired)."""
     with open(path + '.t', 'w') as f:
         f.write(text(graph))
-    said = subprocess.run([exe, 'build', '--timing', path + '.t', '--steps', str(steps * len(graph[0]) // 10), '--seed', str(seed), '--builders', str(builders), '-o', path + '.flyer'], capture_output=True, text=True).stdout
-    os.remove(path + '.t')
+    try:
+        said = subprocess.run([exe, 'build', '--timing', path + '.t', '--steps', str(steps * len(graph[0]) // 10), '--seed', str(seed), '--builders', str(builders), '-o', path + '.flyer', *(['--from', old] if old else [])], capture_output=True, text=True, timeout=seconds).stdout
+    finally:
+        os.remove(path + '.t')
     return loads_in(said) if '(0 problems)' in said else None
 
 

@@ -2,14 +2,15 @@
 
     python tools/breed.py EXE OUT MINUTES JOBS --speed MOVES/CYCLE [START..]
 
-The steps: build a new design of some size, build a changed copy of a graph, or build a graph again, each with a few or many steps. START, if there are any: flyers, timing files (.t) or logs (.jsonl) whose graphs and builds are known from the beginning.
+The steps: build a new design of some size, build a changed copy of a graph, or build a graph again, each with a few or many steps; or go on from the blocks of a flyer that this search has built (`on`), also with a changed graph (`change`), which takes far fewer steps. START, if there are any: flyers, timing files (.t) or logs (.jsonl) whose graphs and builds are known from the beginning.
 OUT/log.jsonl has all builds, OUT/flyers the light ones; the same command again goes on with them."""
-import argparse, collections, hashlib, json, math, os, random, sys, threading, time
+import argparse, collections, hashlib, json, math, os, random, subprocess, sys, threading, time
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import graphs, next_step
 import numpy as np
 
 FAILED = 99  # the level of a build that came to nothing
+ONWARD = 'change', 'on'  # the steps that go on from the blocks of a flyer
 THINK = 0.25  # so much of the time that a build takes goes into choosing its graph
 
 
@@ -20,8 +21,11 @@ def name_of(graph):
 class Known:
     """A graph of the search."""
 
-    def __init__(self, inner, belief):
+    def __init__(self, name, inner, belief):
+        self.name = name
         self.inner, self.belief, self.loads, self.builds = inner, belief, None, []
+        self.flyer, self.level = None, FAILED  # the lightest one that is kept, to go on from
+        self.own, self.busy = {kind: [] for kind in ONWARD}, 0  # how much heavier the steps from it ended, and how many are under way
 
 
 class Search:
@@ -36,9 +40,12 @@ class Search:
 
     def again(self, learned):
         before, self.known = self.known, {}
+        self.onward = next_step.Onward()
         self.learned, self.designs, self.children, self.best, self.next = learned, [], [], FAILED, len(self.rows) * 1.2 + 10
         for row in self.rows:
             self.see(row, before.get(row['graph']))
+        for name in self.known.keys() & before.keys():
+            self.known[name].busy = before[name].busy
         for name, k in before.items():
             if name not in self.known:
                 self.known[name] = k  # a start without a build
@@ -49,7 +56,7 @@ class Search:
         self.see(row)
         if len(self.rows) >= self.next:
             done = [r for r in self.rows if r.get('seconds')]
-            self.again(next_step.Learned().here([k.builds for k in self.known.values()], self.children, [(r['steps'], r['size'], r['seconds']) for r in done], [r['thinking'] for r in done if r['name'] != 'again']))
+            self.again(next_step.Learned().here([k.builds for k in self.known.values()], self.children, [(r['steps'], r['size'], r['seconds']) for r in done], [r['thinking'] for r in done if r['name'] not in ('again', 'on')]))
 
     def see(self, row, before=None):
         """What one build teaches."""
@@ -60,17 +67,28 @@ class Search:
             inner = before.inner if before else self.space.inner(graphs.parse(row['text']))
             if not inner:
                 return
-            self.known[row['graph']] = Known(inner, parent.belief.child() if parent else self.fresh(row['size']))
-            if parent:
+            self.known[row['graph']] = Known(row['graph'], inner, parent.belief.child() if parent else self.fresh(row['size']))
+            if row['name'] in ONWARD:
+                pass
+            elif parent:
                 self.children.append(now - parent.belief.middle)
-            elif loads:
+            elif loads and row['name'] == 'design':
                 self.designs.append((row['size'], now))
         one = self.known[row['graph']]
-        if not loads:
+        if row['name'] in ONWARD:  # says nothing about what the graph gives when it is built anew
+            heavier = min(y - row['above'], 5)
+            self.onward.saw(row['name'], steps, heavier)
+            if parent and parent.level == row['above']:
+                parent.own[row['name']].append(heavier)
+        elif loads:
+            one.belief.saw(y, steps)
+            one.builds.append((steps, y, row['size']))
+        else:
             one.belief.middle += 3
+        if loads and row.get('flyer') and y < one.level:
+            one.flyer, one.level, one.own = row['flyer'], y, {kind: [] for kind in ONWARD}
+        if not loads:
             return
-        one.belief.saw(y, steps)
-        one.builds.append((steps, y, row['size']))
         self.best = min(self.best, y)
         if not one.loads or y < next_step.level(one.loads):
             one.loads = loads
@@ -100,11 +118,22 @@ class Search:
         score, steps = next_step.scores([o[0] for o in options], self.best, ladder, left, guess)
         score /= [1 + self.nothing[kind, what if kind == 'design' else name] for (_, kind, what), name in zip(options, [None] * len(sizes) + [name for name in self.known for _ in range(2)])]
         best = max(range(len(score)), key=lambda i: (score[i], self.rng.random()))
-        return float(score[best]), options[best][1], int(steps[best]), options[best][2]
+        found = float(score[best]), options[best][1], int(steps[best]), options[best][2]
+        pool = [k for k in self.known.values() if k.flyer]
+        steps = next_step.REFERENCE // 9
+        while pool and always + pace * steps * next_step.USUAL / 1e6 < left:
+            for kind in ONWARD:
+                score = self.onward.gains(kind, steps, [k.level - self.best for k in pool], [k.own[kind] for k in pool], [k.busy for k in pool])
+                score /= always + pace * steps * next_step.USUAL / 1e6
+                score /= [1 + self.nothing[kind, k.name] for k in pool]
+                best = max(range(len(pool)), key=lambda i: (score[i], self.rng.random()))
+                found = max(found, (float(score[best]), kind, steps, pool[best]), key=lambda one: one[0])
+            steps *= 3
+        return found
 
     def make(self, kind, what, steps, rng):
         """The graph to build for a step, or None if nothing new was found: of all that can be asked about in the time, the one with the least `burden` (see `Estimate::burden` in tools/src/construct/estimate.rs)."""
-        if kind == 'again':
+        if kind in ('again', 'on'):
             return self.space.graph(what.inner)
         size = what if kind == 'design' else len(what.inner[0])
         always, pace = self.learned.seconds
@@ -131,19 +160,29 @@ class Search:
             with self.lock:
                 score, kind, steps, what = self.choose(left)
                 rng, seed = random.Random(self.rng.random()), self.rng.randrange(10 ** 6)
-                key = kind, what if kind == 'design' else name_of(self.space.graph(what.inner))
+                key = kind, what if kind == 'design' else what.name
+                old, above = (os.path.join(self.out, 'flyers', what.flyer), what.level) if kind in ONWARD else (None, None)
+                if old:
+                    what.busy += 1
             began = time.time()
             graph = self.make(kind, what, steps, rng)
             with self.lock:
                 self.nothing[key] = 0 if graph else self.nothing[key] + 1
+                if old and not graph:
+                    self.known[key[1]].busy -= 1
             if not graph:
                 continue
             thinking, began = time.time() - began, time.time()
             file = f'{number}_{int(began * 100)}'
             path = os.path.join(self.out, 'flyers', file)
-            loads = graphs.build(self.space.exe, graph, steps, seed, path)
-            row = dict(name=kind, moves=self.space.m, cycle=self.space.cycle, size=len(graph[0]), seed=seed, steps=steps, loads=loads, seconds=round(time.time() - began, 2), thinking=round(thinking, 2), score=score, graph=name_of(graph), parent=key[1] if kind == 'child' else None, flyer=None, text=graphs.text(graph))
+            try:
+                loads = graphs.build(self.space.exe, graph, steps, seed, path, builders=1, old=old, seconds=max(1, end - began))
+            except subprocess.TimeoutExpired:
+                return
+            row = dict(name=kind, moves=self.space.m, cycle=self.space.cycle, size=len(graph[0]), seed=seed, steps=steps, loads=loads, seconds=round(time.time() - began, 2), thinking=round(thinking, 2), score=score, graph=name_of(graph), parent=key[1] if kind in ('child', *ONWARD) else None, above=above, flyer=None, text=graphs.text(graph))
             with self.lock:
+                if old:
+                    self.known[key[1]].busy -= 1
                 y = next_step.level(loads) if loads else FAILED
                 if loads and y <= self.best + .25:
                     row['flyer'] = file + '.flyer'
@@ -159,6 +198,9 @@ class Search:
         """Flyers, timing files and logs of anybody."""
         if path.endswith('.jsonl'):
             rows = [r for r in graphs.rows_of(path) if r.get('steps') and r.get('text')]
+            for r in rows:  # its flyers are beside it, if they are still there
+                file = os.path.join(os.path.abspath(os.path.dirname(path)), 'flyers', r.get('flyer') or '')
+                r['flyer'] = file if os.path.isfile(file) else None
         else:
             graph, loads = (graphs.parse(open(path).read()), None) if path.endswith('.t') else graphs.look(self.space.exe, path)
             rows = [dict(name='start', steps=3 ** 4 * next_step.REFERENCE, loads=loads, text=graphs.text(graph))]
@@ -168,7 +210,7 @@ class Search:
                 sys.exit(f'{path} has another speed')
             row.update(graph=name_of(graph), size=len(graph[0]))
             if path.endswith('.t'):
-                self.known[row['graph']] = Known(self.space.inner(graph), self.fresh(row['size']))
+                self.known[row['graph']] = Known(row['graph'], self.space.inner(graph), self.fresh(row['size']))
             else:
                 self.put(row)
 
@@ -185,7 +227,7 @@ def main():
     arg.add_argument('exe')
     arg.add_argument('out')
     arg.add_argument('minutes', type=float)
-    arg.add_argument('jobs', type=int)
+    arg.add_argument('jobs', type=int, help='builds at the same time, one thread each')
     arg.add_argument('start', nargs='*')
     arg.add_argument('--speed', required=True, help='MOVES/CYCLE in ticks, 4/12 is 3.33 bps')
     arg.add_argument('--seed', type=int, default=1)

@@ -13,6 +13,7 @@ mod loads;
 pub mod physics;
 pub mod plan;
 pub mod schedule;
+pub mod tiles;
 pub mod timing;
 pub mod ways;
 

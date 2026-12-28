@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 import numpy as np
 import next_step
-from next_step import Graph, Learned, gain, level, scores
+from next_step import Graph, Learned, Onward, gain, level, scores
 
 LADDER = (12_000, 36_000, 108_000, 324_000)
 
@@ -99,6 +99,23 @@ class Here(unittest.TestCase):
         self.assertLess(new.unsure, Learned().unsure)
         real, naive = (float(f(324_000, 20) - f(12_000, 20)) for f in (truth.lighter, Learned().lighter))
         self.assertLess(abs(float(new.lighter(324_000, 20) - new.lighter(12_000, 20)) - real), abs(naive - real) / 2)
+
+
+class OnwardSteps(unittest.TestCase):
+    def test_lighter_flyers_give_more(self):
+        near, far = Onward().gains('change', 1333, [0, 0.5], [[], []], [0, 0])
+        self.assertGreater(near, far)
+        self.assertGreater(far, 0)
+
+    def test_what_gave_nothing_is_tried_less(self):
+        onward = Onward()
+        fresh, tried, busy, lucky = onward.gains('on', 1333, [0] * 4, [[], [0.1] * 10, [], [-0.5]], [0, 0, 3, 0])
+        self.assertGreater(fresh, tried)
+        self.assertGreater(fresh, busy)
+        self.assertGreater(lucky, fresh)
+        for _ in range(100):
+            onward.saw('on', 1333, 0.2)
+        self.assertLess(onward.gains('on', 1333, [0], [[]], [0])[0], fresh / 5)
 
 
 if __name__ == '__main__':

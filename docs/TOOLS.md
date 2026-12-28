@@ -48,6 +48,10 @@ segments at a time. It needs `graph-construct` (`--exe`), which reads and writes
 [`tools/chain_floor.py`](../tools/chain_floor.py) `MOVES CYCLE [--pl 14 12 10] [--steps=-2,0,1] [--turns same,quarter,half] [--pulls N]` (or `--unit "0 4 | 1>0:1 2>1:1 0<1:1 1<2:1"` for several segments that repeat together: when they begin to move, then who pushes `>` or pulls `<` whom how often; `--pair`: the unit is two segments that do the same at the same time, like the two strands of a double helix, and the second is a turned or mirrored image of the first; `--out FILE.txt` for `graph-construct build --from`) asks the same solver for the lightest *endless chain*: all segments alike, each a bit
 later and further on than the one before. That is the floor for the front of a flyer. "none" is a proof for that way to line them up, within `--box`.
 
+`graph-construct tile WORD --blocks N --pl N [--turns] [--wall | --ring | --alone] [--all]` ([tiles.rs](../tools/src/construct/tiles.rs)) fills all of space with copies of one segment (`101010100000` is mmmmww) and finds, per number of pulls, the
+lightest: any copy may move, power or stand beside any other one, turned and shifted in time. It tries all segments of N own blocks, with all pistons and all steps from copy to copy, so what it does not find does not exist; that takes a
+second for up to 5 blocks and minutes for 7. `--wall`: endless to the sides only, `--ring`: at most 8 copies around an axis, a real flyer, `--alone`: what a segment weighs just because it is moved like that.
+
 `exact_layout.py --off RULE` leaves out a rule (like `whole`: segments need not be in one piece) to see what it costs, and `--pieces --rounds N` starts light enough and in pieces and then joins them.
 
 [`tools/cases.py`](../tools/cases.py) `FLYER SEGMENT,SEGMENT.. --free 0,1 --near 2 --pl 14 [--time 30] [--seconds S] [--log FILE]` asks a hard question of `exact_layout.py` in parts, by where the pushers of those

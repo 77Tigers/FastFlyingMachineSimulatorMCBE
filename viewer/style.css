@@ -81,7 +81,11 @@ input[type=checkbox],input[type=range]{accent-color:var(--on);margin:0}
 #viewport:fullscreen,#viewport:fullscreen canvas{cursor:none}
 #viewport:fullscreen:not(.pointer-locked),#viewport:fullscreen:not(.pointer-locked) canvas{cursor:default}
 #viewport:fullscreen:not(.editing) .strip,#viewport:fullscreen #fullscreen{display:none}
+/* Over the flyer, so that the picture keeps its size when the blocks come and go. */
+#viewport:fullscreen .strip{position:absolute;z-index:5;inset:auto 0 0;border:0;background:none;pointer-events:none}
 #viewport:fullscreen .edit-hotbar{justify-content:center}
+#viewport:fullscreen .edit-slot{pointer-events:auto}
+#viewport.editing:fullscreen .chat{bottom:calc(var(--strip) + 12px)}
 #viewport.editing:fullscreen .view::before,#viewport.editing:fullscreen .view::after{content:"";position:absolute;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);background:#ecfff8;box-shadow:0 0 3px #10252a;pointer-events:none}
 #viewport.editing:fullscreen .view::before{width:13px;height:2px}
 #viewport.editing:fullscreen .view::after{width:2px;height:13px}

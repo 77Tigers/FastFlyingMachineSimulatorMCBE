@@ -203,6 +203,26 @@ def scores(known, best, ladder, left=math.inf, learned=None):
     return found, steps.astype(int)
 
 
+class Onward:
+    """What it gives to go on from the blocks of a flyer, with its own graph or one that is a little changed: how much heavier the flyer ends than that one was. It hardly matters what the graph would give when built anew, so this is learned by itself, per kind of step and number of steps.
+    What is not seen yet is taken to be as in flyers/WIP/experiments/old_blocks_20261228."""
+    heavier, differs, sure = 0.03, 0.08, 10  # as if there had been so many steps of this kind that ended so much heavier, give or take
+    own = 6  # what other flyers gave counts as much as so many steps from this one
+
+    def __init__(self):
+        self.went = collections.defaultdict(lambda: collections.deque(maxlen=300))  # only the last ones: the lighter the flyers get, the less there is to gain
+
+    def saw(self, kind, steps, heavier):
+        self.went[kind, steps].append(heavier)
+
+    def gains(self, kind, steps, above, own, busy):
+        """How much PL below the best flyer such a step should end, for flyers that are so far above it. own: per flyer how much heavier the steps from it ended. busy: per flyer how many steps from it are under way."""
+        above, went = np.asarray(above, float), np.array(self.went[kind, steps], float)
+        usual = (self.sure * gain(-above, self.heavier, self.differs, self.differs) + np.maximum(0, -above[:, None] - went).sum(1)) / (self.sure + len(went))
+        mine = np.array([sum(max(0, -a - d) for d in ds) for a, ds in zip(above, own)])
+        return (self.own * usual + mine) / (self.own + np.array([len(ds) for ds in own]) + np.asarray(busy))
+
+
 def main():
     """Learns from logs, for every speed, and says how good the chances and gains are for graphs that it did not learn from."""
     found = collections.defaultdict(lambda: collections.defaultdict(list))
