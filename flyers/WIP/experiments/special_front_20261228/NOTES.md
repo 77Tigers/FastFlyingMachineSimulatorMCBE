@@ -119,6 +119,20 @@ Back to the front alone: only its own segments count, with a cap on the pushes t
 
 What is still missing for a flyer: each of the two back segments is pulled three times from outside. With 1 push per back segment (2 in total) the lightest front is at **PL13** (13 six times, 12 twice; 4 segments per ladder), and its back segments weigh only 11, also seen in the simulator (`fronts/one_push_pl13.*`).
 
+## 8. The front with 1 push inside flyers that exist (`swap.py`, `swapped.py`)
+It can take the place of any two chains that hang on segments half a cycle apart and help nobody else; the four PL14 flyers have 7 to 10 such pairs each. Each swap lets two segments give 1 push instead of 3 or 4. All 54 swaps in six flyers (the four at PL14, `one_block_from_pl14_333`, `odd_back..`), 6 builds each from nothing, 12,000 steps, against the graph of the flyer itself built alike:
+
+| flyer | its own graph, middle | the best swap, middle |
+| --- | --- | --- |
+| 24 segments | 14.80 | 15.87 |
+| one block from PL14 | 14.93 | 15.82 |
+| 23 segments | 15.00 | 15.80 |
+| 22 segments | 15.00 | 15.82 |
+| 21 segments | 15.25 | 15.85 |
+| odd back | 15.50 | 15.96 |
+
+**No swap helps; all are 0.5 to 1.1 PL heavier.** Both parts are heavy: the front is at 16 instead of 13, and the old part gets heavier too, also the two segments that now have less to push (mostly 15 or 16). What I think, not tested: the front wants its two back segments close together, and in these flyers the two chains go their own ways; then glue has to bridge that. In the piece the two back segments stand right beside each other and weigh 11. So it wants a back that is made for it.
+
 ## What this says about the idea
 The three pushes are not what makes the back heavy, or not alone. A push that the back does not make has to be made by the front, for about the same price (counting law: a piston makes one move). What can be saved is power and connecting glue, and that depends on which segments stand beside the back.
 
