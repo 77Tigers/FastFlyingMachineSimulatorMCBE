@@ -1,6 +1,6 @@
 """What tells how heavy a graph will be: strain, partners, estimate, against short builds from scratch: predict.py MOVES/CYCLE LOG.."""
 import collections, sys; import numpy as np
-from thin import graphs, EXE, partners, roots; from evolve import then; from strain import strain, WISH
+from thin import graphs, EXE, partners, roots; from evolve import then; from strain import strain
 S = graphs.Space(EXE, *map(int, sys.argv[1].split('/'))); best = {}
 for f in sys.argv[2:]:
     for r in graphs.rows_of(f):
@@ -9,7 +9,7 @@ R = []
 for T, y in best.items():
     g = graphs.parse(T); i = S.inner(g)
     if not i: continue
-    w, m = i; n = len(w); p = partners(n, m); total, per, _ = strain(S, w, m, each=True); e = graphs.loads_of(EXE, g)
+    w, m = i; n = len(w); p = partners(n, m); total, per = strain(S, w, m); e = graphs.loads_of(EXE, g)
     R.append((min(y), total, per.max(), sum(max(0, len(x) - 2) for x in p), sum(max(0, len(x) - 3) for x in p), n, len(roots(n, m)), then(e)[0] if e else 0))
 A = np.array(R); names = 'strain,worst strain,extra partners,above three,size,roots,estimate'.split(','); print(len(A), 'graphs; correlation with the level:', {k: round(float(np.corrcoef(A[:, 0], A[:, j + 1])[0, 1]), 2) for j, k in enumerate(names)})
 def fit(cols):

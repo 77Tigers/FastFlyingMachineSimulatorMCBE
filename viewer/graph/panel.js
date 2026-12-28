@@ -757,7 +757,7 @@ function stopChecking(){
 function ranked(){
   const shown=plNow(),pl=one=>one.find?one.pl:one.check?.pl??plAfter(one),changes=one=>one.did?.length??0;
   return [...finds,...advice.list].filter(one=>!one.check?.failed&&(shown===null||pl(one)<shown||one.free&&hasThem()))
-    .sort((a,b)=>isBuilt(b)-isBuilt(a)||pl(a)-pl(b)||a.pl-b.pl||changes(a)-changes(b));
+    .sort((a,b)=>isBuilt(b)-isBuilt(a)||pl(a)-pl(b)||a.pl-b.pl||(a.burden??0)-(b.burden??0)||changes(a)-changes(b));
 }
 const isBuilt=one=>!!(one.find||one.check?.pl);
 /** The PL shown for the graph on the board, if it is one flyer. */

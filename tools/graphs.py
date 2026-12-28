@@ -58,16 +58,20 @@ def whole(graph):
 open_ones = threading.local()  # one program per thread that stays open: what it worked out about the words of one graph helps with the next
 
 
-def loads_of(exe, graph):
-    """What every segment should weigh by the estimate, with the timing of the graph. None if it cannot tell."""
+def estimate(exe, graph):
+    """What `graph-construct estimate` says of a graph with its timing, None if it cannot tell: `loads`, what every segment should weigh; `burden`, to choose by between graphs that are not built yet (lower is better); `strain`, per arrow how much it pulls the flyer apart; and more."""
     if not hasattr(open_ones, 'p') or open_ones.p.poll() is not None:
         open_ones.p = subprocess.Popen([exe, 'estimate', '--many'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
     words, p = graph[0], open_ones.p
     arrows = [line for line in text(graph).splitlines() if line.startswith('arrow')]
     p.stdin.write('\n'.join([f"graph {len(words)} {words[0].count('1')} {len(words[0])}", *arrows, 'steps 100', 'prefer ' + ' '.join(words), 'end']) + '\n')
     p.stdin.flush()
-    got = open_ones.last = json.loads(p.stdout.readline() or 'null')
-    return got and got['loads']
+    return json.loads(p.stdout.readline() or 'null')
+
+
+def loads_of(exe, graph):
+    said = estimate(exe, graph)
+    return said and said['loads']
 
 
 def build(exe, graph, steps, seed, path, builders=8):

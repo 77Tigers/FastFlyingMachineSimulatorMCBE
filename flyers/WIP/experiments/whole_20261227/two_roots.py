@@ -14,7 +14,7 @@ print('who can pull each move of the roots:', dict(zip(keys, ways)))
 some = []
 for pick in itertools.product(*ways):
     if any(len(set(p)) < m for p in (pick[:m], pick[m:])): continue
-    made = {**base, **{k: ('pull', s) for k, s in zip(keys, pick)}}; total, per, _ = strain(S, at, made, each=True); some.append((math.sqrt(total) + math.sqrt(per.max()), total, pick, made))
+    made = {**base, **{k: ('pull', s) for k, s in zip(keys, pick)}}; total, per = strain(S, at, made); some.append((math.sqrt(total) + math.sqrt(per.max()), total, pick, made))
 some.sort(key=lambda x: x[0]); got = []
 for pay, total, pick, made in some[:150]:
     g = S.graph((at, made)); l = graphs.loads_of(EXE, g) if graphs.whole(g) else None

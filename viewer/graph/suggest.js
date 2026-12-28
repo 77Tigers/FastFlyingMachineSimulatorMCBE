@@ -7,13 +7,12 @@
 import {bringers} from './estimate.js?v=__GRAPH_HASH__';
 
 const R=Math.round;
-/** How good a graph is: its push limit, then how many segments are that heavy, then all loads a bit. Null if it has no timing. */
+/** How good a graph is: its push limit, and between those with the same one its burden (see `Estimate::burden` in estimate.rs). Null if it has no timing. */
 export function scoreOf(result){
   if(!result?.loads||!result.timing?.words)return null;
-  const pl=R(result.pl);
-  return {pl,top:result.loads.filter(load=>R(load)===pl).length,weight:result.loads.reduce((sum,load)=>sum+1.6**load,0)};
+  return {pl:R(result.pl),burden:result.burden};
 }
-export const compare=(a,b)=>a.pl-b.pl||a.top-b.top||a.weight-b.weight;
+export const compare=(a,b)=>a.pl-b.pl||a.burden-b.burden;
 
 /** A graph is {count, dots, arrows: [{src,dst,kind,moves}], moves, cycle}; the dots stay as they are. The same graph, written the same way. */
 export const keyOf=({count,arrows})=>`${count}|${arrows.map(({src,dst,kind,moves})=>`${src}${kind[1]}${dst}:${moves}`).sort().join(' ')}`;
@@ -158,7 +157,7 @@ export function* suggest(graph,{estimate,start,changes=smartChanges(),budget=80,
         if(got.pl<score.pl)yield found;else next.push(found);
       }
     }
-    // Go on from the best that are as heavy as before: fewer heaviest segments, or lighter ones.
+    // Go on from the best that are as heavy as before.
     beam=next.sort((a,b)=>compare(a.score,b.score)).slice(0,width);
   }
   return used;

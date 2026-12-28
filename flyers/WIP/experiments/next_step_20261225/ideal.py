@@ -9,7 +9,7 @@ from checks import end, lean, mean_shift
 
 def of(exe, text):
     """The estimate for a graph with its own timing."""
-    t.graphs.loads_of(exe, t.graphs.parse(text)); return t.graphs.open_ones.last
+    return t.graphs.estimate(exe, t.graphs.parse(text))
 
 
 def measures(r, ideal):

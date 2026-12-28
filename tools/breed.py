@@ -10,6 +10,7 @@ import graphs, next_step
 import numpy as np
 
 FAILED = 99  # the level of a build that came to nothing
+THINK = 0.25  # so much of the time that a build takes goes into choosing its graph
 
 
 def name_of(graph):
@@ -101,23 +102,29 @@ class Search:
         best = max(range(len(score)), key=lambda i: (score[i], self.rng.random()))
         return float(score[best]), options[best][1], int(steps[best]), options[best][2]
 
-    def make(self, kind, what, rng):
-        """The graph to build for a step, or None if nothing new was found."""
+    def make(self, kind, what, steps, rng):
+        """The graph to build for a step, or None if nothing new was found: of all that can be asked about in the time, the one with the least `burden` (see `Estimate::burden` in tools/src/construct/estimate.rs)."""
         if kind == 'again':
             return self.space.graph(what.inner)
-        if kind == 'design':
-            found = sorted((d for d in (self.space.design(what, rng) for _ in range(300)) if d), key=lambda d: d[1])
-            tries = [d[0] for d in found[:4]]
-        else:
-            tries = [c for c in (self.space.child(what.inner, rng, what.loads) for _ in range(60)) if c]
-        new = {}
-        for graph in map(self.space.graph, tries):
-            if name_of(graph) not in self.known and graphs.whole(graph):
-                new[name_of(graph)] = graph
-            if len(new) == 4:
+        size = what if kind == 'design' else len(what.inner[0])
+        always, pace = self.learned.seconds
+        enough = time.time() + THINK * (always + pace * steps * size / 1e6)
+        best, seen = (math.inf, None), set()
+        for graph in map(self.space.graph, self.tries(kind, what, rng)):
+            name = name_of(graph)
+            if name not in seen and name not in self.known and graphs.whole(graph) and (said := graphs.estimate(self.space.exe, graph)):
+                best = min(best, (said['burden'], graph), key=lambda one: one[0])
+            seen.add(name)
+            if time.time() > enough:
                 break
-        said = {name: loads for name, graph in new.items() if (loads := graphs.loads_of(self.space.exe, graph))}
-        return new[min(said, key=lambda name: next_step.level(said[name]))] if said else None
+        return best[1]
+
+    def tries(self, kind, what, rng):
+        """New graphs in their inner form, for as long as somebody asks, but it gives up where nothing comes."""
+        if kind == 'design':
+            yield from (d[0] for d in sorted((d for d in (self.space.design(what, rng) for _ in range(300)) if d), key=lambda d: d[1]))
+        else:
+            yield from (c for c in (self.space.child(what.inner, rng, what.loads) for _ in range(300)) if c)
 
     def work(self, number, end):
         while (left := end - time.time()) > 5:
@@ -126,7 +133,7 @@ class Search:
                 rng, seed = random.Random(self.rng.random()), self.rng.randrange(10 ** 6)
                 key = kind, what if kind == 'design' else name_of(self.space.graph(what.inner))
             began = time.time()
-            graph = self.make(kind, what, rng)
+            graph = self.make(kind, what, steps, rng)
             with self.lock:
                 self.nothing[key] = 0 if graph else self.nothing[key] + 1
             if not graph:

@@ -8,7 +8,7 @@ for f in sys.argv[2:]:
     try: g, loads = graphs.look(EXE, f); i = S.inner(g)
     except Exception as e: print('left out', f, type(e).__name__); continue
     if not i: continue
-    all_, per, x = strain(S, *i, each=True); p = partners(len(i[0]), i[1]); print(f'{all_:6.1f}', max(loads), loads.count(max(loads)), len(loads), f)
+    all_, per = strain(S, *i); p = partners(len(i[0]), i[1]); print(f'{all_:6.1f}', max(loads), loads.count(max(loads)), len(loads), f)
     rows += [(len(p[v]), per[v], loads[v]) for v in range(len(loads))]
 R = np.array(rows); by = collections.defaultdict(list); [by[int(a)].append((b, c)) for a, b, c in rows]
 print('load against partners', round(np.corrcoef(R[:, 0], R[:, 2])[0, 1], 2), 'against own strain', round(np.corrcoef(R[:, 1], R[:, 2])[0, 1], 2))
