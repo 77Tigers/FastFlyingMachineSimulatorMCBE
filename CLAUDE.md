@@ -11,7 +11,7 @@ somewhere, repair the score. Other numbers (`close`, loads, partners) are for pe
 
 **A finding is only done when it is applied.** Whoever finds something that makes flyers, predictions or searches better puts it into the shared tools (`tools/`, the page) wherever it can help, and tests it there. If it stays out, the notes say why. Findings that still have to be applied are in [docs/TO_APPLY.md](docs/TO_APPLY.md); look there before you start something new.
 
-**The runs on GitHub have to pass.** Nobody looks there, so once 42 failed in a row. Every `git push` says how the last one ended, and `python scripts/github_runs.py --wait` (in the background, after your last push) how yours did. If one failed, repair it before you go on. A test that needs a new package needs it in `.github/workflows/tests.yml` too.
+**The runs on GitHub have to pass.** Nobody looks there, so once 42 failed in a row. Every `git push` says how the last one ended: if it failed, repair it before you go on. Do not wait for your own run, the next push tells. A test that needs a new package needs it in `.github/workflows/tests.yml` too.
 
 **General solutions work better.** Nothing that is made for one push limit, one speed or one timing (14, 12 ticks, mmmmww) if it can be made for all of them: the limit and the timing come from the flyer.
 
