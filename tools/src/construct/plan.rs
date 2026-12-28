@@ -150,6 +150,8 @@ pub struct Plan {
     pub without: Without,
     /// Does something outside move some of its segments?
     pub piece: bool,
+    /// Per segment: does it keep its blocks and the pistons that move it?
+    pub fixed: Vec<bool>,
     /// What the builders share, when there are any.
     pub(super) tables: OnceLock<super::build::Tables>,
 }
@@ -306,10 +308,15 @@ impl Plan {
         Ok(plan)
     }
 
+    /// May the piston of this spot change? Not if it moves a segment that stays as it is.
+    pub fn may_change(&self, spot: usize) -> bool {
+        !self.fixed[self.world.pistons[spot].victim]
+    }
+
     fn empty(timing: &Timing) -> Self {
         let world = World::new(timing.c, timing.words.clone());
         let extra = (0..timing.words.len()).map(|s| timing.extra.get(&s).copied().unwrap_or(0)).collect();
-        Plan { world, spots: vec![], groups: vec![], knots: vec![], extra, without: timing.without, piece: !timing.given.is_empty(), tables: OnceLock::new() }
+        Plan { world, spots: vec![], groups: vec![], knots: vec![], extra, without: timing.without, piece: !timing.given.is_empty(), fixed: (0..timing.words.len()).map(|s| timing.fixed.contains(&s)).collect(), tables: OnceLock::new() }
     }
 
     /// Does this spot work? `same`: per segment a number, those with the same number have the same material.

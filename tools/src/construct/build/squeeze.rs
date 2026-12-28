@@ -101,15 +101,16 @@ impl Builder<'_> {
         let loads = self.felt(weights);
         let prices: Vec<f64> = loads.iter().map(|&load| self.price.of(load)).collect();
         let heavy = self.mixer.weighted(&prices);
-        let own: Vec<&Placed> = state.pistons.iter().filter(|p| self.plan.world.pistons[p.spot].victim == heavy || p.needs.iter().any(|n| n.0 == heavy)).collect();
+        let own: Vec<&Placed> = state.pistons.iter().filter(|p| self.plan.may_change(p.spot)).filter(|p| self.plan.world.pistons[p.spot].victim == heavy || p.needs.iter().any(|n| n.0 == heavy)).collect();
         let mut any = || if own.is_empty() { state.pistons[self.mixer.below(state.pistons.len())].at } else { own[self.mixer.below(own.len())].at };
         (any().0, any().1)
     }
 
-    /// The pistons, those closest to a place first.
+    /// The pistons that may change, those closest to a place first.
     fn near<'b>(&mut self, state: &'b State, (i, x): At) -> Vec<&'b Placed> {
         let (y, z) = lane(i);
-        let mut near: Vec<(i32, &Placed)> = state.pistons.iter().map(|p| {
+        let plan = self.plan;
+        let mut near: Vec<(i32, &Placed)> = state.pistons.iter().filter(|p| plan.may_change(p.spot)).map(|p| {
             let to = lane(p.at.0);
             ((to.0 - y).abs() + (to.1 - z).abs() + (p.at.1 - x).abs() + self.mixer.below(3) as i32, p)
         }).collect();

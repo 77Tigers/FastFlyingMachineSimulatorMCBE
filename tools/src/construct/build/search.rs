@@ -80,7 +80,7 @@ impl Search {
             if began.elapsed().as_secs_f64() > self.cap {
                 break;
             }
-            let from = if k % 2 == 1 { best.as_ref().map(|b| &b.1.layout) } else { None }.or(known.filter(|_| best.is_none()));
+            let from = if k % 2 == 1 { best.as_ref().map(|b| &b.1.layout) } else { None }.or(known.filter(|_| best.is_none() || plan.fixed.contains(&true)));
             let least = Mutex::new(best.as_ref().map_or((f64::INFINITY, 0.0), |b| (b.0, b.1.seconds.1)));
             let see = |loads: &[usize], layout: &dyn Fn() -> Layout| {
                 let mut least = least.lock().unwrap();
@@ -113,6 +113,9 @@ pub type Watch<'a> = &'a (dyn Fn(&[usize], &dyn Fn() -> Layout) + Sync);
 /// The same, with other turns for the squeezers and another number of builders.
 pub(super) fn build_with(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix: &[usize], count: usize, watch: Option<Watch>) -> Option<Layout> {
     let known = known.and_then(|layout| known::fit(plan, layout));
+    if known.is_none() && plan.fixed.contains(&true) {
+        return None;
+    }
     crew::threads(count, async |crew| work(plan, steps, seed, known.as_ref(), mix, &crew, watch).await).swap_remove(0)
 }
 
@@ -243,7 +246,7 @@ impl Builder<'_> {
         let mut found: Option<Found> = None;
         for k in 0.. {
             // Not every graph has a symmetry that works.
-            self.symmetric &= k < 10;
+            self.symmetric &= k < 10 && !self.plan.fixed.contains(&true);
             if (found.is_some() && if self.steps_further { self.steps >= end } else { k >= 5 || self.points }) || (found.is_none() && k >= 50 && (known.is_some() || self.steps >= end)) {
                 break;
             }
@@ -294,6 +297,10 @@ impl Builder<'_> {
     /// A few changes near one place; the heat says how much heavier it may get on the way. Nothing if none worked.
     pub(super) fn turn(&mut self, found: &Found, heat: f64) -> Option<Weighed> {
         self.rich = self.mixer.below(SELDOM) == 0;
+        if !found.state.pistons.iter().any(|p| self.plan.may_change(p.spot)) {
+            self.steps += TURN;
+            return None;
+        }
         let (end, at) = (self.steps + TURN, self.somewhere(&found.state, &found.weights));
         let (mut energy, mut now) = (found.energy, None::<Weighed>);
         while self.steps < end {

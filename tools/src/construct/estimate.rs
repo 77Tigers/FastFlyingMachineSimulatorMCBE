@@ -690,7 +690,7 @@ impl Schedule {
             *arrows.entry((e.dst, e.src, e.pull)).or_default().get_or_insert(0) += self.rounds as usize * e.moves as usize;
         }
         let words = self.words.iter().map(|w| Track::new(self.period(), (0..self.period()).filter(|&t| w.goes(t)).map(|t| t as usize).collect())).collect();
-        Timing { c: self.period(), words, dots: graph.dots.clone(), arrows, extra: BTreeMap::new(), given: BTreeSet::new(), without: Without::default() }
+        Timing { c: self.period(), words, dots: graph.dots.clone(), arrows, extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without: Without::default() }
     }
     /// The cycle of a piston.
     fn period(&self) -> i32 {

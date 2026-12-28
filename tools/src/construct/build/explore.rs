@@ -22,22 +22,6 @@ pub struct Rules {
     pub locked: Vec<usize>,
 }
 
-/// The blocks and the pistons of the first segments, wherever the flyer is. A piston is where the block is that it acts on: its own x depends on which of
-/// its roles comes first.
-type Look = (Vec<(usize, Kind, [i32; 3])>, Vec<(usize, bool, i32, [i32; 3])>);
-fn look(layout: &Layout, locked: usize) -> Look {
-    let own = || layout.cells.iter().filter(|c| c.segment < locked);
-    let least = |of: fn(&Cell) -> i32| own().map(of).min().unwrap_or(0);
-    let corner = [least(|c| c.lane.0), least(|c| c.lane.1), least(|c| c.x)];
-    let from = |lane: Lane, x: i32| [lane.0 - corner[0], lane.1 - corner[1], x - corner[2]];
-    let mut cells: Vec<_> = own().map(|c| (c.segment, c.kind, from(c.lane, c.x))).collect();
-    let mut pistons: Vec<_> = layout.world.pistons.iter().zip(&layout.pistons).filter(|(p, _)| p.victim < locked)
-        .map(|(p, at)| (p.victim, p.sticky, p.face, from(at.0, at.1 + layout.world.contact(p, &p.roles[0])))).collect();
-    cells.sort_unstable();
-    pistons.sort_unstable();
-    (cells, pistons)
-}
-
 /// So many flyers of every size are kept.
 const KEEP: usize = 6;
 /// Out of so many flyers, the lightest one is changed next.
@@ -422,7 +406,6 @@ impl Explorer {
     fn change(&mut self, work: &mut usize) -> (usize, Option<Site>) {
         let from = self.pool.pick(&mut self.desk.mixer);
         from.tried += 1;
-        let was = look(&from.layout, self.desk.locked);
         let mut turn = self.desk.mixer.below(EDITS.iter().map(|e| e.turns).sum());
         let mut which = EDITS.iter().position(|e| { let own = turn < e.turns; turn = turn.wrapping_sub(e.turns); own }).unwrap();
         // It may be impossible to make a flyer that will do out of this one.
@@ -438,7 +421,8 @@ impl Explorer {
         }
         let words: Vec<Bits> = layout.world.segments.iter().map(|w| w.moves.clone()).collect();
         let pairs = pairs(&layout, &mut self.desk.mixer);
-        let timing = Timing::free(layout.world.segments.clone(), self.desk.without, |s, v| pairs[v].has(s));
+        let mut timing = Timing::free(layout.world.segments.clone(), self.desk.without, |s, v| pairs[v].has(s));
+        timing.fixed = (0..self.desk.locked).collect();
         self.memory.tidy();
         let Ok(plan) = Plan::with(&timing, &mut self.memory) else {
             *work += TRIAL * words.len();
@@ -446,16 +430,13 @@ impl Explorer {
         };
         let tables = Tables::with(&plan, &mut self.memory);
         let mut b = Builder::new(&plan, &tables, &SQUEEZERS.map(|s| s.1), self.desk.mixer.below(1 << 30) as u64);
-        let state = if layout.cells.is_empty() { b.start(3, usize::MAX) } else { b.adopt(&layout, loose, self.desk.locked) };
+        let state = if layout.cells.is_empty() { b.start(3, usize::MAX) } else { b.adopt(&layout, loose) };
         let first = b.steps;
-        let locked = self.desk.locked;
-        let state = state.filter(|state| locked == 0 || look(&b.layout(state), locked) == was);
         let site = state.map(|state| {
-            let was = b.held(&state, locked);
             let mut found = b.found(state);
             while b.steps < first + TRIAL {
                 let heat = HEAT * (1.0 - (b.steps - first) as f64 / TRIAL as f64);
-                if let Some(next) = b.turn(&found, heat).filter(|next| locked == 0 || b.held(&next.0, locked) == was) {
+                if let Some(next) = b.turn(&found, heat) {
                     b.accept(&mut found, next, f64::INFINITY);
                 }
             }
@@ -491,27 +472,15 @@ pub fn explore(start: &Layout, without: Without, rules: &Rules, seconds: f64, se
 }
 
 impl Builder<'_> {
-    /// The blocks of the first segments and the pistons that move them.
-    fn held(&self, state: &State, locked: usize) -> Look {
-        let place = |at: &super::At| [at.0 as i32, at.1, 0];
-        let mut cells: Vec<_> = state.glue.every().filter(|g| g.0 < locked).map(|(s, at)| (s, Kind::Glue, place(&at))).collect();
-        cells.extend(state.sources.iter().flatten().filter(|o| o.segment < locked).map(|o| (o.segment, o.kind, place(&o.at))));
-        let world = |p: &super::Placed| &self.plan.world.pistons[p.spot];
-        let mut pistons: Vec<_> = state.pistons.iter().filter(|p| world(p).victim < locked).map(|p| (world(p).victim, world(p).sticky, world(p).face, place(&p.at))).collect();
-        cells.sort_unstable();
-        pistons.sort_unstable();
-        (cells, pistons)
-    }
-
-    /// The flyer with the segments of this plan, as far as it fits, and the rest put in again. The first segments keep all their blocks.
-    fn adopt(&mut self, layout: &Layout, loose: Bits, locked: usize) -> Option<State> {
+    /// The flyer with the segments of this plan, as far as it fits, and the rest put in again.
+    fn adopt(&mut self, layout: &Layout, loose: Bits) -> Option<State> {
         self.points = true; // it gives up soon
         let (mut state, todo) = self.read_part(layout, loose)?;
         let before = state.clone();
         let all: Vec<usize> = (0..self.n).collect();
         self.join(&before, &mut state, &all)?;
         let mut state = self.finish(state, todo, 3, usize::MAX)?;
-        for &s in &all[locked..] { self.prune(&mut state, s); }
+        for &s in &all { self.prune(&mut state, s); }
         Some(state)
     }
 }
@@ -520,6 +489,22 @@ impl Builder<'_> {
 mod tests {
     use super::*;
     use crate::construct::import;
+
+    /// The blocks and the pistons of the first segments, wherever the flyer is. A piston is where the block is that it acts on: its own x depends on which of
+    /// its roles comes first.
+    type Look = (Vec<(usize, Kind, [i32; 3])>, Vec<(usize, bool, i32, [i32; 3])>);
+    fn look(layout: &Layout, locked: usize) -> Look {
+        let own = || layout.cells.iter().filter(|c| c.segment < locked);
+        let least = |of: fn(&Cell) -> i32| own().map(of).min().unwrap_or(0);
+        let corner = [least(|c| c.lane.0), least(|c| c.lane.1), least(|c| c.x)];
+        let from = |lane: Lane, x: i32| [lane.0 - corner[0], lane.1 - corner[1], x - corner[2]];
+        let mut cells: Vec<_> = own().map(|c| (c.segment, c.kind, from(c.lane, c.x))).collect();
+        let mut pistons: Vec<_> = layout.world.pistons.iter().zip(&layout.pistons).filter(|(p, _)| p.victim < locked)
+            .map(|(p, at)| (p.victim, p.sticky, p.face, from(at.0, at.1 + layout.world.contact(p, &p.roles[0])))).collect();
+        cells.sort_unstable();
+        pistons.sort_unstable();
+        (cells, pistons)
+    }
 
     #[test]
     fn nothing_is_pushed_by_redstone_blocks_that_are_left_out() {
@@ -576,6 +561,23 @@ mod tests {
                 assert!(!same || arrows(&site.layout) == arrows(&first));
             }
         }
+    }
+
+    #[test]
+    fn a_build_keeps_fixed_segments() {
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../flyers/bank/pl11/nineteen_segments_3bps.flyer");
+        let mut timing = Timing::of(&import::layout(&fastflyer::Flyer::load(file).unwrap()).unwrap()).unwrap();
+        // A quick build is never as light as it gets.
+        let start = crate::construct::build::build(&Plan::new(&timing).unwrap(), 200, 1, None, BUILDERS).unwrap();
+        timing.fixed = [0, 1, 2, 3].into();
+        assert!(Timing::read(&timing.write()).unwrap() == timing);
+        let plan = Plan::new(&timing).unwrap();
+        let new = crate::construct::build::build(&plan, 5000, 1, Some(&start), BUILDERS).unwrap();
+        assert_eq!(new.problems(), Vec::<String>::new());
+        assert_eq!(look(&new, 4), look(&start, 4));
+        assert!(ranked(&new.loads()) < ranked(&start.loads()));
+        // It has no blocks that it could keep.
+        assert!(crate::construct::build::build(&plan, 5000, 1, None, BUILDERS).is_none());
     }
 
     #[test]

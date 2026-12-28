@@ -124,6 +124,10 @@ impl Builder<'_> {
         for (a, lanes) in area.rows(w).enumerate() {
             let bad = &bad[first + (a + 1) * line + one..];
             for (k, out) in out.chunks_exact_mut(w.size()).take(count).enumerate() {
+                if self.stays(news[k]) {
+                    out[lanes.clone()].fill(0);
+                    continue;
+                }
                 if SMALL {
                     out[lanes.clone()].iter_mut().zip(bad[k..].iter().step_by(count)).for_each(|(out, bad)| *out = !bad & inside[0]);
                 } else {
@@ -137,12 +141,20 @@ impl Builder<'_> {
         self.bad = bad;
     }
 
+    /// Would this be one more block for a segment that keeps the ones that it has?
+    fn stays(&self, new: Atom) -> bool {
+        matches!(new, Atom::Glue(s) | Atom::Solid(s) | Atom::Slick(s) if self.plan.fixed[s])
+    }
+
     pub(super) fn allowed(&self, state: &State, atoms: &[(Atom, At)], new: Atom, at: At) -> bool {
         self.room(state, atoms, new, at).is_some()
     }
 
     /// May it go there? For glue also says which other segments it would stick to if they were of the same material.
     pub(super) fn room(&self, state: &State, atoms: &[(Atom, At)], new: Atom, at: At) -> Option<Vec<u32>> {
+        if self.stays(new) {
+            return None;
+        }
         let (here, middle) = (lane(at.0), self.tables.middle);
         let (joints, mut touched) = (self.joints(state), vec![]);
         for &(atom, (i, x)) in atoms {

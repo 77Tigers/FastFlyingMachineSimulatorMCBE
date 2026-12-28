@@ -16,7 +16,9 @@ pub(super) fn fit(plan: &Plan, layout: &Layout) -> Option<Layout> {
         let mut left: Vec<&Bits> = plan.world.segments.iter().map(|s| &s.moves).collect();
         layout.world.segments.iter().filter(|s| left.iter().position(|&w| *w == s.moves).map(|i| left.swap_remove(i)).is_some()).count()
     };
-    let turned: Vec<(usize, Layout)> = (0..plan.world.c).map(|t| layout.later(t)).map(|layout| (same(&layout), layout)).collect();
+    // What stays as it is has the same number in both.
+    let stays = |layout: &Layout| (0..plan.fixed.len()).filter(|&s| plan.fixed[s]).all(|s| layout.world.segments.get(s).is_some_and(|w| w.moves == plan.world.segments[s].moves));
+    let turned: Vec<(usize, Layout)> = (0..plan.world.c).map(|t| layout.later(t)).filter(stays).map(|layout| (same(&layout), layout)).collect();
     let most = turned.iter().map(|t| t.0).max().filter(|&most| most > 0)?;
     let fits = turned.into_iter().filter(|t| t.0 == most).map(|(_, layout)| (names(plan, &layout), layout));
     let ((_, names), layout) = fits.reduce(|best, next| if next.0.0 > best.0.0 { next } else { best })?;
@@ -88,7 +90,7 @@ fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
     let mut mixer = Mixer(0);
     let mut best: Option<((usize, usize), Vec<Option<usize>>)> = None;
     for k in 0..TRIES {
-        let mut names: Vec<Option<usize>> = vec![None; from.words.len()];
+        let mut names: Vec<Option<usize>> = (0..from.words.len()).map(|s| (plan.fixed.get(s) == Some(&true)).then_some(s)).collect();
         loop {
             // The pair that looks the same from the furthest, of those one that can be mistaken for the fewest others.
             let there: Vec<Option<usize>> = (0..to.words.len()).map(|b| names.contains(&Some(b)).then_some(b)).collect();
@@ -116,7 +118,7 @@ fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
         // Swap two that move the same for as long as that helps.
         while count.0 < old.pistons.len() {
             let before = count;
-            for (a, b) in (0..names.len()).flat_map(|a| (0..a).map(move |b| (a, b))).filter(|&(a, b)| old.segments[a].moves == old.segments[b].moves) {
+            for (a, b) in (0..names.len()).flat_map(|a| (0..a).map(move |b| (a, b))).filter(|&(a, b)| old.segments[a].moves == old.segments[b].moves && ![a, b].iter().any(|&s| plan.fixed.get(s) == Some(&true))) {
                 names.swap(a, b);
                 let new = good(&names);
                 if new > count { count = new } else { names.swap(a, b) }
@@ -177,6 +179,7 @@ impl Builder<'_> {
         let touching = self.touching(&state.joined, &glue);
         let mut order: Vec<usize> = (0..self.n).filter(|&s| !loose.has(s)).collect();
         self.mixer.shuffle(&mut order);
+        order.sort_by_key(|&s| !plan.fixed[s]);
         for (k, &s) in order.iter().enumerate() {
             let touch = |t: usize| touching[s.min(t)].contains(&(s.max(t) as u32));
             let before: Vec<u32> = order[..k].iter().filter(|&&t| !loose.has(t) && touch(t)).map(|&t| t as u32).collect();
@@ -184,13 +187,16 @@ impl Builder<'_> {
                 loose.add(s);
             }
         }
-        let fixed = |c: &&Cell| !loose.has(c.segment);
-        for c in layout.cells.iter().filter(fixed) {
+        if (0..self.n).any(|s| plan.fixed[s] && loose.has(s)) {
+            return None;
+        }
+        let known = |c: &&Cell| !loose.has(c.segment);
+        for c in layout.cells.iter().filter(known) {
             if c.kind == Kind::Glue {
                 state.glue.push(c.segment, place(c.lane, c.x));
             }
         }
-        for c in layout.cells.iter().filter(fixed) {
+        for c in layout.cells.iter().filter(known) {
             let at = place(c.lane, c.x);
             let through = if let Kind::Observer(d) | Kind::Rod(d) = c.kind { Some(beyond(at, d)).filter(|g| state.glue[c.segment].contains(g)) } else { None };
             // Or glue of another segment that passes it on, if the plan knows that.
@@ -235,7 +241,7 @@ impl Builder<'_> {
         }
         let before = std::mem::replace(&mut state.joined, self.joined(&state.choice));
         let mut atoms = self.atoms(&state);
-        for c in layout.cells.iter().filter(|c| !fixed(c) && c.kind == Kind::Glue) {
+        for c in layout.cells.iter().filter(|c| !known(c) && c.kind == Kind::Glue) {
             let _ = self.glue(&mut state, &mut atoms, c.segment, place(c.lane, c.x));
         }
         // Of those only the largest piece stays.
@@ -254,6 +260,9 @@ impl Builder<'_> {
                 self.share(&mut state, g)
             })?;
             todo.extend(new);
+        }
+        if todo.iter().any(|job| plan.fixed[plan.groups[job.0].victim]) {
+            return None;
         }
         self.remove(&mut state, |_| false);
         state.joined = before;

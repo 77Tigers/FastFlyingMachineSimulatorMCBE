@@ -57,7 +57,7 @@ impl Builder<'_> {
         let mut used = vec![false; state.sources.len()];
         state.pistons.iter().flat_map(|p| p.blocks.iter().chain([&p.source])).for_each(|&i| used[i] = true);
         for (source, used) in state.sources.iter_mut().zip(used) {
-            if !used {
+            if !used && !source.as_ref().is_some_and(|o| self.plan.fixed[o.segment]) {
                 source.take().iter().for_each(|o| [o.segment, self.passer(o)].iter().for_each(|&s| touched[s] = true));
             }
         }

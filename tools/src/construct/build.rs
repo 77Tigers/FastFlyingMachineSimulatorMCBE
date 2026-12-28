@@ -298,7 +298,7 @@ impl<'a> Builder<'a> {
                 return None;
             }
             let ends: Vec<usize> = sources(&job).chain([plan.groups[job.0].victim]).collect();
-            let mut close: Vec<&Placed> = state.pistons.iter().filter(|p| {
+            let mut close: Vec<&Placed> = state.pistons.iter().filter(|p| plan.may_change(p.spot)).filter(|p| {
                 [plan.spots[p.spot].source, plan.world.pistons[p.spot].victim].iter().any(|s| ends.contains(s))
             }).collect();
             self.mixer.shuffle(&mut close);

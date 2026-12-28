@@ -16,7 +16,7 @@ impl Builder<'_> {
         [self.plan.world.pistons[p.spot].victim, self.plan.spots[p.spot].source]
     }
 
-    /// The smaller side of a joint between two partners: true for its segments. None if something else connects the two sides too.
+    /// The smaller side of a joint between two partners that can move: true for its segments. None if something else connects the two sides too.
     fn side(&self, state: &State, [a, b]: [usize; 2]) -> Option<Vec<bool>> {
         let others: Vec<Vec<usize>> = state.pistons.iter().map(|p| self.holds(state, p)).filter(|held| !(held.contains(&a) && held.contains(&b))).collect();
         let mut side = vec![false; self.n];
@@ -27,8 +27,11 @@ impl Builder<'_> {
         if side[b] {
             return None;
         }
-        if 2 * side.iter().filter(|&&s| s).count() > self.n { for s in &mut side { *s = !*s; } }
-        Some(side)
+        // A side with a segment that stays as it is cannot move.
+        let stays = |moves: bool| side.iter().zip(&self.plan.fixed).any(|(&s, &fixed)| fixed && s == moves);
+        let (here, there) = (stays(true), stays(false));
+        if here || (!there && 2 * side.iter().filter(|&&s| s).count() > self.n) { for s in &mut side { *s = !*s; } }
+        (!(here && there)).then_some(side)
     }
 
     /// Moves the smaller side of a joint near this place by one block along any axis. The pistons between the sides come out and go back in, and are then changed

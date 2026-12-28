@@ -291,6 +291,9 @@ impl Builder<'_> {
 
     /// Leaves only the glue of segment s that is needed.
     pub(super) fn bare(&self, state: &mut State, s: usize) {
+        if self.plan.fixed[s] {
+            return;
+        }
         let keep = self.needed(state, s);
         let glue: Vec<At> = state.glue[s].iter().copied().filter(|at| keep.contains(at)).collect();
         state.glue.set(s, &glue);
@@ -298,6 +301,9 @@ impl Builder<'_> {
 
     /// Takes away the glue of segment s and its images that nothing needs.
     pub(super) fn prune(&mut self, state: &mut State, s: usize) {
+        if self.plan.fixed[s] {
+            return;
+        }
         if self.loose {
             for s in state.segments(s).collect::<Vec<_>>() {
                 self.bare(state, s);

@@ -23,6 +23,9 @@ pub fn build(options: &Options) {
         Ok(plan) => plan,
         Err(reason) => return println!("this timing cannot be built: {reason}"),
     };
+    if plan.fixed.contains(&true) && known.is_none() {
+        return println!("fixed segments need a flyer that they are in: --from FLYER");
+    }
     let (planned, steps, builders) = (began.elapsed(), options.number("--steps"), options.number("--builders").unwrap_or(build::BUILDERS));
     if let Some(seeds) = options.number("--seeds") {
         return compare(&plan, steps.unwrap_or_else(|| build::usual_steps(&plan)), seeds, known.as_ref(), builders, options.has("--why"));
