@@ -8,8 +8,9 @@
 - [ ] open: tubes (bundles of turned chains) at N4, `tubes.sh` runs
 - [ ] tilings of two segments per box
 - [x] pictures of the best tilings (`out/tiles.png`)
-- [ ] weird ideas for PL13, table in ../weird_20261228/NOTES.md. Open row: twins (12 segments at PL15 in seconds): evolve them (`copies.py --onward`), polish with the solver (`polish.sh`)
+- [ ] weird ideas for PL13, table in ../weird_20261228/NOTES.md. Open row: one search per kind of bridge (`one_way.py`), and roots that push little (`light_root.py`)
 - [ ] RESEARCH_LOG, TO_APPLY, bank, memory; report at 13:00
 
 ## Log
 05:31 tiles exact; twins found; exact_layout.py keeps symmetries with a shift in time
+06:33 found why N4 is hard: half of the start times is missing; two halves need a bridge or a second root (classes.py)

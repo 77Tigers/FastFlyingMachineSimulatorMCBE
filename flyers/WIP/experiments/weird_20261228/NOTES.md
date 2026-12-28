@@ -14,3 +14,30 @@ The user: "try as MANY weird ideas as possible for PL13. More of what we have wo
 | First the best graph by the estimate alone, thousands of changes, then build (`anneal.py`) | | burden 20.6 to 20.9 is easy to reach (records 20.5 to 20.7), but the flyers are at 15.8 to 17.8: down there the estimate does not say any more which graph is light |
 | Only pulls | the user's holy grail | the tilings say no: 13 or more, even without back and front |
 | Pistons that fire more often than once in 12 ticks (long cycles) | arithmetic | no: a piston needs 4 ticks to fire and 2 per move, so per 12 ticks at this speed exactly one shot. 4 pistons per segment is the least at 3.33 bps whatever the cycle: 2f / (1 - f), where f is the part of the time that it moves |
+
+More of them (morning of the 28th):
+
+| idea | came from | result |
+| --- | --- | --- |
+| Six strands around each other, 2 ticks apart | twins | 18.75 |
+| Twins that evolve (`copies.py --onward`, 1948 builds), also with the symmetry broken (`--plain`, 1533 builds) | | 12 to 28 segments, always four segments at 15. The solver does not bring the 12 segments lower either |
+| Long twins, 14 and 16 segments (`helix.py --long 7,8`) | | 14.75, like the short ones |
+| 3, 4 or 6 copies of a unit (`copies.py --copies`) | | 14.8 at best |
+| Two copies of the record next to each other, that then give each other start times (`double.py`) | the user's "copies that support each other" | 40 to 44 segments: 14.88 after short builds, stopped: no lighter than one of them, and four times as slow to build |
+| A closed ring in which everybody is pushed from behind and pulled from the front (`ring.py`) | | 16.9 with 12 segments, up to 20 |
+| A ring of 3 or 6 at the back, all of them pulled 1 to 3 times by ladders in front (`stack.py`, 189 graphs) | in tilings a loop segment that is pulled twice is 1 lighter | 16.5 |
+| Only roles that were at 13 before (`anneal.py --limit 13`) | table of roles | 16.8 to 20: a role says little, its neighbours decide |
+
+## Half of the start times is missing (`classes.py`)
+A segment that is pushed for all its moves starts 4 ticks before its pusher. At N3 and N5 (cycles of 10 and 14 ticks) a chain of such pushes comes along all start times. **At N2 and N4 (8 and 12 ticks) it only ever gets every second one.** But a root wants a
+puller for each of its moves, and those have to start 2, 4, 6 and 8 ticks after it: half of them are of the other half. So an N4 flyer needs one of two things:
+- a **bridge**: a segment that does not make its moves in a row and stands between the halves. Of all 4854 different graphs up to PL16 nearly every one with a single root has exactly one bridge;
+- or a **second root** in the other half: the twins.
+
+What kind of bridge (moves that it is pushed + pushes that it gives), lightest flyer of each kind: 2+2 13.86, 3+2 14.0, two roots 14.67, 1+2 14.67, 4+3 14.86 (only 3 graphs ever tried), 2+1 14.86, the others 15.5 or more.
+All flyers at PL14 are of the first two kinds, and all searches ran there. `one_way.py` keeps a search to one kind.
+
+### The third way: only one half, and no loop (`one_half.py`)
+Neither a bridge nor a second root, found by asking which words could do with one half. **The root does not make its moves in a row** (.1.111, "m.mmm."): three of its pullers are then of the same half, the first three segments of the chain, right in front of it. For the fourth
+pull, and for the first move of segment 1, one odd segment Q (111.1.) is enough. Q stands beside the chain: segment 3 pushes it three times, segment 1 once. So the root and all its pullers are 0, 1, 2, 3 and Q, and nobody reaches back more than three segments.
+None of the 44,000 builds in the database was of this kind. Six segments fly at PL17 at the first try. The search from there (`one_way.py "(1, 1, None)"`, 6 jobs): PL16 after 1 minute, **PL15 with 5 segments at 15 (17 segments) after 6 minutes**, 405 builds.

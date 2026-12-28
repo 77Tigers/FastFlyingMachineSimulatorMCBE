@@ -44,7 +44,12 @@ by nothing. `--pusher X` asks for tilings where the pusher is X blocks ahead (na
 | --- | --- | --- | --- | --- |
 | N2 | 4 | 7 | 7 | 8 |
 | N3 | 7 | 9 | 10 | 11 or more |
-| N4 | 10 | 13 or more | 13 or more | |
+| N4 | 10 | 12 with 2 pulls, 13 with 1 | 13 or more with 2 pulls, 14 or more with 1 | 14 or more with 1 pull |
 
-**A segment that is part of a loop weighs 3 more than one in a chain.** That is why the loop of a flyer is always the heavy part, however long the chains are, and why N4 flyers with a push loop never came below PL14. A flyer needs either such a loop, or a root that is only pulled (and then
-the pullers have to reach back). It also says where a loop is cheapest: spread out over many segments it costs 3 for each, so better let few segments reach far that carry little else.
+At N4 these are not all exact: up to 9 blocks of its own at PL13 (1 pull), 8 at PL12 (2 pulls).
+
+**A segment that is part of a loop weighs 2 or 3 more than one in a chain.** That is why the loop of a flyer is always the heavy part, however long the chains are, and why N4 flyers with a push loop never came below PL14. A flyer needs either such a loop, or a root that is only pulled (and then
+the pullers have to reach back). It also says where a loop is cheapest: spread out over many segments it costs 3 for each, so it seems better to let few segments reach far that carry little else.
+
+## Other start times at 3.33 bps
+mmwmmw has nothing at PL10 with up to 6 blocks of its own, and at PL11 and mmmwmw at PL10 the search was cut off after two minutes. mmmmww has PL10 there. So moves in a row are the lightest, as far as looked.

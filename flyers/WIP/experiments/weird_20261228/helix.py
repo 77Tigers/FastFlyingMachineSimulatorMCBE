@@ -20,14 +20,21 @@ def strands(space, k, d, long, far, distinct=True, more=None):
                     q = at(b + more[0], i + more[1]); can = [t for t in space.by['pull'][words[q], words[v]] if t != back]
                     if can: made[v, can[0]] = 'pull', q
         yield who, (tuple(words), made)
+def options(doc):
+    """What every script needs that builds a whole family of graphs with `run`."""
+    arg = argparse.ArgumentParser(description=doc, formatter_class=argparse.RawDescriptionHelpFormatter); add = arg.add_argument; add('exe'); add('out'); add('minutes', type=float); add('jobs', type=int); add('--speed', default='4/12'); add('--steps', type=int, default=12000); add('--again', type=int, default=0); add('--seed', type=int, default=1); return arg, add
+many = lambda s: [int(x) for x in s.split(',')]
 def main():
-    arg = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); add = arg.add_argument; many = lambda s: [int(x) for x in s.split(',')]
-    add('exe'); add('out'); add('minutes', type=float); add('jobs', type=int); add('--speed', default='4/12'); add('--strands', type=many, default=[2, 3, 4]); add('--long', type=many, default=[5, 6, 7, 8]); add('--far', type=int, default=5); add('--steps', type=int, default=12000); add('--again', type=int, default=0); add('--seed', type=int, default=1); add('--more', action='store_true', help='also graphs where other segments are pulled twice')
-    a = arg.parse_args(); a.exe = os.path.abspath(a.exe); m, c = map(int, a.speed.split('/')); space = graphs.Space(a.exe, m, c); os.makedirs(a.out + '/flyers', exist_ok=True); rng = random.Random(a.seed); began = time.time(); end = began + 60 * a.minutes; all_ = []; log = open(a.out + '/log.jsonl', 'a')
+    arg, add = options(__doc__); add('--strands', type=many, default=[2, 3, 4]); add('--long', type=many, default=[5, 6, 7, 8]); add('--far', type=int, default=5); add('--more', action='store_true', help='also graphs where other segments are pulled twice')
+    a = arg.parse_args(); a.exe = os.path.abspath(a.exe); m, c = map(int, a.speed.split('/')); space = graphs.Space(a.exe, m, c); all_ = []
     for k, long in itertools.product(a.strands, a.long):
         for d in range(0, c, 2):
             if k * d % c == 0 and (d or k == 1): all_ += [(f'{k} strands of {long}, {d} later, root pulled by ' + ' '.join(f'{b}.{i}' for b, i in who), space.graph(inner)) for who, inner in strands(space, k, d, long, a.far)]
             if a.more and k * d % c == 0 and d: all_ += [(f'{k} strands of {long}, {d} later, root pulled by ' + ' '.join(f'{b}.{i}' for b, i in who) + f', {lo} to {hi} by {b}+{e}', space.graph(inner)) for b in range(1, k) for e in (0, 1, 2) for lo in (1, 2, 3) for hi in range(lo, long) for who, inner in strands(space, k, d, long, a.far, more=(b, e, lo, hi)) if len({w for w in who}) == m]
+    run(a, 'helix', all_)
+def run(a, family, all_):
+    """All these (name, graph), those with the least burden first, and --again: the lightest again and again."""
+    m, c = map(int, a.speed.split('/')); os.makedirs(a.out + '/flyers', exist_ok=True); rng = random.Random(a.seed); began = time.time(); end = began + 60 * a.minutes; log = open(a.out + '/log.jsonl', 'a')
     seen = set(); all_ = [x for x in all_ if (key := graphs.text(x[1])) not in seen and not seen.add(key)]
     burden = lambda g: (graphs.estimate(a.exe, g) or {}).get('burden', 99)
     with ThreadPoolExecutor(a.jobs) as pool: order = sorted(zip(pool.map(lambda x: burden(x[1]), all_), range(len(all_))))
@@ -38,7 +45,7 @@ def main():
         try: loads = graphs.build(a.exe, g, steps, seed, path, builders=1, seconds=max(1, end - t))
         except Exception: return
         if not loads: return
-        top = max(loads); level = next_step.level(loads); log.write(json.dumps(dict(name='helix', moves=m, cycle=c, size=len(loads), seed=seed, steps=steps, loads=loads, seconds=round(time.time() - t, 2), graph=name, text=graphs.text(g), flyer=os.path.basename(path) + '.flyer')) + '\n'); log.flush()
+        top = max(loads); level = next_step.level(loads); log.write(json.dumps(dict(name=family, moves=m, cycle=c, size=len(loads), seed=seed, steps=steps, loads=loads, seconds=round(time.time() - t, 2), graph=name, text=graphs.text(g), flyer=os.path.basename(path) + '.flyer')) + '\n'); log.flush()
         if level < best.get(i, 99): best[i] = level
         if level <= min(best.values()): print(f'{(time.time() - began) / 60:.1f} min PL{top} {level:.2f} {steps} steps, burden {dict((j, b) for b, j in order)[i]:.2f}: {name}: {" ".join(map(str, loads))} {os.path.basename(path)}', flush=True)
     with ThreadPoolExecutor(a.jobs) as pool:
