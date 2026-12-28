@@ -7,8 +7,9 @@ import {identify,movesOf,applyMoves} from './blocks.js';
 import {recorder} from './cycle.js';
 import {layout,distance,pureRing} from './view.js';
 import {mainRing,bodiesOf} from './view.js';
-import {flyersOf,usualCycle} from './estimate.js';
+import {flyersOf,usualCycle,withinMoves,evenMoves} from './estimate.js';
 import {read,write} from './text.js';
+import {rowsFinder} from './constructor.js';
 import {suggest,SUGGESTERS,factsOf,randomChanges,describe} from './suggest.js';
 import {serializeFlyer,packLink,unpackLink} from '../flyer-io.js';
 
@@ -116,7 +117,7 @@ test('graphs survive being written and read, and bad text is refused',()=>{
     arrows:[{src:'A',dst:'B',kind:'push',moves:3},{src:'B',dst:'A',kind:'pull',moves:.25}]};
   const text=write(graph);
   assert.equal(text,'{"segments":{"A":[0,0],"B":[120,-40.5]},"arrows":["A>B 3","B<A 0.25"],"cycle":13}');
-  assert.deepEqual(read(text),{...graph,placed:true});
+  assert.deepEqual(read(text),{...graph,moves:null,placed:true});
   const bare=read('{"arrows":["A>B 3","B>C 3"]}');
   assert.deepEqual([bare.nodes.map(node=>node.name),bare.cycle,bare.placed],[['A','B','C'],null,false]);
   for(const bad of ['hello','[]','3','{"arrows":["A>A 1"]}','{"arrows":["A>B"]}','{"arrows":["A>B 0"]}','{"segments":{"A b":[0,0]}}','{"arrows":[],"cycle":-1}'])
@@ -239,4 +240,24 @@ test('a dot is who may bring a piston: in the text, in a flyer, and in what a ru
   }
   const {nodes,dots,edges,exact,sure,cycle}=record.graph();
   assert.deepEqual([dots.map(dot=>dot.map(i=>nodes[i].x)),edges.map(({src,dst,kind,moves,ticks})=>[src,nodes[dst].x,kind,moves,ticks]),exact,sure,cycle],[[[5,5]],[[-1,9,'push',1,[2]]],true,false,4]);
+});
+
+test('says which arrows go with all moves in a row',()=>{
+  // The constructor runs in tools/src/construct/rows.rs; here only what goes there and comes back.
+  const sent=[],find=rowsFinder({call:(name,text)=>(sent.push(name,new TextDecoder().decode(text)),true),output:()=>new TextEncoder().encode('{"push":[[1],[]],"pull":[[],[]]}')});
+  const got=find(2,[{src:0,dst:1,kind:'push',moves:3},{src:-1,dst:0,kind:'pull',moves:1}],4,12,{dots:[[0,1]]});
+  assert.deepEqual(got.push,[[1],[]]);
+  assert.deepEqual(sent,['gc_rows','graph 2 4 12\narrow 1 push 0 3\narrow 0 pull 2 1\ndot 0 1']);
+});
+
+test('a move too many is wrong at its own segment and changes nothing for the others',()=>{
+  const arrow=(src,dst,moves,kind='push')=>({src,dst,kind,moves}),arrows=[arrow(0,1,3),arrow(1,0,3),arrow(1,0,2,'pull')];
+  assert.equal(flyersOf(2,arrows)[0].moves,5);
+  const [one]=flyersOf(2,arrows,3);
+  assert.deepEqual([one.moves,one.got,withinMoves(one).map(({moves})=>moves)],[3,[5,3],[3,1,2]]);
+  assert.deepEqual(withinMoves(flyersOf(2,arrows,2)[0]).map(({moves})=>moves),[2,0,2]);
+  assert.deepEqual([evenMoves(2,arrows),evenMoves(2,arrows.slice(0,2)),evenMoves(3,arrows.slice(0,2)),evenMoves(2,[])],[null,3,null,null]);
+  const text='{"segments":{"A":[0,0],"B":[1,0]},"arrows":["A>B 3","B>A 4"],"moves":3,"cycle":12}';
+  assert.equal(write(read(text)),text);
+  assert.throws(()=>read('{"arrows":["A>B 1"],"moves":-1}'),/Bad moves/);
 });

@@ -1,18 +1,18 @@
 // Graphs as text, for copy and paste and for links:
-//   {"segments":{"A":[0,0],"B":[120,0]},"arrows":["A>B 3","B<A 1"],"cycle":12}
+//   {"segments":{"A":[0,0],"B":[120,0]},"arrows":["A>B 3","B<A 1"],"moves":4,"cycle":12}
 // "A>B 3": pistons carried by A push B 3 times per cycle; "B<A 1": pistons carried by B
 // pull A once. "A-dot1", "C-dot1", "dot1>B 3": A or C may bring them. Positions (and segments that have arrows) may be left out, and so may the
-// cycle, in rt, when it is the usual one. tools/graph_pl.mjs reads the same arrows.
+// cycle, in rt, when it is the usual one, and the moves that every segment should get, when that is the most that one gets. tools/graph_pl.mjs reads the same arrows.
 
 /** Dots are the nodes with a name like dot1, and the arrows to them are lines. */
 export const isDot=name=>/^dot\d+$/.test(name),isLine=({kind})=>kind==='line';
 
-/** `graph`: {nodes:[{name,x,y}],arrows:[{src,dst,kind,moves}],cycle}, arrows by name, cycle null when usual. Arrows of kind 'line' go to dots (see estimate.js). */
-export function write({nodes,arrows,cycle}){
+/** `graph`: {nodes:[{name,x,y}],arrows:[{src,dst,kind,moves}],moves,cycle}, arrows by name, moves and cycle null when usual. Arrows of kind 'line' go to dots (see estimate.js). */
+export function write({nodes,arrows,moves,cycle}){
   const round=value=>Math.round(value*10)/10;
   return JSON.stringify({segments:Object.fromEntries(nodes.map(({name,x,y})=>[name,[round(x),round(y)]])),
     arrows:arrows.map(({src,dst,kind,moves})=>kind==='line'?`${src}-${dst}`:`${src}${kind==='push'?'>':'<'}${dst} ${Number(moves.toFixed(2))}`),
-    ...(cycle?{cycle}:{})});
+    ...(moves?{moves}:{}),...(cycle?{cycle}:{})});
 }
 
 /** The graph in `text`, with placed:false if a position is missing. Throws a message for the user. */
@@ -43,7 +43,10 @@ export function read(text){
     const {src,dst}=arrow;
     if(isLine(arrow)?isDot(src)||!isDot(dst):isDot(dst)||arrows.has(`${dst}-${src}`))throw Error(`Bad arrow: ${src} to ${dst}`);
   }
-  const cycle=data.cycle??null;
-  if(cycle!==null&&!(Number.isFinite(cycle)&&cycle>0))throw Error('Bad cycle');
-  return {nodes:[...nodes.values()],arrows:[...arrows.values()],cycle,placed};
+  const [moves,cycle]=['moves','cycle'].map(name=>{
+    const value=data[name]??null;
+    if(value!==null&&!(Number.isFinite(value)&&value>0))throw Error(`Bad ${name}`);
+    return value;
+  });
+  return {nodes:[...nodes.values()],arrows:[...arrows.values()],moves,cycle,placed};
 }

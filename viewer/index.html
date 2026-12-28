@@ -56,6 +56,7 @@
           <button id="tidy" type="button" title="Untangle the graph as it is drawn (T)" disabled>Tidy</button>
           <select id="layout" aria-label="How the graph is arranged"><option value="seen" selected>Camera</option><option value="up">Back to front ↑</option><option value="back">Back to front →</option><option value="circle">Main ring</option></select>
           <button id="hold" type="button" aria-pressed="false" title="Keep the graph as it is while the camera turns">Lock</button>
+          <label title="How often every segment should move per cycle. Empty: as often as the one that moves most">Moves <input id="moves" type="number" min="1" step="1" autocomplete="off" disabled></label>
           <label title="In redstone ticks. Empty: the usual cycle for this many moves">Cycle <input id="cycle" type="number" min="1" step="1" autocomplete="off" disabled></label>
           <p id="graph-state" role="status"></p>
         </div>

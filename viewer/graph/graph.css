@@ -5,9 +5,9 @@
 .graph-side label{display:flex;align-items:center;gap:5px}
 #layout{flex:0 1 auto;min-width:60px;height:26px;padding:0 3px}
 #hold[aria-pressed=true]{border-color:var(--on);background:#28504d;color:#c9fff5}
-#cycle{width:38px;height:26px}
-#cycle::placeholder{color:#eaf2f3;opacity:1}
-#cycle:disabled{border-color:transparent;background:none}
+#moves,#cycle{width:38px;height:26px}
+#moves::placeholder,#cycle::placeholder{color:#eaf2f3;opacity:1}
+#moves:disabled,#cycle:disabled{border-color:transparent;background:none}
 /* What goes on. */
 #graph-state{flex:1;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#8ff0e0}#graph-state.warning{color:#f2c063}#graph-state.idle{color:#7f969b}
 
@@ -21,6 +21,8 @@
 #board .arrow.draft{stroke-width:2.6;opacity:.8}
 #board circle.draft{stroke-dasharray:4 4;opacity:.8}
 #board .arrow.open{stroke-dasharray:7 6}
+/* Segments that a dragged arrow would not fit. */
+#board .unfit{opacity:.3}
 #board .count,#board .below{paint-order:stroke;stroke:#0e161a;stroke-width:4px}
 #board circle{fill:#16232a;stroke:#c9d8da;stroke-width:1.2}
 #board .heaviest circle{stroke:#fff;stroke-width:3.6}

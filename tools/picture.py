@@ -33,7 +33,7 @@ def graph_text(what):
             said = file.read()
     record = json.loads(said) if said.lstrip().startswith('{') else {'text': said}
     if record.get('arrows') and isinstance(record['arrows'][0], str):
-        return json.dumps({k: record[k] for k in ('segments', 'arrows', 'cycle') if k in record})
+        return json.dumps({k: record[k] for k in ('segments', 'arrows', 'moves', 'cycle') if k in record})
     text = next((t for t in (record.get('text'), record.get('graph')) if isinstance(t, str) and 'arrow' in t), None)
     if text:
         lines = [l.split() for l in text.splitlines() if l.strip()]
