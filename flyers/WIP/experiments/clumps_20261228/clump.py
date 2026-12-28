@@ -56,9 +56,9 @@ def cut(tile, piece, chosen):
             if carry.count('-') != l[6:].count('-'): out.pop(); skip = True
             else: out.append(' '.join(l[:6] + carry))
     return '\n'.join(out) + '\n'
-def solve(tile, power, n, limit, near, wide, seconds, jobs, fixed=None, given=(), free=(), pulled=()):
-    """fixed: these places and no others. given: those of them that something outside moves, as a piece of an endless flyer. free: those that may get other movers than in the tiling. pulled: those that nobody may push."""
-    sites = places(tile, near); arrows = movers(tile, sites, wide); m = tile['moves']; model = cp_model.CpModel(); there = [model.new_bool_var('') for _ in sites]; model.add(sum(there) == n)
+def solve(tile, power, n, limit, near, wide, seconds, jobs, fixed=None, given=(), free=(), pulled=(), partners=0, sites=None):
+    """fixed: these places and no others. given: those of them that something outside moves, as a piece of an endless flyer. free: those that may get other movers than in the tiling. pulled: those that nobody may push. partners: what every pair of segments that have to do with each other costs, compared with a block of glue."""
+    sites = sites or places(tile, near); arrows = movers(tile, sites, wide); m = tile['moves']; model = cp_model.CpModel(); there = [model.new_bool_var('') for _ in sites]; model.add(sum(there) == n)
     if fixed: [model.add(there[i] == (s in fixed)) for i, s in enumerate(sites)]
     weigh = [[(6 - 4 + m) * t] for t in there]; made = {}; glue = []; chosen = []; needs = [[] for _ in sites]; number_ = {s: i for i, s in enumerate(sites)}
     lamps = {(p['pull'], *p['by']['to'], p['by']['x'], p['by']['lag']): w for p, w in zip(tile['pistons'], power)}
@@ -90,7 +90,9 @@ def solve(tile, power, n, limit, near, wide, seconds, jobs, fixed=None, given=()
     for i, w in enumerate(weigh):
         if sites[i] in given: continue
         o = model.new_int_var(0, 40, ''); model.add(sum(w) <= limit + o); over.append(o)
-    model.minimize(1000 * sum(over) + 10 * sum(glue) + sum(b for b, *_, mine in chosen if not mine)); solver = cp_model.CpSolver(); solver.parameters.max_time_in_seconds = seconds; solver.parameters.num_workers = jobs; said = solver.solve(model)
+    pair = []
+    for bs in pairs.values(): p = model.new_bool_var(''); pair.append(p); [model.add_implication(b, p) for b in bs]
+    model.minimize(1000 * sum(over) + 10 * sum(glue) + 10 * partners * sum(pair) + sum(b for b, *_, mine in chosen if not mine)); solver = cp_model.CpSolver(); solver.parameters.max_time_in_seconds = seconds; solver.parameters.num_workers = jobs; said = solver.solve(model)
     if said not in (cp_model.OPTIMAL, cp_model.FEASIBLE): return dict(n=n, status=solver.status_name(said), sites=len(sites))
     at = [i for i, t in enumerate(there) if solver.value(t)]; number = {i: a for a, i in enumerate(at)}; got = [(number[i], 2 * k, kind, number[j], cost, mine) for b, i, k, kind, j, cost, mine in chosen if solver.value(b)]
     c = tile['cycle']; words = [''.join('1' if (t - sites[i][3]) % c in range(0, 2 * m, 2) else '0' for t in range(c)) for i in at]; arrows = {}

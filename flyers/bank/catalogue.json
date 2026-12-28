@@ -1542,6 +1542,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl23/nine_ladders_63_segments_333.flyer": {
+      "sha256": "3891cb2400f10562fbf30924e89461ffe3f6d96c22be4811d681ae506566454f",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 210001,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl23/nk_lat_n5.flyer": {
       "sha256": "046adf53d1303adc50b31bbdb5244bf5048da49a351e0403da637ba8477aa4c0",
       "ticks": 10000,

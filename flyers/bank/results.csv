@@ -298,3 +298,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 15,half_of_the_start_times_19_segments_333,15,3349,3334,254,63334
 15,twins_whose_roots_pull_each_other_333,1,3334,3333,301,73333
 15,twin_ladders_28_segments_only_roots_at_15_333,12,3345,3333,383,93334
+23,nine_ladders_63_segments_333,0,3333,3333,1261,210001

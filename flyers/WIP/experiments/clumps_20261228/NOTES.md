@@ -69,5 +69,30 @@ root lacks half of the start times), with three it does not close at these times
 ![three backs that cannot fly alone, and the twins](backs/backs.jpg)
 The first three (`backs/*.flyer`) are only the back and the segments that pull it; nothing moves those, so they cannot fly.
 
+## A much larger clump (`big.py`)
+Asked by the user. Ladders of the tiling side by side, everybody gets movers from the clump, with few partners.
+
+| ladders x segments | in all | arrows of the tiling (of all moves) | from nothing | from the blocks of the tiling |
+| --- | --- | --- | --- | --- |
+| 4 x 6 | 24 | 58 of 96 | PL22 | PL26 |
+| 9 x 7 | 63 | 162 of 252 | **PL23**, flies (80 of 80), [in the bank](../../../bank/pl23/nine_ladders_63_segments_333.flyer) | nothing in 340 s |
+| 16 x 8 | 128 | 338 of 512 | nothing found in 172 s | stopped |
+
+![63 segments](backs/63_segments.jpg)
+Larger is not lighter: nearly every segment of the 63 is at 20 to 23, not only those at the edge. That flyer has the graph of the tiling, but not its blocks: the builder began with nothing. From the blocks it finds no room for the pistons of the edge. So whether a large clump with a light middle can exist is still open; this builder cannot make it.
+(`--builders 7` ends in a panic instead of a message: only 1, 2, 4 and 8 work.)
+
+## A chain that takes only 2 pushes (`front.py`)
+The user: the back segments give 3 pushes to every chain, that is a lot; a front that needs only 1 or 2, and pulls the back once, should save at least 2 PL there. Tested with the simplest such front: a plain chain of 4 whose first segment gets its other moves as pulls from the next two. The root is pulled by that first segment and by three that are moved from outside. 14 builds each, 100,000 steps:
+
+| pushes from the root | lightest root | lightest: root, chain |
+| --- | --- | --- |
+| 4 | 13 | 13, 12 12 13 13 |
+| 3 | **12** | 12, 12 12 13 12 |
+| 2 | 14 | 14, 15 14 14 14 |
+
+What the root consists of (chain of 6, 60,000 steps; glue for pistons, connecting glue, redstone, pistons): 3 pushes 5, 2, 0, 6; 2 pushes 5, 4, 1, 5. So one push less saves one piston, and costs 2 more connecting glue and a redstone block. Not known: whether a front that is not a plain chain does it better.
+With one push the first segment needs a puller of the other half of the start times.
+
 ## Open
 A front that helps: ladders whose *last* segments push nobody and so can pull more, and reach back to the root. In the PL13 back above 3 moves per ladder have to come from there. And the same at N3, where one ladder has all start times.
