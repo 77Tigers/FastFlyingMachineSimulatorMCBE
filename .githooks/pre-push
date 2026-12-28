@@ -1,0 +1,3 @@
+#!/bin/sh
+# Says at every push how the last run on GitHub ended, as nobody looks there. It never stops a push: that may be the repair.
+python scripts/github_runs.py >&2 || true
