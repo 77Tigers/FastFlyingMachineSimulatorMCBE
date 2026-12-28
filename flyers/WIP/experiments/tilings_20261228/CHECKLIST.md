@@ -8,9 +8,11 @@
 - [ ] open: tubes (bundles of turned chains) at N4, `tubes.sh` runs
 - [ ] tilings of two segments per box
 - [x] pictures of the best tilings (`out/tiles.png`)
-- [ ] weird ideas for PL13, table in ../weird_20261228/NOTES.md. Open row: one search per kind of bridge (`one_way.py`), and roots that push little (`light_root.py`)
+- [ ] weird ideas for PL13, table in ../weird_20261228/NOTES.md. Open row: backs with only one half of the start times (`one_half.py`, `one_way.py "(1, 1, None)"`), other kinds of backs (`kinds.py`); race of the new `Space.dress` (`race.sh`)
 - [ ] RESEARCH_LOG, TO_APPLY, bank, memory; report at 13:00
 
 ## Log
 05:31 tiles exact; twins found; exact_layout.py keeps symmetries with a shift in time
 06:33 found why N4 is hard: half of the start times is missing; two halves need a bridge or a second root (classes.py)
+07:08 one_half.py: a new kind of back (root with an odd word, one half, no bridge): PL15 with 4 at 15 in ten minutes from nothing
+07:35 graphs.Space.dress lets left over moves be pushed too; race against the old one runs

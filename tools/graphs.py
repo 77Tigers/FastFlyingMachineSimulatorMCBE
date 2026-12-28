@@ -194,7 +194,7 @@ class Space:
         return found
 
     def design(self, size, rng):
-        """A random graph with few partners per segment, as a partner weighs about one block, however many moves the two make for each other: a tree of pushes from one root that is only pulled, and the moves that nobody pushes are pulled by whoever costs least. (inner graph, cost), or None if this try gave none."""
+        """A random graph with few partners per segment, as a partner weighs about one block, however many moves the two make for each other: a tree of pushes from one root that is only pulled, and the moves that are left are made by whoever costs least. (inner graph, cost), or None if this try gave none."""
         nodes = self.tree(size, rng, some(rng, size / 10))
         return nodes and self.dress(nodes)
 
@@ -243,13 +243,15 @@ class Space:
         reach = lambda v, s: .3 * max(0, depth[s] - depth[v] - 2)
         total = 0
         for v, t in todo:
-            can = [s for s in range(len(nodes)) if s != v and depth[v] <= depth[s] and t in pull[nodes[s][0], nodes[v][0]]]
+            # A puller stands in front, a pusher behind; the root is never pushed.
+            can = [('pull', s, reach(v, s)) for s in range(len(nodes)) if s != v and depth[v] <= depth[s] and t in pull[nodes[s][0], nodes[v][0]]]
+            can += [('push', s, reach(s, v)) for s in range(len(nodes)) if s != v and v and depth[s] <= depth[v] and t in push[nodes[s][0], nodes[v][0]]]
             if not can:
                 return None
-            more = lambda s: 0 if s in friends[v] else min(1, len(friends[s]) - 1) + .5 * max(0, len(friends[s]) - 2) + reach(v, s)
-            s = min(can, key=lambda s: (more(s), depth[s]))
-            made[v, t] = ('pull', s)
-            total += reach(v, s)
+            more = lambda one: 0 if one[1] in friends[v] else min(1, len(friends[one[1]]) - 1) + .5 * max(0, len(friends[one[1]]) - 2) + one[2]
+            how, s, far = min(can, key=lambda one: (more(one), depth[one[1]]))
+            made[v, t] = (how, s)
+            total += far
             friends[v].add(s)
             friends[s].add(v)
         return ([w for w, _ in nodes], made), total + sum(max(0, len(f) - 2) for f in friends) + .5 * sum(max(0, len(f) - 3) for f in friends[1:])

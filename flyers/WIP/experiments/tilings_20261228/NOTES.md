@@ -32,7 +32,7 @@ All copies turned the same way, mmww, mmmww, mmmmww. Every number is exact: one 
 | --- | --- | --- | --- | --- |
 | N2 | 4 | 5 | 5 | none up to 8 |
 | N3 | 7 | 8 | 8 | none up to 11 (up to 6 blocks of its own) |
-| N4 | 10 | not asked | 11 or more (with 2 pulls) | not asked |
+| N4 | 10 | 10 (with 1 pull) | 11 or more (with 2 pulls) | not asked |
 
 So nearly all of the help from neighbours is already there in a single layer or a bundle.
 
@@ -44,9 +44,9 @@ by nothing. `--pusher X` asks for tilings where the pusher is X blocks ahead (na
 | --- | --- | --- | --- | --- |
 | N2 | 4 | 7 | 7 | 8 |
 | N3 | 7 | 9 | 10 | 11 or more |
-| N4 | 10 | 12 with 2 pulls, 13 with 1 | 13 or more with 2 pulls, 14 or more with 1 | 14 or more with 1 pull |
+| N4 | 10 | 12 with 2 pulls, 13 with 1 | 13 or more with 2 pulls, 14 or more with 1 | 14 or more |
 
-At N4 these are not all exact: up to 9 blocks of its own at PL13 (1 pull), 8 at PL12 (2 pulls).
+At N4 these hold for up to 8 or 9 blocks of its own (12 and 13 were found, "or more" means none with so many). N3 with 2 pulls: 11 or more everywhere.
 
 **A segment that is part of a loop weighs 2 or 3 more than one in a chain.** That is why the loop of a flyer is always the heavy part, however long the chains are, and why N4 flyers with a push loop never came below PL14. A flyer needs either such a loop, or a root that is only pulled (and then
 the pullers have to reach back). It also says where a loop is cheapest: spread out over many segments it costs 3 for each, so it seems better to let few segments reach far that carry little else.

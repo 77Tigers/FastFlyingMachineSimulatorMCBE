@@ -41,3 +41,30 @@ All flyers at PL14 are of the first two kinds, and all searches ran there. `one_
 Neither a bridge nor a second root, found by asking which words could do with one half. **The root does not make its moves in a row** (.1.111, "m.mmm."): three of its pullers are then of the same half, the first three segments of the chain, right in front of it. For the fourth
 pull, and for the first move of segment 1, one odd segment Q (111.1.) is enough. Q stands beside the chain: segment 3 pushes it three times, segment 1 once. So the root and all its pullers are 0, 1, 2, 3 and Q, and nobody reaches back more than three segments.
 None of the 44,000 builds in the database was of this kind. Six segments fly at PL17 at the first try. The search from there (`one_way.py "(1, 1, None)"`, 6 jobs): PL16 after 1 minute, **PL15 with 5 segments at 15 (17 segments) after 6 minutes**, 405 builds.
+In 50 more minutes with 9 jobs it stayed at 14.75, always the same four: the root and the three segments in front of it. The solver found nothing lighter around them either (two of them free at a time, 25 minutes: 3 blocks too many or more is proven for most pairs).
+
+**Applied: designs can be of this kind now.** `Space.dress` in [graphs.py](../../../../tools/graphs.py) only ever let a move that is left over be *pulled*. In Q one move is pushed by a second segment, so this kind could not come up: 0 of 20,000 designs. Now a second pusher is allowed.
+`race.sh`, `breed.py` from nothing, 4 jobs, 8 minutes, old and new side by side:
+
+| | seed 1 old | new | seed 2 old | new |
+| --- | --- | --- | --- | --- |
+| N4 | 16.83 | **15.00** | 15.83 | 15.80 |
+| N3 | 10.83 | 10.83 | 10.83 | 11.00 |
+| N5 | 20.00 | 20.00 | 20.50 | **19.97** |
+
+### Other kinds of backs (`kinds.py`, `islands.sh`)
+The new designs have 451 kinds of backs at N4. The best eight, six minutes each with 4 jobs, each search kept to its kind:
+
+| odd segments (pushed + pushes) | level |
+| --- | --- |
+| 4+0 4+3 | **15.0** with 16 and 17 segments |
+| 3+3 4+5 | 15.75 |
+| 4+0 4+3 4+3 | 15.86 with 10 segments |
+| 3+3 4+0; 0+5 3+3 4+0; 0+3 4+0 4+3 | 16.0 |
+| 4+0 4+6 | 16.5 |
+
+In the 4+0 4+3 flyer the other half of the start times does nothing: nobody needs that chain. Without it (`cut.py`) it is a plain root with **two odd leaves**, again only one half, 8 segments and a ladder, with the least burden of all graphs so far (20.4, records 20.5).
+
+### Twins again
+- `odd_twins.py`: twins whose roots have the odd word, so that the other twin gives what Q gave: 15.5 with 12 to 16 segments.
+- `copies.py` from there drew a design with **roots that pull each other**: root pulled by its segments 1 and 2, and by the other root and its segment 1. PL15 (14.83) at the first build of 12,000 steps, then 14.75 with 22 segments.
