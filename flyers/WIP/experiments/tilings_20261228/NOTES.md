@@ -16,8 +16,13 @@ All copies turned the same way, mmww, mmmww, mmmmww. Every number is exact: one 
 | N2 (2.5 bps) | 5 | **4** | 7 | | |
 | N3 (3 bps) | 8 | **7** | 8 | 11 | |
 | N4 (3.33 bps) | 10 | 10 | 10 | 12 or more | 13 or more |
+| N5 (3.57 bps) | 14 or more | **13** | ? | ? | ? |
 
-`picture.py` draws them (`out/tiles.png`). What one sees:
+N5 is not finished: 13 was found with 6 blocks of its own, at 12 there is nothing with 5 (see `out/more5.txt` for 6); 0 pulls was asked at 13 with 5. N4 with 3 pulls: nothing at 12 with 6.
+
+![tiles](tiles.png)
+Left one segment: green glue, red redstone, brown and dark green the pistons that push and pull it. Right a piece of the endless flyer, one colour per segment. (`picture.py`) What one sees:
+- **4, 7, 10, 13: every further move in a row costs 3 PL**, with one pull each time.
 
 - **Mixing helps, only pulling is terrible.** One pull is the best or as good as the best everywhere. With only pulls it is 3 to 4 PL worse, because a sticky piston that has just pulled still touches the segment, which then carries it along
   for the rest of its moves. So the "holy grail", flyers of nothing but pulls, starts at PL7, 11 and 13 even without a back or a front.
