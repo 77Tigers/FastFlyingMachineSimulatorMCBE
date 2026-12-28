@@ -1,0 +1,3 @@
+# whole_ask.sh PL NEAR SECONDS WORKERS FLYER..: is there a flyer of this PL with the same graph within NEAR blocks, everything free? -> out/whole_ask.log, out/whole/
+cd "$(dirname "$0")"; pl=$1; near=$2; t=$3; w=$4; shift 4; X=$(cygpath -m $(realpath ../../../../target/release/graph-construct.exe)); mkdir -p out/whole
+for f in "$@"; do b=$(date +%s); o=out/whole/$(basename $f .flyer)_pl$pl.flyer; a=$(python ../../../../tools/exact_layout.py $f --free all --near $near --pl $pl --hard --lazy --exe $X --jobs $w --time $t --out $o 2>&1 | grep -oE "INFEASIBLE|UNKNOWN|FEASIBLE|OPTIMAL|Error.*" | tail -1); echo "$f PL$pl near $near: $a $(( $(date +%s)-b )) s $([ -f $o ] && echo FOUND)" | tee -a out/whole_ask.log; done

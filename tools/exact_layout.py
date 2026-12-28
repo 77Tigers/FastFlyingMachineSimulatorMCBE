@@ -130,13 +130,21 @@ class Turn:
     def late(self, ticks): return sorted((t + self.ticks) % self.segments[0].c for t in ticks)
 
 def symmetry(w, W):
-    """The turns of the flyer that map it onto itself, the identity first."""
-    cells = {(y, z, x): (s, k if k == 'Glue' else 'other') for s, k, y, z, x in w['cells']}; first = next(iter(cells)); out = []
-    for a, b, c, d in [(1, 0, 0, 1), (0, -1, 1, 0), (-1, 0, 0, -1), (0, 1, -1, 0), (1, 0, 0, -1), (-1, 0, 0, 1), (0, 1, 1, 0), (0, -1, -1, 0)]:
-        for to in cells:
-            y, z, x = first; turn = Turn(W.segments, {}, (a, b, c, d), to[0] - a * y - b * z, to[1] - c * y - d * z, to[2] - x); names = turn.names
-            if all((n := cells.get((*turn.lane(*at[:2]), at[2] + turn.ahead))) and n[1] == k and names.setdefault(s, n[0]) == n[0] and w['segments'][s] == w['segments'][n[0]] for at, (s, k) in cells.items()):
-                turn.names = [names[s] for s in range(len(names))]; out.append(turn)
+    """The turns of the flyer that map it onto itself, the identity first. A segment may do the same as the one whose place it takes some ticks later."""
+    own = {}
+    for s, k, y, z, x in w['cells']: own.setdefault(s, {})[y, z, x] = 'Glue' if k == 'Glue' else 'other'
+    c, out, first = W.segments[0].c, [], next(iter(own[0])); words = [set(m) for m in w['segments']]
+    for ticks in range(c):
+        can = [[n for n in own if words[n] == {(t + ticks) % c for t in words[s]} and len(own[n]) == len(own[s])] for s in range(len(own))]
+        for a, b, d, e in [(1, 0, 0, 1), (0, -1, 1, 0), (-1, 0, 0, -1), (0, 1, -1, 0), (1, 0, 0, -1), (-1, 0, 0, 1), (0, 1, 1, 0), (0, -1, -1, 0)] if all(can) else ():
+            for n, to in ((n, to) for n in can[0] for to in own[n]):
+                y, z, x = first; turn = Turn(W.segments, {0: n}, (a, b, d, e), to[0] - a * y - b * z, to[1] - d * y - e * z, to[2] - x + W.segments[n].made(ticks), ticks)
+                for s in range(len(own)):
+                    for n in can[s] if s else [n]:
+                        turn.names[s] = n
+                        if all(own[n].get(turn.cell(s, at)) == k for at, k in own[s].items()): break
+                    else: break
+                else: turn.names = [turn.names[s] for s in range(len(own))]; out.append(turn)
     out.sort(key=lambda g: g.names != list(range(len(g.names)))); return out
 
 def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
@@ -160,7 +168,7 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
             g, o, l = (M.new_bool_var(f'{what}{s}{at}') if s in free and (what != 'slick' or a.slick) else M.new_constant(is_now[what]) for what in is_now)
             glue[s, at], other[s, at], slick[s, at] = g, o, l
             if s in free: M.add_at_most_one(g, o, l)
-            if room and at == (0, 0, 0) and s == a.pin: M.add(g == 1)
+            if room and s == a.pin and (at[2], *at[:2]) <= (0, 0, 0): M.add(g == (at == (0, 0, 0)))  # its glue that is furthest back is here: so nothing is asked for twice, only moved
             for v, what in zip((g, o, l), is_now): hint[v] = is_now[what]
             for on, d in itertools.product((STILL, PULSE), range(6)):
                 is_now = k == f'{FACING[on]}({d})'
@@ -296,14 +304,14 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
         for g in turns: by_lane[g.lane(y, z)].append((x + g.ahead, v, q, g))
     def image(q, g):
         """The same piston for the image of its victim. Its place, unlike that of a block, has nothing to do with what a segment did before tick 0: that goes into its roles."""
-        if (q, g.names[0]) not in W.images:
+        if (q, g.names[0], g.ticks) not in W.images:
             d = json.loads(json.dumps(q.raw)); d['victim'] = g.names[q.victim]
             for r in d['roles']:
                 for what in ('moves', 'wait', 'shoves'): r[what] = g.late(r[what])
                 r['x'] -= Track(c, r['moves']).made(g.ticks); r['shots'] = sorted([(fire + g.ticks) % c, hold] for fire, hold in r['shots'])
                 r['carry'] = [[any_, [g.names[s] for s in by]] for any_, by in (r['carry'][(t - g.ticks) % c] for t in range(c))]
-            W.images[q, g.names[0]] = W.piston(d, (g.names[q.victim], *q.key[1:]))
-        return W.images[q, g.names[0]]
+            W.images[q, g.names[0], g.ticks] = W.piston(d, (g.names[q.victim], *q.key[1:]))
+        return W.images[q, g.names[0], g.ticks]
     for v, q, (y, z, x), plate, key in place if 'pistons' not in off else ():
         for X, u, p, g in by_lane[y, z]:
             if abs(X - x) > FAR or u.index == v.index and X == x and g.names[q.victim] == q.victim: continue
@@ -430,14 +438,18 @@ def in_pieces(cells):
                 if to in left and (dx or 'Glue' in (kind[to], kind[y, z, x])): left.discard(to); todo.append(to)
     return count
 
-def write(a, state):
-    """The layout as a flyer in a.out."""
+def text(state):
+    """The blocks and pistons as `graph-construct arrange` reads them."""
     some = lambda these: ','.join(map(str, these)) or '-'; lines = [f"cell {s} {k.replace('(', ':').replace(')', '')} {y} {z} {x}" for s, k, y, z, x in state['cells']]
     for d, (y, z, x) in state['pistons']:
         lines.append(f"piston {d['victim']} {int(d['sticky'])} {d['face']} {d['column']} {y} {z} {x}")
         for r in d['roles']: lines.append(f"role {','.join(f'{fire}:{hold}' for fire, hold in r['shots'])} {r['x']} {some(r['moves'])} {some(r['wait'])} {some(r['shoves'])} " + ' '.join('*' if any_ else some(by) for any_, by in r['carry']))
-    text = Path(a.out).with_suffix('.txt'); text.write_text('\n'.join(lines))
-    made = subprocess.run([a.exe, 'arrange', a.flyer, str(text), a.out], capture_output=True, text=True); print(made.stdout.strip())
+    return '\n'.join(lines)
+
+def write(a, state):
+    """The layout as a flyer in a.out."""
+    file = Path(a.out).with_suffix('.txt'); file.write_text(text(state))
+    made = subprocess.run([a.exe, 'arrange', a.flyer, str(file), a.out], capture_output=True, text=True); print(made.stdout.strip())
     if made.returncode: raise SystemExit(f'the layout was found, but {a.out} could not be written: {made.stderr.strip()}')
 
 def main():

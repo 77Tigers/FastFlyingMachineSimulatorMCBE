@@ -25,7 +25,7 @@ class Squares(Correct):
     """Also with the products of any two: a third partner may cost more than a second one."""
     def more(self, Z): i, j = np.triu_indices(Z.shape[1] - 1); return np.concatenate([Z, Z[:, i] * Z[:, j]], 1)
 def ask(exe, g):
-    screen.loads_of(exe, g); return screen.open_ones.last
+    return screen.said(exe, g)
 SPEEDS = [(2, 8), (3, 10), (4, 12), (4, 12), (3, 10), (2, 8), (3, 11), (2, 10), (5, 14)]
 class Sampler:
     def __init__(self, exe):

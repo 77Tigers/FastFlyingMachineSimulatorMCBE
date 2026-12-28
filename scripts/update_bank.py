@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TICKS = 10_000
@@ -56,6 +57,7 @@ def main() -> None:
     destination = ROOT / "flyers/bank/catalogue.json"
     destination.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(f"Measured {len(entries)} flyers for {args.ticks:,} ticks each: {destination}")
+    subprocess.run([sys.executable, str(ROOT / "scripts/records.py")], check=True)
 
 
 if __name__ == "__main__":

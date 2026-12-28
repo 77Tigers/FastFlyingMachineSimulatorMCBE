@@ -24,11 +24,11 @@ mod glue;
 mod joints;
 pub mod known;
 mod lists;
-mod mates;
 mod place;
 mod points;
 mod price;
 mod search;
+mod side;
 mod squeeze;
 mod symmetry;
 mod tables;
@@ -42,8 +42,8 @@ use joints::{Joined, Shove};
 use lists::Lists;
 use price::{ranked, Price, Weighed, Weights};
 pub use price::{score, too_many, weight};
-pub use search::{build, build_in, usual_steps, Outcome, Search, Watch};
-use search::{build_with, Found, BUILDERS, GROWTH};
+pub use search::{build, build_in, usual_steps, Outcome, Search, Watch, BUILDERS};
+use search::{build_with, Found, GROWTH};
 use squeeze::{SQUEEZERS, SELDOM};
 use symmetry::Symmetry;
 pub(super) use tables::{code, Blocks, Clashing, Quick, Tables};
@@ -120,6 +120,8 @@ struct State {
     symmetry: Option<Arc<Symmetry>>,
     /// Where the images of lane 0, 0 are: says around which lane everything turns.
     middle: Lane,
+    /// How much further along x every image is, if the symmetry is a step.
+    along: i32,
 }
 
 /// A list that is nearly always short, and then has no memory of its own, so that a state is quick to copy.
@@ -194,11 +196,12 @@ struct Builder<'a> {
     used: usize,
     /// Does it look for flyers that are their own image?
     symmetric: bool,
-    /// Do segments that play the same part share out their moves the same way?
-    alike: bool,
     /// Does it now also make what is seldom better and takes long to look through: pistons that shove, and power through glue of another segment?
     /// It does in one of so many turns (`SELDOM`), and what is there already it keeps anyway.
     rich: bool,
+    /// Does it look for flyers of which every part is the same as the one before, a step further? Only for a piece of an endless flyer: a whole one has a back
+    /// that is different, and is heavier when its ladders have to be all alike.
+    steps_further: bool,
     /// Does it start from a layout of points?
     points: bool,
     /// Is the flyer loose: only the blocks that pistons need are there, and what connects them is an estimate?
@@ -214,7 +217,7 @@ struct Builder<'a> {
 
 impl<'a> Builder<'a> {
     fn new(plan: &'a Plan, tables: &'a Tables, mix: &[usize], seed: u64) -> Self {
-        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, alike: seed % 2 == 1, rich: false, points: false, loose: false, settled: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
+        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, steps_further: false, rich: false, points: false, loose: false, settled: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
     }
 
     fn atoms(&self, state: &State) -> Vec<(Atom, At)> {
@@ -244,13 +247,18 @@ impl<'a> Builder<'a> {
     /// A flyer without blocks yet.
     fn empty(&self, symmetry: Option<Arc<Symmetry>>) -> State {
         let choice = Lists::new(self.plan.groups.len());
-        State { ties: self.ties(&choice).expect("the plan has materials"), joined: Joined::default(), choice, glue: Lists::new(self.n), sources: vec![], pistons: vec![], orbits: 0, symmetry, middle: (0, 0) }
+        State { ties: self.ties(&choice).expect("the plan has materials"), joined: Joined::default(), choice, glue: Lists::new(self.n), sources: vec![], pistons: vec![], orbits: 0, symmetry, middle: (0, 0), along: 0 }
     }
 
     /// A flyer from nothing, if it takes at most so many steps.
     fn start(&mut self, tries: usize, steps: usize) -> Option<State> {
         let plan = self.plan;
-        let symmetry = if self.symmetric { (0..100).find_map(|_| Symmetry::random(plan, &mut self.mixer)).map(Arc::new) } else { None };
+        let symmetry = if self.steps_further {
+            let all = self.tables.steps.get_or_init(|| Symmetry::steps(plan));
+            // The first ones have the most images, so the fewest different segments.
+            let likely: Vec<f64> = (0..all.len()).map(|k| 0.5f64.powi(k as i32)).collect();
+            all.get(self.mixer.weighted(&likely)).cloned()
+        } else if self.symmetric { (0..100).find_map(|_| Symmetry::random(plan, &mut self.mixer)).map(Arc::new) } else { None };
         let mut state = self.empty(symmetry);
         state.around((MIDDLE, MIDDLE), &mut self.mixer);
         let mut todo = vec![];

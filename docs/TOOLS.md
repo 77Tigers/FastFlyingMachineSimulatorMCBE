@@ -25,6 +25,23 @@ The Python wrappers in [`fastflyer/research.py`](../fastflyer/research.py) call 
 It also has `repeat` (after how many periods a flyer is exactly the same again), `snapshot` (the flyer after so many ticks)
 and `cells` (every block at every even tick).
 
+## Pictures
+
+[`tools/picture.py`](../tools/picture.py) `OUT.png FILE..` is how we make pictures of flyers and graphs: it opens our own page without a window, so they look as in the simulator. Never draw them in another way.
+A FILE is a flyer, a graph (`.t`, or the text that the page copies) or `LOG.jsonl:N` for the graph in line N of a log of builds; `"TITLE=FILE"` gives it a title. Several of them come next to each other in one picture. `OUT.jpg` is several times smaller: take that for what goes into git. `OUT.webp` or `OUT.gif` with one flyer lets it fly, in a loop without a seam (about a minute).
+
+```sh
+python tools/picture.py out.png a.flyer                         # the blocks
+python tools/picture.py out.png a.flyer b.flyer --show both     # each with its graph next to it
+python tools/picture.py out.png "Before=a.t" "After=b.t"        # graphs without a flyer: the loads are estimates, with a ?
+python tools/picture.py out.png a.flyer --turn 90 --height 10 --tick 6   # from its right, a little from above, after 6 ticks
+```
+
+![a flyer and its graph](picture.jpg)
+
+`--layout back` arranges the graph from back to front, `--heaviest` marks the highest loads, `--size` and `--columns` change the sheet. It needs `pip install playwright`, Chrome or Edge, and what the page needs
+([VIEWER.md](VIEWER.md)). From Python: `pictures(out, [files], show='both')`. The camera is `lookAtFlyer` in [app.js](../viewer/app.js).
+
 ## What a flyer does
 
 `flyer-trace VIEW ..` says what the blocks of a flyer do; without a view it lists them all with their options.
@@ -44,9 +61,13 @@ It skips 200 ticks and measures 400, or 6000 when the update order makes a numbe
 [`tools/exact_layout.py`](../tools/exact_layout.py) `FLYER --pl N [--free 0,3 | all] [--near 1] [--shift 2] [--hard] [--relays] [--rounds N] [--out OUT.flyer]`
 asks a solver (`pip install ortools`) whether some segments of a flyer can change all at once so that none is over push limit N: any cell near them may be glue, power, a lightning
 rod or an observer, any piston may move nearby. With `--hard` it only answers yes or no, and INFEASIBLE is a proof for that neighbourhood; with `--rounds` it keeps changing a few
-segments at a time. It needs `graph-construct` (`--exe`), which reads and writes the flyers for it (`world`, `arrange`).
-[`tools/chain_floor.py`](../tools/chain_floor.py) `MOVES CYCLE [--pl 14 12 10] [--steps=-2,0,1] [--turns same,quarter,half] [--pulls N]` asks the same solver for the lightest *endless chain*: all segments alike, each a bit
+segments at a time. It keeps the symmetry of the flyer, also when the turned half does the same half a cycle later, and then has to choose only for that half. It needs `graph-construct` (`--exe`), which reads and writes the flyers for it (`world`, `arrange`).
+[`tools/chain_floor.py`](../tools/chain_floor.py) `MOVES CYCLE [--pl 14 12 10] [--steps=-2,0,1] [--turns same,quarter,half] [--pulls N]` (or `--unit "0 4 | 1>0:1 2>1:1 0<1:1 1<2:1"` for several segments that repeat together: when they begin to move, then who pushes `>` or pulls `<` whom how often; `--pair`: the unit is two segments that do the same at the same time, like the two strands of a double helix, and the second is a turned or mirrored image of the first; `--out FILE.txt` for `graph-construct build --from`) asks the same solver for the lightest *endless chain*: all segments alike, each a bit
 later and further on than the one before. That is the floor for the front of a flyer. "none" is a proof for that way to line them up, within `--box`.
+
+`graph-construct tile WORD --blocks N --pl N [--turns] [--wall | --tube | --ring | --alone] [--all] [-o OUT]` ([tiles.rs](../tools/src/construct/tiles.rs)) (`-o`: also a piece of it as a flyer, for a picture) fills all of space with copies of one segment (`101010100000` is mmmmww) and finds, per number of pulls, the
+lightest: any copy may move, power or stand beside any other one, turned and shifted in time. It tries all segments of N own blocks, with all pistons and all steps from copy to copy, so what it does not find does not exist; that takes a
+second for up to 5 blocks and minutes for 7. `--wall`: endless to the sides only, `--tube`: along one line only, so a chain or a bundle of up to eight turned ones, `--ring`: at most 8 copies around an axis, a real flyer, `--alone`: what a segment weighs just because it is moved like that.
 
 `exact_layout.py --off RULE` leaves out a rule (like `whole`: segments need not be in one piece) to see what it costs, and `--pieces --rounds N` starts light enough and in pieces and then joins them.
 

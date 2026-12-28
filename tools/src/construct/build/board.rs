@@ -26,7 +26,7 @@ pub(super) fn number(lane: Lane) -> usize {
 }
 
 /// The box in which blocks are placed, its ends included.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) struct Area {
     y: (i32, i32),
     z: (i32, i32),
@@ -49,6 +49,17 @@ impl Area {
             *r = (r.0 - ROOM, r.1 + ROOM);
         }
         area
+    }
+
+    /// The box around this glue, if there is any, and so much further.
+    pub fn around(glue: &[At], more: i32) -> Option<Self> {
+        let ends = |of: &dyn Fn(At) -> i32| Some((glue.iter().map(|&at| of(at)).min()? - more, glue.iter().map(|&at| of(at)).max()? + more));
+        Some(Area { y: ends(&|a| lane(a.0).0)?, z: ends(&|a| lane(a.0).1)?, x: ends(&|a| a.1)? })
+    }
+
+    pub fn has(&self, at: At) -> bool {
+        let (y, z) = lane(at.0);
+        [(self.y, y), (self.z, z), (self.x, at.1)].iter().all(|&((low, high), v)| (low..=high).contains(&v))
     }
 
     /// Leaves out what is more than so many lanes, or (if that counts) this far along x, from all of this glue, if there is any. Is anything left?
@@ -110,6 +121,7 @@ impl Area {
 }
 
 /// What the boards of a search have: all lanes of an area and two more on every side, and for each lane some numbers with a bit per place along x.
+/// It only has to be around what the search looks at, however large the flyer is: what is further away is on no board.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) struct Window {
     y: i32,
@@ -122,9 +134,10 @@ pub(super) struct Window {
 }
 
 impl Window {
-    pub fn new(area: &Area) -> Self {
+    /// `more`: so far beyond the ends of the area it goes on along x at least.
+    pub fn new(area: &Area, more: i32) -> Self {
         let ((high, wide), long) = (area.size(), area.x.1 - area.x.0 + 1);
-        let words = (long as usize).div_ceil(64);
+        let words = ((long + 2 * more) as usize).div_ceil(64);
         // The area is in the middle.
         Window { y: area.y.0 - 2, z: area.z.0 - 2, high: high + 4, wide: wide + 4, x: area.x.0 - (64 * words as i32 - long) / 2, words }
     }
@@ -145,11 +158,12 @@ impl Window {
         let (row, one) = (self.wide * self.words, self.words);
         [row, row.wrapping_neg(), one, one.wrapping_neg()]
     }
-    /// The number and the bit of a place, if x is in there.
+    /// The number and the bit of a place, if it is in there.
     #[inline(always)]
     pub fn find(&self, at: At) -> Option<(usize, u32)> {
-        let x = (at.1 - self.x) as usize;
-        (x < 64 * self.words).then(|| (self.lane(at.0) + x / 64, x as u32 % 64))
+        let (y, z) = lane(at.0);
+        let (y, z, x) = ((y - self.y) as usize, (z - self.z) as usize, (at.1 - self.x) as usize);
+        (y < self.high && z < self.wide && x < 64 * self.words).then(|| ((y * self.wide + z) * self.words + x / 64, x as u32 % 64))
     }
     pub fn set(&self, board: &mut [u64], at: At) {
         if let Some((i, bit)) = self.find(at) {

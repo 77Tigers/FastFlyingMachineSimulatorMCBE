@@ -1,0 +1,2 @@
+# restart.sh MINUTES JOBS_N4 JOBS_N3: stops evolve.py of this folder and goes on from the logs
+cd "$(dirname "$0")"; powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.Name -eq 'python.exe' -and \$_.CommandLine -like '*evolve.py*' } | ForEach-Object { taskkill /T /F /PID \$_.ProcessId }" >/dev/null 2>&1; sleep 1; (nohup bash evolve_both.sh $1 $2 $3 >/dev/null 2>&1 &)

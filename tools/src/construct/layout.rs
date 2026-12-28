@@ -1,7 +1,7 @@
 //! A flyer as segments and pistons, all placed as they are at tick 0 of the cycle.
 use super::bits::Bits;
 use super::loads::Riders;
-use super::physics::{middle, Atom, Joint, Link, On, Piston, Role, Shot, Track, World};
+use super::physics::{middle, Atom, Joint, Link, On, Piston, Role, Track, World};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// (y, z): blocks never leave their lane.
@@ -190,14 +190,9 @@ impl Layout {
         out.world.segments = self.world.segments.iter().map(track).collect();
         out.cells.iter_mut().for_each(|cell| cell.x += self.world.segments[cell.segment].made(t));
         for (piston, at) in out.world.pistons.iter_mut().zip(&mut out.pistons) {
-            piston.roles.iter_mut().for_each(|r| r.x += r.track.made(t));
-            let first = piston.roles[0].x;
-            at.1 += first;
-            for r in &mut piston.roles {
-                (r.x, r.track, r.shots, r.wait) = (r.x - first, track(&r.track), Shot::all_later(c, &r.shots, t), Track::later(c, &r.wait, t));
-                r.shoves = Track::later(c, &r.shoves, t);
-                r.carry.rotate_left(t as usize);
-            }
+            let (new, further) = piston.later(c, t);
+            *piston = new;
+            at.1 += further;
         }
         out.world.together.iter_mut().for_each(|j| j.tick = (j.tick as i32 - t).rem_euclid(c) as usize);
         out.world.relays.iter_mut().for_each(|r| r.ahead += self.world.segments[r.from].made(t) - self.world.segments[r.to].made(t));

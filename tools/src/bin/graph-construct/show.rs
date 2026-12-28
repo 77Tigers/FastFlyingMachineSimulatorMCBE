@@ -15,11 +15,11 @@ pub fn free(options: &Options) {
     print!("{}", Timing::free(tracks(options.from(0)), Without::default(), |_, _| true).write());
 }
 
-fn tracks(words: &[String]) -> Vec<Track> {
+pub fn tracks(words: &[String]) -> Vec<Track> {
     words.iter().map(|w| Track::new(w.len() as i32, word(w))).collect()
 }
 
-fn bits(moves: &Bits, c: i32) -> String {
+pub fn bits(moves: &Bits, c: i32) -> String {
     (0..c as usize).map(|t| if moves.has(t) { '1' } else { '0' }).collect()
 }
 
@@ -182,8 +182,12 @@ pub fn pistons(options: &Options) {
 }
 
 pub fn world(options: &Options) {
-    let layout = answer(open(options.word(0, "FLYER")));
-    let plan = answer(Timing::of(&layout).and_then(|timing| Plan::new(&timing)));
+    let file = options.word(0, "FLYER|TIMING");
+    let (layout, plan) = if file.ends_with(".flyer") || file.ends_with(".txt") {
+        let layout = answer(open(file));
+        let plan = answer(Timing::of(&layout).and_then(|timing| Plan::new(&timing)));
+        (layout, plan)
+    } else { (empty(), super::plan(file)) };
     let list = |bits: &Bits| format!("{:?}", bits.iter().collect::<Vec<_>>());
     let all = |parts: Vec<String>| format!("[{}]", parts.join(","));
     let piston = |q: &Piston| {
@@ -197,21 +201,19 @@ pub fn world(options: &Options) {
         format!(r#"{{"victim":{},"arrow":{},"pull":{},"moves":{},"shoves":{},"pistons":{},"spots":{:?}}}"#, g.victim, s.arrow, plan.world.pistons[s.spots[0]].sticky, list(&s.moves), list(&s.shoves), s.pistons, s.spots)
     }).collect();
     let groups = plan.groups.iter().map(|g| format!(r#"{{"victim":{},"counts":{:?}}}"#, g.victim, g.counts)).collect();
-    println!(r#"{{"c":{},"segments":{},"slime":{:?},"cells":{},"pistons":{},"at":{},"spots":{},"plates":{:?},"shares":{},"groups":{}}}"#, layout.world.c,
-        all(layout.world.segments.iter().map(|s| list(&s.moves)).collect()), layout.world.slime,
+    println!(r#"{{"c":{},"segments":{},"slime":{:?},"cells":{},"pistons":{},"at":{},"spots":{},"plates":{:?},"shares":{},"groups":{}}}"#, plan.world.c,
+        all(plan.world.segments.iter().map(|s| list(&s.moves)).collect()), layout.world.slime,
         all(layout.cells.iter().map(|c| format!(r#"[{},"{:?}",{},{},{}]"#, c.segment, c.kind, c.lane.0, c.lane.1, c.x)).collect()),
         all(layout.world.pistons.iter().map(piston).collect()), all(layout.pistons.iter().map(|&((y, z), x)| format!("[{y},{z},{x}]")).collect()),
         all(plan.world.pistons.iter().map(piston).collect()), plan.spots.iter().map(|s| s.plate).collect::<Vec<_>>(), all(shares), all(groups));
 }
 
-/// The other way: a flyer with the segments of FLYER and the blocks and pistons of TEXT, a line of words for each cell, each piston and each of its roles.
-/// Without a FLYER (-) TEXT begins with a line for each segment.
-pub fn arrange(options: &Options) {
-    let mut layout = match options.word(0, "FLYER") {
-        "-" => Layout { world: World::new(0, vec![]), cells: vec![], pistons: vec![], counted: None },
-        file => answer(open(file)),
-    };
-    let text = answer(std::fs::read_to_string(options.word(1, "TEXT")).map_err(|e| e.to_string()));
+pub fn empty() -> Layout {
+    Layout { world: World::new(0, vec![]), cells: vec![], pistons: vec![], counted: None }
+}
+
+/// Gives a layout the blocks and pistons of a text: see `arrange`.
+pub fn place(layout: &mut Layout, text: &str) {
     let number = |word: &str| word.parse::<i32>().unwrap_or_else(|_| panic!("{word} is no number"));
     let list = |word: &str| word.split(',').filter(|w| *w != "-").map(|w| number(w) as usize).collect::<Bits>();
     let carry = |word: &str| {
@@ -252,9 +254,19 @@ pub fn arrange(options: &Options) {
     }
     layout.relays();
     layout.carriers();
+}
+
+/// The other way: a flyer with the segments of FLYER and the blocks and pistons of TEXT, a line of words for each cell, each piston and each of its roles.
+/// Without a FLYER (-) TEXT begins with a line for each segment.
+pub fn arrange(options: &Options) {
+    let mut layout = match options.word(0, "FLYER") {
+        "-" => empty(),
+        file => answer(open(file)),
+    };
+    place(&mut layout, &answer(std::fs::read_to_string(options.word(1, "TEXT")).map_err(|e| e.to_string())));
     println!("loads {:?}", layout.loads());
     layout.problems().iter().take(10).for_each(|p| println!("      {p}"));
-    let limit = options.maybe(3).map_or(layout.limit(), |n| number(n) as usize);
+    let limit = options.maybe(3).map_or(layout.limit(), |n| n.parse().expect("LIMIT"));
     layout.flyer(limit).save(options.word(2, "OUT")).unwrap();
     if let Some((tick, cell)) = layout.stray(limit, 4) { println!("does not fly: at tick {tick} this is not where it should be: {cell:?}"); }
 }

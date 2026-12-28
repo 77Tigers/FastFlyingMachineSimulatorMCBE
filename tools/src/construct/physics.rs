@@ -214,6 +214,18 @@ pub struct Piston {
 }
 
 impl Piston {
+    /// The same on a clock that starts t ticks later, 0..c, and how much further it is then.
+    pub fn later(&self, c: i32, t: i32) -> (Self, i32) {
+        let (mut out, first) = (self.clone(), self.roles[0].at(t));
+        for r in &mut out.roles {
+            (r.x, r.shots) = (r.at(t) - first, Shot::all_later(c, &r.shots, t));
+            r.track = Track::new(c, Track::later(c, &r.track.moves, t));
+            (r.wait, r.shoves) = (Track::later(c, &r.wait, t), Track::later(c, &r.shoves, t));
+            r.carry.rotate_left(t as usize);
+        }
+        (out, first)
+    }
+
     /// Its roles, those with the same tick at which it fires together: they come one after the other.
     pub fn firings(&self) -> impl Iterator<Item = &[Role]> {
         self.roles.chunk_by(|a, b| a.fire() == b.fire())

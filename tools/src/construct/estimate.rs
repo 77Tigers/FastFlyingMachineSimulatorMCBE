@@ -79,6 +79,8 @@ impl Sizes {
 pub struct Estimate {
     pub sizes: Sizes,
     pub parts: Vec<Parts>,
+    /// Per arrow how much it pulls the flyer apart, see `strain`.
+    pub strain: Vec<f64>,
     /// Arrows on loops that do not add up to whole blocks.
     pub open: Vec<usize>,
     pub timing: Result<Schedule, Failed>,
@@ -126,6 +128,39 @@ fn settle(size: usize, limits: &[Limit], source: Option<usize>) -> Option<(Vec<f
         }
     }
     None
+}
+
+/// Every piston wants its two segments at a certain distance. A flyer cannot give all of them what they want: this is what is left over, squared, at the
+/// places where that is least in all. Per arrow, for all its pistons together. Segments are as long as they like here, so what `solve` makes long
+/// to reach is counted too, and also what no segment has to grow for.
+fn strain(links: &[Reach], count: usize, arrows: usize) -> Vec<f64> {
+    let gap = |at: &[f64], l: &Reach| at[l.dst] - at[l.src];
+    let slope = |of: &dyn Fn(&Reach) -> f64| links.iter().fold(vec![0.0; count], |mut sum, l| {
+        let pull = l.count as f64 * of(l);
+        sum[l.dst] += pull;
+        sum[l.src] -= pull;
+        sum
+    });
+    let times = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
+    // Conjugate gradients: at the best places after as many steps as there are segments, if not before.
+    let (mut at, mut left) = (vec![0.0; count], slope(&|l| l.ahead));
+    let (mut way, mut size) = (left.clone(), times(&left, &left));
+    for _ in 0..2 * count {
+        if size < 1e-12 {
+            break;
+        }
+        let bent = slope(&|l| gap(&way, l));
+        let far = size / times(&way, &bent);
+        at.iter_mut().zip(&way).for_each(|(x, w)| *x += far * w);
+        left.iter_mut().zip(&bent).for_each(|(x, b)| *x -= far * b);
+        let now = times(&left, &left);
+        way.iter_mut().zip(&left).for_each(|(w, x)| *w = x + now / size * *w);
+        size = now;
+    }
+    links.iter().fold(vec![0.0; arrows], |mut sum, l| {
+        sum[l.arrow] += l.count as f64 * (gap(&at, l) - l.ahead).powi(2);
+        sum
+    })
 }
 
 /// What the arrows ask of the ends: segment i has its back end at node i and its front end at node `count` + i.
@@ -641,8 +676,9 @@ impl<'a> Measure<'a> {
             *complete = false;
         }
         let (mut sizes, parts, open) = self.weigh(timing.as_ref().ok());
-        sizes.longer = longer(&timing.as_ref().map_or_else(|_| self.places().0, Self::reaches), &sizes);
-        Estimate { sizes, parts, open, timing }
+        let links = timing.as_ref().map_or_else(|_| self.places().0, Self::reaches);
+        sizes.longer = longer(&links, &sizes);
+        Estimate { sizes, parts, strain: strain(&links, count, arrows.len()), open, timing }
     }
 }
 
@@ -654,7 +690,7 @@ impl Schedule {
             *arrows.entry((e.dst, e.src, e.pull)).or_default().get_or_insert(0) += self.rounds as usize * e.moves as usize;
         }
         let words = self.words.iter().map(|w| Track::new(self.period(), (0..self.period()).filter(|&t| w.goes(t)).map(|t| t as usize).collect())).collect();
-        Timing { c: self.period(), words, dots: graph.dots.clone(), arrows, extra: BTreeMap::new(), without: Without::default() }
+        Timing { c: self.period(), words, dots: graph.dots.clone(), arrows, extra: BTreeMap::new(), given: BTreeSet::new(), without: Without::default() }
     }
     /// The cycle of a piston.
     fn period(&self) -> i32 {
@@ -735,6 +771,7 @@ pub fn estimate(graph: &Graph, wish: &Wish) -> Estimate {
             front: back(place, &got.sizes.front),
         },
         parts: back(place, &got.parts),
+        strain: (0..from.len()).map(|old| got.strain[from.iter().position(|&a| a == old).expect("each arrow has a new number")]).collect(),
         open: got.open.into_iter().map(|a| from[a]).collect(),
         timing: got.timing.map(|t| Schedule {
             words: back(place, &t.words),
@@ -750,6 +787,17 @@ pub fn estimate(graph: &Graph, wish: &Wish) -> Estimate {
 }
 
 impl Graph {
+    /// One number for the strain of all arrows: added up per segment, and there the largest ones count most (so it hardly grows with the size).
+    fn torn(&self, strain: &[f64]) -> f64 {
+        let mut own = vec![0.0; self.count];
+        for (e, strain) in self.arrows.iter().zip(strain) {
+            let from = self.bringers(e);
+            own[e.dst] += strain;
+            from.iter().for_each(|src| own[src] += strain / from.count() as f64);
+        }
+        own.iter().map(|s| s * s).sum::<f64>().powf(0.25)
+    }
+
     /// The segments that may bring the pistons of an arrow.
     fn bringers(&self, arrow: &Edge) -> Bits {
         timing::bringers(self.count, &self.dots, arrow.src)
@@ -788,12 +836,26 @@ fn list<T>(of: &[T], each: impl Fn(&T) -> String) -> String {
 }
 
 impl Estimate {
-    /// The push limit that a usual build gets: more than the estimate, as that leaves out what gets in each other's way. To compare graphs with. The
-    /// numbers come from `tools/estimate_fit.py`.
-    pub fn expected(&self) -> f64 {
-        let count = self.sizes.loads.len().max(1) as f64;
-        let (mean, extra) = (self.sizes.loads.iter().sum::<f64>() / count, self.sizes.extra.iter().sum::<usize>() as f64 / count);
-        0.56 * self.sizes.pl() + 0.46 * mean + 0.40 * extra + 0.71
+    /// The push limit that a usual build gets: more than the estimate, as that leaves out what gets in each other's way. That is worst where two heavy
+    /// segments are partners, so the heaviest pair counts, and nothing that is added elsewhere makes it less. The numbers come from
+    /// `tools/estimate_fit.py`.
+    pub fn expected(&self, graph: &Graph) -> f64 {
+        1.04 * self.heaviest(graph) + 0.93
+    }
+
+    /// Half of what the heaviest two partners weigh.
+    fn heaviest(&self, graph: &Graph) -> f64 {
+        let loads = &self.sizes.loads;
+        let pair = |e: &Edge| loads[e.dst] + graph.bringers(e).iter().map(|src| loads[src]).fold(f64::INFINITY, f64::min);
+        graph.arrows.iter().map(pair).fold(0.0, f64::max) / 2.0
+    }
+
+    /// To tell which of several graphs gets the lightest flyer, the lower the better: how heavy the heavy segments are, all of them and not only the
+    /// heaviest, and how far the pistons pull the segments apart. A block more on a segment makes it count three times as much, so light segments hardly
+    /// do, and a longer ladder is no disadvantage. It does not tell which PL a graph gets: that is `expected`. How it was found:
+    /// `flyers/WIP/experiments/strain_20261228/NOTES.md`.
+    pub fn burden(&self, graph: &Graph) -> f64 {
+        self.sizes.loads.iter().map(|&load| 3_f64.powf(load)).sum::<f64>().log(3.0) + 0.5 * graph.torn(&self.strain)
     }
 
     /// For the page and the tools: {pl, loads, extra, stretch, longer, parts: [{glue, redstone, pistons, power}], open, timing}, where `timing` is
@@ -815,10 +877,10 @@ impl Estimate {
             }, failed.complete),
         };
         format!(
-            r#"{{"pl":{},"expected":{:.1},"loads":{},"extra":{},"stretch":{},"longer":{},"parts":{parts},"open":{},"timing":{timing}}}"#,
-            self.sizes.pl(), self.expected(), list(&self.sizes.loads, number), list(&self.sizes.extra, usize::to_string),
+            r#"{{"pl":{},"expected":{:.1},"burden":{:.3},"loads":{},"extra":{},"stretch":{},"longer":{},"strain":{},"parts":{parts},"open":{},"timing":{timing}}}"#,
+            self.sizes.pl(), self.expected(graph), self.burden(graph), list(&self.sizes.loads, number), list(&self.sizes.extra, usize::to_string),
             list(&self.sizes.stretch, |arrows| list(arrows, usize::to_string)),
-            list(&self.sizes.longer, |arrows| list(arrows, |(arrow, n)| format!("[{arrow},{n}]"))), list(&self.open, usize::to_string),
+            list(&self.sizes.longer, |arrows| list(arrows, |(arrow, n)| format!("[{arrow},{n}]"))), list(&self.strain, |s| format!("{s:.2}")), list(&self.open, usize::to_string),
         )
     }
 }
@@ -840,6 +902,16 @@ mod tests {
         let arrows: Vec<String> = (0..count).map(|i| format!("{i}{kind}{} {moves}", (i + 1) % count)).collect();
         graph(count, &arrows.join(", "), moves, cycle)
     }
+    /// A ladder gives every piston the distance that it wants, a ring of pushes cannot; and how it is numbered does not matter.
+    #[test]
+    fn rings_are_pulled_apart() {
+        let strain = |graph: &Graph| estimate(graph, &Wish::default()).strain.iter().sum::<f64>();
+        assert!(strain(&graph(3, "0>1 3, 1>2 3, 1<0 3", 3, 10)) < 3.0);
+        assert!(strain(&ring(6, '>', 3, 10)) > 3.0);
+        let same = [graph(3, "0>1 3, 1>2 3, 2>0 3", 3, 10), graph(3, "2>1 3, 1>0 3, 0>2 3", 3, 10)].map(|g| estimate(&g, &Wish::default()).burden(&g));
+        assert!((same[0] - same[1]).abs() < 1e-6);
+    }
+
     /// The push limit, if there is a timing.
     fn pl(graph: &Graph) -> Option<f64> {
         let got = estimate(graph, &Wish::default());

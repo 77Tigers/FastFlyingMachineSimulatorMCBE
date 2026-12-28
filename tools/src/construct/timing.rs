@@ -66,7 +66,7 @@ pub fn fits(count: usize, dots: &[Bits], arrows: impl IntoIterator<Item = (usize
 
 /// As text a line per thing, as `tools/graph_build.mjs` prints it: "word 10100000" for every segment, with a 1 where it starts to move, and
 /// "arrow VICTIM push|pull SOURCE MOVES". Without its moves an arrow makes as many as it can. Without any arrows all that are possible are there.
-/// "dot 0 2" is a dot with lines from segments 0 and 2.
+/// "dot 0 2" is a dot with lines from segments 0 and 2. "given 3": something outside moves segment 3, which has no arrows. So a flyer can be a piece of a larger one.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Timing {
     pub c: i32,
@@ -77,13 +77,15 @@ pub struct Timing {
     pub arrows: BTreeMap<Arrow, Option<usize>>,
     /// So much heavier does a segment count than it is. With this for all but some, those may become heavy to relieve the others.
     pub extra: BTreeMap<usize, usize>,
+    /// Segments that something outside moves.
+    pub given: BTreeSet<usize>,
     pub without: Without,
 }
 
 impl Timing {
     /// Any segment may make the moves of any other, as far as `pairs` says so for the source and the victim.
     pub fn free(words: Vec<Track>, without: Without, pairs: impl Fn(usize, usize) -> bool) -> Self {
-        let mut out = Timing { c: words.first().map_or(0, |w| w.c), words, dots: vec![], arrows: BTreeMap::new(), extra: BTreeMap::new(), without };
+        let mut out = Timing { c: words.first().map_or(0, |w| w.c), words, dots: vec![], arrows: BTreeMap::new(), extra: BTreeMap::new(), given: BTreeSet::new(), without };
         out.open(pairs);
         out
     }
@@ -96,7 +98,7 @@ impl Timing {
     }
 
     pub fn read(text: &str) -> Result<Self, String> {
-        let mut out = Timing { c: 0, words: vec![], dots: vec![], arrows: BTreeMap::new(), extra: BTreeMap::new(), without: Without::default() };
+        let mut out = Timing { c: 0, words: vec![], dots: vec![], arrows: BTreeMap::new(), extra: BTreeMap::new(), given: BTreeSet::new(), without: Without::default() };
         for line in text.lines() {
             let (part, bad) = (line.split_ascii_whitespace().collect::<Vec<_>>(), || format!("bad line: {line}"));
             let number = |i: usize| part.get(i).and_then(|p| p.parse::<usize>().ok()).ok_or_else(bad);
@@ -109,12 +111,13 @@ impl Timing {
                 ["dot", ..] => out.dots.push(dot(&part[1..]).ok_or_else(bad)?),
                 ["arrow", _, kind @ ("push" | "pull"), _] => { out.arrows.insert((number(1)?, number(3)?, kind == "pull"), None); }
                 ["arrow", _, kind @ ("push" | "pull"), _, _] => { out.arrows.insert((number(1)?, number(3)?, kind == "pull"), Some(number(4)?)); }
+                ["given", _] => { out.given.insert(number(1)?); }
                 ["extra", _, _] => { out.extra.insert(number(1)?, number(2)?); }
                 ["without", ..] => out.without = Without::read(part[1..].iter().copied())?,
                 _ => return Err(bad()),
             }
         }
-        if !fits(out.words.len(), &out.dots, out.arrows.keys().map(|a| (a.0, a.1))) || out.words.iter().any(|w| w.c != out.c) {
+        if !fits(out.words.len(), &out.dots, out.arrows.keys().map(|a| (a.0, a.1))) || out.arrows.keys().any(|a| out.given.contains(&a.0)) || out.given.iter().any(|&s| s >= out.words.len()) || out.words.iter().any(|w| w.c != out.c) {
             return Err("the arrows and words do not fit together".into());
         }
         if out.arrows.iter().any(|(a, count)| out.arrows.iter().any(|(b, other)| a.0 == b.0 && count.is_some() != other.is_some())) {
@@ -136,6 +139,9 @@ impl Timing {
         }
         for ((victim, source, pull), count) in &self.arrows {
             out += &format!("arrow {victim} {} {source}{}\n", if *pull { "pull" } else { "push" }, count.map_or(String::new(), |count| format!(" {count}")));
+        }
+        for segment in &self.given {
+            out += &format!("given {segment}\n");
         }
         for (segment, blocks) in &self.extra {
             out += &format!("extra {segment} {blocks}\n");
@@ -163,7 +169,7 @@ impl Timing {
             }
         }
         let words = names.iter().map(|n| self.words[n[0]].clone()).collect();
-        (names, Timing { c: self.c, words, dots: vec![], arrows: [((0, 1, pull), self.arrows[&arrow])].into(), extra: BTreeMap::new(), without: self.without })
+        (names, Timing { c: self.c, words, dots: vec![], arrows: [((0, 1, pull), self.arrows[&arrow])].into(), extra: BTreeMap::new(), given: BTreeSet::new(), without: self.without })
     }
 
     /// The timing that a real flyer has.
@@ -196,7 +202,7 @@ impl Timing {
                 if let Some(count) = count { *count += 1; }
             }
         }
-        Ok(Timing { c: world.c, words: world.segments.clone(), dots, arrows, extra: BTreeMap::new(), without: Without::default() })
+        Ok(Timing { c: world.c, words: world.segments.clone(), dots, arrows, extra: BTreeMap::new(), given: BTreeSet::new(), without: Without::default() })
     }
 }
 

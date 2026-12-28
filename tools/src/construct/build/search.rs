@@ -3,8 +3,8 @@ use super::{Plan, Layout, SQUEEZERS, SELDOM, score, known, crew, Crew, Builder, 
 use std::ops::Range;
 use std::sync::Mutex;
 
-/// How many builders work together, each with its own random numbers.
-pub(super) const BUILDERS: usize = 8;
+/// How many builders work together if nobody says otherwise, each with its own random numbers.
+pub const BUILDERS: usize = 8;
 const ROUNDS: usize = 8;
 /// Flyers with so many segments start from a layout of points, and are loose in the first round.
 const MANY: usize = 10;
@@ -19,8 +19,9 @@ const TURN: usize = 5;
 
 /// The lightest layout found in about `steps` placements. After every round the worst flyers are replaced by the
 /// best ones. With a `known` layout it starts from what that has of this plan: the segments that move the same.
-pub fn build(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>) -> Option<Layout> {
-    build_with(plan, steps, seed, known, &SQUEEZERS.map(|s| s.1), BUILDERS, None)
+/// One builder alone gives all steps to one flyer: for programs that make many flyers at the same time.
+pub fn build(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, builders: usize) -> Option<Layout> {
+    build_with(plan, steps, seed, known, &SQUEEZERS.map(|s| s.1), builders, None)
 }
 
 /// Steps that take a bit less than a second.
@@ -129,6 +130,8 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
     let number = seed * count as u64 + me as u64;
     let mut b = Builder::new(plan, plan.tables.get_or_init(|| Tables::new(plan)), mix, number);
     b.watch = watch.filter(|_| me == team.start);
+    // Ladders that also pull are often lighter when they are not all alike, so only every second new build is made of steps. A `Search` makes new ones with even seeds.
+    b.steps_further = plan.piece && known.is_none() && (seed / 2).is_multiple_of(2);
     if known.is_some() {
         // Some go on with a symmetry that the flyer has, others without.
         b.symmetric = segments >= MANY && number.is_multiple_of(2);
@@ -241,12 +244,12 @@ impl Builder<'_> {
         for k in 0.. {
             // Not every graph has a symmetry that works.
             self.symmetric &= k < 10;
-            if (found.is_some() && (k >= 5 || self.points)) || (found.is_none() && k >= 50 && (known.is_some() || self.steps >= end)) {
+            if (found.is_some() && if self.steps_further { self.steps >= end } else { k >= 5 || self.points }) || (found.is_none() && k >= 50 && (known.is_some() || self.steps >= end)) {
                 break;
             }
             self.rich = self.mixer.below(SELDOM) == 0;
             let state = match known {
-                None if self.points && k < 3 => self.planned().and_then(|(state, left)| self.finish(state, left, 3, usize::MAX)),
+                None if self.points && !self.steps_further && k < 3 => self.planned().and_then(|(state, left)| self.finish(state, left, 3, usize::MAX)),
                 // Most starts take little more than a step per piston, but some would take ten times as long, and then everyone waits for this builder. So
                 // it begins anew before that, and gets more time only if that keeps failing.
                 None => self.start(3, pistons(self.plan) * (4 + k) / 2),
@@ -336,6 +339,10 @@ impl Builder<'_> {
             let there: HashMap<Job, (usize, At)> = b.pistons.iter().map(|q| (q.job, (q.spot, q.at))).collect();
             a.pistons.iter().filter(|p| there.get(&p.job) != Some(&(p.spot, p.at))).cloned().collect()
         };
+        // With another step nothing is where it was.
+        if [state, new].iter().any(|one| (one.middle, one.along) != (base.middle, base.along)) {
+            return None;
+        }
         let (gone, come) = (other(base, new), other(new, base));
         let mut next = state.clone();
         for (g, shares) in new.choice.iter().enumerate().filter(|&(g, shares)| *shares != base.choice[g]) {
@@ -367,9 +374,8 @@ impl Builder<'_> {
                     return Some(i);
                 }
                 let of = self.passer(source);
-                if let Some(glue) = source.through.filter(|glue| !next.glue[of].contains(glue)) {
-                    self.put(next, atoms, of, glue).then_some(())?;
-                    atoms.push((Atom::Glue(of), glue));
+                for (of, glue) in source.through.iter().flat_map(|&glue| next.blocks(of, glue)).collect::<Vec<_>>() {
+                    self.glue(next, atoms, of, glue)?;
                 }
                 Self::source_atoms(source).all(|(a, at)| self.allowed(next, atoms, a, at)).then_some(())?;
                 atoms.extend(Self::source_atoms(source));
@@ -381,9 +387,9 @@ impl Builder<'_> {
                 blocks.push(there(&mut next, &mut atoms, i)?);
             }
             for &(s, at) in p.needs.iter() {
-                if !next.glue[s].contains(&at) {
-                    self.put(&mut next, &atoms, s, at).then_some(())?;
-                    atoms.push((Atom::Glue(s), at));
+                // At the end of a step there may be an image of the glue, but none of the piston.
+                for (s, at) in next.blocks(s, at).collect::<Vec<_>>() {
+                    self.glue(&mut next, &mut atoms, s, at)?;
                 }
             }
             next.pistons.push(Placed { orbit: first + orbits.partition_point(|&o| o < p.orbit), source, blocks, ..p });
@@ -432,5 +438,17 @@ mod tests {
             found.weights = b.weights(&found.state);
             found.energy = b.energy(&found.weights);
         }
+    }
+
+    #[test]
+    fn a_piece_of_an_endless_chain_is_as_light_as_it_can_be() {
+        // 3 bps, everybody pushed by the one behind it: tools/chain_floor.py proved that PL7 is impossible.
+        let begins = |i: usize| (30 - 4 * i) % 10;
+        let word = |i: usize| (0..10).map(|t| if [0, 2, 4].contains(&((t + 10 - begins(i)) % 10)) { '1' } else { '0' }).collect::<String>();
+        let text: String = (0..8).map(|i| format!("word {}\n", word(i % 5))).chain((1..8).map(|i| format!("arrow {i} push {} 3\n", i - 1))).chain(["given 0\n".into()]).collect();
+        let plan = Plan::new(&Timing::read(&text).unwrap()).unwrap();
+        let best = (0..20).filter_map(|seed| build(&plan, 2000, seed, None, 4)).min_by_key(Layout::limit).unwrap();
+        // Only what moves the first one is not there.
+        assert_eq!((best.limit(), best.problems()), (8, vec!["segment 0 is hit 0 times for 3 moves".into()]));
     }
 }
