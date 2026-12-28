@@ -95,6 +95,11 @@ So now half of the designs in `Space.design` are 2, 3 or more equal copies of on
 
 At N3 and N5 one tree has all start times, and copies *at the same time* gave nothing but twice as much to build. So now copies are always at different times (then N3 and N5 mostly get single trees), and once more with other seeds:
 
-TABLE3
+| N4, from nothing | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| before | 16.00 | 16.00 | **15.00** | 15.67 | 16.00 | 15.75 | **14.83** | **15.00** | 15.50 | 15.00 |
+| after | **14.88** | **15.50** | 15.50 | **14.80** | **15.50** | **15.50** | 15.50 | 15.50 | **15.00** | **14.75** |
+
+Better in 7 of 10, but the middle one only goes from 15.6 to 15.5. So it is a small gain, much less than the first two races promised. (1 and 2 still had copies at the same time. 3 to 8 ran with too much else on the computer, 20 builds instead of 60. 9 and 10 had 7 jobs and 10 minutes, alone.) N2 with seed 3: 6.50 both; N3 with seed 3: 11.50 both.
 
 With `pool_run2` a design from nothing was at 14.88 after its first 12,000 steps: twins of 14, root pulled by its own 1 and 2 and by 1 and 3 of the other one. After more steps 14.75: only the root and segment 2 of each twin at 15. The solver uses the symmetry: with root, segments 1 and 2 free at the same time it needed 81 seconds to prove that nothing is lighter with blocks up to 2 away.
