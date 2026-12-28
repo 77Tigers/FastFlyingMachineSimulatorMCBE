@@ -22,7 +22,7 @@ if __name__ == '__main__':
     a = arg.parse_args(); a.exe = helix.os.path.abspath(a.exe); space = graphs.Space(a.exe, *map(int, a.speed.split('/'))); all_ = []
     for long in a.long:
         for nodes in trees(space, long, a.odd, a.least):
-            made = space.dress(nodes)
+            made = space.dress(nodes); made = made and (space.unfold(1, 0, made[0]), made[1])
             if made: all_.append((made[1], len(all_), made[0]))
     all_.sort(key=lambda x: x[:2]); print(len(all_), 'trees', flush=True); some, count = [], collections.Counter()
     for cost, _, inner in all_:

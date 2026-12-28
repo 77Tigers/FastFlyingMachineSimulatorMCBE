@@ -1,4 +1,5 @@
 import collections
+import random
 import sys
 import unittest
 from pathlib import Path
@@ -11,20 +12,62 @@ def space(words, push, pull):
     """A Space with these words and these tables {(source, victim): ticks}, without asking the builder for them."""
     made = object.__new__(graphs.Space)
     made.words, made.m, made.cycle = words, words[0].count('1'), len(words[0])
+    made.number, made.plain = {w: i for i, w in enumerate(words)}, list(range(len(words)))
     made.by = dict(push=collections.defaultdict(set, push), pull=collections.defaultdict(set, pull))
     return made
+
+
+def clock():
+    """Four segments' worth of start times, 2 ticks apart: whoever starts 2 ticks earlier or later can push or pull all moves."""
+    words = ['11000000', '00110000', '00001100', '00000011']
+    moves = lambda i: {t for t, c in enumerate(words[i]) if c == '1'}
+    links = {(s, v): moves(v) for s in range(4) for v in range(4) if (s - v) % 4 in (1, 3)}
+    return space(words, links, links)
 
 
 class Dress(unittest.TestCase):
     def test_a_second_segment_behind_may_push_what_the_first_one_cannot(self):
         s = space(['1100', '0110', '0011'], push={(0, 1): {1, 2}, (1, 2): {2}, (0, 2): {3}}, pull={(1, 0): {0}, (2, 0): {1}})
         (words, made), _ = s.dress([(0, None), (1, 0), (2, 1)])
-        self.assertEqual(made[2, 2], ('push', 1))
-        self.assertEqual(made[2, 3], ('push', 0))
+        self.assertEqual(made[2, 2], ('push', (0, 1)))
+        self.assertEqual(made[2, 3], ('push', (0, 0)))
 
     def test_nobody_pushes_the_root(self):
         s = space(['1100', '0110'], push={(0, 1): {1, 2}, (1, 0): {1}}, pull={(1, 0): {0}})
         self.assertIsNone(s.dress([(0, None), (1, 0)]))
+
+
+class Copies(unittest.TestCase):
+    def setUp(self):
+        self.space = clock()
+        # Two pairs, half a cycle apart: 1 is pushed by 0, and 0 is pulled by the 1 of the other pair.
+        self.unit = [0, 1], {(0, 0): ('pull', (1, 1)), (0, 1): ('pull', (1, 1)), (1, 2): ('push', (0, 0)), (1, 3): ('push', (0, 0))}
+
+    def test_there_and_back(self):
+        whole = self.space.unfold(2, 4, self.unit)
+        self.assertEqual(whole[0], [0, 1, 2, 3])
+        self.assertEqual(whole[1][0, 0], ('pull', 3))
+        self.assertEqual(whole[1][2, 4], ('pull', 1))
+        self.assertEqual(self.space.fold(whole), (2, 4, self.unit))
+        self.assertEqual(self.space.inner(self.space.graph(whole)), whole)
+
+    def test_one_change_and_it_is_no_longer_two_copies(self):
+        words, made = self.space.unfold(2, 4, self.unit)
+        made[0, 0] = 'pull', 1
+        self.assertEqual(self.space.fold((words, made))[:2], (1, 0))
+
+    def test_changes_and_designs_keep_the_rules(self):
+        s, rng, alike = self.space, random.Random(1), 0
+        now = s.unfold(2, 4, self.unit)
+        for _ in range(300):
+            new = s.child(now, rng, [3, 2] * (len(now[0]) // 2)) or now
+            self.assertEqual(set(new[1]), {(v, t) for v, w in enumerate(new[0]) for t in s.moves(w)})
+            self.assertTrue(all(t in s.by[kind][new[0][m], new[0][v]] for (v, t), (kind, m) in new[1].items()))
+            alike += s.fold(new)[0] > 1
+        self.assertGreater(alike, 200)
+        for _ in range(300):
+            if made := s.design(6, rng):
+                self.assertEqual(set(made[0][1]), {(v, t) for v, w in enumerate(made[0][0]) for t in s.moves(w)})
 
 
 if __name__ == '__main__':

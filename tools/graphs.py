@@ -139,64 +139,113 @@ class Space:
             if len(slots) != len(ticks) or not all(place(i, set()) for i in range(len(slots))):
                 return None
             made.update({(v, t): slots[i] for t, i in got.items()})
+        for copies, ticks in self.copies(words):  # equal copies share out their moves alike
+            alike = self.unfold(copies, ticks, self.first(copies, (words, made)))
+            if self.graph(alike)[1] == graph[1]:
+                return alike
         return words, made
 
+    def later(self, word, ticks):
+        w = self.words[word]
+        ticks %= self.cycle
+        return self.number[w[-ticks:] + w[:-ticks]]
+
+    def copies(self, words):
+        """(copies, ticks): the ways in which these words can be those of equal copies, each so many ticks after the one before it; the most copies first."""
+        n = len(words)
+        for copies in (k for k in range(n, 1, -1) if n % k == 0):
+            for ticks in range(0, self.cycle, 2):
+                if copies * ticks % self.cycle == 0 and all(self.later(words[i], ticks) == words[(i + n // copies) % n] for i in range(n)):
+                    yield copies, ticks
+
+    def fold(self, inner):
+        """(copies, ticks, unit) of a graph that consists of equal copies; 1 copy if it does not. In the unit a mover is (how many copies further on, segment)."""
+        words, made = inner
+        for copies, ticks in [*self.copies(words), (1, 0)]:
+            unit = self.first(copies, inner)
+            if self.unfold(copies, ticks, unit)[1] == made:
+                return copies, ticks, unit
+
+    def first(self, copies, inner):
+        words, made = inner
+        p = len(words) // copies
+        return words[:p], {(v, t): (kind, (s // p, s % p)) for (v, t), (kind, s) in made.items() if v < p}
+
+    def unfold(self, copies, ticks, unit):
+        words, made = unit
+        p = len(words)
+        return ([self.later(w, c * ticks) for c in range(copies) for w in words],
+                {(v + c * p, (t + c * ticks) % self.cycle): (kind, (c + b) % copies * p + s) for (v, t), (kind, (b, s)) in made.items() for c in range(copies)})
+
     def child(self, inner, rng, loads):
-        """A copy with one or a few moves made by somebody else, or an end segment more or less; None if this try gave none. loads: of its lightest flyer, or None. Half of the changes then are about a move that one of the heaviest makes or that moves it, and light segments get work more often."""
-        words, made, kind = list(inner[0]), dict(inner[1]), rng.random()
-        if kind < .1 and len(words) > 3:
-            return self.shorter(words, made, rng)
+        """A copy with one or a few moves made by somebody else, or an end segment more or less; None if this try gave none. loads: of its lightest flyer, or None. Half of the changes then are about a move that one of the heaviest makes or that moves it, and light segments get work more often.
+        A graph of equal copies mostly changes in all of them alike."""
+        copies, ticks, (words, made) = self.fold(inner)
+        if copies > 1 and rng.random() < .1:
+            copies, ticks, (words, made) = 1, 0, self.first(1, inner)
+        words, made, size, kind = list(words), dict(made), len(words), rng.random()
+        done = lambda: self.unfold(copies, ticks, (words, made))
+        if kind < .1 and size * copies > 3:
+            unit = self.shorter(words, made, rng)
+            return unit and self.unfold(copies, ticks, unit)
         if kind < .2:
-            parent = rng.randrange(len(words))
+            parent = rng.randrange(size)
             can = [w for w in range(len(self.words)) if set(self.moves(w)) == self.by['push'][words[parent], w]]
             if not can:
                 return None
             new = rng.choice(can)
-            made.update({(len(words), t): ('push', parent) for t in self.moves(new)})
+            made.update({(size, t): ('push', (0, parent)) for t in self.moves(new)})
             words.append(new)
             if rng.random() < .5:
-                return words, made
+                return done()
             loads = None
-        heavy = [i for i, load in enumerate(loads) if load == max(loads)] if loads else []
+        load = loads and [max(loads[v::size]) for v in range(size)]
+        heavy = [i for i, l in enumerate(load) if l == max(load)] if load else []
         for _ in range(1 + some(rng, .75)):
             h = rng.choice(heavy) if heavy and rng.random() < .5 else None
-            v = rng.randrange(len(words)) if h is None else rng.choice(sorted({x for (x, _), (_, s) in made.items() if h in (x, s)}))
-            near = sorted(self.near(made, v, 1 + some(rng, 1)) - {v} - ({h} - {v}))
+            v = rng.randrange(len(words)) if h is None else rng.choice(sorted({x for (x, _), (_, (_, s)) in made.items() if h in (x, s)}))
+            near = sorted(x for x in self.near(made, copies, v, 1 + some(rng, 1)) if x != (0, v) and (h in (None, v) or x[1] != h))
             if not near:
                 return None
-            s = rng.choices(near, [1.5 ** (min(loads) - loads[x]) for x in near] if loads else None)[0]
+            b, s = rng.choices(near, [1.5 ** (min(load) - load[x]) for _, x in near] if load else None)[0]
             how = rng.choice(('push', 'pull', 'pull'))
-            can = [t for t in sorted(self.by[how][words[s], words[v]]) if h in (None, v) or made[v, t][1] == h]
+            can = [t for t in sorted(self.by[how][self.later(words[s], b * ticks), words[v]]) if h in (None, v) or made[v, t][1][1] == h]
             if not can:
                 return None
             for t in can if how == 'push' and rng.random() < .5 else [rng.choice(can)]:
-                made[v, t] = (how, s)
-        return words, made
+                made[v, t] = (how, (b, s))
+        return done()
 
     def shorter(self, words, made, rng):
-        """Without one segment that moves nobody."""
-        movers = {s for _, s in made.values()}
+        """A unit without one segment that moves nobody."""
+        movers = {s for _, (_, s) in made.values()}
         ends = [v for v in range(len(words)) if v not in movers]
         if not ends:
             return None
         gone = rng.choice(ends)
         new = lambda x: x - (x > gone)
-        return [w for i, w in enumerate(words) if i != gone], {(new(x), t): (kind, new(s)) for (x, t), (kind, s) in made.items() if x != gone}
+        return [w for i, w in enumerate(words) if i != gone], {(new(x), t): (kind, (b, new(s))) for (x, t), (kind, (b, s)) in made.items() if x != gone}
 
-    def near(self, made, v, steps):
+    def near(self, made, copies, v, steps):
+        """Who is at most so many links away from segment v of the first copy."""
         links = collections.defaultdict(set)
-        for (x, _), (_, s) in made.items():
-            links[x].add(s)
-            links[s].add(x)
-        found = {v}
+        for (x, _), (_, (b, s)) in made.items():
+            links[x].add((b, s))
+            links[s].add((-b, x))
+        found = {(0, v)}
         for _ in range(steps):
-            found |= {b for a in found for b in links[a]}
+            found |= {((a + b) % copies, s) for a, x in found for b, s in links[x]}
         return found
 
     def design(self, size, rng):
-        """A random graph with few partners per segment, as a partner weighs about one block, however many moves the two make for each other: a tree of pushes from one root that is only pulled, and the moves that are left are made by whoever costs least. (inner graph, cost), or None if this try gave none."""
+        """A random graph with few partners per segment, as a partner weighs about one block, however many moves the two make for each other: a tree of pushes from one root that is only pulled, and the moves that are left are made by whoever costs least.
+        Half of them are several equal copies of such a tree, each some ticks after the one before: one tree often lacks start times that a copy of it has. (inner graph, cost), or None if this try gave none."""
+        copies = 1 if rng.random() < .5 else 2 + some(rng, 1)
+        ticks = rng.choice([t for t in range(0, self.cycle, 2) if copies * t % self.cycle == 0])
+        size = max(1, round(size / copies))
         nodes = self.tree(size, rng, some(rng, size / 10))
-        return nodes and self.dress(nodes)
+        made = nodes and self.dress(nodes, copies, ticks)
+        return made and (self.unfold(copies, ticks, made[0]), copies * made[1])
 
     def tree(self, size, rng, splits):
         """[(word, parent)], in which so many segments push one more than the first."""
@@ -218,40 +267,42 @@ class Space:
             kids.append(0)
         return None
 
-    def dress(self, nodes):
+    def dress(self, nodes, copies=1, ticks=0):
+        """The unit of a graph with this tree in every copy, and what it costs."""
         push, pull = self.by['push'], self.by['pull']
         depth, kids, friends, made, todo = [], collections.defaultdict(list), [set() for _ in nodes], {}, []
         for i, (_, p) in enumerate(nodes):
             depth.append(0 if p is None else depth[p] + 1)
             if p is not None:
                 kids[p].append(i)
-                friends[i].add(p)
-                friends[p].add(i)
+                friends[i].add((0, p))
+                friends[p].add((0, i))
         for v, (w, p) in enumerate(nodes):
             pushed = push[nodes[p][0], w] if p is not None else set()
             back = {t: s for s in kids[v] for t in self.moves(w) if t in pull[nodes[s][0], w]}  # its children can pull it back
             for t in self.moves(w):
                 if t in pushed:
-                    made[v, t] = ('push', p)
+                    made[v, t] = ('push', (0, p))
                 elif t in back:
-                    made[v, t] = ('pull', back[t])
+                    made[v, t] = ('pull', (0, back[t]))
                 else:
                     todo.append((v, t))
             if back and all(t in pushed for t in self.moves(w)):
                 t = min(back)
-                made[v, t] = ('pull', back[t])
+                made[v, t] = ('pull', (0, back[t]))
         reach = lambda v, s: .3 * max(0, depth[s] - depth[v] - 2)
         total = 0
+        others = [(b, s, self.later(w, b * ticks)) for b in range(copies) for s, (w, _) in enumerate(nodes)]
         for v, t in todo:
             # A puller stands in front, a pusher behind; the root is never pushed.
-            can = [('pull', s, reach(v, s)) for s in range(len(nodes)) if s != v and depth[v] <= depth[s] and t in pull[nodes[s][0], nodes[v][0]]]
-            can += [('push', s, reach(s, v)) for s in range(len(nodes)) if s != v and v and depth[s] <= depth[v] and t in push[nodes[s][0], nodes[v][0]]]
+            can = [('pull', b, s, reach(v, s)) for b, s, w in others if (b, s) != (0, v) and depth[v] <= depth[s] and t in pull[w, nodes[v][0]]]
+            can += [('push', b, s, reach(s, v)) for b, s, w in others if (b, s) != (0, v) and v and depth[s] <= depth[v] and t in push[w, nodes[v][0]]]
             if not can:
                 return None
-            more = lambda one: 0 if one[1] in friends[v] else min(1, len(friends[one[1]]) - 1) + .5 * max(0, len(friends[one[1]]) - 2) + one[2]
-            how, s, far = min(can, key=lambda one: (more(one), depth[one[1]]))
-            made[v, t] = (how, s)
+            more = lambda one: 0 if one[1:3] in friends[v] else min(1, len(friends[one[2]]) - 1) + .5 * max(0, len(friends[one[2]]) - 2) + one[3]
+            how, b, s, far = min(can, key=lambda one: (more(one), depth[one[2]]))
+            made[v, t] = (how, (b, s))
             total += far
-            friends[v].add(s)
-            friends[s].add(v)
+            friends[v].add((b, s))
+            friends[s].add((-b % copies, v))
         return ([w for w, _ in nodes], made), total + sum(max(0, len(f) - 2) for f in friends) + .5 * sum(max(0, len(f) - 3) for f in friends[1:])
