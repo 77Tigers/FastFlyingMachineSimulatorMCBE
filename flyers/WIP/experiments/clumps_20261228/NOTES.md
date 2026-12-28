@@ -66,5 +66,8 @@ root lacks half of the start times), with three it does not close at these times
 - With more pulls between the ladders (columns 4 to 7) it is good at 2 or 3 segments and bad at 5: few steps for so many partners, or really heavier; not known.
 - `again.py`: its second pass (90,000 steps) did not come to its end, so the numbers may go down a bit.
 
+![three backs that cannot fly alone, and the twins](backs/backs.jpg)
+The first three (`backs/*.flyer`) are only the back and the segments that pull it; nothing moves those, so they cannot fly.
+
 ## Open
 A front that helps: ladders whose *last* segments push nobody and so can pull more, and reach back to the root. In the PL13 back above 3 moves per ladder have to come from there. And the same at N3, where one ladder has all start times.
