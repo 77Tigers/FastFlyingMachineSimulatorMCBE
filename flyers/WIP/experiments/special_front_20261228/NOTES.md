@@ -131,7 +131,7 @@ It can take the place of any two chains that hang on segments half a cycle apart
 | 21 segments | 15.25 | 15.85 |
 | odd back | 15.50 | 15.96 |
 
-**No swap helps; all are 0.5 to 1.1 PL heavier.** Both parts are heavy: the front is at 16 instead of 13, and the old part gets heavier too, also the two segments that now have less to push (mostly 15 or 16). What I think, not tested: the front wants its two back segments close together, and in these flyers the two chains go their own ways; then glue has to bridge that. In the piece the two back segments stand right beside each other and weigh 11. So it wants a back that is made for it.
+**No swap helps: even the best one per flyer is 0.5 to 1.1 PL heavier.** Both parts are heavy: the front is at 16 instead of 13, and the old part gets heavier too, also the two segments that now have less to push (mostly 15 or 16). What I think, not tested: the front wants its two back segments close together, and in these flyers the two chains go their own ways; then glue has to bridge that. In the piece the two back segments stand right beside each other and weigh 11. So it wants a back that is made for it.
 
 ## What this says about the idea
 The three pushes are not what makes the back heavy, or not alone. A push that the back does not make has to be made by the front, for about the same price (counting law: a piston makes one move). What can be saved is power and connecting glue, and that depends on which segments stand beside the back.
