@@ -104,6 +104,10 @@ Better in 7 of 10, but the middle one only goes from 15.6 to 15.5. So it is a sm
 
 With `pool_run2` a design from nothing was at 14.88 after its first 12,000 steps: twins of 14, root pulled by its own 1 and 2 and by 1 and 3 of the other one. After more steps 14.75: only the root and segment 2 of each twin at 15. The solver uses the symmetry: with root, segments 1 and 2 free at the same time it needed 81 seconds to prove that nothing is lighter with blocks up to 2 away.
 
+### Twins with one segment at 15 each (12:24)
+`breed.py` with the new copies, from whole logs, 14 jobs: after 5 minutes twins of 14 at **14.50**, only the two roots at 15, everything else at 14 or less (108,000 steps). The root is pulled by its own segments 1 and 2 and by 1 and 3 of the other twin. The solver proves that these blocks cannot become PL14 nearby: not with the root and all its pullers free (up to 2 away), nor with six segments of each twin free (up to 1 away).
+`many.py` builds the same graph again and again, to see how rare that is: 67 builds of 108,000 steps, the lightest 14.75 (8 times), none at 14.50 again.
+
 ## The database was not complete (found at 12:15)
 `flyers/data/builds.py` left out every log in which `graph` is only a name, and that is what `breed.py` writes: **70,000 of 114,000 builds were missing, without any word of it** (it said "left out", and I did not look). Repaired, with a test, and all logs of all experiments are in now.
 What I had said from the smaller one, checked again:

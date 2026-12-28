@@ -58,3 +58,7 @@ the pullers have to reach back). It also says where a loop is cheapest: spread o
 
 ## Other start times at 3.33 bps
 mmwmmw has nothing at PL10 with up to 6 blocks of its own, and at PL11 and mmmwmw at PL10 the search was cut off after two minutes. mmmmww has PL10 there. So moves in a row are the lightest, as far as looked.
+
+## Open: several different segments in one box (asked by the user, 12:39)
+All floors above are for *equal* segments. With several per box the mixture can be anything in between, and segments can share jobs, so it may well go lower. `tile` cannot do it: it would have to go through all pairs of shapes.
+Proposal, not agreed yet: a step (to the side, ahead, in time) as one more kind of symmetry in the normal builder ([symmetry.rs](../../../../tools/src/construct/build/symmetry.rs)), which has turns, mirrors and shifts in time already. The steps themselves are part of the search. It gives no proofs, only light tilings; the test is whether it finds 4, 7, 10 and 13 again with one segment.

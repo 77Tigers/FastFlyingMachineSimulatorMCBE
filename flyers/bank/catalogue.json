@@ -732,6 +732,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl15/twin_ladders_28_segments_only_roots_at_15_333.flyer": {
+      "sha256": "ca00753e251980a07f5e6fa31117a288afaa4782901525c36c9785e6036c91b9",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 93334,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl15/twins_whose_roots_pull_each_other_333.flyer": {
       "sha256": "7ac63b34f9a23f2858112d658429544c2d34b3ee212a7faade02d19d3ccbc91c",
       "ticks": 10000,
