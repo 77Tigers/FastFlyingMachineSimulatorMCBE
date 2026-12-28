@@ -278,6 +278,11 @@ pub fn write(layout: &Layout) -> String {
     out
 }
 
+/// Into a file: as a flyer, or as text if that is what the name ends with (what cannot fly keeps its segments and pistons only that way: `--from` goes on from it).
+pub fn save(layout: &Layout, limit: usize, file: &str) {
+    if file.ends_with(".txt") { std::fs::write(file, write(layout)).unwrap() } else { layout.flyer(limit).save(file).unwrap() }
+}
+
 /// The other way: a flyer with the segments of FLYER and the blocks and pistons of TEXT, a line of words for each cell, each piston and each of its roles.
 /// Without a FLYER (-) TEXT begins with a line for each segment.
 pub fn arrange(options: &Options) {

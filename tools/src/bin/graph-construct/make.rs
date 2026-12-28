@@ -1,5 +1,5 @@
 //! Makes flyers: from a timing, or lighter ones from another flyer.
-use super::{open, options::Options, timing};
+use super::{open, options::Options, show, timing};
 use fastflyer_tools::construct::{build, layout::Layout, plan::Plan, timing::{Timing, Without}};
 use std::sync::{mpsc::channel, Mutex};
 use std::time::{Duration, Instant};
@@ -43,7 +43,7 @@ pub fn build(options: &Options) {
     println!("built: PL {}, loads {loads:?}, {} ({} problems), {} ms, {} ms for the plan", layout.limit(), verdict(&layout), problems.len(), took.as_millis(), planned.as_millis());
     problems.iter().take(5).for_each(|p| println!("   {p}"));
     if let Some(out) = options.get("-o") {
-        layout.flyer(layout.limit()).save(out).unwrap();
+        show::save(&layout, layout.limit(), out);
     }
 }
 

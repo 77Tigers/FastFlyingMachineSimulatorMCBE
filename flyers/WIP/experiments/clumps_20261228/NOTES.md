@@ -46,5 +46,25 @@ Why: a segment of the repaired clump has 5 partners in the middle (2 to 7), one 
 - `edge.py` was no use: with few steps the builder does not even keep a piece in which nothing is repaired, as those at its edge have no power.
 - One seed per column in the last table: the direction is clear, the numbers are not exact.
 
+## The smallest back (`small.py`, `grow.py`, `again.py`)
+Seen from the side, the tiling is a bundle of ladders: every segment is pushed by the one behind it, pulled by the one in front, and pulled once more by a ladder beside it. **So the smallest back of it is two ladders half a cycle apart: the twins** of [weird_20261228](../weird_20261228/NOTES.md). One ladder is not enough (its
+root lacks half of the start times), with three it does not close at these times either.
+
+`grow.py` begins with the two roots and gives one more segment of each ladder its own movers per round; what pulls from further ahead is still moved from outside. The lightest level of all segments that move by themselves, by how many moves *per ladder* come from outside (all runs, 4,000 to 30,000 steps):
+
+| segments per ladder | 0 (a flyer) | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2 | | 16.0 | 13.7 | 11.7 | 10.5 | 9.0 | **8.0** | 10.5 |
+| 3 | 17.5 | 15.0 | 13.5 | **12.75** | 12.5 | 11.75 | 11.75 | 10.5 |
+| 4 | 17.5 | 15.0 | 14.7 | 13.9 | 13.75 | 13.5 | 13.8 | 13.0 |
+| 5 | 17.5 | 14.8 | **13.8** | 14.9 | 15.5 | 15.75 | 15.9 | 17.7 |
+
+(The known twins, a flyer, are at 14.5 with 14 per ladder and 27 times the steps. So 0 to 1 is where long ordinary fronts are.)
+- Small backs at PL13 or less exist: 6 segments with 3 moves per ladder from outside, 4 segments at PL9 with 6.
+- **Help from outside is worth about 1 PL per move and ladder**, and the helpers have to be paid for as soon as they move by themselves. That is the counting law: a piston makes one move, so a segment brings 4 on the average; a back is light as long as others bring its share.
+- Growing step by step does not end in a light flyer: 17.0 with 7 per ladder. It keeps what is light now, with many partners. The best with 5 per ladder and 2 from outside is quite plain: all pushes, each ladder pulled back once from segment 5 and once from segment 6.
+- With more pulls between the ladders (columns 4 to 7) it is good at 2 or 3 segments and bad at 5: few steps for so many partners, or really heavier; not known.
+- `again.py`: its second pass (90,000 steps) did not come to its end, so the numbers may go down a bit.
+
 ## Open
-Light backs exist, but this one wants far more neighbours than a flyer can pay for. Next: keep only the 9 at the back and what pulls them, and let the builder choose everything in front freely, with few partners (ordinary chains). So: how small can the group be that is moved from outside and still leaves the back at 12?
+A front that helps: ladders whose *last* segments push nobody and so can pull more, and reach back to the root. In the PL13 back above 3 moves per ladder have to come from there. And the same at N3, where one ladder has all start times.
