@@ -18,8 +18,10 @@ def parse(said):
 
 
 def text(graph):
+    """Segments that nobody moves are moved from outside (`given`): then the graph is a piece of a flyer."""
     words, arrows = graph
-    return ''.join(f'word {w}\n' for w in words) + ''.join(f'arrow {v} {kind} {s} {n}\n' for (v, kind, s), n in sorted(arrows.items()))
+    moved = {v for v, _, _ in arrows}
+    return ''.join(f'word {w}\n' for w in words) + ''.join(f'arrow {v} {kind} {s} {n}\n' for (v, kind, s), n in sorted(arrows.items())) + ''.join(f'given {v}\n' for v in range(len(words)) if v not in moved)
 
 
 def some(rng, usual):

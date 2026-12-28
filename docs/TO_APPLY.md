@@ -32,6 +32,6 @@ Take a row out when it is applied and tested, or when a test says no (then write
 | gap | where |
 | --- | --- |
 | An observer or rod right in front of a piston, facing it, counts as power for it; in the game it is not. The builder never places one like that | `physics.rs`, [hand_graphs notes](../flyers/WIP/experiments/hand_graphs_20261224/NOTES.md) |
+| `burden` calls a root that shares its pushes out over two segments lighter than the PL14 record; built, such flyers are 0.2 to 1.7 PL heavier. It also does not know that a second segment beside the root saves that its power block | `estimate.rs`, [special front](../flyers/WIP/experiments/special_front_20261228/NOTES.md) |
 | The estimate says the same whatever kinds of blocks are allowed; without observers flyers are up to 6.6 PL heavier | `estimate.rs`, [strange tasks](../flyers/WIP/experiments/strange_tasks_20261225/NOTES.md) |
 | Letting go of the connecting glue of several segments at once was never tested to the end | branch `lab-glue`, [review](../flyers/WIP/experiments/builder_lab_20261225/REVIEW.md) 1.1 |
-| Arrows that make the timing odd are marked on the page: a prototype that waits for the user | branch `arrow-hints` |
