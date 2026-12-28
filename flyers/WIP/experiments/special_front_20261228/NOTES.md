@@ -89,6 +89,7 @@ So the rule does not make a search faster; two searches per kind are too few to 
 
 ![the odd back](fronts/odd_back.jpg)
 **The lightest one is a new design** ([in the bank](../../../bank/pl15/odd_back_one_push_each_19_segments_333.flyer), 80 of 80): 19 segments, PL15, 4 blocks too many for PL14. Its only back segment moves as `m...m.m.m...`, gives one push each to two segments, and weighs 14. It came from changed copies of the search with at most 2, not from the search that asked for 1 + 1. To go on from its blocks (18 builds, up to 9 times 40,000 steps) did not take off a single block.
+`around.py` then went on from its blocks with 773 graphs that differ from its own in the mover of one or two moves of the heaviest segments (4,000 to 15,000 steps): none is lighter, the best are at 14.92 and 15.0. So it is at its end for small changes that start from these blocks; the 4 blocks need a larger change, or the same graphs built from nothing.
 Another one in the bank: [17 segments, PL15, 2 pushes to one segment](../../../bank/pl15/back_gives_two_pushes_17_segments_333.flyer). Its back weighs 15: 7 glue, 2 connecting glue, 2 power, 4 pistons. That is section 2 again: with 2 pushes to one segment it needs its own power.
 
 ## 6. Is the builder worse at large ones? (`more.py`)
