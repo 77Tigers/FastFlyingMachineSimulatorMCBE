@@ -294,3 +294,5 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 14,twenty_two_segments_333,15,3349,3334,293,73335
 14,twenty_three_segments_forked_ladder_333,15,3349,3334,305,76669
 15,two_roots_apart_333,13,3347,3334,272,70002
+15,twin_ladders_12_segments_333,10,3343,3333,167,40000
+15,half_of_the_start_times_19_segments_333,15,3349,3334,254,63334

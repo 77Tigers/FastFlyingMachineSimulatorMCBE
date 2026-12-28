@@ -552,6 +552,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl15/half_of_the_start_times_19_segments_333.flyer": {
+      "sha256": "639dc4db91334e2545f6cc90c3bda3f6c0dd807795f5dde6c9ebb921a814c3af",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
+      "extensions": 63334,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl15/human_original_victim_observer.flyer": {
       "sha256": "fe6053d08a130071c4cde0eeeb5eb2214ef6a5c8ac18113d4808e7e21de13ef9",
       "ticks": 10000,
@@ -711,6 +720,15 @@
       "distance": 3334,
       "speed_bps": 3.334,
       "extensions": 60000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl15/twin_ladders_12_segments_333.flyer": {
+      "sha256": "fc2b7f804f000286d073c1d15b34a2a638a59807e4cba6ed334f36562f3a7aa3",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 40000,
       "extension_failures": 0,
       "endpoint_conserved": true
     },

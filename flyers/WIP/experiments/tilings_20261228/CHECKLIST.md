@@ -16,3 +16,4 @@
 06:33 found why N4 is hard: half of the start times is missing; two halves need a bridge or a second root (classes.py)
 07:08 one_half.py: a new kind of back (root with an odd word, one half, no bridge): PL15 with 4 at 15 in ten minutes from nothing
 07:35 graphs.Space.dress lets left over moves be pushed too; race against the old one runs
+09:36 N3 kinds of backs run (islands3.txt); half family at 14.67, proof by the solver that its shape is done; battery, fork: no help

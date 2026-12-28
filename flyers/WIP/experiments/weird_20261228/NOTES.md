@@ -75,3 +75,7 @@ In the 4+0 4+3 flyer the other half of the start times does nothing: nobody need
 The solver may leave out one rule at a time, with two of the four heavy segments free, the rest as it is. Without the need for power they lose 3 or 4 blocks each. Without the rule that a segment has to be in one piece the root loses 5 and segment 3 loses 5. Everything else saves 1 at most.
 So a heavy segment is heavy from connecting glue and from redstone. In the tilings a segment with four pistons needs one redstone block in all, as neighbours share it.
 - **A battery** (`battery.py`): one more segment beside them that light segments pull along and that only brings redstone. It does not pay: 15.75 at best against 14.75 without it (429 tries), at the record's graphs 14.5 against 13.9 (127 tries). It is a second root, with four more pistons and pullers that reach far back.
+
+### More with one half
+- 577 steps of `evolve.py`, 40 more minutes of `one_way.py` and plain repeats of 4,000 steps: 14.67 (19 segments, only the root and segments 2 and 3 at 15). The solver, with two or three of them free: proof for each set that it cannot be lighter with blocks up to 2 from where they are. So this shape of the core is as light as it gets there.
+- **Two chains in front of the root** (`one_half_fork.py`), so that segments 1 to 3 share their jobs: all 236 ways, 15.67 with 12 segments. No better.
