@@ -315,3 +315,15 @@ So right for two, wrong for the third: segment 2 is easy when only it is missing
 | 2 x the steps, 2 flyers | -0.098 +- 0.057, 12 and 3 | |
 
 Small flyers, 3 to 9 segments, 14 graphs, 4 flyers each ([cold_small.py](cold_small.py)): 0.6 / segments instead of 2 / segments +0.034 +- 0.045, 4 lighter, 3 heavier; mv4_only_pulled, mv4 and pulling_only_3p75 0.1 to 0.4 heavier. Not built in: it needs a rule that depends on the size ([TO_APPLY](../../../../docs/TO_APPLY.md)).
+
+## 30. Few partners are a good sign for a graph
+[partners.py](partners.py), no new builds: graphs of the database built from nothing with 8,000 to 20,000 steps, compared within one speed and one number of segments (at least 40 graphs). Correlation of the level with
+
+| speed | graphs | segments with 3 or more partners | with 4 or more | most partners of any segment |
+|---|---|---|---|---|
+| 2.5 | 657 | +0.32 | +0.40 | +0.28 |
+| 3.0 | 2579 | +0.51 | +0.66 | +0.60 |
+| 3.33 | 9861 | +0.28 | +0.39 | +0.45 |
+| 3.57 | 981 | +0.38 | +0.60 | +0.71 |
+
+3.33 bps, 12 segments, level in the middle by how many have 3 or more partners: 3: 17.0, 5: 17.5, 8: 18.0, 10: 18.8, 12: 19.8. Not tested: whether that says more than the estimate knows already, and whether it is the partners or the number of arrows.
