@@ -110,4 +110,15 @@ On all four the single build of 2x is lighter than the series, in about the same
 
 **16. What does the best of 8 bring? (`eight.py`, question of the user)** The usual steps S for 11 graphs with 7 to 44 segments, 4 times each. `swap`: 8 builders, after every round the worse half goes on from the better flyers (as it is; from 16 segments on only 2 teams of 4). `apart`: 8 builds with S/8 each, the lightest counts. `one`: a single builder with all of S. Against `swap`: **`apart` +0.54 +- 0.12, 10 heavier, none lighter; `one` -0.02 +- 0.06.** So picking the best of 8 separate ones is much worse than one flyer that gets all the work, and swapping makes 8 builders as good as that one, in about an eighth of the time.
 
+**17. More threads on one flyer, and a ceiling for the price (`kinds_env.py` with `slow.patch`, ideas of the user).** 9 graphs from 7 to 44 segments, 2 or 3 seeds, the usual steps with 8 builders; against the builder as it is (up to 4 on one flyer from 16 segments on):
+
+| | level | lighter, heavier | time |
+|---|---|---|---|
+| every builder its own flyer | +0.33 +- 0.24 | 2, 6 | 0.9 times |
+| all 8 on one flyer from 20 segments on | +0.04 +- 0.12 | 3, 3 | 1.14 times |
+| ceiling 1 block under the heaviest: from there on a block costs always the same | +0.50 +- 0.11 | 0, 8 | |
+| ceiling 3 blocks under it | +0.81 +- 0.17 | 0, 9 | |
+
+So 4 on one flyer is a good choice, and it is right that the price makes so much of the heavy segments: the less it does, the heavier the flyers.
+
 **What this means.** Neither heat, nor the share of the work, nor the length of the chains, nor strangers in the way explain the gap. The hard part is a back of about 14 segments, and it is as hard without the rest. That makes a small test object, a build of 10 to 20 seconds, for changes of the builder. The 15.0 flyer was not built from nothing, but by going on from the blocks of flyers with other graphs. Not tested yet: more starts, each short, and only the best go on; a change that pushes others out of the way in a chain. Everything here is from one graph with 39 segments.

@@ -21,13 +21,17 @@ index 16b9d265..8d2112bb 100644
  
      fn atoms(&self, state: &State) -> Vec<(Atom, At)> {
 diff --git a/tools/src/construct/build/price.rs b/tools/src/construct/build/price.rs
-index 709f8aed..3b1cc310 100644
+index 709f8aed..07c2ecd8 100644
 --- a/tools/src/construct/build/price.rs
 +++ b/tools/src/construct/build/price.rs
-@@ -8,6 +8,10 @@ impl Price {
+@@ -8,6 +8,14 @@ impl Price {
      pub(super) fn new(growth: f64) -> Arc<Self> {
          Arc::new(Price((0..1200).map(|weight| growth.powi(weight)).collect()))
      }
++    /// Experiment: from `ceiling` on every further block costs as much as the first one above it.
++    pub(super) fn capped(growth: f64, ceiling: i32) -> Arc<Self> {
++        Arc::new(Price((0..1200).map(|w: i32| growth.powi(w.min(ceiling)) * (1.0 + (growth - 1.0) * f64::from((w - ceiling).max(0)))).collect()))
++    }
 +    /// Experiment: blocks up to `floor` cost only the part `low` of what they cost otherwise, those above it their full price.
 +    pub(super) fn above(growth: f64, floor: f64, low: f64) -> Arc<Self> {
 +        Arc::new(Price((0..1200).map(|w| low * growth.powi(w) + (1.0 - low) * (growth.powi(w) - growth.powf(floor)).max(0.0)).collect()))
@@ -36,7 +40,7 @@ index 709f8aed..3b1cc310 100644
          // Beyond what a number can hold the last price counts for every block.
          self.0.get(load).copied().unwrap_or_else(|| self.0[self.0.len() - 1] * (load + 2 - self.0.len()) as f64)
 diff --git a/tools/src/construct/build/search.rs b/tools/src/construct/build/search.rs
-index 2696d896..c5c8cbf0 100644
+index 2696d896..8a204e39 100644
 --- a/tools/src/construct/build/search.rs
 +++ b/tools/src/construct/build/search.rs
 @@ -64,7 +64,11 @@ impl Search {
@@ -83,7 +87,16 @@ index 2696d896..c5c8cbf0 100644
          }
          let mut best = best?.1;
          (best.steps.0, best.seconds.0) = (done, began.elapsed().as_secs_f64());
-@@ -158,11 +164,22 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
+@@ -128,7 +134,7 @@ pub async fn build_in(crew: &Crew<'_>, plan: &Plan, steps: usize, seed: u64, kno
+ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix: &[usize], crew: &Crew<'_>, watch: Option<Watch<'_>>) -> Option<Layout> {
+     let (me, count, segments) = (crew.me, crew.count, plan.world.segments.len());
+     // In a large flyer several builders can work at different places: a team has one flyer, and its first builder tells about it.
+-    let size = (segments / 4).max(1).next_power_of_two().min(4).min(count);
++    let size = (segments / 4).max(1).next_power_of_two().min(std::env::var("TEAM").map_or(4, |t| t.parse().unwrap())).min(count);
+     let team = me / size * size..(me / size + 1) * size;
+     let number = seed * count as u64 + me as u64;
+     let mut b = Builder::new(plan, plan.tables.get_or_init(|| Tables::new(plan)), mix, number);
+@@ -158,11 +164,28 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
              improve(b, found, steps / ROUNDS / (count / size), heat, crew, team.clone(), Mixer((seed * count as u64 + team.start as u64) << 32 | (1 + round) as u64)).await;
          }
      };
@@ -95,6 +108,12 @@ index 2696d896..c5c8cbf0 100644
      for round in 0..ROUNDS {
          b.price = Price::new(GROWTH.0 + (GROWTH.1 - GROWTH.0) * round as f64 / (ROUNDS - 1) as f64);
 +        b.pick = b.price.clone();
++        if let (Some(found), Ok(under)) = (&found, std::env::var("CEIL")) {
++            // So many blocks under the heaviest segment of now.
++            let most = b.sums(&found.weights).into_iter().max().unwrap() as i32;
++            b.price = Price::capped(GROWTH.0 + (GROWTH.1 - GROWTH.0) * round as f64 / (ROUNDS - 1) as f64, most - under.parse::<i32>().unwrap());
++            b.pick = b.price.clone();
++        }
 +        if let (Some(found), Ok(how)) = (&found, std::env::var("FLOOR")) {
 +            // "MARGIN,LOW": the floor is that much under the push limit that comes next.
 +            let (margin, low) = how.split_once(',').unwrap();
@@ -107,7 +126,7 @@ index 2696d896..c5c8cbf0 100644
          for _ in 0..if round == 0 && b.points { PLANS } else { 0 } {
              b.loose = true;
              found = sorted(crew.share(0..count, b.first(steps / count / ROUNDS, None)).await).swap_remove(me / size);
-@@ -186,7 +203,19 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
+@@ -186,7 +209,19 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
              if let Some(found) = &found { b.tell(found); }
          }
          if round > 0 || !b.points {
@@ -120,14 +139,14 @@ index 2696d896..c5c8cbf0 100644
 +            b.slow = None;
 +        }
 +        if let Some(found) = found.as_ref().filter(|_| std::env::var("SHOW").is_ok() && me == team.start) { eprintln!("round {round} team {} now {} best {}", me / size, b.sums(&found.weights).into_iter().max().unwrap(), found.rank[0]); }
-+        if std::env::var("FLOOR").is_ok() || std::env::var("SLOW").is_ok() {
++        if std::env::var("FLOOR").is_ok() || std::env::var("SLOW").is_ok() || std::env::var("CEIL").is_ok() {
 +            // Every team has another floor, so they are compared without any.
 +            b.price = Price::new(GROWTH.0 + (GROWTH.1 - GROWTH.0) * round as f64 / (ROUNDS - 1) as f64);
 +            if let Some(found) = &mut found { found.energy = b.energy(&found.weights); }
          }
          let mut flyers = sorted(all(found).await);
          for one in flyers.iter().flatten() {
-@@ -207,7 +236,18 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
+@@ -207,7 +242,18 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
  /// the same for the whole team.
  async fn improve(b: &mut Builder<'_>, found: &mut Found, steps: usize, heat: (f64, f64), crew: &Crew<'_>, team: Range<usize>, mut same: Mixer) {
      let mut done = 0;
