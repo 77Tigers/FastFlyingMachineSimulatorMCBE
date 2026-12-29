@@ -289,7 +289,7 @@ Nineteen (good 9.94, from nothing 10.7), numbers of the timing file: 1, 3, 5, 6,
 
 [slack.py](slack.py), 130 holes of one segment in 7 flyers, share filled as light again: spare blocks of the segment 0: 43%, 1: 54%, 2: 84%, 3: 89%, 4 and more: 100%. Partners (segments that it moves or is moved by) 1: 100%, 2: 71%, 3: 32%, 4: 0%. Within a graph the correlation with the spare blocks is +0.63, +0.44, +0.87, +0.82, +0.76, and weak on branched (+0.28) and pl11_nineteen (+0.06).
 
-[tight.py](tight.py), is it the cause? The holes with spare blocks of twenty-one, loop of 6 and loop of 9, 4 seeds, 0.1 x the steps: the PL is as before in 122 of 156. With an `extra` line that takes the spare blocks of that segment away: **72 of 156**. (In 72 of the 122 the segment was as light as in the good flyer anyway, so the builder finds no more of those when it has to.)
+[tight.py](tight.py), is it the cause? The holes with spare blocks of twenty-one, loop of 6 and loop of 9, 4 seeds, 0.1 x the steps: the PL is as before in 122 of 156. With an `extra` line that takes the spare blocks of that segment away: **72 of 156**. (In 72 of the 122 the segment was as light as in the good flyer anyway, so the builder finds no more of those when it has to. The drop is how strictly it is judged, not a worse builder; the report said that wrong at first.)
 
 PL of all builds with 8 x the steps or more, above the bank: nineteen 0: 1, +1: 37. Twenty-one +1: 37, +2: 1. Loop of 6 0: 6, +1: 6. Loop of 9 (27) -1: 1, 0: 4, +1: 6, +2: 3. Loop of 5 (30) -1: 1, 0: 10, +1: 1. Branched 0: 6, +1: 6.
 
@@ -331,3 +331,25 @@ Small flyers, 3 to 9 segments, 14 graphs, 4 flyers each ([cold_small.py](cold_sm
 
 ## 31. PL13 at 3.33 bps is 7 blocks away for 24 of 46 graphs
 All graphs of the database with a PL14 flyer at 3.33 bps (46 shapes), blocks above 13 of their best flyer: 7: 24 graphs, 8: 6, 9: 1, 10: 5, 11: 7, 12: 2, 15: 1. Nobody has 6. They have 2 to 12 and more spare blocks elsewhere, so the total is not the problem. Many come from each other by small changes; whether all have the same back was not checked.
+
+## 32. Is the best place for a piston taken? Seldom
+The user's idea: repairs that push out what is in the way, which then has to find another place and may push out more. First a check: [eject.py](eject.py), test builder on branch `night-hints` (`build/eject.rs`, `EJECT_SHOW`). It takes pistons out of a finished flyer and puts them back twice: around what is there, and as if only the blocks of its own segments were there. 34 ordinary flyers (17 graphs, 2 seeds) and the 17 of the bank.
+
+| | ordinary | bank |
+|---|---|---|
+| one piston: a lighter place is taken | 98 of 3688 (3%) | 44 of 1844 (2%) |
+| lighter flyer after pushing in and putting back what was there | 9 | 1 |
+| 2 to 6 pistons close together: lighter flyer around what is there | 6% | 2% |
+| the same with nothing of others in the way | 13% | 7% |
+| all pistons that move one segment: around what is there | 9% | 3% |
+| the same with nothing of others in the way | 15% | 8% |
+
+So even with all other segments out of the way there is no lighter place in 85 to 93% of the tries: what is in the way is not what holds it, the rest of its own segments is. The last rows are a ceiling for every way to push out, as in truth the others have to go somewhere.
+
+As a squeezer (pushes out again and again, what was pushed in stays, given up when it gets too heavy): 5.1% of its turns make the flyer lighter, `replace` 5.2%, and it takes twice the placements, as it looks at every piston twice. Per second 12.6 against 32 lighter flyers. An ordinary `replace` changes the glue of 2.9 segments.
+
+First version of the check was wrong: it said 37%, but nearly all of those places were taken by a piston of the same kind for the same segments, where changing places gains nothing.
+
+In whole builds (30% of the `replace` turns push out, 16 graphs of the set to tune on, 2 seeds, the usual steps): level +0.028 +- 0.069, 5 graphs lighter, 8 heavier, and 1.22 times as long. Not in the builder. Log lines `eject.exe` in out/compare.jsonl.
+
+What it says about the surprise of section 27 (caring more about a segment does not make it lighter): mostly there is no better place to be had by moving a few pistons, taken or not. A lighter arrangement needs a whole segment and its partners to change together.

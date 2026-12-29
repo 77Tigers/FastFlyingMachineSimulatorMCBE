@@ -84,7 +84,9 @@ Over the gaps of all seven flyers, two things go together with success: spare bl
 
 ![Spare blocks](6_spare.png)
 
-That could be a coincidence: segments in the back might be hard for another reason and have no spare blocks because of it. So I turned it around. I took the easy gaps, mostly in chains, and took their spare blocks away (the segment counts as that much heavier). **They became as hard as the back**: from 78% to 46%, and gaps without spare blocks in the first place are at 43%.
+That could be a coincidence: segments in the back might be hard for another reason and have no spare blocks because of it. So I turned it around. I took the easy gaps, mostly in chains, and took their spare blocks away (the segment counts as that much heavier). Now the PL stays the same in 46% instead of 78%, and gaps without spare blocks in the first place are at 43%.
+
+**What that does and does not say** (corrected in the afternoon). The builder did not get worse: with and without spare blocks it made the segment as light as in the good flyer in the same 72 of 156 cases. Only, a segment with spare blocks may miss that and the PL still stays. So the builder is about as precise everywhere, and in the back you see it. It also means that making the builder care more about such a segment does not make it any more precise.
 
 *(The right picture counts a gap as filled when the PL is as before, the others when the level is.)*
 
