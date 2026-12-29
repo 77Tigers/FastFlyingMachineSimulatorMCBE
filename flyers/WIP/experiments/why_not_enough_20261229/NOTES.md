@@ -353,3 +353,33 @@ First version of the check was wrong: it said 37%, but nearly all of those place
 In whole builds (30% of the `replace` turns push out, 16 graphs of the set to tune on, 2 seeds, the usual steps): level +0.028 +- 0.069, 5 graphs lighter, 8 heavier, and 1.22 times as long. Not in the builder. Log lines `eject.exe` in out/compare.jsonl.
 
 What it says about the surprise of section 27 (caring more about a segment does not make it lighter): mostly there is no better place to be had by moving a few pistons, taken or not. A lighter arrangement needs a whole segment and its partners to change together.
+
+## 33. Are the partners boxed in? Partly, but it is not what makes the difference
+The user's idea after section 32: the place may be free, but the partners cannot come along as something is in *their* way. [group.py](group.py), test builder `GROUP_SHOW` (branch `night-hints`): works on one part of a finished flyer only: a heavy segment (0 rings), that with its partners (1), with theirs too (2). `stay` goes on from what is there, `anew` takes the part out first; `free`: all others are not in the way. 6000 steps, the lightest of 2 tries, 51 parts of 17 flyers each. Gain: how much energy goes, nothing if it got heavier.
+
+| gain | ordinary, 0 rings | 1 ring | 2 rings | all | bank, 1 ring | 2 rings |
+|---|---|---|---|---|---|---|
+| stay | 1.1% | 3.5% | 5.0% | 9.1% | 1.6% | 1.4% |
+| stay, free | 3.0% | 5.2% | 6.8% | the same thing | 1.8% | 1.7% |
+| anew | 1.0% | 1.6% | 1.2% | 0.2% | 0.5% | 0.3% |
+| anew, free | 2.5% | 2.4% | 1.3% | 0% | 0.6% | 0.3% |
+
+- In ordinary flyers the others are in the way a little: a third of the gain of a part is lost to it. In flyers of the bank hardly anything.
+- It is small: between ordinary flyers and those of the bank there is mostly 15 to 60% energy. The same steps on the whole flyer give more than on any part, even with nothing in its way.
+- Taking a group out and building it anew is worse everywhere. With 1 ring it got lighter than before in 49% of the cases (stay: 82%), with 2 rings in 25% (86%), free or not. So for groups the way of rebuilding is too weak, and this does not say whether much lighter shapes exist.
+- 1500 steps, heat 0.03, 0.1, 0.3 with 1 ring, stay: 2.8%, 2.5%, 2.0%. Warmer does not help.
+
+Two flaws: `anew` may also move a few pistons outside the group when there is no room, and `free` lets the group stand in others, which is a ceiling and no flyer.
+
+## 34. Random weights per segment: no gain
+The user's idea ("quenched noise"): every segment seems some blocks heavier or lighter, less every round and nothing in the last. `NOISE` is one standard deviation in blocks, `NOISE_KEEP` 1: the same all the time, 0: new in each of the 8 rounds. A team has the same noise; flyers are compared by their real weights.
+
+From nothing, 16 graphs to tune on, 3 seeds, the usual steps (level against no noise; all against the same builds, so they are not six independent results):
+
+| blocks | the same all the time | new every round |
+|---|---|---|
+| 0.5 | +0.170 +- 0.066 | +0.110 +- 0.078 |
+| 1 | +0.050 +- 0.071 | +0.110 +- 0.087 |
+| 2 | +0.082 +- 0.086 | +0.044 +- 0.078 |
+
+Going on from ordinary flyers ([noise.py](noise.py), 17 graphs, 2 seeds, 1 x the steps): 0.5: +0.023 +- 0.052, 1: +0.031 +- 0.054, 2: +0.157 +- 0.063, 1 and new every round: +0.108 +- 0.076; for comparison heat 0.3: +0.106 +- 0.073. The flyer that came out was more like the one before with noise (0.50 to 0.59, heat 0.3: 0.67) than without (0.48). That is the lightest one of the build, so it may well have wandered further and found nothing better there. An OU process lies between the two kinds, so it was not tried. Not in the builder.
