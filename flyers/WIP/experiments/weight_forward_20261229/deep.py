@@ -1,12 +1,13 @@
-"""Longer and longer builds of the best graphs of all logs here: deep.py OUT SPEED SKIP GRAPHS:TIMES:SEEDS.. A round builds the best GRAPHS so far with TIMES times 12,000 steps, SEEDS times each; a graph is as good as its best build of the last round. SKIP: how many different graphs with the same number of segments may go in the first round."""
+"""Longer and longer builds of the best graphs of all logs here: deep.py OUT SPEED SKIP GRAPHS:TIMES:SEEDS.. A round builds the best GRAPHS so far with TIMES times 12,000 steps, SEEDS times each; a graph is as good as its best build of the last round. SKIP: how many different graphs with the same number of segments may go in the first round. ROOTS=1: no graphs with three segments that push each other in a ring. FROM: other logs than all in out/."""
 import collections, glob, json, os, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import forward, graphs, next_step
 out, speed, most, rounds = sys.argv[1], sys.argv[2], int(sys.argv[3]), [tuple(map(int, r.split(':'))) for r in sys.argv[4:]]; m, c = map(int, speed.split('/')); S = graphs.Space(forward.EXE, m, c); known = {}
-for f in glob.glob('out/*.jsonl'):
+for f in glob.glob(os.environ.get('FROM', 'out/*.jsonl')):
     for r in map(json.loads, open(f)):
         if not isinstance(r, dict) or not r.get('level') or 'a' not in r or len(r['words'][0]) != c or r['words'][0].count('1') != m: continue
         G = r['words'], {(v, k, s): n for v, k, s, n in r['a']}; i = S.inner(G); G = S.graph(i); k = graphs.text(G)
+        if 'ROOTS' in os.environ and any(p == 'push' and all((a, 'push', b) in G[1] for a, b in ((s, t), (t, v))) for v, p, s in G[1] for t in range(len(G[0]))): continue
         if k not in known or r['level'] < known[k][0]: known[k] = r['level'], G, os.path.basename(f) + ' ' + str(r.get('back'))
 order, seen = [], collections.Counter()
 for x in sorted(known.values(), key=lambda x: x[0]):

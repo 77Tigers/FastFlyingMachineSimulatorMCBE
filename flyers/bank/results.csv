@@ -324,3 +324,8 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 15,seven_segments_from_a_ring_of_6_333,8,3341,3333,97,23334
 15,two_forked_trees_40_segments_333,4,3338,3334,551,133331
 12,ring_of_5_with_one_chain_10_segments_3bps,9,3009,3000,106,30000
+17,crown_of_six_chains_333,6,3339,3333,466,100000
+15,triangle_with_a_ladder_11_segments_333,9,3342,3333,150,36666
+15,clover_grown_to_10_segments_333,5,3338,3333,135,33334
+26,pinwheel_of_six_pulled_roots_333,12,3345,3333,272,40000
+22,star_of_david_333,11,3345,3334,124,20000

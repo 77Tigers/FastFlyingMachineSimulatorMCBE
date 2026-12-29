@@ -570,6 +570,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl15/clover_grown_to_10_segments_333.flyer": {
+      "sha256": "cf69b40a882bfc8cadb988f59013a3b1dcb8a1bb4403cdb9af0676154213443c",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 33334,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl15/exclusive_roles_3bps.flyer": {
       "sha256": "704171a1132fab0741ff95af57539a4b54eda99e34c534c43952032d97bdedac",
       "ticks": 10000,
@@ -783,6 +792,15 @@
       "distance": 3334,
       "speed_bps": 3.334,
       "extensions": 60000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl15/triangle_with_a_ladder_11_segments_333.flyer": {
+      "sha256": "2488396dbd823a198f835be050229594fc070ba8924f12a199d6dc857c7bdb31",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 36666,
       "extension_failures": 0,
       "endpoint_conserved": true
     },
@@ -1098,6 +1116,15 @@
       "distance": 2500,
       "speed_bps": 2.5,
       "extensions": 5000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl17/crown_of_six_chains_333.flyer": {
+      "sha256": "59d7d0ad329d35bcb0615a903f66d15f25c9cfa8c1f5aaaf5e6005af257e4ee9",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 100000,
       "extension_failures": 0,
       "endpoint_conserved": true
     },
@@ -1605,6 +1632,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl22/star_of_david_333.flyer": {
+      "sha256": "576ab561774988084ef55e1216146000ece694e3375899a88d06cef7d17034b4",
+      "ticks": 10000,
+      "distance": 3334,
+      "speed_bps": 3.334,
+      "extensions": 20000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl22/three_segments_heart_333.flyer": {
       "sha256": "08ff15a75ded7ca2656ab27f0470bde23e9752ed6faf650312d086c9563f8d07",
       "ticks": 10000,
@@ -1791,6 +1827,15 @@
       "distance": 3750,
       "speed_bps": 3.75,
       "extensions": 15000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl26/pinwheel_of_six_pulled_roots_333.flyer": {
+      "sha256": "84aa56eb1617a18bac702c62f5da5026d59aaef37f855ee92b04e09945a55c01",
+      "ticks": 10000,
+      "distance": 3333,
+      "speed_bps": 3.333,
+      "extensions": 40000,
       "extension_failures": 0,
       "endpoint_conserved": true
     },

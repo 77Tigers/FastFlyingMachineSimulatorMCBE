@@ -115,3 +115,51 @@ The hole is smaller: `climb.py` from the PL10 records for one minute (12,000 ste
 [loop.py](loop.py): climb, build, learn the number again, climb again; 5 rounds in 8 minutes at 3.33 bps, 120,000 graphs asked. New graphs with 13 segments are as light as the PL14 record's graph in short builds (15.08 and 15.18), but in long ones 15.0 where the record's graph once gave 14.0. No PL13.
 
 **Whole searches** of `breed.py` from nothing, 9 minutes, 4 threads each, at the same time (lightest build): 3.33 bps 15.50 -> 15.00 and 15.00 -> 14.83; 3 bps 10.80 -> 11.50 and 11.00 -> 10.67. Three of four better; two seeds say little. **Applied** because it is better on the logs that were left out, a bit better in new builds and has less of the hole.
+
+## 8. Deeper with the best ones, and an odd one
+[deep.py](deep.py): the best graphs of all logs of this session, longer and longer builds: 48 graphs with 48,000 steps (per ten segments), the best 16 with 192,000 (2 builds), the best 6 with 768,000 (4 builds). Levels: 14.5 is PL15 in two segments, 14.0 in one, below that is PL14.
+
+| graph | segments | 4 long builds |
+|---|---|---|
+| from a ring of 9 | 11 | 14.50, 14.50, 14.67, 14.75 |
+| from a ring of 9 | 14 | 14.50, 14.67, 14.67, 14.67 |
+| **from the clover (odd one)** | **10** | **14.50 four times, always the same two segments** |
+| 20 segments, from a `breed.py` run | 20 | 14.00, 14.50, 14.50, 14.50 |
+| graph of the PL14 record | 21 | 14.00, 14.00, 14.67, 14.67 |
+| 22 segments, from a `breed.py` run | 22 | 14.50, 14.50, 14.50, 14.67 |
+
+- **A silly ring of 9 became a graph with 11 segments that is as close to PL13 as the PL14 records: 7 blocks too many.** It took no search over days, and it has half the segments. The PL14 record needed days. But it is PL15, 2 blocks from PL14.
+- Small graphs are at their floor: the clover ends at the same two heavy segments every time, both in the triangle at the back. A longer build will not help it, another graph must. Large graphs still differ from build to build.
+
+**All graphs one or two changes away** from four of these ([near.py](near.py): 22,000 graphs, the 112 with the least `burden` built with 48,000 steps, the best 28 with 192,000): none below 14.5.
+
+**Why: the triangle** ([triangles.py](triangles.py), all builds at 3.33 bps, here and in the database):
+
+| graph | builds | lightest level |
+|---|---|---|
+| with a triangle of pushes | 34,083 | 14.50 (already with 8 segments) |
+| without | 56,744 | 13.86 |
+
+So **three segments that push each other in a ring never got all three to 14**: one can be, two stay at 15, whatever hangs in front of them. PL14 needs a back without a triangle, that is a root that is only pulled; those graphs need about 20 segments. This also says when to stop: a graph with a triangle is no way to PL14, and longer chains do not change it. It is what the builder found in 34,000 builds, not a proof.
+
+Should `burden` know? A term for segments on a loop of pushes ([loops.py](loops.py)) tells nothing about short builds (all errors the same within 0.01, weights change sign between speeds). The difference is only there in long builds: a triangle is quickly as light as it gets, a pulled root goes on getting lighter. **Not applied**: the lessons are short builds. For later: learn from long builds.
+
+And the graphs next to them with 768,000 steps, 3 builds each: 14.50 for seven of the eight graphs with 10 to 21 segments, again.
+
+**The same at every speed** ([kinds.py](kinds.py), all builds, lightest level per kind of back; a root is a segment that nobody pushes, a loop is segments that push each other in a ring):
+
+| back | 3.33 bps | 3 bps | 2.5 bps |
+|---|---|---|---|
+| **one root, no loop** | **13.86** | **9.92** | **5.75** |
+| two roots, no loop | 14.50 | 10.92 | 6.67 |
+| best loop | 14.50 (loop of 3) | 11.50 (loop of 5) | 8.00 (loop of 2) |
+| loop with a root | 14.93 | 12.50 | 8.00 |
+
+A second root or a loop costs 0.6 to 2 PL. Not every kind was tried equally often, but the loop of 3 at 3.33 bps had 25,000 builds and the loop of 5 at 3 bps 4,800. The designs of `breed.py` are already trees from one root (and copies of them), so there is nothing to change there; graphs made by hand should start with one root.
+
+**3 bps, the same deepening** (40, 14, 5 graphs; 3 builds of 768,000 steps): 10.50 with 21 segments, 10.67 with 19 and with 18, 10.75, 10.80. PL11; the PL10 records are 9.92 and 10.0. The ones that climb.py found from the records are the best, trees from the rule alone 0.1 to 0.3 behind.
+
+## Pictures
+![Ring of 9, where it began and where it ended](pics/ring_of_9.png)
+
+![The prettiest: a crown of six equal chains (PL17), a star of David (PL22), a pinwheel of six pulled roots (PL26)](pics/pretty.png)

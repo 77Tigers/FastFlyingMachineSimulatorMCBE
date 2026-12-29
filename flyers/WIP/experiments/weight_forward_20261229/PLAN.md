@@ -8,8 +8,8 @@
 | 1. Easy speed-ups (until 20:00 at most) | done: x0.86 of the time |
 | 2. Tricks that real flyers use and the builder does not, a piston that pushes a piston first (45 min) | done: list in NOTES |
 | 3. Where the 7 blocks too many are; the PL14 record taken apart to a plain loop (30 min) | done, see NOTES |
-| 4. About 10 weird, pretty backs, 3 or 4 steps each, then the best 2 or 3 and an odd one | open |
-| 5. A step that keeps working goes into breed.py, test at 3 bps | the better `burden` (NOTES 7), whole searches old against new are running |
-| 6. Report with pictures, notes, research log, push | todo |
+| 4. About 10 weird, pretty backs, 3 or 4 steps each, then the best 2 or 3 and an odd one | done (NOTES 4, 5, 8) |
+| 5. A step that keeps working goes into breed.py, test at 3 bps | the better `burden` (NOTES 7), applied |
+| 6. Last long builds near the roots without a loop, then report with pictures, notes, research log, push | open |
 
 ## Later
