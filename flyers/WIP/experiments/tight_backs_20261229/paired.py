@@ -1,10 +1,10 @@
-"""One step of breed.py with the old `burden` and with the new one, from the same parent, with the same steps and seed: paired.py OUT.jsonl MOVES/CYCLE PARENTS STEPS JOBS. For changes of light graphs of the database and for designs; SEED for others.
+"""One step of breed.py with the old `burden` and with the new one, from the same parent, with the same steps and seed: paired.py OUT.jsonl MOVES/CYCLE PARENTS STEPS JOBS. For changes of light graphs of the database and for designs; SEED for others, LIGHT=3: parents from the lightest third in place of the lightest twentieth.
 Where both choose the same graph nothing is built and the difference is 0. OLD and NEW: the two programs; the flyers are all built by NEW."""
 import json, os, random, sys, threading; from concurrent.futures import ThreadPoolExecutor; import numpy as np
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), *4 * ['..']); sys.path += [os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'flyers/data')]; import breed, builds, graphs, next_step
 EXES = [os.path.abspath(os.path.join(ROOT, 'target/release', os.environ.get(k, d))) for k, d in (('OLD', 'gc-segments.exe'), ('NEW', 'gc-links.exe'))]; out, speed, many, steps, jobs = sys.argv[1], sys.argv[2], *map(int, sys.argv[3:6]); m, c = map(int, speed.split('/')); spaces = [graphs.Space(e, m, c) for e in EXES]; B = builds.Builds(); best = {}
 for (w, a), l, _ in B.rows(round(10 * m / c, 2)): k = json.dumps([w, sorted(map(list, ((v, kind, s, n) for (v, kind, s), n in a.items())))]); best[k] = min(best.get(k, (99,)), (next_step.level(l), l, w, a), key=lambda x: x[0])
-rng = random.Random(int(os.environ.get('SEED', 101))); light = sorted(best.values(), key=lambda x: x[0])[:max(150, len(best) // 20)]; parents = [(i, l) for y, l, w, a in rng.sample(light, len(light)) if (i := spaces[0].inner((w, a))) and len(l) == len(w)][:many]; os.makedirs(out + '.d', exist_ok=True)
+rng = random.Random(int(os.environ.get('SEED', 101))); light = sorted(best.values(), key=lambda x: x[0])[:max(150, len(best) // int(os.environ.get('LIGHT', 20)))]; parents = [(i, l) for y, l, w, a in rng.sample(light, len(light)) if (i := spaces[0].inner((w, a))) and len(l) == len(w)][:many]; os.makedirs(out + '.d', exist_ok=True)
 # graphs.estimate keeps one open program per thread, here it has to be one for each of the two.
 opened, usual = threading.local(), graphs.estimate
 def estimate(exe, graph):

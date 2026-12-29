@@ -321,3 +321,6 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 85,loop_of_26_462,9,4623,4614,2192,120000
 105,loop_of_32_469,9,4696,4687,3334,150000
 26,loop_of_9_and_chain_389_from_nothing,8,3897,3889,347,54443
+15,seven_segments_from_a_ring_of_6_333,8,3341,3333,97,23334
+15,two_forked_trees_40_segments_333,4,3338,3334,551,133331
+12,ring_of_5_with_one_chain_10_segments_3bps,9,3009,3000,106,30000

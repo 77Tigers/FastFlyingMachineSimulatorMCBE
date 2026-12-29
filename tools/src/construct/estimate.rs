@@ -787,15 +787,15 @@ pub fn estimate(graph: &Graph, wish: &Wish) -> Estimate {
 }
 
 impl Graph {
-    /// One number for the strain of all arrows: added up per segment, and there the largest ones count most (so it hardly grows with the size).
-    fn torn(&self, strain: &[f64]) -> f64 {
+    /// The strain of all arrows at every segment.
+    fn torn(&self, strain: &[f64]) -> Vec<f64> {
         let mut own = vec![0.0; self.count];
         for (e, strain) in self.arrows.iter().zip(strain) {
             let from = self.bringers(e);
             own[e.dst] += strain;
             from.iter().for_each(|src| own[src] += strain / from.count() as f64);
         }
-        own.iter().map(|s| s * s).sum::<f64>().powf(0.25)
+        own
     }
 
     /// The segments that may bring the pistons of an arrow.
@@ -851,11 +851,15 @@ impl Estimate {
     }
 
     /// To tell which of several graphs gets the lightest flyer, the lower the better: how heavy the heavy segments are, all of them and not only the
-    /// heaviest, and how far the pistons pull the segments apart. A block more on a segment makes it count three times as much, so light segments hardly
-    /// do, and a longer ladder is no disadvantage. It does not tell which PL a graph gets: that is `expected`. How it was found:
-    /// `flyers/WIP/experiments/strain_20261228/NOTES.md`.
+    /// heaviest. A block more on a segment makes it count nearly twice as much, so light segments hardly do, and a longer ladder is no disadvantage.
+    /// Heavier than their load says are segments that pistons pull apart, and those that get more than one pull. It does not tell which PL a graph
+    /// gets: that is `expected`. How it was found: `flyers/WIP/experiments/weight_forward_20261229/NOTES.md`, section 7.
     pub fn burden(&self, graph: &Graph) -> f64 {
-        self.sizes.loads.iter().map(|&load| 3_f64.powf(load)).sum::<f64>().log(3.0) + 0.5 * graph.torn(&self.strain)
+        const BASE: f64 = 1.75;
+        let mut pulls = vec![0.0; graph.count];
+        graph.arrows.iter().filter(|e| e.pull).for_each(|e| pulls[e.dst] += e.moves);
+        let weights = self.sizes.loads.iter().zip(graph.torn(&self.strain)).zip(pulls);
+        weights.map(|((load, torn), pulls)| BASE.powf(load + 0.72 * torn.sqrt() + if pulls > 1.0 { 1.25 } else { 0.0 })).sum::<f64>().log(BASE)
     }
 
     /// For the page and the tools: {pl, loads, extra, stretch, longer, parts: [{glue, redstone, pistons, power}], open, timing}, where `timing` is
