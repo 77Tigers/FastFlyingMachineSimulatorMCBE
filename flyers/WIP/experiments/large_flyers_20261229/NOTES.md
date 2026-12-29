@@ -30,4 +30,15 @@ The lightest are at 14.67 both times. Too short does hurt: with 15 segments 1 of
 Further in front (4 or more pushes from the back) the crowd does go with a higher PL (+0.35 within one step, +0.45 within two), but not with the load of those segments themselves (+0.06, +0.18). So flyers whose chains lie close together end heavier; why is open, and it may be a sign of a bad layout and not its cause.
 Of the changes that fail, nearly all are too heavy; no room is 0.1 to 0.2 per 100 steps (21 of 22,800 with 19 segments, 71 and 75 of 46,800 with 39).
 
-**What this means.** Neither heat nor the share of the work nor the length explains the gap of the 39 segments; how a flyer lies after the start does, most likely (see also the study of layouts, 2026-12-26). The 15.0 flyer was not built from nothing either, but by going on from the blocks of flyers with other graphs. Not tested yet: more starts, each short, and only the best go on, for large graphs.
+**7. Growing like a crystal (`crystal.py`, idea of the user): no gain.** The back first, with those that move it there but moved from outside, so that nobody has to do the work of a missing one (as in 2); then more segments at a time become real, everything stays free. The same 46,800 steps, 10 builds each: at once 17.0 (lightest 16.0), 4 segments at a time 17.0 (16.67), 13 at a time 18.67 (16.91).
+
+**8. The back is hard by itself (`seed_only.py`).** Only the segments closest to the back, their movers outside, 14 builds:
+
+| real segments | in the good flyer | 10,000 steps | 40,000 or 47,000 steps |
+|---|---|---|---|
+| 7 | 15.0 | 16.0 (lightest 15.0) | 15.5 (14.67), 6 of 14 at 15.0 or less |
+| 14 | 15.0 | 17.0 (16.0) | 16.75 (15.83), none at 15.0 |
+
+With all the steps of the 39 segments, the 14 alone still do not get as light as they are in the good flyer. So **most of the gap is not about large flyers but about this back**: 14 segments with many partners.
+
+**What this means.** Neither heat, nor the share of the work, nor the length of the chains, nor strangers in the way explain the gap. The hard part is a back of about 14 segments, and it is as hard without the rest. That makes a small test object, a build of 10 to 20 seconds, for changes of the builder. The 15.0 flyer was not built from nothing, but by going on from the blocks of flyers with other graphs. Not tested yet: more starts, each short, and only the best go on; a change that pushes others out of the way in a chain. Everything here is from one graph with 39 segments.
