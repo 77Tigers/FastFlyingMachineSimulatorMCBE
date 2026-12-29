@@ -304,3 +304,14 @@ Predicted before the test: with the segments nailed whose holes were filled in l
 | loop of 5, also segment 2 | 8 of 12: 29.67, 8 of 8 | | |
 
 So right for two, wrong for the third: segment 2 is easy when only it is missing, but it sits between hard ones, and with those nailed there is one way to fit it.
+
+## 29. Going on from a flyer: start colder
+[cold.py](cold.py): from ordinary flyers (1 x the steps) of 17 graphs with 10 segments or more; usual start heat 2 / segments, about 0.1.
+
+| | heat 0.03 | colder |
+|---|---|---|
+| 0.5 x the steps, 4 flyers each | -0.087 +- 0.044, 10 lighter, 6 heavier | 0.005: -0.059 +- 0.032 |
+| the same with 4 others | -0.055 +- 0.034, 11 and 5 | 0.01: -0.017 +- 0.031 |
+| 2 x the steps, 2 flyers | -0.098 +- 0.057, 12 and 3 | |
+
+Not built in: the same line sets the heat of small flyers, which were not tested ([TO_APPLY](../../../../docs/TO_APPLY.md)).

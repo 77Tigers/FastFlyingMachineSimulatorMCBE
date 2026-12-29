@@ -10,13 +10,13 @@ You give the builder the graph of a good flyer. It gives you back a flyer that i
 
 ## The short answer
 
-**The back of a record flyer has no spare blocks, and the builder can only find flyers that have some.**
+**The back of a record flyer has no spare blocks, and the builder is not precise enough for that.**
 
 - In the flyer above, the nine segments A to I weigh exactly 14 each. That is 126 blocks where 126 are allowed. Backs that the builder makes weigh 128 in total. It misses by two blocks.
 - Those nine are all that is missing. Give the builder A to I, nailed down, and it makes the other 12 segments from nothing as light as the record: **8 of 8 times**.
 - Without them it ends one PL too high, nearly always: 37 of 38 long builds at PL15, none at PL14. At 3 bps the same: 37 of 38 at PL11, one at PL10.
 
-So the graph is enough for a flyer one PL worse. For the last PL, nearly every block of the back has to be right at the same time.
+So at these speeds the graph is enough for a flyer one PL worse. For the last PL, nearly every block of the back has to be right at the same time. On some graphs at other speeds a long build does get there (section 2).
 
 ## How to read the numbers
 
@@ -127,6 +127,7 @@ I have not found a lighter flyer with this yet.
 | sometimes take a dearer side or power block | -0.06 ± 0.06 |
 | break and mend a flyer again and again | on 6 of 7 graphs worse than long new builds |
 | warmer or colder long builds | no gain |
+| start colder when going on from a flyer | -0.09 ± 0.04, with new flyers -0.06 ± 0.03, with 4 times the steps -0.10 ± 0.06: small but steady; not built in yet, as small flyers still have to be tested |
 | other turns for the 4 builders that share a flyer | 0.19 lighter with 5 seeds, 0.03 with 10 new ones |
 | nobody waits for the slowest builder | 4 to 13% faster, but 0.19 ± 0.09 heavier |
 | share out the moves more strictly in the cheapest way | -0.06 ± 0.09, held-out -0.01 ± 0.10 |
