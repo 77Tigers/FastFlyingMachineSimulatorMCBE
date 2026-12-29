@@ -29,7 +29,17 @@ export async function instance(module,page=alone){
     }};
 }
 
-const graphLines=(count,arrows,moves,cycle,dots)=>[`graph ${count} ${moves} ${cycle}`,...arrows.map(({src,dst,kind,moves})=>`arrow ${dst} ${kind} ${src<0?count+dotNumber(src):src} ${moves}`),...dots.map(dot=>`dot ${dot.join(' ')}`)];
+/** The fewest cycles in which every arrow acts a whole number of times: 1, or 2 if there is one that acts every other cycle. */
+function wholeAfter(arrows){
+  let cycles=1;
+  while(arrows.some(({moves})=>Math.abs(moves*cycles-Math.round(moves*cycles))>cycles*1e-6))cycles++;
+  return cycles;
+}
+// The constructor counts in whole numbers.
+function graphLines(count,arrows,moves,cycle,dots){
+  const over=wholeAfter(arrows);
+  return [`graph ${count} ${moves} ${cycle} ${over}`,...arrows.map(({src,dst,kind,moves})=>`arrow ${dst} ${kind} ${src<0?count+dotNumber(src):src} ${Math.round(moves*over)}`),...dots.map(dot=>`dot ${dot.join(' ')}`)];
+}
 function answer({call,output},name,lines){
   const good=call(name,new TextEncoder().encode(lines.join('\n'))),out=new TextDecoder().decode(output());
   if(!good)throw Error(out);

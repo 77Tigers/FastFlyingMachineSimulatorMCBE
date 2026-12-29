@@ -13,13 +13,13 @@ const FREE: usize = 3;
 /// Pistons per power block, at best (the lightest builds of 21 of 22 graphs).
 const SHARE: usize = 2;
 
-/// Node `src`, a segment or a dot (see `timing::Arrow`), pushes or pulls segment `dst` so many times per cycle. A part of a move: not in every cycle.
+/// Node `src`, a segment or a dot (see `timing::Arrow`), pushes or pulls segment `dst` so many times in `Graph::over` cycles.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Edge {
     pub src: usize,
     pub dst: usize,
     pub pull: bool,
-    pub moves: f64,
+    pub moves: u32,
 }
 
 /// A graph in which every segment moves so many times in a cycle of so many rt. Segments that get fewer moves are unfinished.
@@ -29,8 +29,10 @@ pub struct Graph {
     pub arrows: Vec<Edge>,
     /// Per dot the segments that may bring its pistons.
     pub dots: Vec<Bits>,
-    pub moves: f64,
-    pub cycle: f64,
+    pub moves: u32,
+    pub cycle: u32,
+    /// The arrows are counted over so many cycles: 1, or more if some of them do not act in every cycle.
+    pub over: u32,
 }
 
 /// What an estimate should do besides.
@@ -251,13 +253,13 @@ fn solve(links: &[Reach], base: &[f64], bridge: impl Fn(usize, usize) -> f64) ->
 /// it was drawn. Nodes that still look the same when their neighbours, and theirs, are compared are told apart one by one. Returns the new
 /// number of every segment and then of every dot.
 fn shape(graph: &Graph) -> Vec<usize> {
-    type Looks = Vec<(usize, Vec<(bool, bool, u64, usize)>)>;
+    type Looks = Vec<(usize, Vec<(bool, bool, u32, usize)>)>;
     let size = graph.count + graph.dots.len();
     let mut near = vec![vec![]; size];
-    let lines = graph.dots.iter().enumerate().flat_map(|(k, dot)| dot.iter().map(move |src| Edge { src, dst: graph.count + k, pull: false, moves: 0.0 }));
+    let lines = graph.dots.iter().enumerate().flat_map(|(k, dot)| dot.iter().map(move |src| Edge { src, dst: graph.count + k, pull: false, moves: 0 }));
     for e in graph.arrows.iter().copied().chain(lines) {
-        near[e.src].push((true, e.pull, e.moves.to_bits(), e.dst));
-        near[e.dst].push((false, e.pull, e.moves.to_bits(), e.src));
+        near[e.src].push((true, e.pull, e.moves, e.dst));
+        near[e.dst].push((false, e.pull, e.moves, e.src));
     }
     let refine = |mut color: Vec<usize>| -> (Vec<usize>, Looks) {
         let mut kinds = color.iter().collect::<BTreeSet<_>>().len();
@@ -318,10 +320,11 @@ impl<'a> Measure<'a> {
         let (mut brought, mut pushed, mut pulled) = (vec![0.0; graph.count], vec![0.0; graph.count], vec![0.0; graph.count]);
         for e in &graph.arrows {
             let from = graph.bringers(e);
-            from.iter().for_each(|src| brought[src] += e.moves / from.count() as f64);
-            (if e.pull { &mut pulled } else { &mut pushed })[e.dst] += e.moves;
+            from.iter().for_each(|src| brought[src] += graph.often(e) / from.count() as f64);
+            (if e.pull { &mut pulled } else { &mut pushed })[e.dst] += f64::from(e.moves);
         }
-        let spare = graph.cycle - 2.0 * graph.moves;
+        pushed.iter_mut().chain(&mut pulled).for_each(|n| *n /= f64::from(graph.over));
+        let spare = f64::from(graph.cycle) - 2.0 * f64::from(graph.moves);
         let rounds = if spare >= 1.0 { (4.0 / spare).max(1.0).ceil() } else { 1.0 };
         let blocks = (0..graph.count).map(|i| {
             let from = graph.arrows.iter().filter(|e| e.dst == i && e.pull).count();
@@ -365,7 +368,7 @@ impl<'a> Measure<'a> {
     /// Without a timing: a pushed segment sits a step ahead of the one that brought the piston, a pulled one as far behind. Arrows from
     /// dots say nothing then. Also the arrows on loops whose steps do not add up to whole blocks.
     fn places(&self) -> (Vec<Reach>, Vec<usize>) {
-        let (count, step) = (self.graph.count, 1.0 + 4.0 * self.graph.moves / self.graph.cycle);
+        let (count, step) = (self.graph.count, 1.0 + 4.0 * f64::from(self.graph.moves) / f64::from(self.graph.cycle));
         let arrows: Vec<(usize, &Edge)> = self.graph.arrows.iter().enumerate().filter(|one| one.1.src < count).collect();
         let wrap = |value: f64| value.rem_euclid(1.0);
         let signed = |e: &Edge| if e.pull { -step } else { step };
@@ -441,7 +444,7 @@ impl<'a> Measure<'a> {
     fn weigh(&self, timing: Option<&Schedule>) -> (Sizes, Vec<Parts>, Vec<usize>) {
         let count = self.graph.count;
         let (links, open) = timing.map_or_else(|| self.places(), |timing| (Self::reaches(timing), vec![]));
-        let carried = timing.map_or_else(|| self.brought.iter().map(|n| n.max(self.graph.moves - 1.0)).collect(), super::schedule::Schedule::carried);
+        let carried = timing.map_or_else(|| self.brought.iter().map(|n| n.max(f64::from(self.graph.moves) - 1.0)).collect(), super::schedule::Schedule::carried);
         let hold = timing.map_or(vec![0.0; count], |timing| Self::beside(timing, &links));
         // One that shoves makes several moves, so then there are fewer pistons than moves.
         let blocks = timing.map_or_else(|| self.blocks.clone(), |timing| (0..count).map(|i| {
@@ -454,7 +457,7 @@ impl<'a> Measure<'a> {
         let base: Vec<f64> = parts.iter().map(|part| part.glue + part.redstone + part.pistons).collect();
         // One block further is one block, with room around it. More takes a bridge with places to hold the pistons at the far end, or just the
         // length if that is more. Glue that holds a pusher is part of the bridge.
-        let held: Vec<f64> = (0..count).map(|i| self.graph.arrows.iter().filter(|e| self.graph.bringers(e).has(i)).map(|e| e.moves).min_by(f64::total_cmp).unwrap_or(0.0) * self.rounds).collect();
+        let held: Vec<f64> = (0..count).map(|i| self.graph.arrows.iter().filter(|e| self.graph.bringers(e).has(i)).map(|e| self.graph.often(e)).min_by(f64::total_cmp).unwrap_or(0.0) * self.rounds).collect();
         let mut sizes = solve(&links, &base, |i, n| if n < 2 { n as f64 } else { ((held[i] / 2.0).ceil() + 2.0).max(n as f64) - f64::from(u8::from(hold[i] > 0.0)) });
         if let Some(timing) = timing {
             self.apart(&links, &mut sizes, &mut parts);
@@ -583,7 +586,7 @@ impl<'a> Measure<'a> {
         let mut needs: Vec<Vec<Place>> = match timing {
             None => self.graph.arrows.iter().filter(|e| self.alone(e)).flat_map(|e| {
                 let anywhere = (0..self.graph.count).map(|z| Place { z, observer: false, far: 0.0, low: 0.0, high: 0.0 }).collect();
-                vec![anywhere; e.moves.ceil() as usize * rounds]
+                vec![anywhere; e.moves.div_ceil(self.graph.over) as usize * rounds]
             }).collect(),
             // A power block sits beside the piston when that fires. If its segment does not reach to within a block of there, it needs that much more
             // glue. An observer faces glue beside the piston: glue that is there anyway, if it is of one of the two segments of the arrow.
@@ -623,15 +626,14 @@ impl<'a> Measure<'a> {
     }
 
     fn estimate(&self, wish: &Wish) -> Estimate {
-        let Graph { count, ref arrows, moves, cycle, .. } = *self.graph;
-        let whole = |n: f64| n.fract() == 0.0 && n >= 0.0;
-        let all_whole = arrows.iter().all(|e| whole(e.moves)) && whole(moves) && whole(cycle);
+        let Graph { count, ref arrows, moves, cycle, over, .. } = *self.graph;
+        let every = over == 1; // each arrow does the same in every cycle
         let list: Vec<Arrow> = arrows.iter().enumerate().flat_map(|(of, e)| {
             let from = self.graph.bringers(e);
             from.iter().map(|src| Arrow { src, dst: e.dst, pull: e.pull, moves: e.moves as usize, of, sure: from.count() == 1 }).collect::<Vec<_>>()
         }).collect();
-        let finished = (0..count).all(|i| self.pushed[i] + self.pulled[i] == moves);
-        let alone: f64 = arrows.iter().filter(|e| self.alone(e)).map(|e| e.moves * self.rounds).sum();
+        let finished = (0..count).all(|i| arrows.iter().filter(|e| e.dst == i).map(|e| e.moves).sum::<u32>() == moves * over);
+        let alone: f64 = arrows.iter().filter(|e| self.alone(e)).map(|e| self.graph.often(e) * self.rounds).sum();
         let of = |timing: &Schedule| {
             let sizes = self.weigh(Some(timing)).0;
             (sizes.pl(), sizes.loads.iter().map(|load| 1.6_f64.powf(*load)).sum()) // all segments count a bit
@@ -640,7 +642,7 @@ impl<'a> Measure<'a> {
         // One that shoves makes many moves, so then this is all that is certain.
         let shoving = Weigh { blocks: (0..count).map(|i| Self::blocks(self.pushed[i].min(1.0), self.pulled[i] * self.rounds, f64::from(u8::from(self.pulled[i] > 0.0))).0).collect(), power: 0.0, of: &of };
         let task = Task { count, arrows: &list, moves: moves as usize, c: cycle as i32, avoid: &wish.avoid, prefer: &wish.prefer };
-        let mut timing = Err(Failed { reason: Reason::Input, complete: false, cut: all_whole });
+        let mut timing = Err(Failed { reason: Reason::Input, complete: false, cut: every });
         let (mut words, mut certain) = (WORDS, true);
         let find = |kinds, words, below, much| schedule(task, Limits { steps: much * wish.steps.unwrap_or(STEPS), kinds, words, below }, if kinds.shoves { &shoving } else { &weigh });
         while let Err(Failed { cut: true, .. }) = timing {
@@ -659,7 +661,7 @@ impl<'a> Measure<'a> {
             words *= 4;
         }
         // Is it lighter with pistons that shove?
-        if all_whole {
+        if every {
             let best = timing.as_ref().map_or(f64::INFINITY, |timing| of(timing).0);
             let all = Kinds { glue: true, odd: true, shoves: true, others: 0 };
             let shoves = find(all, WORDS, best, 1);
@@ -787,6 +789,11 @@ pub fn estimate(graph: &Graph, wish: &Wish) -> Estimate {
 }
 
 impl Graph {
+    /// How often an arrow acts per cycle.
+    fn often(&self, arrow: &Edge) -> f64 {
+        f64::from(arrow.moves) / f64::from(self.over)
+    }
+
     /// The strain of all arrows at every segment.
     fn torn(&self, strain: &[f64]) -> Vec<f64> {
         let mut own = vec![0.0; self.count];
@@ -803,18 +810,21 @@ impl Graph {
         timing::bringers(self.count, &self.dots, arrow.src)
     }
 
-    /// Reads a graph, and what is wished for: a line "graph COUNT MOVES CYCLE", a line "arrow DST push SRC MOVES" per arrow, "dot 0 2" for a dot
+    /// Reads a graph, and what is wished for: a line "graph COUNT MOVES CYCLE [OVER]", a line "arrow DST push SRC MOVES" per arrow (its moves in OVER cycles, usually 1), "dot 0 2" for a dot
     /// with lines from segments 0 and 2, and maybe "steps N", "avoid WORD..." (more than once) and "prefer WORD...", with a dash for a segment without one.
     pub fn read(text: &str) -> Result<(Self, Wish), String> {
         let (mut graph, mut wish) = (Graph::default(), Wish::default());
         for line in text.lines() {
             let part: Vec<&str> = line.split_ascii_whitespace().collect();
             let bad = || format!("bad line: {line}");
-            let number = |i: usize| part.get(i).and_then(|p| p.parse::<f64>().ok()).filter(|n| n.is_finite() && *n >= 0.0).ok_or_else(bad);
+            let number = |i: usize| part.get(i).and_then(|p| p.parse::<u32>().ok()).ok_or_else(bad);
             let words = || part[1..].iter().map(|w| (*w != "-").then(|| word(w)));
             match part.first().copied() {
                 None => {}
-                Some("graph") => (graph.count, graph.moves, graph.cycle) = (number(1)? as usize, number(2)?, number(3)?),
+                Some("graph") => {
+                    (graph.count, graph.moves, graph.cycle) = (number(1)? as usize, number(2)?, number(3)?);
+                    graph.over = if part.len() > 4 { number(4)?.max(1) } else { 1 };
+                }
                 Some("arrow") => graph.arrows.push(Edge { dst: number(1)? as usize, pull: part[2] == "pull", src: number(3)? as usize, moves: number(4)? }),
                 Some("dot") => graph.dots.push(timing::dot(&part[1..]).ok_or_else(bad)?),
                 Some("steps") => wish.steps = Some(number(1)? as usize),
@@ -857,7 +867,7 @@ impl Estimate {
     pub fn burden(&self, graph: &Graph) -> f64 {
         const BASE: f64 = 1.75;
         let mut pulls = vec![0.0; graph.count];
-        graph.arrows.iter().filter(|e| e.pull).for_each(|e| pulls[e.dst] += e.moves);
+        graph.arrows.iter().filter(|e| e.pull).for_each(|e| pulls[e.dst] += graph.often(e));
         let weights = self.sizes.loads.iter().zip(graph.torn(&self.strain)).zip(pulls);
         weights.map(|((load, torn), pulls)| BASE.powf(load + 0.72 * torn.sqrt() + if pulls > 1.0 { 1.25 } else { 0.0 })).sum::<f64>().log(BASE)
     }
@@ -900,7 +910,7 @@ mod tests {
             let (src, dst) = ends.split_once(['>', '<']).unwrap();
             Edge { src: src.parse().unwrap(), dst: dst.parse().unwrap(), pull: ends.contains('<'), moves: moves.parse().unwrap() }
         }).collect();
-        Graph { count, arrows, dots: vec![], moves: moves.into(), cycle: cycle.into() }
+        Graph { count, arrows, dots: vec![], moves, cycle, over: 1 }
     }
     fn ring(count: usize, kind: char, moves: u32, cycle: u32) -> Graph {
         let arrows: Vec<String> = (0..count).map(|i| format!("{i}{kind}{} {moves}", (i + 1) % count)).collect();
@@ -1021,12 +1031,19 @@ mod tests {
 
     #[test]
     fn parts_of_moves_have_no_timing() {
-        let edges = |moves: [f64; 2]| {
-            let mut graph = graph(4, "0>1, 2<1, 1>0 2, 1>2 2, 2>3 2", 2, 8);
-            (graph.arrows[0].moves, graph.arrows[1].moves) = (moves[0], moves[1]);
-            estimate(&graph, &Wish::default()).timing.map_err(|failed| failed.reason)
-        };
-        assert!(edges([1.0, 1.0]).is_ok() && edges([1.5, 0.5]).is_err_and(|reason| reason == Reason::Input));
+        let reason = |text: &str| estimate(&Graph::read(text).unwrap().0, &Wish::default()).timing.map_err(|failed| failed.reason);
+        assert!(reason("graph 4 2 8\narrow 1 push 0 1\narrow 1 pull 2 1\narrow 0 push 1 2\narrow 2 push 1 2\narrow 3 push 2 2").is_ok());
+        let halves = reason("graph 4 2 8 2\narrow 1 push 0 3\narrow 1 pull 2 1\narrow 0 push 1 4\narrow 2 push 1 4\narrow 3 push 2 4");
+        assert!(halves.is_err_and(|reason| reason == Reason::Input));
+    }
+
+    #[test]
+    fn three_thirds_are_a_whole_move() {
+        let back = "arrow 1 push 0 3\narrow 2 push 0 3\narrow 3 push 0 3";
+        let power = |text: &str| estimate(&Graph::read(text).unwrap().0, &Wish::default()).parts.iter().map(|part| part.power).sum::<f64>();
+        let thirds = power(&format!("graph 4 1 6 3\narrow 0 push 1 1\narrow 0 push 2 1\narrow 0 push 3 1\n{back}"));
+        let halves = power("graph 3 1 6 2\narrow 0 push 1 1\narrow 0 push 2 1\narrow 1 push 0 2\narrow 2 push 0 2");
+        assert!(halves > 0.0 && thirds >= halves);
     }
 
     #[test]

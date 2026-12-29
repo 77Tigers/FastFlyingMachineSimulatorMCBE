@@ -10,6 +10,7 @@
 | 3. Where the 7 blocks too many are; the PL14 record taken apart to a plain loop (30 min) | done, see NOTES |
 | 4. About 10 weird, pretty backs, 3 or 4 steps each, then the best 2 or 3 and an odd one | done (NOTES 4, 5, 8) |
 | 5. A step that keeps working goes into breed.py, test at 3 bps | the better `burden` (NOTES 7), applied |
-| 6. Last long builds near the roots without a loop, then report with pictures, notes, research log, push | open |
+| 6. Last long builds near the roots without a loop, notes, research log, whole numbers in the estimate | done |
+| 7. Trick chosen by the user, first the power block that goes along with several segments in turn: what would it save in the records? Then the report at midnight | open |
 
 ## Later

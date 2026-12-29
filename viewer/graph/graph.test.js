@@ -247,7 +247,10 @@ test('says which arrows go with all moves in a row',()=>{
   const sent=[],find=rowsFinder({call:(name,text)=>(sent.push(name,new TextDecoder().decode(text)),true),output:()=>new TextEncoder().encode('{"push":[[1],[]],"pull":[[],[]]}')});
   const got=find(2,[{src:0,dst:1,kind:'push',moves:3},{src:-1,dst:0,kind:'pull',moves:1}],4,12,{dots:[[0,1]]});
   assert.deepEqual(got.push,[[1],[]]);
-  assert.deepEqual(sent,['gc_rows','graph 2 4 12\narrow 1 push 0 3\narrow 0 pull 2 1\ndot 0 1']);
+  assert.deepEqual(sent,['gc_rows','graph 2 4 12 1\narrow 1 push 0 3\narrow 0 pull 2 1\ndot 0 1']);
+  // Parts of moves go there as whole numbers, counted over more cycles.
+  find(2,[{src:0,dst:1,kind:'push',moves:.5},{src:1,dst:0,kind:'pull',moves:.333333}],1,6);
+  assert.equal(sent.at(-1),'graph 2 1 6 6\narrow 1 push 0 3\narrow 0 pull 1 2');
 });
 
 test('a move too many is wrong at its own segment and changes nothing for the others',()=>{

@@ -159,6 +159,21 @@ A second root or a loop costs 0.6 to 2 PL. Not every kind was tried equally ofte
 
 **3 bps, the same deepening** (40, 14, 5 graphs; 3 builds of 768,000 steps): 10.50 with 21 segments, 10.67 with 19 and with 18, 10.75, 10.80. PL11; the PL10 records are 9.92 and 10.0. The ones that climb.py found from the records are the best, trees from the rule alone 0.1 to 0.3 behind.
 
+**Last round: only graphs without a triangle.** Around four graphs with one root and no loop (13,600 graphs, 96 built with 96,000 steps, 20 with 384,000, 5 with 1,152,000): all of the longest ones PL15 with two or three segments at 15, 10 or more blocks too many for PL13. **No PL13 today, and no new PL14.**
+
+## 9. What the builder cannot do
+Listed from its rules (`import.rs`, `physics.rs`, `behaviours.rs`), after a question of the user, who chose three of them:
+1. **A redstone block or observer that goes along with different segments in turn** (pistons can): power at times at which no single segment has it, and two segments share its weight. First.
+2. **A piston that pushes a piston**: section 2.
+3. **Power through the glue of any segment**: an observer may now only power a piston through glue of the segment that brings that piston.
+
+Which real flyers do such things: of the 334 in the bank the builder can go on from 295 as they are, 35 were too slow to read, and only 4 have pistons that it cannot make: in all 4 *something else powers it*, among them the PL7 at 2.5 bps (`tm_7pl_2.5bps`). So more ways to get power is what real flyers have and the builder does not. A power block that several segments take in turn is in no whole flyer of the repo. The bank says little about new tricks, though, as most of it was made with this builder.
+
+Dropped by the user: one piston for two segments, one piston at two blocks of a segment, pushers of different segments that take turns by the order of updates, shoves only now and then, extensions that fail on purpose, sideways pistons, flyers that never repeat.
+Dropped by counting: **a segment that goes back a block for a moment**. Back and forth takes 4 rt more, and with N moves in 2N + 4 rt (2.5, 3, 3.33 bps) that is all the rest there is: the segment never stands still, so its redstone never has power. Only for slower flyers.
+
+`moves` and `cycle` of a graph in the estimate were floating-point numbers since the port from JavaScript, for arrows that do not act in every cycle. Three times a third was then 0.999999 and not a whole move, so the graph counted as unfinished and a power block was missing. Now they are whole numbers, counted over so many cycles (`Graph::over`). 300 usual graphs at five speeds: the same answers as before.
+
 ## Pictures
 ![Ring of 9, where it began and where it ended](pics/ring_of_9.png)
 
