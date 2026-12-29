@@ -1,0 +1,29 @@
+# Why does the builder struggle with large flyers? (2026-12-29)
+Test object: a graph with 39 segments at 3.33 bps for which a flyer of level 15.0 exists (`few3_2/flyers/5_179848588982.flyer` of the special front), while builds from nothing end at 16.0 to 17.5. Steps are 12,000 per 10 segments, one builder, if nothing else is said. Logs in `out/` (not in git).
+
+**1. Where (`where.py`).** 15 builds from nothing (13 more were cut off by a time limit). The heavy segments are not spread: segment 0 is above PL16 in 13, segment 1 in 11, the back in 10; 17 of the 39 never. So it is not bad luck that adds up with the size.
+
+**2. The back first, then the chains (`stages.py`): much worse.** 20.0 against 16.9 (middle of 12 and 14 builds). The cut graph with 14 segments is heavier by itself (17.5 to 18.7), as what stays has to make the moves of what went. That says something about this way of cutting only.
+
+**3. Heat (`heat.py`): not it.** A change may make the whole flyer 10% dearer at the start, whatever its size, so I expected large ones to be shaken too hard. Middle of 12 builds:
+
+| segments | 0.025 | 0.05 | 0.1 (now) | 0.2 | 0.4 |
+|---|---|---|---|---|---|
+| 19 | 15.67 | 15.67 | 15.67 | 15.8 | 15.8 |
+| 22 | 15.67 | 15.67 | 15.5 | 15.67 | 15.8 |
+| 28 | 15.5 | 15.75 | 15.5 | | |
+| 39 | 16.83 | 16.67 | 16.89 | 16.8 | 17.0 |
+
+**4. More work at the back (`back_only.py`, asked by the user): no difference.** 20,000 more steps on each of the 15 finished builds, 3 times, everywhere or only up to 4 pushes from the back with the rest `fixed`: the middle gain is 0 both times, the best 1.0 and 0.75. (4 of the 15 cannot be gone on from with `fixed`; not looked into.) The builder already chooses its place by the price of the segments, so the back has most of the work. Once built, it is stuck.
+
+**5. Longer chains in front (`longer.py`, asked by the user): they only bring steps.** The PL14 record (21 segments) with chain ends up to 8 longer. Our searches give steps per segment, and most of them go to the back. PL15 or lower:
+
+| | 21 segments | 37 segments |
+|---|---|---|
+| steps of 21 segments | 3 of 10 | 2 of 10 |
+| steps in proportion | 3 of 10 | 7 of 10 |
+| both the steps of 37 | **13 of 28** | **12 of 28** |
+
+The lightest are at 14.67 both times. Too short does hurt: with 15 segments 1 of 20. For the 19-segment flyer with the odd back the length does nothing from 13 to 35 segments, with either number of steps. Tested on two graphs.
+
+**What this means.** Neither heat nor the share of the work nor the length explains the gap of the 39 segments; how a flyer lies after the start does, most likely (see also the study of layouts, 2026-12-26). The 15.0 flyer was not built from nothing either, but by going on from the blocks of flyers with other graphs. Not tested yet: more starts, each short, and only the best go on, for large graphs.
