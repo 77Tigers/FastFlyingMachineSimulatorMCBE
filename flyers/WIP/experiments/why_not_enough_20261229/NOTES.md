@@ -69,3 +69,53 @@ Pistons that push, pull or are carried by k segments that hang together are take
 ## 6. Loosen it again: no
 Take out the connections in the middle of a build, change the loose flyer, connect it again (`CYCLE`): 4 graphs, 4 seeds, no gain in any round. A loose flyer looks 1 to 2 lighter than it can be, and connecting it costs 4 to 8 at once.
 Also no gain: four times the steps for the loose flyer (`LOOSE=4`: its level gets 1 to 3 lower, the end is the same).
+
+## 7. A hole that is filled wrongly stays wrong, whatever the steps
+Six graphs without ring13, 6 seeds; as light as in the bank again, of 36:
+
+| steps (times the usual) | 1 segment out | 2 | 4 | from nothing |
+|---|---|---|---|---|
+| 0.5 | 16 | 10 | 3 | 0 |
+| 2 | 19 | 9 | 6 | 1 |
+| 4 | 16 | 12 | 6 | 2 |
+
+**Eight times the steps mend no more flyers with one segment out.** So it is a wall and not a slope: it depends on how the hole is filled first, and no later change gets out of a wrong one. Which holes work differs from seed to seed (seed = which segment).
+By the way three flyers came out lighter than the one that was broken: loop_of_9 at 3.89 bps with **PL26** instead of 27 (4 segments out, banked), and 28.83 and 29.00 instead of 29.67 on loop of 5 (still PL30).
+
+## 8. Nested builds: no
+`NEST=n/m`: n of 1000 turns take out everything around one heavy segment, work on that part alone for m placements with its own small heat, and only then look whether the flyer is lighter. 40 to 50% of them are accepted, nearly all as lighter.
+- Whole builds, 16 graphs, 6 seeds, 0.5 times the usual steps: 20/200 +0.09 +- 0.05, 50/100 +0.06 +- 0.05, 100/50 +0.10 +- 0.03, 100/200 +0.24 +- 0.06 (two builds found nothing).
+- Twice the usual steps, 6 graphs: 20/200 -0.08 +- 0.06, 100/100 +0.07 +- 0.02.
+- One segment out of a good flyer: 16, 17 and 17 of 36 as light again, without it 19. So it does not mend holes either. (An older test with the same outcome: `lab-glue`, beam; and [why_big](../next_step_20261225/why_big/REPORT.md).)
+
+## 9. In what are good flyers different from built ones?
+17 graphs of the bank, 8 builds each with the usual steps, 28 numbers ([features.py](features.py)), so one or two of them may be luck:
+
+| | bank | built | bank lower / higher in | correlation with the level among the built |
+|---|---|---|---|---|
+| glue per piston | 1.79 | 1.95 | 16 / 1 | +0.53 +- 0.06 |
+| only connecting glue per piston | 0.55 | 0.65 | 14 / 2 | +0.38 +- 0.08 |
+| **power blocks that feed one piston only** | 35% | 41% | **16 / 1** | +0.30 +- 0.08 |
+| pistons per power block | 1.97 | 1.83 | 3 / 14 | -0.29 +- 0.08 |
+| pistons per block that holds them | 1.48 | 1.41 | 2 / 12 | -0.12 +- 0.07 |
+| lanes per segment | 7.5 | 8.0 | 11 / 1 | +0.42 +- 0.05 |
+
+No difference: which segment gives the power, which kind of power, how far the pushed block is, how close pistons stand, the box of the flyer, the size of the shares. So good flyers **share** more: power first, then holders. Whether that is a cause is test 10.
+
+## 10. Power that feeds one piston only made dearer: no
+`LONE=x`: the energy is multiplied by 1 + x * (lone power blocks) / (segments), the whole time or fading to nothing over the rounds. 16 graphs, 6 seeds: 0.3 +0.01 +- 0.06, 1 +0.17 +- 0.06, fading 0.3 -0.01 +- 0.05, 1 0.00 +- 0.07, 3 +0.13 +- 0.06. Good flyers share power because they are good, not the other way round.
+
+## 11. Which holes can be filled: the back never, the chains always
+[holes.py](holes.py): one segment out (7 to 14 pistons), 0.1 times the usual steps, every segment 4 times. "As light again":
+- twenty-one (PL14): 12 of 21 segments always or nearly (4/4 or 3/4), 8 never, 1 once. Never: 0, 3, 4, 5, 6, 7, 9, 12: all in the back. The chains always.
+- nineteen (PL10): 8 always or nearly, 6 never.
+- loop of 9: the chain 8 to 11 and 13 always, the loop itself 2 of 36.
+
+It hardly depends on luck: the same hole is filled in 8 of 8 builds or in 0 of 8 (earlier run with 8 random holes on 6 graphs). So **the back of a record is one precise piece, the chains in front of it are not**, and "4 segments out" fails when it hits the back.
+
+**With the places of the missing pistons known** (`KNOW=hole`: kind and place are fixed, only the glue beside them, power and connections are free): twenty-one is as light again in 59 of 84 builds (without that knowledge 47), nineteen in 56 of 76 (37). **But two holes cannot be filled at all**, although every
+piston has its place and the rest is as it was: 0 and 12 on twenty-one (and 0 on loop of 9), in hundreds of tries.
+Reading the code says why: for a piston in a certain place the builder always takes the *cheapest* side and the *cheapest* power, a dearer one never, and only equal ones at random. When the right one costs a block more at that moment, it cannot be found.
+
+## 12. Sometimes a dearer side or power block: no gain in whole builds
+`WILD=p/b`: in p% of the placements every side and power block may look up to b blocks dearer. 16 graphs, 6 seeds: 10/2 -0.06 +- 0.06, 25/1 +0.01 +- 0.08, 50/2 +0.07 +- 0.08.

@@ -19,7 +19,7 @@ def one(exe, name, seed, factor, way):
     words = [l for l in open(timing(name)) if l.startswith('word')]; steps = int(factor * 4_000_000 / (40 + sum(w.count('1') for w in words)))
     env = settings(way, name)
     start = ['--from', bank(name)] if env.pop('FROM', None) else []
-    if 'BREAK' in env: env['BREAK_SEED'] = str(seed)
+    if 'BREAK' in env: env.setdefault('BREAK_SEED', str(seed))
     path = f'{HERE}/out/{os.getpid()}_{name}_{seed}_{abs(hash(way))}.flyer'; began = time.time()
     said = subprocess.run([exe, 'build', '--timing', timing(name), '--steps', str(steps), '--seed', str(seed), '-o', path, *start], capture_output=True, text=True, env=dict(os.environ, **env))
     loads = graphs.loads_in(said.stdout) if '(0 problems)' in said.stdout else None
