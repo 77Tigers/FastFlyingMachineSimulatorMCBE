@@ -66,7 +66,7 @@ Really the same is much worse: below the floor the builder then does not see whi
 - The floor followed the flyer, in whole blocks and at most 7 times (once per round, none in the first): 3 under the PL that the flyer has then. A floor that starts high and comes down slowly by a plan of its own is not tested.
 - Size is not what decides: `wave7_3p75` has 7 segments and is 1.25 away, `ring13_40_13` 13 segments and 3.9, `loop_of_9_and_chain_389` 14 segments and 3.0. These are small and quick to build, so good for finding out what the builder cannot do. `graph-construct read` takes all three as a whole, so the builder can go on from them: they have nothing that it does not know.
 
-**13. Why do small fast flyers not come back? (first look)** `graph-construct parts`, summed over all segments: the flyer of the bank and three builds with the usual steps (12 had half of them).
+**13. Why do small fast flyers not come back? (first look)** `graph-construct parts`, summed over all segments: the flyer of the bank and three builds as the command does them without `--steps` (a series, see 14; 12 had single builds of half the usual steps).
 
 | | glue for pistons and power | connecting glue | power | pistons | PL |
 |---|---|---|---|---|---|
@@ -80,5 +80,16 @@ Really the same is much worse: below the floor the builder then does not see whi
 - Pistons and power are about the same. The weight is glue that only connects: the pieces of a segment lie too far apart.
 - It is luck to a good part: 60 builds of `wave7` give PL23 8 times, 24 26 times, up to 28 5 times. The flyers of the bank are the lightest of very many builds, so a usual build has to be heavier. With 6 builds of half the steps 12 is hard on them. **With 4 times the usual steps `wave7` is at PL23 in 18 of 24 builds and never above 24.** Its PL23 flyers have many different outlines (12 to 14 long, 5 to 10 wide), so there is not one right shape.
 - Loops (idea of the user): in 12 the middle gap is 0.9 to 3.9 for the 9 graphs with nothing but push loops at the back, and 0.9 to 2.9 for the 9 graphs with a pulled back from 3 bps on or with 23 segments. At 3.57 bps the loop of 6 is closer (1.4) than the two pulled backs (2.3, 2.9). A loop of 36 is only 0.85 away. So the length of the loop does not explain it.
+
+**14. One long build beats the series of short ones (`one_long.py`).** Without `--steps` the command does what the page does (`Search` in `build/search.rs`): a new build, one that goes on, a new one, ..., every pair twice as long, until 3 times what the lowest PL took. Against single builds of so many times the usual steps, 8 builders, two at a time; middle seconds, middle level, PLs:
+
+| | series | 1x | 2x | 4x |
+|---|---|---|---|---|
+| wave7 (20 seeds) | 4.1 s, 23.50, PL23 in 4, up to 28 | 2.2 s, 23.25, 2 | **4.2 s, 22.92, 10, none above 24** | 7.4 s, 22.71, 16 |
+| loop of 9 (6) | 7.6 s, 28.75 | 3.0 s, 28.33 | **5.5 s, 28.00** | |
+| ring13 (6) | 38.8 s, 19.62 | 17.7 s, 19.83 | **25.4 s, 18.75** | |
+| PL14 graph, 21 segments (6) | 7.8 s, 15.50 | 3.3 s, 15.00 | **6.0 s, 14.94** | |
+
+On all four the single build of 2x is lighter than the series, in about the same time or less. On three of four so is 1x, in half the time. The searches (`breed.py`) are not touched by this, they give steps. Also with 4x: ring13 at PL18 in 1 of 6, the loop of 9 (5.7x) at PL27 in 1 of 6. Only 6 seeds for three of the graphs. What the series is good for: a first flyer at once, and it stops by itself. Next: a series that keeps that and loses less, over many graphs (`race`). `slow.patch` is the floor that comes down by a plan (`SLOW=HIGH,END,LOW`), not tested yet.
 
 **What this means.** Neither heat, nor the share of the work, nor the length of the chains, nor strangers in the way explain the gap. The hard part is a back of about 14 segments, and it is as hard without the rest. That makes a small test object, a build of 10 to 20 seconds, for changes of the builder. The 15.0 flyer was not built from nothing, but by going on from the blocks of flyers with other graphs. Not tested yet: more starts, each short, and only the best go on; a change that pushes others out of the way in a chain. Everything here is from one graph with 39 segments.

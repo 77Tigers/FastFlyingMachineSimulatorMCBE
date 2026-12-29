@@ -1,0 +1,117 @@
+diff --git a/tools/src/construct/build.rs b/tools/src/construct/build.rs
+index 16b9d265..8d2112bb 100644
+--- a/tools/src/construct/build.rs
++++ b/tools/src/construct/build.rs
+@@ -177,6 +177,8 @@ struct Builder<'a> {
+     plan: &'a Plan,
+     tables: &'a Tables,
+     price: Arc<Price>,
++    pick: Arc<Price>,
++    slow: Option<(f64, f64, f64, usize)>,
+     /// How often each segment was one of the heaviest lately, from 0 to 1.
+     heaviest: Vec<f64>,
+     n: usize,
+@@ -217,7 +219,7 @@ struct Builder<'a> {
+ 
+ impl<'a> Builder<'a> {
+     fn new(plan: &'a Plan, tables: &'a Tables, mix: &[usize], seed: u64) -> Self {
+-        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, steps_further: false, rich: false, points: false, loose: false, settled: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
++        Builder { plan, tables, price: Price::new(GROWTH.0), pick: Price::new(GROWTH.0), slow: None, heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, steps_further: false, rich: false, points: false, loose: false, settled: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
+     }
+ 
+     fn atoms(&self, state: &State) -> Vec<(Atom, At)> {
+diff --git a/tools/src/construct/build/price.rs b/tools/src/construct/build/price.rs
+index 709f8aed..3b1cc310 100644
+--- a/tools/src/construct/build/price.rs
++++ b/tools/src/construct/build/price.rs
+@@ -8,6 +8,10 @@ impl Price {
+     pub(super) fn new(growth: f64) -> Arc<Self> {
+         Arc::new(Price((0..1200).map(|weight| growth.powi(weight)).collect()))
+     }
++    /// Experiment: blocks up to `floor` cost only the part `low` of what they cost otherwise, those above it their full price.
++    pub(super) fn above(growth: f64, floor: f64, low: f64) -> Arc<Self> {
++        Arc::new(Price((0..1200).map(|w| low * growth.powi(w) + (1.0 - low) * (growth.powi(w) - growth.powf(floor)).max(0.0)).collect()))
++    }
+     pub(super) fn of(&self, load: usize) -> f64 {
+         // Beyond what a number can hold the last price counts for every block.
+         self.0.get(load).copied().unwrap_or_else(|| self.0[self.0.len() - 1] * (load + 2 - self.0.len()) as f64)
+diff --git a/tools/src/construct/build/search.rs b/tools/src/construct/build/search.rs
+index 2696d896..c0a76501 100644
+--- a/tools/src/construct/build/search.rs
++++ b/tools/src/construct/build/search.rs
+@@ -158,11 +158,22 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
+             improve(b, found, steps / ROUNDS / (count / size), heat, crew, team.clone(), Mixer((seed * count as u64 + team.start as u64) << 32 | (1 + round) as u64)).await;
+         }
+     };
+-    let (mut found, mut any) = (None, false);
++    let (mut found, mut any): (Option<Found>, bool) = (None, false);
+     // The lightest one so far: another flyer may go on in its place.
+     let mut best: Option<Found> = None;
++    let mut slow: Option<f64> = None;
+     for round in 0..ROUNDS {
+         b.price = Price::new(GROWTH.0 + (GROWTH.1 - GROWTH.0) * round as f64 / (ROUNDS - 1) as f64);
++        b.pick = b.price.clone();
++        if let (Some(found), Ok(how)) = (&found, std::env::var("FLOOR")) {
++            // "MARGIN,LOW": the floor is that much under the push limit that comes next.
++            let (margin, low) = how.split_once(',').unwrap();
++            let most = b.sums(&found.weights).into_iter().max().unwrap() as i32;
++            let new = Price::above(GROWTH.0 + (GROWTH.1 - GROWTH.0) * round as f64 / (ROUNDS - 1) as f64, f64::from(most - 1 - margin.parse::<i32>().unwrap()), low.parse().unwrap());
++            let at = std::env::var("FLOOR_AT").unwrap_or_default();
++            if at != "rest" { b.pick = new.clone(); }
++            if at != "pick" { b.price = new; }
++        }
+         for _ in 0..if round == 0 && b.points { PLANS } else { 0 } {
+             b.loose = true;
+             found = sorted(crew.share(0..count, b.first(steps / count / ROUNDS, None)).await).swap_remove(me / size);
+@@ -186,7 +197,19 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
+             if let Some(found) = &found { b.tell(found); }
+         }
+         if round > 0 || !b.points {
++            if let (Some(found), Ok(plan), true) = (&found, std::env::var("SLOW"), round > 0) {
++                let plan: Vec<f64> = plan.split(',').map(|x| x.parse().unwrap()).collect();
++                let begin = *slow.get_or_insert(b.sums(&found.weights).into_iter().max().unwrap() as f64);
++                b.slow = Some((begin + plan[0], begin + plan[1], plan[2], round));
++            }
+             better(&mut b, &mut found, round).await;
++            b.slow = None;
++        }
++        if let Some(found) = found.as_ref().filter(|_| std::env::var("SHOW").is_ok() && me == team.start) { eprintln!("round {round} team {} now {} best {}", me / size, b.sums(&found.weights).into_iter().max().unwrap(), found.rank[0]); }
++        if std::env::var("FLOOR").is_ok() || std::env::var("SLOW").is_ok() {
++            // Every team has another floor, so they are compared without any.
++            b.price = Price::new(GROWTH.0 + (GROWTH.1 - GROWTH.0) * round as f64 / (ROUNDS - 1) as f64);
++            if let Some(found) = &mut found { found.energy = b.energy(&found.weights); }
+         }
+         let mut flyers = sorted(all(found).await);
+         for one in flyers.iter().flatten() {
+@@ -207,7 +230,18 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
+ /// the same for the whole team.
+ async fn improve(b: &mut Builder<'_>, found: &mut Found, steps: usize, heat: (f64, f64), crew: &Crew<'_>, team: Range<usize>, mut same: Mixer) {
+     let mut done = 0;
++    let mut level = f64::INFINITY;
+     while done < steps {
++        if let Some((high, end, low, round)) = b.slow {
++            let part = ((round - 1) as f64 + done as f64 / steps as f64) / (ROUNDS - 1) as f64;
++            let floor = high + (end - high) * part.min(1.0);
++            if level - floor > 0.05 {
++                level = floor;
++                b.price = Price::above(GROWTH.0 + (GROWTH.1 - GROWTH.0) * part, floor, low);
++                b.pick = b.price.clone();
++                found.energy = b.energy(&found.weights);
++            }
++        }
+         let (from, heat) = (b.steps, heat.0 + (heat.1 - heat.0) * done as f64 / steps as f64);
+         let mut new = b.turn(found, heat);
+         // It is long, and nobody changes it.
+diff --git a/tools/src/construct/build/squeeze.rs b/tools/src/construct/build/squeeze.rs
+index 34a140b7..43a944ab 100644
+--- a/tools/src/construct/build/squeeze.rs
++++ b/tools/src/construct/build/squeeze.rs
+@@ -99,7 +99,7 @@ impl Builder<'_> {
+     /// A place in the flyer, mostly near one of the heavy segments.
+     pub(super) fn somewhere(&mut self, state: &State, weights: &Weights) -> At {
+         let loads = self.felt(weights);
+-        let prices: Vec<f64> = loads.iter().map(|&load| self.price.of(load)).collect();
++        let prices: Vec<f64> = loads.iter().map(|&load| self.pick.of(load)).collect();
+         let heavy = self.mixer.weighted(&prices);
+         let own: Vec<&Placed> = state.pistons.iter().filter(|p| self.plan.may_change(p.spot)).filter(|p| self.plan.world.pistons[p.spot].victim == heavy || p.needs.iter().any(|n| n.0 == heavy)).collect();
+         let mut any = || if own.is_empty() { state.pistons[self.mixer.below(state.pistons.len())].at } else { own[self.mixer.below(own.len())].at };
