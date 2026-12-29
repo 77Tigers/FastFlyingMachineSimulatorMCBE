@@ -27,10 +27,12 @@ def steps():
     good = [n for n in NAMES if n != 'pl18_ring13_40_13']; got = collections.defaultdict(list)
     for r in rows:
         if r['graph'] in good and r['way'] in ('SPOT=1000', 'SPOT=1000,HEAT=0.05') and r['exe'] in ('heat.exe', 'few.exe', 'lag.exe', 'dear.exe'): got[r['graph'], r['factor']].append(level(r['loads']))
-    fig, axes = plt.subplots(2, 3, figsize=(10, 5.2), sharex=True); f = [.5, 2, 8, 32]
+    for r in map(json.loads, open(f'{HERE}/out/long.jsonl')):
+        if r['name'] in good and r['how'] == 'long 128' and r['level']: got[r['name'], 128].append(r['level'])
+    fig, axes = plt.subplots(2, 3, figsize=(10, 5.2), sharex=True); f = [.5, 2, 8, 32, 128]
     for ax, n in zip(axes.flat, good):
         for x in f: ax.scatter([x] * len(got[n, x]), got[n, x], s=16, color=BLUE, alpha=.35, linewidth=0)
-        ax.plot([x for x in f if got[n, x]], [st.median(got[n, x]) for x in f if got[n, x]], color=BLUE, lw=2, marker='o', ms=6); ax.axhline(bank[n], color=ORANGE, lw=2); ax.set_xscale('log', base=2); ax.set_xticks(f, ['½', '2', '8', '32']); ax.set_title(NAMES[n]); ax.grid(axis='y', color=GRID); ax.set_axisbelow(True)
+        ax.plot([x for x in f if got[n, x]], [st.median(got[n, x]) for x in f if got[n, x]], color=BLUE, lw=2, marker='o', ms=6); ax.axhline(bank[n], color=ORANGE, lw=2); ax.set_xscale('log', base=2); ax.set_xticks(f, ['½', '2', '8', '32', '128']); ax.set_title(NAMES[n]); ax.grid(axis='y', color=GRID); ax.set_axisbelow(True)
     axes[0, 0].text(.5, bank[good[0]] + .06, 'flyer of the bank', color=INK, fontsize=9.5)
     axes[1, 1].set_xlabel('steps of the build (1: the usual, about 3 s with 8 threads)'); axes[0, 0].set_ylabel('PL with a fraction'); axes[1, 0].set_ylabel('PL with a fraction'); fig.tight_layout(); save(fig, '2_steps')
     return got
@@ -43,7 +45,7 @@ def holes():
     for y, (n, by) in enumerate(sorted(got.items(), key=lambda g: st.mean(map(st.mean, g[1].values())))):
         v = sorted(st.mean(x) for x in by.values()); a, c = sum(x == 0 for x in v) / len(v), sum(x == 1 for x in v) / len(v)
         for left, width, color in ((0, a, ORANGE), (a, 1 - a - c, '#d9d9d9'), (1 - c, c, BLUE)): ax.barh(y, max(0, width - .004), left=left, color=color, height=.7)
-        ax.text(-.01, y, NAMES.get(n, n.split('_', 1)[1].replace('_', ' ')), ha='right', va='center')
+        ax.text(-.01, y, NAMES.get(n, '19 other segments, 3 bps' if n == 'pl11_nineteen_segments_3bps' else n), ha='right', va='center')
     ax.set_yticks([]); ax.set_xlim(0, 1); ax.set_xticks([0, .5, 1], ['0', '50%', 'all segments']); ax.spines['left'].set_visible(False)
     ax.legend([plt.Rectangle((0, 0), 1, 1, color=c) for c in (ORANGE, '#d9d9d9', BLUE)], ['never as light again', 'sometimes', 'always'], loc='lower center', bbox_to_anchor=(.4, 1), ncol=3); save(fig, '3_holes')
 def walls():
@@ -53,5 +55,16 @@ def walls():
         v = [st.mean(level(r['loads']) <= bank[r['graph']] + 1e-6 for r in rows if r['way'] == way and r['factor'] == x and r['graph'] in six and r['exe'] in ('keep.exe', 'cycle.exe') and r['seed'] <= 6) for x in f]
         ax.plot(f, v, color=color, lw=2, marker='o', ms=7); ax.text(4.25, v[-1], title, va='center')
     ax.set_xscale('log', base=2); ax.set_xticks(f, ['½', '2', '4']); ax.set_ylim(0, 1); ax.set_yticks([0, .5, 1], ['0', '50%', '100%']); ax.grid(axis='y', color=GRID); ax.set_axisbelow(True); ax.set_xlabel('steps (1: the usual)'); ax.set_title('Builds that are as light as the good flyer again'); save(fig, '4_walls')
+def spare():
+    """What decides whether a hole can be filled (out/slack.json of slack.py, and the outcome of tight.py)."""
+    rows = json.load(open(f'{HERE}/out/slack.json')); fig, axes = plt.subplots(1, 3, figsize=(11, 3.6), sharey=True, gridspec_kw=dict(width_ratios=[5, 4, 2.4]))
+    for ax, k, top, title in ((axes[0], 3, 4, 'Spare blocks of the segment'), (axes[1], 5, 4, 'Segments that it pushes, pulls or is moved by')):
+        g = collections.defaultdict(list); [g[min(r[k], top)].append(r[2]) for r in rows]
+        for x in sorted(g): ax.bar(x, st.mean(g[x]), width=.7, color=BLUE); ax.text(x, st.mean(g[x]) + .02, f'{st.mean(g[x]):.0%}', ha='center'); ax.text(x, -.17, f'{len(g[x])} holes', ha='center', color=SOFT, fontsize=9)
+        ax.set_xticks(sorted(g), [f'{x}+' if x == 4 and k == 3 else str(x) for x in sorted(g)]); ax.set_title(title)
+    for x, v, color in ((0, 122 / 156, BLUE), (1, 72 / 156, ORANGE)): axes[2].bar(x, v, width=.7, color=color); axes[2].text(x, v + .02, f'{v:.0%}', ha='center')
+    axes[2].set_xticks([0, 1], ['as they are', 'spare blocks\ntaken away']); axes[2].set_title('The easy holes only'); axes[0].set_ylabel('filled again'); axes[0].set_ylim(0, 1.1); axes[0].set_yticks([0, .5, 1], ['0', '50%', '100%'])
+    for ax in axes: ax.grid(axis='y', color=GRID); ax.set_axisbelow(True); ax.tick_params(length=0)
+    fig.tight_layout(); save(fig, '6_spare')
 if __name__ == '__main__':
-    for name in sys.argv[1:] or ['hints', 'steps', 'holes', 'walls']: globals()[name]()
+    for name in sys.argv[1:] or ['hints', 'steps', 'holes', 'walls', 'spare']: globals()[name]()

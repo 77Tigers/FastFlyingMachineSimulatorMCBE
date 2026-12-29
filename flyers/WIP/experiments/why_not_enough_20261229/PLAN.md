@@ -1,4 +1,4 @@
-# Why is a graph not enough? The plan for 2026-12-29, until 13:00
+# Why is a graph not enough? The plan for 2026-12-29, until 14:00
 Read this again after every compaction. Agreed with the user at 04:30; it begins when the user says so.
 
 **The question (the user's words):** "each graph should be ENOUGH to reconstruct the flyer", "investigate further what stops graphs hitting their peak PL. why is a graph not enough? be ambitious." "treat it as a research project, with a report to hand in. it should not be a formal paper, but should have the same standards when it comes to being correct. focus on telling a story and suggesting possible explanations. don't massage the data though. present whatever data you find, no matter what." "we are having fun". "I especially like 'give hints'. you could experiment with different types of hints." "brute force searching does not work anymore."

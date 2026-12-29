@@ -116,7 +116,9 @@ It hardly depends on luck: the same hole is filled in 8 of 8 builds or in 0 of 8
 
 **With the places of the missing pistons known** (`KNOW=hole`: kind and place are fixed, only the glue beside them, power and connections are free): twenty-one is as light again in 59 of 84 builds (without that knowledge 47), nineteen in 56 of 76 (37). **But two holes cannot be filled at all**, although every
 piston has its place and the rest is as it was: 0 and 12 on twenty-one (and 0 on loop of 9), in hundreds of tries.
-Reading the code says why: for a piston in a certain place the builder always takes the *cheapest* side and the *cheapest* power, a dearer one never, and only equal ones at random. When the right one costs a block more at that moment, it cannot be found.
+From reading the code I thought I knew why: for a piston in a certain place the builder always takes the *cheapest* side and the *cheapest* power, a dearer one never, and only equal ones at random. When the right one costs a block more at that moment, it cannot be found.
+**That explains it only in part** ([holes_wild.py](holes_wild.py), the 8 holes of twenty-one that are hardly ever filled, 6 builds each, half of the usual steps): with sides and power up to 1 or 3 blocks dearer in 30% of the placements and all places known, 0 and 12 still end in nothing at all (no flyer), and the others are filled 11 and 11 times of 36, without it 9.
+Without knowing the places hole 0 was filled once in 6 with `WILD=30/3`, never without. With all places known and up to 3 blocks dearer in *every* placement (0.1 of the steps) hole 0 was filled once in 6, hole 12 never. So for hole 0 a dearer choice can be the key, and why 12 fails is open.
 
 ## 12. Sometimes a dearer side or power block: no gain in whole builds
 `WILD=p/b`: in p% of the placements every side and power block may look up to b blocks dearer. 16 graphs, 6 seeds: 10/2 -0.06 +- 0.06, 25/1 +0.01 +- 0.08, 50/2 +0.07 +- 0.08.
@@ -154,14 +156,17 @@ Without ring13 (19.00 -> 17.00, there it went on for 162 s instead of 29) it is 
 In 10 flyers of the bank all 208 segments share out their moves in the cheapest way there is (`likely` in `build/tables.rs`: least blocks); the builder draws such a way for 80 to 100% of the segments. Drawing it more strictly (`DEARER` 8 -> 1000): tune -0.06 +- 0.09 (8 seeds, 10 lighter, 5 heavier), held-out -0.01 +- 0.10. Changes repair that by themselves. Not changed.
 Pistons of one arrow stand at the same x in 58% of the good flyers' arrows and in 46% of built ones; they have 2.49 and 2.60 power blocks. No rule, a tendency.
 
-## 18. The graph is enough, if the build is long enough and starts from nothing
+## 18. Long builds from nothing: enough on three of six graphs, nearer on the others
 12 graphs, new builds (heat 0.1 and 0.05 together, no difference between them: 2 x the steps -0.07 +- 0.06, 8 x -0.03 +- 0.07), as light as the flyer of the bank:
 
 | steps (1 = usual, about 3 s) | 1/2 | 2 | 8 | 32 |
 |---|---|---|---|---|
-| as light as in the bank (6 graphs without ring13) | 0 of 48 | 1 to 2 of 48 | 11 of 48 | about half |
+| as light as in the bank (6 graphs without ring13) | 0 of 156 | 2 of 48 | 11 of 48 | 7 of 24 |
+| the same PL | 0 | 5 | 15 | 9 |
 
-Every graph gets lighter by 0.3 to 1.4 PL with every 4 times as many steps, and there is no sign of a floor (chart 2_steps.png). Loop of 5 at 4 bps gets lighter than the bank in most builds with 8 x: **PL29 at 4.00 bps** (was 30).
+(First I wrote "about half" here for 32, which was wrong.) Per graph at 32 x: loop of 5 4 of 4, branched 2 of 4, loop of 6 1 of 4, nineteen, twenty-one and loop of 9 0 of 4 (0.7, 0.4 and 0.9 above the bank in the middle).
+
+Nearly every graph gets lighter by 0.3 to 1.4 PL with every 4 times as many steps (chart 2_steps.png); nineteen does not from 8 to 32. Loop of 5 at 4 bps gets lighter than the bank in most builds with 8 x: **PL29 at 4.00 bps** (was 30).
 Two old records of the bank had been found by hundreds of short builds; one long one does the same in one to two minutes.
 
 One build each of 53 graphs of the database, the lightest per speed, with 32 times the steps ([long.py](long.py), level before -> now): 4.0 bps 30.0 -> 28.9, 30.5 -> 29.8, 34 -> 33.5, 34.8 -> 32.7; 3.89 bps 28.5 -> 27.0, 28.9 -> 27.9, 29 -> 28.8, 32 -> 27.8; 3.75 bps 23.0 -> 22.8, 23 -> 22.5, 25.5 -> 24.8, 25.5 -> 25.5, 26.5 -> 24.5.
@@ -224,3 +229,66 @@ Builds that are as light as the bank are hardly more like it, or like each other
 ## 22. High speeds: rings of pushes that go round twice
 [gen.py](gen.py) writes graphs for K moves in 2K + 4 ticks, [gentry.py](gentry.py) compares them with few steps. K = 14, half of the usual steps, two seeds: the ring of 8 once 53.8 and 55.5, **twice round (16 segments) 51.8 and 52.9**, with pulls 52.8 to 57.8, with a chain in front 56.8 to 58.7, twice and a chain 68 and 69.5.
 K = 8, 12, 18, 3 seeds: once and twice round about the same (18: once 66.5 to 67.5, twice 66.9 to 73.5), three times always worse, four times about as good as once for K = 8 and 12.
+
+32 times the steps, one build each unless said (two at a time, 2 to 9 minutes), the best PL that there was before -> now:
+
+| speed | graph | level | PL |
+|---|---|---|---|
+| 4.38 | K = 14 twice round, 16 segments | 49.92, 49.88 | 53 -> **50** |
+| 4.44 | K = 16 twice, 18 | 56.90 (once, 9 segments: 58.00, 57.00) | 62 -> **57** |
+| 4.50 | K = 18 once, 10 | 61.75, 62.50 (twice, 20 segments, another graph of the same kind: 62.94, 61.88) | 70 -> **62** |
+| 4.55 | K = 20 twice, 22 | 70.83, 73.50 (once 72.67) | 76 -> **71** |
+| 4.58 | K = 22 twice, 24 | 75.75, 77.75 (once 80.00) | 83 -> **76** |
+| 4.62 | K = 24 twice, 26 | 84.88 (once 86.67) | 88 -> **85** |
+| 4.64 | the graph of nk_terrace_n26, 28 | 88.92 (once 93.50, twice in another order 93.94) | 94 -> **89** |
+| 4.67 | K = 28 twice, 30 | 102.83 (once 105.00) | 100, not better |
+| 4.69 | K = 30 twice, 32 | 104.75 (once 106.50) | 107 -> **105** |
+| 4.33, 4.37 | the graphs of the bank with a loop and a chain | 49.00, 51.50 | 51 -> 50, 53 -> 52, both under 4.38 bps with PL50 now |
+
+Not better: 4.09 (34.88, bank 34.75), 4.17 (35.80, 35.67), 4.23 (41.75, 40.67), 4.28 (43.50, 43.00), 3.75 (22.75, 21.95), and the graphs of 44 to 76 segments of the bank at 4.41, 4.47, 4.55 and 4.67 bps.
+
+## 23. 128 times the usual steps: no further at 3 and 3.33 bps
+Two builds each: nineteen 10.50, 10.50 (32 x: 10.67 in the middle; bank 9.94), twenty-one 14.50, 14.00 (14.33; bank 13.91), loop of 9 25.83, 27.67 (26.93; bank 26.00 before this night). So on the first two it is **over after about 32 times**, and what is missing there is not time in one build. The loop of 9 got as light as the mended record (25.88) from nothing.
+What the bank has over a new build on these graphs may be the way it was found: from flyer to flyer over changed graphs (`breed.py`). In [cut.py](cut.py) going on from the flyer of a neighbour graph gave 9.92 for nineteen in seconds, but that started from a good flyer. Not tested: from an ordinary flyer over another graph and back.
+
+## 24. A detour over another graph: no
+[detour.py](detour.py): 8 ordinary flyers per graph (1 x the steps), then 6 times 0.5 x, always from the lightest: `stay` with their own graph, `detour` in turn with a neighbour graph of the bank and their own. Nineteen: from 10.92 to 10.81 and 10.79; twenty-one: from 15.31 to 14.90 and 14.94. So the way over other graphs is not what the good flyers have over a new build.
+
+## 25. At 3 and 3.33 bps it is always the same few segments
+24 more builds with 8 x the steps: nineteen 10.0, 10.0, 10.5 .. 10.86 (none as light as 9.94), twenty-one 14.5 .. 15.0 (13.91). In all builds with 8 x the steps or more (38 per graph), how often a segment is above the limit of the good flyer:
+- twenty-one, letters as in 0_twenty_one.jpg ([letters.py](letters.py) translates the numbers of the timing file): A 30, C 29, D 22, E 16, I 10, H 9, F 4, B and K 3, the others 0 to 2. A is only pulled, by B, C, D and E: that is one cluster.
+- nineteen (numbers): 6 30, 10 18, 1 and 3 15, 5 9, 8 8, the others 0 to 4. 6 is only pulled, by 1, 5 and 10.
+
+**Said beforehand that they are hard** ([hard.py](hard.py), `extra` lines, 4 x the steps, 14 builds): twenty-one 14.76 +- 0.06 without, A and C one block heavier 14.93 +- 0.08, also D 14.85 +- 0.03, A and C two blocks 15.24 +- 0.09. Nineteen 10.75 +- 0.03, 10.81 +- 0.04, 10.90 +- 0.05. Worse, so the builder does not overlook them.
+
+## 26. What is missing are nine segments
+[core.py](core.py): a part of the good flyer is given, the rest is laid out anew as points around it (`AROUND`), 8 x the steps, 8 builds. Twenty-one (good 13.91, from nothing 14.7):
+
+| given | nailed down | builds | middle |
+|---|---|---|---|
+| A to E | yes | 14.75 .. 18.5 | 15.75 |
+| A to E | no | 14.0 .. 15.0 | 14.75 |
+| **A to I** | **yes** | **13.89 .. 13.90, 8 of 8 as light as the good flyer** | 13.90 |
+| A to I | no | 14.5 .. 14.8 | 14.67 |
+| A to I without H | yes | 13.91 .. 15.0 | 14.00 |
+| without I | yes | 13.90 .. 17.0 | 16.00 |
+| without G | yes | 13.90 .. 16.0 | 13.96 |
+| without F | yes | 13.89 .. 14.0, one 20.0 | 13.90 |
+| A to G, I, J, K (not H) | yes | 14.0 .. 20.5 | 18.00 |
+| all but A to I | yes | 15.0 .. 16.0 | 15.67 |
+| all but A to E | yes | 14.0 .. 18.5 | 16.90 |
+
+Nineteen (good 9.94, from nothing 10.7), numbers of the timing file: 1, 3, 5, 6, 10 nailed 9.90 .. 12.0, middle 10.25; with their neighbours 0, 2, 12 nailed 9.91 .. 10.0, 4 of 8 as light, only 8 is ever above the limit; also 8 nailed 9.91 .. 10.0, 6 of 8. The 8 segments given but not nailed 10.5 .. 10.86, middle 10.75. All but those 8 nailed: 10.0 .. 13.0, middle 11.23.
+
+**The back melts.** Given and not nailed, twenty-one, start heat 0.095 (usual) 14.67, 0.03 14.58, 0.005 14.00 (13.88 once in 6). Nineteen 0.005: 9.90 .. 10.75, middle 10.00, 2 of 8 as light. (A first run with other heats was no test: the variable did nothing there.)
+
+**The back alone** ([back.py](back.py)): A to I with J and K, which pull H and I and are moved from outside (`given`); the steps are those of the whole graph. 8 x: 9 flyers from 16 seeds, 14.83 .. 22.0; 32 x: 3 from 6, 14.80, 14.83, 15.0; 0.5 x: 5 from 8, 15.0 .. 24.7. Never all at 14. (With `given` lines half of the new builds make chains of equal segments, which cannot work here: that is why so many found nothing.) Too heavy with 8 x: A, C, D, E, G in 8 of 9, I 7, H 4, B 3, F 1.
+
+## 27. The back has no spare blocks, and that is the reason
+[backs.py](backs.py), 16 long builds of twenty-one against the good flyer, blocks of A to I together: needed glue 50 (built 48.9), other glue 15 (17.9), power 18 (18.1), pistons 43 (43.1): **126 = 9 x 14, built 128.0**. The chains: 150 against 155.3. The good back does not share more; the good chains do (2.33 pistons per power block against 2.12).
+
+[slack.py](slack.py), 130 holes of one segment in 7 flyers, share filled as light again: spare blocks of the segment 0: 43%, 1: 54%, 2: 84%, 3: 89%, 4 and more: 100%. Partners (segments that it moves or is moved by) 1: 100%, 2: 71%, 3: 32%, 4: 0%. Within a graph the correlation with the spare blocks is +0.63, +0.44, +0.87, +0.82, +0.76, and weak on branched (+0.28) and pl11_nineteen (+0.06).
+
+[tight.py](tight.py), is it the cause? The holes with spare blocks of twenty-one, loop of 6 and loop of 9, 4 seeds, 0.1 x the steps: the PL is as before in 122 of 156. With an `extra` line that takes the spare blocks of that segment away: **72 of 156**. (In 72 of the 122 the segment was as light as in the good flyer anyway, so the builder finds no more of those when it has to.)
+
+PL of all builds with 8 x the steps or more, above the bank: nineteen 0: 1, +1: 37. Twenty-one +1: 37, +2: 1. Loop of 6 0: 6, +1: 6. Loop of 9 (27) -1: 1, 0: 4, +1: 6, +2: 3. Loop of 5 (30) -1: 1, 0: 10, +1: 1. Branched 0: 6, +1: 6.

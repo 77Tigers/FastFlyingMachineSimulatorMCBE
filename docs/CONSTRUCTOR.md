@@ -20,7 +20,7 @@ Most graphs that have no timing otherwise get one that way. On large flyers up t
 From 10 segments on, a new flyer starts from a layout (`tools/src/construct/build/points.rs`): all pistons are points that move to where a formula
 expects the lowest PL, and only then come the blocks. If the graph allows it, half of the builders make that layout its own image after half a turn or a quarter turn.
 When it goes on from a flyer that lacks a third of the pistons or more, the new ones begin as points too, around those that are there. A new build of the whole flyer often still ends lighter.
-**Give a promising large graph one long build** (`--steps` 30 times the usual 4,000,000 / (40 + pistons)): that is worth more than many short ones, and gave as light a flyer as the bank in half of the tries.
+**Give a promising large graph one long build** (`--steps` 30 times the usual 4,000,000 / (40 + pistons)): that is worth more than many short ones.
 Along the way it flies, each segment begins about 2.3 blocks ahead of the one that pushes it and behind the one that pulls it (`LEAN` in the same file), as in light flyers: layouts that begin like that end lighter.
 `build --steps N --builders 1|2|4|8` sets how many builders work together; the result depends on the seed and on that number.
 What changes a flyer are the *squeezers* (the list `SQUEEZERS` in `tools/src/construct/build/squeeze.rs`: a flyer in, a changed one out). One of them, `shift`, moves everything on one side of a joint by a block (`side.rs`): long chains get lighter by it, as their stretches seldom fit together at first.
