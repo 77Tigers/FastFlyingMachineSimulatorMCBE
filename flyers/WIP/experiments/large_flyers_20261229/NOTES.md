@@ -41,4 +41,6 @@ Of the changes that fail, nearly all are too heavy; no room is 0.1 to 0.2 per 10
 
 With all the steps of the 39 segments, the 14 alone still do not get as light as they are in the good flyer. So **most of the gap is not about large flyers but about this back**: 14 segments with many partners.
 
+**9. A good seed is not enough (`pick.py`).** The crystal of 7 grew every seed, good or bad. So: the lightest pieces of 7 segments (14.67, 14.8) and a middle one (15.5) go on to 14 segments, 20,000 steps, 14 builds each. Old ones free: lightest 16.0, 15.8 and 16.0, so where they began makes no difference. Old ones `fixed`: 22 at best (from 14.8 and 15.5; from 14.67 nothing was found). So the next 7 do not fit around a back that became light without them.
+
 **What this means.** Neither heat, nor the share of the work, nor the length of the chains, nor strangers in the way explain the gap. The hard part is a back of about 14 segments, and it is as hard without the rest. That makes a small test object, a build of 10 to 20 seconds, for changes of the builder. The 15.0 flyer was not built from nothing, but by going on from the blocks of flyers with other graphs. Not tested yet: more starts, each short, and only the best go on; a change that pushes others out of the way in a chain. Everything here is from one graph with 39 segments.
