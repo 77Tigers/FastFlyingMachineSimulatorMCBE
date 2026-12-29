@@ -28,7 +28,7 @@ What the formula says (middle of 3 layouts, [scores.py](scores.py)):
 
 ## 2. Simple kinds only: helps where there are many kinds
 `SPOT=x`: a kind is x times less likely per block that has to hold it. 16 graphs, 10 seeds, half of the usual steps: -0.035 +- 0.086 over all, but ring13 -0.9 and the graph at 2.73 bps -1.0. Those have hundreds of kinds per piston, the others two.
-**Held-out graphs** (25, 4 seeds): -0.18 +- 0.15; again it is the speeds with many kinds: 2.73 bps -1.50 and -2.63, two loops at 4 bps -1.75, 36 segments at 4.4 -0.50; all others together about 0. Built in: the first layout only takes the simplest kinds (`Builder::points`).
+**Held-out graphs** (25, 4 seeds): -0.18 +- 0.15; again it is the speeds with many kinds: 2.73 bps -1.50 and -2.63, two loops at 4 bps -1.75, 36 segments at 3.89 bps -0.50; all others together about 0. Built in: the first layout only takes the simplest kinds (`Builder::points`).
 Only such kinds in the whole build (`FEW`, 3 of 4 turns): no further gain, 4% less time.
 
 ## 3. The hints: even with every piston in its place the builder does not get the flyer back
@@ -149,3 +149,17 @@ A third of the time every builder of a team waits for the slowest one, as a turn
 ## 16. The series from half the usual steps, new seeds: yes
 20 graphs with 10 or more segments, seeds 11 to 13 (`large_flyers_20261229/series.py`, `FIRST_SEED=11 LARGE=1`): **-0.24 +- 0.12, 10 lighter, 2 heavier**, the first three seeds said -0.18 +- 0.09. The middle time until it stops is the same (6.4 s and 6.7 s).
 Without ring13 (19.00 -> 17.00, there it went on for 162 s instead of 29) it is -0.14. Built into `build/search.rs` and the page.
+
+## 17. Rules that good flyers keep: the cheapest way to share out the moves, always
+In 10 flyers of the bank all 208 segments share out their moves in the cheapest way there is (`likely` in `build/tables.rs`: least blocks); the builder draws such a way for 80 to 100% of the segments. Drawing it more strictly (`DEARER` 8 -> 1000): tune -0.06 +- 0.09 (8 seeds, 10 lighter, 5 heavier), held-out -0.01 +- 0.10. Changes repair that by themselves. Not changed.
+Pistons of one arrow stand at the same x in 58% of the good flyers' arrows and in 46% of built ones; they have 2.49 and 2.60 power blocks. No rule, a tendency.
+
+## 18. The graph is enough, if the build is long enough and starts from nothing
+12 graphs, new builds (heat 0.1 and 0.05 together, no difference between them: 2 x the steps -0.07 +- 0.06, 8 x -0.03 +- 0.07), as light as the flyer of the bank:
+
+| steps (1 = usual, about 3 s) | 1/2 | 2 | 8 | 32 |
+|---|---|---|---|---|
+| as light as in the bank (6 graphs without ring13) | 0 of 48 | 1 to 2 of 48 | 11 of 48 | about half |
+
+Every graph gets lighter by 0.3 to 1.4 PL with every 4 times as many steps, and there is no sign of a floor (chart 2_steps.png). Loop of 5 at 4 bps gets lighter than the bank in most builds with 8 x: **PL29 at 4.00 bps** (was 30).
+Two old records of the bank had been found by hundreds of short builds; one long one does the same in one to two minutes.

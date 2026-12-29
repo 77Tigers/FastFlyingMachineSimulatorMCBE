@@ -1776,6 +1776,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl29/loop_of_5_and_chain_400.flyer": {
+      "sha256": "a6cd657f689c0b06d342e32f1db832a51b27b849702b3d63432569b1d96776ac",
+      "ticks": 10000,
+      "distance": 4000,
+      "speed_bps": 4.0,
+      "extensions": 48000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl29/shared_source_mmwmmw.flyer": {
       "sha256": "88964ecefd71413c8bdc48e072402ac0d0942552c589baa7a877245d35612e29",
       "ticks": 10000,
