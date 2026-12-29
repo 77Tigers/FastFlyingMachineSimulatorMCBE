@@ -163,3 +163,28 @@ Pistons of one arrow stand at the same x in 58% of the good flyers' arrows and i
 
 Every graph gets lighter by 0.3 to 1.4 PL with every 4 times as many steps, and there is no sign of a floor (chart 2_steps.png). Loop of 5 at 4 bps gets lighter than the bank in most builds with 8 x: **PL29 at 4.00 bps** (was 30).
 Two old records of the bank had been found by hundreds of short builds; one long one does the same in one to two minutes.
+
+One build each of 53 graphs of the database, the lightest per speed, with 32 times the steps ([long.py](long.py), level before -> now): 4.0 bps 30.0 -> 28.9, 30.5 -> 29.8, 34 -> 33.5, 34.8 -> 32.7; 3.89 bps 28.5 -> 27.0, 28.9 -> 27.9, 29 -> 28.8, 32 -> 27.8; 3.75 bps 23.0 -> 22.8, 23 -> 22.5, 25.5 -> 24.8, 25.5 -> 25.5, 26.5 -> 24.5.
+Not at the speeds that were searched for days: eight at 3.57 bps (18.0 to 18.8) -> 18.8 to 19.7, twelve at 3.33 (13.86) -> 14.0 to 14.8, ten at 3 bps (9.9 to 10.0) -> 10.0 to 10.5. Those lows are the best of hundreds of builds, partly with blocks taken over from flyer to flyer.
+
+## 19. One long build or many short ones? The same, from 8 times the usual steps on
+[equal.py](equal.py): what the lightest of n short builds is expected to be, all with 32 times the usual steps together (from the 8 to 10 builds that there are, so the column for 64 is a bit too heavy: it cannot be lighter than the best of 10):
+
+| graph | 64 of 1/2 | 16 of 2 | 4 of 8 | 1 of 32 |
+|---|---|---|---|---|
+| nineteen, 3 bps | 10.86 | 10.75 | **10.13** | 10.62 |
+| twenty-one, 3.33 | 15.00 | 14.68 | 14.35 | 14.33 |
+| loop of 6 | 19.75 | 18.95 | 18.86 | 18.93 |
+| loop of 9 | 28.80 | 27.12 | 26.99 | **26.84** |
+| loop of 5 | 31.00 | 29.52 | 29.16 | 29.21 |
+| branched | 6.50 | 5.95 | 5.94 | 5.95 |
+| random 250_18 | 8.75 | 8.67 | 8.60 | 8.54 |
+| random 273_10 | 17.00 | 16.52 | 15.83 | 15.72 |
+| random 300_21 | 11.80 | 11.68 | 11.16 | **10.93** |
+| random 333_15 | 16.00 | 15.67 | 15.50 | 15.38 |
+| random 333_16 | 15.86 | 15.69 | 15.63 | **15.33** |
+| random 357_28 | 20.67 | 19.84 | **19.32** | 19.58 |
+
+So builds have to be long enough; whether it is then one of 32 or four of 8 makes no difference. The page is right not to go beyond 16 times (`LARGEST`), though nothing is lost without that limit either.
+
+**A mistake in the database that this uncovered.** Three graphs at 2.73 bps got far *heavier* with 32 times the steps (10.5 -> 15.0). Their "builds" were answers of the estimate: 8115 lines of `strain_20261228/out/asked.jsonl` had been added as if they were flyers (all speeds; 6% of the database). They are out of it now, and `builds.py` refuses such lines. The lows at 3.33, 3.57, 3.75, 3.89 and 4 bps are the same as before, at 2.5 and 3 bps too.

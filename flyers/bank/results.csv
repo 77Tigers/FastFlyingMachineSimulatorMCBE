@@ -306,3 +306,7 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 15,two_backs_two_pushes_each_18_segments_333,7,3340,3333,247,60000
 26,loop_of_9_and_chain_389,4,3893,3889,348,54443
 29,loop_of_5_and_chain_400,2,4002,4000,330,48000
+50,loop_of_15_and_chain_433,5,4337,4332,950,86666
+52,loop_of_8_and_chain_437,3,4377,4374,647,56874
+60,nk_terrace_n16,2,4446,4444,2140,160000
+63,nk_terrace_n18,13,4513,4500,1274,90000

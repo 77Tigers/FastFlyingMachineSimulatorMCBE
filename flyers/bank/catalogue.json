@@ -2289,6 +2289,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl50/loop_of_15_and_chain_433.flyer": {
+      "sha256": "ddf41776e6f41ec5a2a010fa39edc1b3da6ac52af5ced7a9005497d7cea21cd9",
+      "ticks": 10000,
+      "distance": 4332,
+      "speed_bps": 4.332,
+      "extensions": 86666,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl50/nk_n12_slabP.flyer": {
       "sha256": "a0840da7600a52baaff85fcff837e7b6d9b2a1effa8070f6f1ab66a345be8d70",
       "ticks": 10000,
@@ -2322,6 +2331,15 @@
       "distance": 4166,
       "speed_bps": 4.166,
       "extensions": 9167,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl52/loop_of_8_and_chain_437.flyer": {
+      "sha256": "5e5ba165babd0e7d01d5a291a98e1bcb9c7efa245fe7cf7a70cd6f60a8abbe80",
+      "ticks": 10000,
+      "distance": 4374,
+      "speed_bps": 4.374,
+      "extensions": 56874,
       "extension_failures": 0,
       "endpoint_conserved": true
     },
@@ -2433,12 +2451,30 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl60/nk_terrace_n16.flyer": {
+      "sha256": "0398f4a29b2ea82884eca14127c10477f3f8b604ceaed1e975d4e8af4e265f89",
+      "ticks": 10000,
+      "distance": 4444,
+      "speed_bps": 4.444,
+      "extensions": 160000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl62/nk_terrace_n16.flyer": {
       "sha256": "3009722a0d502c1990a83b10d47a67ab22905018a5b30e46dc1058ad09430888",
       "ticks": 10000,
       "distance": 4445,
       "speed_bps": 4.445,
       "extensions": 160000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl63/nk_terrace_n18.flyer": {
+      "sha256": "5ad7d29adcdf75d9eb1c00c6595760e4428c9267306dfb0576a5b7568785f6f0",
+      "ticks": 10000,
+      "distance": 4500,
+      "speed_bps": 4.5,
+      "extensions": 90000,
       "extension_failures": 0,
       "endpoint_conserved": true
     },
