@@ -98,7 +98,7 @@ That could be a coincidence: segments in the back might be hard for another reas
 
 ## 7. What it means for finding lighter flyers
 
-- For PL13 at 3.33 bps, look for a graph that **has blocks to spare in its back**, not for a longer build. Few partners per segment is a good sign: in our database of about 14,000 built graphs at four speeds, graphs of the same size are heavier the more segments have four or more partners (correlation +0.39 to +0.66). That is over the whole graph, not only the back, and it may partly be because more partners means more arrows.
+- For PL13 at 3.33 bps, look for a graph that **has blocks to spare in its back**, not for a longer build. Few partners per segment is a good sign: in our database of about 14,000 built graphs at four speeds, graphs of the same size are heavier the more segments have four or more partners (correlation +0.39 to +0.66). But **that is no new way to choose graphs**: a good part of it is that they have more arrows, and at 3.33 bps our estimate already knows nearly all of it. Whether spare blocks *in the back* can be predicted from the graph is still to be tested.
 - Work on the back only. The chains come by themselves, once the back is there and nailed down.
 - A builder for the last PL has to change several segments of the back at the same moment. Tonight's attempts at that failed (section 8), so it needs another method, such as an exact solver for those nine segments.
 

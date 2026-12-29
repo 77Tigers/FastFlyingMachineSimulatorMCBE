@@ -326,4 +326,5 @@ Small flyers, 3 to 9 segments, 14 graphs, 4 flyers each ([cold_small.py](cold_sm
 | 3.33 | 9861 | +0.28 | +0.39 | +0.45 |
 | 3.57 | 981 | +0.38 | +0.60 | +0.71 |
 
-3.33 bps, 12 segments, level in the middle by how many have 3 or more partners: 3: 17.0, 5: 17.5, 8: 18.0, 10: 18.8, 12: 19.8. Not tested: whether that says more than the estimate knows already, and whether it is the partners or the number of arrows.
+3.33 bps, 12 segments, level in the middle by how many have 3 or more partners: 3: 17.0, 5: 17.5, 8: 18.0, 10: 18.8, 12: 19.8. 
+**But the estimate knows most of that** ([partners2.py](partners2.py), 3451 graphs with what the estimate expected and what was built; same speed, source and size). Correlation of segments with 4 or more partners with the level, the same at an equal number of arrows, and with the error of the estimate (built - expected): 2.5 bps +0.44, +0.31, +0.02; 3 bps +0.46, +0.23, **+0.28**; 3.33 bps +0.15, +0.11, +0.06; 3.57 bps +0.72, +0.19, +0.24. So only at 3 bps (661 graphs) there may be something to gain in the estimate.

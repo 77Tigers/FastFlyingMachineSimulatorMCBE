@@ -15,7 +15,7 @@ Goal and rules: [PLAN.md](PLAN.md). One row at a time; results go into NOTES.md 
 | 8 threads, 80 to 150 segments | | later |
 | Report with pictures | REPORT.md | done |
 | Does it hold on other graphs (28) | yes, 37 of 40 on five graphs | done |
-| Is "few partners" really a good sign for a graph? From the database, no new builds (30) | yes, at four speeds | done |
+| Is "few partners" really a good sign for a graph? From the database, no new builds (30) | yes, but the estimate knows most of it | done |
 | Read the report through as the user would, tests, push | done 13:45 | done |
 
 User at 12:19: distracted by speeds above 3.33 bps, do what was asked. At 12:35: deadline 14:00, **no more record hunting unless it is part of an experiment for this research**.
