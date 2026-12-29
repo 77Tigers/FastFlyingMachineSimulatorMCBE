@@ -184,7 +184,7 @@ How to build it: it is a piston that never fires. `behaviours.rs` already says w
 | 3 bps | 0.00 +- 0.05 | x1.48 |
 | 2.5 bps | -0.02 +- 0.03 | x2.30 |
 
-**Not applied.** What flew was right, so the rules know it well enough. Open: why two graphs get nothing (`out/f20.t`); why the builder still cannot go on from `tm_7pl_2.5bps` (its pistons are known to `behaviours`, so it is the reading of the power that misses something); and to look through the many new places seldom, so that it costs no time.
+**Not applied.** What flew was right, so the rules know it well enough. Open: why two graphs get nothing (`out/f20.t`: "no place for a piston" 7,300 times where the old builder has 1). My guess, not shown yet: 23 new spots have power only through foreign glue, and three of four turns do not look at that (`Builder::rich`), so a start that chose such a spot can never place it. That could also be why 3.33 bps got heavier. Leaving those spots out in `column.rs` made the builder hang, so that is not the way: the choice of the spots has to know about `rich`. Also open: why the builder still cannot go on from `tm_7pl_2.5bps` (its pistons are known to `behaviours`, so it is the reading of the power that misses something); and to look through the many new places seldom, so that it costs no time.
 
 `moves` and `cycle` of a graph in the estimate were floating-point numbers since the port from JavaScript, for arrows that do not act in every cycle. Three times a third was then 0.999999 and not a whole move, so the graph counted as unfinished and a power block was missing. Now they are whole numbers, counted over so many cycles (`Graph::over`). 300 usual graphs at five speeds: the same answers as before.
 
