@@ -42,7 +42,7 @@ use joints::{Joined, Shove};
 use lists::Lists;
 use price::{ranked, Price, Weighed, Weights};
 pub use price::{score, too_many, weight};
-pub use search::{build, build_in, usual_steps, Outcome, Search, Watch, BUILDERS};
+pub use search::{build, build_in, smallest, usual_steps, Outcome, Search, Watch, BUILDERS};
 use search::{build_with, Found, GROWTH};
 use squeeze::{SQUEEZERS, SELDOM};
 use symmetry::Symmetry;

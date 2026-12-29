@@ -29,6 +29,11 @@ pub fn usual_steps(plan: &Plan) -> usize {
     4_000_000 / (40 + pistons(plan))
 }
 
+/// The steps that a new build does at least, as a part of the usual ones: a large flyer begins with a layout of points, which is a waste if little comes after it.
+pub fn smallest(plan: &Plan) -> f64 {
+    if plan.world.segments.len() >= MANY { LEAST } else { 0.0 }
+}
+
 /// How many pistons a flyer has if each of them makes one move.
 fn pistons(plan: &Plan) -> usize {
     plan.groups.iter().map(|g| g.moves.count()).sum()
@@ -40,7 +45,7 @@ pub struct Search {
     pub patience: f64,
     /// It never stops before so much work, as a part of the usual steps.
     pub least: f64,
-    /// Steps of the first builds, as a part of the usual ones.
+    /// Steps of the first builds, as a part of the usual ones, if a new one can be that small (see `smallest`).
     pub first: f64,
     /// Done when a flyer has at most this PL, or after so many seconds.
     pub target: usize,
@@ -64,7 +69,9 @@ impl Search {
     /// `watch` gets every flyer that is lighter than the ones before.
     pub fn run(&self, plan: &Plan, seed: u64, known: Option<&Layout>, watch: Watch) -> Option<Outcome> {
         let (began, usual) = (std::time::Instant::now(), usual_steps(plan) as f64);
-        let mut part = self.first;
+        // No build is smaller than a new one can be: else those would do more than what is counted, and the ones between them next to nothing.
+        let smallest = smallest(plan);
+        let mut part = self.first.max(smallest);
         let (mut done, mut best): (usize, Option<(f64, Outcome)>) = (0, None);
         for k in 0.. {
             let mut steps = (part * usual) as usize;
@@ -81,6 +88,7 @@ impl Search {
                 break;
             }
             let from = if k % 2 == 1 { best.as_ref().map(|b| &b.1.layout) } else { None }.or(known.filter(|_| best.is_none() || plan.fixed.contains(&true)));
+            if from.is_none() { steps = steps.max((smallest * usual) as usize); }
             let least = Mutex::new(best.as_ref().map_or((f64::INFINITY, 0.0), |b| (b.0, b.1.seconds.1)));
             let see = |loads: &[usize], layout: &dyn Fn() -> Layout| {
                 let mut least = least.lock().unwrap();
@@ -140,7 +148,7 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
         b.symmetric = segments >= MANY && number.is_multiple_of(2);
     }
     b.points = known.is_none() && segments >= MANY;
-    let steps = if b.points { steps.max((usual_steps(plan) as f64 * LEAST) as usize * count / BUILDERS) } else { steps };
+    let steps = if b.points { steps.max((usual_steps(plan) as f64 * smallest(plan)) as usize * count / BUILDERS) } else { steps };
     let energy = |f: &Option<Found>| f.as_ref().map_or(f64::INFINITY, |f| f.energy);
     let sorted = |mut flyers: Vec<Option<Found>>| {
         flyers.sort_by(|a, b| energy(a).total_cmp(&energy(b)));

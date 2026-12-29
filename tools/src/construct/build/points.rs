@@ -102,14 +102,18 @@ impl Builder<'_> {
     }
 
     /// The pistons for these jobs and their images as points, with the spots that are known and others at random, and how many pistons each
-    /// segment carries. `at` still has to be filled in.
+    /// segment carries. `at` still has to be filled in. Only the simplest spots count, as in light flyers nearly every piston has one: at some speeds there
+    /// are hundreds of others that several segments have to hold.
     fn points(&mut self, state: State, jobs: &[Job], known: &HashMap<Job, usize>) -> Option<Lay> {
         let (plan, c) = (self.plan, self.plan.world.c as usize);
         let mut ride = vec![0u32; self.n * c];
         let mut columns: HashMap<(usize, usize), usize> = HashMap::new();
         let (mut points, mut orbits) = (vec![], vec![]);
         for &job in jobs {
-            let options: Vec<usize> = self.spots(&state, job, columns.get(&(job.0, job.1)).copied()).map(|s| s.1).collect();
+            let mut options: Vec<usize> = self.spots(&state, job, columns.get(&(job.0, job.1)).copied()).map(|s| s.1).collect();
+            let blocks = |s: usize| plan.spots[s].blocks();
+            let fewest = options.iter().map(|&s| blocks(s)).min()?;
+            options.retain(|&s| blocks(s) == fewest);
             let mut spot = known.get(&job).copied().filter(|s| options.contains(s)).or_else(|| options.get(self.mixer.below(options.len())).copied())?;
             let first = points.len();
             for (group, share) in state.shares(job.0, job.1)? {

@@ -66,6 +66,11 @@ pub struct Spot {
 
 
 impl Spot {
+    /// How many blocks it takes at least to hold the piston, with those between it and the glue that it pushes.
+    pub fn blocks(&self) -> usize {
+        self.covers.iter().map(Vec::len).min().unwrap_or(0) + self.plate as usize
+    }
+
     /// The same with new numbers for the segments. Power and glue that can come from several segments now do.
     fn renamed(&self, names: &[Vec<usize>], kind: usize, old: &[Link], relays: &mut Vec<Link>) -> Self {
         let all = |n: &Near| names[n.segment].iter().map(|&segment| Near { segment, ..*n }).collect::<Vec<_>>();

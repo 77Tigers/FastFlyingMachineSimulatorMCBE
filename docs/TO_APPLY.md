@@ -31,7 +31,6 @@ Take a row out when it is applied and tested, or when a test says no (then write
 
 | gap | where |
 | --- | --- |
-| `Search` counts the short new builds of flyers with 10 segments or more too low (each does at least half of the usual steps), so it does 3.8 times the work that it thinks | `build/search.rs` (`LEAST`), `viewer/graph/maker.js`, [notes](../flyers/WIP/experiments/large_flyers_20261229/NOTES.md), 15 |
 | An observer or rod right in front of a piston, facing it, counts as power for it; in the game it is not. The builder never places one like that | `physics.rs`, [hand_graphs notes](../flyers/WIP/experiments/hand_graphs_20261224/NOTES.md) |
 | `burden` calls a root that shares its pushes out over two segments lighter than the PL14 record; built, such flyers are 0.2 to 1.7 PL heavier. It also does not know that a second segment beside the root saves that its power block | `estimate.rs`, [special front](../flyers/WIP/experiments/special_front_20261228/NOTES.md) |
 | The estimate says the same whatever kinds of blocks are allowed; without observers flyers are up to 6.6 PL heavier | `estimate.rs`, [strange tasks](../flyers/WIP/experiments/strange_tasks_20261225/NOTES.md) |

@@ -22,6 +22,7 @@ for line in open(os.path.join(ROOT, 'flyers', 'WIP', 'experiments', 'builder_spe
     if name in at: files[name] = at[name]
     else: print('no timing file for', name)
 print(len(files), 'graphs', flush=True)
+first = int(os.environ.get('FIRST_SEED', 1))
 large = os.environ.get('LARGE')  # only graphs of 10 segments or more
 if large: files = {n: f for n, f in files.items() if sum(l.startswith('word') for l in open(f)) >= 10}
 def one(job):
@@ -38,7 +39,7 @@ def one(job):
     return dict(graph=name, seed=seed, way=way, curve=curve, seconds=max((t for t, _, _ in trace), default=None), steps=max((d for _, d, _ in trace), default=None), loads=graphs.loads_in(run.stdout))
 rows = collections.defaultdict(list)
 with concurrent.futures.ThreadPoolExecutor(jobs) as pool, open(f'{out}/log.jsonl', 'a') as log:
-    for r in pool.map(one, [(n, s, w) for s in range(1, seeds + 1) for n in files for w in ways]):
+    for r in pool.map(one, [(n, s, w) for s in range(first, first + seeds) for n in files for w in ways]):
         log.write(json.dumps(r) + '\n'); log.flush()
         if r['curve']: rows[r['graph'], r['way']].append(r)
 def compare(way, of):

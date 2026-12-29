@@ -28,6 +28,7 @@ What the formula says (middle of 3 layouts, [scores.py](scores.py)):
 
 ## 2. Simple kinds only: helps where there are many kinds
 `SPOT=x`: a kind is x times less likely per block that has to hold it. 16 graphs, 10 seeds, half of the usual steps: -0.035 +- 0.086 over all, but ring13 -0.9 and the graph at 2.73 bps -1.0. Those have hundreds of kinds per piston, the others two.
+**Held-out graphs** (25, 4 seeds): -0.18 +- 0.15; again it is the speeds with many kinds: 2.73 bps -1.50 and -2.63, two loops at 4 bps -1.75, 36 segments at 4.4 -0.50; all others together about 0. Built in: the first layout only takes the simplest kinds (`Builder::points`).
 Only such kinds in the whole build (`FEW`, 3 of 4 turns): no further gain, 4% less time.
 
 ## 3. The hints: even with every piston in its place the builder does not get the flyer back
@@ -119,3 +120,32 @@ Reading the code says why: for a piston in a certain place the builder always ta
 
 ## 12. Sometimes a dearer side or power block: no gain in whole builds
 `WILD=p/b`: in p% of the placements every side and power block may look up to b blocks dearer. 16 graphs, 6 seeds: 10/2 -0.06 +- 0.06, 25/1 +0.01 +- 0.08, 50/2 +0.07 +- 0.08.
+
+## 13. Break and mend again and again: no better than going on, and both far worse than one long new build
+[mend.py](mend.py): from a build with the usual steps, 45 s each (two at a time), 7 graphs, one seed:
+
+| graph | start | mend (1 to 4 segments out, 0.06 x the steps) | go on (0.24 x) | new builds, every second one twice as long | bank |
+|---|---|---|---|---|---|
+| nineteen, 3 bps | 10.90 | 10.75 | 10.80 | 10.67 | 9.94 |
+| twenty-one, 3.33 | 14.86 | 14.80 | 14.50 | 14.75 | 13.91 |
+| loop of 6 | 19.75 | 19.75 | 19.75 | **18.86** | 18.83 |
+| loop of 9 | 28.67 | 28.50 | 28.00 | **26.86** | 26.00 |
+| branched | 6.50 | 6.00 | 6.00 | 6.00 | 5.94 |
+| random 333_15 | 16.50 | 16.00 | 16.00 | **15.50** | |
+| random 300_21 | 12.00 | 11.75 | 11.75 | **11.50** | |
+
+The PL26 above was found by mending a *record*. Mending an ordinary flyer is a slow way to get a good one.
+So the graph is enough after all, if the build is long enough and starts from nothing? Next: how level depends on the steps, and what heat a long build needs.
+
+## 14. The heat of a long build: no change needed
+8 times the usual steps, 12 graphs, the first 19 pairs (stopped to save time): heat 0.05 -0.05 +- 0.12 against 0.1, 0.2 +0.07 +- 0.09, 0.4 +0.11 +- 0.04, 0.2 that falls faster at first +0.09 +- 0.08.
+
+## 15. How the builders work together
+A third of the time every builder of a team waits for the slowest one, as a turn of 5 placements takes 2.5 +- 1.3 ms (the size of the boards times the blocks that are looked for explains most of that, correlation 0.8), and a tenth goes to putting the changes together, which all do.
+- Longer turns (12 graphs): 10 placements +0.04 +- 0.06 (10 seeds) and -0.03 +- 0.07 (5), 7% faster; 20 +0.18 +- 0.11; 40 +0.42 +- 0.10.
+- Shorter: 2 placements -0.19 +- 0.08 with 5 seeds, but -0.03 +- 0.08 with 10 new ones, and 9 to 13% slower. 1: -0.15 +- 0.08, then -0.06 +- 0.06, 20% slower. So 5 stays. (A good example why new seeds are needed.)
+- **Nobody waits** (`LAG`): what others did gets known one turn later. Waiting falls from 30% to 9%, the build is 4 to 13% faster, but the flyers are heavier: +0.19 +- 0.09, with turns of 3 +0.14 +- 0.06. Not worth it.
+
+## 16. The series from half the usual steps, new seeds: yes
+20 graphs with 10 or more segments, seeds 11 to 13 (`large_flyers_20261229/series.py`, `FIRST_SEED=11 LARGE=1`): **-0.24 +- 0.12, 10 lighter, 2 heavier**, the first three seeds said -0.18 +- 0.09. The middle time until it stops is the same (6.4 s and 6.7 s).
+Without ring13 (19.00 -> 17.00, there it went on for 162 s instead of 29) it is -0.14. Built into `build/search.rs` and the page.

@@ -17,8 +17,8 @@ const EVERY=1000; // ms between two flyers on the screen
  * the work is done if nothing lighter comes, null if it goes on until it is told to stop. */
 export function maker({found,ended,went=()=>{},seeds=SEEDS,most=Infinity,effort=()=>1}){
   let workers=[],job=0,got=[],best=null,text='',known=null,forever=false;
-  let explores='',exploring=false,without=0,rules={},given=null; // how the graph may change, and whether that has begun; then: blocks to leave out (bits), {may, locked} as in builder.js; given: the flyer to start from
-  let done=0,enough=0,round=0,size=0; // work so far, work when the lowest PL was found, the number and the size of the round
+  let explores='',exploring=false,fresh=false,without=0,rules={},given=null; // how the graph may change, whether that has begun, and whether this round starts from nothing; then: blocks to leave out (bits), {may, locked} as in builder.js; given: the flyer to start from
+  let done=0,enough=0,round=0,size=0,smallest=0; // work so far, work when the lowest PL was found, the number and the size of the round, the smallest that a new build can be
   let seen=null,shown=0,timer=0; // the lightest one to show, and when the last one was shown
   const lighter=(a,b)=>!b||a.weight<b.weight-1e-9;
   function stop(){workers.forEach(one=>one.terminate());workers=[];clearTimeout(timer);timer=0;}
@@ -31,7 +31,7 @@ export function maker({found,ended,went=()=>{},seeds=SEEDS,most=Infinity,effort=
   function put(){clearTimeout(timer);timer=0;if(!seen||seen.old)return;seen.old=true;shown=performance.now();found(seen.one);}
   function end(failed){put();if(workers.length){stop();ended(failed);}}
   function ask(){
-    if(explores&&!exploring&&(explores==='now'||best&&done>=effort()*Math.max(PATIENCE*enough,LEAST)-1e-9)){exploring=true;done=enough=round=0;}
+    if(explores&&!exploring&&(explores==='now'||best&&done>=effort()*Math.max(PATIENCE*enough,LEAST)-1e-9)){exploring=true;done=enough=round=0;fresh=false;}
     const endless=forever&&(exploring||!explores);
     const until=effort()*Math.max(PATIENCE*enough,exploring?ENOUGH:LEAST);
     went(endless||!best?null:Math.min(1,done/until),exploring);
@@ -41,15 +41,17 @@ export function maker({found,ended,went=()=>{},seeds=SEEDS,most=Infinity,effort=
       const from=round?new Uint8Array():best.bytes;
       return workers.forEach(one=>one.postMessage({job,explore:true,without,...rules,seed:0,effort:size,best:seen?.one.weight??Infinity,known:from}));
     }
-    size=Math.min(FIRST*2**(round>>1),LARGEST,most*effort()-done,best&&!endless?until-done:Infinity);
+    size=Math.min(Math.max(FIRST,smallest)*2**(round>>1),LARGEST,most*effort()-done,best&&!endless?until-done:Infinity);
     if(size<=1e-9)return end(null);
     got=[];job++;
     // The first flyer is often for a graph that was changed a little: what is in view may be close already.
     const from=best?round%2?best.bytes:null:known;
+    fresh=!from;
     workers.forEach(one=>one.postMessage({job,text,seed:round,effort:size,best:seen?.one.weight??Infinity,known:from??new Uint8Array()}));
   }
   function next(){
-    done+=size;round++;
+    smallest=got[0].smallest??0;
+    done+=fresh?Math.max(size,smallest):size;round++;
     const lightest=got.filter(one=>one.bytes).sort((a,b)=>a.weight-b.weight)[0];
     if(!lightest&&exploring)return end({error:got[0].error});
     const none=!lightest&&!best&&(size>=Math.min(LARGEST,.25*effort())||done>=most*effort()-1e-9);
@@ -73,7 +75,7 @@ export function maker({found,ended,went=()=>{},seeds=SEEDS,most=Infinity,effort=
      * `explore`: 'on' to change the graph too once it is as light as it gets, 'now' at once; `leave`: without these blocks then (bits), and `limits`:
      * {may, locked} as in builder.js. A `beat` of 999 is for a flyer that has such blocks. */
     start(timing,from=null,beat=Infinity,explore='',leave=0,limits={}){
-      stop();without=leave;text=timing;known=from;explores=explore;exploring=false;rules=limits;given={bytes:from,weight:beat};best=explore==='now'||explore&&beat<999?given:null;seen=beat<Infinity?{one:{weight:beat},old:true}:null;done=enough=round=shown=0;
+      stop();without=leave;text=timing;known=from;explores=explore;exploring=false;rules=limits;given={bytes:from,weight:beat};best=explore==='now'||explore&&beat<999?given:null;seen=beat<Infinity?{one:{weight:beat},old:true}:null;done=enough=round=shown=smallest=0;
       workers=Array.from({length:seeds},()=>{
         const one=new Worker(new URL('./builder.js?v=__GRAPH_HASH__',import.meta.url),{type:'module'});
         one.onerror=()=>{if(workers.length){stop();ended({error:'the constructor did not load'});}};

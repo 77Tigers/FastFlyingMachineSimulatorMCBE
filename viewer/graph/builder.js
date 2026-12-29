@@ -1,6 +1,6 @@
 // One of the builders that make a flyer for the graph together, off the main thread. First it gets {module: the constructor, lines: a port to
 // each of the others, me: its number}. Then, as all others do, {job, text: the timing, known: the bytes of a flyer to go on from (or none),
-// seed, effort, best: the weight of the lightest flyer so far}, and answers {bytes, weight, marks} (lower weights are lighter; marks: of every
+// seed, effort, best: the weight of the lightest flyer so far}, and answers {bytes, weight, marks, smallest: the effort of a new build for this timing is never below that} (lower weights are lighter; marks: of every
 // segment where one of its blocks is, from the corner of the flyer, and its load) or {error}; with `timing` another timing may work. On the way it sends flyers that are
 // lighter than `best` with {live}, at most one per second. With {explore} the graph of `known` changes too, so the answers have
 // {text: the timing}, `effort`: how often the builders meet, `without`: bits for blocks to leave out (`BLOCKS` in timing.rs), `may`: what may change (0: nothing but the blocks, 1: no segment may go, 2: anything), `locked`:
@@ -46,8 +46,8 @@ onmessage=async({data:{module:code,lines:ports,me:number,text,known,seed,effort,
       await new Promise(resolve=>{wake=resolve;});
       good=engine.gc_go();
     }
-    if(!good)return postMessage({job,seed,error:new TextDecoder().decode(output()),timing:true});
-    postMessage({job,seed,...flyer?{marks:marks(),text:new TextDecoder().decode(output())}:flyerOf()});
+    if(!good)return postMessage({job,seed,smallest:engine.gc_smallest(),error:new TextDecoder().decode(output()),timing:true});
+    postMessage({job,seed,smallest:engine.gc_smallest(),...flyer?{marks:marks(),text:new TextDecoder().decode(output())}:flyerOf()});
   }catch(error){
     running=null;postMessage({job,seed,error:error.message});
     for(const line of lines)line?.postMessage({job,gone:true});

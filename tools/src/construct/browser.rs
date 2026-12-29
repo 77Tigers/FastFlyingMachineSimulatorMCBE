@@ -224,6 +224,11 @@ pub extern "C" fn gc_graph_ptr() -> *const u8 {
 pub extern "C" fn gc_graph_len() -> usize {
     OUTPUT.with(|o| o.borrow().graph.len())
 }
+/// How large a new build for the last timing is at least, see `build::smallest`.
+#[no_mangle]
+pub extern "C" fn gc_smallest() -> f64 {
+    PLAN.with(|last| last.borrow().as_ref().map_or(0.0, |(_, plan)| build::smallest(plan)))
+}
 /// Four numbers for every segment, and how many segments.
 #[no_mangle]
 pub extern "C" fn gc_marks() -> *const [i32; 4] {
