@@ -1,0 +1,28 @@
+word 00101000
+word 00101000
+word 10000010
+word 10100000
+word 00101000
+word 00001010
+word 10000010
+word 10000010
+word 10000010
+word 10000010
+arrow 0 push 8 1
+arrow 0 push 9 1
+arrow 1 pull 5 1
+arrow 1 pull 9 1
+arrow 2 push 1 2
+arrow 3 pull 0 1
+arrow 3 push 5 1
+arrow 4 push 2 1
+arrow 4 push 8 1
+arrow 5 pull 3 1
+arrow 5 pull 6 1
+arrow 6 pull 1 1
+arrow 6 push 1 1
+arrow 7 push 0 2
+arrow 8 pull 3 1
+arrow 8 push 1 1
+arrow 9 pull 0 1
+arrow 9 push 0 1

@@ -25,7 +25,7 @@ The push limit is the most blocks that one piston of the flyer has to move. The 
 | **14** | 3.33 blocks/s | 280 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl14/twenty_one_segments_333.flyer) |
 | **19** | 3.57 blocks/s | 374 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl19/loop_of_6_and_chains_357.flyer) |
 | **22** | 3.75 blocks/s | 928 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl22/four_loops_of_4_375.flyer) |
-| **27** | 3.89 blocks/s | 348 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl27/loop_of_9_and_chain_389.flyer) |
+| **26** | 3.89 blocks/s | 350 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl26/loop_of_9_and_chain_389.flyer) |
 | **30** | 4.00 blocks/s | 348 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl30/loop_of_5_and_chain_400.flyer) |
 
 <details><summary>23 more, up to 4.90 blocks/s</summary>
