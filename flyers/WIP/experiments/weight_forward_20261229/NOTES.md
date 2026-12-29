@@ -167,10 +167,24 @@ Listed from its rules (`import.rs`, `physics.rs`, `behaviours.rs`), after a ques
 2. **A piston that pushes a piston**: section 2.
 3. **Power through the glue of any segment**: an observer may now only power a piston through glue of the segment that brings that piston.
 
-Which real flyers do such things: of the 334 in the bank the builder can go on from 295 as they are, 35 were too slow to read, and only 4 have pistons that it cannot make: in all 4 *something else powers it*, among them the PL7 at 2.5 bps (`tm_7pl_2.5bps`). So more ways to get power is what real flyers have and the builder does not. A power block that several segments take in turn is in no whole flyer of the repo. The bank says little about new tricks, though, as most of it was made with this builder.
+Which real flyers do such things: of the 334 in the bank the builder can go on from 295 as they are, 35 were too slow to read, and only 4 have pistons that it cannot make: in all 4 *something else powers it*, among them the PL7 at 2.5 bps (`tm_7pl_2.5bps`). So either they get power in a way that the builder does not know, or it does not read that power well (see below). A power block that several segments take in turn is in no whole flyer of the repo. The bank says little about new tricks, though, as most of it was made with this builder.
 
 Dropped by the user: one piston for two segments, one piston at two blocks of a segment, pushers of different segments that take turns by the order of updates, shoves only now and then, extensions that fail on purpose, sideways pistons, flyers that never repeat.
 Dropped by counting: **a segment that goes back a block for a moment**. Back and forth takes 4 rt more, and with N moves in 2N + 4 rt (2.5, 3, 3.33 bps) that is all the rest there is: the segment never stands still, so its redstone never has power. Only for slower flyers.
+
+### First look at the three
+**Power blocks: 2 or more in most of the heaviest segments.** PL14 with 21 segments: 11 segments at the PL have 24 power blocks together (154 blocks), 8 of them two or more; the PL10 records the same. So there is something to win. But a block that goes along with several segments in turn helps only in the moves in which it is elsewhere, and 8 of the 11 are at the PL in all four moves. So one block less there takes **two or more** blocks that go elsewhere, at different moves. Easier: with segments that are at the PL in only one move (the root has 9, 11, 13, 14).
+How to build it: it is a piston that never fires. `behaviours.rs` already says what glue takes a piston along at which tick; the power block needs the same, so that code can do both.
+
+**Power through the glue of any segment: tried, no gain yet** ([patch](power_through_any_glue.patch), two lines, [versus.py](versus.py): 30 graphs per speed, 2 seeds, same steps):
+
+| | new - old | time |
+|---|---|---|
+| 3.33 bps | +0.23 +- 0.14, and 2 of 30 graphs get no flyer at all | x1.64 |
+| 3 bps | 0.00 +- 0.05 | x1.48 |
+| 2.5 bps | -0.02 +- 0.03 | x2.30 |
+
+**Not applied.** What flew was right, so the rules know it well enough. Open: why two graphs get nothing (`out/f20.t`); why the builder still cannot go on from `tm_7pl_2.5bps` (its pistons are known to `behaviours`, so it is the reading of the power that misses something); and to look through the many new places seldom, so that it costs no time.
 
 `moves` and `cycle` of a graph in the estimate were floating-point numbers since the port from JavaScript, for arrows that do not act in every cycle. Three times a third was then 0.999999 and not a whole move, so the graph counted as unfinished and a power block was missing. Now they are whole numbers, counted over so many cycles (`Graph::over`). 300 usual graphs at five speeds: the same answers as before.
 

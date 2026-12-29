@@ -11,6 +11,8 @@
 | 4. About 10 weird, pretty backs, 3 or 4 steps each, then the best 2 or 3 and an odd one | done (NOTES 4, 5, 8) |
 | 5. A step that keeps working goes into breed.py, test at 3 bps | the better `burden` (NOTES 7), applied |
 | 6. Last long builds near the roots without a loop, notes, research log, whole numbers in the estimate | done |
-| 7. Trick chosen by the user, first the power block that goes along with several segments in turn: what would it save in the records? Then the report at midnight | open |
+| 7. Tricks chosen by the user: what they could save, and a first try of power through any glue | done: no gain yet, NOTES 9 |
 
 ## Later
+- Power block that goes along with several segments in turn, then piston through piston
+- Why two graphs get no flyer with power through any glue, and what powers tm_7pl_2.5bps
