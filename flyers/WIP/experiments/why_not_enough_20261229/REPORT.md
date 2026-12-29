@@ -102,6 +102,8 @@ That could be a coincidence: segments in the back might be hard for another reas
 - Work on the back only. The chains come by themselves, once the back is there and nailed down.
 - A builder for the last PL has to change several segments of the back at the same moment. Tonight's attempts at that failed (section 8), so it needs another method, such as an exact solver for those nine segments.
 
+How far is PL13? Our database has 46 different graphs with a PL14 flyer at 3.33 bps. The best flyers of 24 of them are **exactly 7 blocks too heavy** for PL13, and none is closer. That looks like a wall that belongs to this kind of back, not like bad luck. Many of these graphs come from each other, so they are not 24 independent tries.
+
 I have not found a lighter flyer with this yet.
 
 **Now in the builder and on the page:**

@@ -328,3 +328,6 @@ Small flyers, 3 to 9 segments, 14 graphs, 4 flyers each ([cold_small.py](cold_sm
 
 3.33 bps, 12 segments, level in the middle by how many have 3 or more partners: 3: 17.0, 5: 17.5, 8: 18.0, 10: 18.8, 12: 19.8. 
 **But the estimate knows most of that** ([partners2.py](partners2.py), 3451 graphs with what the estimate expected and what was built; same speed, source and size). Correlation of segments with 4 or more partners with the level, the same at an equal number of arrows, and with the error of the estimate (built - expected): 2.5 bps +0.44, +0.31, +0.02; 3 bps +0.46, +0.23, **+0.28**; 3.33 bps +0.15, +0.11, +0.06; 3.57 bps +0.72, +0.19, +0.24. So only at 3 bps (661 graphs) there may be something to gain in the estimate.
+
+## 31. PL13 at 3.33 bps is 7 blocks away for 24 of 46 graphs
+All graphs of the database with a PL14 flyer at 3.33 bps (46 shapes), blocks above 13 of their best flyer: 7: 24 graphs, 8: 6, 9: 1, 10: 5, 11: 7, 12: 2, 15: 1. Nobody has 6. They have 2 to 12 and more spare blocks elsewhere, so the total is not the problem. Many come from each other by small changes; whether all have the same back was not checked.
