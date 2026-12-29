@@ -314,4 +314,4 @@ So right for two, wrong for the third: segment 2 is easy when only it is missing
 | the same with 4 others | -0.055 +- 0.034, 11 and 5 | 0.01: -0.017 +- 0.031 |
 | 2 x the steps, 2 flyers | -0.098 +- 0.057, 12 and 3 | |
 
-Not built in: the same line sets the heat of small flyers, which were not tested ([TO_APPLY](../../../../docs/TO_APPLY.md)).
+Small flyers, 3 to 9 segments, 14 graphs, 4 flyers each ([cold_small.py](cold_small.py)): 0.6 / segments instead of 2 / segments +0.034 +- 0.045, 4 lighter, 3 heavier; mv4_only_pulled, mv4 and pulling_only_3p75 0.1 to 0.4 heavier. Not built in: it needs a rule that depends on the size ([TO_APPLY](../../../../docs/TO_APPLY.md)).

@@ -127,7 +127,7 @@ I have not found a lighter flyer with this yet.
 | sometimes take a dearer side or power block | -0.06 ± 0.06 |
 | break and mend a flyer again and again | on 6 of 7 graphs worse than long new builds |
 | warmer or colder long builds | no gain |
-| start colder when going on from a flyer | -0.09 ± 0.04, with new flyers -0.06 ± 0.03, with 4 times the steps -0.10 ± 0.06: small but steady; not built in yet, as small flyers still have to be tested |
+| start colder when going on from a flyer | -0.09 ± 0.04, with new flyers -0.06 ± 0.03, with 4 times the steps -0.10 ± 0.06: small but steady. Not for small flyers (+0.03 ± 0.05), so not built in yet |
 | other turns for the 4 builders that share a flyer | 0.19 lighter with 5 seeds, 0.03 with 10 new ones |
 | nobody waits for the slowest builder | 4 to 13% faster, but 0.19 ± 0.09 heavier |
 | share out the moves more strictly in the cheapest way | -0.06 ± 0.09, held-out -0.01 ± 0.10 |
