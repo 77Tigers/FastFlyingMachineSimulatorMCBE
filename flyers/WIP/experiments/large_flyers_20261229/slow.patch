@@ -36,10 +36,54 @@ index 709f8aed..3b1cc310 100644
          // Beyond what a number can hold the last price counts for every block.
          self.0.get(load).copied().unwrap_or_else(|| self.0[self.0.len() - 1] * (load + 2 - self.0.len()) as f64)
 diff --git a/tools/src/construct/build/search.rs b/tools/src/construct/build/search.rs
-index 2696d896..c0a76501 100644
+index 2696d896..c5c8cbf0 100644
 --- a/tools/src/construct/build/search.rs
 +++ b/tools/src/construct/build/search.rs
-@@ -158,11 +158,22 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
+@@ -64,7 +64,11 @@ impl Search {
+     /// `watch` gets every flyer that is lighter than the ones before.
+     pub fn run(&self, plan: &Plan, seed: u64, known: Option<&Layout>, watch: Watch) -> Option<Outcome> {
+         let (began, usual) = (std::time::Instant::now(), usual_steps(plan) as f64);
+-        let mut part = self.first;
++        // Experiment: SERIES=FIRST,GROWTH,ON: the first build, how much larger the next ones get, and whether every second one goes on.
++        let series: Vec<f64> = std::env::var("SERIES").map_or(vec![self.first, 2.0, 1.0], |s| s.split(',').map(|x| x.parse().unwrap()).collect());
++        let on = series[2] > 0.0;
++        let trace = |loads: &[usize], done: usize| if std::env::var("TRACE").is_ok() { eprintln!("trace {:.2} {done} {}", began.elapsed().as_secs_f64(), loads.iter().map(ToString::to_string).collect::<Vec<_>>().join(" ")) };
++        let mut part = series[0];
+         let (mut done, mut best): (usize, Option<(f64, Outcome)>) = (0, None);
+         for k in 0.. {
+             let mut steps = (part * usual) as usize;
+@@ -80,18 +84,20 @@ impl Search {
+             if began.elapsed().as_secs_f64() > self.cap {
+                 break;
+             }
+-            let from = if k % 2 == 1 { best.as_ref().map(|b| &b.1.layout) } else { None }.or(known.filter(|_| best.is_none() || plan.fixed.contains(&true)));
++            let from = if on && k % 2 == 1 { best.as_ref().map(|b| &b.1.layout) } else { None }.or(known.filter(|_| best.is_none() || plan.fixed.contains(&true)));
+             let least = Mutex::new(best.as_ref().map_or((f64::INFINITY, 0.0), |b| (b.0, b.1.seconds.1)));
+             let see = |loads: &[usize], layout: &dyn Fn() -> Layout| {
+                 let mut least = least.lock().unwrap();
+                 if score(loads) < least.0 - 1e-9 {
+                     let time = if (score(loads) as usize) < least.0 as usize { began.elapsed().as_secs_f64() } else { least.1 };
+                     *least = (score(loads), time);
++                    trace(loads, 0);
+                     watch(loads, layout);
+                 }
+             };
+             let layout = build_with(plan, steps.max(1), seed * 1000 + k, from, &SQUEEZERS.map(|s| s.1), BUILDERS, Some(&see));
+             done += steps.max(1);
++            if let Some(layout) = &layout { trace(&layout.loads(), done); }
+             if let Some(layout) = layout {
+                 let score = score(&layout.loads());
+                 if best.as_ref().is_none_or(|b| score < b.0 - 1e-9) {
+@@ -99,7 +105,7 @@ impl Search {
+                     best = Some((score, Outcome { layout, steps: (done, found), seconds: (0.0, least.lock().unwrap().1) }));
+                 }
+             }
+-            part *= if k % 2 == 1 { 2.0 } else { 1.0 };
++            part *= if !on || k % 2 == 1 { series[1] } else { 1.0 };
+         }
+         let mut best = best?.1;
+         (best.steps.0, best.seconds.0) = (done, began.elapsed().as_secs_f64());
+@@ -158,11 +164,22 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
              improve(b, found, steps / ROUNDS / (count / size), heat, crew, team.clone(), Mixer((seed * count as u64 + team.start as u64) << 32 | (1 + round) as u64)).await;
          }
      };
@@ -63,7 +107,7 @@ index 2696d896..c0a76501 100644
          for _ in 0..if round == 0 && b.points { PLANS } else { 0 } {
              b.loose = true;
              found = sorted(crew.share(0..count, b.first(steps / count / ROUNDS, None)).await).swap_remove(me / size);
-@@ -186,7 +197,19 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
+@@ -186,7 +203,19 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
              if let Some(found) = &found { b.tell(found); }
          }
          if round > 0 || !b.points {
@@ -83,7 +127,7 @@ index 2696d896..c0a76501 100644
          }
          let mut flyers = sorted(all(found).await);
          for one in flyers.iter().flatten() {
-@@ -207,7 +230,18 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
+@@ -207,7 +236,18 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
  /// the same for the whole team.
  async fn improve(b: &mut Builder<'_>, found: &mut Found, steps: usize, heat: (f64, f64), crew: &Crew<'_>, team: Range<usize>, mut same: Mixer) {
      let mut done = 0;

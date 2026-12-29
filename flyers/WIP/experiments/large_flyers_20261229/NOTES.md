@@ -81,7 +81,7 @@ Really the same is much worse: below the floor the builder then does not see whi
 - It is luck to a good part: 60 builds of `wave7` give PL23 8 times, 24 26 times, up to 28 5 times. The flyers of the bank are the lightest of very many builds, so a usual build has to be heavier. With 6 builds of half the steps 12 is hard on them. **With 4 times the usual steps `wave7` is at PL23 in 18 of 24 builds and never above 24.** Its PL23 flyers have many different outlines (12 to 14 long, 5 to 10 wide), so there is not one right shape.
 - Loops (idea of the user): in 12 the middle gap is 0.9 to 3.9 for the 9 graphs with nothing but push loops at the back, and 0.9 to 2.9 for the 9 graphs with a pulled back from 3 bps on or with 23 segments. At 3.57 bps the loop of 6 is closer (1.4) than the two pulled backs (2.3, 2.9). A loop of 36 is only 0.85 away. So the length of the loop does not explain it.
 
-**14. One long build beats the series of short ones (`one_long.py`).** Without `--steps` the command does what the page does (`Search` in `build/search.rs`): a new build, one that goes on, a new one, ..., every pair twice as long, until 3 times what the lowest PL took. Against single builds of so many times the usual steps, 8 builders, two at a time; middle seconds, middle level, PLs:
+**14. One long build against the series of short ones (`one_long.py`): better on these four graphs, which I had picked because they came out badly; not in general, see 15.** Without `--steps` the command does what the page does (`Search` in `build/search.rs`): a new build, one that goes on, a new one, ..., every pair twice as long, until 3 times what the lowest PL took. Against single builds of so many times the usual steps, 8 builders, two at a time; middle seconds, middle level, PLs:
 
 | | series | 1x | 2x | 4x |
 |---|---|---|---|---|
@@ -90,6 +90,21 @@ Really the same is much worse: below the floor the builder then does not see whi
 | ring13 (6) | 38.8 s, 19.62 | 17.7 s, 19.83 | **25.4 s, 18.75** | |
 | PL14 graph, 21 segments (6) | 7.8 s, 15.50 | 3.3 s, 15.00 | **6.0 s, 14.94** | |
 
-On all four the single build of 2x is lighter than the series, in about the same time or less. On three of four so is 1x, in half the time. The searches (`breed.py`) are not touched by this, they give steps. Also with 4x: ring13 at PL18 in 1 of 6, the loop of 9 (5.7x) at PL27 in 1 of 6. Only 6 seeds for three of the graphs. What the series is good for: a first flyer at once, and it stops by itself. Next: a series that keeps that and loses less, over many graphs (`race`). `slow.patch` is the floor that comes down by a plan (`SLOW=HIGH,END,LOW`), not tested yet.
+On all four the single build of 2x is lighter than the series, in about the same time or less. On three of four so is 1x, in half the time. The searches (`breed.py`) are not touched by this, they give steps. Also with 4x: ring13 at PL18 in 1 of 6, the loop of 9 (5.7x) at PL27 in 1 of 6. Only 6 seeds for three of the graphs. What the series is good for: a first flyer at once, and it stops by itself. Next: a series that keeps that and loses less, over many graphs (`race`). `slow.patch` is the floor that comes down by a plan (`SLOW=HIGH,END,LOW`), see 15.
+
+**15. The same over 48 graphs (`series.py`, `same_steps.py`; the 3 lightest of the bank per speed and 25 test graphs, 3 seeds, difference of the middle levels, lower is lighter).**
+
+| | all | 10 segments or more (20) | fewer (28) |
+|---|---|---|---|
+| only new builds, each 4 times the last, against the series | -0.05 +- 0.08 | | |
+| only new builds, each 2 times the last, against the series | -0.03 +- 0.06 | | |
+| one build with the steps that the series counted | +0.12 +- 0.08 | +0.48 +- 0.12 | -0.13 +- 0.08 |
+| one build with steps for the seconds of the series | **-0.03 +- 0.06** | +0.07 +- 0.08 | -0.11 +- 0.07 |
+| slow floor 0, -6, 0.1 against one build | +0.11 +- 0.05 | +0.17 +- 0.10 | +0.07 +- 0.05 |
+| slow floor -2, -10, 0.3 against one build | +0.06 +- 0.06 | +0.15 +- 0.13 | -0.01 +- 0.02 |
+
+- **One build and the series are equally light**; the one build took 399 s for all, the series 659 s (the steps were set by an estimate, so it was not quite equal time). But nobody knows beforehand how long the one build has to be, the series stops by itself. Not a reason to change the page.
+- **The slow floor (idea of the user) does not help**, with these two plans.
+- **The search counts its work wrongly for 10 segments or more:** a new build from a layout of points always gets at least half of the usual steps (`LEAST` in `build/search.rs`), but `Search` counts what it asked for (from 1/64 on). So the series takes 3.8 times as long per counted step there (1.0 for smaller ones), and `patience` means something else.
 
 **What this means.** Neither heat, nor the share of the work, nor the length of the chains, nor strangers in the way explain the gap. The hard part is a back of about 14 segments, and it is as hard without the rest. That makes a small test object, a build of 10 to 20 seconds, for changes of the builder. The 15.0 flyer was not built from nothing, but by going on from the blocks of flyers with other graphs. Not tested yet: more starts, each short, and only the best go on; a change that pushes others out of the way in a chain. Everything here is from one graph with 39 segments.

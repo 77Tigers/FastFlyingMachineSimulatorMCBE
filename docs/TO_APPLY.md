@@ -7,7 +7,6 @@ Take a row out when it is applied and tested, or when a test says no (then write
 
 | finding | how much | where it is now | where it belongs |
 | --- | --- | --- | --- |
-| **One long build is lighter than a series of short ones** in the same time | 4 of 4 graphs; 7 segments at 3.75 bps: PL23 in 10 of 20 against 4 of 20 | [large_flyers notes](../flyers/WIP/experiments/large_flyers_20261229/NOTES.md), 14 | `Search` in `build/search.rs` and `maker.js` (the page), if it holds over many graphs |
 | **What the 30 best graphs at three speeds have in common**: one root, one segment with an odd word right beside it, the root pushes two, one more split close to it | all 30 | [pulled_roots notes](../flyers/WIP/experiments/pulled_roots_20261226/NOTES.md), 12:05 | `Space.tree` in `tools/graphs.py` makes splits and odd words anywhere |
 | **Every kind of back gets its turn**: backs differ in which odd segments they have and how these are linked (`classes.py`), and a search soon only knows one or two kinds | N4: kinds that nobody had tried are at 14.67 and 15.0 after 10 to 60 minutes, the records are at 13.9 | [kinds.py, islands.sh, one_way.py](../flyers/WIP/experiments/weird_20261228/NOTES.md) | a choice in `breed.py` that gives a new kind some builds before it is compared, if a test says that it ends lighter |
 | **Two roots 2 ticks apart** where one ladder does not have all start times | N4: 15.7 against 18.9 for other graphs with two roots, then as near to PL13 as the record | [two_roots.py](../flyers/WIP/experiments/whole_20261227/two_roots.py) | `Space.design` only ever makes one root |
@@ -32,6 +31,7 @@ Take a row out when it is applied and tested, or when a test says no (then write
 
 | gap | where |
 | --- | --- |
+| `Search` counts the short new builds of flyers with 10 segments or more too low (each does at least half of the usual steps), so it does 3.8 times the work that it thinks | `build/search.rs` (`LEAST`), `viewer/graph/maker.js`, [notes](../flyers/WIP/experiments/large_flyers_20261229/NOTES.md), 15 |
 | An observer or rod right in front of a piston, facing it, counts as power for it; in the game it is not. The builder never places one like that | `physics.rs`, [hand_graphs notes](../flyers/WIP/experiments/hand_graphs_20261224/NOTES.md) |
 | `burden` calls a root that shares its pushes out over two segments lighter than the PL14 record; built, such flyers are 0.2 to 1.7 PL heavier. It also does not know that a second segment beside the root saves that its power block | `estimate.rs`, [special front](../flyers/WIP/experiments/special_front_20261228/NOTES.md) |
 | The estimate says the same whatever kinds of blocks are allowed; without observers flyers are up to 6.6 PL heavier | `estimate.rs`, [strange tasks](../flyers/WIP/experiments/strange_tasks_20261225/NOTES.md) |
