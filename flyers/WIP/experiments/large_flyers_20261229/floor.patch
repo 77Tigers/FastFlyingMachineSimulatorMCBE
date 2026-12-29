@@ -1,0 +1,38 @@
+diff --git a/tools/src/construct/build/price.rs b/tools/src/construct/build/price.rs
+index 709f8aed..976bbcd4 100644
+--- a/tools/src/construct/build/price.rs
++++ b/tools/src/construct/build/price.rs
+@@ -8,6 +8,10 @@ impl Price {
+     pub(super) fn new(growth: f64) -> Arc<Self> {
+         Arc::new(Price((0..1200).map(|weight| growth.powi(weight)).collect()))
+     }
++    /// Experiment: blocks up to `floor` cost only the part `low` of what they cost otherwise, those above it their full price.
++    pub(super) fn above(growth: f64, floor: i32, low: f64) -> Arc<Self> {
++        Arc::new(Price((0..1200).map(|w| low * growth.powi(w) + (1.0 - low) * (growth.powi(w) - growth.powi(floor)).max(0.0)).collect()))
++    }
+     pub(super) fn of(&self, load: usize) -> f64 {
+         // Beyond what a number can hold the last price counts for every block.
+         self.0.get(load).copied().unwrap_or_else(|| self.0[self.0.len() - 1] * (load + 2 - self.0.len()) as f64)
+diff --git a/tools/src/construct/build/search.rs b/tools/src/construct/build/search.rs
+index 2696d896..6bc0ad65 100644
+--- a/tools/src/construct/build/search.rs
++++ b/tools/src/construct/build/search.rs
+@@ -158,11 +158,17 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
+             improve(b, found, steps / ROUNDS / (count / size), heat, crew, team.clone(), Mixer((seed * count as u64 + team.start as u64) << 32 | (1 + round) as u64)).await;
+         }
+     };
+-    let (mut found, mut any) = (None, false);
++    let (mut found, mut any): (Option<Found>, bool) = (None, false);
+     // The lightest one so far: another flyer may go on in its place.
+     let mut best: Option<Found> = None;
+     for round in 0..ROUNDS {
+         b.price = Price::new(GROWTH.0 + (GROWTH.1 - GROWTH.0) * round as f64 / (ROUNDS - 1) as f64);
++        if let (Some(found), Ok(how)) = (&found, std::env::var("FLOOR")) {
++            // "MARGIN,LOW": the floor is that much under the push limit that comes next.
++            let (margin, low) = how.split_once(',').unwrap();
++            let most = b.sums(&found.weights).into_iter().max().unwrap() as i32;
++            b.price = Price::above(GROWTH.0 + (GROWTH.1 - GROWTH.0) * round as f64 / (ROUNDS - 1) as f64, most - 1 - margin.parse::<i32>().unwrap(), low.parse().unwrap());
++        }
+         for _ in 0..if round == 0 && b.points { PLANS } else { 0 } {
+             b.loose = true;
+             found = sorted(crew.share(0..count, b.first(steps / count / ROUNDS, None)).await).swap_remove(me / size);

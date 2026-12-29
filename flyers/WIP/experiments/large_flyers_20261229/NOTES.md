@@ -45,4 +45,18 @@ With all the steps of the 39 segments, the 14 alone still do not get as light as
 
 **10. Is slack shared out badly, or are there too many blocks? (question of the user; from the logs of 1 and 3, 63 builds)** Loads of the 14 segments closest to the back, all added up (only to answer this question, not a score): the good flyer 204, the builds 209 to 231, the middle one 219. At PL15 there is room for 210. So the good flyer has only 6 blocks of slack, and a usual build carries about 15 blocks more than it: sharing alone cannot repair that. The middle build has 13 blocks above 15 and only 4 free places below it.
 
+**11. Below the next push limit nearly everything counts the same (`floor.py`, `floor.patch`, idea of the user and me): promising, not in the builder yet.** In each of the 8 rounds blocks up to a floor cost only a part of their price; the floor goes down with the PL of the flyer. "2, 0.1": two blocks under the next push limit, a tenth of the price. A price part of 1 gives exactly the builds of the builder as it is.
+
+| | the 14 of the back, seeds 0-27 | the same, seeds 28-97 | PL14 record from nothing, 21 segments, 28 builds |
+|---|---|---|---|
+| builds that count | PL16 | PL16 | PL15 or lower |
+| as it is | 0 of 28 | 1 of 70 | 8 (one at PL14, 13.91) |
+| 2, 0.1 | 2 | 6 of 70 | 17 |
+| 1, 0.1 | 0 | 2 of 70 | 15 (lightest 14.0) |
+| 0, 0.1 | 1 | | |
+| 0, 0.3 | 0 | | |
+| 0, 0 (really all the same) | 0, middle 18.0 instead of 16.9 | | |
+
+Really the same is much worse: below the floor the builder then does not see which way is lighter. The middle build hardly changes (16.83 both, 15.0 and 14.89), good ones come more often. 2, 0.1 was picked after the first column, so only the other two count as a test; two graphs, chance not excluded. Next: more graphs of other speeds and sizes, with the usual 8 builders.
+
 **What this means.** Neither heat, nor the share of the work, nor the length of the chains, nor strangers in the way explain the gap. The hard part is a back of about 14 segments, and it is as hard without the rest. That makes a small test object, a build of 10 to 20 seconds, for changes of the builder. The 15.0 flyer was not built from nothing, but by going on from the blocks of flyers with other graphs. Not tested yet: more starts, each short, and only the best go on; a change that pushes others out of the way in a chain. Everything here is from one graph with 39 segments.
