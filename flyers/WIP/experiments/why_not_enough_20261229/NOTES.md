@@ -292,3 +292,15 @@ Nineteen (good 9.94, from nothing 10.7), numbers of the timing file: 1, 3, 5, 6,
 [tight.py](tight.py), is it the cause? The holes with spare blocks of twenty-one, loop of 6 and loop of 9, 4 seeds, 0.1 x the steps: the PL is as before in 122 of 156. With an `extra` line that takes the spare blocks of that segment away: **72 of 156**. (In 72 of the 122 the segment was as light as in the good flyer anyway, so the builder finds no more of those when it has to.)
 
 PL of all builds with 8 x the steps or more, above the bank: nineteen 0: 1, +1: 37. Twenty-one +1: 37, +2: 1. Loop of 6 0: 6, +1: 6. Loop of 9 (27) -1: 1, 0: 4, +1: 6, +2: 3. Loop of 5 (30) -1: 1, 0: 10, +1: 1. Branched 0: 6, +1: 6.
+
+## 28. The same on three more graphs
+Predicted before the test: with the segments nailed whose holes were filled in less than half of the tries (27), most builds are as light as the good flyer; with only the others nailed almost none. 8 x the steps, 8 builds ([core.py](core.py), chart 5_given.png):
+
+| graph | hard part nailed | the rest nailed | nothing (section 18) |
+|---|---|---|---|
+| loop of 9 (26.00) | 9 of 14: 26.00, 8 of 8 | 28.5 .. 30.7 | 26.8 .. 28.8 |
+| loop of 6 (18.83) | 10 of 22: 18.83, 7 of 8 (one 18.86) | 19.7 .. 20.8 | 18.75 .. 19.75 |
+| loop of 5 (29.67) | 7 of 12: 30.0 .. 33.0, **0 of 8**, always segment 2 | 30.0 .. 33.5 | 29.0 .. 30.0 |
+| loop of 5, also segment 2 | 8 of 12: 29.67, 8 of 8 | | |
+
+So right for two, wrong for the third: segment 2 is easy when only it is missing, but it sits between hard ones, and with those nailed there is one way to fit it.

@@ -68,7 +68,12 @@ So I gave the builder a part of the good flyer and let it make the rest from not
 | A to I | no | 14.67 | 0 of 8 |
 | the other 12 segments | yes | 15.67 | 0 of 8 |
 
-- **A to I are enough.** At 3 bps the same idea works: with 9 of 19 segments given, 6 of 8 builds are as light as the record, and with 8 given 4 of 8.
+- **A to I are enough.** It works the same way on all five graphs that I tried:
+
+![The hard part given](5_given.png)
+
+With the hard part given, 37 of 40 builds are as light as the good flyer (the other three are 0.03 to 0.06 above it). With the rest given, 0 of 40, and those are even heavier than builds that got nothing: the wrong part is only in the way. "Hard" are the segments whose gaps were rarely filled in section 3, and their neighbours in the first two graphs. I had predicted this for the last three before the test, and was wrong once: in the loop of 5 one easy segment sits between hard ones, and without it 0 of 8 worked.
+
 - **The builder does not keep a good back.** If A to I may move, it is as if they were not given. It starts warm, so that it can get past bad places, and that melts the back. It then does not find it again. Started nearly cold it stays close: 14.00 instead of 14.67, and at 3 bps 10.00 instead of 10.75.
 - **It is not the size.** I cut the chains off and let it build only the back. In 12 builds, some with the steps of a very long build, it was never light enough (14.8 at best).
 - **It does not overlook these segments.** Telling it beforehand that they are the hard ones made it worse (+0.17 ± 0.10).
@@ -97,7 +102,7 @@ That could be a coincidence: segments in the back might be hard for another reas
 - Work on the back only. The chains come by themselves, once the back is there and nailed down.
 - A builder for the last PL has to change several segments of the back at the same moment. Tonight's attempts at that failed (section 8), so it needs another method, such as an exact solver for those nine segments.
 
-These are conclusions from two graphs. I have not found a lighter flyer with them yet.
+I have not found a lighter flyer with this yet.
 
 **Now in the builder and on the page:**
 - First layouts only use the simplest kinds of pistons: good flyers do that for 1839 of 1844. Held-out graphs -0.18 ± 0.15 over all, 1.5 to 2.6 lighter at 2.73 bps, nothing at 3 and 3.33.
@@ -130,7 +135,7 @@ About 25 ideas, three kept. With so many tries some look good by luck, so the se
 
 ## 9. What I do not know
 
-- Whether "no spare blocks" also explains graphs at other speeds. The nine-segment test was done at 3 and 3.33 bps only.
+- Why longer builds do find the back at 3.57 bps and up, but not at 3 and 3.33 bps.
 - The 2.5 bps flyer has hardly any spare blocks (10 over 23 segments) and most of its gaps are still easy. Its segments have few pistons, so maybe there is less to get wrong. The second graph at 3 bps does not follow the rule well either.
 - Why T, in a chain, cannot be filled. Not even with every place known.
 - Whether graphs with 80 to 150 segments behave the same.

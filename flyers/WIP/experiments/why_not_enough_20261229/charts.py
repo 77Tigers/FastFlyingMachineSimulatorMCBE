@@ -66,5 +66,17 @@ def spare():
     axes[2].set_xticks([0, 1], ['as they are', 'spare blocks\ntaken away']); axes[2].set_title('The easy holes only'); axes[0].set_ylabel('filled again'); axes[0].set_ylim(0, 1.1); axes[0].set_yticks([0, .5, 1], ['0', '50%', '100%'])
     for ax in axes: ax.grid(axis='y', color=GRID); ax.set_axisbelow(True); ax.tick_params(length=0)
     fig.tight_layout(); save(fig, '6_spare')
+GIVEN = {'pl10_nineteen_segments_3bps': ('1,3,5,6,10,0,2,12,8', '~1,3,5,6,10,0,2,12'), 'pl14_twenty_one_segments_333': ('0,4,5,6,7,9,3,2,11', '~0,4,5,6,7,9,3,2,11'), 'pl19_loop_of_6_and_chains_357': ('0,1,2,3,4,5,6,7,8,9', '~0,1,2,3,4,5,6,7,8,9'), 'pl27_loop_of_9_and_chain_389': ('0,1,2,3,4,5,6,7,12', '~0,1,2,3,4,5,6,7,12'), 'pl30_loop_of_5_and_chain_400': ('0,1,2,3,4,5,6,11', '~0,1,3,4,5,6,11')}
+def given():
+    """The hard part of the good flyer given, or the rest, or nothing: how far above it every build ends (core.py, 8 times the steps)."""
+    said = ''.join(open(f'{HERE}/out/core{k}.txt').read() for k in (1, 2, 3, 4)).splitlines(); fig, ax = plt.subplots(figsize=(9, 4)); rng = __import__('random').Random(1)
+    def found(n, what): return json.loads(next(l for l in said if l.startswith(f'{n} given {what}:')).split(' [')[1].split(']')[0].join('[]'))
+    for y, (n, (hard, rest)) in enumerate(list(GIVEN.items())[::-1]):
+        for k, (v, color) in enumerate(((found(n, hard), BLUE), (found(n, rest), ORANGE), ([level(r['loads']) for r in rows if r['graph'] == n and r['factor'] == 8 and r['way'] in ('SPOT=1000', 'SPOT=1000,HEAT=0.05') and r['exe'] in ('heat.exe', 'dear.exe')], '#8a8a8a'))):
+            ax.scatter([x - bank[n] for x in v], [y + .27 - .27 * k + rng.uniform(-.06, .06) for _ in v], s=34, color=color, alpha=.6, linewidth=0, zorder=3)
+        ax.text(-1, y, NAMES[n] + f'\n{len(hard.split(","))} given', ha='right', va='center', linespacing=1.4)
+        if y: ax.axhline(y - .5, color=GRID, lw=1)
+    ax.axvline(0, color='#c2c2c2', lw=1); ax.set_xlim(-.9, 4.9); ax.set_yticks([]); ax.spines['left'].set_visible(False); ax.grid(axis='x', color=GRID); ax.set_axisbelow(True); ax.set_xlabel('PL above the good flyer (a dot is a build)')
+    ax.legend([plt.Line2D([], [], marker='o', ls='', ms=7, color=c) for c in (BLUE, ORANGE, '#8a8a8a')], ['the hard part given', 'the rest given', 'nothing given'], loc='lower center', bbox_to_anchor=(.4, 1), ncol=3); save(fig, '5_given')
 if __name__ == '__main__':
-    for name in sys.argv[1:] or ['hints', 'steps', 'holes', 'walls', 'spare']: globals()[name]()
+    for name in sys.argv[1:] or ['hints', 'steps', 'holes', 'walls', 'spare', 'given']: globals()[name]()

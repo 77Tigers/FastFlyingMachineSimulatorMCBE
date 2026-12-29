@@ -14,5 +14,7 @@ Goal and rules: [PLAN.md](PLAN.md). One row at a time; results go into NOTES.md 
 | Records with long builds from nothing | a side track, stopped at 12:19 (user) | done |
 | 8 threads, 80 to 150 segments | | later |
 | Report with pictures | REPORT.md | done |
+| Does it hold on other graphs (28) | yes, 37 of 40 on five graphs | done |
+| Read the report through as the user would, tests, push | | open |
 
 User at 12:19: distracted by speeds above 3.33 bps, do what was asked. At 12:35: deadline 14:00, **no more record hunting unless it is part of an experiment for this research**.
