@@ -10,6 +10,8 @@ const ROUNDS: usize = 8;
 const MANY: usize = 10;
 /// Such a build gets at least this part of the usual steps: the layout would take most of the time of a smaller one.
 const LEAST: f64 = 1.0 / 2.0;
+/// A known flyer that lacks at least this part of its pistons gets a layout of points for them as well. Smaller holes are filled as well or better one by one.
+const HOLE: f64 = 1.0 / 3.0;
 /// So many layouts are tried: some are too full to connect.
 const PLANS: usize = 4;
 /// How fast the price of a segment grows per block, in the first and in the last round.
@@ -147,8 +149,12 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
         // Some go on with a symmetry that the flyer has, others without.
         b.symmetric = segments >= MANY && number.is_multiple_of(2);
     }
-    b.points = known.is_none() && segments >= MANY;
-    let steps = if b.points { steps.max((usual_steps(plan) as f64 * smallest(plan)) as usize * count / BUILDERS) } else { steps };
+    // How much a known flyer lacks depends on what is read first where two pieces of glue would stick: the first builder says it.
+    b.points = segments >= MANY && match known {
+        None => true,
+        Some(layout) => crew.share(0..count, b.read(layout).is_some_and(|(state, todo)| todo.len() as f64 >= HOLE * (state.pistons.len() + todo.len()) as f64)).await[0],
+    };
+    let steps = if b.points && known.is_none() { steps.max((usual_steps(plan) as f64 * smallest(plan)) as usize * count / BUILDERS) } else { steps };
     let energy = |f: &Option<Found>| f.as_ref().map_or(f64::INFINITY, |f| f.energy);
     let sorted = |mut flyers: Vec<Option<Found>>| {
         flyers.sort_by(|a, b| energy(a).total_cmp(&energy(b)));
@@ -173,7 +179,7 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
         b.price = Price::new(GROWTH.0 + (GROWTH.1 - GROWTH.0) * round as f64 / (ROUNDS - 1) as f64);
         for _ in 0..if round == 0 && b.points { PLANS } else { 0 } {
             b.loose = true;
-            found = sorted(crew.share(0..count, b.first(steps / count / ROUNDS, None)).await).swap_remove(me / size);
+            found = sorted(crew.share(0..count, b.first(steps / count / ROUNDS, known)).await).swap_remove(me / size);
             better(&mut b, &mut found, round).await;
             // Every builder tries to connect one of the loose flyers, and of each the lightest result counts, if there is any.
             let loose: Vec<State> = all(found).await.into_iter().flatten().map(|f| f.best).collect();
@@ -260,13 +266,19 @@ impl Builder<'_> {
             }
             self.rich = self.mixer.below(SELDOM) == 0;
             let state = match known {
-                None if self.points && !self.steps_further && k < 3 => self.planned().and_then(|(state, left)| self.finish(state, left, 3, usize::MAX)),
+                None if self.points && !self.steps_further && k < 3 => self.planned(None).and_then(|(state, left)| self.finish(state, left, 3, usize::MAX)),
                 // Most starts take little more than a step per piston, but some would take ten times as long, and then everyone waits for this builder. So
                 // it begins anew before that, and gets more time only if that keeps failing.
                 None => self.start(3, pistons(self.plan) * (4 + k) / 2),
                 Some(layout) => {
                     let Some((state, todo)) = self.read(layout) else { continue };
-                    if self.symmetric && todo.is_empty() { self.again(&state) } else { None }.or_else(|| self.finish(state, todo, 3, usize::MAX))
+                    if self.points {
+                        self.planned(Some((&state, &todo))).and_then(|(state, left)| self.finish(state, left, 3, usize::MAX))
+                    } else if self.symmetric && todo.is_empty() {
+                        self.again(&state).or_else(|| self.finish(state, todo, 3, usize::MAX))
+                    } else {
+                        self.finish(state, todo, 3, usize::MAX)
+                    }
                 }
             };
             let Some(state) = state else {
@@ -325,7 +337,7 @@ impl Builder<'_> {
     /// How much heavier a flyer may get on the way, at first. What is there already should not fall apart, so there it counts how heavy one
     /// segment is. Nor should a planned one.
     pub(super) fn heat(&self, known: bool) -> f64 {
-        if known { (2.0 / self.n as f64).min(0.5) } else if self.points { 0.1 } else { 0.5 }
+        if self.points { 0.1 } else if known { (2.0 / self.n as f64).min(0.5) } else { 0.5 }
     }
 
     /// The energy that a flyer may get.

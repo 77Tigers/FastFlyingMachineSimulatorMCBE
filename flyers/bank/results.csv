@@ -310,3 +310,7 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 52,loop_of_8_and_chain_437,3,4377,4374,647,56874
 60,nk_terrace_n16,2,4446,4444,2140,160000
 63,nk_terrace_n18,13,4513,4500,1274,90000
+81,nk_terrace_n22,9,4593,4584,955,55000
+89,nk_terrace_n26,10,4653,4643,2498,130000
+62,loop_of_10_450,14,4514,4500,623,45000
+59,loop_of_9_444,5,4449,4444,522,40000

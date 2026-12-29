@@ -28,7 +28,7 @@ The push limit is the most blocks that one piston of the flyer has to move. The 
 | **26** | 3.89 blocks/s | 350 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl26/loop_of_9_and_chain_389.flyer) |
 | **29** | 4.00 blocks/s | 330 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl29/loop_of_5_and_chain_400.flyer) |
 
-<details><summary>21 more, up to 4.90 blocks/s</summary>
+<details><summary>20 more, up to 4.90 blocks/s</summary>
 
 | push limit | speed | blocks | |
 | ---: | ---: | ---: | --- |
@@ -38,16 +38,15 @@ The push limit is the most blocks that one piston of the flyer has to move. The 
 | **44** | 4.28 blocks/s | 562 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl44/loop_of_7_and_chain_429_long.flyer) |
 | **50** | 4.33 blocks/s | 952 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl50/loop_of_15_and_chain_433.flyer) |
 | **52** | 4.37 blocks/s | 649 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl52/loop_of_8_and_chain_437.flyer) |
-| **60** | 4.44 blocks/s | 2140 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl60/nk_terrace_n16.flyer) |
-| **63** | 4.50 blocks/s | 1274 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl63/nk_terrace_n18.flyer) |
+| **59** | 4.44 blocks/s | 522 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl59/loop_of_9_444.flyer) |
+| **62** | 4.50 blocks/s | 623 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl62/loop_of_10_450.flyer) |
 | **73** | 4.52 blocks/s | 6196 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl73/nk_lat_n19.flyer) |
 | **76** | 4.55 blocks/s | 3347 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl76/nk_terrace_n20.flyer) |
 | **79** | 4.56 blocks/s | 7336 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl79/nk_square_n21.flyer) |
-| **83** | 4.58 blocks/s | 1003 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl83/nk_terrace_n22.flyer) |
+| **81** | 4.58 blocks/s | 955 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl81/nk_terrace_n22.flyer) |
 | **86** | 4.60 blocks/s | 8660 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl86/nk_terrace_n23.flyer) |
 | **88** | 4.62 blocks/s | 4608 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl88/nk_terrace_n24.flyer) |
-| **93** | 4.63 blocks/s | 10112 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl93/nk_terrace_n25.flyer) |
-| **94** | 4.64 blocks/s | 2650 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl94/nk_terrace_n26.flyer) |
+| **89** | 4.64 blocks/s | 2498 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl89/nk_terrace_n26.flyer) |
 | **99** | 4.66 blocks/s | 11448 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl99/nk_terrace_n27.flyer) |
 | **100** | 4.67 blocks/s | 5984 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl100/nk_terrace_n28.flyer) |
 | **106** | 4.68 blocks/s | 13108 | [open it](https://77tigers.github.io/FastFlyingMachineSimulatorMCBE/?flyer=pl106/nk_terrace_n29.flyer) |

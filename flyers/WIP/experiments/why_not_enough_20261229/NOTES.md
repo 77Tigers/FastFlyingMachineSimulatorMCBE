@@ -188,3 +188,39 @@ Not at the speeds that were searched for days: eight at 3.57 bps (18.0 to 18.8) 
 So builds have to be long enough; whether it is then one of 32 or four of 8 makes no difference. The page is right not to go beyond 16 times (`LARGEST`), though nothing is lost without that limit either.
 
 **A mistake in the database that this uncovered.** Three graphs at 2.73 bps got far *heavier* with 32 times the steps (10.5 -> 15.0). Their "builds" were answers of the estimate: 8115 lines of `strain_20261228/out/asked.jsonl` had been added as if they were flyers (all speeds; 6% of the database). They are out of it now, and `builds.py` refuses such lines. The lows at 3.33, 3.57, 3.75, 3.89 and 4 bps are the same as before, at 2.5 and 3 bps too.
+
+## 20. A whole half out: the way of filling was the problem
+On twenty-one, half of the usual steps, middle of 6 to 8 builds (good flyer 13.91, from nothing 15.7; [half.py](half.py), [nailed.py](nailed.py)):
+
+| | filled piston by piston | the missing ones first as points around the rest |
+|---|---|---|
+| the 11 segments in front out | 16.00 | 15.25 |
+| the 10 in the back out | 17.5 to 18.3 | 15.88 |
+| front out, back nailed down | 16.75 | 17.00 |
+| back out, front nailed down | 19.75 | 15.84 |
+
+**Half of a perfect flyer is worth nothing**: with the back given and the front gone it ends no lighter than from nothing (2 x the steps: 14.93, from nothing 14.85; nineteen 10.89 and 10.82). Single chain segments always come back (11), all of them together never did.
+Large flyers begin with a layout of points, but a known flyer with a hole was always filled one by one. `AROUND` (branch night-hints): the pistons that are there are points that do not move. 7 graphs, 4 seeds, FROM the bank with 2, 4 and 8 random segments out, level above the good flyer:
+
+| out | one by one | points around it |
+|---|---|---|
+| 2 | +0.7 | +1.2 |
+| 4 | +1.5 | +1.5 |
+| 8 | +3.6 | +1.8 |
+
+So from about a third of the pistons on the points are better. **Built in** (`HOLE` in `build/search.rs`). In practice ([cut.py](cut.py), out/cut2.txt): going on from a flyer with another graph of the bank. Where little is missing nothing changes.
+
+## 21. Light flyers of one graph are different flyers
+[alike.py](alike.py): which part of the neighbouring pistons stand the same way next to each other (1: the same flyer), 6 builds each:
+
+| graph | 1/2 the steps: level, alike, with the bank | 8 x: level, alike, with the bank |
+|---|---|---|
+| loop of 5 | 31.0, 0.39, 0.33 | 29.6, 0.38, 0.33 |
+| loop of 6 | 20.6, 0.26, 0.29 | 19.2, 0.34, 0.37 |
+| branched | 6.75, 0.14, 0.11 | 6.0, 0.17, 0.20 |
+
+Builds that are as light as the bank are hardly more like it, or like each other, than heavy ones. So there is not one good flyer per graph but very many, all different. That explains 18 against 11 to 13: a new build may end in any of them, a repair has to find the one that fits the rest.
+
+## 22. High speeds: rings of pushes that go round twice
+[gen.py](gen.py) writes graphs for K moves in 2K + 4 ticks, [gentry.py](gentry.py) compares them with few steps. K = 14, half of the usual steps, two seeds: the ring of 8 once 53.8 and 55.5, **twice round (16 segments) 51.8 and 52.9**, with pulls 52.8 to 57.8, with a chain in front 56.8 to 58.7, twice and a chain 68 and 69.5.
+K = 8, 12, 18, 3 seeds: once and twice round about the same (18: once 66.5 to 67.5, twice 66.9 to 73.5), three times always worse, four times about as good as once for K = 8 and 12.

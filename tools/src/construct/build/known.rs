@@ -426,6 +426,24 @@ mod tests {
     }
 
     #[test]
+    fn a_layout_of_points_around_a_flyer_leaves_it_as_it_is() {
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../flyers/bank/pl14/twenty_one_segments_333.flyer");
+        let layout = import::layout(&fastflyer::Flyer::load(file).unwrap()).unwrap();
+        let plan = Plan::new(&Timing::of(&layout).unwrap()).unwrap();
+        let tables = Tables::new(&plan);
+        let mut builder = Builder::new(&plan, &tables, &[1], 0);
+        let (mut state, _) = builder.read(&fit(&plan, &layout).unwrap()).unwrap();
+        // Half of the segments have to come back.
+        let gone = |p: &Placed| [plan.spots[p.spot].source, plan.world.pistons[p.spot].victim].iter().any(|&s| s >= 10);
+        let todo: Vec<Job> = state.pistons.iter().filter(|p| gone(p)).map(|p| p.job).collect();
+        assert!(builder.remove(&mut state, gone));
+        let (next, left) = builder.planned(Some((&state, &todo))).unwrap();
+        assert!(!state.pistons.is_empty() && left.len() < todo.len() / 4);
+        assert_eq!(next.pistons.len() + left.len(), layout.pistons.len());
+        assert!(state.pistons.iter().all(|p| next.pistons.iter().any(|q| (p.job, p.spot, p.at) == (q.job, q.spot, q.at))));
+    }
+
+    #[test]
     fn a_flyer_keeps_its_symmetry() {
         let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../flyers/bank/pl18/nk_lat_n4.flyer");
         let layout = import::layout(&fastflyer::Flyer::load(file).unwrap()).unwrap();
