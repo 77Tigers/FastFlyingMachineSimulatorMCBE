@@ -66,4 +66,19 @@ Really the same is much worse: below the floor the builder then does not see whi
 - The floor followed the flyer, in whole blocks and at most 7 times (once per round, none in the first): 3 under the PL that the flyer has then. A floor that starts high and comes down slowly by a plan of its own is not tested.
 - Size is not what decides: `wave7_3p75` has 7 segments and is 1.25 away, `ring13_40_13` 13 segments and 3.9, `loop_of_9_and_chain_389` 14 segments and 3.0. These are small and quick to build, so good for finding out what the builder cannot do. `graph-construct read` takes all three as a whole, so the builder can go on from them: they have nothing that it does not know.
 
+**13. Why do small fast flyers not come back? (first look)** `graph-construct parts`, summed over all segments: the flyer of the bank and three builds with the usual steps (12 had half of them).
+
+| | glue for pistons and power | connecting glue | power | pistons | PL |
+|---|---|---|---|---|---|
+| ring13_40_13, bank | 68 | **22** | 33 | 61 | 18 |
+| builds | 78, 80, 83 | **52, 43, 62** | 33, 36, 35 | 61, 60, 63 | 19, 20, 21 |
+| wave7_3p75, bank | 57 | **26** | 20 | 47 | 23 |
+| builds | 57, 61, 61 | **39, 38, 34** | 20, 22, 24 | 47, 47, 48 | 24, 28, 27 |
+| loop_of_9_and_chain_389, bank | 138 | **52** | 48 | 104 | 27 |
+| builds | 140, 141, 144 | **67, 73, 85** | 54, 57, 51 | 104, 105, 104 | 28, 29, 30 |
+
+- Pistons and power are about the same. The weight is glue that only connects: the pieces of a segment lie too far apart.
+- It is luck to a good part: 60 builds of `wave7` give PL23 8 times, 24 26 times, up to 28 5 times. The flyers of the bank are the lightest of very many builds, so a usual build has to be heavier. With 6 builds of half the steps 12 is hard on them.
+- Loops (idea of the user): in 12 the middle gap is 0.9 to 3.9 for the 9 graphs with nothing but push loops at the back, and 0.9 to 2.9 for the 9 graphs with a pulled back from 3 bps on or with 23 segments. At 3.57 bps the loop of 6 is closer (1.4) than the two pulled backs (2.3, 2.9). A loop of 36 is only 0.85 away. So the length of the loop does not explain it.
+
 **What this means.** Neither heat, nor the share of the work, nor the length of the chains, nor strangers in the way explain the gap. The hard part is a back of about 14 segments, and it is as hard without the rest. That makes a small test object, a build of 10 to 20 seconds, for changes of the builder. The 15.0 flyer was not built from nothing, but by going on from the blocks of flyers with other graphs. Not tested yet: more starts, each short, and only the best go on; a change that pushes others out of the way in a chain. Everything here is from one graph with 39 segments.
