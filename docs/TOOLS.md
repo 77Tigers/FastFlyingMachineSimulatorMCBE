@@ -10,6 +10,8 @@ The research tools simulate with `fastsim` too. Build from the repository root:
 cargo build --release --manifest-path tools/Cargo.toml --target-dir target
 ```
 
+`python scripts/fast_builder.py` makes a `graph-construct` that is about 15% faster and builds the same flyers, for long searches (2 minutes).
+
 The tools crate has clippy's `all` and `pedantic` lints on (`[lints.clippy]` in
 [`tools/Cargo.toml`](../tools/Cargo.toml), with the few allowed ones and why);
 `cargo clippy --all-targets --manifest-path tools/Cargo.toml` gives no warnings.
