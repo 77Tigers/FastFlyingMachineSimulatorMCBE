@@ -1,0 +1,60 @@
+diff --git a/tools/src/construct/build/around.rs b/tools/src/construct/build/around.rs
+index 1c877516..91706d51 100644
+--- a/tools/src/construct/build/around.rs
++++ b/tools/src/construct/build/around.rs
+@@ -128,7 +128,7 @@ fn least(sets: &[u32], long: usize, extra: impl Iterator<Item = f64>, prices: &[
+ /// A small random number for a piston in some place: it makes that look a bit more expensive.
+ fn noise(seed: u64, spot: usize, at: At) -> f64 {
+     let place = (at.0 as u64) << 16 ^ at.1 as u64;
+-    Mixer(seed ^ place.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ (spot as u64).wrapping_mul(0xd6e8_feb8_6659_fd93)).below(64) as f64 / 256.0
++    Mixer(seed ^ place.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ (spot as u64).wrapping_mul(0xd6e8_feb8_6659_fd93)).below(64) as f64 / 256.0 * super::price::knob(2, 1.0)
+ }
+ 
+ /// What the places for a piston are chosen by.
+diff --git a/tools/src/construct/build/price.rs b/tools/src/construct/build/price.rs
+index 2a8c45b5..8465cb1e 100644
+--- a/tools/src/construct/build/price.rs
++++ b/tools/src/construct/build/price.rs
+@@ -63,6 +63,11 @@ pub fn too_many(loads: &[usize], limit: usize) -> usize {
+     loads.iter().map(|&l| l.saturating_sub(limit)).sum()
+ }
+ 
++/// TEST ONLY: KNOBS=G0,G1,NOISE,PRESS,HEAT
++pub fn knob(i: usize, usual: f64) -> f64 {
++    static K: std::sync::OnceLock<Vec<Option<f64>>> = std::sync::OnceLock::new();
++    K.get_or_init(|| std::env::var("KNOBS").unwrap_or_default().split(',').map(|v| v.parse().ok()).collect()).get(i).copied().flatten().unwrap_or(usual)
++}
+ /// How light a flyer is, lower is lighter: the PL, and after the point how heavy its segments are together.
+ pub fn score(loads: &[usize]) -> f64 {
+     let most = loads.iter().copied().max().unwrap_or(0);
+@@ -81,7 +86,7 @@ impl Builder<'_> {
+     /// Blocks that a segment only seems to have, for its price: the more, the more often it was one of the heaviest lately. So the segment that
+     /// is hard to make lighter costs more and more, until others give way.
+     pub(super) fn press(&self, s: usize) -> usize {
+-        (PRESS * self.heaviest[s]).round() as usize
++        (knob(3, PRESS) * self.heaviest[s]).round() as usize
+     }
+     /// How heavy each segment seems.
+     pub(super) fn felt(&self, (own, ride): &Weights) -> Vec<usize> {
+diff --git a/tools/src/construct/build/search.rs b/tools/src/construct/build/search.rs
+index 85e2bc03..329162e7 100644
+--- a/tools/src/construct/build/search.rs
++++ b/tools/src/construct/build/search.rs
+@@ -178,7 +178,7 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
+     // The lightest one so far: another flyer may go on in its place.
+     let mut best: Option<Found> = None;
+     for round in 0..ROUNDS {
+-        b.price = Price::new(GROWTH.0 + (GROWTH.1 - GROWTH.0) * round as f64 / (ROUNDS - 1) as f64);
++        let (low, high) = (super::price::knob(0, GROWTH.0), super::price::knob(1, GROWTH.1)); b.price = Price::new(low + (high - low) * (round as f64 / (ROUNDS - 1) as f64).powf(super::price::knob(5, 1.0)));
+         for _ in 0..if round == 0 && b.points { PLANS } else { 0 } {
+             b.loose = true;
+             found = sorted(crew.share(0..count, b.first(steps / count / ROUNDS, known)).await).swap_remove(me / size);
+@@ -344,7 +344,7 @@ impl Builder<'_> {
+ 
+     /// How much heavier a flyer may get on the way, at first. One that is there already should not fall apart, nor should a planned one.
+     pub(super) fn heat(&self, known: bool) -> f64 {
+-        if self.points { 0.1 } else if known { COOL } else { 0.5 }
++        if self.points { 0.1 } else if known { COOL } else { super::price::knob(4, 0.5) }
+     }
+ 
+     /// The energy that a flyer may get.

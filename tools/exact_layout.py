@@ -295,7 +295,9 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
                 for t in W.carried(kind, s, r, side, X - x): can[t].append((s, u))
             for t in r.track.on:
                 if 'carry' not in off: one_of(f'carry {q.victim} {t}', ~v, *[u for _, u in can[t]])
+                by = q.raw['roles'][j]['carry'][t][1]
                 for s, u in can[t]:
+                    if getattr(a, 'same', False) and by and s not in by: never(v, u, why='carried by another segment'); continue
                     y_ = riders.setdefault((q.victim, q.sticky, r.shots, s, t), None)
                     if y_ is None: y_ = riders[q.victim, q.sticky, r.shots, s, t] = M.new_bool_var('')
                     M.add_bool_or(~v, ~u, y_)
@@ -458,6 +460,7 @@ def main():
     add('flyer'); add('--free', default='all'); add('--near', type=int, default=2); add('--shift', type=int, default=2); add('--pl', type=int, default=14); add('--time', type=float, default=60)
     add('--exe', default=str(ROOT / 'target/release/graph-construct.exe')); add('--jobs', type=int, default=8); add('--seed', type=int, default=0); add('--out'); add('--verbose', action='store_true'); add('--hard', action='store_true', help='only looks for a flyer without a block too many: much quicker to show that there is none')
     add('--part', action='store_true', help='with --hard: only the free segments have to be light enough'); add('--fewest', action='store_true', help='the fewest blocks that stay under the push limit'); add('--total', action='store_true', help='the least load of all segments together, under the push limit')
+    add('--same', action='store_true', help='exactly the same graph: a piston may not be carried by another segment that moves alike')
     add('--pieces', action='store_true', help='segments may be in several pieces, but as few as possible: how far this is from a flyer with that push limit. With --rounds it goes on until every segment is in one piece')
     add('--case', type=int, nargs='+', metavar='SEGMENT NUMBER', help='only a part of the question, by where the pushers of these segments are: tools/cases.py asks them all')
     add('--lazy', action='store_true', help='in one piece by cuts instead of flows: often much quicker'); add('--aim', type=lambda t: {int(x.split(':')[0]): int(x.split(':')[1]) for x in t.split(',')}, help='limits for some segments, like 3:15,4:14, instead of a goal: any layout that keeps them will do')

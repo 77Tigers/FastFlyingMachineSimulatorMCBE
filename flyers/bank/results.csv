@@ -331,3 +331,5 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 22,star_of_david_333,11,3345,3334,124,20000
 16,three_pistons_in_a_row_3bps,12,3012,3000,78,15000
 16,three_pistons_in_a_row_bare_3bps,12,3012,3000,77,15000
+3,twelve_pairs_side_by_side_166,0,1666,1666,84,40008
+40,one_segment_powers_twelve_pairs_166,11,1677,1666,98,40008
