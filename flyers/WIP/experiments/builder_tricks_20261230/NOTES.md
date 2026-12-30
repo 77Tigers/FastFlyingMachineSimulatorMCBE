@@ -285,7 +285,14 @@ Not applied to the builder, so no row in TO_APPLY: the rule that a firing piston
 
 ## The choice of the timing (Ruben's graph of five, 2.5 bps, 30 December)
 
-`B>A 2, B>C 1, C>D 2, D<C 1, D>E 2, C<B 1, A<B 1` with 2 moves in 8 rt. The page takes mwmw for all segments: estimate PL9, built PL9. [all.py](timings/all.py) asks for a timing with each of the 2592 sets of words (A is mwmw or mmww, the others anything) and builds all 176 that work (2,500 steps, 1 builder, 2 seeds): five of the 352 flyers are at PL8 and have exactly this graph ([same.mjs](timings/same.mjs) compares what a run shows), such as A mmww, B wwmm, C mwmw, D mwwm, E wmmw with 8 8 7 7 7. Its estimate is 8, the lowest of all, so the estimate would take it if it looked there. Probably it does not because `estimate` tries unusual pistons only when nothing works without them; not checked yet.
+`B>A 2, B>C 1, C>D 2, D<C 1, D>E 2, C<B 1, A<B 1` with 2 moves in 8 rt. The page takes mwmw for all segments: estimate PL9, built PL9. [all.py](timings/all.py) asks for a timing with each of the 2592 sets of words (A is mwmw or mmww, the others anything) and builds all 176 that work (2,500 steps, 1 builder, 2 seeds): five of the 352 flyers are at PL8 and have exactly this graph ([same.mjs](timings/same.mjs) compares what a run shows), such as A mmww, B wwmm, C mwmw, D mwwm, E wmmw with 8 8 7 7 7. Its estimate is 8, the lowest of all, so the estimate would take it if it looked there. It does not because `estimate` goes through five kinds of pistons and stops at the first that works (checked with a test build: this timing comes with the fourth).
 Many of the 352 flyers have another graph than the one asked for (only 32 have exactly this one), as one push or pull may move two segments at once.
 
 Tilings, same day: mmwmmw with 4 blocks at PL16 with the new program: none. mv4 with 6 blocks at PL40: no answer in 90 minutes.
+
+**How much does the choice matter? Little, for larger graphs.**
+- [others.py](timings/others.py): the chosen timing against others that differ in one to a few segments, 12 test graphs per speed, 4 new builds each. The best other one is heavier: +0.29 +- 0.10 at 2.5, +1.36 +- 0.32 at 3, +2.21 +- 0.25 at 3.33; lighter by more than 0.3 for 1 of 36.
+- [deep.py](timings/deep.py): the estimate starts at the fourth or fifth kind of pistons (`DEEP`, a test build). 60 test graphs: nearly always the same timing or none; where it is another one the estimate never says that it is lighter. Small random graphs ([small.py](timings/small.py), 4 to 8 segments): for 7 the fourth kind is lighter by the estimate, built 4 of them are lighter (by 0.5 to 4.2) and 3 heavier (by 0.5 to 2.4).
+Not tried: timings that differ everywhere, on large graphs.
+
+The page: an opened flyer had arrows from the segment whose piston fires to all that the stroke moves, also to those that another one shoves along. Now the one that shoves gets the arrow. Of 193 flyers (half of the bank up to 1500 bytes, and new ones) 48 had a segment whose arrows did not add up to its moves, now none.
