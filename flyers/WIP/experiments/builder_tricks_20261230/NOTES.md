@@ -282,3 +282,10 @@ Glue ([two_glue.py](three_in_a_row/two_glue.py)): by the rules one block of the 
 So the search does not miss good rows: they cost weight. Not covered: graphs that are designed around a split, long builds.
 
 Not applied to the builder, so no row in TO_APPLY: the rule that a firing piston takes along the pistons that it pushes. It only matters for rows of three or more, and rows of two are heavier already.
+
+## The choice of the timing (Ruben's graph of five, 2.5 bps, 30 December)
+
+`B>A 2, B>C 1, C>D 2, D<C 1, D>E 2, C<B 1, A<B 1` with 2 moves in 8 rt. The page takes mwmw for all segments: estimate PL9, built PL9. [all.py](timings/all.py) asks for a timing with each of the 2592 sets of words (A is mwmw or mmww, the others anything) and builds all 176 that work (2,500 steps, 1 builder, 2 seeds): five of the 352 flyers are at PL8 and have exactly this graph ([same.mjs](timings/same.mjs) compares what a run shows), such as A mmww, B wwmm, C mwmw, D mwwm, E wmmw with 8 8 7 7 7. Its estimate is 8, the lowest of all, so the estimate would take it if it looked there. Probably it does not because `estimate` tries unusual pistons only when nothing works without them; not checked yet.
+Many of the 352 flyers have another graph than the one asked for (only 32 have exactly this one), as one push or pull may move two segments at once.
+
+Tilings, same day: mmwmmw with 4 blocks at PL16 with the new program: none. mv4 with 6 blocks at PL40: no answer in 90 minutes.
