@@ -1,0 +1,1 @@
+i=$1; s=$2; r=$(timeout 40 target/release/gc-pist.exe build --timing target/big/fly/ring.t --from target/big/fly/c$i.txt --steps ${3:-6000} --seed $s --builders 1 -o target/big/fly/v${i}_$s.flyer 2>&1 | head -1 | cut -c1-200); echo "$i $s $r"

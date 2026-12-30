@@ -1047,6 +1047,24 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl16/three_pistons_in_a_row_3bps.flyer": {
+      "sha256": "f7d3a5d79a0d48fa884b4406a794322c805458c8ff2986116c5780c67c81b680",
+      "ticks": 10000,
+      "distance": 3000,
+      "speed_bps": 3.0,
+      "extensions": 15000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl16/three_pistons_in_a_row_bare_3bps.flyer": {
+      "sha256": "6e3af8015df2eba4a282fae2044962efed23f05ff1ba5f1aef4c575936650279",
+      "ticks": 10000,
+      "distance": 3000,
+      "speed_bps": 3.0,
+      "extensions": 15000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl16/twelve_segments_mmwmmw.flyer": {
       "sha256": "4152c1697857c2f22ee96da8d77cb58a2a3f0fec3599ec92e082ce05275b570a",
       "ticks": 10000,
