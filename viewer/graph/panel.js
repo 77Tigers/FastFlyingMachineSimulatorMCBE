@@ -2,7 +2,7 @@
 // A graph is {nodes:[{name,x,y}],arrows:[{src,dst,kind,moves}],moves,cycle}: arrows name their segments; moves: what every segment should get per cycle, null is the most that one gets; cycle null is the usual one.
 // Dots are nodes too (see isDot): any of the segments with a line to one (an arrow of kind 'line', without moves) may bring the pistons of its arrows.
 import {el,R,DOT,curve,strokeWidth,arrowHeads,layout,pureRing,rounded,distance} from './view.js?v=__GRAPH_HASH__';
-import {flyersOf,usualCycle,withinMoves,evenMoves,dotNumber,bringers} from './estimate.js?v=__GRAPH_HASH__';
+import {flyerOf,usualCycle,withinMoves,evenMoves,dotNumber,bringers} from './estimate.js?v=__GRAPH_HASH__';
 import {read,write,isDot,isLine} from './text.js?v=__GRAPH_HASH__';
 import {bodyName,identify} from './blocks.js?v=__GRAPH_HASH__';
 import {inCycle} from './cycle.js?v=__GRAPH_HASH__';
@@ -58,12 +58,12 @@ function tidyDots(graph){
     }
   }
 }
-const flyersIn=graph=>flyersOf(graph.nodes.length,numbered(graph),graph.moves).filter(({got})=>got.some(moves=>moves));
+const flyerIn=graph=>flyerOf(numbered(graph),graph.moves);
 /** Does every segment of a flyer get the moves that it should? */
 const finished=({got,moves})=>got.every(value=>Math.abs(value-moves)<1e-6);
 /** A finished graph says how many moves its segments should get, so that one move too many does not make it another flyer. */
 const settled=graph=>({...graph,moves:graph.moves??evenMoves(graph.nodes.length,numbered(graph))});
-const movesOf=graph=>Math.max(0,...flyersIn(graph).map(flyer=>flyer.moves));
+const movesOf=graph=>flyerIn(graph)?.moves??0;
 const cycleOf=graph=>graph.cycle??usualCycle(movesOf(graph));
 /** What makes graphs the same: all but where the segments are drawn. */
 const shapeOf=graph=>JSON.stringify([segmentsOf(graph).map(node=>node.name).sort(),
@@ -436,30 +436,27 @@ function ask(jobs){
 /** New estimates when every flyer is known; else the old ones stay a moment, then wait greyed. */
 function update(){
   const all=()=>{const next=measure(graph,now);return [next,flyer?.graph&&!fresh()?measure(flyer.graph,base):next];},[next,under]=all();
-  const jobs=[...new Map([...next.flyers,...under.flyers].filter(one=>one.pending).map(({job})=>[job.key,job])).values()];
+  const jobs=[...new Map([next.one,under.one].filter(one=>one?.pending).map(({job})=>[job.key,job])).values()];
   clearTimeout(waiting);
   if(exploring()&&fresh()){[now,base]=[next,under];return;} // the next graph comes soon
   if(!jobs.length||!now)[now,base]=[next,under];
   ask(jobs);
   if(jobs.length)waiting=setTimeout(()=>{[now,base]=all();showFacts();draw();},150);
 }
-/** {flyers: left to right, with the `names` of their segments, as the graph may have changed since; byName, byArrow: the flyer of every segment and arrow, and its
- * place in that flyer, or the last known one while it waits}. */
+/** {one: the flyer that the graph is, or null, with the `names` of its segments, as the graph may have changed since; byName, byArrow: that flyer for every
+ * segment and arrow, and its place in there, or what was last known while it waits}. */
 function measure(graph,last){
-  const byName=new Map(),byArrow=new Map();
-  const flyers=flyersIn(graph).map(one=>{
-    const cycle=graph.cycle??usualCycle(one.moves),prefer=wordsIn(graph,one,cycle),arrows=withinMoves(one);
-    const key=JSON.stringify([one.nodes.length,one.dots,arrows,one.moves,cycle,prefer.map(word=>word?.join('')??'')]),got=known.get(key);
-    if(got){known.delete(key);known.set(key,got);}
-    const job={key,count:one.nodes.length,dots:one.dots,arrows,moves:one.moves,cycle,avoid:avoid.get(key)??[],prefer};
-    const result={...one,names:one.nodes.map(i=>graph.nodes[i].name),cycle,job,...got??{pending:true}};
-    result.x=Math.min(...one.nodes.map(i=>graph.nodes[i].x));
-    const name=i=>graph.nodes[i].name,before=(map,key)=>({...last?.[map].get(key),waiting:true});
-    one.nodes.forEach((i,at)=>byName.set(name(i),got?{flyer:result,at}:before('byName',name(i))));
-    one.from.forEach((i,at)=>{const key=nameOf(graph.arrows[i]);byArrow.set(key,got?{flyer:result,at}:before('byArrow',key));});
-    return result;
-  }).sort((a,b)=>a.x-b.x);
-  return {flyers,byName,byArrow};
+  const byName=new Map(),byArrow=new Map(),flyer=flyerIn(graph);
+  if(!flyer)return {one:null,byName,byArrow};
+  const cycle=cycleOf(graph),prefer=wordsIn(graph,flyer,cycle),arrows=withinMoves(flyer),{dots,moves}=flyer,count=flyer.nodes.length;
+  const key=JSON.stringify([count,dots,arrows,moves,cycle,prefer.map(word=>word?.join('')??'')]),got=known.get(key);
+  if(got){known.delete(key);known.set(key,got);}
+  const name=i=>graph.nodes[i].name,job={key,count,dots,arrows,moves,cycle,avoid:avoid.get(key)??[],prefer};
+  const one={...flyer,names:flyer.nodes.map(name),cycle,job,...got??{pending:true}};
+  const set=(map,key,at)=>map.set(key,got?{flyer:one,at}:{...last?.[map===byName?'byName':'byArrow'].get(key),waiting:true});
+  one.names.forEach((name,at)=>set(byName,name,at));
+  one.from.forEach((i,at)=>set(byArrow,nameOf(graph.arrows[i]),at));
+  return {one,byName,byArrow};
 }
 
 /** The words that the segments of a flyer in the graph have in the flyer in view, so that a timing keeps them if it can: then a build from
@@ -537,12 +534,12 @@ function played(){
 }
 
 function showFacts(){
-  const warnings=new Set(),list=values=>values.join(' · ')||'—',real=fresh()&&flyer.found;let few=0,many=0;
-  const limits=now.flyers.map(({names,moves,cycle,got,loads,expected,timing,open,pending})=>{
+  const warnings=new Set(),real=fresh()&&flyer.found,{one}=now;let few=0,many=0;
+  const limitOf=({names,moves,cycle,got,loads,expected,timing,open,pending})=>{
     const most=Math.max(...names.map(name=>factsOf(name)?.load??0));
-    if(real)return Math.max(most,now.flyers.length>1?0:real.heaviest); // the start may take a heavier move than the cycle
-    if(fresh()&&flyer.last)return most;
-    few+=got.filter(value=>moves-value>.05).length;many+=got.filter(value=>value-moves>.05).length;
+    if(real)return `${Math.max(most,real.heaviest)}`; // the start may take a heavier move than the cycle
+    if(fresh()&&flyer.last)return `${most}`;
+    few=got.filter(value=>moves-value>.05).length;many=got.filter(value=>value-moves>.05).length;
     if(pending)return '…';
     const possible=cycle>2*moves&&loads,untimed=possible&&(timing.reason==='timing'||timing.reason==='power'),never=untimed&&timing.complete;
     if(!possible)warnings.add('cycle too short');else if(never)warnings.add('no timing works');
@@ -552,17 +549,16 @@ function showFacts(){
     // From what a very good build may reach to what a usual one gets.
     const low=Math.round(most),usual=Math.round(expected);
     return usual>low?`${low}–${usual}?`:`${low}?`;
-  });
+  },needs=one?limitOf(one):'—';
   for(const [count,what] of [[few,'short of moves'],[many,'with too many moves']])if(count)warnings.add(`${count} segment${count>1?'s':''} ${what}`);
   if(real&&real.nodes.length&&!real.edges.length)warnings.add('nothing moves');
   else if(real&&!real.cycle&&real.nodes.length)warnings.add('never repeats itself: moves per second');
-  const needs=list(limits);
-  $('pl').textContent=needs===$('push-limit').value||!now.flyers.length||real&&!real.edges.length?'':needs.endsWith('?')?needs:`needs ${needs}`;
-  $('speed').textContent=now.flyers.length?`${list(now.flyers.map(({moves,cycle})=>Number((10*moves/cycle).toFixed(2))))} bps`:'';
+  $('pl').textContent=needs===$('push-limit').value||!one||real&&!real.edges.length?'':needs.endsWith('?')?needs:`needs ${needs}`;
+  $('speed').textContent=one?`${Number((10*one.moves/one.cycle).toFixed(2))} bps`:'';
   // The lowest PL in the bank for a flyer that is as fast.
-  const [one,...more]=now.flyers,best=one&&!more.length?port.bankPl(10*one.moves/one.cycle):null;
+  const best=one?port.bankPl(10*one.moves/one.cycle):null;
   $('bank-pl').textContent=best===null?'':`bank ${best}`;$('bank-pl').classList.toggle('beaten',best!==null&&plNow()<best);
-  for(const name in FIELDS)$(name).placeholder=now.flyers.map(FIELDS[name]).join(' · ')||'auto';
+  for(const name in FIELDS)$(name).placeholder=one?FIELDS[name](one):'auto';
   wrongs=[...warnings];showState();
   const editing=port.editing();
   for(const name in FIELDS)$(name).disabled=!editing;
@@ -658,15 +654,15 @@ function wantFlyer(){
 }
 /** Why no flyer can be made for the graph on the board, or nothing. */
 function problem(){
-  const [one,...more]=now.flyers;
-  return !one?'Draw some arrows first':more.length?'These are separate flyers: connect them, or delete all but one'
+  const {one}=now;
+  return !one?'Draw some arrows first'
     :one.nodes.length<segmentsOf(graph).length?'Some segments have no arrows':!finished(one)?'Every segment needs the same number of moves'
     :one.arrows.some(arrow=>arrow.moves%1)?'Arrows need whole numbers of moves':one.timing&&!one.timing.words?one.timing.complete?'No timing works for this graph':'Found no timing for this graph':'';
 }
 /** `on`: the flyer in view is one of this graph, look for a lighter one. */
 function start(on=false){
   wish=false;
-  const [one]=now.flyers;
+  const {one}=now;
   if(fresh()&&!on)return tell('');
   if(one&&(one.pending||one.nodes.some(i=>now.byName.get(graph.nodes[i].name)?.waiting!==undefined))){wish=true;tell('Looking for a timing…');if(!estimator)update();return;}
   const why=problem();if(why){later=null;showSeeking();return tell(why,true);}
@@ -710,7 +706,7 @@ function seek(auto){
   if(make.busy)make.finish();
   const best=auto&&ranked()[0];
   if(best&&isBuilt(best))take(best);
-  const pl=flyer.pl??plNow(),free=hasThem(),[one]=now.flyers;
+  const pl=flyer.pl??plNow(),free=hasThem(),{one}=now;
   if(pl===null)return note('The flyer is still being measured');
   stopChecking();tell('');
   const kept=[...locked],may=['same','keep','any'].indexOf($('may').value);
@@ -782,9 +778,9 @@ function ranked(){
     .sort((a,b)=>isBuilt(b)-isBuilt(a)||pl(a)-pl(b)||a.pl-b.pl||(a.burden??0)-(b.burden??0)||changes(a)-changes(b));
 }
 const isBuilt=one=>!!(one.find||one.check?.pl);
-/** The PL shown for the graph on the board, if it is one flyer. */
+/** The PL shown for the graph on the board. */
 function plNow(){
-  const [one,...more]=now.flyers;if(!one||more.length)return null;
+  const {one}=now;if(!one)return null;
   const loads=one.names.map(name=>factsOf(name)?.load);
   return loads.every(load=>load!==undefined)?Math.max(...loads.map(Math.round)):null;
 }
@@ -796,13 +792,13 @@ function plAfter(one){
   }));
 }
 function wantAdvice(){
-  const [one,...more]=now.flyers,fixed=$('may').value==='same'||locked.size>0,open=port.editing()&&!exploring()&&!fixed;
-  const whole=open&&one&&!more.length&&one.nodes.length===segmentsOf(graph).length&&finished(one)
+  const {one}=now,fixed=$('may').value==='same'||locked.size>0,open=port.editing()&&!exploring()&&!fixed;
+  const whole=open&&one&&one.nodes.length===segmentsOf(graph).length&&finished(one)
     &&one.arrows.every(arrow=>arrow.moves%1===0)&&Number.isInteger(one.cycle)&&2*one.moves<one.cycle;
   const ready=whole&&!one.pending&&one.timing?.words,key=ready?JSON.stringify([one.dots,one.arrows,one.cycle,one.job.prefer.map(word=>word?.join('')??'')]):'';
   if(key===advice.key)return check();
   adviser?.terminate();adviser=null;stopChecking();
-  advice={key,list:[],done:!key,why:exploring()?'':fixed&&port.editing()?finds.length?'':'press Explore':!open?'in Edit mode':!one?'draw a graph first':more.length?'only for one flyer':!whole?'not for these moves'
+  advice={key,list:[],done:!key,why:exploring()?'':fixed&&port.editing()?finds.length?'':'press Explore':!open?'in Edit mode':!one?'draw a graph first':!whole?'not for these moves'
     :one.pending?'waiting…':ready?'':'no timing'};
   if(preview){preview=null;draw();}
   if(key){
@@ -1366,7 +1362,7 @@ for(const name in FIELDS){
   field.onkeydown=event=>{
     if(event.key==='Enter'||event.key==='Escape')return field.blur();
     // Step from what an empty field stands for, not from 0.
-    if(!field.value&&/^Arrow(Up|Down)$/.test(event.key))field.value=now.flyers.length?FIELDS[name](now.flyers[0]):'';
+    if(!field.value&&/^Arrow(Up|Down)$/.test(event.key))field.value=now.one?FIELDS[name](now.one):'';
   };
 }
 function saveSettings(){

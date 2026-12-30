@@ -7,7 +7,7 @@ import {identify,movesOf,applyMoves,shovedBy} from './blocks.js';
 import {recorder,inCycle} from './cycle.js';
 import {layout,distance,pureRing} from './view.js';
 import {mainRing,bodiesOf} from './view.js';
-import {flyersOf,usualCycle,withinMoves,evenMoves} from './estimate.js';
+import {flyerOf,usualCycle,withinMoves,evenMoves} from './estimate.js';
 import {read,write} from './text.js';
 import {rowsFinder} from './constructor.js';
 import {suggest,SUGGESTERS,factsOf,randomChanges,describe} from './suggest.js';
@@ -103,14 +103,14 @@ test('the main ring is the longest loop of arrows, and an arrow marks both its e
 });
 
 const ring=(count,kind,moves)=>Array.from({length:count},(_,i)=>({src:i,dst:(i+1)%count,kind,moves}));
-test('separate flyers and loose segments on one board do not share anything',()=>{
+test('parts without an arrow between them are one flyer, and a loose segment is not in it',()=>{
   assert.deepEqual([1,2,3,4].map(usualCycle),[6,8,10,12]);
-  // 0 <-> 3 beside a ring 1 -> 2 -> 5 -> 6 -> 1, and a loose segment 4.
+  // 0 <-> 3 beside a ring 1 -> 2 -> 5 -> 1, and a loose segment 4.
   const push=(src,dst,moves)=>({src,dst,kind:'push',moves});
-  const flyers=flyersOf(7,[push(1,2,2),push(0,3,1),push(2,5,2),{...push(3,0,1),kind:'pull'},push(5,6,2),push(6,1,2)]);
-  assert.deepEqual(flyers.map(({nodes,from,got,moves})=>[nodes,from,got,moves]),
-    [[[0,3],[1,3],[1,1],1],[[1,2,5,6],[0,2,4,5],[2,2,2,2],2],[[4],[],[0],0]]);
-  assert.deepEqual(flyers[1].arrows,ring(4,'push',2));
+  const arrows=[push(1,2,2),push(0,3,1),push(2,5,2),{...push(3,0,1),kind:'pull'},push(5,1,2)],{nodes,from,got,moves,arrows:own}=flyerOf(arrows);
+  assert.deepEqual([nodes,from,got,moves],[[0,1,2,3,5],[0,1,2,3,4],[1,2,2,1,2],2]);
+  assert.deepEqual(own.map(({src,dst})=>[src,dst]),[[1,2],[0,3],[2,4],[3,0],[4,1]]);
+  assert.equal(flyerOf([]),null);
 });
 test('graphs survive being written and read, and bad text is refused',()=>{
   const graph={nodes:[{name:'A',x:0,y:0},{name:'B',x:120,y:-40.5}],cycle:13,
@@ -216,8 +216,8 @@ test('a dot is who may bring a piston: in the text, in a flyer, and in what a ru
   const text='{"segments":{"A":[0,0],"B":[1,0],"C":[2,0],"dot1":[1,1]},"arrows":["A-dot1","B-dot1","dot1>C 2","C>A 2","C>B 2"]}',graph=read(text);
   assert.equal(write(graph),text);
   for(const bad of ['["A-B","B>C 1"]','["A-dot1","dot1-dot2"]','["A-dot1","B>dot1 1"]','["A-dot1","B-dot1","dot1>A 1"]'])assert.throws(()=>read(`{"arrows":${bad}}`),undefined,bad);
-  const at=name=>graph.nodes.findIndex(node=>node.name===name),[one,...more]=flyersOf(4,graph.arrows.map(arrow=>({...arrow,src:at(arrow.src),dst:at(arrow.dst)})));
-  assert.deepEqual([more,one.nodes,one.dots,one.got,one.arrows[0]],[[],[0,1,2],[[0,1]],[2,2,2],{src:-1,dst:2,kind:'push',moves:2}]);
+  const at=name=>graph.nodes.findIndex(node=>node.name===name),one=flyerOf(graph.arrows.map(arrow=>({...arrow,src:at(arrow.src),dst:at(arrow.dst)})));
+  assert.deepEqual([one.nodes,one.dots,one.got,one.arrows[0]],[[0,1,2],[[0,1]],[2,2,2],{src:-1,dst:2,kind:'push',moves:2}]);
   // A suggestion can give its moves to others, and the dots stay.
   const all=randomChanges({count:3,...one},null,null);
   assert.ok(all.some(change=>change.arrows.some(({src,moves})=>src===-1&&moves===1)));
@@ -291,10 +291,10 @@ test('says which arrows go with all moves in a row',()=>{
 
 test('a move too many is wrong at its own segment and changes nothing for the others',()=>{
   const arrow=(src,dst,moves,kind='push')=>({src,dst,kind,moves}),arrows=[arrow(0,1,3),arrow(1,0,3),arrow(1,0,2,'pull')];
-  assert.equal(flyersOf(2,arrows)[0].moves,5);
-  const [one]=flyersOf(2,arrows,3);
+  assert.equal(flyerOf(arrows).moves,5);
+  const one=flyerOf(arrows,3);
   assert.deepEqual([one.moves,one.got,withinMoves(one).map(({moves})=>moves)],[3,[5,3],[3,1,2]]);
-  assert.deepEqual(withinMoves(flyersOf(2,arrows,2)[0]).map(({moves})=>moves),[2,0,2]);
+  assert.deepEqual(withinMoves(flyerOf(arrows,2)).map(({moves})=>moves),[2,0,2]);
   assert.deepEqual([evenMoves(2,arrows),evenMoves(2,arrows.slice(0,2)),evenMoves(3,arrows.slice(0,2)),evenMoves(2,[])],[null,3,null,null]);
   const text='{"segments":{"A":[0,0],"B":[1,0]},"arrows":["A>B 3","B>A 4"],"moves":3,"cycle":12}';
   assert.equal(write(read(text)),text);

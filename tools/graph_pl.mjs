@@ -2,7 +2,7 @@
 //   node tools/graph_pl.mjs [--cycle RT] "A>B 3" "B<A 1" ...   A pushes B 3 times per cycle, B pulls A once
 //   node tools/graph_pl.mjs FLYER.flyer ...                    the graph of a flyer (needs dist/: scripts/build_site.py)
 import {readFileSync} from 'node:fs';
-import {flyersOf,usualCycle,bringers} from '../viewer/graph/estimate.js';
+import {flyerOf,usualCycle,bringers} from '../viewer/graph/estimate.js';
 import {estimate} from './constructor.mjs';
 
 function show(title,names,dots,arrows,moves,cycle,real){
@@ -23,7 +23,8 @@ if(!args.length)console.log('usage: node tools/graph_pl.mjs [--cycle RT] "A>B 3"
 if(text.length){
   const {read}=await import('../viewer/graph/text.js'),{nodes,arrows}=read(JSON.stringify({arrows:text}));
   const names=nodes.map(node=>node.name),list=arrows.map(a=>({...a,src:names.indexOf(a.src),dst:names.indexOf(a.dst)}));
-  for(const {nodes:own,dots,arrows:mine,moves} of flyersOf(names.length,list))if(moves)show('graph',own.map(i=>names[i]),dots,mine,moves,cycle??usualCycle(moves));
+  const {nodes:own,dots,arrows:mine,moves}=flyerOf(list);
+  show('graph',own.map(i=>names[i]),dots,mine,moves,cycle??usualCycle(moves));
 }
 if(files.length){
   const {analyse}=await import('../viewer/graph/cycle.js'),engine=(await WebAssembly.instantiate(readFileSync(new URL('../dist/fastflyer.wasm',import.meta.url)),{})).instance.exports;
