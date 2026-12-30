@@ -173,6 +173,8 @@ Dropped by the user: one piston for two segments, one piston at two blocks of a 
 Dropped by counting: **a segment that goes back a block for a moment**. Back and forth takes 4 rt more, and with N moves in 2N + 4 rt (2.5, 3, 3.33 bps) that is all the rest there is: the segment never stands still, so its redstone never has power. Only for slower flyers.
 
 ### First look at the three
+**Read [NOTES_lab-tricks](../builder_lab_20261225/NOTES_lab-tricks.md) first**: an agent measured most of this on 25 December, but its notes had stayed on its own branch, so the third trick was tried here again for nothing. It also had pistons back to back (a carried piston that pushes the next one along): +0.25 +- 0.13 on 6 graphs, -0.12 +- 0.05 on three small ones at 2.5 and 3 bps.
+
 **Power blocks: 2 or more in most of the heaviest segments.** PL14 with 21 segments: 11 segments at the PL have 24 power blocks together (154 blocks), 8 of them two or more; the PL10 records the same. So there is something to win. But a block that goes along with several segments in turn helps only in the moves in which it is elsewhere, and 8 of the 11 are at the PL in all four moves. So one block less there takes **two or more** blocks that go elsewhere, at different moves. Easier: with segments that are at the PL in only one move (the root has 9, 11, 13, 14).
 How to build it: it is a piston that never fires. `behaviours.rs` already says what glue takes a piston along at which tick; the power block needs the same, so that code can do both.
 
