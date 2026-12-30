@@ -1,6 +1,6 @@
 //! What the pistons of a share need around them. There may be more than a hundred sets of glue that can carry a piston, but they are made of the
 //! same few dozen blocks. So every block gets its price once per place, and then a set only costs some additions.
-use super::{Near, Atom, ANY, GLUE, Plan, BLOCK, HashMap, Arc, At, Mixer, Costs, Builder, State, Weights, Job, Area, Window, moved, behind, SIDE, number, MIDDLE, loads, OBSERVER, FAR, places, beyond};
+use super::{Near, Atom, ANY, GLUE, Plan, BLOCK, HashMap, Arc, At, Mixer, Costs, Builder, State, Weights, Job, Area, Window, moved, behind, SIDE, number, MIDDLE, loads, OBSERVER, FAR, places, beyond, Link};
 
 /// A block near a piston, and what it has to be. `face`: an observer that faces the place, for a piston that faces this way.
 #[derive(Clone, Copy, PartialEq)]
@@ -10,8 +10,8 @@ pub(super) struct Want {
     pub face: Option<i32>,
     /// Is it power? Then the block may be one that is there already, whatever it is.
     pub feed: Option<Atom>,
-    /// Power through this glue comes from another segment: which one, and how much further the place is that it faces.
-    pub from: Option<(usize, i32)>,
+    /// Power through this glue comes from another segment.
+    pub link: Option<Link>,
 }
 
 /// The numbers in here are those of `Around::wants`; the one after the last of them stands for nothing.
@@ -60,14 +60,14 @@ impl Around {
         (0..used.len()).filter(|&i| used[i]).collect()
     }
 
-    pub fn new(plan: &Plan, spots: &[usize], rich: bool, rides: &[Vec<Arc<Vec<u64>>>]) -> Self {
+    pub fn new(plan: &Plan, spots: &[usize], rides: &[Vec<Arc<Vec<u64>>>]) -> Self {
         let mut wants: Vec<Want> = vec![];
         let mut needs: Vec<Needs> = spots.iter().map(|&spot| {
             let (spot, piston) = (&plan.spots[spot], &plan.world.pistons[spot]);
             let mut all = vec![];
             let mut number = |near: Near, what: usize, face: Option<i32>, feed: Option<Atom>| {
                 let link = if let Some(Atom::Through(r)) = feed { Some(plan.world.relays[r]) } else { None };
-                let want = Want { near, what, face, feed, from: link.map(|l| (l.from, l.ahead)) };
+                let want = Want { near, what, face, feed, link };
                 let i = wants.iter().position(|w| *w == want).unwrap_or_else(|| {
                     wants.push(want);
                     wants.len() - 1
@@ -90,7 +90,7 @@ impl Around {
                     from.push(k);
                 }
             }
-            let feeds = spot.powers(rich).map(|f| number(f.near, f.kind(), f.direct.then_some(piston.face), Some(f.atom()))).collect();
+            let feeds = spot.feeds.iter().map(|f| number(f.near, f.kind(), f.direct.then_some(piston.face), Some(f.atom()))).collect();
             Needs { plate: spot.plate, front: spot.contact, contact, long, sets, alone, from, feeds, all, far: spot.far() }
         }).collect();
         let none = wants.len() as u16;
@@ -178,6 +178,7 @@ impl Builder<'_> {
             sources.push((feed, board));
             sources.len() - 1
         }))).collect();
+        let faced: Vec<Vec<u8>> = around.wants.iter().map(|want| want.link.map_or(vec![], |link| self.sides(state, link))).collect();
         // Where a want can be had, or has been met if it is power, for a piston at any x of a lane.
         let mask = |i: usize, lane: usize, k: usize| {
             let want = &around.wants[i];
@@ -191,10 +192,10 @@ impl Builder<'_> {
         };
         let price = |i: usize, lane: usize, x: i32, at: At| {
             let want = &around.wants[i];
-            if let Some((from, ahead)) = want.from {
+            if let Some(link) = want.link {
                 return places(at, &want.near).map(|glue| {
-                    let block = (0..6).map(|d| costs[from].at(OBSERVER, beyond((glue.0, glue.1 + ahead), d))).min().unwrap();
-                    extra(want.near.segment, costs[want.near.segment].at(GLUE, glue)) + extra(from, block)
+                    let block = faced[i].iter().map(|&d| costs[link.from].at(OBSERVER, beyond((glue.0, glue.1 + link.ahead), d))).min().unwrap_or(FAR);
+                    extra(want.near.segment, costs[want.near.segment].at(GLUE, glue)) + extra(link.from, block)
                 }).fold(f64::INFINITY, f64::min);
             }
             let c = match want.face {

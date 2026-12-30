@@ -82,8 +82,7 @@ impl Spot {
             covers: self.covers.iter().flat_map(sets).collect(),
             feeds: self.feeds.iter().flat_map(|f| match f.relay.map(|r| old[r]) {
                 None => all(&f.near).into_iter().map(|near| Feed { near, ..*f }).collect::<Vec<_>>(),
-                Some(link) => names[link.from].iter().map(|&from| {
-                    let to = names[link.to][0];
+                Some(link) => names[link.from].iter().flat_map(|&from| names[link.to].iter().map(move |&to| (from, to))).map(|(from, to)| {
                     let link = Link { from, to, ..link };
                     let r = relays.iter().position(|r| *r == link).unwrap_or_else(|| {
                         relays.push(link);
@@ -286,7 +285,7 @@ impl Plan {
                 q.column = *columns.entry((q.sticky, q.face, roles)).or_insert(q.column);
             }
         }
-        if let Some(g) = plan.groups.iter().find(|g| !plan.covers(g, &g.moves, &g.counts, None, &mut Never::new())) {
+        if let Some(g) = plan.groups.iter().find(|g| !plan.covers(g, &g.moves, &g.counts, &|_| true, &mut Never::new())) {
             return Err(format!("these pistons cannot make all moves of segment {}", g.victim));
         }
         // Shares that leave moves which no others can make are of no use.
@@ -295,7 +294,7 @@ impl Plan {
             g.shares.iter().map(|share| {
                 let mut counts = g.counts.clone();
                 counts[share.arrow] -= share.moves.count();
-                plan.covers(g, &g.moves.clone().minus(&share.moves), &counts, None, &mut never)
+                plan.covers(g, &g.moves.clone().minus(&share.moves), &counts, &|_| true, &mut never)
             }).collect()
         }).collect();
         for (group, useful) in plan.groups.iter_mut().zip(useful) {
@@ -330,15 +329,15 @@ impl Plan {
         self.spots[spot].same || same[a] != same[b]
     }
 
-    /// Can a group make these moves, so many per arrow? `same`: see `suits`. `never`: what is known to be impossible.
-    pub fn covers(&self, group: &Group, moves: &Bits, counts: &[usize], same: Option<&[u32]>, never: &mut Never) -> bool {
+    /// Can a group make these moves, so many per arrow, with the shares that `fits` says? `never`: what is known to be impossible.
+    pub fn covers(&self, group: &Group, moves: &Bits, counts: &[usize], fits: &dyn Fn(&Share) -> bool, never: &mut Never) -> bool {
         if moves.is_empty() {
             return true;
         }
         if never.contains(&(moves.clone(), counts.to_vec())) {
             return false;
         }
-        let can = self.next(group, moves, counts, same).any(|(_, moves, counts)| self.covers(group, &moves, &counts, same, never));
+        let can = self.next(group, moves, counts, fits).any(|(_, moves, counts)| self.covers(group, &moves, &counts, fits, never));
         if !can {
             never.insert((moves.clone(), counts.to_vec()));
         }
@@ -346,10 +345,10 @@ impl Plan {
     }
 
     /// The shares that make the first of these moves, with what is left to do after each.
-    pub fn next<'a>(&'a self, group: &'a Group, moves: &'a Bits, counts: &'a [usize], same: Option<&'a [u32]>) -> impl Iterator<Item = (usize, Bits, Vec<usize>)> + 'a {
+    pub fn next<'a>(&'a self, group: &'a Group, moves: &'a Bits, counts: &'a [usize], fits: &'a dyn Fn(&Share) -> bool) -> impl Iterator<Item = (usize, Bits, Vec<usize>)> + 'a {
         let first = moves.first().unwrap_or(0);
         group.shares.iter().enumerate().filter(move |(_, share)| share.moves.has(first) && share.moves.within(moves)
-            && share.moves.count() <= counts[share.arrow] && same.is_none_or(|same| share.spots.iter().any(|&s| self.suits(s, same)))
+            && share.moves.count() <= counts[share.arrow] && fits(share)
         ).map(move |(i, share)| {
             let mut counts = counts.to_vec();
             counts[share.arrow] -= share.moves.count();
@@ -377,7 +376,7 @@ impl Plan {
             let differ = move |&s: &usize| {
                 let mut same: Vec<u32> = (0..n as u32).collect();
                 same[s] = same[g.victim];
-                !self.covers(g, &g.moves, &g.counts, Some(&same), &mut Never::new())
+                !self.covers(g, &g.moves, &g.counts, &|share| share.spots.iter().any(|&s| self.suits(s, &same)), &mut Never::new())
             };
             self.bringers(g).into_iter().filter(differ).map(|s| (s, g.victim))
         }).collect();

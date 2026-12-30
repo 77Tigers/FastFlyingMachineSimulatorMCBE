@@ -1,5 +1,5 @@
 //! Puts a piston where it costs least, with its glue and power, and takes pistons out.
-use super::{lane, Spot, Near, At, Atom, SIDE, Feed, OBSERVER, On, BLOCK, ROD, PULSE, Builder, State, Weighed, Placed, Job, FAR, Area, Window, KINDS, Market, Miss, Costs, places, Few, ANY, GLUE, Source, Kind, behind, beyond};
+use super::{lane, Spot, Near, At, Atom, SIDE, Feed, OBSERVER, On, BLOCK, ROD, PULSE, Builder, State, Weighed, Placed, Job, FAR, Area, Window, KINDS, Link, MIDDLE, number, Market, Miss, Costs, places, Few, ANY, GLUE, Source, Kind, behind, beyond};
 use std::borrow::Cow;
 
 /// A piston is first looked a place for with no longer path of new glue than this, which is nearly always enough, and then with any.
@@ -8,10 +8,6 @@ const SHORT: u16 = 6;
 const CLOSE: i32 = 3;
 
 impl Spot {
-    /// What may power it. Only with `rich` also glue of other segments, see `Builder::rich`.
-    pub(super) fn powers(&self, rich: bool) -> impl Iterator<Item = &Feed> {
-        self.feeds.iter().filter(move |f| rich || f.relay.is_none())
-    }
     /// Can one redstone block here push it along and give it power?
     pub(super) fn both(&self, n: &Near) -> bool {
         n.behind() && self.feeds.iter().any(|f| !f.direct && !f.glue && f.near == *n)
@@ -81,7 +77,7 @@ impl Builder<'_> {
         let mut area = Area::new(&atoms);
         let group = &plan.groups[job.0];
         let column = self.column(state, job);
-        let around = self.tables.around(plan, job, self.rich);
+        let around = self.tables.around(plan, job);
         let options: Vec<(usize, usize, usize)> = self.spots(state, job, column).map(|(k, spot)| (spot, around.of[k], around.alike[k])).collect();
         let loads = self.felt(weights);
         let before = self.price.all(&loads);
@@ -108,7 +104,7 @@ impl Builder<'_> {
         let mut asked = vec![[false; KINDS]; self.n];
         let wants = around.used(options.iter().map(|o| o.1));
         wants.iter().map(|&i| &around.wants[i]).for_each(|want| asked[want.near.segment][want.what] = true);
-        for from in wants.iter().filter_map(|&i| around.wants[i].from) { asked[from.0][OBSERVER] = true; }
+        for link in wants.iter().filter_map(|&i| around.wants[i].link) { asked[link.from][OBSERVER] = true; }
         for &kind in &[BLOCK, OBSERVER] { asked[group.victim][kind] |= options.iter().any(|o| plan.spots[o.0].plate > 0); }
         // All places where the blocks around its pistons may be.
         let mut news: Vec<Atom> = vec![];
@@ -173,11 +169,18 @@ impl Builder<'_> {
         state.pistons.iter().find(|p| (p.job.0, p.job.1) == (job.0, job.1)).map(|p| self.plan.world.pistons[p.spot].column)
     }
 
+    /// Does this spot work with what is known about the materials, and with what one stroke moves at once? Some pistons only have power through glue of another
+    /// segment, and what faces that may only fit where one stroke moves both.
+    pub(super) fn works(&self, state: &State, spot: usize) -> bool {
+        let faced = |f: &Feed| f.relay.is_none_or(|r| !self.sides(state, self.plan.world.relays[r]).is_empty());
+        self.plan.suits(spot, &state.ties.0) && self.plan.spots[spot].feeds.iter().any(faced)
+    }
+
     /// The spots that a piston can have with what is known about the materials, with their numbers in the share. Pistons of one column have the
     /// same roles.
     pub(super) fn spots<'b>(&'b self, state: &'b State, job: Job, column: Option<usize>) -> impl Iterator<Item = (usize, usize)> + 'b {
         let plan = self.plan;
-        let fits = move |s: usize| plan.suits(s, &state.ties.0) && state.symmetry.as_ref().is_none_or(|y| y.has(s)) && column.is_none_or(|c| plan.world.pistons[s].column == c);
+        let fits = move |s: usize| self.works(state, s) && state.symmetry.as_ref().is_none_or(|y| y.has(s)) && column.is_none_or(|c| plan.world.pistons[s].column == c);
         plan.groups[job.0].shares[job.1].spots.iter().copied().enumerate().filter(move |s| fits(s.1))
     }
 
@@ -208,7 +211,7 @@ impl Builder<'_> {
             next.pistons.last_mut().unwrap().blocks.push(i);
         }
         // Glue around it: the cheapest sets first. With the block behind it that can be the redstone block that powers it, if any.
-        let power = self.options(spot, at, costs, loads);
+        let power = self.options(state, spot, at, costs, loads);
         let powered = state.sources.iter().flatten().any(|o| Self::source_atoms(o).any(|a| want.fed(at, a)));
         let spared = if powered { 0.0 } else { power.first().map_or(0.0, |o| o.0) };
         let mut covers: Vec<(f64, &Vec<Near>, Option<&Near>)> = vec![];
@@ -284,10 +287,18 @@ impl Builder<'_> {
         source.relay.map_or(source.segment, |r| self.plan.world.relays[r].to)
     }
 
+    /// On which sides of the glue that it faces an observer or a lightning rod of another segment can be: on the others that glue gets in its way at some other
+    /// moment.
+    pub(super) fn sides(&self, state: &State, link: Link) -> Vec<u8> {
+        let glue = (number((MIDDLE, MIDDLE)), MIDDLE);
+        (0..6).filter(|&d| self.allowed(state, &[(Atom::Glue(link.to), glue)], Atom::Solid(link.from), beyond((glue.0, glue.1 + link.ahead), d))).collect()
+    }
+
     /// The observers or lightning rods for this power of a piston in this place, on every side of the glue that they face.
-    pub(super) fn facing(&self, at: At, feed: &Feed, relay: usize) -> Vec<Source> {
+    pub(super) fn facing(&self, state: &State, at: At, feed: &Feed, relay: usize) -> Vec<Source> {
         let link = self.plan.world.relays[relay];
-        places(at, &feed.near).flat_map(|glue| (0..6u8).map(move |d| {
+        let sides = self.sides(state, link);
+        places(at, &feed.near).flat_map(|glue| sides.clone().into_iter().map(move |d| {
             let kind = if link.on == On::Still { Kind::Rod(d ^ 1) } else { Kind::Observer(d ^ 1) };
             Source { segment: link.from, kind, at: beyond((glue.0, glue.1 + link.ahead), d), through: Some(glue), relay: Some(relay) }
         })).collect()
@@ -299,16 +310,16 @@ impl Builder<'_> {
     }
 
     /// New sources that would fire a piston in this place, the cheapest first.
-    fn options(&mut self, spot: usize, at: At, costs: &[Costs], loads: &[usize]) -> Vec<(f64, usize, Source)> {
+    fn options(&mut self, state: &State, spot: usize, at: At, costs: &[Costs], loads: &[usize]) -> Vec<(f64, usize, Source)> {
         let (plan, prices) = (self.plan, self.price.clone());
         let mut options: Vec<(f64, usize, Source)> = vec![];
-        for f in plan.spots[spot].powers(self.rich) {
+        for f in &plan.spots[spot].feeds {
             let s = f.near.segment;
             let mut option = |c: u16, kind, at, through| if c != FAR {
                 options.push((prices.extra(loads, s, c), self.mixer.below(1 << 20), Source { segment: s, kind, at, through, relay: None }));
             };
             if let Some(r) = f.relay {
-                options.extend(self.facing(at, f, r).into_iter().filter_map(|o| {
+                options.extend(self.facing(state, at, f, r).into_iter().filter_map(|o| {
                     let (glue, block) = (costs[s].at(GLUE, o.through?), costs[o.segment].at(OBSERVER, o.at));
                     (glue != FAR && block != FAR).then(|| (prices.extra(loads, s, glue) + prices.extra(loads, o.segment, block), self.mixer.below(1 << 20), o))
                 }));

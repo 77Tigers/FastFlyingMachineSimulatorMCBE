@@ -264,7 +264,7 @@ impl Builder<'_> {
             if (found.is_some() && if self.steps_further { self.steps >= end } else { k >= 5 || self.points }) || (found.is_none() && k >= 50 && (known.is_some() || self.steps >= end)) {
                 break;
             }
-            self.rich = self.mixer.below(SELDOM) == 0;
+            self.shoving = self.mixer.below(SELDOM) == 0;
             let state = match known {
                 None if self.points && !self.steps_further && k < 3 => self.planned(None).and_then(|(state, left)| self.finish(state, left, 3, usize::MAX)),
                 // Most starts take little more than a step per piston, but some would take ten times as long, and then everyone waits for this builder. So
@@ -316,7 +316,7 @@ impl Builder<'_> {
 
     /// A few changes near one place; the heat says how much heavier it may get on the way. Nothing if none worked.
     pub(super) fn turn(&mut self, found: &Found, heat: f64) -> Option<Weighed> {
-        self.rich = self.mixer.below(SELDOM) == 0;
+        self.shoving = self.mixer.below(SELDOM) == 0;
         if !found.state.pistons.iter().any(|p| self.plan.may_change(p.spot)) {
             self.steps += TURN;
             return None;

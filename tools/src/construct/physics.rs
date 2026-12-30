@@ -287,6 +287,18 @@ impl World {
         }
     }
 
+    /// Can an observer or a lightning rod face this glue? Not if that is in its way at some other moment on every side. `joined`: when one stroke moves both
+    /// whenever both move.
+    pub fn may_face(&self, link: Link, joined: bool) -> bool {
+        let (from, to) = (&self.segments[link.from], &self.segments[link.to]);
+        let together = from.moves.clone().and(&to.moves).iter().filter(|_| joined).map(|tick| Joint { of: 0, with: 1, tick, blocks: None }).collect();
+        let both = World { together, ..World::new(self.c, vec![from.clone(), to.clone()]) };
+        (0..6).any(|d| {
+            let ((y, z), x) = super::layout::step((0, 0), link.ahead, d);
+            !both.clashes(Atom::Glue(1), Atom::Solid(0), (y, z) != (0, 0), x)
+        })
+    }
+
     /// May a piston move blocks of both segments at tick t?
     fn joined(&self, s: usize, f: usize, t: i32) -> bool {
         let mut now = self.together.iter().filter(|j| j.tick == t as usize);

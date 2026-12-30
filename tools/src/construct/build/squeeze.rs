@@ -1,5 +1,5 @@
 //! What changes a flyer: the squeezers, and what they need.
-use super::{Builder, State, Weighed, Weights, At, Group, Bits, Job, Never, Placed, lane};
+use super::{Builder, State, Weighed, Weights, At, Group, Bits, Job, Never, Placed, Share, lane};
 
 /// Changes a flyer near a place to make it lighter. Nothing if that does not work out, or if the energy would get above the last number.
 type Squeezer = fn(&mut Builder, &State, At, f64) -> Option<Weighed>;
@@ -14,7 +14,7 @@ pub(super) const SQUEEZERS: [(&str, usize, Squeezer); 4] = [
 /// So many neighbouring pistons at most are built anew at once.
 pub(super) const MOST_GONE: usize = 6;
 
-/// One in so many turns goes with what is seldom better and takes long to look through, see `Builder::rich`.
+/// One in so many turns goes with what is seldom better and takes long to look through, see `Builder::shoving`.
 pub(super) const SELDOM: usize = 4;
 
 /// One in so many turns makes the step of a flyer longer or shorter, if it is made of steps.
@@ -56,14 +56,14 @@ impl Builder<'_> {
             if left.is_empty() {
                 return Some(jobs);
             }
-            let (same, mut never) = (Some(&state.ties.0[..]), Never::new());
-            let mut options: Vec<Vec<(usize, usize)>> = plan.next(g, &left, &counts, same).filter_map(|(share, ..)| {
+            let (works, mut never) = (|share: &Share| share.spots.iter().any(|&s| self.works(state, s)), Never::new());
+            let mut options: Vec<Vec<(usize, usize)>> = plan.next(g, &left, &counts, &works).filter_map(|(share, ..)| {
                 let images = state.shares(group, share)?;
                 let here: Vec<usize> = images.iter().filter(|i| i.0 == group).map(|i| i.1).collect();
                 let (left, counts) = Self::left(g, &[&state.choice[group], &here[..]].concat())?;
                 // At the end of a step the image may have other moves to make.
                 let fits = |to: usize| Self::left(&plan.groups[to], &images.iter().filter(|i| i.0 == to).map(|i| i.1).chain(state.choice[to].iter().copied()).collect::<Vec<_>>()).is_some();
-                ((!state.symmetry.as_ref().is_some_and(|y| y.is_step()) || images.iter().all(|i| fits(i.0))) && plan.covers(g, &left, &counts, same, &mut never)).then_some(images)
+                ((!state.symmetry.as_ref().is_some_and(|y| y.is_step()) || images.iter().all(|i| fits(i.0))) && plan.covers(g, &left, &counts, &works, &mut never)).then_some(images)
             }).collect();
             if options.is_empty() {
                 return None;
@@ -71,7 +71,7 @@ impl Builder<'_> {
             // Where one piston can do several moves by shoving there are many more ways, but seldom better ones: those get their turn now and then.
             let shoves = |images: &Vec<(usize, usize)>| !g.shares[images[0].1].shoves.is_empty();
             if options.iter().any(|images| !shoves(images)) && options.iter().any(shoves) {
-                options.retain(|images| shoves(images) == self.rich);
+                options.retain(|images| shoves(images) == self.shoving);
             }
             let likely: Vec<f64> = options.iter().map(|images| self.tables.likely[group][images[0].1]).collect();
             let images = options.swap_remove(self.mixer.weighted(&likely));

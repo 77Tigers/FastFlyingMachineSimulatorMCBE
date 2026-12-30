@@ -134,7 +134,7 @@ impl Builder<'_> {
                         }
                     }
                 }
-                let mut feeds: Vec<(usize, f64)> = want.powers(self.rich).map(|f| (f.near.segment, f64::from(f.near.dx))).collect();
+                let mut feeds: Vec<(usize, f64)> = want.feeds.iter().map(|f| (f.near.segment, f64::from(f.near.dx))).collect();
                 feeds.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.abs().total_cmp(&b.1.abs())));
                 feeds.dedup_by_key(|f| f.0);
                 points.push(Point { job: (group, share, job.2), spot, ends: near.into_iter().map(|n| (n.segment, f64::from(n.dx))).collect(), feeds });
@@ -595,14 +595,14 @@ impl Builder<'_> {
         let there = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).any(|a| want.fed(at, a))));
         new.source = if let Some(i) = there { i } else {
             let mut options: Vec<(f64, Source)> = vec![];
-            for f in want.powers(self.rich) {
+            for f in &want.feeds {
                 let s = f.near.segment;
                 let mut option = |kind, p, through: Option<At>| {
                     let blocks = if through.is_some() { far(&next, s, p) + 1.0 } else { far(&next, s, p).max(1.0) };
                     options.push((slope[s] * (blocks + self.mixer.below(64) as f64 / 256.0), Source { segment: s, kind, at: p, through, relay: None }));
                 };
                 if let Some(r) = f.relay {
-                    let new = self.facing(at, f, r);
+                    let new = self.facing(&next, at, f, r);
                     options.extend(new.into_iter().map(|o| {
                         let blocks = slope[s] * far(&next, s, o.through.unwrap()) + slope[o.segment] * far(&next, o.segment, o.at).max(1.0);
                         (blocks + self.mixer.below(64) as f64 / 256.0, o)

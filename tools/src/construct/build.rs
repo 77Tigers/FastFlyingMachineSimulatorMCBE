@@ -7,8 +7,8 @@
 use super::bits::Bits;
 use super::layout::{step, Cell, Kind, Lane, Layout};
 use super::loads::{self, Riders};
-use super::physics::{middle, Atom, Joint, On, Role};
-use super::plan::{Feed, Group, Memory, Near, Never, Plan, Spot};
+use super::physics::{middle, Atom, Joint, Link, On, Role};
+use super::plan::{Feed, Group, Memory, Near, Never, Plan, Share, Spot};
 use super::side_by_side;
 use std::cell;
 use std::collections::{HashMap, HashSet};
@@ -196,9 +196,9 @@ struct Builder<'a> {
     used: usize,
     /// Does it look for flyers that are their own image?
     symmetric: bool,
-    /// Does it now also make what is seldom better and takes long to look through: pistons that shove, and power through glue of another segment?
-    /// It does in one of so many turns (`SELDOM`), and what is there already it keeps anyway.
-    rich: bool,
+    /// Does it now choose pistons that shove, where there are others too? It does in one of so many turns (`SELDOM`), as there are many ways to do that and
+    /// they are seldom better. What is there already it keeps anyway.
+    shoving: bool,
     /// Does it look for flyers of which every part is the same as the one before, a step further? Only for a piece of an endless flyer: a whole one has a back
     /// that is different, and is heavier when its ladders have to be all alike.
     steps_further: bool,
@@ -217,7 +217,7 @@ struct Builder<'a> {
 
 impl<'a> Builder<'a> {
     fn new(plan: &'a Plan, tables: &'a Tables, mix: &[usize], seed: u64) -> Self {
-        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, steps_further: false, rich: false, points: false, loose: false, settled: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
+        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, steps_further: false, shoving: false, points: false, loose: false, settled: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
     }
 
     fn atoms(&self, state: &State) -> Vec<(Atom, At)> {
@@ -253,6 +253,8 @@ impl<'a> Builder<'a> {
     /// A flyer from nothing, if it takes at most so many steps.
     fn start(&mut self, tries: usize, steps: usize) -> Option<State> {
         let plan = self.plan;
+        // Also one that comes to nothing at once takes time.
+        self.steps += 1;
         let symmetry = if self.steps_further {
             let all = self.tables.steps.get_or_init(|| Symmetry::steps(plan));
             // The first ones have the most images, so the fewest different segments.

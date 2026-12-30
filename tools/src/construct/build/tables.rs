@@ -91,8 +91,8 @@ pub(in crate::construct) struct Tables {
     pub(super) apart: Vec<Vec<Option<usize>>>,
     /// Per group and share: how likely a builder tries it, compared with the others, see `likely`.
     pub(super) likely: Vec<Vec<f64>>,
-    /// Per group and share: what its pistons need around them, without power through glue of another segment and with it.
-    pub(super) around: Vec<Vec<[OnceLock<Around>; 2]>>,
+    /// Per group and share: what its pistons need around them.
+    pub(super) around: Vec<Vec<OnceLock<Around>>>,
     /// See `Symmetry::round`.
     pub(super) symmetries: OnceLock<Vec<Arc<Symmetry>>>,
     /// See `Symmetry::steps`.
@@ -185,7 +185,7 @@ impl Tables {
             share.spots.iter().all(|&s| !plan.spots[s].same && plan.spots[s].source == source).then_some(source)
         }).collect()).collect();
         let likely = plan.groups.iter().map(|g| g.shares.iter().map(|share| likely(plan, share)).collect()).collect();
-        let around = plan.groups.iter().map(|g| g.shares.iter().map(|_| [OnceLock::new(), OnceLock::new()]).collect()).collect();
+        let around = plan.groups.iter().map(|g| g.shares.iter().map(|_| OnceLock::new()).collect()).collect();
         // What is known from a plan with shorter or longer sets does not help.
         let words = plan.world.words();
         if memory.clashes.read().unwrap().words != words {
@@ -235,9 +235,9 @@ impl Tables {
         found.known.insert(key, from);
     }
 
-    pub(super) fn around(&self, plan: &Plan, job: Job, rich: bool) -> &Around {
+    pub(super) fn around(&self, plan: &Plan, job: Job) -> &Around {
         let share = &plan.groups[job.0].shares[job.1];
-        self.around[job.0][job.1][usize::from(rich)].get_or_init(|| Around::new(plan, &share.spots, rich, &self.rides))
+        self.around[job.0][job.1].get_or_init(|| Around::new(plan, &share.spots, &self.rides))
     }
 
     /// The offsets at which glue of these segments sticks together only if it is the same, in the same lane and beside it.

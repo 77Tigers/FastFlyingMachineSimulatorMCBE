@@ -184,7 +184,7 @@ pub(super) fn arrow(plan: &mut Plan, timing: &Timing, known: &Known) {
     let (&(victim, source, pull), &count) = timing.arrows.first_key_value().expect("an arrow");
     let (mut world, moves) = (plan.world.clone(), plan.world.segments[victim].moves.clone());
     let jobs: Vec<Job> = moves.iter().map(|t| Job { victim, tick: t as i32, pull }).collect();
-    relays(&mut world, plan.without, source, &jobs);
+    (0..world.segments.len()).for_each(|to| relays(&mut world, plan.without, to, &jobs));
     plan.world.relays.clone_from(&world.relays);
     let most = count.unwrap_or(moves.count());
     let parts: Vec<Vec<Part>> = jobs.iter().map(|&job| Part::all(&world, plan.without, source, job, most, known)).collect();
@@ -221,13 +221,13 @@ fn feeds(world: &World, without: Without) -> Vec<Feed> {
     out
 }
 
-/// What may power these pistons through the glue of the segment that brings them: an observer or a lightning rod of another one that faces it.
+/// What may power these pistons through the glue of this segment: an observer or a lightning rod of another one that faces it.
 fn relays(world: &mut World, without: Without, to: usize, jobs: &[Job]) {
     for (on, block) in [(On::Still, "rod"), (On::Pulse, "observer")] {
         for from in (0..world.segments.len()).filter(|&s| s != to && !without.has(block)) {
             for t in jobs.iter().flat_map(|job| job.shots(&world.segments[job.victim])).map(|shot| shot.fire.rem_euclid(world.c)).collect::<Vec<_>>() {
                 let link = Link { from, on, to, ahead: world.segments[to].made(t) - world.segments[from].made(t) };
-                if world.powers(from, on, t) && !world.segments[to].goes(t - 1) && !world.relays.contains(&link) {
+                if world.powers(from, on, t) && !world.segments[to].goes(t - 1) && !world.relays.contains(&link) && world.may_face(link, true) {
                     world.relays.push(link);
                 }
             }
@@ -400,10 +400,11 @@ impl<'a> Arrow<'a> {
             first(p).piston.roles.iter().zip(wait).map(move |(role, wait)| Role { x: role.x - start, wait: wait.clone(), ..role.clone() })
         }).collect();
         let piston = Piston { roles, ..first(&column.parts[0]).piston.clone() };
-        let mut out = vec![];
+        let (world, mut out) = (self.world, Vec::<(Piston, Spot)>::new());
         for row in 0..=self.rows() {
-            // Longer rows only if nothing else works.
-            if row > 1 && !out.is_empty() || row > 0 && self.hit(column, (Atom::Solid(victim), here, row - 1)) {
+            // Longer rows only if nothing else always works.
+            let sure = |feed: &Feed| feed.relay.is_none_or(|r| world.may_face(world.relays[r], false));
+            if row > 1 && out.iter().any(|one| one.1.feeds.iter().any(sure)) || row > 0 && self.hit(column, (Atom::Solid(victim), here, row - 1)) {
                 break;
             }
             if self.hit(column, (Atom::Glue(victim), here, row)) {
