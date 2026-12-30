@@ -14,7 +14,8 @@ from scipy.optimize import minimize
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import graphs
 
-REFERENCE = 12_000  # steps, the fewest that are worth it, counted for a flyer of 10 segments as `graph-construct` does
+REFERENCE = 12_000  # steps, what the level of a graph is about, counted for a flyer of 10 segments as `graph-construct` does
+FEWEST = REFERENCE // 9  # steps of the shortest builds: they already tell most of what a build of REFERENCE steps does
 USUAL = 20  # segments
 NODES, WEIGHTS = np.polynomial.hermite_e.hermegauss(11)
 WEIGHTS = WEIGHTS / WEIGHTS.sum()

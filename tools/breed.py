@@ -2,7 +2,7 @@
 
     python tools/breed.py EXE OUT MINUTES JOBS --speed MOVES/CYCLE [START..]
 
-The steps: build a new design of some size, build a changed copy of a graph, or build a graph again, each with a few or many steps; or go on from the blocks of a flyer that this search has built (`on`), also with a changed graph (`change`), which takes far fewer steps. START, if there are any: flyers, timing files (.t) or logs (.jsonl) whose graphs and builds are known from the beginning. A log has to be whole: the search also learns from it how much more steps help, and a selection of light builds teaches it that they do not (one search then did 742 short builds of 761).
+The steps: build a new design of some size, build a changed copy of a graph, or build a graph again, each with a few or many steps; or go on from the blocks of a flyer that this search has built or was given (`on`), also with a changed graph (`change`), which takes far fewer steps. START, if there are any: flyers, timing files (.t) or logs (.jsonl) whose graphs and builds are known from the beginning. A log has to be whole: the search also learns from it how much more steps help, and a selection of light builds teaches it that they do not (one search then did 742 short builds of 761).
 OUT/log.jsonl has all builds, OUT/flyers the light ones; the same command again goes on with them."""
 import argparse, collections, hashlib, json, math, os, random, subprocess, sys, threading, time
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -112,7 +112,7 @@ class Search:
         for k in self.known.values():
             options += [(k.belief.child(guess), 'child', k), (k.belief, 'again', k)]
         always, pace = self.learned.seconds
-        ladder = [next_step.REFERENCE]  # three times as many until the time is over
+        ladder = [next_step.FEWEST]  # three times as many until the time is over
         while always + pace * ladder[-1] * 3 * next_step.USUAL / 1e6 < left:
             ladder.append(ladder[-1] * 3)
         score, steps = next_step.scores([o[0] for o in options], self.best, ladder, left, guess)
@@ -120,7 +120,7 @@ class Search:
         best = max(range(len(score)), key=lambda i: (score[i], self.rng.random()))
         found = float(score[best]), options[best][1], int(steps[best]), options[best][2]
         pool = [k for k in self.known.values() if k.flyer]
-        steps = next_step.REFERENCE // 9
+        steps = next_step.FEWEST
         while pool and always + pace * steps * next_step.USUAL / 1e6 < left:
             for kind in ONWARD:
                 score = self.onward.gains(kind, steps, [k.level - self.best for k in pool], [k.own[kind] for k in pool], [k.busy for k in pool])
@@ -137,7 +137,7 @@ class Search:
             return self.space.graph(what.inner)
         size = what if kind == 'design' else len(what.inner[0])
         always, pace = self.learned.seconds
-        enough = time.time() + THINK * (always + pace * steps * size / 1e6)
+        enough = time.time() + THINK * (always + pace * max(steps, next_step.REFERENCE) * size / 1e6)  # after a short build a long one may follow
         best, seen = (math.inf, None), set()
         for graph in map(self.space.graph, self.tries(kind, what, rng)):
             name = name_of(graph)
@@ -203,7 +203,7 @@ class Search:
                 r['flyer'] = file if os.path.isfile(file) else None
         else:
             graph, loads = (graphs.parse(open(path).read()), None) if path.endswith('.t') else graphs.look(self.space.exe, path)
-            rows = [dict(name='start', steps=3 ** 4 * next_step.REFERENCE, loads=loads, text=graphs.text(graph))]
+            rows = [dict(name='start', steps=3 ** 4 * next_step.REFERENCE, loads=loads, text=graphs.text(graph), flyer=None if path.endswith('.t') else os.path.abspath(path))]
         for row in rows:
             graph = graphs.parse(row['text'])
             if len(graph[0][0]) != self.space.cycle or graph[0][0].count('1') != self.space.m:
@@ -231,7 +231,7 @@ def main():
     arg.add_argument('start', nargs='*')
     arg.add_argument('--speed', required=True, help='MOVES/CYCLE in ticks, 4/12 is 3.33 bps')
     arg.add_argument('--seed', type=int, default=1)
-    o = arg.parse_args()
+    o = arg.parse_intermixed_args()
     end = time.time() + 60 * o.minutes
     os.makedirs(os.path.join(o.out, 'flyers'), exist_ok=True)
     moves, cycle = map(int, o.speed.split('/'))

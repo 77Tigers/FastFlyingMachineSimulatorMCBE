@@ -190,3 +190,14 @@ With one speed left out of the fit it gains at the other ones as well (0.00 to +
 | 2.5 bps | -0.03 +- 0.10 | -0.09 +- 0.05 |
 
 Lighter in all six. Now `Estimate::burden`. Why the second pull changed its sign: the estimate already counts more glue for it, and since tonight it answers for the words of the graph and no others.
+
+## Shorter first builds in `breed.py`
+
+A build of 4,000 steps already told most of what a long one does, so the search may now begin with 1,333 steps instead of 12,000 (`next_step.FEWEST`); the score decides when a graph gets more. Old search with the old burden against new search with the new one, from nothing, 22 minutes, 2 threads, seeds 1 and 2, the level of the best flyer:
+
+| speed | old | new |
+|---|---|---|
+| 3 bps | 11.50, 11.00 | **10.67, 10.80** |
+| 3.33 bps | 14.75, 14.75 | 14.80, 14.75 |
+
+At 3 bps both new ones are better than both old ones, at 3.33 it is a tie. Two seeds are few. The new search does 3 to 15 times as many builds.
