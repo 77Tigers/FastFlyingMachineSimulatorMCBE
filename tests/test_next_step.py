@@ -1,8 +1,9 @@
 """The score for searches (tools/next_step.py): what it must get right whatever the numbers in it are."""
-import sys, unittest
+import math, sys, unittest, unittest.mock
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 import numpy as np
+from scipy.optimize import minimize
 import next_step
 from next_step import Graph, Learned, Onward, gain, level, scores
 
@@ -86,6 +87,14 @@ class Here(unittest.TestCase):
         self.assertAlmostEqual(new.child[0], 1.5, delta=0.1)
         self.assertAlmostEqual(new.seconds[1], 20, delta=2)
         self.assertEqual(new.think, 2)
+
+    def test_far_guesses_do_not_stop_it(self):
+        """The minimizer may look anywhere; once that was too far for `exp`, and a search lost a thread."""
+        def far(cost, start, **_):
+            self.assertTrue(math.isfinite(cost(start + 1000)) and math.isfinite(cost(start - 1000)))
+            return minimize(cost, start, **_)
+        with unittest.mock.patch.object(next_step, 'minimize', far):
+            Learned().from_builds([[(12_000, 15.0, 20), (36_000, 14.5, 20)]])
 
     def test_not_fooled_by_lucky_graphs(self):
         """Only the graphs with the lightest short builds get a long one, as in a search."""
