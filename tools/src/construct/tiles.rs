@@ -152,13 +152,22 @@ struct Share {
     column: usize,
 }
 
-/// A piston that is in place: its kind, the block that it moves, and who brings it.
+/// A piston that is in place: its kind, the block that it moves, and who brings it. Where chance decides which segment takes it along, as in mv4, it hangs on more
+/// than one, and `more` are the others.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Placed {
     pub kind: usize,
     pub lane: Lane,
     pub x: i32,
     pub by: Copy,
+    pub more: [Option<Copy>; 2],
+}
+
+impl Placed {
+    /// All copies that take it along, besides the one that it moves.
+    pub fn bringers(&self) -> impl Iterator<Item = Copy> {
+        [Some(self.by), self.more[0], self.more[1]].into_iter().flatten()
+    }
 }
 
 /// How far the flyer goes on.
@@ -185,7 +194,7 @@ pub struct Tiler {
     moves: i32,
     lags: usize,
     /// Ticks from one lag to the next.
-    beat: i32,
+    pub beat: i32,
     turns: u8,
     /// For every lag: how far a copy is at tick 0, compared with one that has none.
     back: Vec<i32>,
@@ -226,12 +235,13 @@ struct State {
 }
 
 impl Tiler {
-    /// For segments that move at these ticks, all even. `turns`: 1 for copies that are not turned, 8 for all turns and mirrors.
+    /// For segments that move at these ticks. Copies begin any number of ticks later, or an even one where all moves are at even ticks. `turns`: 1 for copies that are not turned, 8 for all turns and mirrors.
     pub fn new(own: &Track, turns: u8, over: Reach, without: Without) -> Result<Self, String> {
-        let (c, beat, moves) = (own.c, 2, own.made(own.c));
-        let (cycle, lags) = (c as usize, c as usize / 2);
-        if cycle % 2 == 1 || cycle > 64 || own.moves.iter().any(|t| t % 2 == 1) { return Err("the cycle has to be even and up to 64, and all moves at even ticks".into()); }
-        let word = |lag: usize| Track::new(c, own.moves.iter().map(|t| (t + 2 * lag) % cycle).collect());
+        let (cycle, moves) = (own.c as usize, own.made(own.c));
+        let beat = if cycle % 2 == 0 && own.moves.iter().all(|t| t % 2 == 0) { 2 } else { 1 };
+        let (c, lags) = (own.c, cycle / beat);
+        if cycle > 64 { return Err("the cycle can be up to 64".into()); }
+        let word = |lag: usize| Track::new(c, own.moves.iter().map(|t| (t + beat * lag) % cycle).collect());
         let plan = Plan::new(&Timing::free((0..lags).map(word).collect(), without, |_, _| true))?;
         let group = plan.groups.iter().find(|g| g.victim == 0).ok_or("nothing moves it")?;
         // Other copies, the ones that bring pistons, and the victim.
@@ -260,6 +270,7 @@ impl Tiler {
                 shares.push(Share { moves: share.moves.word(0), pulls: if plan.world.pistons[some[0]].sticky { share.moves.count() } else { 0 }, pistons: share.pistons, column });
             }
         }
+        let beat = beat as i32;
         let back = (0..lags as i32).map(|lag| world.segments[0].made(-beat * lag)).collect();
         let mut blocks = vec![0; KINDS * KINDS * 2 * lags * 2];
         for other in [false, true] {
@@ -354,7 +365,7 @@ impl Tiler {
     /// Do blocks of a copy get in the way of the piston?
     fn hits(&self, atoms: &[(usize, Lane, i32)], p: &Placed, by: Copy) -> bool {
         let facts = self.facts(p.kind);
-        let who = if by == HERE { 2 * self.lags } else if by == p.by { self.lags + by.lag } else { by.lag };
+        let who = if by == HERE { 2 * self.lags } else if p.bringers().any(|b| b == by) { self.lags + by.lag } else { by.lag };
         atoms.iter().any(|&(k, lane, x)| {
             let (lane, d) = (add(by.to, turned(by.turn, lane)), x + by.x + self.back[by.lag] - p.x);
             let apart = (lane.0 - p.lane.0).abs() + (lane.1 - p.lane.1).abs();
@@ -467,7 +478,7 @@ impl Search<'_> {
         for &n in &state.groups {
             let pistons = &state.placed[from..from + n];
             from += n;
-            let mut some: Vec<Copy> = if sure { state.copies.clone() } else { [HERE].into_iter().chain(pistons.iter().map(|p| p.by)).collect() };
+            let mut some: Vec<Copy> = if sure { state.copies.clone() } else { [HERE].into_iter().chain(pistons.iter().flat_map(Placed::bringers)).collect() };
             some.sort_unstable();
             some.dedup();
             for by in some {
@@ -496,7 +507,7 @@ impl Search<'_> {
             for &(lane, x, _) in cells {
                 // Redstone blocks or glass, and then the glue.
                 if !(0..=spot.plate).all(|k| self.shape.at(lane, x + k).is_some_and(|b| (b == Kind::Glue) == (k == spot.plate))) { continue; }
-                let here = Placed { kind, lane, x: x - spot.contact, by: HERE };
+                let here = Placed { kind, lane, x: x - spot.contact, by: HERE, more: [None; 2] };
                 if t.hits(&self.atoms, &here, HERE) { continue; }
                 let lanes = |side: bool| if side { SIDES.iter().map(|&s| add(lane, s)).collect() } else { vec![lane] };
                 for cover in &spot.covers {
@@ -506,33 +517,38 @@ impl Search<'_> {
                     let (own, its): (Vec<_>, Vec<_>) = cover.iter().partition(|n| n.segment == 0);
                     if !own.iter().all(|n| there(n, HERE)) { continue; }
                     if t.over == Reach::Alone { out.insert(here); continue; }
-                    let Some(first) = its.first() else { continue };
-                    let lag = spot.source;
-                    for to in lanes(first.side) {
-                        for turn in 0..t.turns {
-                            for &(cl, cx, _) in cells {
-                                let from = turned(turn, cl);
-                                let place = Copy { turn, to: (to.0 - from.0, to.1 - from.1), x: here.x + first.dx - cx - t.back[lag], lag, other: false };
-                                if !its.iter().all(|n| there(n, place)) { continue; }
-                                for other in [true, false] {
-                                    if other || spot.same { out.insert(Placed { by: Copy { other, ..place }, ..here }); }
-                                }
-                            }
+                    // The one that brings it comes first.
+                    let mut lags: Vec<usize> = its.iter().map(|n| n.segment).collect();
+                    lags.sort_unstable_by_key(|&lag| (lag != spot.source, lag));
+                    lags.dedup();
+                    if lags.is_empty() || lags.len() > 3 { continue; }
+                    let ways: Vec<Vec<Copy>> = lags.iter().map(|&lag| {
+                        let own: Vec<_> = its.iter().filter(|n| n.segment == lag).collect();
+                        let mut ways = vec![];
+                        for (to, turn, &(cl, cx, _)) in lanes(own[0].side).into_iter().flat_map(|to| (0..t.turns).flat_map(move |turn| cells.iter().map(move |cell| (to, turn, cell)))) {
+                            let from = turned(turn, cl);
+                            let place = Copy { turn, to: (to.0 - from.0, to.1 - from.1), x: here.x + own[0].dx - cx - t.back[lag], lag, other: false };
+                            if own.iter().all(|n| there(n, place)) { ways.extend([true, false].iter().filter(|&&other| other || spot.same).map(|&other| Copy { other, ..place })); }
                         }
-                    }
+                        ways
+                    }).collect();
+                    let sets = ways.iter().fold(vec![vec![]], |sets: Vec<Vec<Copy>>, ways| sets.iter().flat_map(|set| ways.iter().map(move |&way| [&set[..], &[way]].concat())).collect());
+                    out.extend(sets.iter().map(|set| Placed { by: set[0], more: [set.get(1).copied(), set.get(2).copied()], ..here }));
                 }
             }
         }
         let (mut good, mut alone) = (vec![], HashMap::new());
         for p in out {
-            let back = t.undo(p.by);
             if t.over == Reach::Alone { good.push(p); continue; }
             if !t.world.pistons[p.kind].sticky && t.pusher.is_some_and(|x| x != p.by.x) { continue; }
-            if !*alone.entry(p.by.key()).or_insert_with(|| self.spread(&[p.by], 1).is_some()) { continue; }
-            if self.blocked(p.by) || self.blocked(back) || t.hits(&self.atoms, &p, p.by) || t.hits(&self.atoms, &p, back) || self.collide(&p, &p, p.by, false) { continue; }
+            if p.bringers().any(|by| {
+                let back = t.undo(by);
+                !*alone.entry(by.key()).or_insert_with(|| self.spread(&[by], 1).is_some())
+                    || self.blocked(by) || self.blocked(back) || t.hits(&self.atoms, &p, by) || t.hits(&self.atoms, &p, back) || self.collide(&p, &p, by, false)
+            }) { continue; }
             good.push(p);
         }
-        good.sort_unstable_by_key(|p| (p.lane, p.x, p.kind, p.by));
+        good.sort_unstable_by_key(|p| (p.lane, p.x, p.kind, p.by, p.more));
         let good = std::rc::Rc::new(good);
         self.places[column] = Some(good.clone());
         good
@@ -563,15 +579,16 @@ impl Search<'_> {
             if state.placed.iter().any(|q| (q.lane, q.x) == (p.lane, p.x) && share.pistons > 1) { continue; }
             // What is quick to see, first.
             let ways = || state.steps.iter().flat_map(|&s| [s, t.undo(s)]);
-            if ways().any(|s| self.blocked(t.after(s, p.by)) || self.blocked(t.after(p.by, s))) { continue; }
-            if ways().any(|s| t.hits(&self.atoms, &p, s)) || state.placed.iter().any(|q| t.hits(&self.atoms, q, p.by)) { continue; }
+            if ways().any(|s| p.bringers().any(|by| self.blocked(t.after(s, by)) || self.blocked(t.after(by, s)))) { continue; }
+            if ways().any(|s| t.hits(&self.atoms, &p, s)) || state.placed.iter().any(|q| p.bringers().any(|by| t.hits(&self.atoms, q, by))) { continue; }
             let mut next = state.clone();
             next.placed.push(p);
             let mut light = next.clone();
             light.groups[before.groups.len()] = share.pistons - n + 1;
             if self.load(&light, false) > self.most { continue; }
-            if !next.copies.contains(&p.by) {
-                next.steps.push(p.by);
+            let new: Vec<Copy> = p.bringers().filter(|by| !next.copies.contains(by)).collect();
+            if !new.is_empty() {
+                next.steps.extend(new);
                 let Some(copies) = self.spread(&next.steps, 1) else { continue };
                 next.copies = copies;
             }
@@ -646,10 +663,11 @@ impl Tiler {
             for &n in &tile.groups {
                 column += 1;
                 for p in &tile.pistons[from..from + n] {
-                    let Some(source) = copies.iter().position(|&c| c == self.after(by, p.by)) else { continue };
+                    // Its segments by their numbers here. The bringers have different start times.
+                    let Some(names) = p.bringers().map(|b| Some((self.lags + b.lag, copies.iter().position(|&c| c == self.after(by, b))?))).collect::<Option<HashMap<_, _>>>() else { continue };
                     let (mut q, first) = self.later(p.kind, by.lag);
                     (q.victim, q.column) = (i, column);
-                    q.roles.iter_mut().flat_map(|r| &mut r.carry).for_each(|c| *c = c.renamed(|s| Some(if s == 2 * self.lags { i } else { source })));
+                    q.roles.iter_mut().flat_map(|r| &mut r.carry).for_each(|c| *c = c.renamed(|s| if s == 2 * self.lags { Some(i) } else { names.get(&s).copied() }));
                     world.pistons.push(q);
                     pistons.push((add(by.to, turned(by.turn, p.lane)), p.x + by.x + first));
                 }

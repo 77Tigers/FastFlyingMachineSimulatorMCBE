@@ -41,12 +41,12 @@ pub fn tile(options: &Options) {
 }
 
 fn write(tiler: &Tiler, own: &Track, tile: &Tile) -> String {
-    let copy = |c: &Copy| format!(r#"{{"turn":{},"to":[{},{}],"x":{},"lag":{},"other":{}}}"#, c.turn, c.to.0, c.to.1, c.x, 2 * c.lag, c.other);
+    let copy = |c: &Copy| format!(r#"{{"turn":{},"to":[{},{}],"x":{},"lag":{},"other":{}}}"#, c.turn, c.to.0, c.to.1, c.x, tiler.beat * c.lag as i32, c.other);
     let cells: Vec<_> = tile.shape.0.iter().map(|&((y, z), x, kind)| format!(r#"["{kind:?}",{y},{z},{x}]"#)).collect();
     let pistons: Vec<_> = tile.pistons.iter().map(|p| {
         let q = &tiler.world.pistons[p.kind];
         let fires: Vec<_> = q.roles.iter().flat_map(|r| r.shots.iter().map(|s| s.hits(q.sticky).rem_euclid(own.c))).collect();
-        format!(r#"{{"pull":{},"at":[{},{},{}],"moves":{fires:?},"by":{}}}"#, q.sticky, p.lane.0, p.lane.1, p.x, copy(&p.by))
+        format!(r#"{{"pull":{},"at":[{},{},{}],"moves":{fires:?},"by":[{}]}}"#, q.sticky, p.lane.0, p.lane.1, p.x, p.bringers().map(|by| copy(&by)).collect::<Vec<_>>().join(","))
     }).collect();
     let steps: Vec<_> = tile.steps.iter().map(copy).collect();
     format!(r#"{{"moves":{},"cycle":{},"word":"{}","pl":{},"pulls":{},"cells":[{}],"pistons":[{}],"steps":[{}]}}"#, own.moves.count(), own.c, bits(&own.moves, own.c), tile.load, tile.pulls, cells.join(","), pistons.join(","), steps.join(","))

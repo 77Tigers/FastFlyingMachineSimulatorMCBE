@@ -251,3 +251,11 @@ A flyer that is there already was changed with a heat of 2 / segments at first. 
 | 13 to 22 | -0.118 +- 0.095 | -0.171 +- 0.081 |
 
 Lighter in all six (56 flyers lighter, 18 heavier, 46 the same), and no rule by size is needed. 6 / segments^2 was no better (-0.06, -0.12, +0.02). Now `COOL` in `search.rs`.
+
+## Three pistons in a row at 3 bps (Ruben's question, 30 December 13:40)
+
+Slime, piston, piston, piston: the hindmost fires in slot 0, the middle one in slot 1, the foremost in slot 2. The timing fits without any slack: each piston is out for one slot and comes in for one, and has exactly as many slots left as it still has blocks to go (3, 2 and 1, as it was pushed 0, 1 and 2 already). One bar of three glue blocks of the pushing segment, beside the row, brings all of them home, and the pushed segment needs one glue block in front.
+
+Power is the difficulty. A power block beside the row passes all three pistons: none of the ten words of 3 moves gives the first or the second piston power at the right moment only (`sweep3`: 0 ways, the third has many). **Through a stone it works (Ruben's idea):** the stone is on one segment, the observer or lightning rod on another, and they only meet when that piston has to fire. 72, 88 and 90 ways for the three (stone or terracotta, any words), and all three together on the three free sides of the row with the usual words.
+Checked by the rules of the builder (`check`, files in `three_in_a_row/`), one piston at a time and all together. Not flown yet: the builder's rules want a pushed piston to touch a segment, and the middle one only touches pistons. Two in a row is in some of our flyers already.
+It was read wrongly at first: the text format of layouts read stone as a redstone block. Repaired, and an unknown block is an error now.

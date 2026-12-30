@@ -239,9 +239,12 @@ pub fn place(layout: &mut Layout, text: &str) {
                 let kind = match kind.split_once(':') {
                     None if kind == "Glue" => Kind::Glue,
                     None if kind == "Terracotta" => Kind::Terracotta,
-                    None => Kind::Redstone,
+                    None if kind == "Stone" => Kind::Stone,
+                    None if kind == "Glass" => Kind::Glass,
+                    None if kind == "Redstone" => Kind::Redstone,
                     Some(("Rod", d)) => Kind::Rod(number(d) as u8),
-                    Some((_, d)) => Kind::Observer(number(d) as u8),
+                    Some(("Observer", d)) => Kind::Observer(number(d) as u8),
+                    _ => panic!("what kind of block is this: {line}"),
                 };
                 layout.cells.push(Cell { segment: number(segment) as usize, kind, lane: (number(y), number(z)), x: number(x) });
             }
