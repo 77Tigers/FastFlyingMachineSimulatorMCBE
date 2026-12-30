@@ -671,7 +671,7 @@ function start(on=false){
   const pl=!on||!fresh()||hasThem()?null:flyer.pl??plNow();
   if(pl!==null)making.pl=pl;
   if(pl===null)tell('Building…');else tellWork();
-  make.start(withoutText()+one.timing.text,flyer?.bytes,pl??Infinity);
+  make.start([one.timing.text,one.timing.other].filter(Boolean).map(text=>withoutText()+text),flyer?.bytes,pl??Infinity);
 }
 
 // ---- Explore: first the lightest flyer of this graph, then small changes of the graph (explore.rs). What it finds goes into the list of suggestions;
@@ -715,7 +715,7 @@ function seek(auto){
   seeking={auto,free,share:null,explores:!text,names:text&&one.nodes.map(i=>graph.nodes[i].name),graph:copyOf(graph),kept};
   scout.keepGoing(auto);
   // Any flyer without the blocks that are left out is better than one that has them: the builder says 999 for those.
-  scout.start(text,flyer.bytes,free?999:pl,!text?'now':may?'on':'',withoutBits(),{may,locked:kept.map(blockOf)});
+  scout.start([text],flyer.bytes,free?999:pl,!text?'now':may?'on':'',withoutBits(),{may,locked:kept.map(blockOf)});
   showAdvice();
 }
 /** Where a block of a segment is, from the corner of all glue. */
@@ -765,7 +765,7 @@ function check(){
   if(checking||make.busy||scout.busy||!fresh()||!flyer?.found||!port.editing())return;
   const one=ranked().slice(0,TRIED).find(one=>!one.find&&!one.check);if(!one)return;
   checking={one,best:null};one.check='busy';showAdvice();
-  checker.start(withoutText()+one.text,flyer.bytes);
+  checker.start([withoutText()+one.text],flyer.bytes);
 }
 function stopChecking(){
   if(!checking)return;

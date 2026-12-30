@@ -48,6 +48,8 @@ pub struct Wish {
     pub only: bool,
     /// Is there a timing already? Then nothing unusual is tried to get one.
     pub have: bool,
+    /// Also look for `Estimate::other`, which takes as long again.
+    pub both: bool,
 }
 
 /// What a segment weighs. `power` is for pistons that act elsewhere.
@@ -90,6 +92,8 @@ pub struct Estimate {
     /// Arrows on loops that do not add up to whole blocks.
     pub open: Vec<usize>,
     pub timing: Result<Schedule, Failed>,
+    /// A timing with other kinds of pistons that seems lighter. Built it is the lighter one only half of the time, so it takes a build of both to know.
+    pub other: Option<Schedule>,
 }
 
 /// An arrow with the places of its ends: the glue of the victim that a piston acts on is `ahead` of the glue of the source that held it, both taken
@@ -682,6 +686,7 @@ impl<'a> Measure<'a> {
                 timing = find(Kinds { others: usize::MAX, ..all }, words, best, 1);
             }
         }
+        let other = timing.as_ref().ok().filter(|_| every && wish.both).and_then(|timing| find(Kinds { glue: true, odd: true, others: 1, ..Kinds::default() }, WORDS, of(timing).0, 1).ok());
         // A piston that has no power in one way may have it in one that is not tried: when more than one other segment carries it, or when those that take
         // turns do not all do the same.
         if let Err(Failed { reason: Reason::Power, complete, .. }) = &mut timing {
@@ -690,7 +695,7 @@ impl<'a> Measure<'a> {
         let (mut sizes, parts, open) = self.weigh(timing.as_ref().ok());
         let links = timing.as_ref().map_or_else(|_| self.places().0, Self::reaches);
         sizes.longer = longer(&links, &sizes);
-        Estimate { sizes, parts, strain: strain(&links, count, arrows.len()), open, timing }
+        Estimate { sizes, parts, strain: strain(&links, count, arrows.len()), open, timing, other }
     }
 }
 
@@ -797,7 +802,7 @@ impl Wish {
 impl Estimate {
     /// The same with a cycle of so many of its cycles.
     fn again(mut self, times: u32) -> Self {
-        if let Ok(Schedule { words, picks, .. }) = &mut self.timing {
+        for Schedule { words, picks, .. } in self.timing.iter_mut().chain(&mut self.other) {
             let c = words[0].c;
             let later = |t: i32| (0..times as i32).map(move |k| t + k * c);
             *words = words.iter().map(|w| Track::new(c * times as i32, (0..c).filter(|&t| w.goes(t)).flat_map(later).map(|t| t as usize).collect())).collect();
@@ -827,6 +832,16 @@ fn lightest(graph: &Graph, wish: &Wish) -> Estimate {
     fn back<T: Clone>(place: &[usize], list: &[T]) -> Vec<T> {
         place.iter().map(|&i| list[i].clone()).collect()
     }
+    let own = |t: Schedule| Schedule {
+        words: back(place, &t.words),
+        picks: t.picks.into_iter().map(|p| Pick {
+            arrow: from[p.arrow],
+            who: p.who.into_iter().map(|z| node[z]).collect(),
+            sources: p.sources.into_iter().map(|s| super::schedule::Source { z: node[s.z], ..s }).collect(),
+            ..p
+        }).collect(),
+        ..t
+    };
     Estimate {
         sizes: Sizes {
             loads: back(place, &got.sizes.loads),
@@ -839,16 +854,8 @@ fn lightest(graph: &Graph, wish: &Wish) -> Estimate {
         parts: back(place, &got.parts),
         strain: (0..from.len()).map(|old| got.strain[from.iter().position(|&a| a == old).expect("each arrow has a new number")]).collect(),
         open: got.open.into_iter().map(|a| from[a]).collect(),
-        timing: got.timing.map(|t| Schedule {
-            words: back(place, &t.words),
-            picks: t.picks.into_iter().map(|p| Pick {
-                arrow: from[p.arrow],
-                who: p.who.into_iter().map(|z| node[z]).collect(),
-                sources: p.sources.into_iter().map(|s| super::schedule::Source { z: node[s.z], ..s }).collect(),
-                ..p
-            }).collect(),
-            ..t
-        }),
+        timing: got.timing.map(own),
+        other: got.other.map(own),
     }
 }
 
@@ -883,7 +890,7 @@ impl Graph {
     }
 
     /// Reads a graph, and what is wished for: a line "graph COUNT MOVES CYCLE [OVER]", a line "arrow DST push SRC MOVES" per arrow (its moves in OVER cycles, usually 1), "dot 0 2" for a dot
-    /// with lines from segments 0 and 2, and maybe "steps N", "avoid WORD..." (more than once), and "prefer WORD..." for words to try first or
+    /// with lines from segments 0 and 2, and maybe "steps N", "avoid WORD..." (more than once), "both" (see `Wish`), and "prefer WORD..." for words to try first or
     /// "words WORD..." for the only ones, with a dash for a segment without one.
     pub fn read(text: &str) -> Result<(Self, Wish), String> {
         let (mut graph, mut wish) = (Graph::default(), Wish::default());
@@ -902,6 +909,7 @@ impl Graph {
                 Some("dot") => graph.dots.push(timing::dot(&part[1..]).ok_or_else(bad)?),
                 Some("steps") => wish.steps = Some(number(1)? as usize),
                 Some("avoid") => wish.avoid.push(words().collect::<Option<_>>().ok_or_else(bad)?),
+                Some("both") => wish.both = true,
                 Some(first @ ("prefer" | "words")) => (wish.prefer, wish.only) = (words().collect(), first == "words"),
                 _ => return Err(bad()),
             }
@@ -953,11 +961,13 @@ impl Estimate {
     pub fn json(&self, graph: &Graph) -> String {
         let number = |n: &f64| n.to_string();
         let parts = list(&self.parts, |p| format!(r#"{{"glue":{},"redstone":{},"pistons":{},"power":{}}}"#, p.glue, p.redstone, p.pistons, p.power));
+        let text = |timing: &Schedule| timing.timing(graph).write().replace('\n', "\\n");
         let timing = match &self.timing {
             Ok(timing) => format!(
-                r#"{{"words":{},"rounds":{},"complete":{},"fires":{},"text":"{}"}}"#,
+                r#"{{"words":{},"rounds":{},"complete":{},"fires":{},"text":"{}","other":{}}}"#,
                 list(&timing.words, |w: &Track| format!("\"{}\"", (0..w.c).map(|t| if w.goes(t) { '1' } else { '0' }).collect::<String>())),
-                timing.rounds, timing.complete, list(&timing.picks, |p| format!("[{},{}]", p.arrow, p.t)), timing.timing(graph).write().replace('\n', "\\n"),
+                timing.rounds, timing.complete, list(&timing.picks, |p| format!("[{},{}]", p.arrow, p.t)), text(timing),
+                self.other.as_ref().map_or("null".into(), |other| format!("\"{}\"", text(other))),
             ),
             Err(failed) => format!(r#"{{"reason":"{}","complete":{}}}"#, match failed.reason {
                 Reason::Input => "input",
@@ -1024,6 +1034,15 @@ mod tests {
         let [one, two] = [1, 2].map(|moves| (pair(moves), estimate(&pair(moves), &Wish::default()))).map(|(graph, got)| (got.sizes.pl(), got.timing.unwrap().timing(&graph)));
         assert!(one.0 == two.0 && two.1.c == 12);
         assert!((0..12).all(|t| two.1.words[0].goes(t) == one.1.words[0].goes(t % 6)));
+    }
+
+    /// Ruben's graph of five: PL9 with ordinary pistons, PL8 with the other timing.
+    #[test]
+    fn another_timing_is_offered_only_if_asked_and_if_it_seems_lighter() {
+        let five = graph(5, "1>0 2, 2>1 1, 3>2 2, 3<2 1, 4>3 2, 2<1 1, 0<1 1", 2, 8);
+        let [one, both] = [false, true].map(|both| estimate(&five, &Wish { both, ..Wish::default() }));
+        assert!(one.other.is_none() && both.timing.as_ref().unwrap().words == one.timing.as_ref().unwrap().words);
+        assert!(both.other.unwrap().words != one.timing.unwrap().words);
     }
 
     /// The push limit, if there is a timing.

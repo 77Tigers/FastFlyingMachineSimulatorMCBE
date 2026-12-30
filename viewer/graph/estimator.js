@@ -14,7 +14,7 @@ function next(){
     const job=queue.shift();if(!job)return;
     postMessage({key:job.key});
     const graph=[job.count,job.arrows,job.moves,job.cycle];
-    postMessage({key:job.key,result:{...estimate(...graph,{dots:job.dots,avoid:job.avoid,prefer:job.prefer}),rows:rows(...graph,{dots:job.dots})}});
+    postMessage({key:job.key,result:{...estimate(...graph,{dots:job.dots,avoid:job.avoid,prefer:job.prefer,both:true}),rows:rows(...graph,{dots:job.dots})}});
     next();
   });
 }
