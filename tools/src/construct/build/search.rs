@@ -1,5 +1,5 @@
 //! How the builders work together: rounds, teams, and which flyers go on.
-use super::{Plan, Layout, SQUEEZERS, SELDOM, score, known, crew, Crew, Builder, Tables, Mixer, Price, State, Weighed, Weights, Miss, ranked, Placed, Atom, At, Few, Job, HashMap};
+use super::{parts, Plan, Layout, SQUEEZERS, SELDOM, score, known, crew, Crew, Builder, Tables, Mixer, Price, State, Weighed, Weights, Miss, ranked, Placed, Atom, At, Few, Job, HashMap};
 use std::ops::Range;
 use std::sync::Mutex;
 
@@ -39,7 +39,7 @@ pub fn smallest(plan: &Plan) -> f64 {
 }
 
 /// How many pistons a flyer has if each of them makes one move.
-fn pistons(plan: &Plan) -> usize {
+pub(super) fn pistons(plan: &Plan) -> usize {
     plan.groups.iter().map(|g| g.moves.count()).sum()
 }
 
@@ -137,8 +137,11 @@ pub async fn build_in(crew: &Crew<'_>, plan: &Plan, steps: usize, seed: u64, kno
     work(plan, steps, seed, known.as_ref(), &SQUEEZERS.map(|s| s.1), crew, Some(watch)).await
 }
 
-async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix: &[usize], crew: &Crew<'_>, watch: Option<Watch<'_>>) -> Option<Layout> {
+pub(super) async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix: &[usize], crew: &Crew<'_>, watch: Option<Watch<'_>>) -> Option<Layout> {
     let (me, count, segments) = (crew.me, crew.count, plan.world.segments.len());
+    let least = (usual_steps(plan) as f64 * smallest(plan)) as usize * count / BUILDERS;
+    let parts = if known.is_none() { parts::side_by_side(plan, steps.max(least), seed, mix, crew).await } else { None };
+    let (known, steps) = if parts.is_some() { (parts.as_ref(), steps.max(least) - parts::alone(steps.max(least))) } else { (known, steps) };
     // In a large flyer several builders can work at different places: a team has one flyer, and its first builder tells about it.
     let size = (segments / 4).max(1).next_power_of_two().min(4).min(count);
     let team = me / size * size..(me / size + 1) * size;
@@ -156,7 +159,7 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
         None => true,
         Some(layout) => crew.share(0..count, b.read(layout).is_some_and(|(state, todo)| todo.len() as f64 >= HOLE * (state.pistons.len() + todo.len()) as f64)).await[0],
     };
-    let steps = if b.points && known.is_none() { steps.max((usual_steps(plan) as f64 * smallest(plan)) as usize * count / BUILDERS) } else { steps };
+    let steps = if b.points && known.is_none() { steps.max(least) } else { steps };
     let energy = |f: &Option<Found>| f.as_ref().map_or(f64::INFINITY, |f| f.energy);
     let sorted = |mut flyers: Vec<Option<Found>>| {
         flyers.sort_by(|a, b| energy(a).total_cmp(&energy(b)));

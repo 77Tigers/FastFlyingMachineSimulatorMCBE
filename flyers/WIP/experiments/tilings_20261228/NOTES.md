@@ -62,3 +62,7 @@ mmwmmw has nothing at PL10 with up to 6 blocks of its own, and at PL11 and mmmwm
 ## Open: several different segments in one box (asked by the user, 12:39)
 All floors above are for *equal* segments. With several per box the mixture can be anything in between, and segments can share jobs, so it may well go lower. `tile` cannot do it: it would have to go through all pairs of shapes.
 Proposal, not agreed yet: a step (to the side, ahead, in time) as one more kind of symmetry in the normal builder ([symmetry.rs](../../../../tools/src/construct/build/symmetry.rs)), which has turns, mirrors and shifts in time already. The steps themselves are part of the search. It gives no proofs, only light tilings; the test is whether it finds 4, 7, 10 and 13 again with one segment.
+
+## mmwmmw, 30 December
+
+At PL16 there is no tiling with 4 blocks of its own (complete). With 5 blocks: no answer in 45 minutes.

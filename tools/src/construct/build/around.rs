@@ -312,10 +312,14 @@ impl Builder<'_> {
         places.sort_unstable_by(|a, b| a.least.total_cmp(&b.least));
         let mut prices = vec![0.0; count];
         // What can power each group: what is there, new blocks, and new ones that go through a block of another segment.
+        let one_more = |f: usize| extra(around.wants[f].link.expect("only for links").0.from, 1);
         let power: Vec<[Vec<usize>; 3]> = groups.iter().map(|g| {
             let feeds = || around.needs[g.0].feeds.iter().map(|&f| f as usize);
             let far = |f: &usize| around.wants[*f].link.is_some();
-            [feeds().filter(|&f| !absent[f]).collect(), feeds().filter(|f| !far(f)).collect(), feeds().filter(|f| far(f) && !faced[*f].is_empty()).collect()]
+            // The new ones are one block at least: the cheapest of those first, as the others often cannot be cheaper than what is found by then.
+            let mut through: Vec<usize> = feeds().filter(|f| far(f) && !faced[*f].is_empty()).collect();
+            through.sort_by(|&a, &b| one_more(a).total_cmp(&one_more(b)));
+            [feeds().filter(|&f| !absent[f]).collect(), feeds().filter(|f| !far(f)).collect(), through]
         }).collect();
         for &Place { least: lower, lane, x, at, masks: from } in &places {
             if best.get(tries - 1).is_some_and(|last| lower > last.0) || lower > room && (self.settled || !best.is_empty()) {
@@ -340,12 +344,16 @@ impl Builder<'_> {
                 }
                 // Most sets cost too much or less than their power, so only few places need the price of that.
                 let mut fed: Option<f64> = None;
-                let mut power = || *fed.get_or_insert_with(|| {
+                // Nothing if it costs more than `most`.
+                let mut power = |most: f64| {
                     let [there, near, far] = &power[g];
-                    if needs.feeds.is_empty() || there.iter().any(|&f| has(f)) { return 0.0; }
-                    let least = near.iter().map(|&f| prices[f]).fold(f64::INFINITY, f64::min);
-                    far.iter().fold(least, |least, &f| through(f, at, least))
-                });
+                    let own = *fed.get_or_insert_with(|| {
+                        if needs.feeds.is_empty() || there.iter().any(|&f| has(f)) { return 0.0; }
+                        near.iter().map(|&f| prices[f]).fold(f64::INFINITY, f64::min)
+                    });
+                    let new = far.iter().try_fold(own.min(most), |least, &f| if one_more(f) >= least { Err(least) } else { Ok(through(f, at, least)) }).unwrap_or_else(|least| least);
+                    if new < most { new } else if own <= most { own } else { f64::INFINITY }
+                };
                 for alike in alikes {
                     let full = best.len() == tries;
                     if full && front + alike.lightest > best[tries - 1].0 {
@@ -354,7 +362,7 @@ impl Builder<'_> {
                     let alone = least(&needs.alone, needs.long, needs.from.iter().map(|&k| alike.ride[k]), &prices);
                     let sets = least(&needs.sets, needs.long, alike.ride.iter().copied(), &prices);
                     let most = if full { best[tries - 1].0.min(room) } else { room };
-                    let cost = front + if sets < alone && front + sets <= most { alone.min(sets + power()) } else { alone.min(sets) };
+                    let cost = front + if sets < alone && front + sets <= most { alone.min(sets + power(most - front - sets)) } else { alone.min(sets) };
                     if cost > room {
                         if best.is_empty() {
                             heavy.push((&alike.options, at));

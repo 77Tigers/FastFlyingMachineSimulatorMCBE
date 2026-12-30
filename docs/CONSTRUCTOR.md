@@ -20,6 +20,8 @@ Most graphs that have no timing otherwise get one that way. On large flyers up t
 From 10 segments on, a new flyer starts from a layout (`tools/src/construct/build/points.rs`): all pistons are points that move to where a formula
 expects the lowest PL, and only then come the blocks. If the graph allows it, half of the builders make that layout its own image after half a turn or a quarter turn.
 When it goes on from a flyer that lacks a third of the pistons or more, the new ones begin as points too, around those that are there. A new build of the whole flyer often still ends lighter.
+**Parts that no arrow connects** are first built alone, each kind once, with half of the steps, and then go side by side (`build/parts.rs`). So the whole starts as light as they are, and the rest of the steps is for what they can do for each other, such as giving power.
+A new piston tries power from up to four different segments (`POWERS` in `build/place.rs`): which one is best only shows once the glue is connected.
 **Give a promising large graph one long build** (`--steps` 30 times the usual 4,000,000 / (40 + pistons)): that is worth more than many short ones.
 Along the way it flies, each segment begins about 2.3 blocks ahead of the one that pushes it and behind the one that pulls it (`LEAN` in the same file), as in light flyers: layouts that begin like that end lighter.
 `build --steps N --builders 1|2|4|8` sets how many builders work together; the result depends on the seed and on that number.

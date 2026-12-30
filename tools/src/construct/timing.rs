@@ -161,6 +161,31 @@ impl Timing {
         out
     }
 
+    /// The parts that no arrow connects, if there are several: their segments, and the timing of those alone. Empty if segments are moved from outside or stay as they are.
+    pub fn parts(&self) -> Vec<(Vec<usize>, Timing)> {
+        let mut part: Vec<usize> = (0..self.words.len()).collect();
+        for &arrow in self.arrows.keys() {
+            for s in self.bringers(arrow).iter() {
+                let (one, other) = (part[arrow.0], part[s]);
+                part.iter_mut().filter(|p| **p == other).for_each(|p| *p = one);
+            }
+        }
+        let first: BTreeSet<usize> = part.iter().copied().collect();
+        if first.len() < 2 || !self.given.is_empty() || !self.fixed.is_empty() {
+            return vec![];
+        }
+        first.into_iter().map(|one| {
+            let segments: Vec<usize> = (0..part.len()).filter(|&s| part[s] == one).collect();
+            let to = |s: usize| segments.iter().position(|&own| own == s);
+            let (own, dots): (Vec<usize>, Vec<Bits>) = self.dots.iter().enumerate().filter_map(|(k, dot)| Some((k, dot.iter().map(to).collect::<Option<Bits>>()?))).unzip();
+            let source = |s: usize| if s < part.len() { to(s) } else { own.iter().position(|&k| k + part.len() == s).map(|k| segments.len() + k) };
+            let arrows = self.arrows.iter().filter_map(|(&(victim, from, pull), &count)| Some(((to(victim)?, source(from)?, pull), count))).collect();
+            let extra = self.extra.iter().filter_map(|(&s, &blocks)| Some((to(s)?, blocks))).collect();
+            let words = segments.iter().map(|&s| self.words[s].clone()).collect();
+            (segments.clone(), Timing { words, dots, arrows, extra, ..self.clone() })
+        }).collect()
+    }
+
     /// The segments that may bring the pistons of an arrow.
     pub fn bringers(&self, arrow: Arrow) -> Bits {
         bringers(self.words.len(), &self.dots, arrow.1)

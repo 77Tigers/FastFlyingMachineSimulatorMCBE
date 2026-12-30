@@ -1,0 +1,40 @@
+1074 graphs, seconds 537.6 1309.3 slowest 2.3 7.8
+28 with another timing
+(2, 8, 7) estimate 12 11 burden 14.98 13.86 | built 12.03 11.27 | best 11.50 10.50
+(2, 8, 6) estimate 9 9 burden 13.02 12.44 | built 10.07 9.67 | best 9.67 9.50
+(2, 8, 9) estimate 11 10 burden 15.28 14.84 | built 15.92 13.61 | best 15.00 13.00
+(2, 8, 12) estimate 10 9 burden 11.45 11.23 | built 9.02 9.47 | best 8.80 8.89
+(2, 8, 12) estimate 10 10 burden 13.29 13.69 | built 11.14 10.82 | best 10.83 10.67
+(2, 8, 18) estimate 9 8 burden 12.59 12.51 | built 9.74 9.49 | best 9.67 8.86
+(2, 10, 7) estimate 10 9 burden 14.79 13.41 | built 11.81 11.29 | best 10.50 10.80
+(2, 10, 6) failed 0 6
+(2, 10, 6) failed 0 6
+(3, 10, 5) estimate 16 15 burden 18.36 16.93 | built 16.53 17.90 | best 16.00 17.50
+(3, 10, 5) estimate 16 15 burden 20.07 19.33 | built 18.58 17.58 | best 18.00 17.00
+(3, 10, 5) estimate 16 15 burden 19.34 18.28 | built 22.62 16.17 | best 17.50 15.50
+(3, 10, 5) estimate 17 15 burden 19.83 18.39 | built 15.69 16.28 | best 15.00 15.50
+(3, 10, 5) estimate 16 16 burden 18.84 19.14 | built 18.83 18.40 | best 18.00 18.00
+(3, 10, 10) estimate 16 14 burden 19.65 18.63 | built 16.46 14.81 | best 15.67 14.75
+(3, 10, 8) estimate 16 15 burden 20.17 19.52 | built 18.44 23.10 | best 18.00 18.50
+(3, 10, 7) estimate 16 15 burden 19.86 19.09 | built 17.82 18.25 | best 17.00 17.00
+(3, 10, 12) estimate 14 13 burden 16.02 15.45 | built 12.92 11.93 | best 12.50 11.50
+(3, 11, 10) estimate 22 18 burden 22.62 22.40 | built 20.46 22.46 | best 19.50 21.00
+(4, 12, 5) estimate 19 18 burden 23.28 22.62 | built 21.92 21.07 | best 20.50 20.50
+(4, 12, 5) estimate 19 18 burden 21.59 21.20 | built 22.24 21.25 | best 21.50 20.50
+(4, 12, 5) estimate 20 19 burden 23.21 22.79 | built 23.19 22.39 | best 22.00 21.00
+(4, 12, 5) estimate 23 21 burden 27.55 25.43 | built 27.82 33.75 | best 25.75 26.50
+(4, 12, 10) estimate 19 16 burden 19.60 19.45 | built 17.03 17.36 | best 16.00 16.75
+(4, 12, 10) estimate 21 20 burden 22.84 23.64 | built 20.56 23.24 | best 19.67 21.80
+(4, 12, 12) estimate 18 17 burden 20.77 20.60 | built 17.58 18.85 | best 16.83 17.75
+(5, 14, 8) estimate 24 23 burden 27.12 26.59 | built 25.16 26.62 | best 23.50 25.67
+(5, 14, 8) estimate 25 24 burden 28.74 27.07 | built 29.83 29.82 | best 26.80 27.50
+(2, 8) 6 -0.60 -0.68
+(2, 10) 1 -0.52 +0.30
+(3, 10) 9 -0.39 -0.27
+(3, 11) 1 +2.00 +1.50
+(4, 12) 7 +1.08 +0.36
+(5, 14) 2 +0.73 +1.43
+
+real	4m40.307s
+user	0m0.015s
+sys	0m0.016s

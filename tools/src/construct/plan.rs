@@ -175,6 +175,16 @@ pub struct Plan {
     pub fixed: Vec<bool>,
     /// What the builders share, when there are any.
     pub(super) tables: OnceLock<super::build::Tables>,
+    timing: Timing,
+    parts: OnceLock<Vec<PlanPart>>,
+}
+
+/// Segments that no arrow connects with the others, and the plan for them alone: segment i in there is `segments[i]`.
+pub struct PlanPart {
+    pub segments: Vec<usize>,
+    pub plan: Plan,
+    /// The first part that is exactly the same.
+    pub same: Option<usize>,
 }
 
 /// What plans have in common with the ones before: the pistons of every kind of arrow, and which blocks and pistons clash. With it the next
@@ -224,6 +234,18 @@ impl Memory {
 }
 
 impl Plan {
+    /// The parts of the graph, if there are several and all of them can fly alone.
+    pub fn parts(&self) -> &[PlanPart] {
+        self.parts.get_or_init(|| {
+            let mut timings: Vec<Timing> = vec![];
+            self.timing.parts().into_iter().map(|(segments, timing)| {
+                let same = timings.iter().position(|one| *one == timing);
+                timings.push(timing);
+                Ok(PlanPart { segments, plan: Plan::new(&timings[timings.len() - 1])?, same })
+            }).collect::<Result<_, String>>().unwrap_or_default()
+        })
+    }
+
     pub fn new(timing: &Timing) -> Result<Self, String> {
         Self::with(timing, &mut Memory::default())
     }
@@ -384,7 +406,7 @@ impl Plan {
     fn empty(timing: &Timing) -> Self {
         let world = World::new(timing.c, timing.words.clone());
         let extra = (0..timing.words.len()).map(|s| timing.extra.get(&s).copied().unwrap_or(0)).collect();
-        Plan { world, spots: vec![], groups: vec![], knots: vec![], extra, without: timing.without, piece: !timing.given.is_empty(), fixed: (0..timing.words.len()).map(|s| timing.fixed.contains(&s)).collect(), tables: OnceLock::new() }
+        Plan { world, spots: vec![], groups: vec![], knots: vec![], extra, without: timing.without, piece: !timing.given.is_empty(), fixed: (0..timing.words.len()).map(|s| timing.fixed.contains(&s)).collect(), tables: OnceLock::new(), timing: timing.clone(), parts: OnceLock::new() }
     }
 
     /// Does this spot work? `same`: per segment a number, those with the same number have the same material.

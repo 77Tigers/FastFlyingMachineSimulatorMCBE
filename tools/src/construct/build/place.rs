@@ -46,6 +46,9 @@ impl Feed {
     }
 }
 
+/// Power for a new piston comes from so many segments in turn, to see which is the lightest.
+const POWERS: usize = 4;
+
 impl Builder<'_> {
     /// Takes pistons out, with the glue and power that only they need. False if two materials are not enough for what is left: only a new
     /// choice can do that. Pistons that need one of those go too, and their jobs are returned.
@@ -166,7 +169,7 @@ impl Builder<'_> {
             if found.as_ref().is_some_and(|f| f.0 - before <= cost * images) {
                 break; // it cannot get better
             }
-            if let Some(next) = self.place(state, &atoms, job, options[o].0, at, (&costs, &stand), &loads, &riding[options[o].2]) {
+            for next in self.place(state, &atoms, job, options[o].0, at, (&costs, &stand), &loads, &riding[options[o].2]) {
                 let next = self.weigh_from(old, next);
                 let energy = self.energy(&next.1);
                 heavy |= energy > most;
@@ -203,9 +206,9 @@ impl Builder<'_> {
         plan.groups[job.0].shares[job.1].spots.iter().copied().enumerate().filter(move |s| fits(s.1))
     }
 
-    /// Puts a piston in this very place, with the cheapest glue and power around it.
+    /// Puts a piston in this very place, with the cheapest glue around it, and with power from each of the cheapest segments: only once the glue is connected it shows which was best.
     #[allow(clippy::too_many_arguments)]
-    fn place(&mut self, state: &State, atoms: &[(Atom, At)], job: Job, spot: usize, at: At, (costs, stand): (&[Costs], &[StandIn]), loads: &[usize], riding: &[f64]) -> Option<State> {
+    fn place(&mut self, state: &State, atoms: &[(Atom, At)], job: Job, spot: usize, at: At, (costs, stand): (&[Costs], &[StandIn]), loads: &[usize], riding: &[f64]) -> Vec<State> {
         let (plan, prices) = (self.plan, self.price.clone());
         let (want, victim) = (&plan.spots[spot], plan.world.pistons[spot].victim);
         let mut next = state.clone();
@@ -227,7 +230,7 @@ impl Builder<'_> {
                 next.pistons.last_mut().unwrap().leans.push(other);
                 continue;
             } else {
-                let block = self.plate(&mut next, &mut atoms, victim, place)?;
+                let Some(block) = self.plate(&mut next, &mut atoms, victim, place) else { return vec![] };
                 atoms.extend(Self::source_atoms(&block));
                 Self::add(&mut next, block)
             };
@@ -256,7 +259,7 @@ impl Builder<'_> {
         self.why = Miss::Glue;
         // Every set twice: it is different blocks if there is a choice.
         let there = atoms.len();
-        let (mut next, mut touched) = covers.iter().flat_map(|one| [one; 2]).find_map(|&(_, set, both)| {
+        let ways = covers.iter().flat_map(|one| [one; 2]).find_map(|&(_, set, both)| {
             let mut next = next.clone();
             atoms.truncate(there);
             let mut touched = vec![];
@@ -292,25 +295,37 @@ impl Builder<'_> {
             }
             // Power: from what is there, else from the cheapest new source.
             let have = self.fires(&next, spot, at);
-            let source = if want.feeds.is_empty() { None } else if have.is_some() { have } else {
+            let mut ways: Vec<(State, Vec<usize>, Option<usize>)> = vec![];
+            if want.feeds.is_empty() || have.is_some() {
+                ways.push((next, touched, if want.feeds.is_empty() { None } else { have }));
+            } else {
                 self.why = Miss::Power;
-                let source = power.iter().find_map(|o| self.power(&mut next, &mut atoms, o.2))?;
-                touched.extend(next.sources[source].iter().flat_map(|o| [o.segment, self.passer(o)]));
-                Some(source)
-            };
+                let mut from: Vec<usize> = vec![];
+                for (_, _, new) in &power {
+                    if ways.len() == POWERS { break; }
+                    if from.contains(&new.0.segment) { continue; }
+                    let (mut next, mut atoms, mut touched) = (next.clone(), atoms.clone(), touched.clone());
+                    let Some(source) = self.power(&mut next, &mut atoms, *new) else { continue };
+                    from.push(new.0.segment);
+                    touched.extend(next.sources[source].iter().flat_map(|o| [o.segment, self.passer(o)]));
+                    ways.push((next, touched, Some(source)));
+                }
+            }
+            (!ways.is_empty()).then_some(ways)
+        });
+        ways.into_iter().flatten().filter_map(|(mut next, mut touched, source)| {
             let wire = source.and_then(|source| self.wire(&next, &next.sources[source]?));
             let new = next.pistons.last_mut().unwrap();
             new.source = source;
             if let Some(wire) = wire { new.blocks.push(wire); }
-            Some((next, touched))
-        })?;
-        touched.sort_unstable();
-        touched.dedup();
-        self.mixer.shuffle(&mut touched);
-        self.why = Miss::Join;
-        self.join(state, &mut next, &touched)?;
-        for s in next.leaders(touched.into_iter()) { self.prune(&mut next, s); }
-        Some(next)
+            touched.sort_unstable();
+            touched.dedup();
+            self.mixer.shuffle(&mut touched);
+            self.why = Miss::Join;
+            self.join(state, &mut next, &touched)?;
+            for s in next.leaders(touched.into_iter()) { self.prune(&mut next, s); }
+            Some(next)
+        }).collect()
     }
 
     /// Puts new power there with what it goes through, and returns its number.

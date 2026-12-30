@@ -4,6 +4,9 @@ use super::loads::Riders;
 use super::physics::{middle, Atom, Joint, Link, On, Piston, Role, Track, World};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// So many lanes apart nothing that a flyer does can matter to another one.
+const APART: i32 = 4;
+
 /// (y, z): blocks never leave their lane.
 pub type Lane = (i32, i32);
 pub const SIDES: [Lane; 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
@@ -223,6 +226,37 @@ impl Layout {
         let old = |to: usize| new.iter().position(|&s| s == Some(to)).filter(|&s| words[to] == self.world.segments[s]);
         let counted = self.counted.as_ref().filter(|_| words.len() == new.len()).and_then(|loads| (0..words.len()).map(|to| Some(loads[old(to)?])).collect());
         Layout { world, cells, pistons: places, counted }
+    }
+
+    /// Two flyers of the same segments, each with some of them: the other one goes beside this one, as close as they fly without trouble. None if that is nowhere.
+    #[must_use]
+    pub fn beside(&self, other: &Layout) -> Option<Layout> {
+        let ends = |one: &Layout, of: &dyn Fn(Lane, i32) -> i32| {
+            let all = one.cells.iter().map(|c| (c.lane, c.x)).chain(one.pistons.iter().copied()).map(|(lane, x)| of(lane, x));
+            (all.clone().min().unwrap_or(0), all.max().unwrap_or(0))
+        };
+        let [y, z, x]: [&dyn Fn(Lane, i32) -> i32; 3] = [&|lane, _| lane.0, &|lane, _| lane.1, &|_, x| x];
+        let middle = |of: &dyn Fn(Lane, i32) -> i32| { let ((a, b), (c, d)) = (ends(self, of), ends(other, of)); (a + b - c - d) / 2 };
+        let (up, down) = (|of: &dyn Fn(Lane, i32) -> i32| ends(self, of).1 - ends(other, of).0, |of: &dyn Fn(Lane, i32) -> i32| ends(self, of).0 - ends(other, of).1);
+        let columns = self.world.pistons.iter().map(|p| p.column + 1).max().unwrap_or(0);
+        // The shortest side first, so that many of them do not make a long row.
+        let size = |of: &dyn Fn(Lane, i32) -> i32| ends(self, of).1 - ends(self, of).0;
+        (1..=APART).find_map(|gap| {
+            let mut sides = [(size(y), (up(y) + gap, middle(z))), (size(y), (down(y) - gap, middle(z))), (size(z), (middle(y), up(z) + gap)), (size(z), (middle(y), down(z) - gap))];
+            sides.sort_by_key(|side| side.0);
+            sides.into_iter().find_map(|(_, by)| {
+                let to = |lane: Lane| (lane.0 + by.0, lane.1 + by.1);
+                let mut both = self.clone();
+                both.world.slime.iter_mut().enumerate().for_each(|(s, slime)| if other.cells.iter().any(|c| c.segment == s) { *slime = other.world.slime[s]; });
+                both.cells.extend(other.cells.iter().map(|c| Cell { lane: to(c.lane), x: c.x + middle(x), ..*c }));
+                both.world.pistons.extend(other.world.pistons.iter().map(|p| Piston { column: p.column + columns, ..p.clone() }));
+                both.pistons.extend(other.pistons.iter().map(|&(lane, at)| (to(lane), at + middle(x))));
+                both.world.together.extend(other.world.together.iter().cloned());
+                both.world.relays.extend(&other.world.relays);
+                both.counted = None;
+                both.problems().is_empty().then_some(both)
+            })
+        })
     }
 
     /// The same flyer on a clock that starts t ticks later.

@@ -46,6 +46,8 @@ pub struct Wish {
     pub prefer: Vec<Option<Bits>>,
     /// May it have no other word than that?
     pub only: bool,
+    /// Is there a timing already? Then nothing unusual is tried to get one.
+    pub have: bool,
 }
 
 /// What a segment weighs. `power` is for pistons that act elsewhere.
@@ -659,9 +661,12 @@ impl<'a> Measure<'a> {
                 let (Ok(Schedule { complete, .. }) | Err(Failed { complete, .. })) = &mut timing;
                 *complete &= certain;
                 certain = *complete;
-                if !matches!(timing, Err(Failed { reason: Reason::Timing | Reason::Power, .. })) {
+                if wish.have || !matches!(timing, Err(Failed { reason: Reason::Timing | Reason::Power, .. })) {
                     break;
                 }
+            }
+            if wish.have {
+                break;
             }
             words *= 4;
         }
@@ -769,6 +774,40 @@ impl Schedule {
 
 /// What a graph needs, with the lightest timing that was found for it.
 pub fn estimate(graph: &Graph, wish: &Wish) -> Estimate {
+    // In a timing every piston fires once per cycle. With time for more the same shorter cycle a few times over may be lighter, or the only one that works.
+    let same = graph.repeats().and_then(|times| Some(lightest(&graph.shorter(times), &wish.shorter(graph, times)?).again(times))).filter(|same| same.timing.is_ok());
+    let any = lightest(graph, &Wish { have: same.is_some(), ..wish.clone() });
+    same.filter(|same| any.timing.is_err() || same.sizes.pl() < any.sizes.pl()).unwrap_or(any)
+}
+
+impl Wish {
+    /// The same for a cycle that is so many times as short. None if it asks for words that are not the same each time.
+    fn shorter(&self, graph: &Graph, times: u32) -> Option<Wish> {
+        let c = (graph.cycle / times) as usize;
+        let short = |word: &Bits| -> Option<Bits> {
+            let all: Bits = word.iter().filter(|&t| t < c).collect();
+            (all.iter().flat_map(|t| (0..times as usize).map(move |k| t + k * c)).collect::<Bits>() == *word).then_some(all)
+        };
+        let prefer: Vec<Option<Bits>> = self.prefer.iter().map(|word| word.as_ref().and_then(short)).collect();
+        (!self.only || prefer.iter().zip(&self.prefer).all(|(new, old)| new.is_some() == old.is_some()))
+            .then(|| Wish { avoid: self.avoid.iter().filter_map(|words| words.iter().map(short).collect()).collect(), prefer, ..*self })
+    }
+}
+
+impl Estimate {
+    /// The same with a cycle of so many of its cycles.
+    fn again(mut self, times: u32) -> Self {
+        if let Ok(Schedule { words, picks, .. }) = &mut self.timing {
+            let c = words[0].c;
+            let later = |t: i32| (0..times as i32).map(move |k| t + k * c);
+            *words = words.iter().map(|w| Track::new(c * times as i32, (0..c).filter(|&t| w.goes(t)).flat_map(later).map(|t| t as usize).collect())).collect();
+            *picks = picks.iter().flat_map(|pick| later(pick.t).map(|t| Pick { t, ..pick.clone() })).collect();
+        }
+        self
+    }
+}
+
+fn lightest(graph: &Graph, wish: &Wish) -> Estimate {
     let place = shape(graph);
     // Per new number the old one: of the nodes, and of the arrows.
     let mut node = vec![0; place.len()];
@@ -782,7 +821,7 @@ pub fn estimate(graph: &Graph, wish: &Wish) -> Estimate {
         steps: wish.steps,
         avoid: wish.avoid.iter().filter(|words| words.len() == graph.count).map(|words| node.iter().map(|&i| words[i].clone()).collect()).collect(),
         prefer: node.iter().map(|&i| wish.prefer.get(i).cloned().flatten()).collect(),
-        only: wish.only,
+        ..*wish
     };
     let got = Measure::new(&Graph { arrows, dots, ..*graph }).estimate(&wish);
     fn back<T: Clone>(place: &[usize], list: &[T]) -> Vec<T> {
@@ -814,6 +853,14 @@ pub fn estimate(graph: &Graph, wish: &Wish) -> Estimate {
 }
 
 impl Graph {
+    /// How many times over its cycle can be the same shorter one, if a piston has time to fire in each of those: out for two ticks, in for two, and two for every move.
+    fn repeats(&self) -> Option<u32> {
+        (2..=self.moves).rev().find(|times| self.over == 1 && [self.moves, self.cycle].iter().chain(self.arrows.iter().map(|e| &e.moves)).all(|n| n % times == 0) && self.cycle / times >= 4 + 2 * self.moves / times)
+    }
+    fn shorter(&self, times: u32) -> Graph {
+        Graph { moves: self.moves / times, cycle: self.cycle / times, arrows: self.arrows.iter().map(|e| Edge { moves: e.moves / times, ..*e }).collect(), ..self.clone() }
+    }
+
     /// How often an arrow acts per cycle.
     fn often(&self, arrow: &Edge) -> f64 {
         f64::from(arrow.moves) / f64::from(self.over)
@@ -968,6 +1015,15 @@ mod tests {
         // Words that are only tried first may give way to better ones.
         let (graph, wish) = Graph::read(&words("prefer")).unwrap();
         assert!(estimate(&graph, &wish).sizes.pl() < got.sizes.pl());
+    }
+
+    /// Two moves in a cycle of twelve ticks are the same as one in six: then one piston does both.
+    #[test]
+    fn a_cycle_can_be_a_shorter_one_a_few_times_over() {
+        let pair = |moves| graph(2, &format!("0>1 {moves}, 0<1 {moves}").replace("0<1", "1<0"), moves, 6 * moves);
+        let [one, two] = [1, 2].map(|moves| (pair(moves), estimate(&pair(moves), &Wish::default()))).map(|(graph, got)| (got.sizes.pl(), got.timing.unwrap().timing(&graph)));
+        assert!(one.0 == two.0 && two.1.c == 12);
+        assert!((0..12).all(|t| two.1.words[0].goes(t) == one.1.words[0].goes(t % 6)));
     }
 
     /// The push limit, if there is a timing.

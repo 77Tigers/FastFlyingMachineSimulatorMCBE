@@ -24,6 +24,7 @@ mod glue;
 mod joints;
 pub mod known;
 mod lists;
+mod parts;
 mod place;
 mod points;
 mod price;

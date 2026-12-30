@@ -35,13 +35,25 @@ impl Builder<'_> {
         (!(here && there)).then_some(side)
     }
 
-    /// Moves the smaller side of a joint near this place by one block along any axis. The pistons between the sides come out and go back in, and are then changed
+    /// The segments that arrows connect with this one, if there are others: true for those.
+    fn connected(&self, s: usize) -> Option<Vec<bool>> {
+        let mut part = vec![false; self.n];
+        part[s] = true;
+        while let Some(joint) = self.plan.spots.iter().zip(&self.plan.world.pistons).map(|(spot, q)| [q.victim, spot.source]).find(|&[a, b]| part[a] != part[b]) {
+            for s in joint { part[s] = true; }
+        }
+        (part.contains(&false) && !part.iter().zip(&self.plan.fixed).any(|(&own, &fixed)| own && fixed)).then_some(part)
+    }
+
+    /// Moves the smaller side of a joint near this place by one block along any axis, or a whole part of the graph that no arrow connects with the rest. The pistons between the sides come out and go back in, and are then changed
     /// until the flyer is light enough. Where another squeezer can do the same, or where there is no such joint, that one gets the turn.
     pub(super) fn shift(&mut self, state: &State, at: At, most: f64) -> Option<Weighed> {
         let near = self.close(state, at);
         let joint = self.joint(near);
-        let side = if self.loose || state.symmetry.is_some() { None } else { self.side(state, joint) };
-        let Some(side) = side.filter(|side| state.pistons.iter().filter(|p| side[self.joint(p)[0]]).count() > MOST_GONE) else { return self.replace(state, at, most) };
+        let free = !self.loose && state.symmetry.is_none();
+        let part = if free && self.mixer.below(2) == 0 { self.connected(joint[0]) } else { None };
+        let side = || self.side(state, joint).filter(|side| state.pistons.iter().filter(|p| side[self.joint(p)[0]]).count() > MOST_GONE);
+        let Some(side) = part.or_else(|| if free { side() } else { None }) else { return self.replace(state, at, most) };
         self.steps += 1;
         let mut between: Vec<Job> = state.pistons.iter().filter(|p| {
             let held = self.holds(state, p);
