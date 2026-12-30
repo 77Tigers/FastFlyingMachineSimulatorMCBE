@@ -1039,7 +1039,7 @@ mod tests {
     /// Ruben's graph of five: PL9 with ordinary pistons, PL8 with the other timing.
     #[test]
     fn another_timing_is_offered_only_if_asked_and_if_it_seems_lighter() {
-        let five = graph(5, "1>0 2, 2>1 1, 3>2 2, 3<2 1, 4>3 2, 2<1 1, 0<1 1", 2, 8);
+        let five = graph(5, "1>0 2, 1>2 1, 2>3 2, 3<2 1, 3>4 2, 2<1 1, 0<1 1", 2, 8);
         let [one, both] = [false, true].map(|both| estimate(&five, &Wish { both, ..Wish::default() }));
         assert!(one.other.is_none() && both.timing.as_ref().unwrap().words == one.timing.as_ref().unwrap().words);
         assert!(both.other.unwrap().words != one.timing.unwrap().words);
