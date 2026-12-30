@@ -8,12 +8,13 @@ sys.path.append(str(Path(__file__).resolve().parents[1] / 'tools'))
 import graphs
 
 
-def space(words, push, pull):
+def space(words, push, pull, bumps=()):
     """A Space with these words and these tables {(source, victim): ticks}, without asking the builder for them."""
     made = object.__new__(graphs.Space)
     made.words, made.m, made.cycle = words, words[0].count('1'), len(words[0])
     made.number, made.plain = {w: i for i, w in enumerate(words)}, list(range(len(words)))
     made.by = dict(push=collections.defaultdict(set, push), pull=collections.defaultdict(set, pull))
+    made.bumps = collections.defaultdict(list, bumps)
     return made
 
 
@@ -35,6 +36,20 @@ class Dress(unittest.TestCase):
     def test_nobody_pushes_the_root(self):
         s = space(['1100', '0110'], push={(0, 1): {1, 2}, (1, 0): {1}}, pull={(1, 0): {0}})
         self.assertIsNone(s.dress([(0, None), (1, 0)]))
+
+
+class Bumps(unittest.TestCase):
+    def test_a_block_pushes_all_the_moves_that_it_can_or_none(self):
+        s, rng, seen = space(['1010', '0101'], push={}, pull={(0, 1): {1}}, bumps={(0, 0): [{0, 2}]}), random.Random(1), 0
+        now = [0, 0, 1], {(0, 0): ('pull', 2), (0, 2): ('pull', 2), (1, 0): ('pull', 2), (1, 2): ('pull', 2), (2, 1): ('pull', 0), (2, 3): ('pull', 0)}
+        for _ in range(300):
+            if new := s.child(now, rng, None):
+                pushed = {v: {t for (x, t), (kind, _) in new[1].items() if x == v and kind == 'push'} for v in range(len(new[0]))}
+                self.assertTrue(all(ticks in (set(), {0, 2}) for ticks in pushed.values()))
+                seen += any(pushed.values())
+                if any(pushed.values()):
+                    self.assertEqual(s.graph(new)[1][next((v, 'push', new[1][v, 0][1]) for v in pushed if pushed[v])], 2)
+        self.assertGreater(seen, 10)
 
 
 class Copies(unittest.TestCase):

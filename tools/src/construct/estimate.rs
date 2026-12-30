@@ -44,6 +44,8 @@ pub struct Wish {
     pub avoid: Vec<Vec<Bits>>,
     /// Per segment a word to try first, such as that of the flyer in view.
     pub prefer: Vec<Option<Bits>>,
+    /// May it have no other word than that?
+    pub only: bool,
 }
 
 /// What a segment weighs. `power` is for pistons that act elsewhere.
@@ -351,7 +353,7 @@ impl<'a> Measure<'a> {
     fn blocks(p: f64, q: f64, from: f64) -> (f64, f64) {
         // The pushers stand in a row with redstone of the segment between them, so one block serves two. A sticky piston takes the other side of
         // the same glue. (Above 6 pushes a grid is lighter.) A single pusher and sticky pistons can get their power from any segment.
-        let (redstone, mut glue) = (if p > 1.0 { (p / 2.0).ceil() } else { 0.0 }, (2.0 * p - 1.0).max(q));
+        let (redstone, mut glue) = (if p > 1.0 { (p / 2.0).ceil() } else { 0.0 }, (2.0 * p - 1.0).max(q).max(1.0));
         // Pulls cost more glue than their own block where they meet other work: beside a row of pushers the row needs a side arm, each further
         // segment that pulls does it from another place, and with more than two pulls the sticky pistons are in each other's way.
         if from > 0.0 {
@@ -446,9 +448,9 @@ impl<'a> Measure<'a> {
         let (links, open) = timing.map_or_else(|| self.places(), |timing| (Self::reaches(timing), vec![]));
         let carried = timing.map_or_else(|| self.brought.iter().map(|n| n.max(f64::from(self.graph.moves) - 1.0)).collect(), super::schedule::Schedule::carried);
         let hold = timing.map_or(vec![0.0; count], |timing| Self::beside(timing, &links));
-        // One that shoves makes several moves, so then there are fewer pistons than moves.
+        // One that shoves makes several moves, and some are made without one, so then there are fewer pistons than moves.
         let blocks = timing.map_or_else(|| self.blocks.clone(), |timing| (0..count).map(|i| {
-            let mine = |pull| timing.picks.iter().filter(move |pick| pick.victim() == i && pick.pull == pull);
+            let mine = |pull| timing.picks.iter().filter(move |pick| pick.victim() == i && pick.pull == pull && !pick.way.bump);
             let from: BTreeSet<usize> = mine(true).map(|pick| pick.who[1]).collect();
             let pistons = |pull| mine(pull).count() as f64 * self.rounds;
             Self::blocks(pistons(false), pistons(true), from.len() as f64)
@@ -496,7 +498,7 @@ impl<'a> Measure<'a> {
             hold[dst] += any(&|one| one.way.blocks(0));
             // A pusher that its victim cannot power stands apart from the row around the redstone of that: glue on both sides, and more if the
             // power comes from the source too.
-            if !pick.pull && !powers(dst) {
+            if pick.pusher() && !powers(dst) {
                 hold[src] += 1.0;
                 hold[dst] += if powers(src) { 2.0 } else { 1.0 };
             }
@@ -635,13 +637,16 @@ impl<'a> Measure<'a> {
         let finished = (0..count).all(|i| arrows.iter().filter(|e| e.dst == i).map(|e| e.moves).sum::<u32>() == moves * over);
         let alone: f64 = arrows.iter().filter(|e| self.alone(e)).map(|e| self.graph.often(e) * self.rounds).sum();
         let of = |timing: &Schedule| {
+            if !timing.starts() {
+                return (f64::INFINITY, f64::INFINITY);
+            }
             let sizes = self.weigh(Some(timing)).0;
             (sizes.pl(), sizes.loads.iter().map(|load| 1.6_f64.powf(*load)).sum()) // all segments count a bit
         };
         let weigh = Weigh { blocks: self.blocks.iter().map(|b| b.0 + b.1).collect(), power: if finished { (alone / SHARE as f64).ceil() } else { 0.0 }, of: &of };
         // One that shoves makes many moves, so then this is all that is certain.
         let shoving = Weigh { blocks: (0..count).map(|i| Self::blocks(self.pushed[i].min(1.0), self.pulled[i] * self.rounds, f64::from(u8::from(self.pulled[i] > 0.0))).0).collect(), power: 0.0, of: &of };
-        let task = Task { count, arrows: &list, moves: moves as usize, c: cycle as i32, avoid: &wish.avoid, prefer: &wish.prefer };
+        let task = Task { count, arrows: &list, moves: moves as usize, c: cycle as i32, avoid: &wish.avoid, prefer: &wish.prefer, only: wish.only };
         let mut timing = Err(Failed { reason: Reason::Input, complete: false, cut: every });
         let (mut words, mut certain) = (WORDS, true);
         let find = |kinds, words, below, much| schedule(task, Limits { steps: much * wish.steps.unwrap_or(STEPS), kinds, words, below }, if kinds.shoves { &shoving } else { &weigh });
@@ -704,7 +709,7 @@ impl Schedule {
     }
     /// Is this a pusher in the row around power of its victim?
     fn own(&self, pick: &Pick) -> bool {
-        !pick.pull && pick.sources.iter().any(|s| s.z == pick.victim() && !s.observer) && self.rounds as usize * self.picks.iter().filter(|p| !p.pull && p.victim() == pick.victim()).count() > 1
+        pick.pusher() && pick.sources.iter().any(|s| s.z == pick.victim() && !s.observer) && self.rounds as usize * self.picks.iter().filter(|p| p.pusher() && p.victim() == pick.victim()).count() > 1
     }
     /// The pistons that each segment moves along, per tick. Of one that can go in several ways a part.
     fn riding(&self) -> Vec<Vec<f64>> {
@@ -721,12 +726,31 @@ impl Schedule {
     pub fn carried(&self) -> Vec<f64> {
         self.riding().into_iter().map(|own| (own.into_iter().fold(0.0, f64::max) - 1e-6).ceil()).collect()
     }
-    /// What moves a segment moves those along with it that it shoves at the same tick.
+    /// Per tick who takes whom along: with pistons that shove, or without one.
+    fn along(&self) -> BTreeMap<usize, Vec<(usize, usize)>> {
+        let mut pairs: BTreeMap<usize, Vec<(usize, usize)>> = BTreeMap::new();
+        for p in &self.picks {
+            for u in p.way.shoves.iter().chain(p.way.bump.then_some(0)) {
+                pairs.entry((p.t as usize + u) % self.words[0].c as usize).or_default().push((p.who[1], p.victim()));
+            }
+        }
+        pairs
+    }
+    /// Does a piston start every move? Segments that only take each other along stand still.
+    fn starts(&self) -> bool {
+        self.along().into_values().all(|mut pairs| {
+            let taken: BTreeSet<usize> = pairs.iter().map(|pair| pair.1).collect();
+            let mut moved: BTreeSet<usize> = pairs.iter().map(|pair| pair.0).filter(|s| !taken.contains(s)).collect();
+            while let Some(k) = pairs.iter().position(|pair| moved.contains(&pair.0)) {
+                moved.insert(pairs.swap_remove(k).1);
+            }
+            pairs.is_empty()
+        })
+    }
+    /// What moves a segment moves those along with it that it shoves or bumps at the same tick.
     fn join(&self, loads: &mut [f64]) {
-        let (riding, most, alone, c) = (self.riding(), self.carried(), loads.to_vec(), self.words[0].c as usize);
-        let ticks = |p: &Pick| p.way.shoves.iter().map(|u| (p.t as usize + u) % c).collect::<Vec<_>>();
-        for tick in self.picks.iter().flat_map(ticks).collect::<BTreeSet<_>>() {
-            let pairs: Vec<(usize, usize)> = self.picks.iter().filter(|p| ticks(p).contains(&tick)).map(|p| (p.who[1], p.victim())).collect();
+        let (riding, most, alone) = (self.riding(), self.carried(), loads.to_vec());
+        for (tick, pairs) in self.along() {
             for &(first, _) in &pairs {
                 let mut all = vec![first];
                 let mut next = 0;
@@ -758,6 +782,7 @@ pub fn estimate(graph: &Graph, wish: &Wish) -> Estimate {
         steps: wish.steps,
         avoid: wish.avoid.iter().filter(|words| words.len() == graph.count).map(|words| node.iter().map(|&i| words[i].clone()).collect()).collect(),
         prefer: node.iter().map(|&i| wish.prefer.get(i).cloned().flatten()).collect(),
+        only: wish.only,
     };
     let got = Measure::new(&Graph { arrows, dots, ..*graph }).estimate(&wish);
     fn back<T: Clone>(place: &[usize], list: &[T]) -> Vec<T> {
@@ -811,7 +836,8 @@ impl Graph {
     }
 
     /// Reads a graph, and what is wished for: a line "graph COUNT MOVES CYCLE [OVER]", a line "arrow DST push SRC MOVES" per arrow (its moves in OVER cycles, usually 1), "dot 0 2" for a dot
-    /// with lines from segments 0 and 2, and maybe "steps N", "avoid WORD..." (more than once) and "prefer WORD...", with a dash for a segment without one.
+    /// with lines from segments 0 and 2, and maybe "steps N", "avoid WORD..." (more than once), and "prefer WORD..." for words to try first or
+    /// "words WORD..." for the only ones, with a dash for a segment without one.
     pub fn read(text: &str) -> Result<(Self, Wish), String> {
         let (mut graph, mut wish) = (Graph::default(), Wish::default());
         for line in text.lines() {
@@ -829,7 +855,7 @@ impl Graph {
                 Some("dot") => graph.dots.push(timing::dot(&part[1..]).ok_or_else(bad)?),
                 Some("steps") => wish.steps = Some(number(1)? as usize),
                 Some("avoid") => wish.avoid.push(words().collect::<Option<_>>().ok_or_else(bad)?),
-                Some("prefer") => wish.prefer = words().collect(),
+                Some(first @ ("prefer" | "words")) => (wish.prefer, wish.only) = (words().collect(), first == "words"),
                 _ => return Err(bad()),
             }
         }
@@ -926,6 +952,21 @@ mod tests {
         assert!((same[0] - same[1]).abs() < 1e-6);
     }
 
+    /// Segment 4 moves with 0, which pushes it without a piston and carries its weight then. Built, this graph gets PL13 with short and long builds.
+    #[test]
+    fn a_segment_that_another_one_just_pushes_along_weighs_on_that() {
+        let words = |first: &str| format!("graph 5 2 8\narrow 1 push 0 2\narrow 2 push 1 2\narrow 3 push 2 2\narrow 0 push 3 2\narrow 4 push 0 2\n{first} 10100000 00101000 00001010 10000010 10100000");
+        let (graph, wish) = Graph::read(&words("words")).unwrap();
+        let got = estimate(&graph, &wish);
+        let timing = got.timing.unwrap();
+        let bumps: Vec<&Pick> = timing.picks.iter().filter(|pick| pick.way.bump).collect();
+        assert!(bumps.len() == 1 && bumps[0].who == [4, 0] && bumps[0].way.shoves.count() == 1 && bumps[0].sources.is_empty());
+        assert!(got.sizes.loads[4] < 5.0 && got.sizes.loads[0] > got.sizes.loads[1] && (11.0..=14.0).contains(&got.sizes.pl()), "{:?}", got.sizes.loads);
+        // Words that are only tried first may give way to better ones.
+        let (graph, wish) = Graph::read(&words("prefer")).unwrap();
+        assert!(estimate(&graph, &wish).sizes.pl() < got.sizes.pl());
+    }
+
     /// The push limit, if there is a timing.
     fn pl(graph: &Graph) -> Option<f64> {
         let got = estimate(graph, &Wish::default());
@@ -937,7 +978,8 @@ mod tests {
         let shoves = |graph: &Graph| estimate(graph, &Wish::default()).timing.ok().map(|timing| timing.picks.iter().any(|p| !p.way.shoves.is_empty()));
         let rings = |sizes: &[usize], moves: u32| sizes.iter().map(|&n| shoves(&ring(n, '>', moves, 2 * moves + 4))).collect::<Vec<_>>();
         assert_eq!(rings(&[2, 3, 4], 2), [Some(false), Some(true), Some(false)]);
-        assert_eq!(rings(&[3, 4, 5, 6], 3), [None, Some(true), Some(false), Some(true)]);
+        // The one of three only with a segment that takes another one along without a piston: built, PL30.
+        assert_eq!(rings(&[3, 4, 5, 6], 3), [Some(true), Some(true), Some(false), Some(true)]);
         assert_eq!(rings(&[3, 4, 6], 4), [Some(false), Some(true), Some(false)]);
         assert_eq!([2, 4].map(|n| pl(&ring(n, '>', 2, 8))), [Some(9.0); 2]);
         // A pair that pushes and pulls each other: with 1 move per cycle (bank/pl3), and with 3 if it shoves.
@@ -1009,7 +1051,9 @@ mod tests {
 
     #[test]
     fn pistons_are_carried_by_others_or_stay_out_where_it_does_not_work_without() {
-        let timing = estimate(&graph(3, "1>0 2, 0>1, 2>1, 0>2 2", 2, 8), &Wish::default()).timing.unwrap();
+        let words = ["00100010", "10001000", "10100000"].map(|w| Some(w.char_indices().filter(|one| one.1 == '1').map(|one| one.0).collect()));
+        let wish = Wish { prefer: words.to_vec(), only: true, ..Wish::default() };
+        let timing = estimate(&graph(3, "1>0 2, 0>1, 2>1, 0>2 2", 2, 8), &wish).timing.unwrap();
         let pick = timing.picks.iter().find(|p| p.way.blocks(2) > 0).unwrap();
         assert!(pick.who.iter().zip(&pick.way.rides[0]).all(|(&z, ticks)| ticks.iter().all(|t| timing.words[z].goes(pick.t + t as i32))));
         let timing = estimate(&graph(3, "1>0, 0<1, 0<2", 1, 7), &Wish::default()).timing.unwrap();
@@ -1047,9 +1091,15 @@ mod tests {
     }
 
     #[test]
+    fn a_segment_that_takes_another_one_along_makes_more_graphs_possible() {
+        // Built: PL24.
+        let got = estimate(&graph(3, "1>0, 2>0, 2>1, 0<1, 1>2 2", 2, 6), &Wish::default());
+        assert!(got.timing.unwrap().picks.iter().any(|pick| pick.way.bump));
+    }
+
+    #[test]
     fn it_only_says_that_no_timing_works_if_that_is_certain() {
-        // This one was built, at PL27, from words that were found by trying them all.
-        let failed = estimate(&graph(3, "1>0, 2>0, 2>1, 0<1, 1>2 2", 2, 6), &Wish::default()).timing.unwrap_err();
+        let failed = estimate(&graph(2, "0>1, 0<1 2, 1>0 2, 1<0", 3, 8), &Wish::default()).timing.unwrap_err();
         assert_eq!((failed.reason, failed.complete), (Reason::Power, false));
     }
 

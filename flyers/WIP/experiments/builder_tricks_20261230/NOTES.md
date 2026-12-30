@@ -101,3 +101,34 @@ Old for 150000 steps against new (one in four) for 50000: +0.07 +- 0.03 at 2.5, 
 5. Teach the estimate and the designs what the tricks do; it stays only if it helps for graphs that it has not seen.
 6. Put the best way into `breed.py`, perhaps with now and then a graph that the estimate dislikes.
 7. A search with that at 3.33 and 3 bps.
+
+## Segments that take others along, for the estimate and the searches
+
+The builder could do trick 6, but nobody ever asked for it. `graph-construct options` only knew pistons, so no design and no changed copy had a move that only a block makes: every
+bump has at least one tick at which no piston can push. And the estimate looked for other words when it did not know how to make those of the graph.
+
+- `Way::bump` (ways.rs): a block of the source right behind the victim. No piston, no power, and at that tick the source carries the weight of the victim as well. Every chain of them has to begin with a piston (`Schedule::starts`), else a ring of segments pushes itself.
+- `words` in the input of `estimate`: exactly these words. `prefer` tried them first and could then answer for others (4 of 72 graphs); `tools/graphs.py` always means its own words.
+- `options` lists the `bumps`, `Space.child` uses them. All moves of a bump or none.
+
+Bump graphs (`target/bumps`, two builds each of 5 graphs), the heaviest segment:
+
+| graph | estimate before | now | built |
+|---|---|---|---|
+| a | 9 | 13 | 13, 13 |
+| b | 9 | 17 | 14, 18 |
+| c | 9 | 15 | 14, 14 |
+| d | 10 | 16 | 19, 14 |
+| e | 11 | 15 | 15, 16 |
+
+**More graphs are possible.** Of 161 random graphs of 2 to 4 segments without a timing 16 have one now. A ring of three pushes with 3 moves in 10 ticks was said to be impossible for certain; it builds at PL30
+and flies. `1>0, 2>0, 2>1, 0<1, 1>2 2` (2 moves in 6) went from PL27 to PL24.
+
+**But light flyers get no lighter by it, says the estimate.** The best of 60 copies with a bump had 0.0 to 5.7 more burden than their parent (12 parents of the lightest tenth, three speeds), those without a bump
+got lighter than the parent in most cases. The reason is simple: whoever moves the source moves both, so two segments of 7 are as heavy as one of 14. It can only pay for very small segments, at a tick when the source has
+less to carry than usual, and that is what the shared redstone block of trick 1 does.
+
+## Long builds do use the tricks
+
+17 of 21 flyers of 150,000 steps have pistons that the builder of yesterday could not place there (`uses.py`), up to 11 in one flyer. They are rarely lighter for it: of the first 20 pairs of old and new half end
+at exactly the same level (one at 10.0, 3 bps). So for these graphs the graph seems to be what stops them and no longer the builder.

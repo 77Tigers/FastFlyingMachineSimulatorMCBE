@@ -1,4 +1,4 @@
-//! What the estimate counts on: every way in which a piston can make a move, with the glue for it and who carries it when. Out of `behaviours`, as
+//! What the estimate counts on: every way in which a piston, or just a block of the source, can make a move, with the glue for it and who carries it when. Out of `behaviours`, as
 //! the builder's pistons are, but without all that depends on what is around it.
 use super::behaviours::{behaviours, Behaviour, Job};
 use super::bits::{covers, Bits};
@@ -12,6 +12,8 @@ const GLUE: usize = 3;
 /// How a piston spends its cycle. All ticks count from the one at which it makes its move, and segments are numbered as in the list for `ways`.
 #[derive(Clone, Debug)]
 pub struct Way {
+    /// Is there no piston at all? Then a block of the source is right behind the victim and pushes it; where the piston would be.
+    pub bump: bool,
     /// For so many ticks more than needed it has power and stays out.
     pub hold: i32,
     /// So long before its move it fires.
@@ -20,7 +22,7 @@ pub struct Way {
     pub contact: i32,
     /// The ticks at which it moves, for every way in which it can go: more than one only where the order of updates decides.
     pub courses: Vec<Bits>,
-    /// The ticks at which it shoves its victim, which are other moves that it makes.
+    /// The ticks at which it shoves or bumps its victim, which are other moves that it makes.
     pub shoves: Bits,
     /// The glue that it needs besides that.
     pub glue: Vec<Near>,
@@ -55,7 +57,15 @@ impl Way {
             }
             rides
         }).collect();
-        Way { hold, lead, contact: contact.dx, courses: does.courses.clone(), shoves: does.shoves.clone(), glue: there.into_iter().filter(|near| *near != contact).collect(), rides }
+        Way { bump: false, hold, lead, contact: contact.dx, courses: does.courses.clone(), shoves: does.shoves.clone(), glue: there.into_iter().filter(|near| *near != contact).collect(), rides }
+    }
+
+    /// A block of segment 1 that pushes segment 0 at tick 0 when both move, if it is never in the way.
+    fn bump(world: &World) -> Option<Self> {
+        let mut pushes = world.bumps(1, 0, 1).filter(|pushes| pushes.has(0))?;
+        pushes.remove(0);
+        let behind = Near { segment: 1, side: false, dx: 0 };
+        Some(Way { bump: true, hold: 0, lead: 0, contact: 1, courses: vec![Bits::default()], shoves: pushes, glue: vec![behind], rides: vec![vec![Bits::default(); world.segments.len()]] })
     }
 
     /// Is segment 1 the last one to carry it before it fires, besides its victim? If it can go in several ways, at least in one of them.
@@ -107,9 +117,9 @@ fn contact(words: &[Track], pull: bool, hold: i32) -> Near {
 /// also those that shove it at other moves.
 pub fn ways(words: &[Track], pull: bool, shoves: bool) -> Vec<Way> {
     let (mut out, mut seen) = (vec![], HashSet::new());
-    let job = Job { victim: 0, tick: 0, pull };
+    let (job, world) = (Job { victim: 0, tick: 0, pull }, World::new(words[0].c, words.to_vec()));
     let shots: Vec<Vec<Shot>> = job.shots(&words[0]).map(|shot| vec![shot]).collect();
-    for does in behaviours(&World::new(words[0].c, words.to_vec()), job, &shots, None).into_iter().filter(|does| shoves || does.shoves.is_empty()) {
+    for does in behaviours(&world, job, &shots, None).into_iter().filter(|does| shoves || does.shoves.is_empty()) {
         let room: Bits = (0..does.places.len()).filter(|&i| room(words, pull, &does, does.places[i])).collect();
         let needs: Vec<Bits> = does.needs.iter().map(|need| need.clone().and(&room)).collect();
         let sets = (GLUE..=needs.len().max(GLUE)).map(|most| covers(needs.clone(), most)).find(|sets| !sets.is_empty()).unwrap_or_default();
@@ -118,5 +128,7 @@ pub fn ways(words: &[Track], pull: bool, shoves: bool) -> Vec<Way> {
         each.sort_by_key(|way| way.glue.len());
         out.extend(each.into_iter().filter(|way| seen.insert((way.hold, way.courses.clone(), way.shoves.clone(), way.rides.clone()))));
     }
+    // Without a piston both weigh on whatever moves the source, as with those that shove.
+    out.extend(Way::bump(&world).filter(|_| shoves && !pull && words.len() == 2));
     out
 }

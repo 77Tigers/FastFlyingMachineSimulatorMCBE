@@ -66,7 +66,7 @@ def estimate(exe, graph):
         open_ones.p = subprocess.Popen([exe, 'estimate', '--many'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
     words, p = graph[0], open_ones.p
     arrows = [line for line in text(graph).splitlines() if line.startswith('arrow')]
-    p.stdin.write('\n'.join([f"graph {len(words)} {words[0].count('1')} {len(words[0])}", *arrows, 'steps 100', 'prefer ' + ' '.join(words), 'end']) + '\n')
+    p.stdin.write('\n'.join([f"graph {len(words)} {words[0].count('1')} {len(words[0])}", *arrows, 'words ' + ' '.join(words), 'end']) + '\n')
     p.stdin.flush()
     return json.loads(p.stdout.readline() or 'null')
 
@@ -109,8 +109,15 @@ class Space:
         self.by = dict(push=collections.defaultdict(set), pull=collections.defaultdict(set))  # (source, victim): the ticks at which it can
         for o in said['options']:
             self.by[o['kind']][o['x'], o['y']].add(o['t'])
+        self.bumps = collections.defaultdict(list)  # (source, victim): sets of ticks at which a block of the source pushes it, without a piston; all of a set or none
+        for o in said.get('bumps', ()):
+            self.bumps[o['x'], o['y']].append(set(o['ticks']))
         in_a_row = {''.join('1' if (t - s) % cycle in range(0, 2 * moves, 2) else '0' for t in range(cycle)) for s in range(cycle)}
         self.plain = [i for i, w in enumerate(self.words) if w in in_a_row]  # the words that make all moves in a row
+
+    def can(self, kind, source, victim):
+        """The ticks at which one word can move another, with a piston or without."""
+        return self.by[kind][source, victim].union(*self.bumps[source, victim] if kind == 'push' else ())
 
     def moves(self, word):
         return [t for t, c in enumerate(self.words[word]) if c == '1']
@@ -130,7 +137,7 @@ class Space:
             def place(i, seen):
                 kind, s = slots[i]
                 for t in ticks:
-                    if t in seen or t not in self.by[kind][words[s], w]:
+                    if t in seen or t not in self.can(kind, words[s], w):
                         continue
                     seen.add(t)
                     if t not in got or place(got[t], seen):
@@ -210,11 +217,16 @@ class Space:
             if not near:
                 return None
             b, s = rng.choices(near, [1.5 ** (min(load) - load[x]) for _, x in near] if load else None)[0]
-            how = rng.choice(('push', 'pull', 'pull'))
-            can = [t for t in sorted(self.by[how][self.later(words[s], b * ticks), words[v]]) if h in (None, v) or made[v, t][1][1] == h]
-            if not can:
+            how, mover = rng.choice(('push', 'pull', 'pull')), self.later(words[s], b * ticks)
+            can = [t for t in sorted(self.by[how][mover, words[v]]) if h in (None, v) or made[v, t][1][1] == h]
+            alone = [bump for bump in self.bumps[mover, words[v]] if h in (None, v) or any(made[v, t][1][1] == h for t in bump)] if how == 'push' else []
+            if not can and not alone:
                 return None
-            for t in can if how == 'push' and rng.random() < .5 else [rng.choice(can)]:
+            if alone and rng.random() < len(alone) / (len(alone) + len(can)):
+                can = sorted(rng.choice(alone))
+            elif not (how == 'push' and rng.random() < .5):
+                can = [rng.choice(can)]
+            for t in can:
                 made[v, t] = (how, (b, s))
         return done()
 
