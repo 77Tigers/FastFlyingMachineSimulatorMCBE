@@ -276,6 +276,25 @@ impl Layout {
         out
     }
 
+    /// The same with one segment instead of two where no piston hits one of them, and only the other one pushes it, always with a block of its own that is not glue.
+    #[must_use]
+    pub fn bridged(&self) -> Layout {
+        let mut out = self.clone();
+        let glue = |out: &Layout, at: (Lane, i32), s: usize| out.cells.iter().any(|c| (c.lane, c.x, c.segment, c.kind) == (at.0, at.1, s, Kind::Glue));
+        while let Some((back, front)) = (0..out.world.segments.len()).filter(|&s| out.world.pistons.iter().all(|q| q.victim != s)).find_map(|front| {
+            let blocks = out.cells.iter().filter(|b| b.segment != front && b.kind != Kind::Glue && glue(&out, (b.lane, b.x + 1), front));
+            let back = blocks.map(|b| b.segment).find(|&back| out.world.segments[back].moves == out.world.segments[front].moves && out.world.slime[back] == out.world.slime[front])?;
+            Some((back, front))
+        }) {
+            let new: Vec<_> = (0..out.world.segments.len()).map(|s| { let s = if s == front { back } else { s }; Some(s - usize::from(s > front)) }).collect();
+            let words: Vec<_> = out.world.segments.iter().enumerate().filter(|one| one.0 != front).map(|one| one.1.clone()).collect();
+            out = out.onto(&words, &new);
+            out.world.together.retain(|j| j.of != j.with);
+            out.world.relays.retain(|l| l.from != l.to);
+        }
+        out
+    }
+
     /// Pieces of glue of a segment, plus its other blocks that none of it takes along.
     fn pieces(&self, s: usize) -> usize {
         let mut glue: BTreeSet<_> = self.cells.iter().filter(|c| c.segment == s && c.kind == Kind::Glue).map(|c| (c.lane, c.x)).collect();
@@ -291,15 +310,34 @@ impl Layout {
             }
             !holds
         });
-        let mut pieces = 0;
+        let mut pieces: Vec<BTreeSet<(Lane, i32)>> = vec![];
         while let Some(first) = glue.pop_first() {
-            pieces += 1;
-            let mut front = vec![first];
+            let (mut piece, mut front) = (BTreeSet::from([first]), vec![first]);
             while let Some(at) = front.pop() {
-                front.extend(near(at).filter(|to| glue.remove(to)));
+                let more: Vec<_> = near(at).filter(|to| glue.remove(to)).collect();
+                piece.extend(&more);
+                front.extend(more);
+            }
+            pieces.push(piece);
+        }
+        // Such a block takes glue in front of it along too, if no piston hits that glue: then all it needs is that something moves the block. Shoves between segments need the right piece.
+        if pieces.len() > 1 && !self.world.together.iter().any(|j| j.of == s || j.with == s) {
+            let struck: Vec<(Lane, i32)> = self.world.pistons.iter().zip(&self.pistons).filter(|(q, _)| q.victim == s && !q.is_shared())
+                .flat_map(|(q, &(lane, x))| q.roles.iter().map(move |role| (lane, x + self.world.contact(q, role)))).collect();
+            // A piston may push another block that has glue in front of it, but no further than the first glue.
+            let all: BTreeSet<(Lane, i32)> = pieces.iter().flatten().copied().collect();
+            let hit = |piece: &BTreeSet<(Lane, i32)>| struck.iter().any(|&(lane, x)| (x..).map(|x| (lane, x)).find(|at| !held.contains(at) || all.contains(at)).is_some_and(|at| piece.contains(&at)));
+            let blocks: Vec<&Cell> = self.cells.iter().filter(|c| c.segment == s && c.kind != Kind::Glue).collect();
+            if let Some(first) = pieces.iter().position(hit) {
+                let mut there = pieces.swap_remove(first);
+                while let Some(k) = pieces.iter().position(|piece| !hit(piece) && blocks.iter().any(|b| piece.contains(&(b.lane, b.x + 1))
+                    && if b.kind == Kind::Terracotta { there.contains(&(b.lane, b.x - 1)) } else { near((b.lane, b.x)).any(|at| there.contains(&at)) })) {
+                    there.extend(pieces.swap_remove(k));
+                }
+                pieces.push(there);
             }
         }
-        pieces + loose.len()
+        pieces.len() + loose.len()
     }
 
     /// The push limit that it needs.

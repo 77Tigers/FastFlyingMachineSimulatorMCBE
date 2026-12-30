@@ -28,7 +28,7 @@
 
 Glue, observer, glue in a row along the way it flies is one segment for a stroke that hits the back piece: the glue takes the observer along, and that pushes the front glue. No piston may hit the front piece itself. [bridge.diff](bridge.diff) lets the builder do it:
 a ring of three pulls is PL6 in 6 of 6 short builds (never below PL7 before; two of these flyers fly 80 of 80). 15 graphs at 2.5 to 3.33 bps: mostly the same, one small graph 9.0 to 7.0. Going on from the four PL14 records (40,000 steps, 5 seeds): no block less than without it. In the records only 1 of 596 blocks of glue can simply go ([bridges.py](bridges.py)).
-**Not in the shared code yet:** 4 of 55 tests fail with it, as the builder sometimes makes a segment that really is in two pieces.
+In the shared code since the evening of 30 December (`Builder::bridges` in `build/glue.rs`, `Layout::pieces`). With it 15 graphs at 2.5 to 3.33 bps: -0.10, 13 of these graphs: -0.09, nearly all of it from two small ones. Of 56 short builds 10 use it (all of a ring of three pulls or one small graph at 2.5; none of the 24 at 3 and 3.33 bps), and all 10 fly 80 of 80. Such a flyer read back has a segment more, the front piece, that the other one shoves along; `Layout::bridged` puts them together again when the builder goes on from it.
 
 ## Is power the way to PL13 at 3.33 bps? (Ruben's idea)
 
@@ -37,3 +37,17 @@ a ring of three pulls is PL6 in 6 of 6 short builds (never below PL7 before; two
 - A move that plants a power block where several pistons could use it, and then puts them back around it ([plant.diff](plant.diff)): from nothing +0.10 +- 0.05 (15% of the turns) and +0.05 +- 0.05 (40%), from the records nothing.
 - What if power weighed nothing ([free_power.py](free_power.py), 20,000 steps from the records, 2 seeds)? Without their power blocks two of the four get to 13 and two stay at 14, because of one segment that has 8 glue and no power at all.
 - The same from nothing ([free_new.py](free_new.py), 8000 steps, 5 seeds): the level without power blocks, when they are free, is 1.45 to 2.2 below that of usual builds for the four graphs of the records, 1.6 at 3 bps and 1.7 to 2.0 at 2.5 bps. That is all that power costs, so PL13 would take more than half of it. The records have 41 to 44 power blocks, usual new builds of the same graphs 45 to 53: lighter flyers do have fewer.
+- **Redstone that goes along with several segments in turn** ([often.diff](often.diff)), in about 30% of all turns: nothing. From the four records (25,000 steps, 4 seeds) still 7, 10, 10 and 10 too many at best. In a short run with half of the turns 70% of the tries were too heavy, 3% were kept, and none was in the best flyer.
+
+## The segment that stays at 14 without any power (segment 0 of all four records)
+
+It is only pulled, by four others, and pushes one of them three times. [root_alone.py](../whole_20261227/root_alone.py): can it be 13 if only it and its four partners change?
+
+| record | partners of any weight | partners at most 14 | at most 16 |
+| --- | --- | --- | --- |
+| 21 segments | yes, within 1 block | no within 1 | no within 1 |
+| 22 | not within 1, yes within 2 | no within 1 | not asked |
+| 23 | not within 1, no answer within 2 in 10 minutes | no within 1 | not asked |
+| 24 | yes, within 1 | no within 1 | no within 1 |
+
+So close to these layouts it costs a partner of 17 or more. PL13 needs other layouts or graphs. Not a proof: nothing further than that was asked, and all other segments stayed as they are.

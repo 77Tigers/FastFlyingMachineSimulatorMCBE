@@ -19,6 +19,9 @@ pub(super) fn fit(plan: &Plan, layout: &Layout) -> Option<Layout> {
     if layout.world.c != plan.world.c {
         return None;
     }
+    // A plan does not know glue that a segment only pushes along with a block of its own as a segment, see `Builder::bridges`.
+    let joined = (layout.world.segments.len() > plan.world.segments.len()).then(|| layout.bridged());
+    let layout = joined.as_ref().unwrap_or(layout);
     let same = |layout: &Layout| {
         let mut left: Vec<&Bits> = plan.world.segments.iter().map(|s| &s.moves).collect();
         layout.world.segments.iter().filter(|s| left.iter().position(|&w| *w == s.moves).map(|i| left.swap_remove(i)).is_some()).count()

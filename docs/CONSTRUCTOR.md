@@ -36,6 +36,7 @@ PLs that it ends with. The targets are in `flyers/WIP/experiments/builder_speed_
 **What builds may have besides the usual blocks** (all of it follows from the physics, nothing has to be switched on):
 
 - Power through glue, smooth stone or glazed terracotta of any segment: an observer or lightning rod faces a block of another segment, and that powers the piston.
+- A power block that holds two pieces of glue of its segment together: the back piece takes it along, and it pushes the glue right in front of it. No piston may hit that front piece itself. Read back from the flyer, the front piece is a segment of its own that the other one shoves along.
 - A piston that is in stands in for a block of the segment that carries it (`build/stand.rs`): it pushes the piston in front of it along, and a pusher may fire at it and so push what is in front of it.
 - Blocks of one segment push another one, without a piston, if they are right behind it whenever it has to move. The two may also move alike: `arrow 4 push 0 2` where 4 has the word of 0. A segment is one connected piece of glue, so glue, redstone block, glue in a row is two segments, and the back one pushes the front one.
 - A redstone block that goes along with one segment for a part of the cycle and with another one for the rest, as pistons do (`build/shared.rs`, squeezer `power`). Not yet in symmetric flyers, and not yet for observers.

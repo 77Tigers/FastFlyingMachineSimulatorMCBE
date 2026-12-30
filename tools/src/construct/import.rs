@@ -164,7 +164,11 @@ fn blocks(seen: &[Seen], place: &Places, segment: &mut [usize]) -> Result<(Vec<C
         left.retain(|&(i, kind)| {
             let s = &seen[i];
             let with = |d: u8| place.get(&step(s.lane, s.x[0], d)).copied().filter(|&j| segment[j] != usize::MAX && seen[j].moved == s.moved);
-            let holds = (0..6).filter(|_| kind != Kind::Terracotta).filter_map(with).find(|&j| glue(&seen[j])).or(with(1));
+            // It pushes what is in front of it, so it belongs to other glue if there is any.
+            let front = with(0).map(|j| segment[j]);
+            let mut beside: Vec<usize> = (0..6).filter(|_| kind != Kind::Terracotta).filter_map(with).filter(|&j| glue(&seen[j])).collect();
+            beside.sort_by_key(|&j| Some(segment[j]) == front);
+            let holds = beside.first().copied().or(with(1));
             !holds.is_some_and(|j| { segment[i] = segment[j]; true })
         });
         if left.len() == before {

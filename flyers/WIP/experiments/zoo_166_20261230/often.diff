@@ -1,0 +1,76 @@
+diff --git a/tools/src/construct/build/search.rs b/tools/src/construct/build/search.rs
+index e55e54a9..a5606499 100644
+--- a/tools/src/construct/build/search.rs
++++ b/tools/src/construct/build/search.rs
+@@ -224,6 +224,7 @@ pub(super) async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&La
+         found = flyers.swap_remove(if mine >= half && mine < 2 * half { mine - half } else { mine });
+     }
+     b.tables.misses.lock().unwrap().iter_mut().zip(&b.misses).for_each(|(all, own)| *all += own);
++    eprintln!("WENT {:?} shared in the best {}", super::shared::WENT, best.as_ref().map_or(0, |f| f.best.shared().count()));
+     Some(b.layout(&best?.best))
+ }
+ 
+diff --git a/tools/src/construct/build/shared.rs b/tools/src/construct/build/shared.rs
+index af2ed3a4..b5506069 100644
+--- a/tools/src/construct/build/shared.rs
++++ b/tools/src/construct/build/shared.rs
+@@ -2,6 +2,11 @@
+ //! physics a piston that never fires. The glue that takes it along stays as long as the source, see `Builder::held`.
+ use super::{lane, number, places, points::apart, squeeze::MOST_GONE, At, Atom, Bits, Builder, Few, HashMap, Job, Kind, Near, Placed, Source, State, Weighed};
+ 
++/// TEST ONLY: so many of 100 turns, and what became of them: turns, plans without any, no place, none fits, others do not fit, not used, too heavy, kept.
++pub(super) fn often() -> usize { static N: std::sync::OnceLock<usize> = std::sync::OnceLock::new(); *N.get_or_init(|| std::env::var("OFTEN").ok().and_then(|n| n.parse().ok()).unwrap_or(0)) }
++pub(super) static WENT: [std::sync::atomic::AtomicUsize; 8] = [const { std::sync::atomic::AtomicUsize::new(0) }; 8];
++fn went(i: usize) { WENT[i].fetch_add(1, std::sync::atomic::Ordering::Relaxed); }
++
+ /// So many of the cheapest places for a piston with such a block are tried.
+ const PICK: usize = 8;
+ /// How far from where it was the piston may go: in the lanes, and along x. And how far from the glue that it pushes or pulls there may be some now.
+@@ -58,14 +63,15 @@ impl Builder<'_> {
+     /// Takes some neighbouring pistons out, puts one of them back with power from a shared block, and then the others where they cost least: more of them can take
+     /// their power from it.
+     pub(super) fn repower(&mut self, state: &State, at: At, most: f64) -> Option<Weighed> {
+-        if self.loose || state.symmetry.is_some() || self.plan.shared().next().is_none() { return self.replace(state, at, most); }
++        went(0);
++        if self.loose || state.symmetry.is_some() || self.plan.shared().next().is_none() { went(1); return self.replace(state, at, most); }
+         let gone = Self::some(self.near(state, at).into_iter(), 1 + self.mixer.below(MOST_GONE));
+         let mut next = state.clone();
+         let (_, lost) = self.remove(&mut next, |p| gone.iter().any(|g| g.0 == p.orbit));
+         let mut jobs: Vec<Job> = gone.into_iter().map(|g| g.1).chain(lost).collect();
+         self.steps += 1;
+         let loads = self.felt(&self.weights(&next));
+-        let (first, places) = (0..jobs.len()).find_map(|i| Some((i, Some(self.shared_places(&next, jobs[i], at)).filter(|places| !places.is_empty())?)))?;
++        let Some((first, places)) = (0..jobs.len()).find_map(|i| Some((i, Some(self.shared_places(&next, jobs[i], at)).filter(|places| !places.is_empty())?))) else { went(2); return None };
+         let job = jobs.swap_remove(first);
+         let mut best: Option<(f64, State)> = None;
+         for (spot, at, source, glue) in places {
+@@ -73,11 +79,15 @@ impl Builder<'_> {
+             let energy = self.energy(&self.weights(&new));
+             if best.as_ref().is_none_or(|best| energy < best.0) { best = Some((energy, new)); }
+         }
+-        let mut out = self.insert_all(best?.1, jobs, f64::INFINITY)?.0;
++        let Some(best) = best else { went(3); return None };
++        let Some((mut out, _)) = self.insert_all(best.1, jobs, f64::INFINITY) else { went(4); return None };
+         // Perhaps nothing wants it in the end.
+         self.remove(&mut out, |_| false);
++        if out.shared().next().is_none() { went(5); }
+         let out = self.weigh(out);
+-        (self.energy(&out.1) <= most).then_some(out)
++        let fits = self.energy(&out.1) <= most;
++        went(if fits { 7 } else { 6 });
++        fits.then_some(out)
+     }
+ 
+     /// The places near `at` for a piston with a shared block that powers it where the least new glue is needed: the spot, its place, the block and what holds that.
+diff --git a/tools/src/construct/build/squeeze.rs b/tools/src/construct/build/squeeze.rs
+index ecc006fe..5f0081fc 100644
+--- a/tools/src/construct/build/squeeze.rs
++++ b/tools/src/construct/build/squeeze.rs
+@@ -124,6 +124,7 @@ impl Builder<'_> {
+         if state.symmetry.as_ref().is_some_and(|y| y.is_step()) && self.mixer.below(STRIDES) == 0 {
+             return self.stride(state, most);
+         }
++        if self.mixer.below(100) < super::shared::often() { return self.repower(state, at, most); }
+         let mut turn = self.mixer.below(self.mix.iter().sum());
+         let which = self.mix.iter().position(|&turns| {
+             let own = turn < turns;

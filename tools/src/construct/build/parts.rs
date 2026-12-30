@@ -38,7 +38,7 @@ pub(super) async fn side_by_side(plan: &Plan, steps: usize, seed: u64, mix: &[us
 mod tests {
     use super::super::build;
     use super::*;
-    use crate::construct::timing::Timing;
+    use crate::construct::{import, timing::Timing};
 
     fn best(text: &str) -> Layout {
         let plan = Plan::new(&Timing::read(text).unwrap()).unwrap();
@@ -54,6 +54,17 @@ mod tests {
         let word = ["000010", "100000"];
         let (one, three) = (best(&(words(&word) + &pair(0))), best(&(words(&[word; 3].concat()) + &pair(0) + &pair(2) + &pair(4))));
         assert!(three.problems().is_empty() && three.limit() <= one.limit());
+    }
+
+    #[test]
+    fn a_power_block_can_hold_glue_together() {
+        // With all glue in one piece no build got below PL7.
+        let light = best(&(words(&["100000", "001000", "000010"]) + "arrow 0 pull 1 1\narrow 1 pull 2 1\narrow 2 pull 0 1\n"));
+        assert!(light.problems().is_empty() && light.limit() == 6);
+        // It flies, and it is read back as the same three segments.
+        assert!(light.flies(6, 4, 30));
+        let again = import::layout(&light.flyer(6)).unwrap();
+        assert_eq!((again.problems(), again.bridged().problems(), again.bridged().world.segments.len(), again.bridged().limit()), (vec![], vec![], 3, 6));
     }
 
     #[test]

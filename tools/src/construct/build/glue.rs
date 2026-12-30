@@ -99,8 +99,12 @@ fn neighbours<T: Set>(glue: &[At]) -> Vec<T> {
 
 /// The piece that the first of these blocks is in.
 fn piece<T: Set>(next_to: &[T], blocks: &T) -> T {
+    blocks.first().map_or_else(T::default, |i| piece_of(next_to, blocks, i))
+}
+
+fn piece_of<T: Set>(next_to: &[T], blocks: &T, first: usize) -> T {
     let (mut piece, mut todo) = (T::default(), T::default());
-    blocks.first().into_iter().for_each(|i| todo.add(i));
+    todo.add(first);
     while let Some(i) = todo.first() {
         piece.add(i);
         todo = todo.or(&next_to[i]).and(blocks).minus(&piece);
@@ -129,12 +133,38 @@ pub(super) fn pieces(glue: &[At]) -> Vec<usize> {
     }
 }
 
+/// How the glue of a segment moves as one without being in one piece: its other blocks push the glue in front of them, if glue takes them along. That does not work the other way around, so
+/// whatever is pushed like that must not be hit by a piston itself.
+#[derive(Default)]
+pub(super) struct Bridges {
+    /// Where pistons hit it.
+    struck: Vec<At>,
+    /// Glue with such a block behind it, and the places of glue that can take that block along.
+    fronts: Vec<(At, Vec<At>)>,
+}
+
+/// Does a stroke that hits the first struck block move all of these?
+fn moves_all<T: Set>(next_to: &[T], blocks: &T, struck: &T, fronts: &[(usize, T)]) -> bool {
+    let Some(first) = struck.clone().and(blocks).first() else { return false };
+    let mut there = piece_of(next_to, blocks, first);
+    while let Some(next) = fronts.iter().find(|(front, by)| blocks.has(*front) && !there.has(*front) && by.clone().and(&there) != T::default()) {
+        let more = piece_of(next_to, blocks, next.0);
+        if more.clone().and(struck) != T::default() {
+            return false;
+        }
+        there = there.or(&more);
+    }
+    there == *blocks
+}
+
 /// Which of these blocks of segment s stay, if as many as possible go and all that stay hang together. `keep`: those that have to stay. `hung`:
 /// what hangs on the glue.
-fn thin<T: Set>(state: &State, s: usize, glue: &[At], keep: &[At], hung: &[(Kind, At)]) -> Vec<bool> {
+fn thin<T: Set>(state: &State, s: usize, glue: &[At], keep: &[At], hung: &[(Kind, At)], bridges: &Bridges) -> Vec<bool> {
     let next_to = neighbours::<T>(glue);
     let fixed: T = which(glue, |at| keep.contains(&at));
     let holds: Vec<T> = hung.iter().map(|&(kind, o)| holders(kind, o).collect::<Vec<_>>()).map(|near| which(glue, |at| near.contains(&at))).collect();
+    let struck: T = which(glue, |at| bridges.struck.contains(&at));
+    let fronts: Vec<(usize, T)> = bridges.fronts.iter().filter_map(|(front, by)| Some((glue.iter().position(|at| at == front)?, which(glue, |at| by.contains(&at))))).collect();
     // Blocks that are images of each other go together.
     let together: Vec<T> = glue.iter().enumerate().map(|(i, &at)| {
         let mut all = T::default();
@@ -151,7 +181,7 @@ fn thin<T: Set>(state: &State, s: usize, glue: &[At], keep: &[At], hung: &[(Kind
         for i in (0..glue.len()).filter(|&i| together[i].clone().and(&fixed) == none) {
             let rest = there.clone().minus(&together[i]);
             if rest != there && holds.iter().all(|h| h.clone().and(&there) == none || h.clone().and(&rest) != none)
-                && ((next_to[i].clone().and(&rest).count() < 2 && together[i].count() == 1) || piece(&next_to, &rest) == rest) {
+                && if fronts.is_empty() { (next_to[i].clone().and(&rest).count() < 2 && together[i].count() == 1) || piece(&next_to, &rest) == rest } else { moves_all(&next_to, &rest, &struck, &fronts) } {
                 there = rest;
             }
         }
@@ -162,6 +192,47 @@ fn thin<T: Set>(state: &State, s: usize, glue: &[At], keep: &[At], hung: &[(Kind
 }
 
 impl Builder<'_> {
+    /// See `Bridges`. None where other segments shove this one along or it shoves them: those have to touch it in the right place.
+    fn bridges(&self, state: &State, s: usize) -> Bridges {
+        if !state.joined.is_empty() {
+            return Bridges::default();
+        }
+        let fronts: Vec<_> = Self::hung(state, s).into_iter().filter(|(_, at)| state.glue[s].contains(&(at.0, at.1 + 1))).map(|(kind, at)| ((at.0, at.1 + 1), holders(kind, at).collect())).collect();
+        if fronts.is_empty() {
+            return Bridges::default();
+        }
+        let hits = state.pistons.iter().map(|p| { let want = &self.plan.spots[p.spot]; (self.plan.world.pistons[p.spot].victim, (p.at.0, p.at.1 + want.contact + want.plate)) });
+        let struck: Vec<At> = state.seen(s, hits).collect();
+        if struck.is_empty() { Bridges::default() } else { Bridges { struck, fronts } }
+    }
+
+    /// For every block of glue of segment s the number of the part that it is in, where the parts do not move along with each other. That of the first one is 0.
+    fn apart(&self, state: &State, s: usize) -> Vec<usize> {
+        let glue = &state.glue[s];
+        let mut out = pieces(glue);
+        if out.iter().all(|&piece| piece == 0) {
+            return out;
+        }
+        let Bridges { struck, fronts } = self.bridges(state, s);
+        let of = |at: &At| glue.iter().position(|one| one == at);
+        let hit: Vec<usize> = struck.iter().filter_map(of).map(|i| out[i]).collect();
+        let Some(&first) = hit.first() else { return out };
+        let mut there = vec![first];
+        while let Some(next) = fronts.iter().find_map(|(front, by)| {
+            let piece = out[of(front)?];
+            (!there.contains(&piece) && !hit.contains(&piece) && by.iter().filter_map(of).any(|i| there.contains(&out[i]))).then_some(piece)
+        }) {
+            there.push(next);
+        }
+        out.iter_mut().for_each(|piece| *piece = if there.contains(piece) { 0 } else { *piece + 1 });
+        out
+    }
+
+    /// Does all glue of segment s move along with each other?
+    pub(super) fn whole(&self, state: &State, s: usize) -> bool {
+        self.apart(state, s).iter().all(|&part| part == 0)
+    }
+
     /// Joins all pieces of segment s, its power blocks included, each time by the shortest path.
     pub(super) fn connect(&mut self, state: &mut State, s: usize) -> bool {
         if state.glue[s].is_empty() {
@@ -176,7 +247,7 @@ impl Builder<'_> {
         let mut again = 0;
         'next: loop {
             let glue = &state.glue[s];
-            let pieces = pieces(glue);
+            let pieces = self.apart(state, s);
             let mut goals: Vec<At> = glue.iter().zip(&pieces).filter(|p| *p.1 > 0).map(|p| *p.0).collect();
             for (kind, source) in Self::hung(state, s) {
                 if !holders(kind, source).any(|at| glue.contains(&at)) {
@@ -270,7 +341,7 @@ impl Builder<'_> {
         touched.iter().all(|&s| self.connect(next, s)).then_some(())?;
         self.repeat(before, next)?;
         // The first glue of a segment that is its own image may lie apart from its image.
-        if next.symmetry.is_some() && !touched.iter().all(|&s| pieces(&next.glue[s]).iter().all(|&piece| piece == 0)) {
+        if next.symmetry.is_some() && !touched.iter().all(|&s| self.whole(next, s)) {
             let half = next.clone();
             touched.iter().all(|&s| self.connect(next, s)).then_some(())?;
             self.repeat(&half, next)?;
@@ -312,13 +383,13 @@ impl Builder<'_> {
             return;
         }
         let keep = self.needed(state, s);
-        let hung = Self::hung(state, s);
+        let (hung, bridges) = (Self::hung(state, s), self.bridges(state, s));
         let mut glue = state.glue[s].to_vec();
         self.mixer.shuffle(&mut glue);
         let mut stays = match glue.len() {
-            0..=64 => thin::<u64>(state, s, &glue, &keep, &hung),
-            65..=128 => thin::<u128>(state, s, &glue, &keep, &hung),
-            _ => thin::<Bits>(state, s, &glue, &keep, &hung),
+            0..=64 => thin::<u64>(state, s, &glue, &keep, &hung, &bridges),
+            65..=128 => thin::<u128>(state, s, &glue, &keep, &hung, &bridges),
+            _ => thin::<Bits>(state, s, &glue, &keep, &hung, &bridges),
         }.into_iter();
         glue.retain(|_| stays.next() == Some(true));
         for other in state.segments(s).skip(1).collect::<Vec<_>>() {

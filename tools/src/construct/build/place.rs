@@ -67,10 +67,15 @@ impl Builder<'_> {
         for source in state.sources.iter().zip(&used).filter(|one| !one.1).filter_map(|one| one.0.as_ref()) {
             self.held(state, source).into_iter().flatten().for_each(|one| touched[one.0] = true);
         }
-        for (source, used) in state.sources.iter_mut().zip(used) {
-            if !used && !source.as_ref().is_some_and(|o| self.plan.fixed[o.segment]) {
-                source.take().iter().for_each(|o| [o.segment, self.passer(o)].iter().for_each(|&s| touched[s] = true));
+        for i in (0..used.len()).filter(|&i| !used[i]) {
+            let Some(source) = state.sources[i].filter(|o| !self.plan.fixed[o.segment]) else { continue };
+            let whole = !self.loose && self.whole(state, source.segment);
+            state.sources[i] = None;
+            // Without power to give it may still hold the glue of its segment together.
+            if whole && !self.whole(state, source.segment) {
+                state.sources[i] = Some(source);
             }
+            [source.segment, self.passer(&source)].iter().for_each(|&s| touched[s] = true);
         }
         for s in state.leaders((0..self.n).filter(|&s| touched[s])) {
             self.prune(state, s);
@@ -318,6 +323,8 @@ impl Builder<'_> {
             let new = next.pistons.last_mut().unwrap();
             new.source = source;
             if let Some(wire) = wire { new.blocks.push(wire); }
+            // Glue that was only pushed along is now hit itself.
+            if !self.loose && !self.whole(&next, victim) { touched.push(victim); }
             touched.sort_unstable();
             touched.dedup();
             self.mixer.shuffle(&mut touched);
