@@ -1,9 +1,12 @@
 //! Puts a piston where it costs least, with its glue and power, and takes pistons out.
 use super::{lane, Spot, Near, At, Atom, SIDE, Feed, OBSERVER, On, BLOCK, ROD, PULSE, Builder, State, Weighed, Placed, Job, FAR, Area, Window, KINDS, PLATE, stand::StandIn, Link, MIDDLE, number, Market, Miss, Costs, places, Few, ANY, GLUE, SLICK, Source, Kind, behind, beyond};
 use std::borrow::Cow;
+use std::sync::Arc;
 
 /// A piston is first looked a place for with no longer path of new glue than this, which is nearly always enough, and then with any.
 const SHORT: u16 = 6;
+/// So many of the lists that `Builder::sides` made are kept.
+const MOST_SIDES: usize = 100_000;
 /// The blocks of a source are at most so much further from its piston than the block that the piston needs, in every direction.
 const CLOSE: i32 = 3;
 
@@ -54,7 +57,7 @@ impl Builder<'_> {
         let fallen = Self::fallen(state);
         fallen.iter().for_each(take);
         let mut used = vec![false; state.sources.len()];
-        state.pistons.iter().flat_map(|p| p.blocks.iter().chain([&p.source])).for_each(|&i| used[i] = true);
+        state.pistons.iter().flat_map(|p| p.blocks.iter().chain(&p.source)).for_each(|&i| used[i] = true);
         for (source, used) in state.sources.iter_mut().zip(used) {
             if !used && !source.as_ref().is_some_and(|o| self.plan.fixed[o.segment]) {
                 source.take().iter().for_each(|o| [o.segment, self.passer(o)].iter().for_each(|&s| touched[s] = true));
@@ -179,7 +182,7 @@ impl Builder<'_> {
     /// segment, and what faces that may only fit where one stroke moves both.
     pub(super) fn works(&self, state: &State, spot: usize) -> bool {
         let faced = |f: &Feed| f.relay.is_none_or(|r| f.passer().is_some_and(|block| !self.sides(state, self.plan.world.relays[r], block).is_empty()));
-        self.plan.suits(spot, &state.ties.0) && self.plan.spots[spot].feeds.iter().any(faced)
+        self.plan.suits(spot, &state.ties.0) && (self.plan.spots[spot].feeds.is_empty() || self.plan.spots[spot].feeds.iter().any(faced))
     }
 
     /// The spots that a piston can have with what is known about the materials, with their numbers in the share. Pistons of one column have the
@@ -206,7 +209,7 @@ impl Builder<'_> {
         atoms.push((Atom::Piston(spot), at));
         let places = |n: &Near| places(at, n);
         next.orbits += 1;
-        next.pistons.push(Placed { job, orbit: next.orbits, spot, at, needs: Few::default(), source: usize::MAX, blocks: Few::default(), leans: Few::default() });
+        next.pistons.push(Placed { job, orbit: next.orbits, spot, at, needs: Few::default(), source: None, blocks: Few::default(), leans: Few::default() });
         for k in 0..want.plate {
             let place = (at.0, at.1 + want.contact + k);
             let there = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| o.at == place));
@@ -222,7 +225,7 @@ impl Builder<'_> {
         }
         // Glue around it: the cheapest sets first. With the block behind it that can be the redstone block that powers it, if any.
         let power = self.options(state, spot, at, costs, loads);
-        let powered = state.sources.iter().flatten().any(|o| Self::source_atoms(o).any(|a| want.fed(at, a)));
+        let powered = self.fires(state, spot, at).is_some();
         let spared = if powered { 0.0 } else { power.first().map_or(0.0, |o| o.0) };
         let mut covers: Vec<(f64, &Vec<Near>, Option<&Near>)> = vec![];
         for (set, ride) in want.covers.iter().zip(riding) {
@@ -278,14 +281,14 @@ impl Builder<'_> {
                 next.pistons.last_mut().unwrap().needs.push((s, p));
             }
             // Power: from what is there, else from the cheapest new source.
-            let have = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).any(|a| want.fed(at, a))));
-            let source = if let Some(i) = have { i } else {
+            let have = self.fires(&next, spot, at);
+            let source = if want.feeds.is_empty() { None } else if have.is_some() { have } else {
                 self.why = Miss::Power;
                 let source = power.iter().find_map(|o| self.power(&mut next, &mut atoms, o.2))?;
                 touched.extend(next.sources[source].iter().flat_map(|o| [o.segment, self.passer(o)]));
-                source
+                Some(source)
             };
-            let wire = self.wire(&next, source);
+            let wire = source.and_then(|source| self.wire(&next, &next.sources[source]?));
             let new = next.pistons.last_mut().unwrap();
             new.source = source;
             wire.into_iter().for_each(|wire| new.blocks.push(wire));
@@ -316,9 +319,15 @@ impl Builder<'_> {
     }
 
     /// The stone or terracotta that this source powers through, if that is what it faces.
-    pub(super) fn wire(&self, state: &State, source: usize) -> Option<usize> {
-        let source = state.sources[source].as_ref()?;
-        self.block(state, self.passer(source), source.through?)
+    pub(super) fn wire(&self, state: &State, source: &Source) -> Option<usize> {
+        let passes = |&i: &usize| matches!(state.sources[i], Some(Source { kind: Kind::Stone | Kind::Terracotta, .. }));
+        self.block(state, self.passer(source), source.through?).filter(passes)
+    }
+
+    /// The source there that fires a piston in this place, if any. One that only stayed as it carries another piston may have lost what it powered through.
+    pub(super) fn fires(&self, state: &State, spot: usize, at: At) -> Option<usize> {
+        let whole = |o: &Source| o.relay.is_none() || o.through.is_some_and(|at| state.glue[self.passer(o)].contains(&at)) || self.wire(state, o).is_some();
+        state.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).any(|a| self.plan.spots[spot].fed(at, a)) && whole(o)))
     }
 
     /// The segment of the block that a source powers through, or else its own.
@@ -327,9 +336,20 @@ impl Builder<'_> {
     }
 
     /// On which sides of the block that it faces an observer or a lightning rod can be: on the others that block gets in its way at some other moment.
-    pub(super) fn sides(&self, state: &State, link: Link, block: Atom) -> Vec<u8> {
+    pub(super) fn sides(&self, state: &State, link: Link, block: Atom) -> Arc<[u8]> {
+        let key = (self.joints(state).map(|j| j.number), link.from, link.ahead, block);
+        if let Some(known) = self.faced.borrow().get(&key) {
+            return Arc::clone(known);
+        }
         let glue = (number((MIDDLE, MIDDLE)), MIDDLE);
-        (0..6).filter(|&d| self.allowed(state, &[(block, glue)], Atom::Solid(link.from), beyond((glue.0, glue.1 + link.ahead), d))).collect()
+        let fits = |&d: &u8| self.allowed(state, &[(block, glue)], Atom::Solid(link.from), beyond((glue.0, glue.1 + link.ahead), d));
+        let sides: Arc<[u8]> = (0..6).filter(fits).collect();
+        let mut known = self.faced.borrow_mut();
+        if known.len() > MOST_SIDES {
+            known.clear();
+        }
+        known.insert(key, Arc::clone(&sides));
+        sides
     }
 
     /// The observers or lightning rods for this power of a piston in this place, on every side of the block that they face.
@@ -337,7 +357,7 @@ impl Builder<'_> {
         let (link, block) = (self.plan.world.relays[relay], feed.passer().expect("a relay goes through something"));
         let sides = self.sides(state, link, block);
         let wire = |at: At| feed.through.filter(|&kind| kind != Kind::Glue).map(|kind| Source { segment: link.to, kind, at, through: None, relay: None });
-        places(at, &feed.near).flat_map(|glue| sides.clone().into_iter().map(move |d| {
+        places(at, &feed.near).flat_map(|glue| sides.iter().map(move |&d| {
             let kind = if link.on == On::Still { Kind::Rod(d ^ 1) } else { Kind::Observer(d ^ 1) };
             (Source { segment: link.from, kind, at: beyond((glue.0, glue.1 + link.ahead), d), through: Some(glue), relay: Some(relay) }, wire(glue))
         })).collect()
@@ -403,7 +423,7 @@ impl Builder<'_> {
         };
         if source.relay.is_some() {
             let of = self.passer(&source);
-            if self.block(state, of, glue).is_none() { self.glue(state, atoms, of, glue)?; }
+            if self.wire(state, &source).is_none() { self.glue(state, atoms, of, glue)?; }
             return Self::source_atoms(&source).all(|(a, at)| self.allowed(state, atoms, a, at)).then_some(source);
         }
         let new = !state.glue[s].contains(&glue);

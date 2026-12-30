@@ -93,7 +93,7 @@ struct Placed {
     /// Glue that it needs, with its segment. What its power goes through is not in here: that stays as long as the source, see `Builder::needed`.
     needs: Few<(usize, At)>,
     /// The sources that it needs: its power, what that goes through, the redstone blocks that it pushes, and what pushes it from behind, if those are no glue.
-    source: usize,
+    source: Option<usize>,
     blocks: Few<usize>,
     /// The spots and places of other pistons that it needs, see `stand.rs`.
     leans: Few<(usize, At)>,
@@ -193,6 +193,8 @@ struct Builder<'a> {
     at_hand: Vec<cell::Cell<u64>>,
     /// For lists of new atoms, and which segments one stroke moves (`Joints::number`): what clashes with them, as if all glue was of different materials.
     clashes: HashMap<(Vec<usize>, Option<usize>), Clashes>,
+    /// See `Builder::sides`: per link and block, and which segments one stroke moves (`Joints::number`).
+    faced: cell::RefCell<HashMap<(Option<usize>, usize, i32, Atom), Arc<[u8]>>>,
     /// See `Builder::shoved`: per two spots and how far they are apart.
     shoved: cell::RefCell<HashMap<(usize, usize, i32), Arc<Vec<(usize, usize, Bits)>>>>,
     steps: usize,
@@ -222,7 +224,7 @@ struct Builder<'a> {
 
 impl<'a> Builder<'a> {
     fn new(plan: &'a Plan, tables: &'a Tables, mix: &[usize], seed: u64) -> Self {
-        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), shoved: cell::RefCell::default(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, steps_further: false, shoving: false, points: false, loose: false, settled: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
+        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), faced: cell::RefCell::default(), shoved: cell::RefCell::default(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, steps_further: false, shoving: false, points: false, loose: false, settled: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
     }
 
     fn atoms(&self, state: &State) -> Vec<(Atom, At)> {
@@ -327,10 +329,11 @@ impl<'a> Builder<'a> {
         used.dedup();
         world.relays = used.into_iter().map(|r| self.plan.world.relays[r]).collect();
         world.together = Self::chains(&self.shoves(&state.choice)).into_iter().map(|Shove { of, with, tick }| Joint { of, with, tick, blocks: None }).collect();
-        world.pistons = state.pistons.iter().map(|p| self.plan.world.pistons[p.spot].clone()).collect();
+        let pistons = || state.pistons.iter().filter(|p| !self.plan.world.pistons[p.spot].roles.is_empty());
+        world.pistons = pistons().map(|p| self.plan.world.pistons[p.spot].clone()).collect();
         let mut cells: Vec<Cell> = state.glue.every().map(|(segment, (i, x))| Cell { segment, kind: Kind::Glue, lane: lane(i), x }).collect();
         cells.extend(state.sources.iter().flatten().map(|o| Cell { segment: o.segment, kind: o.kind, lane: lane(o.at.0), x: o.at.1 }));
-        let mut layout = Layout { world, cells, pistons: state.pistons.iter().map(|p| (lane(p.at.0), p.at.1)).collect(), counted: None };
+        let mut layout = Layout { world, cells, pistons: pistons().map(|p| (lane(p.at.0), p.at.1)).collect(), counted: None };
         layout.carriers();
         layout
     }

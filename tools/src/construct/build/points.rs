@@ -529,7 +529,7 @@ impl Builder<'_> {
         let (mut next, mut atoms) = (state.clone(), atoms.to_vec());
         atoms.push((Atom::Piston(spot), at));
         next.orbits += 1;
-        let mut new = Placed { job, orbit: next.orbits, spot, at, needs: Few::default(), source: 0, blocks: Few::default(), leans: Few::default() };
+        let mut new = Placed { job, orbit: next.orbits, spot, at, needs: Few::default(), source: None, blocks: Few::default(), leans: Few::default() };
         self.glue(&mut next, &mut atoms, victim, front)?;
         new.needs.push((victim, front));
         for k in 0..want.plate {
@@ -544,7 +544,7 @@ impl Builder<'_> {
             });
         }
         // The glue that carries it. A redstone block behind it can do that as well, which is one block less if nothing powers it yet.
-        let powered = next.sources.iter().flatten().any(|o| Self::source_atoms(o).any(|a| want.fed(at, a)));
+        let powered = self.fires(&next, spot, at).is_some();
         let mut best: Option<(f64, Vec<(usize, At, bool)>)> = None;
         for set in &want.covers {
             let (mut sum, mut cells) = (0.0, vec![]);
@@ -592,8 +592,8 @@ impl Builder<'_> {
             });
         }
         // Power: from what is there, else from the cheapest new block.
-        let there = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).any(|a| want.fed(at, a))));
-        new.source = if let Some(i) = there { i } else {
+        let there = self.fires(&next, spot, at);
+        new.source = if want.feeds.is_empty() { None } else if there.is_some() { there } else {
             let mut options: Vec<(f64, Fresh)> = vec![];
             for f in &want.feeds {
                 let s = f.near.segment;
@@ -625,9 +625,9 @@ impl Builder<'_> {
             options.sort_by(|a, b| a.0.total_cmp(&b.0));
             let (more, source) = options.into_iter().find_map(|(more, o)| Some((more, self.power(&mut next, &mut atoms, o)?)))?;
             cost += more;
-            source
+            Some(source)
         };
-        self.wire(&next, new.source).into_iter().for_each(|wire| new.blocks.push(wire));
+        new.source.and_then(|source| self.wire(&next, &next.sources[source]?)).into_iter().for_each(|wire| new.blocks.push(wire));
         next.pistons.push(new);
         if state.symmetry.is_some() {
             self.repeat(state, &mut next)?;
@@ -714,7 +714,7 @@ impl Builder<'_> {
             next = before;
             stuck[s] += 1;
             if stuck[s] % 4 == 0 {
-                let powers = |p: &Placed| [p.source].iter().chain(p.blocks.iter()).any(|&i| base.sources[i].as_ref().is_some_and(|o| o.segment == s || self.passer(o) == s));
+                let powers = |p: &Placed| p.source.iter().chain(p.blocks.iter()).any(|&i| base.sources[i].as_ref().is_some_and(|o| o.segment == s || self.passer(o) == s));
                 let own: Vec<&Placed> = base.pistons.iter().filter(|p| self.plan.may_change(p.spot)).filter(|p| p.needs.iter().any(|n| n.0 == s) || powers(p)).collect();
                 let (orbit, job) = own.get(self.mixer.below(own.len())).map(|p| (p.orbit, p.job))?;
                 left.extend(self.remove(&mut next, |p| p.orbit == orbit).1);

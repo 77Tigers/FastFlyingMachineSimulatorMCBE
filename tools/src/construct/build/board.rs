@@ -267,6 +267,10 @@ impl Costs {
     pub fn new() -> Self {
         Costs { window: Window { y: 0, z: 0, high: 0, wide: 0, x: 0, words: 1 }, reach: Default::default(), glue: vec![], any: vec![], used: vec![], kinds: vec![] }
     }
+    /// Can nothing of it be anywhere here?
+    pub fn is_empty(&self) -> bool {
+        self.used.is_empty()
+    }
     pub fn at(&self, what: usize, at: At) -> u16 {
         self.window.find(at).map_or(FAR, |(i, bit)| self.reach[what][64 * i + bit as usize])
     }

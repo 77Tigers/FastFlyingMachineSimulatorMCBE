@@ -198,6 +198,16 @@ impl Timing {
                 }
             }
         }
+        // What no piston does other segments do that push it along. If there are more of them it is the one that does it most often.
+        let mut pushed = layout.pushed().0;
+        pushed.sort_unstable();
+        pushed.dedup();
+        let often = |from: usize, victim: usize| pushed.iter().filter(|p| (p.0, p.1) == (from, victim)).count();
+        let mut most = pushed.clone();
+        most.sort_by_key(|&(from, victim, _)| std::cmp::Reverse(often(from, victim)));
+        for (from, victim, tick) in most {
+            makers.entry((victim, tick)).or_insert_with(|| [Bits::one(from), Bits::default()]);
+        }
         // Where the same move is a push at one time and a pull at another, no arrow has moves of its own.
         let mixed: BTreeSet<usize> = makers.iter().filter(|m| m.1.iter().all(|s| !s.is_empty())).map(|m| m.0.0).collect();
         let (n, mut dots, mut arrows) = (world.segments.len(), vec![], BTreeMap::new());

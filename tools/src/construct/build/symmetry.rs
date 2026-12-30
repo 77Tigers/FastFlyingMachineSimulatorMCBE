@@ -239,7 +239,7 @@ impl Symmetry {
             roles.sort();
             // Those that go along by chance differ in who carries them.
             let mut carry = vec![];
-            if q.roles.iter().any(|r| r.fire() == q.roles[0].fire() && r.track != q.roles[0].track) {
+            if q.firings().any(|roles| roles.iter().any(|r| r.track != roles[0].track)) {
                 for (r, (t, one)) in q.roles.iter().flat_map(|r| r.carry.iter().enumerate().map(move |one| (r, one))) {
                     let mut by: Vec<usize> = one.iter().filter(|s| [spot.source, q.victim].contains(s)).map(map).collect::<Option<_>>()?;
                     by.sort_unstable();
@@ -247,7 +247,9 @@ impl Symmetry {
                 }
                 carry.sort();
             }
-            Some((map(spot.source)?, map(q.victim)?, spot.plate, q.sticky, roles, carry))
+            // What is no piston differs in when it pushes.
+            let bumps = if roles.is_empty() { plan.world.bumps(spot.source, q.victim, spot.contact + 1).map(|ticks| later(&ticks, tick, c)) } else { None };
+            Some((map(spot.source)?, map(q.victim)?, spot.plate, q.sticky, roles, carry, bumps))
         };
         let spots: HashMap<_, usize> = (0..plan.spots.len()).filter_map(|i| Some((key(i, &Some, 0)?, i))).collect();
         let spot: Vec<Option<usize>> = (0..plan.spots.len()).map(|i| spots.get(&key(i, &|s| segment[s], tick)?).copied()).collect();
@@ -429,7 +431,7 @@ impl Builder<'_> {
         if !y.step && (1..y.order).contains(&images.len()) {
             // The piston is its own image, so the blocks that power it must be too.
             let last = &next.pistons[first];
-            for &i in [last.source].iter().chain(last.blocks.iter()) {
+            for &i in last.source.iter().chain(last.blocks.iter()) {
                 let old = next.sources[i]?;
                 let image = source_image(next, images.len() as i32, old)?;
                 if (image.segment, image.kind, image.at) != (old.segment, old.kind, old.at) {
@@ -456,7 +458,8 @@ impl Builder<'_> {
                 atoms.extend(parts);
                 Some(Self::add(next, image))
             };
-            let (power, mut blocks) = (source(last.source)?, last.blocks);
+            let power = if let Some(i) = last.source { Some(source(i)?) } else { None };
+            let mut blocks = last.blocks;
             for i in blocks.iter_mut() {
                 *i = source(*i)?;
             }

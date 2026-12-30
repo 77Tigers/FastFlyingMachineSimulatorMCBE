@@ -8,7 +8,7 @@ const REPAIR: usize = 4;
 impl Builder<'_> {
     /// The segments that a piston holds together, with those that only power it.
     fn holds(&self, state: &State, p: &Placed) -> Vec<usize> {
-        let powers = p.blocks.iter().chain([&p.source]).filter_map(|&i| state.sources[i].as_ref()).flat_map(|o| [o.segment, self.passer(o)]);
+        let powers = p.blocks.iter().chain(&p.source).filter_map(|&i| state.sources[i].as_ref()).flat_map(|o| [o.segment, self.passer(o)]);
         let leans = p.leans.iter().filter_map(|&(spot, at)| state.pistons.iter().find(|q| (q.spot, q.at) == (spot, at))).flat_map(|q| self.joint(q).into_iter().chain(q.needs.iter().map(|n| n.0)));
         self.joint(p).into_iter().chain(leans).chain(p.needs.iter().map(|n| n.0)).chain(powers).collect()
     }

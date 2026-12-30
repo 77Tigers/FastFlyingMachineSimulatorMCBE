@@ -123,6 +123,7 @@ impl Builder<'_> {
     /// The piston there that pushes one of this spot along whenever a block of that segment would.
     pub(super) fn pushes(&self, stand: &[StandIn], spot: usize, at: At, s: usize, place: At) -> Option<(usize, At)> {
         let world = &self.plan.world;
+        if world.pistons[spot].roles.is_empty() { return None; }
         let need = world.pistons[spot].roles.iter().map(|role| world.carried(Atom::Solid(s), role, false, place.1 - at.1)).fold(Bits::default(), |all, one| all.or(&one));
         stand.iter().find(|one| (one.segment, one.at) == (s, place) && need.within(&one.ticks)).map(|one| one.piston)
     }
@@ -130,6 +131,7 @@ impl Builder<'_> {
     /// The piston there through which one of this spot can push its victim, all the times that it fires.
     pub(super) fn passes(&self, stand: &[StandIn], spot: usize, place: At) -> Option<(usize, At)> {
         let q = &self.plan.world.pistons[spot];
+        if q.roles.is_empty() { return None; }
         let fires = |one: &StandIn| q.roles.iter().flat_map(|role| &role.shots).all(|shot| one.alone.has(shot.fire.rem_euclid(self.plan.world.c) as usize));
         stand.iter().find(|one| (one.segment, one.at) == (q.victim, place) && fires(one)).map(|one| one.piston)
     }

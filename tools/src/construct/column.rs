@@ -206,6 +206,17 @@ pub(super) fn arrow(plan: &mut Plan, timing: &Timing, known: &Known) {
         let by = (!shoves.is_empty()).then(|| plan.spots[first].source);
         shares.push(Share { arrow: 0, moves: made.into_iter().collect::<Bits>().or(&shoves), shoves, by, pistons, spots: (first..plan.spots.len()).collect() });
     }
+    // Blocks of the source can push it too, as far as it moves right then.
+    for d in if pull { 0..0 } else { -world.reach()..world.reach() + 1 } {
+        let Some(moves) = world.bumps(source, victim, d).filter(|moves| moves.count() <= most) else { continue };
+        let first = plan.spots.len();
+        for plate in 0..if plan.without.has("redstone") { 1 } else { 2 } {
+            plan.world.pistons.push(Piston { sticky: false, face: 1, victim, column: plan.spots.len(), roles: vec![] });
+            let behind = Near { segment: source, side: false, dx: -1 };
+            plan.spots.push(Spot { source, contact: d - 1, plate, covers: vec![vec![behind]], feeds: vec![], same: true, kind: 0 });
+        }
+        shares.push(Share { arrow: 0, shoves: moves.clone(), moves, by: Some(source), pistons: 1, spots: (first..plan.spots.len()).collect() });
+    }
     plan.groups.push(super::plan::Group { victim, moves, counts: vec![], arrows: vec![], shares });
 }
 

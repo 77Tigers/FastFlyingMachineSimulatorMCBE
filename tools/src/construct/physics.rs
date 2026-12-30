@@ -211,6 +211,7 @@ pub struct Piston {
     pub victim: usize,
     /// Pistons of one column swap roles at random, so two of them never have the same one.
     pub column: usize,
+    /// None: it is no piston, but a block that is right behind the victim. That pushes it along when it moves itself.
     /// In a real flyer there may be several for one tick at which it fires: then it depends on the order of updates where it goes along.
     pub roles: Vec<Role>,
 }
@@ -304,8 +305,17 @@ impl World {
         })
     }
 
+    /// The ticks at which a block of segment s pushes one of segment v, without a piston, if that is `d` further at tick 0. None if it never does, or would also
+    /// push when v has to stay.
+    pub fn bumps(&self, s: usize, v: usize, d: i32) -> Option<Bits> {
+        let (own, other) = (&self.segments[s], &self.segments[v]);
+        let gap = |t: i32| d + other.made(t) - own.made(t);
+        let hits: Bits = (0..self.c).filter(|&t| own.goes(t) && gap(t) == 1).map(|t| t as usize).collect();
+        (!hits.is_empty() && hits.within(&other.moves) && (0..self.c).all(|t| gap(t) >= 1)).then_some(hits)
+    }
+
     /// May a piston move blocks of both segments at tick t?
-    fn joined(&self, s: usize, f: usize, t: i32) -> bool {
+    pub fn joined(&self, s: usize, f: usize, t: i32) -> bool {
         let mut now = self.together.iter().filter(|j| j.tick == t as usize);
         // Both may be shoved by a third one.
         s == f || now.clone().any(|j| (j.of, j.with) == (s, f) || (j.of, j.with) == (f, s) || j.with == s && now.any(|k| (k.of, k.with) == (j.of, f)))
@@ -429,7 +439,9 @@ impl World {
                 let (one, two) = (&self.segments[s], &self.segments[f]);
                 let (gap, go, too) = (d + two.made(t) - one.made(t), one.goes(t), two.goes(t));
                 let touch = if side { gap == 0 } else { gap.abs() == 1 };
-                (!side && gap == 0) || !self.joined(s, f, t) && (!side && (go && gap == 1 || too && gap == -1)
+                // Glue that sticks together is one segment, also if one stroke always moves both.
+                let whole = matches!((a, b), (Glue(_), Glue(_))) && sticks(a, b) && touch && (go || too);
+                (!side && gap == 0) || whole || !self.joined(s, f, t) && (!side && (go && gap == 1 || too && gap == -1)
                     || touch && (go && sticks(a, b) || too && sticks(b, a)))
             }
         }

@@ -72,6 +72,7 @@ pub struct Spot {
     pub plate: i32,
     /// Sets of glue that carry it; one set is enough. Behind it any other block of that segment will do.
     pub covers: Vec<Vec<Near>>,
+    /// Without any it is no piston: a block of the source pushes the victim itself.
     pub feeds: Vec<Feed>,
     /// Also works if both segments are of the same material.
     pub same: bool,

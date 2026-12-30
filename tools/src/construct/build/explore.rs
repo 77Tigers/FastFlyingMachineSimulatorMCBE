@@ -585,7 +585,7 @@ mod tests {
         // A quick build is never as light as it gets.
         let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../flyers/bank/pl16/six_segments_3p33.flyer");
         let timing = Timing::of(&import::layout(&fastflyer::Flyer::load(file).unwrap()).unwrap()).unwrap();
-        let start = crate::construct::build::build(&Plan::new(&timing).unwrap(), 200, 1, None, BUILDERS).unwrap();
+        let start = crate::construct::build::build(&Plan::new(&timing).unwrap(), 200, 2, None, BUILDERS).unwrap();
         let better = |locked: usize| {
             let rules = Rules { same: true, locked: vec![locked], ..Rules::default() };
             let explorer = crew::threads(2, async |crew| {

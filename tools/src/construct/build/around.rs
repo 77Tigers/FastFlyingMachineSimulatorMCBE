@@ -179,7 +179,14 @@ impl Builder<'_> {
             sources.push((feed, board));
             sources.len() - 1
         }))).collect();
-        let faced: Vec<Vec<u8>> = around.wants.iter().map(|want| want.link.map_or(vec![], |(link, block)| self.sides(state, link, block))).collect();
+        // Power that is nowhere yet is met nowhere.
+        let absent: Vec<bool> = around.wants.iter().zip(&power).map(|(want, &p)| want.feed.is_some() && sources[p].1.iter().all(|&bits| bits == 0)).collect();
+        let (linked, wants): (Vec<usize>, Vec<usize>) = wants.iter().partition(|&&i| around.wants[i].link.is_some());
+        // Most of those that face something of another segment are too far away.
+        let mut faced: Vec<Arc<[u8]>> = vec![Arc::default(); around.wants.len()];
+        for &i in &linked {
+            if let Some((link, block)) = around.wants[i].link.filter(|(link, _)| [link.from, link.to].iter().all(|&s| !costs[s].is_empty())) { faced[i] = self.sides(state, link, block); }
+        }
         // Where a want can be had, or has been met if it is power, for a piston at any x of a lane.
         let mask = |i: usize, lane: usize, k: usize| {
             let want = &around.wants[i];
@@ -193,17 +200,22 @@ impl Builder<'_> {
         };
         let price = |i: usize, lane: usize, x: i32, at: At| {
             let want = &around.wants[i];
-            if let Some((link, _)) = want.link {
-                return places(at, &want.near).map(|glue| {
-                    let block = faced[i].iter().map(|&d| costs[link.from].at(OBSERVER, beyond((glue.0, glue.1 + link.ahead), d))).min().unwrap_or(FAR);
-                    extra(want.near.segment, costs[want.near.segment].at(want.what, glue)) + extra(link.from, block)
-                }).fold(f64::INFINITY, f64::min);
-            }
             let c = match want.face {
                 Some(face) => behind(at, want.near.dx, face).map(|(_, p)| costs[want.near.segment].at(want.what, p)).min().unwrap(),
                 None => costs[want.near.segment].least(want.what, lane, x + want.near.dx, want.near.side),
             };
             extra(want.near.segment, c)
+        };
+        // The same for power through something that another block faces, if that is less than `most`.
+        let through = |i: usize, at: At, most: f64| {
+            let (want, link) = (&around.wants[i], around.wants[i].link.expect("only for links").0);
+            if faced[i].is_empty() { return most; }
+            places(at, &want.near).fold(most, |most, glue| {
+                let first = extra(want.near.segment, costs[want.near.segment].at(want.what, glue));
+                if first >= most { return most; }
+                let block = faced[i].iter().map(|&d| costs[link.from].at(OBSERVER, beyond((glue.0, glue.1 + link.ahead), d))).min().unwrap_or(FAR);
+                most.min(first + extra(link.from, block))
+            })
         };
         // The options that cost the same everywhere, by what they need.
         let mut groups: Vec<(usize, Vec<Alike>)> = vec![];
@@ -264,7 +276,8 @@ impl Builder<'_> {
             if contacts.iter().all(|&c| spare[c] & inside == 0) {
                 continue;
             }
-            for &i in wants { spare[i] = mask(i, lane, k); }
+            for &i in &wants { spare[i] = if absent[i] { 0 } else { mask(i, lane, k) }; }
+            for &i in &linked { spare[i] = if absent[i] { 0 } else { mask(i, lane, k) }; }
             let mut any = 0;
             for (g, &(needs, _)) in groups.iter().enumerate() {
                 let needs = &around.needs[needs];
@@ -292,7 +305,7 @@ impl Builder<'_> {
                 break;
             }
             let has = |i: usize| masks[from + i] >> (x % 64) & 1 == 1;
-            for &i in if lower > room { &[] } else { wants } {
+            for &i in if lower > room { &[][..] } else { &wants } {
                 let shut = around.wants[i].feed.is_none() && !has(i);
                 prices[i] = if shut { f64::INFINITY } else { price(i, lane, x, at) };
             }
@@ -306,8 +319,12 @@ impl Builder<'_> {
                     if best.is_empty() { heavy.extend(alikes.iter().map(|alike| (&alike.options[..], at))); }
                     continue;
                 }
-                let met = needs.feeds.iter().any(|&f| has(f as usize));
-                let power = if met { 0.0 } else { needs.feeds.iter().map(|&f| prices[f as usize]).fold(f64::INFINITY, f64::min) };
+                let met = needs.feeds.is_empty() || needs.feeds.iter().any(|&f| has(f as usize));
+                let power = if met { 0.0 } else {
+                    let (far, near): (Vec<usize>, Vec<usize>) = needs.feeds.iter().map(|&f| f as usize).partition(|&f| around.wants[f].link.is_some());
+                    let least = near.into_iter().map(|f| prices[f]).fold(f64::INFINITY, f64::min);
+                    far.into_iter().fold(least, |least, f| through(f, at, least))
+                };
                 for alike in alikes {
                     let full = best.len() == tries;
                     if full && front + alike.lightest > best[tries - 1].0 {

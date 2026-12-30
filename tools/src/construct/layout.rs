@@ -1,7 +1,7 @@
 //! A flyer as segments and pistons, all placed as they are at tick 0 of the cycle.
 use super::bits::Bits;
 use super::loads::Riders;
-use super::physics::{middle, Atom, Joint, Link, On, Piston, Role, Shot, Track, World};
+use super::physics::{middle, Atom, Joint, Link, On, Piston, Role, Track, World};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// (y, z): blocks never leave their lane.
@@ -125,20 +125,20 @@ impl Layout {
             let near: Vec<_> = atoms.iter().filter(|(_, at, _)| (at.0 - lane.0).abs() + (at.1 - lane.1).abs() <= 1).collect();
             for role in &piston.roles {
                 let contact = x + self.world.contact(piston, role);
+                // A push goes on through pistons that are in, if only the victim carries them.
+                let passes = |k: i32| !piston.sticky && role.shots.iter().all(|shot| {
+                    let (t, front) = (shot.fire, x + role.at(shot.fire) + piston.face + k);
+                    self.world.pistons.iter().zip(&self.pistons).any(|(other, &(at, y))| at == lane && other.roles.iter().all(|r| {
+                        y + r.at(t) == front && r.track.goes(t) && r.since(t) > 3 && r.carry[t.rem_euclid(self.world.c) as usize].alone() == Some(piston.victim)
+                    }))
+                });
+                let hit = contact + (0..).take_while(|&k| passes(k)).count() as i32;
                 // Only glue takes the rest of its segment along. Another block does if glue is right in front of it.
                 let mine = |x: i32| self.cells.iter().find(|c| c.segment == piston.victim && (c.lane, c.x) == (lane, x)).map(|c| c.kind);
                 // Ends: the segment has only so many cells, and mine() is None past them.
                 #[allow(clippy::maybe_infinite_iter)]
-                let ahead = (contact..).map(mine).find(|k| *k == Some(Kind::Glue) || k.is_none());
-                // Or a piston that is in: then the push goes on to what is in front of that.
-                let through = |shot: &Shot| {
-                    let (t, front) = (shot.fire, piston.face + role.at(shot.fire));
-                    let there = |(o, &(at, y)): (&Piston, &(Lane, i32))| at == lane && o.roles.iter().all(|r| {
-                        y + r.at(t) == x + front && r.track.goes(t) && r.since(t) > 3 && r.carry[t.rem_euclid(self.world.c) as usize].alone() == Some(piston.victim)
-                    });
-                    !piston.sticky && self.world.pistons.iter().zip(&self.pistons).any(there)
-                };
-                if (mine(contact).is_none() && !role.shots.iter().all(through)) || ahead == Some(None) || (piston.sticky && mine(contact) != Some(Kind::Glue)) {
+                let ahead = (hit..).map(mine).find(|k| *k == Some(Kind::Glue) || k.is_none());
+                if ahead == Some(None) || (piston.sticky && mine(hit) != Some(Kind::Glue)) {
                     out.push(format!("piston {q} at {lane:?} x {x} fires at {} and misses segment {}", role.fire(), piston.victim));
                 }
                 let mut carried = near.iter().fold(Bits::default(), |set, &&(a, at, ax)| set.or(&self.world.carried(a, role, at != lane, ax - x)));
@@ -158,6 +158,7 @@ impl Layout {
                 }
             }
         }
+        out.extend(self.pushed().1.into_iter().map(|(s, t)| format!("nothing pushes segment {s} at {t}")));
         for s in 0..self.world.segments.len() {
             let (made, moves) = (self.world.shots(s), self.world.segments[s].moves.count());
             let along = self.world.together.iter().filter(|j| j.with == s && j.blocks.is_none()).count();
@@ -169,6 +170,33 @@ impl Layout {
             }
         }
         out
+    }
+
+    /// Which segments a stroke moves besides the one that it hits, at which tick, and which ones push them: with its own blocks, or with a pusher that is in.
+    /// The second list: those that nothing there pushes.
+    pub fn pushed(&self) -> (Vec<(usize, usize, usize)>, Vec<(usize, usize)>) {
+        let (world, mut out, mut left) = (&self.world, vec![], vec![]);
+        let mut lanes: BTreeMap<Lane, Vec<&Cell>> = BTreeMap::new();
+        for cell in &self.cells { lanes.entry(cell.lane).or_default().push(cell); }
+        let strokes: BTreeSet<(usize, usize)> = world.together.iter().filter(|j| j.blocks.is_none()).map(|j| (j.of, j.tick)).collect();
+        for (of, tick) in strokes {
+            let t = tick as i32;
+            let mut todo: Vec<usize> = world.together.iter().filter(|j| (j.of, j.tick, j.blocks) == (of, tick, None)).map(|j| j.with).collect();
+            let mut there = vec![of];
+            loop {
+                let bumps = |s: usize, v: usize| lanes.values().any(|cells| cells.iter().filter(|c| c.segment == s).any(|a| {
+                    cells.iter().any(|b| b.segment == v && b.x + world.segments[v].made(t) == a.x + world.segments[s].made(t) + 1)
+                }));
+                let shoves = |s: usize, v: usize| world.pistons.iter().any(|q| q.victim == v && q.roles.iter().any(|r| r.shoves.has(tick) && r.carry[tick].has(s)));
+                let Some(k) = (0..todo.len()).find(|&k| there.iter().any(|&s| shoves(s, todo[k]) || bumps(s, todo[k]))) else { break };
+                let v = todo.swap_remove(k);
+                // In another order of the pistons any other one that moves then and is right behind it does.
+                out.extend((0..world.segments.len()).filter(|&s| s != v && world.segments[s].goes(t) && (shoves(s, v) || bumps(s, v))).map(|s| (s, v, tick)));
+                there.push(v);
+            }
+            left.extend(todo.into_iter().map(|v| (v, tick)));
+        }
+        (out, left)
     }
 
     /// The same flyer for other words: segment s becomes segment `new[s]`, and its blocks and pistons go along. The others go, and

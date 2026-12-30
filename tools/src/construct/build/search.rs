@@ -403,7 +403,7 @@ impl Builder<'_> {
                 }
                 let of = self.passer(source);
                 // What else it goes through is there already.
-                for (of, glue) in source.through.iter().filter(|&&at| self.block(next, of, at).is_none()).flat_map(|&glue| next.blocks(of, glue)).collect::<Vec<_>>() {
+                for (of, glue) in source.through.iter().filter(|_| self.wire(next, source).is_none()).flat_map(|&glue| next.blocks(of, glue)).collect::<Vec<_>>() {
                     self.glue(next, atoms, of, glue)?;
                 }
                 Self::source_atoms(source).all(|(a, at)| self.allowed(next, atoms, a, at)).then_some(())?;
@@ -414,7 +414,7 @@ impl Builder<'_> {
             for &i in p.blocks.iter() {
                 blocks.push(there(&mut next, &mut atoms, i)?);
             }
-            let source = there(&mut next, &mut atoms, p.source)?;
+            let source = if let Some(i) = p.source { Some(there(&mut next, &mut atoms, i)?) } else { None };
             for &(s, at) in p.needs.iter() {
                 // At the end of a step there may be an image of the glue, but none of the piston.
                 for (s, at) in next.blocks(s, at).collect::<Vec<_>>() {
@@ -434,7 +434,7 @@ impl Builder<'_> {
         // The others are connected already, and have nothing to spare.
         let mut touched: Vec<bool> = (0..self.n).map(|s| next.glue[s] != state.glue[s]).collect();
         for p in next.pistons.iter().filter(|p| p.orbit >= first) {
-            for source in p.blocks.iter().chain([&p.source]).filter_map(|&i| next.sources[i].as_ref()) {
+            for source in p.blocks.iter().chain(&p.source).filter_map(|&i| next.sources[i].as_ref()) {
                 (touched[source.segment], touched[self.passer(source)]) = (true, true);
             }
         }
