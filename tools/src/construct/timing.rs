@@ -55,6 +55,17 @@ pub fn bringers(count: usize, dots: &[Bits], node: usize) -> Bits {
     if node < count { Bits::one(node) } else { dots[node - count].clone() }
 }
 
+/// The segments that these links connect with each other, in one list for each part.
+pub fn connected(count: usize, links: impl Iterator<Item = (usize, usize)>) -> Vec<Vec<usize>> {
+    let mut part: Vec<usize> = (0..count).collect();
+    for (a, b) in links {
+        let (one, other) = (part[a], part[b]);
+        part.iter_mut().filter(|p| **p == other).for_each(|p| *p = one);
+    }
+    let names: BTreeSet<usize> = part.iter().copied().collect();
+    names.into_iter().map(|one| (0..count).filter(|&s| part[s] == one).collect()).collect()
+}
+
 /// The segments with a line to a dot, as text: "0 2".
 pub fn dot(text: &[&str]) -> Option<Bits> {
     text.iter().map(|s| s.parse().ok()).collect()
@@ -163,26 +174,20 @@ impl Timing {
 
     /// The parts that no arrow connects, if there are several: their segments, and the timing of those alone. Empty if segments are moved from outside or stay as they are.
     pub fn parts(&self) -> Vec<(Vec<usize>, Timing)> {
-        let mut part: Vec<usize> = (0..self.words.len()).collect();
-        for &arrow in self.arrows.keys() {
-            for s in self.bringers(arrow).iter() {
-                let (one, other) = (part[arrow.0], part[s]);
-                part.iter_mut().filter(|p| **p == other).for_each(|p| *p = one);
-            }
-        }
-        let first: BTreeSet<usize> = part.iter().copied().collect();
-        if first.len() < 2 || !self.given.is_empty() || !self.fixed.is_empty() {
+        let parts = connected(self.words.len(), self.arrows.keys().flat_map(|&arrow| self.bringers(arrow).iter().map(|s| (arrow.0, s)).collect::<Vec<_>>()));
+        if parts.len() < 2 || !self.given.is_empty() || !self.fixed.is_empty() {
             return vec![];
         }
-        first.into_iter().map(|one| {
-            let segments: Vec<usize> = (0..part.len()).filter(|&s| part[s] == one).collect();
+        let count = self.words.len();
+        parts.into_iter().map(|segments| {
             let to = |s: usize| segments.iter().position(|&own| own == s);
             let (own, dots): (Vec<usize>, Vec<Bits>) = self.dots.iter().enumerate().filter_map(|(k, dot)| Some((k, dot.iter().map(to).collect::<Option<Bits>>()?))).unzip();
-            let source = |s: usize| if s < part.len() { to(s) } else { own.iter().position(|&k| k + part.len() == s).map(|k| segments.len() + k) };
+            let source = |s: usize| if s < count { to(s) } else { own.iter().position(|&k| k + count == s).map(|k| segments.len() + k) };
             let arrows = self.arrows.iter().filter_map(|(&(victim, from, pull), &count)| Some(((to(victim)?, source(from)?, pull), count))).collect();
             let extra = self.extra.iter().filter_map(|(&s, &blocks)| Some((to(s)?, blocks))).collect();
             let words = segments.iter().map(|&s| self.words[s].clone()).collect();
-            (segments.clone(), Timing { words, dots, arrows, extra, ..self.clone() })
+            let timing = Timing { words, dots, arrows, extra, ..self.clone() };
+            (segments, timing)
         }).collect()
     }
 

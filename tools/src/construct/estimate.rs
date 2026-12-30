@@ -781,8 +781,41 @@ impl Schedule {
 pub fn estimate(graph: &Graph, wish: &Wish) -> Estimate {
     // In a timing every piston fires once per cycle. With time for more the same shorter cycle a few times over may be lighter, or the only one that works.
     let same = graph.repeats().and_then(|times| Some(lightest(&graph.shorter(times), &wish.shorter(graph, times)?).again(times))).filter(|same| same.timing.is_ok());
-    let any = lightest(graph, &Wish { have: same.is_some(), ..wish.clone() });
-    same.filter(|same| any.timing.is_err() || same.sizes.pl() < any.sizes.pl()).unwrap_or(any)
+    let easy = same.or_else(|| by_parts(graph, wish));
+    let any = lightest(graph, &Wish { have: easy.is_some(), ..wish.clone() });
+    easy.filter(|easy| any.timing.is_err() || easy.sizes.pl() < any.sizes.pl()).unwrap_or(any)
+}
+
+/// Each part that no arrow connects with the others gets its own timing. That can be easier than one for all, but it leaves out what they can do for each other. None if there is only one part, or one has no timing alone: a segment of another part may
+/// carry what it lacks. With timings to avoid it is not clear which part was the trouble.
+fn by_parts(graph: &Graph, wish: &Wish) -> Option<Estimate> {
+    let links = graph.arrows.iter().flat_map(|e| graph.bringers(e).iter().map(|src| (e.dst, src)).collect::<Vec<_>>());
+    let parts = timing::connected(graph.count, links);
+    if parts.len() < 2 || !wish.avoid.is_empty() {
+        return None;
+    }
+    let mut all: Option<Estimate> = None;
+    let (mut nodes, mut arrows) = (vec![], vec![]); // the old numbers, part after part
+    for part in parts {
+        let to = |s: usize| part.iter().position(|&own| own == s);
+        let own: Vec<usize> = (0..graph.arrows.len()).filter(|&a| to(graph.arrows[a].dst).is_some()).collect();
+        let dots: Vec<usize> = (0..graph.dots.len()).filter(|&k| graph.dots[k].iter().all(|s| to(s).is_some())).collect();
+        let source = |s: usize| to(s).or_else(|| dots.iter().position(|&k| k + graph.count == s).map(|k| k + part.len()));
+        let alone = Graph {
+            count: part.len(),
+            arrows: own.iter().map(|&a| graph.arrows[a]).map(|e| Some(Edge { src: source(e.src)?, dst: to(e.dst)?, ..e })).collect::<Option<_>>()?,
+            dots: dots.iter().map(|&k| graph.dots[k].iter().filter_map(to).collect()).collect(),
+            ..*graph
+        };
+        let got = estimate(&alone, &Wish { prefer: part.iter().map(|&s| wish.prefer.get(s).cloned().flatten()).collect(), avoid: vec![], ..*wish });
+        got.timing.as_ref().ok()?;
+        all = Some(match all { None => got, Some(before) => before.beside(got, nodes.len(), arrows.len())? });
+        nodes.extend(part);
+        arrows.extend(own);
+    }
+    let mut place = vec![0; graph.count];
+    nodes.iter().enumerate().for_each(|(new, &old)| place[old] = new);
+    all.map(|all| all.named(&place, &nodes, &arrows))
 }
 
 impl Wish {
@@ -810,6 +843,68 @@ impl Estimate {
         }
         self
     }
+
+    /// With another part of the same graph, whose segments and arrows get the next numbers. None if the two cannot have one timing.
+    fn beside(mut self, other: Estimate, count: usize, arrows: usize) -> Option<Self> {
+        let second = other.other.is_some() || self.other.is_some();
+        let both = |one: &Schedule, two: &Schedule| (one.rounds == two.rounds).then(|| Schedule {
+            words: one.words.iter().chain(&two.words).cloned().collect(),
+            rounds: one.rounds,
+            picks: one.picks.iter().cloned().chain(two.picks.iter().map(|p| Pick {
+                arrow: p.arrow + arrows,
+                who: p.who.iter().map(|z| z + count).collect(),
+                sources: p.sources.iter().map(|s| super::schedule::Source { z: s.z + count, ..s.clone() }).collect(),
+                ..p.clone()
+            })).collect(),
+            complete: one.complete && two.complete,
+        });
+        let (one, two) = (self.timing.ok()?, other.timing.ok()?);
+        self.other = if second { both(self.other.as_ref().unwrap_or(&one), other.other.as_ref().unwrap_or(&two)) } else { None };
+        self.timing = Ok(both(&one, &two)?);
+        let (sizes, more) = (&mut self.sizes, other.sizes);
+        sizes.loads.extend(more.loads);
+        sizes.extra.extend(more.extra);
+        sizes.stretch.extend(more.stretch.into_iter().map(|list| list.into_iter().map(|a| a + arrows).collect::<Vec<_>>()));
+        sizes.longer.extend(more.longer.into_iter().map(|list| list.into_iter().map(|(a, n)| (a + arrows, n)).collect::<Vec<_>>()));
+        sizes.back.extend(more.back);
+        sizes.front.extend(more.front);
+        self.parts.extend(other.parts);
+        self.strain.extend(other.strain);
+        self.open.extend(other.open.into_iter().map(|a| a + arrows));
+        Some(self)
+    }
+
+    /// The same with other numbers. `place`: per new segment the number that it has here, `node`: the other way around, `from`: per arrow here its new number.
+    fn named(self, place: &[usize], node: &[usize], from: &[usize]) -> Self {
+        fn back<T: Clone>(place: &[usize], list: &[T]) -> Vec<T> {
+            place.iter().map(|&i| list[i].clone()).collect()
+        }
+        let own = |t: Schedule| Schedule {
+            words: back(place, &t.words),
+            picks: t.picks.into_iter().map(|p| Pick {
+                arrow: from[p.arrow],
+                who: p.who.into_iter().map(|z| node[z]).collect(),
+                sources: p.sources.into_iter().map(|s| super::schedule::Source { z: node[s.z], ..s }).collect(),
+                ..p
+            }).collect(),
+            ..t
+        };
+        Estimate {
+            sizes: Sizes {
+                loads: back(place, &self.sizes.loads),
+                extra: back(place, &self.sizes.extra),
+                stretch: back(place, &self.sizes.stretch).into_iter().map(|list| list.into_iter().map(|a| from[a]).collect()).collect(),
+                longer: back(place, &self.sizes.longer).into_iter().map(|list| list.into_iter().map(|(a, n)| (from[a], n)).collect()).collect(),
+                back: back(place, &self.sizes.back),
+                front: back(place, &self.sizes.front),
+            },
+            parts: back(place, &self.parts),
+            strain: (0..from.len()).map(|old| self.strain[from.iter().position(|&a| a == old).expect("each arrow has a new number")]).collect(),
+            open: self.open.into_iter().map(|a| from[a]).collect(),
+            timing: self.timing.map(own),
+            other: self.other.map(own),
+        }
+    }
 }
 
 fn lightest(graph: &Graph, wish: &Wish) -> Estimate {
@@ -828,35 +923,7 @@ fn lightest(graph: &Graph, wish: &Wish) -> Estimate {
         prefer: node.iter().map(|&i| wish.prefer.get(i).cloned().flatten()).collect(),
         ..*wish
     };
-    let got = Measure::new(&Graph { arrows, dots, ..*graph }).estimate(&wish);
-    fn back<T: Clone>(place: &[usize], list: &[T]) -> Vec<T> {
-        place.iter().map(|&i| list[i].clone()).collect()
-    }
-    let own = |t: Schedule| Schedule {
-        words: back(place, &t.words),
-        picks: t.picks.into_iter().map(|p| Pick {
-            arrow: from[p.arrow],
-            who: p.who.into_iter().map(|z| node[z]).collect(),
-            sources: p.sources.into_iter().map(|s| super::schedule::Source { z: node[s.z], ..s }).collect(),
-            ..p
-        }).collect(),
-        ..t
-    };
-    Estimate {
-        sizes: Sizes {
-            loads: back(place, &got.sizes.loads),
-            extra: back(place, &got.sizes.extra),
-            stretch: back(place, &got.sizes.stretch).into_iter().map(|list| list.into_iter().map(|a| from[a]).collect()).collect(),
-            longer: back(place, &got.sizes.longer).into_iter().map(|list| list.into_iter().map(|(a, n)| (from[a], n)).collect()).collect(),
-            back: back(place, &got.sizes.back),
-            front: back(place, &got.sizes.front),
-        },
-        parts: back(place, &got.parts),
-        strain: (0..from.len()).map(|old| got.strain[from.iter().position(|&a| a == old).expect("each arrow has a new number")]).collect(),
-        open: got.open.into_iter().map(|a| from[a]).collect(),
-        timing: got.timing.map(own),
-        other: got.other.map(own),
-    }
+    Measure::new(&Graph { arrows, dots, ..*graph }).estimate(&wish).named(place, node, &from)
 }
 
 impl Graph {
@@ -1034,6 +1101,18 @@ mod tests {
         let [one, two] = [1, 2].map(|moves| (pair(moves), estimate(&pair(moves), &Wish::default()))).map(|(graph, got)| (got.sizes.pl(), got.timing.unwrap().timing(&graph)));
         assert!(one.0 == two.0 && two.1.c == 12);
         assert!((0..12).all(|t| two.1.words[0].goes(t) == one.1.words[0].goes(t % 6)));
+    }
+
+    /// A pair and a ring, with their segments and arrows mixed up.
+    #[test]
+    fn every_part_gets_its_own_timing_and_keeps_its_numbers() {
+        let both = graph(5, "0>2 1, 1>3 1, 2>4 1, 3<1 1, 4>0 1", 1, 6);
+        let got = by_parts(&both, &Wish::default()).unwrap();
+        let (pair, three) = (estimate(&graph(2, "0>1 1, 1<0 1", 1, 6), &Wish::default()), estimate(&ring(3, '>', 1, 6), &Wish::default()));
+        assert!(got.sizes.loads[1].max(got.sizes.loads[3]) == pair.sizes.pl() && [0, 2, 4].map(|s| got.sizes.loads[s]).into_iter().fold(0.0, f64::max) == three.sizes.pl());
+        let timing = got.timing.unwrap();
+        assert!(timing.words.len() == 5 && timing.picks.len() == 5 && timing.picks.iter().all(|p| p.victim() == both.arrows[p.arrow].dst));
+        assert!(by_parts(&ring(3, '>', 1, 6), &Wish::default()).is_none());
     }
 
     /// Ruben's graph of five: PL9 with ordinary pistons, PL8 with the other timing.
