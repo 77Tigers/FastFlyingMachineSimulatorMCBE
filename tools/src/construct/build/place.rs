@@ -114,8 +114,10 @@ impl Builder<'_> {
         // What the spots ask of every segment.
         let mut asked = vec![[false; KINDS]; self.n];
         let wants = around.used(options.iter().map(|o| o.1));
-        wants.iter().map(|&i| &around.wants[i]).for_each(|want| asked[want.near.segment][want.what] = true);
-        for (link, _) in wants.iter().filter_map(|&i| around.wants[i].link) { asked[link.from][OBSERVER] = true; }
+        for want in wants.iter().map(|&i| &around.wants[i]) {
+            asked[want.near.segment][want.what] = true;
+            if let Some((link, _)) = want.link { asked[link.from][OBSERVER] = true; }
+        }
         for &kind in &[BLOCK, OBSERVER, PLATE] { asked[group.victim][kind] |= options.iter().any(|o| plan.spots[o.0].plate > 0); }
         // All places where the blocks around its pistons may be.
         let mut news: Vec<Atom> = vec![];
@@ -142,7 +144,7 @@ impl Builder<'_> {
             self.costs(state, s, &there[s], &area, &w, &mut boards, free, asked[s], deep[s], &mut costs[s]);
         }
         self.boards = boards;
-        let stand = self.stand_ins(state);
+        let stand = self.stand_ins(state, |at| w.find(at).is_some());
         Self::offer(&stand, &w, &mut costs, &asked);
         // Of a column the first piston pays for all.
         let mut riding: Vec<Vec<f64>> = vec![vec![]; around.kinds];
@@ -383,6 +385,8 @@ impl Builder<'_> {
                 options.push((prices.extra(loads, s, c), self.mixer.below(1 << 20), (Source { segment: s, kind, at, through, relay: None, shared: None }, None)));
             };
             if let Some(r) = f.relay {
+                // Mostly it costs too much already to have there what it goes through.
+                if places(at, &f.near).all(|glue| costs[s].at(f.kind(), glue) == FAR) { continue; }
                 options.extend(self.facing(state, at, f, r).into_iter().filter_map(|new| {
                     let o = &new.0;
                     let (glue, block) = (costs[s].at(f.kind(), o.through?), costs[o.segment].at(OBSERVER, o.at));

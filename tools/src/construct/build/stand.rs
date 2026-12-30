@@ -17,6 +17,9 @@ pub(super) struct StandIn {
 /// So many pairs of pistons are kept with when one pushes the other along.
 const MOST_PAIRS: usize = 100_000;
 
+/// So many answers to when a block carries a piston are kept.
+const MOST_BLOCKS: usize = 200_000;
+
 /// Which segments carry a piston: per role and tick.
 type Carriers = Vec<Vec<Bits>>;
 
@@ -37,9 +40,7 @@ impl Builder<'_> {
         let roles = &world.pistons[p.spot].roles;
         let mut out = vec![vec![Bits::default(); world.c as usize]; roles.len()];
         for (atom, s, (lane, x)) in blocks {
-            for (role, out) in roles.iter().zip(&mut out) {
-                world.carried(atom, role, lane != p.at.0, x - p.at.1).iter().for_each(|t| out[t].add(s));
-            }
+            for &(role, t) in self.carried(p.spot, atom, lane != p.at.0, x - p.at.1).iter() { out[role][t].add(s); }
         }
         for by in behind.filter(|by| by.at.0 == p.at.0 && by.at != p.at) {
             // A piston can push it along if that starts further behind, or gets there later.
@@ -51,6 +52,18 @@ impl Builder<'_> {
             }
         }
         out
+    }
+
+    /// The roles and ticks at which this block, so much further than a piston of this spot, carries that.
+    fn carried(&self, spot: usize, atom: Atom, side: bool, d: i32) -> Arc<[(usize, usize)]> {
+        let mut known = self.carried.borrow_mut();
+        if known.len() > MOST_BLOCKS {
+            known.clear();
+        }
+        Arc::clone(known.entry((spot, atom, side, d)).or_insert_with(|| {
+            let roles = self.plan.world.pistons[spot].roles.iter().enumerate();
+            roles.flat_map(|(i, role)| self.plan.world.carried(atom, role, side, d).iter().map(|t| (i, t)).collect::<Vec<_>>()).collect()
+        }))
     }
 
     /// The same by what it needs only: that stays there for as long as it does.
@@ -84,7 +97,9 @@ impl Builder<'_> {
     /// What this piston stands in for, whichever of its roles it has.
     fn stands(&self, state: &State, p: &Placed, out: &mut Vec<StandIn>) {
         let (world, roles) = (&self.plan.world, &self.plan.world.pistons[p.spot].roles);
-        let (sure, all) = (self.sure(state, p), self.all_carriers(state, p));
+        let sure = self.sure(state, p);
+        if sure.iter().any(|role| role.iter().all(Bits::is_empty)) { return; }
+        let all = self.all_carriers(state, p);
         let mut found: BTreeMap<(usize, i32), Vec<(Bits, Bits)>> = BTreeMap::new();
         for (r, role) in roles.iter().enumerate() {
             for t in role.track.moves.iter() {
@@ -102,10 +117,10 @@ impl Builder<'_> {
         }));
     }
 
-    /// All pistons of a state that stand in for a block.
-    pub(super) fn stand_ins(&self, state: &State) -> Vec<StandIn> {
+    /// The pistons of a state in these places that stand in for a block.
+    pub(super) fn stand_ins(&self, state: &State, near: impl Fn(At) -> bool) -> Vec<StandIn> {
         let mut out = vec![];
-        state.pistons.iter().for_each(|p| self.stands(state, p, &mut out));
+        state.pistons.iter().filter(|p| near(p.at)).for_each(|p| self.stands(state, p, &mut out));
         out
     }
 

@@ -224,7 +224,7 @@ impl Builder<'_> {
         }
         // Some can only be there when others are.
         loop {
-            let (before, stand) = (state.pistons.len(), self.stand_ins(&state));
+            let (before, stand) = (state.pistons.len(), self.stand_ins(&state, |_| true));
             for (g, group) in plan.groups.iter().enumerate() {
                 for (k, share) in group.shares.iter().enumerate() {
                     let found: Vec<(usize, Placed)> = (0..taken.len()).filter(|&q| !taken[q])
@@ -261,7 +261,7 @@ impl Builder<'_> {
                 state.orbits += 1;
             }
         }
-        let stand = self.stand_ins(&state);
+        let stand = self.stand_ins(&state, |_| true);
         for q in (0..taken.len()).filter(|&q| !taken[q]) {
             let groups = plan.groups.iter().filter(|g| g.victim == layout.world.pistons[q].victim);
             let why = groups.flat_map(|g| &g.shares).map(|share| self.same(&state, &stand, layout, q, &share.spots, &place).err()).min();

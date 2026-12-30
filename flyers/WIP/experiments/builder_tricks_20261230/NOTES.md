@@ -67,3 +67,37 @@ some tick on and with another one from a later tick on, for all pairs that a pis
 ## The page did not start
 
 The block list of the page got smooth stone and terracotta with a name that the palette does not have, and then the whole page stopped. That was in the commit of trick 8, never pushed. Repaired, and `graph.test.js` checks the names now.
+
+## What do all tricks together bring on usual graphs?
+
+`gc-whole` is the builder of yesterday. All against it, 2 seeds, new - old:
+
+| builder | steps | 2.5 bps | 3 bps | 3.33 bps | time |
+|---|---|---|---|---|---|
+| all tricks (12 graphs) | 3000 each | -0.05 +- 0.08 | -0.17 +- 0.07 | -0.33 +- 0.12 | x8.5 to x13 |
+| faster, new power through others in one of four turns (24 graphs) | 3000 each | -0.03 +- 0.06 | +0.11 +- 0.05 | +0.10 +- 0.13 | x3.8 to x5.7 |
+| the same (16 graphs) | old 9000, new 3000 | +0.21 +- 0.07 | +0.39 +- 0.07 | +0.82 +- 0.17 | x1.4 to x1.7 |
+
+So with the same steps it is a little lighter or the same, and **in the same time the old builder is still better on short builds**. For a search of usual graphs that counts.
+
+## Faster, with the same flyers
+
+Checked on four graphs, block for block the same loads. 2000 steps of `2.5_2`: 6.3 s to 2.8 s, `2.5_0`: 0.92 to 0.49 s, `3.33_0`: 1.40 to 0.86 s, `3.0_1`: 2.48 to 1.41 s.
+
+- Power that is nowhere yet had a board of its own for every kind of it (hundreds, with links). Now only what is there has one.
+- Which sides of a block an observer can face was asked for places that cost too much anyway.
+- Stand-ins were looked for in the whole flyer and not only near the new piston, and when a block carries a piston was worked out anew every time.
+
+Later that night: power through other segments is tried in every turn again. One turn in four was the only one of these changes that can cost quality, and **long builds are what counts**. Without it the flyers are the same as before all speed-ups, in a quarter less time.
+
+Old for 150000 steps against new (one in four) for 50000: +0.07 +- 0.03 at 2.5, +0.09 +- 0.08 at 3, +0.17 +- 0.11 at 3.33 bps, time x1.3 to x1.5. Three times the steps for the old one, so this says nothing about quality with the same steps.
+
+## Plan (agreed on 2026-12-30)
+
+1. Quality version: all tests, push; old against new with the same long steps.
+2. Go on from the record flyers with the new builder.
+3. `choose.py`: many graphs, not only those that the estimate likes, each built shortly and long; some made for the tricks.
+4. From these: which way to choose graphs is best in the same time: the estimate, very short builds, or both?
+5. Teach the estimate and the designs what the tricks do; it stays only if it helps for graphs that it has not seen.
+6. Put the best way into `breed.py`, perhaps with now and then a graph that the estimate dislikes.
+7. A search with that at 3.33 and 3 bps.

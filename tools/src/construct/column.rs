@@ -400,7 +400,7 @@ impl<'a> Arrow<'a> {
         column.parts.iter().zip(&column.waits).any(|(&(m, way), wait)| {
             let p = &mut self.parts[m][way];
             let key = (atom, (i32::from(side), 0), dx);
-            if matches!(atom, Atom::Power(..) | Atom::Point(..) | Atom::Through(_)) {
+            if atom.is_power() {
                 let wrong = p.wrong.entry(key).or_insert_with(|| p.piston.roles.iter().map(|role| world.trouble_in(atom, &p.piston, role, side, dx)).collect());
                 !wrong.iter().zip(wait).all(|(wrong, wait)| wrong.within(wait))
             } else {

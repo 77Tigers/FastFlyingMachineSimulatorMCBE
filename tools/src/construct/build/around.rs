@@ -172,17 +172,22 @@ impl Builder<'_> {
         // What more blocks cost, at hand for the first ones.
         let table: Vec<[f64; 16]> = (0..self.n).map(|s| std::array::from_fn(|c| self.price.extra(loads, s, c as u16))).collect();
         let extra = |s: usize, c: u16| table[s].get(c as usize).copied().unwrap_or_else(|| self.price.extra(loads, s, c));
-        // Where the power is that they want.
+        // Where the power is that they want. Most of it is nowhere yet, so it is met nowhere.
         let mut sources: Vec<(Atom, Vec<u64>)> = vec![];
-        let power: Vec<usize> = around.wants.iter().map(|want| want.feed.map_or(0, |feed| sources.iter().position(|s| s.0 == feed).unwrap_or_else(|| {
-            let mut board = w.board();
-            atoms.iter().filter(|a| a.0 == feed).for_each(|a| w.set(&mut board, a.1));
-            sources.push((feed, board));
-            sources.len() - 1
-        }))).collect();
-        // Power that is nowhere yet is met nowhere.
-        let absent: Vec<bool> = around.wants.iter().zip(&power).map(|(want, &p)| want.feed.is_some() && sources[p].1.iter().all(|&bits| bits == 0)).collect();
+        for &(atom, at) in atoms.iter().filter(|a| a.0.is_power()) {
+            let i = sources.iter().position(|s| s.0 == atom).unwrap_or_else(|| {
+                sources.push((atom, w.board()));
+                sources.len() - 1
+            });
+            w.set(&mut sources[i].1, at);
+        }
+        let power: Vec<Option<usize>> = around.wants.iter().map(|want| want.feed.and_then(|feed| sources.iter().position(|s| s.0 == feed))).collect();
+        let absent: Vec<bool> = around.wants.iter().zip(&power).map(|(want, p)| want.feed.is_some() && p.is_none()).collect();
         let (linked, wants): (Vec<usize>, Vec<usize>) = wants.iter().partition(|&&i| around.wants[i].link.is_some());
+        // Which of them can be somewhere, and where those are in a row of `masks`.
+        let some: Vec<usize> = (0..=around.wants.len()).filter(|&i| !absent.get(i).is_some_and(|&absent| absent)).collect();
+        let mut slot = vec![None; count];
+        some.iter().enumerate().for_each(|(k, &i)| slot[i] = Some(k));
         // Most of those that face something of another segment are too far away.
         let mut faced: Vec<Arc<[u8]>> = vec![Arc::default(); around.wants.len()];
         for &i in &linked {
@@ -192,7 +197,7 @@ impl Builder<'_> {
         let mask = |i: usize, lane: usize, k: usize| {
             let want = &around.wants[i];
             let board = match want.feed {
-                Some(_) => &sources[power[i]].1,
+                Some(_) => &sources[power[i].expect("absent power has no mask")].1,
                 None if want.what == GLUE => &costs[want.near.segment].glue,
                 None if want.what == ANY => &costs[want.near.segment].any,
                 None => return u64::MAX,
@@ -268,6 +273,8 @@ impl Builder<'_> {
         };
         // First what every place costs at least, so that the cheap ones come first and most of the others need no prices.
         let (mut masks, mut spare, mut places) = (vec![], vec![u64::MAX; count + groups.len()], vec![]);
+        absent.iter().zip(&mut spare).filter(|one| *one.0).for_each(|(_, mask)| *mask = 0);
+        let looked: Vec<usize> = wants.iter().chain(&linked).copied().filter(|&i| !absent[i]).collect();
         area.lanes(w, |lane, i| for k in 0..words {
             for &c in &contacts { spare[c] = mask(c, lane, k); }
             let mut inside = area.bits(w, k);
@@ -277,8 +284,7 @@ impl Builder<'_> {
             if contacts.iter().all(|&c| spare[c] & inside == 0) {
                 continue;
             }
-            for &i in &wants { spare[i] = if absent[i] { 0 } else { mask(i, lane, k) }; }
-            for &i in &linked { spare[i] = if absent[i] { 0 } else { mask(i, lane, k) }; }
+            for &i in &looked { spare[i] = mask(i, lane, k); }
             let mut any = 0;
             for (g, &(needs, _)) in groups.iter().enumerate() {
                 let needs = &around.needs[needs];
@@ -297,21 +303,31 @@ impl Builder<'_> {
                     places.push(Place { least, lane, x, at: (i, w.x(x)), masks: masks.len() });
                 }
             });
-            if any != 0 { masks.extend_from_slice(&spare); }
+            if any != 0 {
+                masks.extend(some.iter().map(|&i| spare[i]));
+                masks.extend_from_slice(&spare[count..]);
+            }
         });
         places.sort_unstable_by(|a, b| a.least.total_cmp(&b.least));
         let mut prices = vec![0.0; count];
+        // What can power each group: what is there, new blocks, and new ones that go through a block of another segment.
+        let power: Vec<[Vec<usize>; 3]> = groups.iter().map(|g| {
+            let feeds = || around.needs[g.0].feeds.iter().map(|&f| f as usize);
+            let far = |f: &usize| around.wants[*f].link.is_some();
+            [feeds().filter(|&f| !absent[f]).collect(), feeds().filter(|f| !far(f)).collect(), feeds().filter(far).collect()]
+        }).collect();
         for &Place { least: lower, lane, x, at, masks: from } in &places {
             if best.get(tries - 1).is_some_and(|last| lower > last.0) || lower > room && (self.settled || !best.is_empty()) {
                 break;
             }
-            let has = |i: usize| masks[from + i] >> (x % 64) & 1 == 1;
+            let bit = |k: usize| masks[from + k] >> (x % 64) & 1 == 1;
+            let has = |i: usize| slot[i].is_some_and(bit);
             for &i in if lower > room { &[][..] } else { &wants } {
                 // A shared block that is not there comes from `repower` only.
                 let shut = !has(i) && matches!(around.wants[i].feed, None | Some(Atom::Shared(_)));
                 prices[i] = if shut { f64::INFINITY } else { price(i, lane, x, at) };
             }
-            for (g, (needs, alikes)) in groups.iter().enumerate().filter(|g| has(count + g.0)) {
+            for (g, (needs, alikes)) in groups.iter().enumerate().filter(|g| bit(some.len() + g.0)) {
                 let needs = &around.needs[*needs];
                 let front = front(needs, lane, x);
                 if front == f64::INFINITY {
@@ -321,11 +337,10 @@ impl Builder<'_> {
                     if best.is_empty() { heavy.extend(alikes.iter().map(|alike| (&alike.options[..], at))); }
                     continue;
                 }
-                let met = needs.feeds.is_empty() || needs.feeds.iter().any(|&f| has(f as usize));
-                let power = if met { 0.0 } else {
-                    let (far, near): (Vec<usize>, Vec<usize>) = needs.feeds.iter().map(|&f| f as usize).partition(|&f| around.wants[f].link.is_some());
-                    let least = near.into_iter().map(|f| prices[f]).fold(f64::INFINITY, f64::min);
-                    far.into_iter().fold(least, |least, f| through(f, at, least))
+                let [there, near, far] = &power[g];
+                let power = if needs.feeds.is_empty() || there.iter().any(|&f| has(f)) { 0.0 } else {
+                    let least = near.iter().map(|&f| prices[f]).fold(f64::INFINITY, f64::min);
+                    far.iter().fold(least, |least, &f| through(f, at, least))
                 };
                 for alike in alikes {
                     let full = best.len() == tries;

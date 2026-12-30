@@ -125,6 +125,13 @@ pub enum Atom {
 /// So long after it fired a piston can be moved.
 const IN: i32 = 4;
 
+impl Atom {
+    /// Does it power pistons?
+    pub fn is_power(self) -> bool {
+        matches!(self, Atom::Power(..) | Atom::Point(..) | Atom::Through(_) | Atom::Shared(_))
+    }
+}
+
 /// How far a piston is, so many ticks after it fired: 0 it fires, 1 it is out, for as long as power holds it there, 2 it retracts, 3 it comes in. From 4 on
 /// it can be moved.
 pub fn since(ticks: i32, hold: i32) -> i32 {
@@ -586,7 +593,7 @@ impl World {
 
     /// Does it when the piston fires this shot, and as long as it has to stay out?
     pub fn fires_for(&self, shot: Shot, a: Atom, q: &Piston, role: &Role, side: bool, d: i32) -> bool {
-        if !matches!(a, Atom::Power(..) | Atom::Point(..) | Atom::Through(_) | Atom::Shared(_)) { return false; }
+        if !a.is_power() { return false; }
         [shot.fire].into_iter().chain(shot.fire + 2..shot.back()).all(|t| self.feeds(a, q.face, side, d + self.made(a, 0, t) - role.at(t), t))
     }
 
