@@ -3,7 +3,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {identify,movesOf,applyMoves} from './blocks.js';
+import {identify,movesOf,applyMoves,shovedBy} from './blocks.js';
 import {recorder,inCycle} from './cycle.js';
 import {layout,distance,pureRing} from './view.js';
 import {mainRing,bodiesOf} from './view.js';
@@ -248,6 +248,14 @@ test('a flyer that repeats itself in half the cycle that it was drawn with is sh
   assert.deepEqual([got.cycle,got.cycles,got.nodes.map(({moves,word})=>[moves,word.join('')]),got.edges],[8,50,[[2,'10001000'],[2,'00100010']],[{src:0,dst:1,kind:'push',moves:1,ticks:[2,6]}]]);
   assert.deepEqual(inCycle(got,4).nodes,run.nodes); // and back
   assert.equal(inCycle(run,4),run);assert.equal(inCycle(run,6),run); // 6 is not a cycle of it
+});
+
+test('who shoves another body along gets the arrow, not the piston that fires',()=>{
+  // The piston at 0 pushes the slime. That carries the piston at 3,1, which has the honey right in front of it; the slime at the end is pushed by the honey itself.
+  const cells=flyer({'0,0,0':piston({state:1}),'2,0,0':SLIME|MOVING,'3,0,0':SLIME|MOVING,'3,1,0':piston()|MOVING,'4,1,0':HONEY|MOVING,'5,1,0':SLIME|MOVING},{'0,0,0':['2,0,0','3,0,0','3,1,0','4,1,0','5,1,0']});
+  const {at,bodyOf,bodies}=identify(cells),[move]=movesOf(cells);applyMoves(at,[move],true);
+  const x=b=>bodies[b].x,shoved=[...shovedBy(move,at,bodyOf)].map(([dst,[src,by]])=>[x(src),x(dst),bodyOf[by]<0]);
+  assert.deepEqual(shoved,[[2.5,4,true],[4,5,false]]);
 });
 
 test('one piston that is brought by chance does not hide the cycle of the others',()=>{

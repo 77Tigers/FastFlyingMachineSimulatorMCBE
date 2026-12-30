@@ -2,7 +2,7 @@
 // per cycle made by pistons that X brought there. If X1 and X2 take turns at that by chance, they have a line to a dot, and the arrow comes from that.
 import {parseFlyer} from '../flyer-io.js?v=__IO_HASH__';
 import {dotNumber} from './estimate.js?v=__GRAPH_HASH__';
-import {identify,movesOf,applyMoves} from './blocks.js?v=__GRAPH_HASH__';
+import {identify,movesOf,applyMoves,shovedBy,beside} from './blocks.js?v=__GRAPH_HASH__';
 
 const WARM=200,SHORT=600,LONG=6200,MOST=6;
 
@@ -30,16 +30,20 @@ export function recorder(bytes){
       origin=origin.map((value,i)=>value-shift[i]);
       for(const list of moved)list.push(0);
       const flyer=parseFlyer(bytes),moves=movesOf(flyer,origin);
-      for(const {piston,pull,from} of moves){
-        const actor=at.get(piston);
+      for(const move of moves){
+        const {piston,pull,from}=move,own=new Set(from),actor=at.get(piston);
         if(from.length>heaviest){heaviest=from.length;top={piston:actor,blocks:from.map(pos=>at.get(pos)),pull};}
         if(actor!==undefined)most.set(actor,Math.max(most.get(actor)||0,from.length));
         const ids=from.map(pos=>at.get(pos)).filter(id=>id!==undefined);
         const hit=[...new Set(ids.map(id=>bodyOf[id]).filter(b=>b>=0))].sort((a,b)=>a-b);
         if(!hit.length)continue;
         for(const b of hit){moved[b][tick]=1;loads[b].push([tick,from.length]);}
-        if(actor!==undefined)add(acts,actor,[tick,hit,pull]);
-        for(const id of ids)if(bodyOf[id]<0)add(rides,id,[tick,hit]);
+        if(actor!==undefined)add(acts,actor,[tick,hit,pull,hit.length>1?shovedBy(move,at,bodyOf):new Map()]);
+        for(const pos of from){ // with the bodies that it hangs on, or just with all if something pushes it
+          const id=at.get(pos);if(id===undefined||bodyOf[id]>=0)continue;
+          const on=hit.length>1?hit.filter(b=>beside(pos).some(next=>own.has(next)&&bodyOf[at.get(next)]===b)):hit;
+          add(rides,id,[tick,on.length?on:hit]);
+        }
       }
       applyMoves(at,moves);tick++;
     },
@@ -49,16 +53,19 @@ export function recorder(bytes){
         // A push can move several bodies at once. The piston belongs to the one
         // common to all its pushes, else to the one it moves most often.
         const count=new Map();
-        for(const [,hit] of list)for(const b of hit)count.set(b,(count.get(b)||0)+1);
+        for(const [,hit,,shoved] of list)for(const b of hit)if(!shoved.has(b))count.set(b,(count.get(b)||0)+1);
         const owner=[...count].sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0][0];
         const ridden=rides.get(piston)||[],alone=new Map();
         for(const [,hit] of ridden)if(hit.length===1)alone.set(hit[0],(alone.get(hit[0])||0)+1);
         let next=0,bringer=owner;
-        for(const [t,hit,pull] of list){
+        for(const [t,hit,pull,shoved] of list){
           for(;next<ridden.length&&ridden[next][0]<t;next++)if(!ridden[next][1].includes(owner))
             bringer=ridden[next][1].reduce((a,b)=>(alone.get(b)||0)>(alone.get(a)||0)?b:a);
           if(t<WARM||bringer===owner)continue;
-          for(const dst of hit)if(dst!==bringer)add(events,`${bringer}>${dst}:${pull}`,[t,piston]); // one arrow for each body it moves
+          for(const dst of hit){ // an arrow for each body that it moves, from the one that shoves it if it does not move that itself
+            const [src,by,how]=shoved.has(dst)?[...shoved.get(dst),false]:[bringer,piston,pull];
+            if(dst!==src)add(events,`${src}>${dst}:${how}`,[t,by]);
+          }
         }
       }
       // Pistons that fire once in several cycles: those together are the cycle.
