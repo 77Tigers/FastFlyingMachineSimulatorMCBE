@@ -141,7 +141,7 @@ class Search:
         best, seen = (math.inf, None), set()
         for graph in map(self.space.graph, self.tries(kind, what, rng)):
             name = name_of(graph)
-            if name not in seen and name not in self.known and graphs.whole(graph) and (said := graphs.estimate(self.space.exe, graph)):
+            if name not in seen and name not in self.known and graphs.whole(graph) and (said := graphs.estimate(self.space.exe, graph)) and 'text' in said['timing']:  # without a timing it cannot be built
                 best = min(best, (said['burden'], graph), key=lambda one: one[0])
             seen.add(name)
             if time.time() > enough:
