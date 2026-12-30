@@ -201,3 +201,19 @@ A build of 4,000 steps already told most of what a long one does, so the search 
 | 3.33 bps | 14.75, 14.75 | 14.80, 14.75 |
 
 At 3 bps both new ones are better than both old ones, at 3.33 it is a tie. Two seeds are few. The new search does 3 to 15 times as many builds.
+
+## The best graphs of the database, built anew
+
+`anew.py`, the 120 lightest graphs of each speed with 12,000 steps from nothing:
+
+- 3 bps: `2bba9b2fccbe` (15 segments) ended at level 10.00 where the database had 10.5: 11, eleven times 10, 9 9 8. One block too many for a PL10 with 15 segments; the PL10 records have 19 and 21. It was a lucky build: 8 other seeds gave 10.67 to 11.0 (old builder 10.5 to 11.0), and 4 times 30,000 more steps from it changed nothing, with either builder.
+- 3.33 bps: the best was 14.50, the database has 13.86. Much shorter builds than those of the database, so this says nothing about the tricks.
+
+## Graphs without a timing
+
+An estimate can say `burden` 17 for a graph for which it finds no timing (`"reason":"power"`), and `burden` 20 is good at 3.33 bps. Such a graph cannot be built. All 4 graphs that failed had no timing, all 707 that were built had one. They came from changing designs for long (`polish.py`), as a later change can take away one tick of a bump, which needs all of its ticks.
+`breed.py` now leaves them out.
+
+## Changing a design before it is built: no gain
+
+`polish.py`: with the same 400 graphs asked, either the best of 400 designs, or the best of 100 and then 300 changes of it, keeping what has less burden. 12,000 steps, polished - random: 3.33 bps -0.03 +- 0.16 (11 pairs, and 4 more that failed for the reason above), 3 bps -0.06 +- 0.12 (16 pairs). The lightest flyers are not from the polished ones. Not applied. The run was cut off by a crash of the computer at 07:00 (24 pairs each were planned), so a small gain is not excluded.
