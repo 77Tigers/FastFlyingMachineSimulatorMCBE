@@ -7,7 +7,7 @@
 use super::behaviours::{behaviours, Behaviour, Job};
 use super::build::{code, Quick};
 use super::bits::{covers, sorted, Bits};
-use super::layout::{step, Lane};
+use super::layout::{step, Kind, Lane};
 use super::physics::{Atom, Carry, Link, On, Piston, Role, Shot, Track, World};
 use super::plan::{Feed, Near, Plan, Share, Spot};
 use super::timing::{Timing, Without};
@@ -130,8 +130,11 @@ impl Known {
         let found = Arc::clone(self.0.lock().unwrap().entry((job.pull, from(job.victim), others)).or_default());
         let found = found.get_or_init(|| {
             let (mut world, job) = (World::new(c, words), Job { victim: 0, tick: 0, ..job });
-            (1..world.segments.len()).for_each(|to| relays(&mut world, without, to, &[job]));
-            behaviours(&world, job, &job.volleys(&world.segments[0]), Some(&feeds(&world, without)))
+            (0..world.segments.len()).for_each(|to| relays(&mut world, without, to, &[job]));
+            // Here it does not matter what the power goes through.
+            let mut feeds = feeds(&world, without);
+            feeds.dedup_by(|b, a| b.relay.is_some() && b.relay == a.relay && b.near == a.near);
+            behaviours(&world, job, &job.volleys(&world.segments[0]), Some(&feeds))
         });
         let back = |ticks: &Bits| Track::later(c, ticks, -job.tick);
         // The first of its moves in this cycle is the one that was asked for.
@@ -210,24 +213,33 @@ pub(super) fn arrow(plan: &mut Plan, timing: &Timing, known: &Known) {
 fn feeds(world: &World, without: Without) -> Vec<Feed> {
     let mut out = vec![];
     for segment in 0..world.segments.len() {
-        for (on, glue, direct, block) in [(On::Still, false, false, "redstone"), (On::Still, true, false, "rod"), (On::Pulse, true, false, "observer"), (On::Pulse, false, true, "observer")] {
+        let glue = Some(Kind::Glue);
+        for (on, through, direct, block) in [(On::Still, None, false, "redstone"), (On::Still, glue, false, "rod"), (On::Pulse, glue, false, "observer"), (On::Pulse, None, true, "observer")] {
             let sides = if direct { &[false][..] } else { &[true, false] }.iter().filter(|_| !without.has(block));
-            out.extend(sides.map(|&side| Feed { on, direct, glue, near: Near { segment, side, dx: 0 }, relay: None }));
+            out.extend(sides.map(|&side| Feed { on, direct, through, near: Near { segment, side, dx: 0 }, relay: None }));
         }
     }
     for (r, link) in world.relays.iter().enumerate() {
-        out.extend([true, false].map(|side| Feed { on: link.on, direct: false, glue: true, near: Near { segment: link.to, side, dx: 0 }, relay: Some(r) }));
+        for side in [true, false] {
+            out.extend(passers(world, without, *link).map(|kind| Feed { on: link.on, direct: false, through: Some(kind), near: Near { segment: link.to, side, dx: 0 }, relay: Some(r) }));
+        }
     }
     out
 }
 
-/// What may power these pistons through the glue of this segment: an observer or a lightning rod of another one that faces it.
+/// What this link can go through. Glue of the same segment is no link.
+fn passers(world: &World, without: Without, link: Link) -> impl Iterator<Item = Kind> + '_ {
+    let fits = move |&kind: &Kind| if kind == Kind::Glue { link.from != link.to } else { !without.bars(kind, true) };
+    [Kind::Glue, Kind::Stone, Kind::Terracotta].into_iter().filter(fits).filter(move |&kind| world.may_face(link, kind, true))
+}
+
+/// What may power these pistons through a block of this segment: an observer or a lightning rod that faces it.
 fn relays(world: &mut World, without: Without, to: usize, jobs: &[Job]) {
     for (on, block) in [(On::Still, "rod"), (On::Pulse, "observer")] {
-        for from in (0..world.segments.len()).filter(|&s| s != to && !without.has(block)) {
+        for from in (0..world.segments.len()).filter(|_| !without.has(block)) {
             for t in jobs.iter().flat_map(|job| job.shots(&world.segments[job.victim])).map(|shot| shot.fire.rem_euclid(world.c)).collect::<Vec<_>>() {
                 let link = Link { from, on, to, ahead: world.segments[to].made(t) - world.segments[from].made(t) };
-                if world.powers(from, on, t) && !world.segments[to].goes(t - 1) && !world.relays.contains(&link) && world.may_face(link, true) {
+                if world.powers(from, on, t) && !world.segments[to].goes(t - 1) && !world.relays.contains(&link) && passers(world, without, link).next().is_some() {
                     world.relays.push(link);
                 }
             }
@@ -243,7 +255,7 @@ impl<'a> Arrow<'a> {
             let (Near { segment, side, .. }, first) = (feed.near, arrow.feeds.len());
             for p in parts.iter_mut().flatten() {
                 let dx = world.beside(segment, p.role(), feed.gap(p.piston.face));
-                let fits = |p: &Part| p.waits(feed.atom(), world, side, dx, ticks) && !(feed.glue && world.trouble(Atom::Glue(segment), &p.piston, side, dx).next().is_some());
+                let fits = |p: &Part| p.waits(feed.atom(), world, side, dx, ticks) && feed.passer().is_none_or(|block| world.trouble(block, &p.piston, side, dx).next().is_none());
                 if world.fires(feed.atom(), &p.piston, p.role(), side, dx) && fits(p) {
                     let known = arrow.feeds[first..].iter().position(|f| f.near.dx == dx);
                     p.feeds.add(first + known.unwrap_or_else(|| {
@@ -403,7 +415,7 @@ impl<'a> Arrow<'a> {
         let (world, mut out) = (self.world, Vec::<(Piston, Spot)>::new());
         for row in 0..=self.rows() {
             // Longer rows only if nothing else always works.
-            let sure = |feed: &Feed| feed.relay.is_none_or(|r| world.may_face(world.relays[r], false));
+            let sure = |feed: &Feed| feed.relay.is_none_or(|r| world.may_face(world.relays[r], feed.through.expect("a relay goes through something"), false));
             if row > 1 && out.iter().any(|one| one.1.feeds.iter().any(sure)) || row > 0 && self.hit(column, (Atom::Solid(victim), here, row - 1)) {
                 break;
             }
@@ -460,8 +472,8 @@ impl<'a> Arrow<'a> {
         let mut out = vec![];
         for feed in column.feeds.iter().map(|k| self.feeds[k]).collect::<Vec<_>>() {
             let (lane, dx) = ((i32::from(feed.near.side), 0), feed.near.dx);
-            // Power through glue: that glue must not disturb the piston.
-            if !(self.hit(column, (feed.atom(), lane, dx)) || feed.glue && self.hit(column, (Atom::Glue(feed.near.segment), lane, dx))) {
+            // What it goes through must not disturb the piston.
+            if !(self.hit(column, (feed.atom(), lane, dx)) || feed.passer().is_some_and(|block| self.hit(column, (block, lane, dx)))) {
                 out.push(feed);
             }
         }
@@ -477,7 +489,7 @@ impl<'a> Arrow<'a> {
                 vec![(feed.atom(), here, dx), (Atom::Solid(s), l, x)]
             }).collect()
         } else {
-            let block = if feed.glue { Atom::Glue(s) } else { Atom::Solid(s) };
+            let block = feed.passer().unwrap_or(Atom::Solid(s));
             lanes(&feed.near).into_iter().map(|l| vec![(feed.atom(), l, dx), (block, l, dx)]).collect()
         }
     }

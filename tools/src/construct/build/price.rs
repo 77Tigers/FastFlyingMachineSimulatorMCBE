@@ -149,6 +149,16 @@ impl Builder<'_> {
         }
         let near = |p: &Placed| blocks.iter().any(|&(i, x)| (x - p.at.1).abs() <= self.tables.near && (i == p.at.0 || SIDE.iter().any(|&d| p.at.0.wrapping_add(d) == i)));
         changed.extend(old.pistons.iter().chain(&state.pistons).filter(|p| near(p)).map(column));
+        // What a piston pushes along weighs on what carries that one.
+        let every: Vec<&Placed> = old.pistons.iter().chain(&state.pistons).collect();
+        loop {
+            let before = changed.len();
+            for p in &every {
+                let pushed = |by: &&&Placed| by.at.0 == p.at.0 && by.at != p.at && changed.contains(&column(by)) && !self.shoved(p.spot, by.spot, by.at.1 - p.at.1).is_empty();
+                if !changed.contains(&column(p)) && every.iter().any(|by| pushed(&by)) { changed.push(column(p)); }
+            }
+            if changed.len() == before { break; }
+        }
         let [gone, come] = [old, state].map(|state| self.rides(state, &chains, |p| changed.contains(&column(p))));
         let mut ride: Vec<u16> = weights.1.iter().zip(gone.iter().zip(&come)).map(|(all, (gone, come))| all + come - gone).collect();
         let c = self.plan.world.c as usize;
@@ -187,6 +197,21 @@ impl Builder<'_> {
             let roles = self.tables.rides[column[0].1.spot].len();
             riders.column(roles, column.len(), roles.saturating_sub(column.len()));
             for (k, &(_, p)) in column.iter().enumerate() {
+                for by in state.pistons.iter().filter(|by| by.at.0 == p.at.0 && by.at != p.at) {
+                    let pushed = self.shoved(p.spot, by.spot, by.at.1 - p.at.1);
+                    if pushed.is_empty() { continue; }
+                    let carriers = self.all_carriers(state, by);
+                    let firing = |role: usize| {
+                        let mut left = role;
+                        self.plan.world.pistons[p.spot].firings().position(|roles| { let here = left < roles.len(); left = left.wrapping_sub(roles.len()); here }).expect("every role is of a firing")
+                    };
+                    for &(role, behind, ref ticks) in pushed.iter() {
+                        for (t, s) in ticks.iter().flat_map(|t| carriers[behind][t].iter().map(move |s| (t, s))) {
+                            let with = chains.iter().filter(|shove| (shove.with, shove.tick) == (s, t)).map(|shove| shove.of);
+                            with.chain([s]).for_each(|s| riders.add(k, firing(role), s, t / 64, 1 << (t % 64)));
+                        }
+                    }
+                }
                 let beside = SIDE.iter().map(|&d| (RIDE_BESIDE, glue.at(p.at.0.wrapping_add(d))));
                 for (kind, blocks) in beside.chain([(RIDE_GLUE, glue.at(p.at.0)), (RIDE_OTHER, others.at(p.at.0))]) {
                     for &(s, x) in blocks {

@@ -1,10 +1,17 @@
 //! Reads a flyer that exists as a state, so that the builder can go on from there.
-use super::{On, Plan, Layout, Bits, Mixer, HashSet, Tables, Builder, State, Lists, Job, Cell, Lane, number, MIDDLE, Kind, beyond, Source, Placed, glue, At, Few, Near, places};
+use super::{On, Plan, Layout, Bits, Mixer, HashSet, Tables, Builder, State, Lists, Job, Cell, Lane, number, MIDDLE, Kind, beyond, Source, Placed, glue, At, Few, Near, places, stand::StandIn};
 use crate::construct::{physics::{Piston, Track}, timing::Timing};
 use std::cmp::Reverse;
 
 /// How often to choose another one where several segments look the same, to find out which segment is which. It stops when every piston has its arrow.
 const TRIES: usize = 20;
+
+/// What carries a piston.
+enum Carrier {
+    Glue((usize, At)),
+    Block(usize),
+    Piston((usize, At)),
+}
 
 /// The layout with the segments of the plan, if it has any in common. Its clock may have to start later: a flyer is written as it is when
 /// the fewest blocks move.
@@ -196,43 +203,52 @@ impl Builder<'_> {
                 state.glue.push(c.segment, place(c.lane, c.x));
             }
         }
+        let wires: Vec<(usize, At)> = layout.cells.iter().filter(known).filter(|c| matches!(c.kind, Kind::Stone | Kind::Terracotta)).map(|c| (c.segment, place(c.lane, c.x))).collect();
         for c in layout.cells.iter().filter(known) {
             let at = place(c.lane, c.x);
             let through = if let Kind::Observer(d) | Kind::Rod(d) = c.kind { Some(beyond(at, d)).filter(|g| state.glue[c.segment].contains(g)) } else { None };
-            // Or glue of another segment that passes it on, if the plan knows that.
+            // Or something else that passes it on, if the plan knows that.
             let far = if let (Kind::Observer(d) | Kind::Rod(d), None) = (c.kind, through) {
                 plan.world.relays.iter().enumerate().filter(|(_, l)| l.from == c.segment && (l.on == On::Pulse) == matches!(c.kind, Kind::Observer(_)))
-                    .map(|(r, l)| (r, l.to, { let to = beyond(at, d); (to.0, to.1 - l.ahead) })).find(|(_, to, glue)| state.glue[*to].contains(glue))
+                    .map(|(r, l)| (r, l.to, { let to = beyond(at, d); (to.0, to.1 - l.ahead) })).find(|(_, to, at)| state.glue[*to].contains(at) || wires.contains(&(*to, *at)))
             } else { None };
             if c.kind != Kind::Glue && !plan.without.bars(c.kind, true) {
                 state.sources.push(Some(Source { segment: c.segment, kind: c.kind, at, through: through.or(far.map(|f| f.2)), relay: far.map(|f| f.0) }));
             }
         }
         let mut taken = vec![false; layout.pistons.len()];
-        for (g, group) in plan.groups.iter().enumerate() {
-            for (k, share) in group.shares.iter().enumerate() {
-                let found: Vec<(usize, Placed)> = (0..taken.len()).filter(|&q| !taken[q])
-                    .filter_map(|q| Some((q, self.same(&state, layout, q, &share.spots, &place).ok()?))).collect();
-                // Whole columns only.
-                let column = |p: &Placed| plan.world.pistons[p.spot].column;
-                let Some(first) = found.first().map(|f| column(&f.1)) else { continue };
-                let count = share.pistons;
-                let found: Vec<_> = found.into_iter().filter(|f| column(&f.1) == first).take(count).collect();
-                let with = [&state.choice[g][..], &[k]].concat();
-                if found.len() < count || Self::left(group, &with).is_none() {
-                    continue;
-                }
-                state.choice.set(g, &with);
-                for (i, (q, placed)) in found.into_iter().enumerate() {
-                    taken[q] = true;
-                    state.pistons.push(Placed { job: (g, k, i), orbit: state.orbits, ..placed });
-                    state.orbits += 1;
+        // Some can only be there when others are.
+        loop {
+            let (before, stand) = (state.pistons.len(), self.stand_ins(&state));
+            for (g, group) in plan.groups.iter().enumerate() {
+                for (k, share) in group.shares.iter().enumerate() {
+                    let found: Vec<(usize, Placed)> = (0..taken.len()).filter(|&q| !taken[q])
+                        .filter_map(|q| Some((q, self.same(&state, &stand, layout, q, &share.spots, &place).ok()?))).collect();
+                    // Whole columns only.
+                    let column = |p: &Placed| plan.world.pistons[p.spot].column;
+                    let Some(first) = found.first().map(|f| column(&f.1)) else { continue };
+                    let count = share.pistons;
+                    let found: Vec<_> = found.into_iter().filter(|f| column(&f.1) == first).take(count).collect();
+                    let with = [&state.choice[g][..], &[k]].concat();
+                    if found.len() < count || Self::left(group, &with).is_none() {
+                        continue;
+                    }
+                    state.choice.set(g, &with);
+                    for (i, (q, placed)) in found.into_iter().enumerate() {
+                        taken[q] = true;
+                        state.pistons.push(Placed { job: (g, k, i), orbit: state.orbits, ..placed });
+                        state.orbits += 1;
+                    }
                 }
             }
+            if state.pistons.len() == before {
+                break;
+            }
         }
+        let stand = self.stand_ins(&state);
         for q in (0..taken.len()).filter(|&q| !taken[q]) {
             let groups = plan.groups.iter().filter(|g| g.victim == layout.world.pistons[q].victim);
-            let why = groups.flat_map(|g| &g.shares).map(|share| self.same(&state, layout, q, &share.spots, &place).err()).min();
+            let why = groups.flat_map(|g| &g.shares).map(|share| self.same(&state, &stand, layout, q, &share.spots, &place).err()).min();
             missed(q, match why {
                 None => "its segment is not pushed or pulled",
                 Some(None) => "the others of its column are missing",
@@ -264,7 +280,7 @@ impl Builder<'_> {
         if todo.iter().any(|job| plan.fixed[plan.groups[job.0].victim]) {
             return None;
         }
-        self.remove(&mut state, |_| false);
+        todo.extend(self.remove(&mut state, |_| false).1);
         state.joined = before;
         if let Err(s) = self.rejoin(&mut state) {
             // It only fits where both are moved at once, and this plan does not do that.
@@ -277,7 +293,7 @@ impl Builder<'_> {
     }
 
     /// Piston q of the layout, if it is one of these spots. Otherwise what is missing, with a number that is higher the more is there.
-    fn same(&self, state: &State, layout: &Layout, q: usize, spots: &[usize], place: &dyn Fn(Lane, i32) -> At) -> Result<Placed, Reverse<(usize, &'static str)>> {
+    fn same(&self, state: &State, stand: &[StandIn], layout: &Layout, q: usize, spots: &[usize], place: &dyn Fn(Lane, i32) -> At) -> Result<Placed, Reverse<(usize, &'static str)>> {
         let (plan, real) = (self.plan, &layout.world.pistons[q]);
         let lives = |p: &Piston| {
             let mut all: Vec<_> = p.roles.iter().map(|r| (r.shots.clone(), r.track.moves.clone(), r.shoves.clone())).collect();
@@ -291,24 +307,31 @@ impl Builder<'_> {
                 return Err((0, "no piston of the plan spends the cycle like it"));
             }
             let at = (hit.0, hit.1 - want.contact);
-            let mut placed = Placed { job: (0, 0, 0), orbit: 0, spot, at, needs: Few::default(), source: 0, blocks: Few::default() };
+            let mut placed = Placed { job: (0, 0, 0), orbit: 0, spot, at, needs: Few::default(), source: 0, blocks: Few::default(), leans: Few::default() };
             for k in 0..want.plate {
-                placed.blocks.push(self.block(state, real.victim, (hit.0, hit.1 + k)).ok_or((1, "it pushes something else"))?);
+                let at = (hit.0, hit.1 + k);
+                match self.block(state, real.victim, at) {
+                    Some(block) => placed.blocks.push(block),
+                    None => placed.leans.push(self.passes(stand, spot, at).ok_or((1, "it pushes something else"))?),
+                }
             }
             let there = |n: &Near| places(at, n).find(|p| state.glue[n.segment].contains(p)).map(|p| (n.segment, p));
             let here = |n: &Near| (at.0, at.1 + n.dx);
             placed.needs.push(there(&Near { segment: real.victim, side: false, dx: want.contact + want.plate }).ok_or((1, "it pushes something else"))?);
             let cover = want.covers.iter().find_map(|set| set.iter().map(|n| match there(n) {
-                None if n.behind() => self.block(state, n.segment, here(n)).map(Err),
-                glue => glue.map(Ok),
+                None if n.behind() => self.block(state, n.segment, here(n)).map(Carrier::Block)
+                    .or_else(|| self.pushes(stand, spot, at, n.segment, here(n)).map(Carrier::Piston)),
+                glue => glue.map(Carrier::Glue),
             }).collect::<Option<Vec<_>>>());
             for block in cover.ok_or((2, "other glue carries it"))? {
                 match block {
-                    Ok(glue) => placed.needs.push(glue),
-                    Err(other) => placed.blocks.push(other),
+                    Carrier::Glue(glue) => placed.needs.push(glue),
+                    Carrier::Block(other) => placed.blocks.push(other),
+                    Carrier::Piston(other) => placed.leans.push(other),
                 }
             }
             placed.source = state.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).any(|a| want.fed(at, a)))).ok_or((3, "something else powers it"))?;
+            self.wire(state, placed.source).into_iter().for_each(|wire| placed.blocks.push(wire));
             Ok(placed)
         };
         let mut far = (0, "no piston of the plan spends the cycle like it");
@@ -436,7 +459,7 @@ mod tests {
         // Half of the segments have to come back.
         let gone = |p: &Placed| [plan.spots[p.spot].source, plan.world.pistons[p.spot].victim].iter().any(|&s| s >= 10);
         let todo: Vec<Job> = state.pistons.iter().filter(|p| gone(p)).map(|p| p.job).collect();
-        assert!(builder.remove(&mut state, gone));
+        assert!(builder.remove(&mut state, gone).0);
         let (next, left) = builder.planned(Some((&state, &todo))).unwrap();
         assert!(!state.pistons.is_empty() && left.len() < todo.len() / 4);
         assert_eq!(next.pistons.len() + left.len(), layout.pistons.len());

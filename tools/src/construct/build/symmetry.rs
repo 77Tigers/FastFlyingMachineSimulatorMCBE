@@ -467,7 +467,13 @@ impl Builder<'_> {
             let (group, share, i) = last.job;
             let (group, share) = next.image(k, (group, Some(share)), |_, to, (g, share)| Some((to.group[g]?, to.share[g][share?]?)))?;
             let job = (group, share?, i);
-            next.pistons.push(Placed { job, spot, at, needs, source: power, blocks, ..last });
+            // What it needs is there with all of its images.
+            let mut leans = last.leans;
+            for by in leans.iter_mut() {
+                let job = next.pistons.iter().find(|p| (p.spot, p.at) == *by)?.job;
+                *by = self.pistons(next, job, by.0, by.1)?.into_iter().find(|image| image.0 == k)?.1;
+            }
+            next.pistons.push(Placed { job, spot, at, needs, source: power, blocks, leans, ..last });
         }
         Some(())
     }
@@ -481,7 +487,8 @@ impl Builder<'_> {
             let middles = state.pistons.iter().filter(|q| q.spot == image).map(|q| (lane(q.at.0).0 - to.0, lane(q.at.0).1 - to.1));
             middles.into_iter().find_map(|middle| self.with(state, y, middle))
         })?;
-        self.remove(&mut next, |_| false).then_some(())?;
+        let (fits, lost) = self.remove(&mut next, |_| false);
+        (fits && lost.is_empty()).then_some(())?;
         (self.energy(&self.weights(&next)) <= self.energy(&self.weights(state)) + 1e-9).then_some(next)
     }
 

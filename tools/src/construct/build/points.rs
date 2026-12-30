@@ -8,7 +8,7 @@
 //!    Then all of it is connected (`route`).
 //!
 //! What was tried and measured: `flyers/WIP/experiments/builder_speed_20261219/point_layout/NOTES.md`.
-use super::{Area, Shove, Job, State, At, lane, Builder, HashMap, Near, Symmetry, MIDDLE, number, Atom, Placed, Few, places, On, Source, Kind, behind};
+use super::{Area, Shove, Job, State, At, lane, Builder, HashMap, Near, Symmetry, MIDDLE, number, Atom, Placed, Few, places, place::Fresh, On, Source, Kind, behind};
 use std::borrow::Cow;
 use std::ops::Range;
 
@@ -529,7 +529,7 @@ impl Builder<'_> {
         let (mut next, mut atoms) = (state.clone(), atoms.to_vec());
         atoms.push((Atom::Piston(spot), at));
         next.orbits += 1;
-        let mut new = Placed { job, orbit: next.orbits, spot, at, needs: Few::default(), source: 0, blocks: Few::default() };
+        let mut new = Placed { job, orbit: next.orbits, spot, at, needs: Few::default(), source: 0, blocks: Few::default(), leans: Few::default() };
         self.glue(&mut next, &mut atoms, victim, front)?;
         new.needs.push((victim, front));
         for k in 0..want.plate {
@@ -594,18 +594,19 @@ impl Builder<'_> {
         // Power: from what is there, else from the cheapest new block.
         let there = next.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).any(|a| want.fed(at, a))));
         new.source = if let Some(i) = there { i } else {
-            let mut options: Vec<(f64, Source)> = vec![];
+            let mut options: Vec<(f64, Fresh)> = vec![];
             for f in &want.feeds {
                 let s = f.near.segment;
                 let mut option = |kind, p, through: Option<At>| {
                     let blocks = if through.is_some() { far(&next, s, p) + 1.0 } else { far(&next, s, p).max(1.0) };
-                    options.push((slope[s] * (blocks + self.mixer.below(64) as f64 / 256.0), Source { segment: s, kind, at: p, through, relay: None }));
+                    options.push((slope[s] * (blocks + self.mixer.below(64) as f64 / 256.0), (Source { segment: s, kind, at: p, through, relay: None }, None)));
                 };
                 if let Some(r) = f.relay {
                     let new = self.facing(&next, at, f, r);
-                    options.extend(new.into_iter().map(|o| {
+                    options.extend(new.into_iter().map(|new| {
+                        let o = &new.0;
                         let blocks = slope[s] * far(&next, s, o.through.unwrap()) + slope[o.segment] * far(&next, o.segment, o.at).max(1.0);
-                        (blocks + self.mixer.below(64) as f64 / 256.0, o)
+                        (blocks + self.mixer.below(64) as f64 / 256.0, new)
                     }));
                     continue;
                 }
@@ -614,7 +615,7 @@ impl Builder<'_> {
                     continue;
                 }
                 for p in places(at, &f.near) {
-                    match (f.on, f.glue) {
+                    match (f.on, f.through.is_some()) {
                         (On::Still, false) => option(Kind::Redstone, p, None),
                         (On::Still, true) => option(Kind::Rod(0), p, Some(p)),
                         (On::Pulse, _) => option(Kind::Observer(0), p, Some(p)),
@@ -622,13 +623,11 @@ impl Builder<'_> {
                 }
             }
             options.sort_by(|a, b| a.0.total_cmp(&b.0));
-            let mut there = self.atoms(&next);
-            let (more, source) = options.into_iter().find_map(|(more, o)| Some((more, self.source(&mut next, &mut there, o)?)))?;
+            let (more, source) = options.into_iter().find_map(|(more, o)| Some((more, self.power(&mut next, &mut atoms, o)?)))?;
             cost += more;
-            atoms.extend(source.through.map(|g| (Atom::Glue(self.passer(&source)), g)).filter(|a| !atoms.contains(a)));
-            atoms.extend(Self::source_atoms(&source));
-            Self::add(&mut next, source)
+            source
         };
+        self.wire(&next, new.source).into_iter().for_each(|wire| new.blocks.push(wire));
         next.pistons.push(new);
         if state.symmetry.is_some() {
             self.repeat(state, &mut next)?;
@@ -718,7 +717,8 @@ impl Builder<'_> {
                 let powers = |p: &Placed| [p.source].iter().chain(p.blocks.iter()).any(|&i| base.sources[i].as_ref().is_some_and(|o| o.segment == s || self.passer(o) == s));
                 let own: Vec<&Placed> = base.pistons.iter().filter(|p| self.plan.may_change(p.spot)).filter(|p| p.needs.iter().any(|n| n.0 == s) || powers(p)).collect();
                 let (orbit, job) = own.get(self.mixer.below(own.len())).map(|p| (p.orbit, p.job))?;
-                for state in [&mut base, &mut next] { self.remove(state, |p| p.orbit == orbit); }
+                left.extend(self.remove(&mut next, |p| p.orbit == orbit).1);
+                self.remove(&mut base, |p| p.orbit == orbit);
                 left.push(job);
             }
             // The further around it, the more often it got stuck.

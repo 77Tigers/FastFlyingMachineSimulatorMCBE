@@ -378,7 +378,8 @@ impl Builder<'_> {
             }
             next.choice.set(g, shares);
         }
-        self.remove(&mut next, |p| gone.iter().any(|g| g.job == p.job)).then_some(())?;
+        let (fits, lost) = self.remove(&mut next, |p| gone.iter().any(|g| g.job == p.job));
+        (fits && lost.is_empty()).then_some(())?;
         self.rejoin(&mut next).ok()?;
         let mut atoms = self.atoms(&next);
         // Numbers that no other orbit has, as few as possible: this is done over and over.
@@ -401,18 +402,19 @@ impl Builder<'_> {
                     return Some(i);
                 }
                 let of = self.passer(source);
-                for (of, glue) in source.through.iter().flat_map(|&glue| next.blocks(of, glue)).collect::<Vec<_>>() {
+                // What else it goes through is there already.
+                for (of, glue) in source.through.iter().filter(|&&at| self.block(next, of, at).is_none()).flat_map(|&glue| next.blocks(of, glue)).collect::<Vec<_>>() {
                     self.glue(next, atoms, of, glue)?;
                 }
                 Self::source_atoms(source).all(|(a, at)| self.allowed(next, atoms, a, at)).then_some(())?;
                 atoms.extend(Self::source_atoms(source));
                 Some(Self::add(next, *source))
             };
-            let source = there(&mut next, &mut atoms, p.source)?;
             let mut blocks = Few::default();
             for &i in p.blocks.iter() {
                 blocks.push(there(&mut next, &mut atoms, i)?);
             }
+            let source = there(&mut next, &mut atoms, p.source)?;
             for &(s, at) in p.needs.iter() {
                 // At the end of a step there may be an image of the glue, but none of the piston.
                 for (s, at) in next.blocks(s, at).collect::<Vec<_>>() {

@@ -15,7 +15,7 @@ const SHOWS=['moves','length','possible','limit','live']; // the switches of the
 const SHOWN_VERSION=2;
 /** The blocks that a build may be without, in the order of `BLOCKS` in tools/src/construct/timing.rs: what the page calls them, and the kind of their
  * cells (256: the bit of a sticky piston). */
-const BLOCKS=[['slime','Slime',1],['honey','Honey',2],['piston','Piston',9],['sticky','Sticky piston',9|256],['redstone','Redstone block',6],['observer','Observer',7],['rod','Rod',8]];
+const BLOCKS=[['slime','Slime',1],['honey','Honey',2],['piston','Piston',9],['sticky','Sticky piston',9|256],['redstone','Redstone block',6],['observer','Observer',7],['rod','Rod',8],['stone','Smooth stone',3],['terracotta','Terracotta',5]];
 const shown=name=>$(`show-${name}`).checked;
 const nameOf=({src,dst,kind})=>`${src} ${kind} ${dst}`;
 const sameArrow=a=>b=>a.src===b.src&&a.dst===b.dst&&a.kind===b.kind;

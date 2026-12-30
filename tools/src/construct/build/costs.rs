@@ -1,11 +1,11 @@
 //! How many new blocks it takes to get a block of a segment to each place.
-use super::{Builder, State, At, Area, Window, KINDS, Costs, GLUE, ANY, PULSE, ROD, spread, OBSERVER, BLOCK, Kind};
+use super::{Builder, State, At, Area, Window, KINDS, Costs, GLUE, ANY, PULSE, ROD, spread, OBSERVER, BLOCK, SLICK, Kind};
 
 impl Builder<'_> {
     /// Fills `out` for segment s, for the kinds that it wants. `there`: its glue, and after that its ghosts. `free`: where its glue, any block, still
-    /// and pulsing power may be. `boards`: room to work in, all 0 before and after.
+    /// and pulsing power, and terracotta may be. `boards`: room to work in, all 0 before and after.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn costs(&self, state: &State, s: usize, there: &[At], area: &Area, w: &Window, boards: &mut [Vec<u64>; 4], free: [&[u64]; 4], want: [bool; KINDS], deep: u16, out: &mut Costs) {
+    pub(super) fn costs(&self, state: &State, s: usize, there: &[At], area: &Area, w: &Window, boards: &mut [Vec<u64>; 4], free: [&[u64]; 5], want: [bool; KINDS], deep: u16, out: &mut Costs) {
         // With so many new blocks it can only be in these lanes.
         let ghosts = &there[state.glue[s].len()..];
         let within = |blocks: u16| {
@@ -14,7 +14,7 @@ impl Builder<'_> {
             near
         };
         let mut near = within(0);
-        let [free, solid, still, pulse] = free;
+        let [free, solid, still, pulse, slick] = free;
         let [front, next, seen, hung] = boards;
         state.glue[s].iter().for_each(|&at| w.set(front, at));
         let mut cost = 0;
@@ -53,6 +53,10 @@ impl Builder<'_> {
             near.each(w, |i| {
                 if want[PULSE] {
                     out.set(PULSE, i, front[i] & pulse[i], cost + 1);
+                }
+                if want[SLICK] {
+                    let cells = front[i] << 1 | if i % w.words > 0 { front[i - 1] >> 63 } else { 0 };
+                    out.set(SLICK, i, cells & slick[i], cost + 1);
                 }
                 if want[ROD] {
                     out.set(ROD, i, front[i] & still[i], cost + 1);

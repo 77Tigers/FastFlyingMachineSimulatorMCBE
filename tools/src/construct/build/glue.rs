@@ -1,5 +1,5 @@
 //! The glue of one segment: what joins its pieces, and what it can do without.
-use super::{Bits, At, ROW, State, around, Builder, Area, Window, Atom, spread};
+use super::{Bits, At, ROW, State, Kind, around, holders, Builder, Area, Window, Atom, spread};
 
 /// So many times another path is looked for, if two materials are not enough for the first one.
 const AGAIN: usize = 3;
@@ -131,10 +131,10 @@ pub(super) fn pieces(glue: &[At]) -> Vec<usize> {
 
 /// Which of these blocks of segment s stay, if as many as possible go and all that stay hang together. `keep`: those that have to stay. `hung`:
 /// what hangs on the glue.
-fn thin<T: Set>(state: &State, s: usize, glue: &[At], keep: &[At], hung: &[At]) -> Vec<bool> {
+fn thin<T: Set>(state: &State, s: usize, glue: &[At], keep: &[At], hung: &[(Kind, At)]) -> Vec<bool> {
     let next_to = neighbours::<T>(glue);
     let fixed: T = which(glue, |at| keep.contains(&at));
-    let holds: Vec<T> = hung.iter().map(|&o| around(o)).map(|near| which(glue, |at| near.contains(&at))).collect();
+    let holds: Vec<T> = hung.iter().map(|&(kind, o)| holders(kind, o).collect::<Vec<_>>()).map(|near| which(glue, |at| near.contains(&at))).collect();
     // Blocks that are images of each other go together.
     let together: Vec<T> = glue.iter().enumerate().map(|(i, &at)| {
         let mut all = T::default();
@@ -166,8 +166,8 @@ impl Builder<'_> {
     pub(super) fn connect(&mut self, state: &mut State, s: usize) -> bool {
         if state.glue[s].is_empty() {
             // So far it is only a power block: start with glue beside that.
-            let Some(source) = Self::hung(state, s).first().copied() else { return true };
-            let (atoms, mut beside) = (self.atoms(state), around(source));
+            let Some((kind, source)) = Self::hung(state, s).first().copied() else { return true };
+            let (atoms, mut beside) = (self.atoms(state), holders(kind, source).collect::<Vec<_>>());
             self.mixer.shuffle(&mut beside);
             if !beside.iter().any(|&at| self.put(state, &atoms, s, at)) {
                 return false;
@@ -178,9 +178,9 @@ impl Builder<'_> {
             let glue = &state.glue[s];
             let pieces = pieces(glue);
             let mut goals: Vec<At> = glue.iter().zip(&pieces).filter(|p| *p.1 > 0).map(|p| *p.0).collect();
-            for source in Self::hung(state, s) {
-                if !around(source).iter().any(|at| glue.contains(at)) {
-                    goals.extend(around(source));
+            for (kind, source) in Self::hung(state, s) {
+                if !holders(kind, source).any(|at| glue.contains(&at)) {
+                    goals.extend(holders(kind, source));
                 }
             }
             if goals.is_empty() {
@@ -275,7 +275,7 @@ impl Builder<'_> {
             touched.iter().all(|&s| self.connect(next, s)).then_some(())?;
             self.repeat(&half, next)?;
         }
-        Some(())
+        self.stands_still(next).then_some(())
     }
 
     /// The glue of segment s that pistons need, or that power goes through, also where only its images have those.
@@ -285,8 +285,8 @@ impl Builder<'_> {
     }
 
     /// Where the blocks are that hang on the glue of segment s, also those that only its images have.
-    fn hung(state: &State, s: usize) -> Vec<At> {
-        state.seen(s, state.sources.iter().flatten().map(|o| (o.segment, o.at))).collect()
+    fn hung(state: &State, s: usize) -> Vec<(Kind, At)> {
+        state.sources.iter().flatten().flat_map(|o| state.seen(s, std::iter::once((o.segment, o.at))).map(|at| (o.kind, at))).collect()
     }
 
     /// Leaves only the glue of segment s that is needed.

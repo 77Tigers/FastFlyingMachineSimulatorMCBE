@@ -156,8 +156,8 @@ impl Builder<'_> {
         }
         let gone = Self::some(self.near(state, at).into_iter(), 1 + self.mixer.below(MOST_GONE));
         let mut next = state.clone();
-        self.remove(&mut next, |p| gone.iter().any(|g| g.0 == p.orbit));
-        self.insert_all(next, gone.into_iter().map(|g| g.1).collect(), most)
+        let (_, lost) = self.remove(&mut next, |p| gone.iter().any(|g| g.0 == p.orbit));
+        self.insert_all(next, gone.into_iter().map(|g| g.1).chain(lost).collect(), most)
     }
 
     /// Shares out some of the moves of a segment another way.
@@ -169,8 +169,9 @@ impl Builder<'_> {
         let gone: Vec<(usize, usize)> = gone.into_iter().filter_map(|share| state.shares(g, share)).flatten().collect();
         let mut next = state.clone();
         next.choice.retain(|g, share| !gone.contains(&(g, share)));
-        self.remove(&mut next, |p| gone.contains(&(p.job.0, p.job.1)));
-        let jobs = self.share(&mut next, g)?;
+        let (_, lost) = self.remove(&mut next, |p| gone.contains(&(p.job.0, p.job.1)));
+        let mut jobs = self.share(&mut next, g)?;
+        jobs.extend(lost);
         self.rejoin(&mut next).ok()?;
         self.insert_all(next, jobs, most)
     }

@@ -30,12 +30,13 @@ mod price;
 mod search;
 mod side;
 mod squeeze;
+mod stand;
 mod symmetry;
 mod tables;
 mod ties;
 pub mod trial;
 use around::{Around, Market};
-use board::{around, behind, lane, moved, number, places, spread, stamp, Area, At, Costs, Lanes, Window, ANY, BLOCK, FAR, GLUE, KINDS, MIDDLE, OBSERVER, PULSE, ROD, ROW, SIDE};
+use board::{around, behind, holders, lane, moved, number, places, spread, stamp, Area, At, Costs, Lanes, Window, ANY, BLOCK, FAR, GLUE, KINDS, MIDDLE, OBSERVER, PULSE, PLATE, ROD, ROW, SIDE, SLICK};
 use crew::Crew;
 use free::{Clashes, AT_HAND};
 use joints::{Joined, Shove};
@@ -91,9 +92,11 @@ struct Placed {
     at: At,
     /// Glue that it needs, with its segment. What its power goes through is not in here: that stays as long as the source, see `Builder::needed`.
     needs: Few<(usize, At)>,
-    /// The sources that it needs: its power, the redstone blocks that it pushes, and what pushes it from behind, if that is no glue.
+    /// The sources that it needs: its power, what that goes through, the redstone blocks that it pushes, and what pushes it from behind, if those are no glue.
     source: usize,
     blocks: Few<usize>,
+    /// The spots and places of other pistons that it needs, see `stand.rs`.
+    leans: Few<(usize, At)>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -101,7 +104,7 @@ struct Source {
     segment: usize,
     kind: Kind,
     at: At,
-    /// The glue that an observer or a lightning rod powers through, and which of `World::relays` that is if it is of another segment.
+    /// What an observer or a lightning rod powers through, and which of `World::relays` that is if it is not glue of the same segment.
     through: Option<At>,
     relay: Option<usize>,
 }
@@ -190,6 +193,8 @@ struct Builder<'a> {
     at_hand: Vec<cell::Cell<u64>>,
     /// For lists of new atoms, and which segments one stroke moves (`Joints::number`): what clashes with them, as if all glue was of different materials.
     clashes: HashMap<(Vec<usize>, Option<usize>), Clashes>,
+    /// See `Builder::shoved`: per two spots and how far they are apart.
+    shoved: cell::RefCell<HashMap<(usize, usize, i32), Arc<Vec<(usize, usize, Bits)>>>>,
     steps: usize,
     /// How many of the turns each squeezer gets, and the one that had the last turn.
     mix: Vec<usize>,
@@ -217,7 +222,7 @@ struct Builder<'a> {
 
 impl<'a> Builder<'a> {
     fn new(plan: &'a Plan, tables: &'a Tables, mix: &[usize], seed: u64) -> Self {
-        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, steps_further: false, shoving: false, points: false, loose: false, settled: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
+        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), shoved: cell::RefCell::default(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, steps_further: false, shoving: false, points: false, loose: false, settled: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
     }
 
     fn atoms(&self, state: &State) -> Vec<(Atom, At)> {
@@ -306,7 +311,7 @@ impl<'a> Builder<'a> {
             self.mixer.shuffle(&mut close);
             let close = Self::some(close.into_iter(), 1 + self.mixer.below(3));
             let mut state = now.0;
-            self.remove(&mut state, |p| close.iter().any(|c| c.0 == p.orbit));
+            todo.extend(self.remove(&mut state, |p| close.iter().any(|c| c.0 == p.orbit)).1);
             now = self.weigh(state);
             todo.push(job);
             todo.extend(close.into_iter().map(|c| c.1));

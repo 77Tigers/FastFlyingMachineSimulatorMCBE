@@ -59,6 +59,8 @@ impl std::fmt::Debug for Carry {
 }
 
 use super::bits::Bits;
+use super::layout::Kind;
+use super::plan::passer;
 
 /// When something moves: one step at each tick of `moves`, repeated every `c` ticks.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -264,7 +266,7 @@ pub struct Joint {
     pub blocks: Option<usize>,
 }
 
-/// What an observer or a lightning rod faces, when that belongs to another segment.
+/// What an observer or a lightning rod faces, when that is not glue of its own segment.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Link {
     pub from: usize,
@@ -287,15 +289,18 @@ impl World {
         }
     }
 
-    /// Can an observer or a lightning rod face this glue? Not if that is in its way at some other moment on every side. `joined`: when one stroke moves both
+    /// Can an observer or a lightning rod face this block? Not if that is in its way at some other moment on every side. `joined`: when one stroke moves both
     /// whenever both move.
-    pub fn may_face(&self, link: Link, joined: bool) -> bool {
+    pub fn may_face(&self, link: Link, kind: Kind, joined: bool) -> bool {
+        if link.from == link.to {
+            return true;
+        }
         let (from, to) = (&self.segments[link.from], &self.segments[link.to]);
         let together = from.moves.clone().and(&to.moves).iter().filter(|_| joined).map(|tick| Joint { of: 0, with: 1, tick, blocks: None }).collect();
         let both = World { together, ..World::new(self.c, vec![from.clone(), to.clone()]) };
         (0..6).any(|d| {
             let ((y, z), x) = super::layout::step((0, 0), link.ahead, d);
-            !both.clashes(Atom::Glue(1), Atom::Solid(0), (y, z) != (0, 0), x)
+            !both.clashes(passer(kind, 1), Atom::Solid(0), (y, z) != (0, 0), x)
         })
     }
 
@@ -584,10 +589,14 @@ fn pistons_clash(q: &Piston, qr: &Role, p: &Piston, pr: &Role, d: i32, t: i32) -
     let gap = d + pr.at(t) - qr.at(t);
     let one = |q: &Piston, qr: &Role, pr: &Role, gap: i32| {
         let (since, i) = (qr.since(t), t as usize);
-        (since <= 2 && (gap == q.face || (pr.track.goes(t) && gap + 1 == q.face)))
+        let (own, other) = (&qr.carry[i], &pr.carry[i]);
+        // One that is in can be pushed along by one that goes, whatever carries it besides, or by one that fires if only the victim of that carries it.
+        let ready = pr.track.goes(t) && pr.since(t) > 3 && !pr.track.goes(t - 1);
+        let along = ready && (other.any || !own.any && own.iter().all(|s| other.has(s)));
+        let through = ready && since == 0 && !q.sticky && (if other.any { other.has(q.victim) } else { other.alone() == Some(q.victim) });
+        (since <= 2 && ((gap == q.face && !through) || (pr.track.goes(t) && gap + 1 == q.face)))
             || (q.sticky && since == 2 && gap == 2 * q.face)
-            || (qr.track.goes(t) && gap == 1
-                && !(pr.track.goes(t) && qr.carry[i].alone().is_some() && qr.carry[i].alone() == pr.carry[i].alone()))
+            || (qr.track.goes(t) && gap == 1 && !along)
     };
     let arms = qr.since(t) <= 2 && pr.since(t) <= 2 && gap + p.face == q.face;
     gap == 0 || arms || one(q, qr, pr, gap) || one(p, pr, qr, -gap)

@@ -9,7 +9,8 @@ impl Builder<'_> {
     /// The segments that a piston holds together, with those that only power it.
     fn holds(&self, state: &State, p: &Placed) -> Vec<usize> {
         let powers = p.blocks.iter().chain([&p.source]).filter_map(|&i| state.sources[i].as_ref()).flat_map(|o| [o.segment, self.passer(o)]);
-        self.joint(p).into_iter().chain(p.needs.iter().map(|n| n.0)).chain(powers).collect()
+        let leans = p.leans.iter().filter_map(|&(spot, at)| state.pistons.iter().find(|q| (q.spot, q.at) == (spot, at))).flat_map(|q| self.joint(q).into_iter().chain(q.needs.iter().map(|n| n.0)));
+        self.joint(p).into_iter().chain(leans).chain(p.needs.iter().map(|n| n.0)).chain(powers).collect()
     }
 
     fn joint(&self, p: &Placed) -> [usize; 2] {
@@ -42,12 +43,14 @@ impl Builder<'_> {
         let side = if self.loose || state.symmetry.is_some() { None } else { self.side(state, joint) };
         let Some(side) = side.filter(|side| state.pistons.iter().filter(|p| side[self.joint(p)[0]]).count() > MOST_GONE) else { return self.replace(state, at, most) };
         self.steps += 1;
-        let between: Vec<Job> = state.pistons.iter().filter(|p| {
+        let mut between: Vec<Job> = state.pistons.iter().filter(|p| {
             let held = self.holds(state, p);
             held.iter().any(|&s| side[s]) && !held.iter().all(|&s| side[s])
         }).map(|p| p.job).collect();
         let mut next = state.clone();
-        self.remove(&mut next, |p| between.contains(&p.job)).then_some(())?;
+        let (fits, lost) = self.remove(&mut next, |p| between.contains(&p.job));
+        fits.then_some(())?;
+        between.extend(lost);
         let (axis, by) = (self.mixer.below(3), if self.mixer.below(2) == 0 { 1 } else { -1 });
         let to = |(i, x): At| -> At {
             let (y, z) = lane(i);
@@ -71,6 +74,7 @@ impl Builder<'_> {
         for p in &mut moved.pistons {
             p.at = to(p.at);
             p.needs.iter_mut().for_each(|n| n.1 = to(n.1));
+            p.leans.iter_mut().for_each(|by| by.1 = to(by.1));
         }
         let mut next = still.clone();
         for s in (0..self.n).filter(|&s| side[s]) { next.glue.set(s, &moved.glue[s]); }

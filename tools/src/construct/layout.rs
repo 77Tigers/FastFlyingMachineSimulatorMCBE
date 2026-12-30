@@ -1,7 +1,7 @@
 //! A flyer as segments and pistons, all placed as they are at tick 0 of the cycle.
 use super::bits::Bits;
 use super::loads::Riders;
-use super::physics::{middle, Atom, Joint, Link, On, Piston, Role, Track, World};
+use super::physics::{middle, Atom, Joint, Link, On, Piston, Role, Shot, Track, World};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// (y, z): blocks never leave their lane.
@@ -130,7 +130,15 @@ impl Layout {
                 // Ends: the segment has only so many cells, and mine() is None past them.
                 #[allow(clippy::maybe_infinite_iter)]
                 let ahead = (contact..).map(mine).find(|k| *k == Some(Kind::Glue) || k.is_none());
-                if mine(contact).is_none() || ahead == Some(None) || (piston.sticky && mine(contact) != Some(Kind::Glue)) {
+                // Or a piston that is in: then the push goes on to what is in front of that.
+                let through = |shot: &Shot| {
+                    let (t, front) = (shot.fire, piston.face + role.at(shot.fire));
+                    let there = |(o, &(at, y)): (&Piston, &(Lane, i32))| at == lane && o.roles.iter().all(|r| {
+                        y + r.at(t) == x + front && r.track.goes(t) && r.since(t) > 3 && r.carry[t.rem_euclid(self.world.c) as usize].alone() == Some(piston.victim)
+                    });
+                    !piston.sticky && self.world.pistons.iter().zip(&self.pistons).any(there)
+                };
+                if (mine(contact).is_none() && !role.shots.iter().all(through)) || ahead == Some(None) || (piston.sticky && mine(contact) != Some(Kind::Glue)) {
                     out.push(format!("piston {q} at {lane:?} x {x} fires at {} and misses segment {}", role.fire(), piston.victim));
                 }
                 let mut carried = near.iter().fold(Bits::default(), |set, &&(a, at, ax)| set.or(&self.world.carried(a, role, at != lane, ax - x)));

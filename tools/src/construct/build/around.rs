@@ -1,6 +1,6 @@
 //! What the pistons of a share need around them. There may be more than a hundred sets of glue that can carry a piston, but they are made of the
 //! same few dozen blocks. So every block gets its price once per place, and then a set only costs some additions.
-use super::{Near, Atom, ANY, GLUE, Plan, BLOCK, HashMap, Arc, At, Mixer, Costs, Builder, State, Weights, Job, Area, Window, moved, behind, SIDE, number, MIDDLE, loads, OBSERVER, FAR, places, beyond, Link};
+use super::{Near, Atom, ANY, GLUE, PLATE, Plan, BLOCK, HashMap, Arc, At, Mixer, Costs, Builder, State, Weights, Job, Area, Window, moved, behind, SIDE, number, MIDDLE, loads, OBSERVER, FAR, places, beyond, Link, Feed};
 
 /// A block near a piston, and what it has to be. `face`: an observer that faces the place, for a piston that faces this way.
 #[derive(Clone, Copy, PartialEq)]
@@ -10,8 +10,8 @@ pub(super) struct Want {
     pub face: Option<i32>,
     /// Is it power? Then the block may be one that is there already, whatever it is.
     pub feed: Option<Atom>,
-    /// Power through this glue comes from another segment.
-    pub link: Option<Link>,
+    /// Power that comes from another segment through this block.
+    pub link: Option<(Link, Atom)>,
 }
 
 /// The numbers in here are those of `Around::wants`; the one after the last of them stands for nothing.
@@ -65,8 +65,9 @@ impl Around {
         let mut needs: Vec<Needs> = spots.iter().map(|&spot| {
             let (spot, piston) = (&plan.spots[spot], &plan.world.pistons[spot]);
             let mut all = vec![];
-            let mut number = |near: Near, what: usize, face: Option<i32>, feed: Option<Atom>| {
-                let link = if let Some(Atom::Through(r)) = feed { Some(plan.world.relays[r]) } else { None };
+            let mut number = |near: Near, what: usize, face: Option<i32>, feed: Option<&Feed>| {
+                let link = feed.and_then(|f| Some((plan.world.relays[f.relay?], f.passer()?)));
+                let feed = feed.map(Feed::atom);
                 let want = Want { near, what, face, feed, link };
                 let i = wants.iter().position(|w| *w == want).unwrap_or_else(|| {
                     wants.push(want);
@@ -90,7 +91,7 @@ impl Around {
                     from.push(k);
                 }
             }
-            let feeds = spot.feeds.iter().map(|f| number(f.near, f.kind(), f.direct.then_some(piston.face), Some(f.atom()))).collect();
+            let feeds = spot.feeds.iter().map(|f| number(f.near, f.kind(), f.direct.then_some(piston.face), Some(f))).collect();
             Needs { plate: spot.plate, front: spot.contact, contact, long, sets, alone, from, feeds, all, far: spot.far() }
         }).collect();
         let none = wants.len() as u16;
@@ -178,7 +179,7 @@ impl Builder<'_> {
             sources.push((feed, board));
             sources.len() - 1
         }))).collect();
-        let faced: Vec<Vec<u8>> = around.wants.iter().map(|want| want.link.map_or(vec![], |link| self.sides(state, link))).collect();
+        let faced: Vec<Vec<u8>> = around.wants.iter().map(|want| want.link.map_or(vec![], |(link, block)| self.sides(state, link, block))).collect();
         // Where a want can be had, or has been met if it is power, for a piston at any x of a lane.
         let mask = |i: usize, lane: usize, k: usize| {
             let want = &around.wants[i];
@@ -192,10 +193,10 @@ impl Builder<'_> {
         };
         let price = |i: usize, lane: usize, x: i32, at: At| {
             let want = &around.wants[i];
-            if let Some(link) = want.link {
+            if let Some((link, _)) = want.link {
                 return places(at, &want.near).map(|glue| {
                     let block = faced[i].iter().map(|&d| costs[link.from].at(OBSERVER, beyond((glue.0, glue.1 + link.ahead), d))).min().unwrap_or(FAR);
-                    extra(want.near.segment, costs[want.near.segment].at(GLUE, glue)) + extra(link.from, block)
+                    extra(want.near.segment, costs[want.near.segment].at(want.what, glue)) + extra(link.from, block)
                 }).fold(f64::INFINITY, f64::min);
             }
             let c = match want.face {
@@ -247,7 +248,7 @@ impl Builder<'_> {
         let front = |needs: &Needs, lane: usize, x: i32| {
             let first = extra(victim, costs[victim].least(GLUE, lane, x + around.wants[needs.contact].near.dx, false));
             (0..needs.plate).fold(first, |sum, j| {
-                let block = [BLOCK, OBSERVER].map(|kind| costs[victim].least(kind, lane, x + needs.front + j, false)).into_iter().min().unwrap_or(FAR);
+                let block = [BLOCK, OBSERVER, PLATE].map(|kind| costs[victim].least(kind, lane, x + needs.front + j, false)).into_iter().min().unwrap_or(FAR);
                 // In a longer row the first ones hang on the last.
                 sum + if block == 0 { 0.0 } else if block == FAR && needs.plate == 1 { f64::INFINITY } else { extra(victim, 1) }
             })

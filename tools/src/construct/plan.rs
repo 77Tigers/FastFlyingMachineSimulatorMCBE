@@ -1,6 +1,7 @@
 //! The kinds of pistons that can carry out a timing. A move of it (Y moves at tick t, by a piston that X brought) becomes one or more `Spot`s:
 //! a piston with exact blocks around it, see `column`. A timing that cannot be built gives no spots.
 use super::bits::Bits;
+use super::layout::Kind;
 use super::physics::{Atom, Link, On, Piston, Role, World};
 use super::timing::{Timing, Without};
 use super::{column, side_by_side};
@@ -24,15 +25,16 @@ impl Near {
     }
 }
 
-/// Power for a piston from beside it: from a redstone block, through glue that a lightning rod or an observer faces, or
+/// Power for a piston from beside it: from a redstone block, through a block that a lightning rod or an observer faces, or
 /// from an observer that faces the piston.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Feed {
     pub on: On,
     pub direct: bool,
-    pub glue: bool,
+    /// What it goes through: glue, smooth stone or glazed terracotta.
+    pub through: Option<Kind>,
     pub near: Near,
-    /// The glue is not of the segment that has the power: which of `World::relays` it is.
+    /// That is not glue of the segment that has the power: which of `World::relays` it is.
     pub relay: Option<usize>,
 }
 
@@ -41,8 +43,21 @@ impl Feed {
     pub fn gap(&self, face: i32) -> i32 {
         if self.near.side || self.direct { 0 } else { -face }
     }
+    /// The block that it goes through.
+    pub fn passer(&self) -> Option<Atom> {
+        self.through.map(|kind| passer(kind, self.near.segment))
+    }
     pub fn atom(&self) -> Atom {
         if let Some(r) = self.relay { Atom::Through(r) } else if self.direct { Atom::Point(self.near.segment, self.on) } else { Atom::Power(self.near.segment, self.on) }
+    }
+}
+
+/// A block of this kind that passes power on.
+pub fn passer(kind: Kind, segment: usize) -> Atom {
+    match kind {
+        Kind::Glue => Atom::Glue(segment),
+        Kind::Terracotta => Atom::Slick(segment),
+        _ => Atom::Solid(segment),
     }
 }
 
@@ -82,7 +97,10 @@ impl Spot {
             covers: self.covers.iter().flat_map(sets).collect(),
             feeds: self.feeds.iter().flat_map(|f| match f.relay.map(|r| old[r]) {
                 None => all(&f.near).into_iter().map(|near| Feed { near, ..*f }).collect::<Vec<_>>(),
-                Some(link) => names[link.from].iter().flat_map(|&from| names[link.to].iter().map(move |&to| (from, to))).map(|(from, to)| {
+                Some(link) => names[link.from].iter().flat_map(|&from| {
+                    // Where it goes through a block of the same segment it still does.
+                    names[link.to].iter().map(move |&to| (from, to)).filter(move |(from, to)| link.from != link.to || from == to)
+                }).map(|(from, to)| {
                     let link = Link { from, to, ..link };
                     let r = relays.iter().position(|r| *r == link).unwrap_or_else(|| {
                         relays.push(link);

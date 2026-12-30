@@ -183,7 +183,9 @@ fn piston(s: &Seen, seen: &[Seen], segment: &[usize], c: usize) -> Result<(Pisto
     for (k, &fired) in fires.iter().enumerate().filter(|f| f.1 + 2 * c <= s.fired.len()) {
         let back = (fired..fired + c).find(|&t| s.back[t]).ok_or("a piston stays out")?;
         let (at, ahead) = if sticky { (back, 2 * face) } else { (fired, face) };
-        let hit = seen.iter().position(|b| b.lane == s.lane && b.x[at] == s.x[at] + ahead).ok_or("a piston fires at nothing")?;
+        // A push goes on through pistons that are in.
+        let hit = (0..).map_while(|k| seen.iter().position(|b| b.lane == s.lane && b.x[at] == s.x[at] + ahead + k)).find(|&hit| sticky || segment[hit] != usize::MAX)
+            .ok_or("a piston fires at nothing")?;
         if segment[hit] == usize::MAX {
             return Err("a piston moves another piston".into());
         }

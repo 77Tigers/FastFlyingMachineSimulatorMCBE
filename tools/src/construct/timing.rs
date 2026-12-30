@@ -6,10 +6,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// Blocks that a new flyer is made without: bits, see `BLOCKS`. The arrows of a graph stay as they are, whatever pistons they need.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Without(pub u8);
+pub struct Without(pub u16);
 
 /// What can be left out, as the timing writes it.
-pub const BLOCKS: [&str; 7] = ["slime", "honey", "piston", "sticky", "redstone", "observer", "rod"];
+pub const BLOCKS: [&str; 9] = ["slime", "honey", "piston", "sticky", "redstone", "observer", "rod", "stone", "terracotta"];
 
 impl Without {
     pub fn read<'a>(names: impl IntoIterator<Item = &'a str>) -> Result<Self, String> {
@@ -27,7 +27,9 @@ impl Without {
     /// Must this block stay out?
     pub fn bars(self, kind: Kind, slime: bool) -> bool {
         self.has(match kind {
-            Kind::Stone | Kind::Glass | Kind::Terracotta => return false,
+            Kind::Glass => return false,
+            Kind::Stone => "stone",
+            Kind::Terracotta => "terracotta",
             Kind::Glue => if slime { "slime" } else { "honey" },
             Kind::Redstone => "redstone",
             Kind::Observer(_) => "observer",
