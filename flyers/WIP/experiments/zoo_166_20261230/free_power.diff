@@ -1,0 +1,14 @@
+diff --git a/tools/src/construct/build/price.rs b/tools/src/construct/build/price.rs
+index 2a8c45b5..d7249bf7 100644
+--- a/tools/src/construct/build/price.rs
++++ b/tools/src/construct/build/price.rs
+@@ -177,7 +177,8 @@ impl Builder<'_> {
+     fn with_own(&self, state: &State, chains: &[Shove], mut ride: Vec<u16>) -> Weights {
+         let mut own: Vec<usize> = state.glue.iter().zip(&self.plan.extra).map(|(glue, extra)| glue.len() + extra).collect();
+         (0..self.n).for_each(|s| own[s] += self.ghosts(state, s).len());
+-        state.own().for_each(|s| own[s.segment] += 1);
++        let free = { static F: std::sync::OnceLock<bool> = std::sync::OnceLock::new(); *F.get_or_init(|| std::env::var("FREEPOWER").is_ok()) };
++        state.own().filter(|s| !free || !matches!(s.kind, super::Kind::Redstone | super::Kind::Rod(_) | super::Kind::Observer(_))).for_each(|s| own[s.segment] += 1);
+         // A stroke that shoves another segment moves all of that too.
+         let c = self.plan.world.c as usize;
+         for shove in chains { ride[shove.of * c + shove.tick] += own[shove.with] as u16; }

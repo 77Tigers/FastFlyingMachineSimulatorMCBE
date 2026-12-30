@@ -12,7 +12,7 @@
 - A cycle that is a shorter one a few times over has a timing now: a pair with 2 moves in 12 ticks had none.
 - The search for the cheapest power stops earlier: snake of 20, 57 s to 15 s, the same flyer.
 
-**Tested, no gain:** a steeper price for heavy segments. All along (2 to 5 for 1.4 to 1.6): the ring of three gets PL6 in 19 of 24, but graphs at 2.5 to 3.33 bps are 0.35 +- 0.09 heavier. Only near the end: +0.01 +- 0.06 there. So the price is not why larger flyers do not reach the lowest PL. Also no gain: looking at several glue layouts at once (`insert_wide`), keeping the cost of facing blocks.
+**Tested, no gain:** a steeper price for heavy segments. All along (2 to 5 for 1.4 to 1.6): the ring of three gets PL6 in 19 of 24, but graphs at 2.5 to 3.33 bps are 0.35 +- 0.09 heavier. Only near the end: +0.01 +- 0.06 there. So the price is not why larger flyers do not reach the lowest PL. Also no gain: looking at several glue layouts at once (`insert_wide`, or 2 or 4 sets of glue around a new piston: -0.03 +- 0.12, +0.03 +- 0.08), keeping the cost of facing blocks.
 
 ## Does the way unconnected flyers are combined matter?
 
@@ -23,3 +23,16 @@
 
 **A trap: many of these flyers do not have exactly the graph that was asked for.** Only three moments to move exist at one move per 6 ticks, so segments of different parts often move alike, and then a piston may be carried by one of either part, or two pistons hit the same segment at once. The pistons that were asked for are there, but read back (`graph-construct timing`) the parts can be connected.
 [exact_same.py](exact_same.py) only counts flyers with the very same graph. All 30 "ring and pair at PL5" of the exact solver were such: chains of five. It has `--same` now, which forbids that.
+
+## A power block as connecting glue (found by the exact solver)
+
+Glue, observer, glue in a row along the way it flies is one segment for a stroke that hits the back piece: the glue takes the observer along, and that pushes the front glue. No piston may hit the front piece itself. [bridge.diff](bridge.diff) lets the builder do it:
+a ring of three pulls is PL6 in 6 of 6 short builds (never below PL7 before; two of these flyers fly 80 of 80). 15 graphs at 2.5 to 3.33 bps: mostly the same, one small graph 9.0 to 7.0. Going on from the four PL14 records (40,000 steps, 5 seeds): no block less than without it. In the records only 1 of 596 blocks of glue can simply go ([bridges.py](bridges.py)).
+**Not in the shared code yet:** 4 of 55 tests fail with it, as the builder sometimes makes a segment that really is in two pieces.
+
+## Is power the way to PL13 at 3.33 bps? (Ruben's idea)
+
+- How the four PL14 records do it ([told.py](told.py), [told.diff](told.diff)): 360 pistons, 168 power blocks. 60 of these feed one piston, 53 two, 26 three, 29 four, none five.
+- What the builder tries: power through stone is 20% of all tries and is hardly ever kept. Redstone that goes along with several segments in turn is only 0.1%. 59% of the tries have a power block for one piston.
+- A move that plants a power block where several pistons could use it, and then puts them back around it ([plant.diff](plant.diff)): from nothing +0.10 +- 0.05 (15% of the turns) and +0.05 +- 0.05 (40%), from the records nothing.
+- What if power weighed nothing ([free_power.py](free_power.py), 20,000 steps from the records, 2 seeds)? Without their power blocks two of the four get to 13 and two stay at 14, because of one segment that has 8 glue and no power at all.

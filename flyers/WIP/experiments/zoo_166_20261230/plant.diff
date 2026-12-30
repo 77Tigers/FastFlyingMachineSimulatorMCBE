@@ -1,0 +1,72 @@
+diff --git a/tools/src/construct/build/squeeze.rs b/tools/src/construct/build/squeeze.rs
+index ecc006fe..fcc939ab 100644
+--- a/tools/src/construct/build/squeeze.rs
++++ b/tools/src/construct/build/squeeze.rs
+@@ -1,5 +1,6 @@
+ //! What changes a flyer: the squeezers, and what they need.
+-use super::{Builder, State, Weighed, Weights, At, Group, Bits, Job, Never, Placed, Share, lane};
++use super::{Builder, State, Weighed, Weights, At, Group, Bits, Job, Kind, Never, On, Placed, Share, Source, holders, lane};
++use super::board::number;
+ 
+ /// Changes a flyer near a place to make it lighter. Nothing if that does not work out, or if the energy would get above the last number.
+ type Squeezer = fn(&mut Builder, &State, At, f64) -> Option<Weighed>;
+@@ -12,6 +13,10 @@ pub(super) const SQUEEZERS: [(&str, usize, Squeezer); 5] = [
+     ("power", 7, |b, state, at, most| b.repower(state, at, most)),
+ ];
+ 
++/// So many places are looked at for a power block that several pistons share.
++const PLANTS: usize = 24;
++fn planting() -> usize { static N: std::sync::OnceLock<usize> = std::sync::OnceLock::new(); *N.get_or_init(|| std::env::var("PLANT").ok().and_then(|n| n.parse().ok()).unwrap_or(0)) }
++
+ /// So many neighbouring pistons at most are built anew at once.
+ pub(super) const MOST_GONE: usize = 6;
+ 
+@@ -150,11 +155,48 @@ impl Builder<'_> {
+         Some(now)
+     }
+ 
++    /// Takes some neighbouring pistons out, puts a power block between them that several could use, and then puts them back: one by one none of them would pay for a block that only the others
++    /// make worth it.
++    fn plant(&mut self, state: &State, at: At, most: f64) -> Option<Weighed> {
++        let gone = Self::some(self.near(state, at).into_iter(), 2 + self.mixer.below(MOST_GONE - 1));
++        let places: Vec<At> = state.pistons.iter().filter(|p| gone.iter().any(|g| g.0 == p.orbit)).map(|p| p.at).collect();
++        let mut next = state.clone();
++        let (_, lost) = self.remove(&mut next, |p| gone.iter().any(|g| g.0 == p.orbit));
++        let jobs: Vec<Job> = gone.into_iter().map(|g| g.1).chain(lost).collect();
++        // How many of them each segment could power.
++        let mut feeds = vec![0; self.n];
++        for &job in &jobs {
++            let mut any = vec![false; self.n];
++            for (_, spot) in self.spots(&next, job, None) {
++                for feed in self.plan.spots[spot].feeds.iter().filter(|f| f.through.is_none() && !f.direct && f.on == On::Still) { any[feed.near.segment] = true; }
++            }
++            feeds.iter_mut().zip(any).for_each(|(n, any)| *n += usize::from(any));
++        }
++        let atoms = self.atoms(&next);
++        let mut best: Option<(usize, Source)> = None;
++        for _ in 0..PLANTS {
++            let near = places[self.mixer.below(places.len())];
++            let ((y, z), mut by) = (lane(near.0), || self.mixer.below(5) as i32 - 2);
++            let at = (number((y + by(), z + by())), near.1 + by());
++            let held: Vec<usize> = (0..self.n).filter(|&s| feeds[s] > 1 && holders(Kind::Redstone, at).any(|h| next.glue[s].contains(&h))).collect();
++            let Some(&segment) = held.iter().max_by_key(|&&s| feeds[s]) else { continue };
++            let source = Source { segment, kind: Kind::Redstone, at, through: None, relay: None, shared: None };
++            if best.as_ref().is_none_or(|b| feeds[segment] > b.0) && Self::source_atoms(&source).all(|(a, at)| self.allowed(&next, &atoms, a, at)) { best = Some((feeds[segment], source)); }
++        }
++        Self::add(&mut next, best?.1);
++        let mut out = self.insert_all(next, jobs, f64::INFINITY)?.0;
++        // Perhaps nothing wants it in the end.
++        self.remove(&mut out, |_| false);
++        let out = self.weigh(out);
++        (self.energy(&out.1) <= most).then_some(out)
++    }
++
+     /// Takes some neighbouring pistons out and puts them back.
+     pub(super) fn replace(&mut self, state: &State, mut at: At, most: f64) -> Option<Weighed> {
+         if self.mixer.below(2) == 0 {
+             at = self.close(state, at).at;
+         }
++        if !self.loose && state.symmetry.is_none() && self.mixer.below(100) < planting() { return self.plant(state, at, most); }
+         let gone = Self::some(self.near(state, at).into_iter(), 1 + self.mixer.below(MOST_GONE));
+         let mut next = state.clone();
+         let (_, lost) = self.remove(&mut next, |p| gone.iter().any(|g| g.0 == p.orbit));

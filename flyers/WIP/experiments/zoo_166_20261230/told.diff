@@ -1,0 +1,79 @@
+diff --git a/tools/src/construct/build/place.rs b/tools/src/construct/build/place.rs
+index 09500c34..0ca9626a 100644
+--- a/tools/src/construct/build/place.rs
++++ b/tools/src/construct/build/place.rs
+@@ -46,6 +46,9 @@ impl Feed {
+     }
+ }
+ 
++/// TEST ONLY
++pub static TOLD: std::sync::Mutex<std::collections::BTreeMap<String, usize>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
++
+ /// Power for a new piston comes from so many segments in turn, to see which is the lightest.
+ const POWERS: usize = 4;
+ 
+@@ -170,6 +173,7 @@ impl Builder<'_> {
+                 break; // it cannot get better
+             }
+             for next in self.place(state, &atoms, job, options[o].0, at, (&costs, &stand), &loads, &riding[options[o].2]) {
++                self.told("tried", &next, next.pistons.len() - 1);
+                 let next = self.weigh_from(old, next);
+                 let energy = self.energy(&next.1);
+                 heavy |= energy > most;
+@@ -183,9 +187,26 @@ impl Builder<'_> {
+         if found.is_none() {
+             self.misses[if heavy || looked == 0 && self.settled { Miss::Heavy } else if looked == 0 { Miss::Place } else { self.why } as usize] += 1;
+         }
++        if let Some(f) = &found { self.told("best", &f.1.0, f.1.0.pistons.len() - 1); }
+         found.map(|f| f.1)
+     }
+ 
++    /// TEST ONLY
++    pub(super) fn told(&self, stage: &str, state: &State, i: usize) {
++        let p = &state.pistons[i];
++        let q = &self.plan.world.pistons[p.spot];
++        let label = match p.source.and_then(|s| state.sources[s].as_ref().map(|o| (s, o))) {
++            None => "none".to_string(),
++            Some((s, o)) => {
++                let who = |z: usize| if z == self.plan.spots[p.spot].source { "carrier" } else if z == q.victim { "victim" } else { "third" };
++                let through = if o.through.is_none() { "" } else if o.shared.is_some() { "" } else if self.wire(state, o).is_some() { " by stone" } else if o.relay.is_some() { " by other glue" } else { " by own glue" };
++                let feeds = state.pistons.iter().filter(|p| p.source == Some(s)).count();
++                format!("{:?}{}{} of {} feeds {}", o.kind, if o.shared.is_some() { " shared" } else { "" }, through, who(o.segment), feeds.min(5))
++            }
++        };
++        *TOLD.lock().unwrap().entry(format!("{stage}|{}|{label}", if q.sticky { "pull" } else { "push" })).or_insert(0) += 1;
++    }
++
+     /// The column of a piston, if another one of it is there.
+     pub(super) fn column(&self, state: &State, job: Job) -> Option<usize> {
+         state.pistons.iter().find(|p| (p.job.0, p.job.1) == (job.0, job.1)).map(|p| self.plan.world.pistons[p.spot].column)
+diff --git a/tools/src/construct/build/search.rs b/tools/src/construct/build/search.rs
+index e55e54a9..b2262ab9 100644
+--- a/tools/src/construct/build/search.rs
++++ b/tools/src/construct/build/search.rs
+@@ -208,6 +208,7 @@ pub(super) async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&La
+         if round == 0 && !any {
+             b.points = false;
+             found = sorted(crew.share(0..count, b.first(steps / count / ROUNDS, known)).await).swap_remove(me / size);
++            if let Some(f) = &found { for i in 0..f.state.pistons.len() { b.told("start", &f.state, i); } }
+             if let Some(found) = &found { b.tell(found); }
+         }
+         if round > 0 || !b.points {
+@@ -224,6 +225,8 @@ pub(super) async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&La
+         found = flyers.swap_remove(if mine >= half && mine < 2 * half { mine - half } else { mine });
+     }
+     b.tables.misses.lock().unwrap().iter_mut().zip(&b.misses).for_each(|(all, own)| *all += own);
++    if let Some(f) = &best { for i in 0..f.best.pistons.len() { b.told("end", &f.best, i); } }
++    for (k, v) in super::place::TOLD.lock().unwrap().iter() { eprintln!("TOLD|{v}|{k}"); }
+     Some(b.layout(&best?.best))
+ }
+ 
+@@ -361,6 +364,8 @@ impl Builder<'_> {
+         if energy > most {
+             return false;
+         }
++        let old: Vec<usize> = found.state.pistons.iter().map(|p| p.orbit).collect();
++        for i in 0..next.0.pistons.len() { if !old.contains(&next.0.pistons[i].orbit) { self.told("kept", &next.0, i); } }
+         ((found.state, found.weights), found.energy) = (next, energy);
+         let rank = ranked(&self.sums(&found.weights));
+         if rank < found.rank {
