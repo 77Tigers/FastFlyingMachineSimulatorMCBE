@@ -19,6 +19,12 @@ impl Price {
     pub(super) fn extra(&self, loads: &[usize], s: usize, c: u16) -> f64 {
         if c == FAR { f64::INFINITY } else { self.of(loads[s] + c as usize) - self.of(loads[s]) }
     }
+    /// The same for a number that is only an estimate, with a fraction. Every block costs more than the one before: a power block that hangs far away from its
+    /// segment is dear even if that is a light one.
+    pub(super) fn about(&self, load: usize, blocks: f64) -> f64 {
+        let end = load + blocks as usize;
+        self.of(end) - self.of(load) + blocks.fract() * (self.of(end + 1) - self.of(end))
+    }
     /// How many more blocks on a segment cost at most this, up to `most`.
     pub(super) fn fit(&self, load: usize, room: f64, most: u16) -> u16 {
         let (mut fits, mut high) = (0, most + 1);
@@ -289,11 +295,20 @@ impl Builder<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::too_many;
+    use super::{Price, too_many};
 
     #[test]
     fn only_blocks_above_the_limit_are_too_many() {
         assert_eq!(too_many(&[17, 15, 14, 9], 14), 4);
         assert_eq!(too_many(&[14; 40], 14), 0);
+    }
+
+    #[test]
+    fn a_block_far_away_is_dear_even_for_a_light_segment() {
+        let price = Price::new(1.5);
+        assert!((price.about(10, 3.0) - (price.of(13) - price.of(10))).abs() < 1e-9);
+        assert!(price.about(10, 0.5) < price.about(10, 1.0));
+        // A light segment with a block 85 away would be the heaviest by far.
+        assert!(price.about(5, 85.0) > 1e6 * price.about(40, 1.0));
     }
 }

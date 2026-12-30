@@ -65,12 +65,11 @@ impl Builder<'_> {
         let mut jobs: Vec<Job> = gone.into_iter().map(|g| g.1).chain(lost).collect();
         self.steps += 1;
         let loads = self.felt(&self.weights(&next));
-        let slope: Vec<f64> = (0..self.n).map(|s| self.price.extra(&loads, s, 1)).collect();
         let (first, places) = (0..jobs.len()).find_map(|i| Some((i, Some(self.shared_places(&next, jobs[i], at)).filter(|places| !places.is_empty())?)))?;
         let job = jobs.swap_remove(first);
         let mut best: Option<(f64, State)> = None;
         for (spot, at, source, glue) in places {
-            let Some(new) = self.with_shared(&next, (job, spot, at), (source, &glue), &slope) else { continue };
+            let Some(new) = self.with_shared(&next, (job, spot, at), (source, &glue), &loads) else { continue };
             let energy = self.energy(&self.weights(&new));
             if best.as_ref().is_none_or(|best| energy < best.0) { best = Some((energy, new)); }
         }
@@ -112,13 +111,13 @@ impl Builder<'_> {
     }
 
     /// Puts this shared block there, and a piston that it powers.
-    fn with_shared(&mut self, state: &State, piston: (Job, usize, At), (source, glue): (Source, &[(usize, At)]), slope: &[f64]) -> Option<State> {
+    fn with_shared(&mut self, state: &State, piston: (Job, usize, At), (source, glue): (Source, &[(usize, At)]), loads: &[usize]) -> Option<State> {
         let (mut next, mut atoms) = (state.clone(), self.atoms(state));
         atoms.extend(Self::source_atoms(&source));
         Self::add(&mut next, source);
         for &(s, p) in glue { self.glue(&mut next, &mut atoms, s, p)?; }
         let glue: Vec<Vec<At>> = next.glue.iter().map(<[At]>::to_vec).collect();
-        let (_, mut next, _) = self.drop_in(&next, &atoms, piston, slope, &glue, f64::INFINITY)?;
+        let (_, mut next, _) = self.drop_in(&next, &atoms, piston, loads, &glue, f64::INFINITY)?;
         let touched: Vec<usize> = (0..self.n).filter(|&s| next.glue[s] != state.glue[s]).collect();
         self.join(state, &mut next, &touched)?;
         for s in touched { self.prune(&mut next, s); }

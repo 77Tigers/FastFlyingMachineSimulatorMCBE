@@ -181,9 +181,15 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
             b.loose = true;
             found = sorted(crew.share(0..count, b.first(steps / count / ROUNDS, known)).await).swap_remove(me / size);
             better(&mut b, &mut found, round).await;
-            // Every builder tries to connect one of the loose flyers, and of each the lightest result counts, if there is any.
+            // Every builder tries to connect one of the loose flyers, and of each the lightest result counts, if there is any. A piston that is in the way can end
+            // up far from all others, and a flyer hardly ever recovers from that, so fewer builders try more often.
             let loose: Vec<State> = all(found).await.into_iter().flatten().map(|f| f.best).collect();
-            let tight = if loose.is_empty() { None } else { b.tighten(&loose[me % loose.len()]) };
+            let mut tries = vec![];
+            for _ in 0..if loose.is_empty() { 0 } else { BUILDERS.div_ceil(count) } {
+                b.loose = true;
+                tries.push(b.tighten(&loose[me % loose.len()]));
+            }
+            let tight = sorted(tries).into_iter().next().flatten();
             let tight = crew.share(0..count, tight).await;
             b.loose = false;
             found = sorted(tight.into_iter().skip(me / size).step_by(loose.len().max(1)).filter(|_| me / size < loose.len()).collect()).into_iter().next().flatten();

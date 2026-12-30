@@ -14,7 +14,8 @@ At most 12 threads in all. No merge into master without the user. Simulators sta
 | 4 | Which way to choose graphs is best in the same time (`chosen.py`) | both: the estimate chooses, a short build checks. Disliked graphs need no turn | done |
 | 5 | Teach the estimate and the designs, test on graphs it has not seen | new `burden`, 0.03 to 0.15 PL lighter in all six tests (cda6d004). Large flyers were x60 slower, repaired | done |
 | 6 | The best way into `breed.py` | first builds of 1333 steps (was 12,000): 3 bps 10.67 and 10.80 against 11.50 and 11.00, 3.33 bps a tie (22 minutes, 2 seeds each) | done |
-| 7 | Search at 3.33 and 3 bps; before that the best graphs of the database anew (`anew.py`) | | open |
+| 6b | **Large flyers often start very badly and stay so** (found 11:25 at 3.57 bps) | repaired: `Price::about`, 8 tries to connect | test on ordinary graphs runs |
+| 7 | Search at 3.33 and 3 bps with the repaired builder, large graphs above all; the best graphs of the database anew: done | | open |
 
 ## Later
 

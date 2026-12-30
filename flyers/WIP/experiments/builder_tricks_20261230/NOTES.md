@@ -217,3 +217,23 @@ An estimate can say `burden` 17 for a graph for which it finds no timing (`"reas
 ## Changing a design before it is built: no gain
 
 `polish.py`: with the same 400 graphs asked, either the best of 400 designs, or the best of 100 and then 300 changes of it, keeping what has less burden. 12,000 steps, polished - random: 3.33 bps -0.03 +- 0.16 (11 pairs, and 4 more that failed for the reason above), 3 bps -0.06 +- 0.12 (16 pairs). The lightest flyers are not from the polished ones. Not applied. The run was cut off by a crash of the computer at 07:00 (24 pairs each were planned), so a small gain is not excluded.
+
+## Large flyers: a bad start stays bad (30 December, midday)
+
+`versus.py` at speeds that were not tested yet found a graph with 55 segments (3.57 bps, `out/big_55.t`) where the new builder ended at PL44 and the old one at PL21. Not all seeds: it is a lottery, and **the old builder plays it too**. The level after 300 steps, 24 seeds:
+
+| builder | nothing | 35 or more | middle | worst that is left |
+|---|---|---|---|---|
+| before the tricks | 7 | 2 | 27.4 | 53 |
+| this morning | 0 | 8 | 29.2 | 67.5 |
+| far blocks at their real price | 0 | 3 | 24.9 | 55 |
+| and 8 tries to connect it | 0 | 0 | 25.0 | 27 |
+
+Such a start is never repaired: with 12,000 steps seed 1 ended at 43 where others ended at 20.5 to 22.
+
+1. **A power block hung 85 blocks away from its segment.** When a planned piston gets its blocks (`drop_in`), a block that is far away was priced as so many times one more block. But the price of a segment grows with every block, so on a light segment 85 blocks looked nearly free. Now every block costs more than the one before (`Price::about`). The old builder has the same mistake; the tricks offer power from many more segments, so they fall for it more often.
+2. **While the loose flyer is connected, a piston that is in the way goes out and is put back last, wherever there is room**, once 35 blocks away from the others. Then four segments are long together, and no small change repairs that. With 8 threads there were 8 tries and the lightest counted; with one thread, as in all searches, there was one. Now it is 8 tries for any number of threads.
+
+Ordinary graphs (`versus.py`, 20 graphs, 2 seeds, 6000 steps, new - this morning): 2.5 bps -0.01 +- 0.04, 3 bps -0.07 +- 0.07, 3.33 bps -0.13 +- 0.06, in the same time.
+
+The tricks at speeds that were not tested before (10 graphs, 12,000 steps, tricks - none, before the repair): 2 bps +0.03 +- 0.12, 2.73 bps +0.04 +- 0.30, 4 bps -0.18 +- 0.27, and 3.57 bps +2.46 +- 2.11, all of that from the one flyer with 55 segments. So no gain there either, and 2.3 to 5.8 times the time.

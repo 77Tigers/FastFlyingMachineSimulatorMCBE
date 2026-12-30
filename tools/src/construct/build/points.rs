@@ -8,7 +8,7 @@
 //!    Then all of it is connected (`route`).
 //!
 //! What was tried and measured: `flyers/WIP/experiments/builder_speed_20261219/point_layout/NOTES.md`.
-use super::{Area, Shove, Job, State, At, lane, Builder, HashMap, Near, Symmetry, MIDDLE, number, Atom, Placed, Few, places, place::Fresh, Feed, On, Source, Kind, behind};
+use super::{Arc, Area, Shove, Job, State, At, lane, Builder, HashMap, Near, Symmetry, MIDDLE, number, Atom, Placed, Few, places, place::Fresh, Feed, On, Source, Kind, behind};
 use std::borrow::Cow;
 use std::ops::Range;
 
@@ -457,8 +457,8 @@ impl Builder<'_> {
             if lay.held > 0 { 0.0 } else { (f64::from(MIDDLE) - f64::midpoint(low, high) - half).round() + half }
         });
         let goals: Vec<Place> = lay.at.iter().map(|p| [p[0] + shift[0], p[1] + shift[1], p[2] + shift[2]]).collect();
-        let slope: Vec<f64> = lay.loads.iter().map(|&l| self.price.of(l as usize + 1) - self.price.of(l as usize)).collect();
-        let top = slope.iter().copied().fold(0.0, f64::max);
+        let loads: Vec<usize> = lay.loads.iter().map(|&l| l as usize).collect();
+        let top = loads.iter().map(|&l| self.price.about(l, 1.0)).fold(0.0, f64::max);
         // About where each segment will have blocks.
         let mut about: Vec<Vec<At>> = vec![vec![]; self.n];
         for (p, goal) in lay.points.iter().zip(&goals) {
@@ -490,7 +490,7 @@ impl Builder<'_> {
                     if best.as_ref().is_some_and(|b| b.0 <= off) {
                         break;
                     }
-                    if let Some((cost, state, atoms)) = self.drop_in(&state, &atoms, (job, spot, at), &slope, &about, best.as_ref().map_or(f64::INFINITY, |b| b.0 - off)) {
+                    if let Some((cost, state, atoms)) = self.drop_in(&state, &atoms, (job, spot, at), &loads, &about, best.as_ref().map_or(f64::INFINITY, |b| b.0 - off)) {
                         if best.as_ref().is_none_or(|b| cost + off < b.0) {
                             best = Some((cost + off, state, atoms));
                         }
@@ -506,9 +506,10 @@ impl Builder<'_> {
     }
 
     /// Puts a piston in this very place with the cheapest blocks that it needs, connected to nothing. Returns what they cost, the state and its
-    /// atoms. `slope`: what one more block costs, per segment; `about`: where it will have blocks.
-    pub(super) fn drop_in(&mut self, state: &State, atoms: &[(Atom, At)], (job, spot, at): (Job, usize, At), slope: &[f64], about: &[Vec<At>], most: f64) -> Option<(f64, State, Vec<(Atom, At)>)> {
-        let plan = self.plan;
+    /// atoms. `loads`: how heavy the segments are, for what more blocks cost; `about`: where it will have blocks.
+    pub(super) fn drop_in(&mut self, state: &State, atoms: &[(Atom, At)], (job, spot, at): (Job, usize, At), loads: &[usize], about: &[Vec<At>], most: f64) -> Option<(f64, State, Vec<(Atom, At)>)> {
+        let (plan, price) = (self.plan, Arc::clone(&self.price));
+        let more = |s: usize, blocks: f64| price.about(loads[s], blocks);
         let (want, victim) = (&plan.spots[spot], plan.world.pistons[spot].victim);
         if !self.allowed(state, atoms, Atom::Piston(spot), at) || !self.repeats(state, job, spot, at) {
             return None;
@@ -522,7 +523,7 @@ impl Builder<'_> {
             }
         };
         let front = (at.0, at.1 + want.contact + want.plate);
-        let mut cost = slope[victim] * far(state, victim, front);
+        let mut cost = more(victim, far(state, victim, front));
         if cost >= most || !(state.glue[victim].contains(&front) || self.allowed(state, atoms, Atom::Glue(victim), front)) {
             return None;
         }
@@ -538,7 +539,7 @@ impl Builder<'_> {
             new.blocks.push(if let Some(i) = there { i } else {
                 let mut there = self.atoms(&next);
                 let block = self.plate(&mut next, &mut there, victim, place)?;
-                cost += slope[victim];
+                cost += more(victim, 1.0);
                 atoms.extend(Self::source_atoms(&block));
                 Self::add(&mut next, block)
             });
@@ -556,7 +557,7 @@ impl Builder<'_> {
                     continue;
                 }
                 if !powered && want.both(n) && !next.glue[s].contains(&p) && [Atom::Solid(s), Atom::Power(s, On::Still)].into_iter().all(|a| self.allowed(&next, &atoms, a, p)) {
-                    sum += slope[s] * (far(&next, s, p).max(1.0) - 0.9);
+                    sum += more(s, far(&next, s, p).max(1.0) - 0.9);
                     cells.push((s, p, false));
                     continue;
                 }
@@ -566,7 +567,7 @@ impl Builder<'_> {
                     sum = f64::INFINITY;
                     break;
                 };
-                sum += slope[s] * (blocks + 0.1);
+                sum += more(s, blocks + 0.1);
                 cells.push((s, p, true));
             }
             if sum < best.as_ref().map_or(f64::INFINITY, |b| b.0) {
@@ -598,7 +599,7 @@ impl Builder<'_> {
             // an option is taken when no other one can be cheaper.
             let close: Vec<f64> = (0..self.n).map(|s| far(&next, s, at)).collect();
             let least = |f: &Feed| {
-                let gap = |s: usize, reach: i32| slope[s] * (close[s] - f64::from(reach)).max(0.0);
+                let gap = |s: usize, reach: i32| more(s, (close[s] - f64::from(reach)).max(0.0));
                 let near = f.near.dx.abs() + 1;
                 gap(f.near.segment, near) + f.relay.map(|r| plan.world.relays[r]).map_or(0.0, |link| gap(link.from, near + link.ahead.abs() + 1))
             };
@@ -608,21 +609,21 @@ impl Builder<'_> {
             for (bound, f) in feeds.into_iter().map(|(bound, f)| (bound, Some(f))).chain([(f64::INFINITY, None)]) {
                 options.sort_by(|a, b| b.0.total_cmp(&a.0));
                 while options.last().is_some_and(|option| option.0 <= bound) && found.is_none() {
-                    let (more, new) = options.pop().expect("it is there");
-                    found = self.power(&mut next, &mut atoms, new).map(|source| (more, source));
+                    let (blocks, new) = options.pop().expect("it is there");
+                    found = self.power(&mut next, &mut atoms, new).map(|source| (blocks, source));
                 }
                 if found.is_some() || cost + bound >= most { break; }
                 let Some(f) = f else { break };
                 let s = f.near.segment;
                 let mut option = |kind, p, through: Option<At>| {
                     let blocks = if through.is_some() { far(&next, s, p) + 1.0 } else { far(&next, s, p).max(1.0) };
-                    options.push((slope[s] * (blocks + self.mixer.below(64) as f64 / 256.0), (Source { segment: s, kind, at: p, through, relay: None, shared: None }, None)));
+                    options.push((more(s, blocks + self.mixer.below(64) as f64 / 256.0), (Source { segment: s, kind, at: p, through, relay: None, shared: None }, None)));
                 };
                 if let Some(r) = f.relay {
                     let new = self.facing(&next, at, f, r);
                     options.extend(new.into_iter().map(|new| {
                         let o = &new.0;
-                        let blocks = slope[s] * far(&next, s, o.through.unwrap()) + slope[o.segment] * far(&next, o.segment, o.at).max(1.0);
+                        let blocks = more(s, far(&next, s, o.through.unwrap())) + more(o.segment, far(&next, o.segment, o.at).max(1.0));
                         (blocks + self.mixer.below(64) as f64 / 256.0, new)
                     }));
                     continue;
@@ -639,8 +640,8 @@ impl Builder<'_> {
                     }
                 }
             }
-            let (more, source) = found?;
-            cost += more;
+            let (new, source) = found?;
+            cost += new;
             Some(source)
         };
         new.source.and_then(|source| self.wire(&next, &next.sources[source]?)).into_iter().for_each(|wire| new.blocks.push(wire));
