@@ -116,8 +116,14 @@ pub enum Atom {
     /// Glue (or another `Wire`) that an observer or a lightning rod of another segment faces now and then, and then it powers what is around it: the number of
     /// both in `World::relays`. It stands for the `Point` of that observer too.
     Through(usize),
+    /// Powers every piston beside it, as a redstone block does: one that goes along with different segments in turn, see `Piston::shared`. That block itself is a
+    /// `Piston` of this number.
+    Shared(usize),
     Piston(usize),
 }
+
+/// So long after it fired a piston can be moved.
+const IN: i32 = 4;
 
 /// How far a piston is, so many ticks after it fired: 0 it fires, 1 it is out, for as long as power holds it there, 2 it retracts, 3 it comes in. From 4 on
 /// it can be moved.
@@ -196,8 +202,9 @@ impl Role {
         let by = |back: i32| self.carry[(shot.fire - back).rem_euclid(self.track.c) as usize].iter().filter(|&s| s != victim).collect::<Bits>();
         (1..self.track.c).map(by).find(|all| !all.is_empty())
     }
-    /// Ticks since it fired, 0..c, where it is still 1 for as long as power keeps it out.
+    /// Ticks since it fired, 0..c, where it is still 1 for as long as power keeps it out. What never fires can always be moved.
     pub fn since(&self, t: i32) -> i32 {
+        if self.shots.is_empty() { return IN; }
         let shot = self.last(t);
         since((t - shot.fire).rem_euclid(self.track.c), shot.hold)
     }
@@ -217,6 +224,14 @@ pub struct Piston {
 }
 
 impl Piston {
+    /// A redstone block that moves like this, whoever takes it along: like a piston, but it never fires. `victim` is one of those that do.
+    pub fn shared(track: Track, victim: usize, column: usize) -> Self {
+        let carry = (0..track.c).map(|t| Carry { any: track.goes(t), ..Carry::default() }).collect();
+        Piston { sticky: false, face: 1, victim, column, roles: vec![Role { track, shots: vec![], x: 0, carry, wait: Bits::default(), shoves: Bits::default() }] }
+    }
+    pub fn is_shared(&self) -> bool {
+        self.roles.first().is_some_and(|role| role.shots.is_empty())
+    }
     /// The same on a clock that starts t ticks later, 0..c, and how much further it is then.
     pub fn later(&self, c: i32, t: i32) -> (Self, i32) {
         let (mut out, first) = (self.clone(), self.roles[0].at(t));
@@ -231,12 +246,13 @@ impl Piston {
 
     /// Its roles, those with the same tick at which it fires together: they come one after the other.
     pub fn firings(&self) -> impl Iterator<Item = &[Role]> {
-        self.roles.chunk_by(|a, b| a.fire() == b.fire())
+        self.roles.chunk_by(|a, b| a.shots.first().map(|shot| shot.fire) == b.shots.first().map(|shot| shot.fire))
     }
 
     /// At the start of tick t it may still be on its way, or not be back in yet. If something takes it along then, it depends on the order of updates
     /// whether it goes. Is that so for this role, and can it do the other thing as well?
     pub fn either(&self, role: &Role, t: i32) -> bool {
+        if role.shots.is_empty() { return false; }
         let fire = role.last(t).fire;
         let before = |o: &Role| (0..(t - fire).rem_euclid(role.track.c)).all(|k| o.track.goes(fire + k) == role.track.goes(fire + k));
         (role.since(t) == 3 || role.since(t) > 3 && role.track.goes(t - 1))
@@ -325,6 +341,7 @@ impl World {
     fn live(&self, a: Atom, t: i32) -> bool {
         match a {
             Atom::Power(z, on) | Atom::Point(z, on) => self.powers(z, on, t),
+            Atom::Shared(q) => !self.pistons[q].roles[0].track.goes(t - 1),
             Atom::Through(r) => {
                 let Link { from, on, to, ahead } = self.relays[r];
                 self.powers(from, on, t) && !self.segments[to].goes(t - 1) && ahead + self.segments[from].made(t) == self.segments[to].made(t)
@@ -387,6 +404,7 @@ impl World {
     fn made(&self, a: Atom, i: usize, t: i32) -> i32 {
         match a {
             Atom::Piston(q) => self.pistons[q].roles[i].at(t),
+            Atom::Shared(q) => self.pistons[q].roles[0].at(t),
             Atom::Through(r) => self.segments[self.relays[r].to].made(t),
             Atom::Glue(s) | Atom::Solid(s) | Atom::Slick(s) | Atom::Wire(s) | Atom::Power(s, _) | Atom::Point(s, _) => self.segments[s].made(t),
         }
@@ -403,9 +421,10 @@ impl World {
 
     /// Does it go wrong at tick t, when a piston among them has this role?
     fn bad_then(&self, (a, i): (Atom, usize), (b, j): (Atom, usize), side: bool, d: i32, t: i32) -> bool {
-        use Atom::{Power, Point, Through, Glue, Solid, Slick, Wire, Piston};
+        use Atom::{Power, Point, Through, Shared, Glue, Solid, Slick, Wire, Piston};
         match (a, b) {
-            (Power(..) | Point(..) | Through(_), Power(..) | Point(..) | Through(_)) => false,
+            (Power(..) | Point(..) | Through(_) | Shared(_), Power(..) | Point(..) | Through(_) | Shared(_)) => false,
+            (Shared(_), Glue(_) | Solid(_) | Slick(_) | Wire(_)) | (Glue(_) | Solid(_) | Slick(_) | Wire(_), Shared(_)) => false,
             (Through(r), Glue(s) | Wire(s)) => {
                 let Link { from, on, to, ahead } = self.relays[r];
                 s != from && !side && (s, d) != (to, 0) && self.powers(from, on, t) && d + self.segments[s].made(t) == ahead + self.segments[from].made(t)
@@ -423,7 +442,7 @@ impl World {
             (Glue(_) | Wire(_), Point(..)) => self.bad_then((b, j), (a, i), side, -d, t),
             (Piston(q), Piston(p)) => {
                 let (q, p) = (&self.pistons[q], &self.pistons[p]);
-                !(side || q.column == p.column && i == j) && pistons_clash(q, &q.roles[i], p, &p.roles[j], d, t)
+                !(side || q.column == p.column && i == j && !q.is_shared()) && pistons_clash(q, &q.roles[i], p, &p.roles[j], d, t)
             }
             (Piston(_), _) => self.bad_then((b, j), (a, i), side, -d, t),
             (_, Piston(q)) => self.piston_clash(a, &self.pistons[q], &self.pistons[q].roles[j], side, -d, t),
@@ -450,20 +469,16 @@ impl World {
     /// `d`: x of the block `a` minus x of the piston, at tick 0. Both positions are as of the start of tick t.
     fn piston_clash(&self, a: Atom, q: &Piston, role: &Role, side: bool, d: i32, t: i32) -> bool {
         let (since, goes) = (role.since(t), role.track.goes(t));
-        let seg = match a {
-            Atom::Glue(s) | Atom::Solid(s) | Atom::Slick(s) | Atom::Power(s, _) | Atom::Point(s, _) => s,
-            Atom::Through(r) => self.relays[r].to,
-            Atom::Wire(_) | Atom::Piston(_) => unreachable!(),
-        };
-        let gap = d + self.segments[seg].made(t) - role.at(t);
+        let gap = d + self.made(a, 0, t) - role.at(t);
         let beside = if side { gap == 0 } else { gap.abs() == 1 };
         match a {
-            Atom::Power(..) | Atom::Point(..) | Atom::Through(_) => {
+            Atom::Power(..) | Atom::Point(..) | Atom::Through(_) | Atom::Shared(_) => {
                 // Power matters when it starts to retract, and while it waits.
-                let matters = since == 2 || (since > 3 && !role.wait.has(t as usize));
+                let matters = !role.shots.is_empty() && (since == 2 || since > 3 && !role.wait.has(t as usize));
                 matters && !role.track.goes(t - 1) && self.wakes(a, q.face, side, gap, t)
             }
-            _ => {
+            Atom::Wire(_) | Atom::Piston(_) => unreachable!(),
+            Atom::Glue(seg) | Atom::Solid(seg) | Atom::Slick(seg) => {
                 let (go, own) = (self.segments[seg].goes(t), seg == q.victim);
                 let carry = &role.carry[t as usize];
                 let alone = !carry.any && carry.iter().next().is_some() && carry.iter().all(|s| self.joined(s, seg, t));
@@ -571,12 +586,8 @@ impl World {
 
     /// Does it when the piston fires this shot, and as long as it has to stay out?
     pub fn fires_for(&self, shot: Shot, a: Atom, q: &Piston, role: &Role, side: bool, d: i32) -> bool {
-        let z = match a {
-            Atom::Power(z, _) | Atom::Point(z, _) => z,
-            Atom::Through(r) => self.relays[r].to,
-            _ => return false,
-        };
-        [shot.fire].into_iter().chain(shot.fire + 2..shot.back()).all(|t| self.feeds(a, q.face, side, d + self.segments[z].made(t) - role.at(t), t))
+        if !matches!(a, Atom::Power(..) | Atom::Point(..) | Atom::Through(_) | Atom::Shared(_)) { return false; }
+        [shot.fire].into_iter().chain(shot.fire + 2..shot.back()).all(|t| self.feeds(a, q.face, side, d + self.made(a, 0, t) - role.at(t), t))
     }
 
     /// The x, compared with the piston's, both at tick 0, of a block of segment z that is `gap` further than the piston when that fires for the first time.

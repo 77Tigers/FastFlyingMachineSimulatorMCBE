@@ -285,7 +285,7 @@ fn pairs(layout: &Layout, mixer: &mut Mixer) -> Vec<Bits> {
     let apart = |a: &(Lane, i32), b: &(Lane, i32)| (a.0.0 - b.0.0).abs() + (a.0.1 - b.0.1).abs() + (a.1 - b.1).abs() / 2;
     let mut out = vec![Bits::default(); n];
     // Who holds each piston, besides its victim.
-    for (q, at) in layout.world.pistons.iter().zip(&layout.pistons) {
+    for (q, at) in layout.world.pistons.iter().zip(&layout.pistons).filter(|one| !one.0.is_shared()) {
         for (s, blocks) in blocks.iter().enumerate().filter(|b| b.0 != q.victim) {
             if blocks.iter().any(|b| (b.0.0 - at.0.0).abs() + (b.0.1 - at.0.1).abs() <= 1 && (b.1 - at.1).abs() <= 3) {
                 out[q.victim].add(s);
@@ -499,7 +499,7 @@ mod tests {
         let corner = [least(|c| c.lane.0), least(|c| c.lane.1), least(|c| c.x)];
         let from = |lane: Lane, x: i32| [lane.0 - corner[0], lane.1 - corner[1], x - corner[2]];
         let mut cells: Vec<_> = own().map(|c| (c.segment, c.kind, from(c.lane, c.x))).collect();
-        let mut pistons: Vec<_> = layout.world.pistons.iter().zip(&layout.pistons).filter(|(p, _)| p.victim < locked)
+        let mut pistons: Vec<_> = layout.world.pistons.iter().zip(&layout.pistons).filter(|(p, _)| p.victim < locked && !p.is_shared())
             .map(|(p, at)| (p.victim, p.sticky, p.face, from(at.0, at.1 + layout.world.contact(p, &p.roles[0])))).collect();
         cells.sort_unstable();
         pistons.sort_unstable();

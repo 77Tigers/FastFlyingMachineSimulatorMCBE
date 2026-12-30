@@ -20,13 +20,13 @@ impl Spot {
     }
     /// How far along x the blocks that it needs can be.
     pub(super) fn far(&self) -> i32 {
-        let blocks = self.covers.iter().flatten().chain(self.feeds.iter().map(|f| &f.near));
+        let blocks = self.covers.iter().flatten().chain(self.feeds.iter().map(|f| &f.near)).chain(self.shared.iter().map(|one| &one.1));
         blocks.map(|n| n.dx).chain([self.contact, self.contact + self.plate]).map(i32::abs).max().unwrap_or(0) + 1
     }
     /// Does this block fire the piston if that is at `at`?
     pub(super) fn fed(&self, at: At, (atom, (i, x)): (Atom, At)) -> bool {
-        self.feeds.iter().any(|f| atom == f.atom() && x == at.1 + f.near.dx
-            && if f.near.side { SIDE.iter().any(|&d| at.0.wrapping_add(d) == i) } else { i == at.0 })
+        let there = |near: &Near| x == at.1 + near.dx && if near.side { SIDE.iter().any(|&d| at.0.wrapping_add(d) == i) } else { i == at.0 };
+        self.feeds.iter().any(|f| atom == f.atom() && there(&f.near)) || self.shared.iter().any(|(q, near)| atom == Atom::Shared(*q) && there(near))
     }
 }
 
@@ -58,6 +58,9 @@ impl Builder<'_> {
         fallen.iter().for_each(take);
         let mut used = vec![false; state.sources.len()];
         state.pistons.iter().flat_map(|p| p.blocks.iter().chain(&p.source)).for_each(|&i| used[i] = true);
+        for source in state.sources.iter().zip(&used).filter(|one| !one.1).filter_map(|one| one.0.as_ref()) {
+            self.held(state, source).into_iter().flatten().for_each(|one| touched[one.0] = true);
+        }
         for (source, used) in state.sources.iter_mut().zip(used) {
             if !used && !source.as_ref().is_some_and(|o| self.plan.fixed[o.segment]) {
                 source.take().iter().for_each(|o| [o.segment, self.passer(o)].iter().for_each(|&s| touched[s] = true));
@@ -72,6 +75,8 @@ impl Builder<'_> {
     /// Puts a piston where it costs least: tries the `tries` places that look cheapest. Nothing if the energy would get above `most`.
     pub(super) fn insert(&mut self, state: &Weighed, job: Job, tries: usize, most: f64) -> Option<Weighed> {
         self.steps += 1;
+        // It fell as it needed another piston, but it moves a segment that keeps its pistons where they are.
+        if self.plan.fixed[self.plan.groups[job.0].victim] { return None; }
         self.settled = false;
         self.insert_near(state, job, tries, SHORT, most).or_else(|| if self.settled { None } else { self.insert_near(state, job, tries, FAR - 2, most) })
     }
@@ -260,7 +265,7 @@ impl Builder<'_> {
                     }
                     let block = match self.block(&next, s, back) {
                         None if both == Some(n) => {
-                            let block = self.source(&mut next, &mut atoms, Source { segment: s, kind: Kind::Redstone, at: back, through: None, relay: None })?;
+                            let block = self.source(&mut next, &mut atoms, Source { segment: s, kind: Kind::Redstone, at: back, through: None, relay: None, shared: None })?;
                             atoms.extend(Self::source_atoms(&block));
                             touched.push(s);
                             Some(Self::add(&mut next, block))
@@ -291,7 +296,7 @@ impl Builder<'_> {
             let wire = source.and_then(|source| self.wire(&next, &next.sources[source]?));
             let new = next.pistons.last_mut().unwrap();
             new.source = source;
-            wire.into_iter().for_each(|wire| new.blocks.push(wire));
+            if let Some(wire) = wire { new.blocks.push(wire); }
             Some((next, touched))
         })?;
         touched.sort_unstable();
@@ -356,16 +361,16 @@ impl Builder<'_> {
     pub(super) fn facing(&self, state: &State, at: At, feed: &Feed, relay: usize) -> Vec<Fresh> {
         let (link, block) = (self.plan.world.relays[relay], feed.passer().expect("a relay goes through something"));
         let sides = self.sides(state, link, block);
-        let wire = |at: At| feed.through.filter(|&kind| kind != Kind::Glue).map(|kind| Source { segment: link.to, kind, at, through: None, relay: None });
+        let wire = |at: At| feed.through.filter(|&kind| kind != Kind::Glue).map(|kind| Source { segment: link.to, kind, at, through: None, relay: None, shared: None });
         places(at, &feed.near).flat_map(|glue| sides.iter().map(move |&d| {
             let kind = if link.on == On::Still { Kind::Rod(d ^ 1) } else { Kind::Observer(d ^ 1) };
-            (Source { segment: link.from, kind, at: beyond((glue.0, glue.1 + link.ahead), d), through: Some(glue), relay: Some(relay) }, wire(glue))
+            (Source { segment: link.from, kind, at: beyond((glue.0, glue.1 + link.ahead), d), through: Some(glue), relay: Some(relay), shared: None }, wire(glue))
         })).collect()
     }
 
     /// The source of segment s that is in this place, if any.
     pub(super) fn block(&self, state: &State, s: usize, at: At) -> Option<usize> {
-        state.sources.iter().position(|o| o.as_ref().is_some_and(|o| (o.segment, o.at) == (s, at)))
+        state.sources.iter().position(|o| o.as_ref().is_some_and(|o| o.shared.is_none() && (o.segment, o.at) == (s, at)))
     }
 
     /// New sources that would fire a piston in this place, the cheapest first.
@@ -375,7 +380,7 @@ impl Builder<'_> {
         for f in &plan.spots[spot].feeds {
             let s = f.near.segment;
             let mut option = |c: u16, kind, at, through| if c != FAR {
-                options.push((prices.extra(loads, s, c), self.mixer.below(1 << 20), (Source { segment: s, kind, at, through, relay: None }, None)));
+                options.push((prices.extra(loads, s, c), self.mixer.below(1 << 20), (Source { segment: s, kind, at, through, relay: None, shared: None }, None)));
             };
             if let Some(r) = f.relay {
                 options.extend(self.facing(state, at, f, r).into_iter().filter_map(|new| {
@@ -412,7 +417,7 @@ impl Builder<'_> {
 
     /// A block for a piston to push where glue would stick to it: redstone, or glass where the power of that is in the way.
     pub(super) fn plate(&mut self, state: &mut State, atoms: &mut Vec<(Atom, At)>, segment: usize, at: At) -> Option<Source> {
-        [Kind::Redstone, Kind::Glass].into_iter().find_map(|kind| self.source(state, atoms, Source { segment, kind, at, through: None, relay: None }))
+        [Kind::Redstone, Kind::Glass].into_iter().find_map(|kind| self.source(state, atoms, Source { segment, kind, at, through: None, relay: None, shared: None }))
     }
 
     /// Checks that a source may be where it is, among these atoms of the state; an observer also gets its glue and a place behind that.

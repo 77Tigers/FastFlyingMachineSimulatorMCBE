@@ -544,6 +544,8 @@ impl Symmetry {
     }
 
     fn source(&self, state: &State, to: &Images, old: &Source) -> Option<Source> {
+        // No symmetry knows where the image of such a one is.
+        if old.shared.is_some() { return None; }
         let turn = |d: u8| {
             let (lane, x) = step((0, 0), 0, d);
             (0..6).find(|&d| step((0, 0), 0, d) == (turned(self.turn, lane), x)).unwrap()
@@ -558,6 +560,6 @@ impl Symmetry {
         let of = old.relay.map_or(old.segment, |r| self.to[r]);
         let relay = if let Some(r) = old.relay { Some(to.relay[r]?) } else { None };
         let through = if let Some(glue) = old.through { Some(place(of, glue)?) } else { None };
-        Some(Source { segment: to.segment[old.segment]?, kind, at: place(old.segment, old.at)?, through, relay })
+        Some(Source { segment: to.segment[old.segment]?, kind, at: place(old.segment, old.at)?, through, relay, shared: None })
     }
 }

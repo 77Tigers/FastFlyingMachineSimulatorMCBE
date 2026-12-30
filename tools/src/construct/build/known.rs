@@ -77,11 +77,12 @@ impl<'a> Graph<'a> {
 /// Also how many pistons those are.
 fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
     let (old, new) = (&layout.world, &plan.world);
-    let arrows: HashSet<(usize, usize, bool)> = plan.spots.iter().zip(&new.pistons).map(|(spot, q)| (spot.source, q.victim, q.sticky)).collect();
+    let pistons: Vec<&Piston> = old.pistons.iter().filter(|q| !q.is_shared()).collect();
+    let arrows: HashSet<(usize, usize, bool)> = plan.spots.iter().zip(&new.pistons).filter(|one| !one.1.is_shared()).map(|(spot, q)| (spot.source, q.victim, q.sticky)).collect();
     // Per segment that is pushed or pulled: the segments that do so.
     let mut into: Vec<[Bits; 2]> = vec![Default::default(); new.segments.len()];
     for &(from, to, sticky) in &arrows { into[to][usize::from(sticky)].add(from); }
-    let carry: Vec<Vec<usize>> = old.pistons.iter().map(|q| {
+    let carry: Vec<Vec<usize>> = pistons.iter().map(|q| {
         let mut all: Vec<usize> = q.roles.iter().flat_map(|r| &r.carry).flat_map(super::super::physics::Carry::iter).collect();
         all.sort_unstable();
         all.dedup();
@@ -89,10 +90,10 @@ fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
     }).collect();
     let loads = layout.loads();
     let heavy = |names: &[Option<usize>]| names.iter().zip(&loads).map(|(to, load)| to.map_or(0, |to| plan.extra[to] * load)).sum::<usize>();
-    let good = |names: &[Option<usize>]| (old.pistons.iter().zip(&carry).filter(|(q, carry)| names[q.victim].is_some_and(|to| {
+    let good = |names: &[Option<usize>]| (pistons.iter().zip(&carry).filter(|(q, carry)| names[q.victim].is_some_and(|to| {
         carry.iter().any(|&s| names[s].is_some_and(|from| into[to][usize::from(q.sticky)].has(from)))
     })).count(), usize::MAX - heavy(names));
-    let from = Graph::new(old.segments.iter(), old.pistons.iter().filter_map(|q| Some((q.roles[0].sources(q.victim, q.roles[0].shots[0])?.first()?, q.victim, q.sticky))));
+    let from = Graph::new(old.segments.iter(), pistons.iter().filter_map(|q| Some((q.roles[0].sources(q.victim, q.roles[0].shots[0])?.first()?, q.victim, q.sticky))));
     let to = Graph::new(new.segments.iter(), arrows.into_iter());
     let mut mixer = Mixer(0);
     let mut best: Option<((usize, usize), Vec<Option<usize>>)> = None;
@@ -123,7 +124,7 @@ fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
         }
         let mut count = good(&names);
         // Swap two that move the same for as long as that helps.
-        while count.0 < old.pistons.len() {
+        while count.0 < pistons.len() {
             let before = count;
             for (a, b) in (0..names.len()).flat_map(|a| (0..a).map(move |b| (a, b))).filter(|&(a, b)| old.segments[a].moves == old.segments[b].moves && ![a, b].iter().any(|&s| plan.fixed.get(s) == Some(&true))) {
                 names.swap(a, b);
@@ -137,7 +138,7 @@ fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
         if best.as_ref().is_none_or(|b| count > b.0) {
             best = Some((count, names));
         }
-        if best.as_ref().is_some_and(|b| b.0.0 == old.pistons.len()) {
+        if best.as_ref().is_some_and(|b| b.0.0 == pistons.len()) {
             break;
         }
     }
@@ -213,10 +214,14 @@ impl Builder<'_> {
                     .map(|(r, l)| (r, l.to, { let to = beyond(at, d); (to.0, to.1 - l.ahead) })).find(|(_, to, at)| state.glue[*to].contains(at) || wires.contains(&(*to, *at)))
             } else { None };
             if c.kind != Kind::Glue && !plan.without.bars(c.kind, true) {
-                state.sources.push(Some(Source { segment: c.segment, kind: c.kind, at, through: through.or(far.map(|f| f.2)), relay: far.map(|f| f.0) }));
+                state.sources.push(Some(Source { segment: c.segment, kind: c.kind, at, through: through.or(far.map(|f| f.2)), relay: far.map(|f| f.0), shared: None }));
             }
         }
-        let mut taken = vec![false; layout.pistons.len()];
+        let mut taken: Vec<bool> = layout.world.pistons.iter().map(Piston::is_shared).collect();
+        for (real, &(lane, x)) in layout.world.pistons.iter().zip(&layout.pistons).filter(|one| one.0.is_shared()) {
+            let alike = |&q: &usize| plan.world.pistons[q].roles[0].track == real.roles[0].track;
+            state.sources.extend(plan.shared().find(alike).map(|q| Some(self.shared(q, place(lane, x + real.roles[0].x)))));
+        }
         // Some can only be there when others are.
         loop {
             let (before, stand) = (state.pistons.len(), self.stand_ins(&state));
@@ -306,7 +311,7 @@ impl Builder<'_> {
     /// Where a block of the source of this spot pushes the victim itself, if there is such a place.
     fn bump(&self, state: &State, spot: usize) -> Option<Placed> {
         let (want, victim) = (&self.plan.spots[spot], self.plan.world.pistons[spot].victim);
-        let blocks = state.sources.iter().flatten().filter(|o| o.segment == want.source).map(|o| o.at);
+        let blocks = state.own().filter(|o| o.segment == want.source).map(|o| o.at);
         state.glue[want.source].iter().copied().chain(blocks).find_map(|behind| {
             let at = (behind.0, behind.1 + 1);
             let front = (at.0, at.1 + want.contact + want.plate);

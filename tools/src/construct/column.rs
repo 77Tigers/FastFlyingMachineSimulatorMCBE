@@ -213,7 +213,7 @@ pub(super) fn arrow(plan: &mut Plan, timing: &Timing, known: &Known) {
         for plate in 0..if plan.without.has("redstone") { 1 } else { 2 } {
             plan.world.pistons.push(Piston { sticky: false, face: 1, victim, column: plan.spots.len(), roles: vec![] });
             let behind = Near { segment: source, side: false, dx: -1 };
-            plan.spots.push(Spot { source, contact: d - 1, plate, covers: vec![vec![behind]], feeds: vec![], same: true, kind: 0 });
+            plan.spots.push(Spot { source, contact: d - 1, plate, covers: vec![vec![behind]], feeds: vec![], shared: vec![], same: true, kind: 0 });
         }
         shares.push(Share { arrow: 0, shoves: moves.clone(), moves, by: Some(source), pistons: 1, spots: (first..plan.spots.len()).collect() });
     }
@@ -462,7 +462,7 @@ impl<'a> Arrow<'a> {
                 let moved = |n: &Near| Near { dx: n.dx - start, ..*n };
                 let covers = covers.iter().map(|c| c.iter().map(|&cell| moved(&self.cells[cell])).collect()).collect();
                 let feeds = power.iter().map(|(f, _)| Feed { near: moved(&f.near), ..*f }).collect();
-                out.push((piston.clone(), Spot { source: self.source, contact: -start, plate: row, covers, feeds, same, kind: 0 }));
+                out.push((piston.clone(), Spot { source: self.source, contact: -start, plate: row, covers, feeds, shared: vec![], same, kind: 0 }));
             }
         }
         out

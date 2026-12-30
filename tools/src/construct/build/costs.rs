@@ -89,10 +89,10 @@ impl Builder<'_> {
             // Not all of this has to be near the area.
             there.iter().filter_map(|&at| w.find(at)).for_each(|(i, _)| board[i] = 0);
         }
-        for o in state.sources.iter().flatten().filter(|o| want[BLOCK] && o.segment == s && o.kind == Kind::Redstone) {
+        for o in state.own().filter(|o| want[BLOCK] && o.segment == s && o.kind == Kind::Redstone) {
             out.put(BLOCK, o.at, 0);
         }
-        for o in state.sources.iter().flatten().filter(|o| any_block && o.segment == s) {
+        for o in state.own().filter(|o| any_block && o.segment == s) {
             out.put(ANY, o.at, 0);
             w.set(&mut out.any, o.at);
         }

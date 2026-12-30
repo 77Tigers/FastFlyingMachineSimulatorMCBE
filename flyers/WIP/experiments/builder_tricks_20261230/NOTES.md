@@ -50,3 +50,20 @@ accepted, except 11 very large ones that take longer than 40 s (one of them comp
 
 From one start (`six_segments_3p33`, 200 steps, 8 builders, seed 1, PL22) `explore --same --lock` finds nothing in 8 s with any segment locked, also in the program of
 before today, while `build --from` that flyer comes to PL16 at once. A test had this start by chance and now has another one. See TO_APPLY.
+
+## 1. Redstone blocks that go along with several segments in turn
+
+To the physics such a block is a piston that never fires, so all rules for pistons hold for it (`Piston::shared`, `build/shared.rs`). Which ones there are: with one segment from
+some tick on and with another one from a later tick on, for all pairs that a piston connects. The squeezer `power` takes some pistons out, puts one back with power from such a block, and then the others.
+
+- Correct: in the test some 40 changes of three bank flyers get such a block; all fly, the counted loads are right, and all read back whole. `broken.sh`: 144 of 144 good.
+- **No gain seen yet.** None of those 144 flyers (1500 steps) kept such a block. In the PL11 flyer of 19 segments the best change is 26% more energy than without (loads up to 14 in place of 11).
+  The first version of the squeezer (new power for a piston that stays where it is): 3 bps, 24 graphs, +0.05 +- 0.08, time x1.01.
+- Fuzz: 41 flyers with such a block, 150 random changes each: nothing that the rules accept fails in the simulator. One is `shared_redstone_block.flyer`; `four_segments_pushed_by_blocks.flyer` is one for 6.
+- It stays in, as it is correct and costs little. Long builds may still use it.
+- Not done: such observers; symmetric flyers; pistons that *only* such a block can power. The plan still leaves those out, so without observers and rods some graphs cannot be built
+  ("these pistons cannot make all moves", 2 of 8 tried) where they perhaps could. With all blocks no graph of the database fails.
+
+## The page did not start
+
+The block list of the page got smooth stone and terracotta with a name that the palette does not have, and then the whole page stopped. That was in the commit of trick 8, never pushed. Repaired, and `graph.test.js` checks the names now.

@@ -65,7 +65,7 @@ impl Builder<'_> {
             self.clashes.clear();
         }
         let Clashes { mut rows, mut sets } = self.clashes.remove(&key).unwrap_or_default();
-        rows.resize(BLOCKS * self.n + self.plan.spots.len() + self.plan.world.relays.len(), (0, false));
+        rows.resize(BLOCKS * self.n + 2 * self.plan.spots.len() + self.plan.world.relays.len(), (0, false));
         // Half of a row of `sets`.
         let half = count * long;
         // Glue that must have the same material sticks together too: those rows are made anew every time.

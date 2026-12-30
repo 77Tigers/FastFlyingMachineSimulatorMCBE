@@ -85,6 +85,7 @@ impl Layout {
             }
         }
         out.extend(self.pistons.iter().enumerate().map(|(q, &(lane, x))| (Atom::Piston(q), lane, x)));
+        out.extend(self.pistons.iter().enumerate().filter(|one| self.world.pistons[one.0].is_shared()).map(|(q, &(lane, x))| (Atom::Shared(q), lane, x)));
         out.sort();
         out.dedup();
         out
@@ -124,32 +125,19 @@ impl Layout {
             let (lane, x) = self.pistons[q];
             let near: Vec<_> = atoms.iter().filter(|(_, at, _)| (at.0 - lane.0).abs() + (at.1 - lane.1).abs() <= 1).collect();
             for role in &piston.roles {
-                let contact = x + self.world.contact(piston, role);
-                // A push goes on through pistons that are in, if only the victim carries them.
-                let passes = |k: i32| !piston.sticky && role.shots.iter().all(|shot| {
-                    let (t, front) = (shot.fire, x + role.at(shot.fire) + piston.face + k);
-                    self.world.pistons.iter().zip(&self.pistons).any(|(other, &(at, y))| at == lane && other.roles.iter().all(|r| {
-                        y + r.at(t) == front && r.track.goes(t) && r.since(t) > 3 && r.carry[t.rem_euclid(self.world.c) as usize].alone() == Some(piston.victim)
-                    }))
-                });
-                let hit = contact + (0..).take_while(|&k| passes(k)).count() as i32;
-                // Only glue takes the rest of its segment along. Another block does if glue is right in front of it.
-                let mine = |x: i32| self.cells.iter().find(|c| c.segment == piston.victim && (c.lane, c.x) == (lane, x)).map(|c| c.kind);
-                // Ends: the segment has only so many cells, and mine() is None past them.
-                #[allow(clippy::maybe_infinite_iter)]
-                let ahead = (hit..).map(mine).find(|k| *k == Some(Kind::Glue) || k.is_none());
-                if ahead == Some(None) || (piston.sticky && mine(hit) != Some(Kind::Glue)) {
-                    out.push(format!("piston {q} at {lane:?} x {x} fires at {} and misses segment {}", role.fire(), piston.victim));
+                let who = if piston.is_shared() { format!("shared block {q} at {lane:?} x {x}") } else { format!("piston {q} at {lane:?} x {x}, fires at {}", role.fire()) };
+                if !piston.is_shared() && !self.hits(q, role) {
+                    out.push(format!("{who} and misses segment {}", piston.victim));
                 }
                 let mut carried = near.iter().fold(Bits::default(), |set, &&(a, at, ax)| set.or(&self.world.carried(a, role, at != lane, ax - x)));
                 for (p, &(_, y)) in self.pistons.iter().enumerate().filter(|&(p, at)| p != q && at.0 == lane) {
                     carried = self.world.pistons[p].roles.iter().fold(carried, |set, behind| set.or(&role.shoved(behind, y - x)));
                 }
                 if carried != role.track.moves {
-                    out.push(format!("piston {q} at {lane:?} x {x}, fires at {}: nobody carries it at ticks {:?}", role.fire(), role.track.moves.clone().minus(&carried)));
+                    out.push(format!("{who}: nobody carries it at ticks {:?}", role.track.moves.clone().minus(&carried)));
                 }
                 if let Some(t) = (0..self.world.c).find(|&t| role.track.goes(t) && (role.track.goes(t - 1) || role.since(t) < 4) && !piston.either(role, t)) {
-                    out.push(format!("piston {q} at {lane:?} x {x}, fires at {}: it depends on the order of updates whether it goes along at tick {t}", role.fire()));
+                    out.push(format!("{who}: it depends on the order of updates whether it goes along at tick {t}"));
                 }
                 for &shot in &role.shots {
                     if !near.iter().any(|&&(a, at, ax)| self.world.fires_for(shot, a, piston, role, at != lane, ax - x)) {
@@ -170,6 +158,25 @@ impl Layout {
             }
         }
         out
+    }
+
+    /// Is there something for a piston in this role to push or pull?
+    // Both searches end: there are only so many pistons and cells.
+    #[allow(clippy::maybe_infinite_iter)]
+    fn hits(&self, q: usize, role: &Role) -> bool {
+        let (piston, (lane, x)) = (&self.world.pistons[q], self.pistons[q]);
+        // A push goes on through pistons that are in, if only the victim carries them.
+        let passes = |k: i32| !piston.sticky && role.shots.iter().all(|shot| {
+            let (t, front) = (shot.fire, x + role.at(shot.fire) + piston.face + k);
+            self.world.pistons.iter().zip(&self.pistons).any(|(other, &(at, y))| at == lane && other.roles.iter().all(|r| {
+                y + r.at(t) == front && r.track.goes(t) && r.since(t) > 3 && r.carry[t.rem_euclid(self.world.c) as usize].alone() == Some(piston.victim)
+            }))
+        });
+        let hit = x + self.world.contact(piston, role) + (0..).take_while(|&k| passes(k)).count() as i32;
+        // Only glue takes the rest of its segment along. Another block does if glue is right in front of it.
+        let mine = |x: i32| self.cells.iter().find(|c| c.segment == piston.victim && (c.lane, c.x) == (lane, x)).map(|c| c.kind);
+        let ahead = (hit..).map(mine).find(|k| *k == Some(Kind::Glue) || k.is_none());
+        ahead != Some(None) && (!piston.sticky || mine(hit) == Some(Kind::Glue))
     }
 
     /// Which segments a stroke moves besides the one that it hits, at which tick, and which ones push them: with its own blocks, or with a pusher that is in.

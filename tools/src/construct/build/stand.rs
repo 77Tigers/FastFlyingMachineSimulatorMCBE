@@ -63,8 +63,9 @@ impl Builder<'_> {
     pub(super) fn all_carriers(&self, state: &State, p: &Placed) -> Carriers {
         let near = |at: At| (at.1 - p.at.1).abs() <= self.tables.near && (at.0 == p.at.0 || super::SIDE.iter().any(|&d| p.at.0.wrapping_add(d) == at.0));
         let glue = state.glue.every().map(|(s, at)| (Atom::Glue(s), s, at));
-        let blocks = state.sources.iter().flatten().map(|o| (Atom::Solid(o.segment), o.segment, o.at));
-        self.carried_by(p, glue.chain(blocks).filter(|one| near(one.2)), state.pistons.iter(), &|by| self.all_carriers(state, by))
+        let blocks = state.own().map(|o| (Atom::Solid(o.segment), o.segment, o.at));
+        let shared: Vec<Placed> = state.shared().collect();
+        self.carried_by(p, glue.chain(blocks).filter(|one| near(one.2)), state.pistons.iter().chain(&shared), &|by| self.all_carriers(state, by))
     }
 
     /// When the second of these pistons pushes the first one along, if it is so much further: per role of both the ticks, where there are any.

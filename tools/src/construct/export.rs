@@ -52,6 +52,12 @@ impl Layout {
             let role = &q.firings().nth(*rank % q.firings().count()).expect("it fires")[0];
             *rank += 1;
             let (since, going) = (role.since(t), role.track.goes(t - 1));
+            if q.is_shared() {
+                let at = place(lane, x + role.x + role.track.made(t));
+                f.set(at, Block::plain(Type::RedstoneBlock, going).unwrap());
+                if let Some(s) = role.carry[(t - 1).rem_euclid(world.c) as usize].iter().min().filter(|_| going) { taken[s].push(at); }
+                continue;
+            }
             let x = x + role.x + role.track.made(t);
             let state = match since {
                 1 if t != (role.last(t).fire + 1).rem_euclid(world.c) => 2, // still out

@@ -4,11 +4,12 @@ use super::{Builder, State, Weighed, Weights, At, Group, Bits, Job, Never, Place
 /// Changes a flyer near a place to make it lighter. Nothing if that does not work out, or if the energy would get above the last number.
 type Squeezer = fn(&mut Builder, &State, At, f64) -> Option<Weighed>;
 /// All squeezers: the name, how many of the turns it gets, and what it does.
-pub(super) const SQUEEZERS: [(&str, usize, Squeezer); 4] = [
+pub(super) const SQUEEZERS: [(&str, usize, Squeezer); 5] = [
     ("replace", 49, |b, state, at, most| b.replace(state, at, most)),
     ("share", 7, |b, state, at, most| b.reshare(state, at, most)),
     ("glue", 8, |b, state, at, most| b.reglue(state, at, most)),
     ("shift", 7, |b, state, at, most| b.shift(state, at, most)),
+    ("power", 7, |b, state, at, most| b.repower(state, at, most)),
 ];
 
 /// So many neighbouring pistons at most are built anew at once.
@@ -107,7 +108,7 @@ impl Builder<'_> {
     }
 
     /// The pistons that may change, those closest to a place first.
-    fn near<'b>(&mut self, state: &'b State, (i, x): At) -> Vec<&'b Placed> {
+    pub(super) fn near<'b>(&mut self, state: &'b State, (i, x): At) -> Vec<&'b Placed> {
         let (y, z) = lane(i);
         let plan = self.plan;
         let mut near: Vec<(i32, &Placed)> = state.pistons.iter().filter(|p| plan.may_change(p.spot)).map(|p| {

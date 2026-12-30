@@ -62,7 +62,7 @@ struct Lay {
     loads: Vec<f64>,
 }
 
-fn apart(a: At, b: At) -> i32 {
+pub(super) fn apart(a: At, b: At) -> i32 {
     let (p, q) = (lane(a.0), lane(b.0));
     (p.0 - q.0).abs() + (p.1 - q.1).abs() + (a.1 - b.1).abs()
 }
@@ -507,7 +507,7 @@ impl Builder<'_> {
 
     /// Puts a piston in this very place with the cheapest blocks that it needs, connected to nothing. Returns what they cost, the state and its
     /// atoms. `slope`: what one more block costs, per segment; `about`: where it will have blocks.
-    fn drop_in(&mut self, state: &State, atoms: &[(Atom, At)], (job, spot, at): (Job, usize, At), slope: &[f64], about: &[Vec<At>], most: f64) -> Option<(f64, State, Vec<(Atom, At)>)> {
+    pub(super) fn drop_in(&mut self, state: &State, atoms: &[(Atom, At)], (job, spot, at): (Job, usize, At), slope: &[f64], about: &[Vec<At>], most: f64) -> Option<(f64, State, Vec<(Atom, At)>)> {
         let plan = self.plan;
         let (want, victim) = (&plan.spots[spot], plan.world.pistons[spot].victim);
         if !self.allowed(state, atoms, Atom::Piston(spot), at) || !self.repeats(state, job, spot, at) {
@@ -586,7 +586,7 @@ impl Builder<'_> {
             }
             new.blocks.push(if let Some(i) = self.block(&next, s, p) { i } else {
                 let mut there = self.atoms(&next);
-                let block = self.source(&mut next, &mut there, Source { segment: s, kind: Kind::Redstone, at: p, through: None, relay: None })?;
+                let block = self.source(&mut next, &mut there, Source { segment: s, kind: Kind::Redstone, at: p, through: None, relay: None, shared: None })?;
                 atoms.extend(Self::source_atoms(&block));
                 Self::add(&mut next, block)
             });
@@ -599,7 +599,7 @@ impl Builder<'_> {
                 let s = f.near.segment;
                 let mut option = |kind, p, through: Option<At>| {
                     let blocks = if through.is_some() { far(&next, s, p) + 1.0 } else { far(&next, s, p).max(1.0) };
-                    options.push((slope[s] * (blocks + self.mixer.below(64) as f64 / 256.0), (Source { segment: s, kind, at: p, through, relay: None }, None)));
+                    options.push((slope[s] * (blocks + self.mixer.below(64) as f64 / 256.0), (Source { segment: s, kind, at: p, through, relay: None, shared: None }, None)));
                 };
                 if let Some(r) = f.relay {
                     let new = self.facing(&next, at, f, r);
@@ -658,7 +658,7 @@ impl Builder<'_> {
             return out;
         }
         // Power blocks only hang on the glue, so they come last.
-        let hung = state.sources.iter().flatten().filter(|o| o.segment == s && (o.through.is_none() || o.relay.is_some())).map(|o| (true, o.at));
+        let hung = state.own().filter(|o| o.segment == s && (o.through.is_none() || o.relay.is_some())).map(|o| (true, o.at));
         let mut blocks = state.glue[s].iter().map(|&at| (false, at)).chain(hung);
         let Some((_, first)) = blocks.next() else { return out };
         // The blocks that are left, with the closest one that is connected and how far that is.

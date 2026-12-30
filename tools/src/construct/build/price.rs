@@ -148,9 +148,10 @@ impl Builder<'_> {
             if x != y { blocks.extend([x, y].into_iter().flatten().map(|o| o.at)); }
         }
         let near = |p: &Placed| blocks.iter().any(|&(i, x)| (x - p.at.1).abs() <= self.tables.near && (i == p.at.0 || SIDE.iter().any(|&d| p.at.0.wrapping_add(d) == i)));
-        changed.extend(old.pistons.iter().chain(&state.pistons).filter(|p| near(p)).map(column));
+        let shared: Vec<Placed> = old.shared().chain(state.shared()).collect();
         // What a piston pushes along weighs on what carries that one.
-        let every: Vec<&Placed> = old.pistons.iter().chain(&state.pistons).collect();
+        let every: Vec<&Placed> = old.pistons.iter().chain(&state.pistons).chain(&shared).collect();
+        changed.extend(every.iter().copied().filter(|p| near(p)).map(column));
         loop {
             let before = changed.len();
             for p in &every {
@@ -170,7 +171,7 @@ impl Builder<'_> {
     fn with_own(&self, state: &State, chains: &[Shove], mut ride: Vec<u16>) -> Weights {
         let mut own: Vec<usize> = state.glue.iter().zip(&self.plan.extra).map(|(glue, extra)| glue.len() + extra).collect();
         (0..self.n).for_each(|s| own[s] += self.ghosts(state, s).len());
-        state.sources.iter().flatten().for_each(|s| own[s.segment] += 1);
+        state.own().for_each(|s| own[s.segment] += 1);
         // A stroke that shoves another segment moves all of that too.
         let c = self.plan.world.c as usize;
         for shove in chains { ride[shove.of * c + shove.tick] += own[shove.with] as u16; }
@@ -178,7 +179,16 @@ impl Builder<'_> {
     }
 
     fn rides(&self, state: &State, chains: &[Shove], which: impl Fn(&Placed) -> bool) -> Vec<u16> {
-        if self.tables.clock == 1 { self.ride::<true>(state, chains, which) } else { self.ride::<false>(state, chains, which) }
+        let mut ride = if self.tables.clock == 1 { self.ride::<true>(state, chains, which) } else { self.ride::<false>(state, chains, which) };
+        // The same for what goes along with several segments in turn.
+        let c = self.plan.world.c as usize;
+        for one in state.shared() {
+            for (t, s) in self.all_carriers(state, &one)[0].iter().enumerate().flat_map(|(t, by)| by.iter().map(move |s| (t, s))) {
+                let with = chains.iter().filter(|shove| (shove.with, shove.tick) == (s, t)).map(|shove| shove.of);
+                with.chain([s]).for_each(|s| ride[s * c + t] += 1);
+            }
+        }
+        ride
     }
 
     /// Per segment and tick: the pistons of the columns that count that it carries, with those of segments that it shoves. `SMALL`: one number is
@@ -192,12 +202,13 @@ impl Builder<'_> {
         let places: Vec<At> = pistons.iter().map(|p| p.1.at).collect();
         let Some(area) = Area::around(&places, 1 + self.tables.near) else { return riders.most() };
         let glue: Vec<(usize, At)> = state.glue.every().filter(|&(_, at)| area.has(at)).collect();
-        let (glue, others) = (Lanes::new(glue.into_iter()), Lanes::new(state.sources.iter().flatten().map(|o| (o.segment, o.at))));
+        let (glue, others) = (Lanes::new(glue.into_iter()), Lanes::new(state.own().map(|o| (o.segment, o.at))));
+        let shared: Vec<Placed> = state.shared().collect();
         for column in pistons.chunk_by(|a, b| a.0 == b.0) {
             let roles = self.tables.rides[column[0].1.spot].len();
             riders.column(roles, column.len(), roles.saturating_sub(column.len()));
             for (k, &(_, p)) in column.iter().enumerate() {
-                for by in state.pistons.iter().filter(|by| by.at.0 == p.at.0 && by.at != p.at) {
+                for by in state.pistons.iter().chain(&shared).filter(|by| by.at.0 == p.at.0 && by.at != p.at) {
                     let pushed = self.shoved(p.spot, by.spot, by.at.1 - p.at.1);
                     if pushed.is_empty() { continue; }
                     let carriers = self.all_carriers(state, by);

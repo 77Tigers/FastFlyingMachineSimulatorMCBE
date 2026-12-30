@@ -141,8 +141,8 @@ fn segments(seen: &[Seen], place: &Places, c: usize) -> (Vec<Track>, Vec<bool>, 
     (segments, slime, segment)
 }
 
-/// All blocks but pistons. Those that are not glue get their segment here.
-fn blocks(seen: &[Seen], place: &Places, segment: &mut [usize]) -> Result<Vec<Cell>, String> {
+/// All blocks but pistons. Those that are not glue get their segment here. The second list: redstone blocks that go along with several segments in turn.
+fn blocks(seen: &[Seen], place: &Places, segment: &mut [usize]) -> Result<(Vec<Cell>, Vec<usize>), String> {
     let mut cells = vec![];
     for (i, s) in seen.iter().enumerate() {
         let kind = match s.block.kind() {
@@ -168,10 +168,14 @@ fn blocks(seen: &[Seen], place: &Places, segment: &mut [usize]) -> Result<Vec<Ce
             !holds.is_some_and(|j| { segment[i] = segment[j]; true })
         });
         if left.len() == before {
-            return Err("a block goes along with several segments in turn".into());
+            break;
         }
     }
-    Ok(cells.into_iter().map(|(i, kind)| Cell { segment: segment[i], kind, lane: seen[i].lane, x: seen[i].x[0] }).collect())
+    if left.iter().any(|one| one.1 != Kind::Redstone) {
+        return Err("a block that is not redstone goes along with several segments in turn".into());
+    }
+    let cells = cells.into_iter().filter(|one| !left.contains(one)).map(|(i, kind)| Cell { segment: segment[i], kind, lane: seen[i].lane, x: seen[i].x[0] }).collect();
+    Ok((cells, left.into_iter().map(|one| one.0).collect()))
 }
 
 /// What a piston does in its cycles, and its x at tick 0 if it had never moved before it fires in the first one.
@@ -213,7 +217,7 @@ fn piston(s: &Seen, seen: &[Seen], segment: &[usize], c: usize) -> Result<(Pisto
 fn joints(seen: &[Seen], segment: &[usize], victims: &BTreeMap<usize, usize>, c: usize) -> Vec<Joint> {
     // Per tick, piston and segment: how many blocks went, and whether there was glue among them. Then all of the segment went.
     let mut strokes: BTreeMap<(usize, usize, usize), (usize, bool)> = BTreeMap::new();
-    for (i, s) in seen.iter().enumerate().filter(|(_, s)| s.block.kind() != Block::Piston) {
+    for (i, s) in seen.iter().enumerate().filter(|&(i, _)| segment[i] != usize::MAX) {
         for t in (0..s.by.len()).filter(|&t| s.moved[t]) {
             let (blocks, all) = strokes.entry((t, s.by[t], segment[i])).or_default();
             *blocks += 1;
@@ -249,7 +253,7 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
     let (c, seen) = cycles(flyer)?;
     let place: Places = seen.iter().enumerate().map(|(i, s)| ((s.lane, s.x[0]), i)).collect();
     let (segments, slime, mut segment) = segments(&seen, &place, c);
-    let cells = blocks(&seen, &place, &mut segment)?;
+    let (cells, shared) = blocks(&seen, &place, &mut segment)?;
     // The number of every piston, by its block.
     let (mut pistons, mut places, mut number) = (vec![], vec![], BTreeMap::new());
     for (i, s) in seen.iter().enumerate().filter(|(_, s)| s.block.kind() == Block::Piston) {
@@ -266,6 +270,15 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
     // Where pistons go along by chance, what a piston moves at most has to be counted.
     let chance = |q: &Piston| q.roles.iter().enumerate().any(|(i, r)| q.roles[..i].iter().any(|o| o.fire() == r.fire()));
     let some: Vec<usize> = (0..pistons.len()).filter(|&q| chance(&pistons[q])).collect();
+    for i in shared {
+        let track = Track::new(c as i32, (0..c).filter(|&t| seen[i].moved[t]).collect());
+        if track.moves.count() != segments[0].moves.count() || (0..seen[i].moved.len()).any(|t| seen[i].moved[t] != track.goes(t as i32)) {
+            return Err("a redstone block does not repeat its moves".into());
+        }
+        // Whom it goes along with is known later.
+        pistons.push(Piston::shared(track, 0, 0));
+        places.push((seen[i].lane, seen[i].x[0]));
+    }
     let counted = (!some.is_empty()).then(|| strokes(&seen, &victims, segments.len()));
     let mut out = Layout { world: World { slime, pistons, together, ..World::new(c as i32, segments) }, cells, pistons: places, counted };
     out.relays();
@@ -485,6 +498,7 @@ impl Layout {
         for q in 0..keys.len() {
             let column = keys.iter().position(|k| *k == keys[q]).unwrap();
             self.world.pistons[q].column = column;
+            if self.world.pistons[q].is_shared() { continue; }
             self.world.pistons[q].roles.sort_by_key(Role::fire);
             let piston = &self.world.pistons[q];
             let waits: Vec<Bits> = piston.roles.iter().map(|role| {

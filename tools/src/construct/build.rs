@@ -7,7 +7,7 @@
 use super::bits::Bits;
 use super::layout::{step, Cell, Kind, Lane, Layout};
 use super::loads::{self, Riders};
-use super::physics::{middle, Atom, Joint, Link, On, Role};
+use super::physics::{middle, Atom, Joint, Link, On, Piston, Role};
 use super::plan::{Feed, Group, Memory, Near, Never, Plan, Share, Spot};
 use super::side_by_side;
 use std::cell;
@@ -28,6 +28,7 @@ mod place;
 mod points;
 mod price;
 mod search;
+mod shared;
 mod side;
 mod squeeze;
 mod stand;
@@ -107,6 +108,8 @@ struct Source {
     /// What an observer or a lightning rod powers through, and which of `World::relays` that is if it is not glue of the same segment.
     through: Option<At>,
     relay: Option<usize>,
+    /// It goes along with several segments in turn: which of `Plan::shared` it is. `segment` is one of them.
+    shared: Option<usize>,
 }
 
 #[derive(Clone)]
@@ -240,6 +243,9 @@ impl<'a> Builder<'a> {
 
     fn source_atoms(source: &Source) -> impl Iterator<Item = (Atom, At)> + Clone {
         let s = source.segment;
+        if let Some(q) = source.shared {
+            return [Some((Atom::Piston(q), source.at)), Some((Atom::Shared(q), source.at)), None].into_iter().flatten();
+        }
         let through = |on| source.through.map(|glue| (source.relay.map_or(Atom::Power(s, on), Atom::Through), glue));
         let (block, own, other) = match source.kind {
             Kind::Observer(d) => (Atom::Solid(s), None, through(On::Pulse).or(Some((Atom::Point(s, On::Pulse), beyond(source.at, d))))),
@@ -331,9 +337,12 @@ impl<'a> Builder<'a> {
         world.together = Self::chains(&self.shoves(&state.choice)).into_iter().map(|Shove { of, with, tick }| Joint { of, with, tick, blocks: None }).collect();
         let pistons = || state.pistons.iter().filter(|p| !self.plan.world.pistons[p.spot].roles.is_empty());
         world.pistons = pistons().map(|p| self.plan.world.pistons[p.spot].clone()).collect();
+        // Each on its own: they do not take turns.
+        let shared = || state.sources.iter().flatten().filter_map(|o| Some((o.shared?, o.at)));
+        world.pistons.extend(shared().enumerate().map(|(i, (q, _))| Piston { column: self.plan.spots.len() + i, ..self.plan.world.pistons[q].clone() }));
         let mut cells: Vec<Cell> = state.glue.every().map(|(segment, (i, x))| Cell { segment, kind: Kind::Glue, lane: lane(i), x }).collect();
-        cells.extend(state.sources.iter().flatten().map(|o| Cell { segment: o.segment, kind: o.kind, lane: lane(o.at.0), x: o.at.1 }));
-        let mut layout = Layout { world, cells, pistons: pistons().map(|p| (lane(p.at.0), p.at.1)).collect(), counted: None };
+        cells.extend(state.own().map(|o| Cell { segment: o.segment, kind: o.kind, lane: lane(o.at.0), x: o.at.1 }));
+        let mut layout = Layout { world, cells, pistons: pistons().map(|p| p.at).chain(shared().map(|one| one.1)).map(|(i, x)| (lane(i), x)).collect(), counted: None };
         layout.carriers();
         layout
     }

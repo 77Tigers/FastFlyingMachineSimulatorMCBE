@@ -281,12 +281,13 @@ impl Builder<'_> {
     /// The glue of segment s that pistons need, or that power goes through, also where only its images have those.
     pub(super) fn needed(&self, state: &State, s: usize) -> Vec<At> {
         let pistons = state.pistons.iter().flat_map(|p| p.needs.iter().copied());
-        state.seen(s, pistons.chain(state.sources.iter().flatten().filter_map(|o| Some((self.passer(o), o.through?))))).collect()
+        let held = state.sources.iter().flatten().filter_map(|o| self.held(state, o)).flatten();
+        state.seen(s, pistons.chain(state.sources.iter().flatten().filter_map(|o| Some((self.passer(o), o.through?)))).chain(held)).collect()
     }
 
     /// Where the blocks are that hang on the glue of segment s, also those that only its images have.
     fn hung(state: &State, s: usize) -> Vec<(Kind, At)> {
-        state.sources.iter().flatten().flat_map(|o| state.seen(s, std::iter::once((o.segment, o.at))).map(|at| (o.kind, at))).collect()
+        state.own().flat_map(|o| state.seen(s, std::iter::once((o.segment, o.at))).map(|at| (o.kind, at))).collect()
     }
 
     /// Leaves only the glue of segment s that is needed.

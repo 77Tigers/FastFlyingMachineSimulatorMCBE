@@ -2,7 +2,7 @@
 //! a piston with exact blocks around it, see `column`. A timing that cannot be built gives no spots.
 use super::bits::Bits;
 use super::layout::Kind;
-use super::physics::{Atom, Link, On, Piston, Role, World};
+use super::physics::{Atom, Link, On, Piston, Role, Track, World};
 use super::timing::{Timing, Without};
 use super::{column, side_by_side};
 use crate::default_jobs;
@@ -74,6 +74,8 @@ pub struct Spot {
     pub covers: Vec<Vec<Near>>,
     /// Without any it is no piston: a block of the source pushes the victim itself.
     pub feeds: Vec<Feed>,
+    /// Which of `Plan::shared` can power it as well, and where.
+    pub shared: Vec<(usize, Near)>,
     /// Also works if both segments are of the same material.
     pub same: bool,
     /// The same for spots that only differ in the numbers of their segments.
@@ -110,6 +112,7 @@ impl Spot {
                     Feed { near: Near { segment: to, ..f.near }, relay: Some(r), ..*f }
                 }).collect(),
             }).collect(),
+            shared: vec![],
             kind,
             ..*self
         }
@@ -328,7 +331,51 @@ impl Plan {
         for (next, spot) in plan.groups.iter_mut().flat_map(|g| g.shares.iter_mut().flat_map(|s| &mut s.spots)).enumerate() {
             *spot = next;
         }
+        plan.share_power();
         Ok(plan)
+    }
+
+    /// Adds the redstone blocks that can go along with two segments in turn, if a piston connects those: with one from some tick on, and with the other from a
+    /// later one. Their spots come after all others and are in no share.
+    fn share_power(&mut self) {
+        if self.without.has("redstone") { return; }
+        let c = self.world.c as usize;
+        let mut pairs: Vec<(usize, usize)> = self.pairs().into_iter().filter(|(a, b)| self.world.segments[*a].moves != self.world.segments[*b].moves).collect();
+        let mut words = HashMap::new();
+        // Those that move the same as others give the same.
+        pairs.sort_unstable();
+        let mut known = HashSet::new();
+        pairs.retain(|&(a, b)| known.insert([a, b].map(|s| self.world.segments[s].moves.clone())));
+        for (a, b) in pairs {
+            let [one, two] = [a, b].map(|s| &self.world.segments[s]);
+            for (from, to) in (0..c).flat_map(|from| (0..c).map(move |to| (from, to))).filter(|(from, to)| from != to) {
+                let first = |t: usize| (t + c - from) % c < (to + c - from) % c;
+                let moves: Bits = (0..c).filter(|&t| if first(t) { one } else { two }.moves.has(t)).collect();
+                let track = Track::new(self.world.c, moves);
+                // As far as the others, never two moves right after each other, and not just what one of them does.
+                if ![one, two].contains(&&track) && track.made(self.world.c) == self.world.steps() && track.moves.iter().all(|t| !track.goes(t as i32 + 1)) && !words.contains_key(&track.moves) {
+                    words.insert(track.moves.clone(), self.spots.len());
+                    self.world.pistons.push(Piston::shared(track, a, self.spots.len()));
+                    self.spots.push(Spot { source: a, contact: 0, plate: 0, covers: vec![], feeds: vec![], shared: vec![], same: true, kind: 0 });
+                }
+            }
+        }
+        // Beside a piston or behind it when it fires, whichever of its roles it has.
+        let shared: Vec<usize> = self.shared().collect();
+        for (spot, piston) in self.world.pistons.iter().enumerate().filter(|one| !one.1.roles.is_empty() && !one.1.is_shared()) {
+            let near = |&q: &usize| {
+                let (first, own) = (&piston.roles[0], &self.world.pistons[q].roles[0]);
+                [(true, 0), (false, -piston.face)].map(|(side, gap)| (q, Near { segment: self.spots[q].source, side, dx: gap + first.at(first.fire()) - own.at(first.fire()) }))
+            };
+            let fits = |&(q, n): &(usize, Near)| piston.roles.iter().all(|role| self.world.fires(Atom::Shared(q), piston, role, n.side, n.dx))
+                && [Atom::Piston(q), Atom::Shared(q)].into_iter().all(|atom| !self.world.clashes(Atom::Piston(spot), atom, n.side, n.dx));
+            self.spots[spot].shared = shared.iter().flat_map(near).filter(fits).collect();
+        }
+    }
+
+    /// The spots of the redstone blocks that can go along with several segments in turn.
+    pub fn shared(&self) -> impl Iterator<Item = usize> + '_ {
+        (0..self.spots.len()).rev().take_while(|&q| self.world.pistons[q].is_shared())
     }
 
     /// May the piston of this spot change? Not if it moves a segment that stays as it is.

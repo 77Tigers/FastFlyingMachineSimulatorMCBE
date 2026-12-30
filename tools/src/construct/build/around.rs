@@ -1,6 +1,6 @@
 //! What the pistons of a share need around them. There may be more than a hundred sets of glue that can carry a piston, but they are made of the
 //! same few dozen blocks. So every block gets its price once per place, and then a set only costs some additions.
-use super::{Near, Atom, ANY, GLUE, PLATE, Plan, BLOCK, HashMap, Arc, At, Mixer, Costs, Builder, State, Weights, Job, Area, Window, moved, behind, SIDE, number, MIDDLE, loads, OBSERVER, FAR, places, beyond, Link, Feed};
+use super::{Near, Atom, ANY, GLUE, PLATE, Plan, BLOCK, HashMap, Arc, At, Mixer, Costs, Builder, State, Weights, Job, Area, Window, moved, behind, SIDE, number, MIDDLE, loads, OBSERVER, FAR, places, beyond, Link};
 
 /// A block near a piston, and what it has to be. `face`: an observer that faces the place, for a piston that faces this way.
 #[derive(Clone, Copy, PartialEq)]
@@ -65,9 +65,9 @@ impl Around {
         let mut needs: Vec<Needs> = spots.iter().map(|&spot| {
             let (spot, piston) = (&plan.spots[spot], &plan.world.pistons[spot]);
             let mut all = vec![];
-            let mut number = |near: Near, what: usize, face: Option<i32>, feed: Option<&Feed>| {
-                let link = feed.and_then(|f| Some((plan.world.relays[f.relay?], f.passer()?)));
-                let feed = feed.map(Feed::atom);
+            let mut number = |near: Near, what: usize, face: Option<i32>, feed: Option<(Atom, Option<(usize, Atom)>)>| {
+                let link = feed.and_then(|f| f.1).map(|(relay, block)| (plan.world.relays[relay], block));
+                let feed = feed.map(|f| f.0);
                 let want = Want { near, what, face, feed, link };
                 let i = wants.iter().position(|w| *w == want).unwrap_or_else(|| {
                     wants.push(want);
@@ -91,7 +91,8 @@ impl Around {
                     from.push(k);
                 }
             }
-            let feeds = spot.feeds.iter().map(|f| number(f.near, f.kind(), f.direct.then_some(piston.face), Some(f))).collect();
+            let mut feeds: Vec<u16> = spot.feeds.iter().map(|f| number(f.near, f.kind(), f.direct.then_some(piston.face), Some((f.atom(), f.relay.zip(f.passer()))))).collect();
+            feeds.extend(spot.shared.iter().map(|&(q, near)| number(near, GLUE, None, Some((Atom::Shared(q), None)))));
             Needs { plate: spot.plate, front: spot.contact, contact, long, sets, alone, from, feeds, all, far: spot.far() }
         }).collect();
         let none = wants.len() as u16;
@@ -306,7 +307,8 @@ impl Builder<'_> {
             }
             let has = |i: usize| masks[from + i] >> (x % 64) & 1 == 1;
             for &i in if lower > room { &[][..] } else { &wants } {
-                let shut = around.wants[i].feed.is_none() && !has(i);
+                // A shared block that is not there comes from `repower` only.
+                let shut = !has(i) && matches!(around.wants[i].feed, None | Some(Atom::Shared(_)));
                 prices[i] = if shut { f64::INFINITY } else { price(i, lane, x, at) };
             }
             for (g, (needs, alikes)) in groups.iter().enumerate().filter(|g| has(count + g.0)) {

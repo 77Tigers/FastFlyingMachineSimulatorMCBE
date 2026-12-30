@@ -264,3 +264,11 @@ test('a move too many is wrong at its own segment and changes nothing for the ot
   assert.equal(write(read(text)),text);
   assert.throws(()=>read('{"arrows":["A>B 1"],"moves":-1}'),/Bad moves/);
 });
+
+test('every block that a build may be without has an icon in the palette of the editor',()=>{
+  // Without one the whole page stops, and these two files know the names only as text.
+  const [panel,app]=['panel.js','../app.js'].map(file=>readFileSync(new URL(file,import.meta.url),'utf8'));
+  const names=[...panel.match(/^const BLOCKS=.*$/m)[0].matchAll(/\['\w+','([^']+)',/g)].map(found=>found[1]);
+  assert.ok(names.length>8);
+  for(const name of names)assert.ok(app.includes(`label:'${name}'`),name);
+});

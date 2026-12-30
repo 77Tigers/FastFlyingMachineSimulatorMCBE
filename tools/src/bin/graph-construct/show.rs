@@ -169,6 +169,10 @@ pub fn pistons(options: &Options) {
         println!("   word {}, cells {:?}", l.world.segments[s].moves.iter().map(|t| t.to_string()).collect::<Vec<_>>().join(" "), l.cells.iter().filter(|c| c.segment == s).map(|c| (c.kind == Kind::Glue, c.x, c.lane.0, c.lane.1)).collect::<Vec<_>>());
     }
     for (q, &(lane, x)) in l.world.pistons.iter().zip(&l.pistons) {
+        if q.is_shared() {
+            println!("redstone block at {lane:?} x {x} goes along at {:?} with {:?}", q.roles[0].track.moves, q.roles[0].carry);
+            continue;
+        }
         println!("{} {} at {lane:?} x {x}", if q.sticky { "pull" } else { "push" }, q.victim);
         for r in &q.roles {
             println!("   fires {} contact {} carry {:?} wait {:?}", shots(&r.shots), l.world.contact(q, r), r.carry, r.wait);

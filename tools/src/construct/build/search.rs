@@ -406,6 +406,7 @@ impl Builder<'_> {
                 for (of, glue) in source.through.iter().filter(|_| self.wire(next, source).is_none()).flat_map(|&glue| next.blocks(of, glue)).collect::<Vec<_>>() {
                     self.glue(next, atoms, of, glue)?;
                 }
+                for (s, glue) in self.held(new, source)? { self.glue(next, atoms, s, glue)?; }
                 Self::source_atoms(source).all(|(a, at)| self.allowed(next, atoms, a, at)).then_some(())?;
                 atoms.extend(Self::source_atoms(source));
                 Some(Self::add(next, *source))

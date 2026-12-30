@@ -30,6 +30,14 @@ flyers; `--full` does the usual builds, about 90 s per mix. The test graphs are 
 over all of them (the logarithms are averaged, so twice as fast counts the same for every graph). With `--patience 3` it lets the search stop by itself and shows the
 PLs that it ends with. The targets are in `flyers/WIP/experiments/builder_speed_20261219/targets.txt`. One graph differs a lot from seed to seed: compare sums of many.
 `--why` after `build`, `explore` or `fuzz` counts what the builder tried in vain, by reason.
+
+**What builds may have besides the usual blocks** (all of it follows from the physics, nothing has to be switched on):
+
+- Power through glue, smooth stone or glazed terracotta of any segment: an observer or lightning rod faces a block of another segment, and that powers the piston.
+- A piston that is in stands in for a block of the segment that carries it (`build/stand.rs`): it pushes the piston in front of it along, and a pusher may fire at it and so push what is in front of it.
+- Blocks of one segment push another one, without a piston, if they are right behind it whenever it has to move. The two may also move alike: `arrow 4 push 0 2` where 4 has the word of 0. A segment is one connected piece of glue, so glue, redstone block, glue in a row is two segments, and the back one pushes the front one.
+- A redstone block that goes along with one segment for a part of the cycle and with another one for the rest, as pistons do (`build/shared.rs`, squeezer `power`). Not yet in symmetric flyers, and not yet for observers.
+
 In a long cycle a piston may fire more than once, each time at the same block. A pusher may also shove its victim along when its own segment takes it, and pistons may go along by chance, as in mv4. What a piston can do is in one place,
 `tools/src/construct/behaviours.rs`: every order of updates is followed. `graph-construct behaviours WORD..` lists it for segments with these words (such as
 010010010010), and `graph-construct known FLYER..` checks that it has everything that the pistons of real flyers do. The timing that `build` reads has a line
