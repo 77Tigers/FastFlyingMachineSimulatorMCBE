@@ -12,6 +12,8 @@ const MANY: usize = 10;
 const LEAST: f64 = 1.0 / 2.0;
 /// A known flyer that lacks at least this part of its pistons gets a layout of points for them as well. Smaller holes are filled as well or better one by one.
 const HOLE: f64 = 1.0 / 3.0;
+/// The heat at first for a flyer that is there already, whatever its size: warmer ones forget what was good about it.
+const COOL: f64 = 0.03;
 /// So many layouts are tried: some are too full to connect.
 const PLANS: usize = 4;
 /// How fast the price of a segment grows per block, in the first and in the last round.
@@ -340,10 +342,9 @@ impl Builder<'_> {
         now
     }
 
-    /// How much heavier a flyer may get on the way, at first. What is there already should not fall apart, so there it counts how heavy one
-    /// segment is. Nor should a planned one.
+    /// How much heavier a flyer may get on the way, at first. One that is there already should not fall apart, nor should a planned one.
     pub(super) fn heat(&self, known: bool) -> f64 {
-        if self.points { 0.1 } else if known { (2.0 / self.n as f64).min(0.5) } else { 0.5 }
+        if self.points { 0.1 } else if known { COOL } else { 0.5 }
     }
 
     /// The energy that a flyer may get.

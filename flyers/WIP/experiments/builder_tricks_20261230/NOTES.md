@@ -237,3 +237,17 @@ Such a start is never repaired: with 12,000 steps seed 1 ended at 43 where other
 Ordinary graphs (`versus.py`, 20 graphs, 2 seeds, 6000 steps, new - this morning): 2.5 bps -0.01 +- 0.04, 3 bps -0.07 +- 0.07, 3.33 bps -0.13 +- 0.06, in the same time.
 
 The tricks at speeds that were not tested before (10 graphs, 12,000 steps, tricks - none, before the repair): 2 bps +0.03 +- 0.12, 2.73 bps +0.04 +- 0.30, 4 bps -0.18 +- 0.27, and 3.57 bps +2.46 +- 2.11, all of that from the one flyer with 55 segments. So no gain there either, and 2.3 to 5.8 times the time.
+
+Large graphs of the database with 35 to 45 segments (`large.py`, 12,000 steps, one seed each, 12 pairs, stopped early): much the same with and without the repair, but 16.5 became 14.88 once. Bad starts are mostly a matter of very large graphs and of difficult speeds.
+
+## Going on from a flyer: start colder
+
+A flyer that is there already was changed with a heat of 2 / segments at first. An older test ([why not enough](../why_not_enough_20261229/NOTES.md)) said that 0.03 is better for 10 segments and more, and that small ones may want something else. `heat.py`: light graphs of five speeds, built with 12,000 steps, then on with both heats and the same seeds. 0.03 against 2 / segments:
+
+| segments | 12,000 steps more | 24,000 steps more, other flyers |
+|---|---|---|
+| 3 to 6 | -0.083 +- 0.083 | -0.246 +- 0.091 |
+| 7 to 12 | -0.071 +- 0.065 | -0.040 +- 0.076 |
+| 13 to 22 | -0.118 +- 0.095 | -0.171 +- 0.081 |
+
+Lighter in all six (56 flyers lighter, 18 heavier, 46 the same), and no rule by size is needed. 6 / segments^2 was no better (-0.06, -0.12, +0.02). Now `COOL` in `search.rs`.
