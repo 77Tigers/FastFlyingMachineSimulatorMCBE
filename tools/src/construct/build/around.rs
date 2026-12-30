@@ -1,9 +1,9 @@
 //! What the pistons of a share need around them. There may be more than a hundred sets of glue that can carry a piston, but they are made of the
 //! same few dozen blocks. So every block gets its price once per place, and then a set only costs some additions.
-use super::{Near, Atom, ANY, GLUE, PLATE, Plan, BLOCK, HashMap, Arc, At, Mixer, Costs, Builder, State, Weights, Job, Area, Window, moved, behind, SIDE, number, MIDDLE, loads, OBSERVER, FAR, places, beyond, Link};
+use super::{Near, Atom, ANY, GLUE, PLATE, Plan, BLOCK, HashMap, HashSet, Arc, At, Mixer, Costs, Builder, State, Weights, Job, Area, Window, moved, behind, SIDE, number, MIDDLE, loads, OBSERVER, FAR, places, beyond, Link};
 
 /// A block near a piston, and what it has to be. `face`: an observer that faces the place, for a piston that faces this way.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) struct Want {
     pub near: Near,
     pub what: usize,
@@ -24,13 +24,13 @@ pub(super) struct Needs {
     pub contact: usize,
     /// So many numbers per set of glue.
     pub long: usize,
-    pub sets: Vec<u16>,
+    pub sets: Vec<u32>,
     /// The same for sets with one redstone block that also powers the piston, and which sets those come from.
-    pub alone: Vec<u16>,
+    pub alone: Vec<u32>,
     pub from: Vec<usize>,
-    pub feeds: Vec<u16>,
+    pub feeds: Vec<u32>,
     /// All of them, each once.
-    pub all: Vec<u16>,
+    pub all: Vec<u32>,
     /// How far along x the blocks that it needs can be.
     pub far: i32,
 }
@@ -62,18 +62,20 @@ impl Around {
 
     pub fn new(plan: &Plan, spots: &[usize], rides: &[Vec<Arc<Vec<u64>>>]) -> Self {
         let mut wants: Vec<Want> = vec![];
+        // In large flyers there are thousands of them.
+        let mut numbers: HashMap<Want, u32> = HashMap::new();
         let mut needs: Vec<Needs> = spots.iter().map(|&spot| {
             let (spot, piston) = (&plan.spots[spot], &plan.world.pistons[spot]);
-            let mut all = vec![];
+            let (mut all, mut seen) = (vec![], HashSet::new());
             let mut number = |near: Near, what: usize, face: Option<i32>, feed: Option<(Atom, Option<(usize, Atom)>)>| {
                 let link = feed.and_then(|f| f.1).map(|(relay, block)| (plan.world.relays[relay], block));
                 let feed = feed.map(|f| f.0);
                 let want = Want { near, what, face, feed, link };
-                let i = wants.iter().position(|w| *w == want).unwrap_or_else(|| {
+                let i = *numbers.entry(want).or_insert_with(|| {
                     wants.push(want);
-                    wants.len() - 1
-                }) as u16;
-                if !all.contains(&i) {
+                    (wants.len() - 1) as u32
+                });
+                if seen.insert(i) {
                     all.push(i);
                 }
                 i
@@ -84,19 +86,19 @@ impl Around {
             for (k, set) in spot.covers.iter().enumerate() {
                 let first = sets.len();
                 sets.extend(set.iter().map(|n| number(*n, what(n), None, None)));
-                sets.resize(first + long, u16::MAX);
+                sets.resize(first + long, u32::MAX);
                 if let Some(i) = set.iter().position(|n| spot.both(n)) {
                     alone.extend_from_slice(&sets[first..]);
                     alone[from.len() * long + i] = number(set[i], BLOCK, None, None);
                     from.push(k);
                 }
             }
-            let mut feeds: Vec<u16> = spot.feeds.iter().map(|f| number(f.near, f.kind(), f.direct.then_some(piston.face), Some((f.atom(), f.relay.zip(f.passer()))))).collect();
+            let mut feeds: Vec<u32> = spot.feeds.iter().map(|f| number(f.near, f.kind(), f.direct.then_some(piston.face), Some((f.atom(), f.relay.zip(f.passer()))))).collect();
             feeds.extend(spot.shared.iter().map(|&(q, near)| number(near, GLUE, None, Some((Atom::Shared(q), None)))));
             Needs { plate: spot.plate, front: spot.contact, contact, long, sets, alone, from, feeds, all, far: spot.far() }
         }).collect();
-        let none = wants.len() as u16;
-        needs.iter_mut().flat_map(|n| n.sets.iter_mut().chain(&mut n.alone)).filter(|i| **i == u16::MAX).for_each(|i| *i = none);
+        let none = wants.len() as u32;
+        needs.iter_mut().flat_map(|n| n.sets.iter_mut().chain(&mut n.alone)).filter(|i| **i == u32::MAX).for_each(|i| *i = none);
         let mut known = HashMap::new();
         let mut around = Around { wants, needs: vec![], of: vec![], alike: vec![], kinds: 0 };
         for one in needs {
@@ -119,7 +121,7 @@ impl Around {
 
 /// The least that any of these sets costs: `extra` and the prices of its blocks.
 #[inline(always)]
-fn least(sets: &[u16], long: usize, extra: impl Iterator<Item = f64>, prices: &[f64]) -> f64 {
+fn least(sets: &[u32], long: usize, extra: impl Iterator<Item = f64>, prices: &[f64]) -> f64 {
     sets.chunks_exact(long).zip(extra).map(|(set, extra)| extra + set.iter().map(|&i| prices[i as usize]).sum::<f64>()).fold(f64::INFINITY, f64::min)
 }
 

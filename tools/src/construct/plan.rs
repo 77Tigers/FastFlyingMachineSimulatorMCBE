@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 /// A block of a segment, seen from the piston: in a lane beside it or in its own, `dx` further (at tick 0).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Near {
     pub segment: usize,
     pub side: bool,
@@ -89,8 +89,8 @@ impl Spot {
         self.covers.iter().map(Vec::len).min().unwrap_or(0) + self.plate as usize
     }
 
-    /// The same with new numbers for the segments. Power and glue that can come from several segments now do.
-    fn renamed(&self, names: &[Vec<usize>], kind: usize, old: &[Link], relays: &mut Vec<Link>) -> Self {
+    /// The same with new numbers for the segments. Power and glue that can come from several segments now do. `number`: of a link in the new plan.
+    fn renamed(&self, names: &[Vec<usize>], kind: usize, old: &[Link], number: &mut impl FnMut(Link) -> usize) -> Self {
         let all = |n: &Near| names[n.segment].iter().map(|&segment| Near { segment, ..*n }).collect::<Vec<_>>();
         let sets = |cover: &Vec<Near>| cover.iter().fold(vec![vec![]], |sets: Vec<Vec<Near>>, n| {
             sets.iter().flat_map(|set| all(n).into_iter().map(move |n| [&set[..], &[n]].concat())).collect()
@@ -104,12 +104,7 @@ impl Spot {
                     // Where it goes through a block of the same segment it still does.
                     names[link.to].iter().map(move |&to| (from, to)).filter(move |(from, to)| link.from != link.to || from == to)
                 }).map(|(from, to)| {
-                    let link = Link { from, to, ..link };
-                    let r = relays.iter().position(|r| *r == link).unwrap_or_else(|| {
-                        relays.push(link);
-                        relays.len() - 1
-                    });
-                    Feed { near: Near { segment: to, ..f.near }, relay: Some(r), ..*f }
+                    Feed { near: Near { segment: to, ..f.near }, relay: Some(number(Link { from, to, ..link })), ..*f }
                 }).collect(),
             }).collect(),
             shared: vec![],
@@ -265,7 +260,7 @@ impl Plan {
         side_by_side(vec![&work; (default_jobs() / (memory.parts.others + 1)).max(1).min(todo.len())]);
         // Then waits for those that other builders took.
         for one in &todo { make(*one); }
-        let mut plan = Plan::empty(timing);
+        let (mut plan, mut relays) = (Plan::empty(timing), HashMap::new());
         for &(arrow, count, ref sources) in &arrows {
             let g = if let Some(g) = plan.groups.iter().position(|g| g.victim == arrow.0) { g } else {
                 plan.groups.push(Group { victim: arrow.0, moves: timing.words[arrow.0].moves.clone(), counts: vec![], arrows: vec![], shares: vec![] });
@@ -281,8 +276,11 @@ impl Plan {
             }
             for (names, kind) in sources {
                 let ((first, part), from) = (parts[kind].plan.get().expect("all are done"), plan.spots.len());
-                let relays = &mut plan.world.relays;
-                plan.spots.extend(part.spots.iter().enumerate().map(|(i, spot)| spot.renamed(names, first + i, &part.world.relays, relays)));
+                let mut number = |link| *relays.entry(link).or_insert_with(|| {
+                    plan.world.relays.push(link);
+                    plan.world.relays.len() - 1
+                });
+                plan.spots.extend(part.spots.iter().enumerate().map(|(i, spot)| spot.renamed(names, first + i, &part.world.relays, &mut number)));
                 plan.world.pistons.extend(part.world.pistons.iter().map(|p| Piston {
                     column: p.column + from,
                     victim: names[p.victim][0],

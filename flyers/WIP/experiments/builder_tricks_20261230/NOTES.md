@@ -132,3 +132,61 @@ less to carry than usual, and that is what the shared redstone block of trick 1 
 
 17 of 21 flyers of 150,000 steps have pistons that the builder of yesterday could not place there (`uses.py`), up to 11 in one flyer. They are rarely lighter for it: of the first 20 pairs of old and new half end
 at exactly the same level (one at 10.0, 3 bps). So for these graphs the graph seems to be what stops them and no longer the builder.
+
+## Old against new for long builds, stopped half way
+
+150,000 steps each, 24 pairs: 2.5 bps 0.00 (3 pairs), 3 bps -0.06 +- 0.04 (14), 3.33 bps -0.03 +- 0.05 (7). Never clearly worse, rarely better.
+
+## The record flyers stay where they are
+
+`onward.py`, both builders, 30,000 steps, 3 seeds, from the blocks of ten record flyers: nine stay at their level to the block. seven_segments (2.5 bps) goes from 5.80 to 5.75 with both; ring8 from 5.86 to 5.83 with 2,000,000 steps (old builder).
+
+**A kick does not help** (`kicks.py`): 1 to 3 of the heaviest segments count 1 to 3 blocks heavier for a short time, then on without that. 21 flyers of long builds, 4 minutes each: in 6 just going on got lighter, in none the kick.
+But going on in short steps, taking everything that is not heavier, made 14 of these 21 lighter although they had 150,000 steps before. `breed.py` does that (`on`).
+
+## Which graphs get light: the estimate or a short build?
+
+`choose.py` built 265 graphs of 36 cases (designs of one size, or changed copies of one graph; 3 speeds), taken at random and not by the estimate, with 400, 1300, 4000 and 24,000 steps. Links with the long build, within a case:
+
+| | estimate (12 ms) | 400 steps (6 s) | 1300 steps (6 s) | 4000 steps (13 s) |
+|---|---|---|---|---|
+| designs | 0.80 | 0.80 | 0.85 | 0.92 |
+| changes | 0.84 | 0.52 | 0.70 | 0.79 |
+
+- **The estimate is about as good as a short build and 500 times cheaper.** Its favourite was the lightest of all in 23 of 36 cases.
+- **Best is both**: it chooses one of 1000, a short build tries several of those. By `chosen.py` that gives 0.1 PL in 100 s, 0.35 to 0.6 in 300 s and more after that. (It takes everything as normally distributed, so do not trust the second digit.)
+- `breed.py` had this already, but its shortest first build was 12,000 steps.
+- **Graphs that it dislikes are not worth a turn of their own.** The lightest graph of a case was in its worse half in 2 to 4 of 36.
+- 400 steps cost as much as 1300: the first flyer takes the time.
+
+## Large flyers took 60 times as long
+
+A search with short first builds (`ab1`) tried designs of 60 to 70 segments, and these took minutes for 1333 steps. The new power through blocks of others is a feed for every pair of segments that move right for it, so there are
+thousands per piston in a large flyer, and four places went through all of them. 72 segments, 1200 steps: 2 s before the tricks, 136 s with other work beside it (60 s alone), now 16 s; 12,000 steps: 11 s before, now 49 s, so x4.5 as for small ones.
+
+- The plan looked up every link in a list: 25 s, now 0.6 s with a map. The same for the list of what a share wants (`Around::new`).
+- `Spot::fed` looks at the lane first.
+- `drop_in` made and priced every option for power. Now they come in the order of what they cost at least, and it stops when no other can be cheaper.
+- These lists had 16-bit numbers. At 72 segments they were nearly full, and above that they would have gone wrong without a word. Now 32 bits.
+
+The flyers are not the same as before to the block, as `drop_in` draws other random numbers.
+
+## A better `burden`
+
+`teach.py` (what parts of a segment say more or less than the estimate thinks) on the 265 graphs, together with 2,900 graphs of the database (four speeds, builds of at least 20,000 steps). Links with what was built:
+
+| | new builder 3.33 | 3 | 2.5 | database, lighter half: 3.33 | 3 | 2.5 | 3.57 |
+|---|---|---|---|---|---|---|---|
+| burden before | 0.83 | 0.92 | 0.70 | 0.44 | 0.37 | 0.55 | 0.34 |
+| only without its 1.25 for a second pull | 0.85 | 0.92 | 0.79 | 0.50 | 0.54 | 0.61 | 0.34 |
+| **strain 0.63, second pull -1.34, own redstone -1.07** | 0.86 | 0.92 | 0.85 | 0.51 | 0.56 | 0.67 | 0.36 |
+
+With one speed left out of the fit it gains at the other ones as well (0.00 to +0.19). `paired.py`, the best of 300 by each number, 12,000 steps, new - old in PL:
+
+| | changes | designs |
+|---|---|---|
+| 3.33 bps | -0.13 +- 0.07 | -0.15 +- 0.16 |
+| 3 bps | -0.09 +- 0.05 | -0.09 +- 0.06 |
+| 2.5 bps | -0.03 +- 0.10 | -0.09 +- 0.05 |
+
+Lighter in all six. Now `Estimate::burden`. Why the second pull changed its sign: the estimate already counts more glue for it, and since tonight it answers for the words of the graph and no others.

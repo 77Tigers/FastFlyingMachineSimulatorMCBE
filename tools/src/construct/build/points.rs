@@ -8,7 +8,7 @@
 //!    Then all of it is connected (`route`).
 //!
 //! What was tried and measured: `flyers/WIP/experiments/builder_speed_20261219/point_layout/NOTES.md`.
-use super::{Area, Shove, Job, State, At, lane, Builder, HashMap, Near, Symmetry, MIDDLE, number, Atom, Placed, Few, places, place::Fresh, On, Source, Kind, behind};
+use super::{Area, Shove, Job, State, At, lane, Builder, HashMap, Near, Symmetry, MIDDLE, number, Atom, Placed, Few, places, place::Fresh, Feed, On, Source, Kind, behind};
 use std::borrow::Cow;
 use std::ops::Range;
 
@@ -594,8 +594,25 @@ impl Builder<'_> {
         // Power: from what is there, else from the cheapest new block.
         let there = self.fires(&next, spot, at);
         new.source = if want.feeds.is_empty() { None } else if there.is_some() { there } else {
-            let mut options: Vec<(f64, Fresh)> = vec![];
-            for f in &want.feeds {
+            // Where a segment is far away its power cannot be cheap, and in large flyers nearly all are: the feeds come in the order of what they cost at least, and
+            // an option is taken when no other one can be cheaper.
+            let close: Vec<f64> = (0..self.n).map(|s| far(&next, s, at)).collect();
+            let least = |f: &Feed| {
+                let gap = |s: usize, reach: i32| slope[s] * (close[s] - f64::from(reach)).max(0.0);
+                let near = f.near.dx.abs() + 1;
+                gap(f.near.segment, near) + f.relay.map(|r| plan.world.relays[r]).map_or(0.0, |link| gap(link.from, near + link.ahead.abs() + 1))
+            };
+            let mut feeds: Vec<(f64, &Feed)> = want.feeds.iter().map(|f| (least(f), f)).collect();
+            feeds.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let (mut options, mut found): (Vec<(f64, Fresh)>, _) = (vec![], None);
+            for (bound, f) in feeds.into_iter().map(|(bound, f)| (bound, Some(f))).chain([(f64::INFINITY, None)]) {
+                options.sort_by(|a, b| b.0.total_cmp(&a.0));
+                while options.last().is_some_and(|option| option.0 <= bound) && found.is_none() {
+                    let (more, new) = options.pop().expect("it is there");
+                    found = self.power(&mut next, &mut atoms, new).map(|source| (more, source));
+                }
+                if found.is_some() || cost + bound >= most { break; }
+                let Some(f) = f else { break };
                 let s = f.near.segment;
                 let mut option = |kind, p, through: Option<At>| {
                     let blocks = if through.is_some() { far(&next, s, p) + 1.0 } else { far(&next, s, p).max(1.0) };
@@ -622,8 +639,7 @@ impl Builder<'_> {
                     }
                 }
             }
-            options.sort_by(|a, b| a.0.total_cmp(&b.0));
-            let (more, source) = options.into_iter().find_map(|(more, o)| Some((more, self.power(&mut next, &mut atoms, o)?)))?;
+            let (more, source) = found?;
             cost += more;
             Some(source)
         };

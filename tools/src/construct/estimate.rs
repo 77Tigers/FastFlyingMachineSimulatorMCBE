@@ -888,14 +888,17 @@ impl Estimate {
 
     /// To tell which of several graphs gets the lightest flyer, the lower the better: how heavy the heavy segments are, all of them and not only the
     /// heaviest. A block more on a segment makes it count nearly twice as much, so light segments hardly do, and a longer ladder is no disadvantage.
-    /// Heavier than their load says are segments that pistons pull apart, and those that get more than one pull. It does not tell which PL a graph
-    /// gets: that is `expected`. How it was found: `flyers/WIP/experiments/weight_forward_20261229/NOTES.md`, section 7.
+    /// Heavier than their load says are segments that pistons pull apart. Redstone for their own pushers and more than one pull weigh less in long builds than
+    /// `Measure::blocks` says. It does not tell which PL a graph gets: that is `expected`. How it was found:
+    /// `flyers/WIP/experiments/builder_tricks_20261230/NOTES.md`.
     pub fn burden(&self, graph: &Graph) -> f64 {
         const BASE: f64 = 1.75;
         let mut pulls = vec![0.0; graph.count];
         graph.arrows.iter().filter(|e| e.pull).for_each(|e| pulls[e.dst] += graph.often(e));
-        let weights = self.sizes.loads.iter().zip(graph.torn(&self.strain)).zip(pulls);
-        weights.map(|((load, torn), pulls)| BASE.powf(load + 0.72 * torn.sqrt() + if pulls > 1.0 { 1.25 } else { 0.0 })).sum::<f64>().log(BASE)
+        let weights = self.sizes.loads.iter().zip(&self.parts).zip(graph.torn(&self.strain)).zip(pulls);
+        weights.map(|(((load, part), torn), pulls)| {
+            BASE.powf(load + 0.63 * torn.sqrt() - 1.07 * part.redstone - if pulls > 1.0 { 1.34 } else { 0.0 })
+        }).sum::<f64>().log(BASE)
     }
 
     /// For the page and the tools: {pl, loads, extra, stretch, longer, parts: [{glue, redstone, pistons, power}], open, timing}, where `timing` is

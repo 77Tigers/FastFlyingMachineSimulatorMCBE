@@ -25,7 +25,10 @@ impl Spot {
     }
     /// Does this block fire the piston if that is at `at`?
     pub(super) fn fed(&self, at: At, (atom, (i, x)): (Atom, At)) -> bool {
-        let there = |near: &Near| x == at.1 + near.dx && if near.side { SIDE.iter().any(|&d| at.0.wrapping_add(d) == i) } else { i == at.0 };
+        // In large flyers there are thousands of feeds, and most blocks are nowhere near.
+        let side = SIDE.iter().any(|&d| at.0.wrapping_add(d) == i);
+        if !side && i != at.0 { return false; }
+        let there = |near: &Near| x == at.1 + near.dx && near.side == side;
         self.feeds.iter().any(|f| atom == f.atom() && there(&f.near)) || self.shared.iter().any(|(q, near)| atom == Atom::Shared(*q) && there(near))
     }
 }
