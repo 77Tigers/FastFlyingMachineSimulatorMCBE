@@ -5,6 +5,7 @@ import {el,R,DOT,curve,strokeWidth,arrowHeads,layout,pureRing,rounded,distance} 
 import {flyersOf,usualCycle,withinMoves,evenMoves,dotNumber,bringers} from './estimate.js?v=__GRAPH_HASH__';
 import {read,write,isDot,isLine} from './text.js?v=__GRAPH_HASH__';
 import {bodyName,identify} from './blocks.js?v=__GRAPH_HASH__';
+import {inCycle} from './cycle.js?v=__GRAPH_HASH__';
 import {load} from './constructor.js?v=__GRAPH_HASH__';
 import {maker} from './maker.js?v=__GRAPH_HASH__';
 import {parseFlyer} from '../flyer-io.js?v=__IO_HASH__';
@@ -62,10 +63,12 @@ const flyersIn=graph=>flyersOf(graph.nodes.length,numbered(graph),graph.moves).f
 const finished=({got,moves})=>got.every(value=>Math.abs(value-moves)<1e-6);
 /** A finished graph says how many moves its segments should get, so that one move too many does not make it another flyer. */
 const settled=graph=>({...graph,moves:graph.moves??evenMoves(graph.nodes.length,numbered(graph))});
+const movesOf=graph=>Math.max(0,...flyersIn(graph).map(flyer=>flyer.moves));
+const cycleOf=graph=>graph.cycle??usualCycle(movesOf(graph));
 /** What makes graphs the same: all but where the segments are drawn. */
 const shapeOf=graph=>JSON.stringify([segmentsOf(graph).map(node=>node.name).sort(),
   graph.arrows.filter(a=>!isLine(a)).map(a=>`${nameOf({...a,src:bringersOf(graph,a.src).join('|')})} ${Number(a.moves.toFixed(2))}`).sort(),
-  ...(moves=>[moves,graph.cycle??usualCycle(moves)])(Math.max(0,...flyersIn(graph).map(flyer=>flyer.moves)))]);
+  movesOf(graph),cycleOf(graph)]);
 const sameBytes=(a,b)=>a.length===b.length&&a.every((byte,i)=>byte===b[i]);
 
 /** The graph panel of the page. `port` is what the page does for it: engine(): the compiled simulator; install(bytes, how): puts a flyer in view,
@@ -224,7 +227,8 @@ function measured({error,graph:found,progress,done}){
   if(error)return say(`Could not read the flyer: ${error}`);
   if(!found){if(!graph.nodes.length)say(`Simulating… ${Math.min(99,Math.round(progress*100))}%`);return;}
   const follow=flyer.found?!flyer.built&&fresh():flyer.follow;
-  flyer.found=found;flyer.done=done;
+  // One that was built shows the cycle that it was drawn with.
+  flyer.found=flyer.built?inCycle(found,cycleOf(flyer.graph)):found;flyer.done=done;
   if(!flyer.built){flyer.graph=graphOf(found,flyer.names);flyer.shape=shapeOf(flyer.graph);}
   if(follow){
     const nodes=flyer.graph.nodes,old=new Map(graph.nodes.map(node=>[node.name,node])),added=nodes.filter(node=>!old.has(node.name));
@@ -265,7 +269,9 @@ function inFlyer(item){
   const {src,dst,kind}=item.arrow,from=bringersOf(graph,src).map(body),arrow={src:from[0],dst:body(dst),kind,from,pistons:[],ticks:[]};
   if(isLine(item.arrow)||arrow.dst<0||from.includes(-1))return null;
   // The builder may do with only some of those that a dot allows.
-  const {dots,edges=[]}=flyer.found??{},all=edges.map(edge=>({...edge,from:bringers(dots,edge.src)})).filter(edge=>edge.dst===arrow.dst&&edge.kind===kind&&edge.from.every(i=>from.includes(i)));
+  const {dots,edges=[]}=flyer.found??{},there=edges.map(edge=>({...edge,from:bringers(dots,edge.src)})).filter(edge=>edge.dst===arrow.dst&&edge.kind===kind);
+  // Or chance decides whether it is this one or another that brings the piston.
+  const only=there.filter(edge=>edge.from.every(i=>from.includes(i))),all=only.length?only:there.filter(edge=>edge.from.some(i=>from.includes(i)));
   const same=all.filter(edge=>edge.from.length===from.length),both=key=>[...new Set((same.length?same:all).flatMap(edge=>edge[key]))].sort((a,b)=>a-b);
   return {arrow:{...arrow,pistons:both('pistons'),ticks:both('ticks')}};
 }

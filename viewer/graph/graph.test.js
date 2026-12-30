@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {identify,movesOf,applyMoves} from './blocks.js';
-import {recorder} from './cycle.js';
+import {recorder,inCycle} from './cycle.js';
 import {layout,distance,pureRing} from './view.js';
 import {mainRing,bodiesOf} from './view.js';
 import {flyersOf,usualCycle,withinMoves,evenMoves} from './estimate.js';
@@ -240,6 +240,34 @@ test('a dot is who may bring a piston: in the text, in a flyer, and in what a ru
   }
   const {nodes,dots,edges,exact,sure,cycle}=record.graph();
   assert.deepEqual([dots.map(dot=>dot.map(i=>nodes[i].x)),edges.map(({src,dst,kind,moves,ticks})=>[src,nodes[dst].x,kind,moves,ticks]),exact,sure,cycle],[[[5,5]],[[-1,9,'push',1,[2]]],true,false,4]);
+});
+
+test('a flyer that repeats itself in half the cycle that it was drawn with is shown in the whole one',()=>{
+  const run={cycle:4,cycles:100,exact:false,nodes:[{name:'A',moves:1,word:[1,0,0,0]},{name:'B',moves:1,word:[0,0,1,0]}],edges:[{src:0,dst:1,kind:'push',moves:.5,ticks:[2]}]};
+  const got=inCycle(run,8);
+  assert.deepEqual([got.cycle,got.cycles,got.nodes.map(({moves,word})=>[moves,word.join('')]),got.edges],[8,50,[[2,'10001000'],[2,'00100010']],[{src:0,dst:1,kind:'push',moves:1,ticks:[2,6]}]]);
+  assert.deepEqual(inCycle(got,4).nodes,run.nodes); // and back
+  assert.equal(inCycle(run,4),run);assert.equal(inCycle(run,6),run); // 6 is not a cycle of it
+});
+
+test('one piston that is brought by chance does not hide the cycle of the others',()=>{
+  // A and B move together every 4 ticks. C is pushed 2 ticks later by two pistons in turn: the first one comes with A, the other with A or B.
+  const frame=(ab,c,cells={},lists={})=>serializeFlyer(flyer({'0,0,0':SLIME,'1000,3,0':piston(),'0,5,5':piston(),'0,6,5':piston(),
+    [`${ab},1,0`]:SLIME,[`${ab},1,3`]:HONEY,[`${c},0,2`]:SLIME,[`${ab},0,2`]:piston(),[`${ab},0,4`]:piston(),...cells},lists)).bytes;
+  let ab=5,c=9,random=1;
+  const record=recorder(frame(ab,c));
+  for(let tick=0;tick<600;tick++){
+    let cells={},lists={};
+    if(tick%4===0){
+      random=random*48271%2147483647;ab++;
+      const own=[[`${ab},1,0`,`${ab},0,2`],[`${ab},1,3`]];own[random%2].push(`${ab},0,4`);
+      cells={'0,5,5':piston({state:1}),'0,6,5':piston({state:1})};lists={'0,5,5':own[0],'0,6,5':own[1]};
+    }
+    if(tick%4===2){c++;const by=`${ab},0,${tick%8===2?2:4}`;cells={[by]:piston({state:1})};lists={[by]:[`${c},0,2`]};}
+    record.record(frame(ab,c,cells,lists),[0,0,0]);
+  }
+  const {nodes,dots,edges,exact,sure,cycle}=record.graph();
+  assert.deepEqual([cycle,exact,sure,dots.length,nodes.map(node=>node.moves),edges.map(({src,kind,moves,ticks})=>[src<0,kind,moves,ticks])],[8,true,false,1,[0,2,2,2],[[false,'push',1,[2]],[true,'push',1,[6]]]]);
 });
 
 test('says which arrows go with all moves in a row',()=>{

@@ -62,16 +62,19 @@ export function recorder(bytes){
         }
       }
       // Pistons that fire once in several cycles: those together are the cycle.
-      const exactly=rounds=>{
+      const exactly=lists=>rounds=>{
         const long=rounds*repeat,times=Math.floor((tick-WARM)/long);
-        return times>1&&[...events.values()].every(list=>{
+        return times>1&&[...lists.values()].every(list=>{
           const at=new Map();
           for(const [t] of list)if(t>=tick-times*long)at.set(t%long,(at.get(t%long)||0)+1);
           return [...at.values()].every(n=>n%times===0);
         });
       };
-      const rounds=repeat?Array.from({length:MOST},(_,i)=>i+1).find(exactly):0;
-      const cycle=repeat&&repeat*(rounds||1),cycles=cycle?Math.floor((tick-WARM)/cycle):(tick-WARM)/10;
+      const found=lists=>repeat?Array.from({length:MOST},(_,i)=>i+1).find(exactly(lists)):0;
+      // Where chance decides who brings a piston, that piston may still make the same moves in every cycle.
+      const does=new Map();
+      for(const [id,list] of events)for(const one of list)add(does,`${id.split('>')[1]} ${one[1]}`,one);
+      const rounds=found(events),cycle=repeat&&repeat*(rounds||found(does)||1),cycles=cycle?Math.floor((tick-WARM)/cycle):(tick-WARM)/10;
       const from=cycle?tick-cycles*cycle:WARM;
       const made=[...events].flatMap(([id,list])=>{
         const [,src,dst,pull]=/(\d+)>(\d+):(\w+)/.exec(id);
@@ -80,17 +83,17 @@ export function recorder(bytes){
       // Who brings the pistons that make a move, as different ones may do so in other cycles.
       const who=new Map(),sameMove=({dst,kind,tick})=>`${dst} ${kind} ${tick}`;
       if(repeat&&!rounds)for(const one of made)who.set(sameMove(one),(who.get(sameMove(one))??new Set()).add(one.src));
-      const dots=[],found=new Map();
+      const dots=[],arrows=new Map();
       for(const {src,dst,kind,tick,piston} of made){
         const all=[...who.get(sameMove({dst,kind,tick}))??[src]].sort((a,b)=>a-b);let node=src;
         if(all.length>1){
           let k=dots.findIndex(dot=>dot.join()===all.join());if(k<0)k=dots.push(all)-1;
           node=dotNumber(k);
         }
-        const id=`${node}>${dst}:${kind}`;if(!found.has(id))found.set(id,{src:node,dst,kind,times:0,pistons:new Set(),ticks:new Set()});
-        const edge=found.get(id);edge.times++;edge.pistons.add(piston);if(cycle)edge.ticks.add(tick);
+        const id=`${node}>${dst}:${kind}`;if(!arrows.has(id))arrows.set(id,{src:node,dst,kind,times:0,pistons:new Set(),ticks:new Set()});
+        const edge=arrows.get(id);edge.times++;edge.pistons.add(piston);if(cycle)edge.ticks.add(tick);
       }
-      const edges=[...found.values()].map(({src,dst,kind,times,pistons,ticks})=>({src,dst,kind,moves:Math.round(1e6*times/cycles)/1e6,pistons:[...pistons],ticks:[...ticks].sort((a,b)=>a-b)}));
+      const edges=[...arrows.values()].map(({src,dst,kind,times,pistons,ticks})=>({src,dst,kind,moves:Math.round(1e6*times/cycles)/1e6,pistons:[...pistons],ticks:[...ticks].sort((a,b)=>a-b)}));
       const nodes=bodies.map((body,b)=>{
         const [,load]=loads[b].reduce((most,now)=>now[0]>=from&&now[1]>most[1]?now:most,[0,0]);
         return {name:body.name,material:body.material,cells:body.members.length,length:body.length,x:body.x,y:body.y,z:body.z,
@@ -100,6 +103,17 @@ export function recorder(bytes){
       return {cycle,cycles,exact:!!cycle&&edges.every(({moves})=>Number.isInteger(moves)),sure:!!rounds,heaviest,top,pistons:acts.size,pistonLoads:most,nodes,dots,edges};
     },
   };
+}
+
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+/** The graph of a run, counted over a cycle of so many rt, if all bodies repeat their moves in that: they may do so in half the cycle that a flyer was drawn with. */
+export function inCycle(graph,cycle){
+  const own=graph.cycle;
+  if(!own||own===cycle||!graph.nodes.every(({word})=>word.every((moves,t)=>moves===word[(t+cycle)%own])))return graph;
+  const often=cycle/own,step=gcd(cycle,own),all=[...Array(cycle).keys()];
+  return {...graph,cycle,cycles:graph.cycles/often,
+    nodes:graph.nodes.map(node=>({...node,moves:node.moves*often,word:all.map(t=>node.word[t%own])})),
+    edges:graph.edges.map(edge=>({...edge,moves:edge.moves*often,ticks:all.filter(t=>edge.ticks.some(tick=>(tick-t)%step===0))}))};
 }
 
 /** Simulate and report graphs. A graph that repeats exactly is final after a short run; if the
