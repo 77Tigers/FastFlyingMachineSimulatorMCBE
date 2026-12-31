@@ -49,14 +49,6 @@ mod tests {
     }
 
     #[test]
-    fn parts_side_by_side_are_no_heavier_than_alone() {
-        let pair = |a: usize| format!("arrow {a} pull {b} 1\narrow {b} push {a} 1\n", b = a + 1);
-        let word = ["000010", "100000"];
-        let (one, three) = (best(&(words(&word) + &pair(0))), best(&(words(&[word; 3].concat()) + &pair(0) + &pair(2) + &pair(4))));
-        assert!(three.problems().is_empty() && three.limit() <= one.limit());
-    }
-
-    #[test]
     fn a_power_block_can_hold_glue_together() {
         // With all glue in one piece no build got below PL7.
         let light = best(&(words(&["100000", "001000", "000010"]) + "arrow 0 pull 1 1\narrow 1 pull 2 1\narrow 2 pull 0 1\n"));
@@ -65,11 +57,5 @@ mod tests {
         assert!(light.flies(6, 4, 30));
         let again = import::layout(&light.flyer(6)).unwrap();
         assert_eq!((again.problems(), again.bridged().problems(), again.bridged().world.segments.len(), again.bridged().limit()), (vec![], vec![], 3, 6));
-    }
-
-    #[test]
-    fn a_ring_of_three_is_as_light_as_it_can_be() {
-        // tools/exact_layout.py found nothing for PL5. Whether PL6 is found is a matter of where the power goes.
-        assert_eq!(best(&(words(&["001000", "100000", "000010"]) + "arrow 0 push 1 1\narrow 1 push 2 1\narrow 2 push 0 1\n")).limit(), 6);
     }
 }

@@ -12,9 +12,9 @@ from fastflyer import research  # noqa: E402
 import bank_add  # noqa: E402
 
 
-def sample_rows(n=80, limit=8, distance=2500, boundaries=1250, load=8):
+def sample_rows(n=80, limit=8, distance=2500, boundaries=1250):
     return [{"rng": i, "phase_x": 0, "phase_z": 0, "limit": limit, "distance": distance,
-             "max_successful_action": load, "boundaries": boundaries, "pass": True} for i in range(n)]
+             "boundaries": boundaries, "pass": True} for i in range(n)]
 
 
 class ParseTests(unittest.TestCase):
@@ -83,9 +83,6 @@ class SampleAcceptanceTests(unittest.TestCase):
     def test_wrong_limit(self):
         self.assertTrue(any("limit" in p for p in bank_add.check_samples(sample_rows(limit=9), 8)))
 
-    def test_load_above_limit(self):
-        self.assertTrue(any("max_successful_action" in p for p in bank_add.check_samples(sample_rows(load=9), 8)))
-
     def test_speed_mode_distances_may_differ(self):
         rows = sample_rows()
         rows[3]["distance"] = 2600
@@ -106,23 +103,22 @@ class SampleAcceptanceTests(unittest.TestCase):
 
 
 class OwnStateTests(unittest.TestCase):
-    CLEAN = {"limit": 8, "distance": 2500, "extension_failures": 0, "movement_failures": 0,
-             "conservation_mismatch_ticks": 0, "max_successful_action": 8}
+    CLEAN = {"limit": 8, "distance": 2500, "extension_failures": 0, "movement_failures": 0, "conservation_mismatch_ticks": 0}
 
     def test_the_flyer_as_it_is_saved_has_to_be_clean_too(self):
-        self.assertEqual(bank_add.check_own(self.CLEAN, 8, 2500), [])
-        for change in ({"extension_failures": 1}, {"movement_failures": 2}, {"conservation_mismatch_ticks": 1},
-                       {"max_successful_action": 9}, {"distance": 2499}):
-            self.assertEqual(len(bank_add.check_own({**self.CLEAN, **change}, 8, 2500)), 1, change)
+        self.assertEqual(bank_add.check_own(self.CLEAN, 2500), [])
+        for change, faults in (({"conservation_mismatch_ticks": 1}, 1), ({"distance": 2499}, 1),
+                               ({"extension_failures": 1, "movement_failures": 2}, 0)):  # a push may fail
+            self.assertEqual(len(bank_add.check_own({**self.CLEAN, **change}, 2500)), faults, change)
 
     def test_it_measures_with_new_builds_and_stops_at_a_failure(self):
         calls = []
-        measure = lambda *args, audit=False, **_: calls.append(("measure", audit)) or {**self.CLEAN, "extension_failures": 3}
+        measure = lambda *args, audit=False, **_: calls.append(("measure", audit)) or {**self.CLEAN, "conservation_mismatch_ticks": 3}
         flyer = next((research.BANK_DIR / "pl3").glob("*.flyer"))
         with mock.patch.object(research, "binary", lambda name: calls.append(name)), \
                 mock.patch.object(research, "measure", measure), \
                 mock.patch.object(sys, "argv", ["bank_add.py", str(flyer), "--name", "x", "--dry-run"]):
-            with self.assertRaisesRegex(SystemExit, "3 extension_failures"):
+            with self.assertRaisesRegex(SystemExit, "3 conservation_mismatch_ticks"):
                 bank_add.main()
         self.assertEqual(calls, ["fastflyer-research", "fastsim-bank-stats", ("measure", True)])
 

@@ -224,7 +224,9 @@ impl Builder<'_> {
         }) {
             there.push(next);
         }
-        out.iter_mut().for_each(|piece| *piece = if there.contains(piece) { 0 } else { *piece + 1 });
+        for piece in &mut out {
+            *piece = if there.contains(piece) { 0 } else { *piece + 1 };
+        }
         out
     }
 

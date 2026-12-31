@@ -75,7 +75,9 @@ impl Builder<'_> {
             if whole && !self.whole(state, source.segment) {
                 state.sources[i] = Some(source);
             }
-            [source.segment, self.passer(&source)].iter().for_each(|&s| touched[s] = true);
+            for s in [source.segment, self.passer(&source)] {
+                touched[s] = true;
+            }
         }
         for s in state.leaders((0..self.n).filter(|&s| touched[s])) {
             self.prune(state, s);

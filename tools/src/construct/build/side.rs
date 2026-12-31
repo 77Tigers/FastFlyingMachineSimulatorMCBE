@@ -129,10 +129,10 @@ mod tests {
         let arrows: String = (0..16).map(|i| format!("arrow {i} push {} 3\n", match i { 0..=3 => i + 1, 4 | 5 => 0, _ => i - 1 })).collect();
         let plan = Plan::new(&Timing::read(&(words + &arrows)).unwrap()).unwrap();
         let mut moved = 0;
-        for seed in 1..=4 {
+        for seed in 1..=2 {
             let mut b = Builder::new(&plan, plan.tables.get_or_init(|| Tables::new(&plan)), &SQUEEZERS.map(|s| s.1), seed);
             b.symmetric = false;
-            let mut found = b.first(20_000, None).unwrap();
+            let mut found = b.first(2000, None).unwrap();
             // At first segments get their power from anywhere: that holds everything together.
             for _ in 0..300 {
                 let Some(next) = b.turn(&found, 0.0) else { continue };

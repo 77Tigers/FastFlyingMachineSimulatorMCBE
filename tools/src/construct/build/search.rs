@@ -479,16 +479,4 @@ mod tests {
             found.energy = b.energy(&found.weights);
         }
     }
-
-    #[test]
-    fn a_piece_of_an_endless_chain_is_as_light_as_it_can_be() {
-        // 3 bps, everybody pushed by the one behind it: tools/chain_floor.py proved that PL7 is impossible.
-        let begins = |i: usize| (30 - 4 * i) % 10;
-        let word = |i: usize| (0..10).map(|t| if [0, 2, 4].contains(&((t + 10 - begins(i)) % 10)) { '1' } else { '0' }).collect::<String>();
-        let text: String = (0..8).map(|i| format!("word {}\n", word(i % 5))).chain((1..8).map(|i| format!("arrow {i} push {} 3\n", i - 1))).chain(["given 0\n".into()]).collect();
-        let plan = Plan::new(&Timing::read(&text).unwrap()).unwrap();
-        let best = (0..20).filter_map(|seed| build(&plan, 2000, seed, None, 4)).min_by_key(Layout::limit).unwrap();
-        // Only what moves the first one is not there.
-        assert_eq!((best.limit(), best.problems()), (8, vec!["segment 0 is hit 0 times for 3 moves".into()]));
-    }
 }

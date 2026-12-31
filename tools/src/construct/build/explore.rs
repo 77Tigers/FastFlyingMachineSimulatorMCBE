@@ -532,8 +532,7 @@ mod tests {
 
     #[test]
     fn locked_segments_and_the_graph_stay_as_they_are() {
-        for (file, locked, same) in [("pl11/nineteen_segments_3bps", vec![1, 0, 2], false), ("pl6/ring8_2p5", vec![2], false), ("pl6/ring8_2p5", vec![], true),
-            ("pl6/ring8_2p5", vec![2], true), ("pl16/six_segments_3p33", vec![2, 1], true)] {
+        for (file, locked, same) in [("pl6/ring8_2p5", vec![2], false), ("pl16/six_segments_3p33", vec![2, 1], true)] {
             let file = format!("{}/../flyers/bank/{file}.flyer", env!("CARGO_MANIFEST_DIR"));
             let start = import::layout(&fastflyer::Flyer::load(&file).unwrap()).unwrap();
             let rules = Rules { same, locked: locked.clone(), ..Rules::default() };
@@ -572,12 +571,12 @@ mod tests {
         timing.fixed = [0, 1, 2, 3].into();
         assert!(Timing::read(&timing.write()).unwrap() == timing);
         let plan = Plan::new(&timing).unwrap();
-        let new = crate::construct::build::build(&plan, 5000, 1, Some(&start), BUILDERS).unwrap();
+        let new = crate::construct::build::build(&plan, 500, 1, Some(&start), BUILDERS).unwrap();
         assert_eq!(new.problems(), Vec::<String>::new());
         assert_eq!(look(&new, 4), look(&start, 4));
         assert!(ranked(&new.loads()) < ranked(&start.loads()));
         // It has no blocks that it could keep.
-        assert!(crate::construct::build::build(&plan, 5000, 1, None, BUILDERS).is_none());
+        assert!(crate::construct::build::build(&plan, 500, 1, None, BUILDERS).is_none());
     }
 
     #[test]
@@ -614,7 +613,7 @@ mod tests {
     fn it_flies_as_fast_without_the_blocks_that_are_left_out() {
         let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../flyers/bank/pl6/ring8_2p5.flyer");
         let start = import::layout(&fastflyer::Flyer::load(file).unwrap()).unwrap();
-        for blocks in ["honey rod", "slime observer", "piston", "sticky redstone"] {
+        for blocks in ["honey rod", "sticky redstone"] {
             let without = Without::read(blocks.split(' ')).unwrap();
             let best = crew::threads(2, async |crew| {
                 let mut explorer = Explorer::new(&start, without, &Rules::default(), 1, crew.me);

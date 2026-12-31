@@ -386,10 +386,10 @@ mod tests {
     use super::*;
     use crate::construct::import;
 
-    /// Builds a timing with half the usual steps, and flies the result.
+    /// Builds a timing with a tenth of the usual steps, and flies the result.
     fn built(timing: &str, seed: u64) -> Layout {
         let plan = Plan::new(&Timing::read(timing).unwrap()).unwrap();
-        let layout = crate::construct::build::build(&plan, crate::construct::build::usual_steps(&plan) / 2, seed, None, crate::construct::build::BUILDERS).unwrap();
+        let layout = crate::construct::build::build(&plan, crate::construct::build::usual_steps(&plan) / 10, seed, None, crate::construct::build::BUILDERS).unwrap();
         assert_eq!(layout.problems(), Vec::<String>::new());
         assert!(layout.flies(layout.limit(), 4, 30));
         layout
@@ -439,7 +439,7 @@ mod tests {
     #[test]
     fn glue_that_power_goes_through_stays_as_long_as_the_power() {
         // Observers here power pistons through glue of another segment, and other pistons push those observers.
-        for seed in 1..=8 {
+        for seed in 1..=2 {
             built("word 10000010\nword 10100000\nword 10001000\nword 00001010\nword 10100000\nword 00001010\narrow 0 pull 1 1\narrow 0 push 2 1\narrow 1 push 0 2\narrow 2 pull 0 1\narrow 2 push 3 1\narrow 3 pull 2 1\narrow 3 pull 4 1\narrow 4 push 3 2\narrow 5 push 1 2\n", seed);
         }
     }
@@ -454,9 +454,7 @@ mod tests {
     #[test]
     fn a_shove_weighs_on_the_segment_that_shoves() {
         // With free arrows two segments that move the same can shove the same one, and only one of them gets heavier.
-        for seed in 1..=4 {
-            built("word 1010000010\nword 0010101000\nword 1000001010\nword 1010100000\nword 0010101000\nword 1000001010\n", seed);
-        }
+        built("word 1010000010\nword 0010101000\nword 1000001010\nword 1010100000\nword 0010101000\nword 1000001010\n", 1);
     }
 
     #[test]

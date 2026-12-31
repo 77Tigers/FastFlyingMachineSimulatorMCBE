@@ -19,7 +19,7 @@ The simulators (`src/`, `fastsim/`) are left as they are.
 
 The build produces `target/release/fastflyer-research` (`.exe` on Windows) with the
 subcommands `measure`, `audit`, `trace`, `batch`, `screen`, `verify` and `samples`
-(the standard 80 RNG/phase cases; `screen` and `samples` run in parallel, `--jobs N`,
+(the standard 80 cases: 5 random states x 16 places along x; `screen` and `samples` run in parallel, `--jobs N`,
 default all cores). Syntax and interpretation are in
 [`flyers/WIP/experiments/RESEARCH_RUNNER.md`](../flyers/WIP/experiments/RESEARCH_RUNNER.md).
 The Python wrappers in [`fastflyer/research.py`](../fastflyer/research.py) call the same binary.

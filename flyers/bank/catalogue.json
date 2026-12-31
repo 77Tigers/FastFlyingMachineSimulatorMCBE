@@ -129,6 +129,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl11/either_sticky_extends_2p5.flyer": {
+      "sha256": "f8ddf77f57874ead07b1d3908f4ca91fc3510a3aaaacec640abd012da45f38b8",
+      "ticks": 10000,
+      "distance": 2500,
+      "speed_bps": 2.5,
+      "extensions": 7500,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl11/four_backs_quarter_turns_3bps.flyer": {
       "sha256": "36781b744383c26a6257e56a40992b94b9cced33b487fffa5dca38a6d34843ba",
       "ticks": 10000,
