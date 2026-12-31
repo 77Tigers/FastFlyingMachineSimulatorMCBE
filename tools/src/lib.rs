@@ -12,12 +12,10 @@ pub type Result<T> = std::result::Result<T, Error>;
 /// Encoded blocks plus piston owner lists, translated so the minimum X is 0.
 pub type Shape = Vec<(Coord, u16, Vec<Coord>)>;
 
-/// The standard 80 cases (RNG, X and Z phase) used for bank verification: every X phase, as a flyer passes all of them,
-/// but only the flyer's own Z phase. It never moves along Z, so where it stands there is up to whoever builds it.
-pub const SAMPLE_RNGS: [u64; 5] = [0, 1, 2, 5, 42];
-
-pub fn sample_cases(phase_z: u8) -> Vec<(u64, u8, u8)> {
-    SAMPLE_RNGS.iter().flat_map(|&rng| (0..16).map(move |phase_x| (rng, phase_x, phase_z))).collect()
+/// The standard 80 cases (random state, X and Z phase) used for bank verification: 80 random states, all where the flyer is. Along Z it never moves, and along X it
+/// passes every place that it can ever be at within the run: where it is built is up to whoever builds it.
+pub fn sample_cases(phase_x: u8, phase_z: u8) -> Vec<(u64, u8, u8)> {
+    (0..80).map(|rng| (rng, phase_x, phase_z)).collect()
 }
 
 pub fn min_x(f: &Flyer) -> i64 {

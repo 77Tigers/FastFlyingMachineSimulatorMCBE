@@ -3,6 +3,15 @@
   "engine_sha256": "83872f253281c4d3d2555b50855f95366048a6e97e13ed29ff878458c0384c37",
   "ticks_per_second": 10,
   "entries": {
+    "flyers/bank/pl10/either_sticky_extends_2p5.flyer": {
+      "sha256": "ec9616517fcc2705277063e16ef1e6cc4d3c52022c723ef27d0b09eee9956d6b",
+      "ticks": 10000,
+      "distance": 2500,
+      "speed_bps": 2.5,
+      "extensions": 7500,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl10/human_observer_hop.flyer": {
       "sha256": "3c7f095297d8f970e8c6f52c6133d932de4a39ac3d9a4015efddf9488781285d",
       "ticks": 10000,

@@ -19,7 +19,7 @@ The simulators (`src/`, `fastsim/`) are left as they are.
 
 The build produces `target/release/fastflyer-research` (`.exe` on Windows) with the
 subcommands `measure`, `audit`, `trace`, `batch`, `screen`, `verify` and `samples`
-(the standard 80 cases: 5 random states x 16 places along x; `screen` and `samples` run in parallel, `--jobs N`,
+(the standard 80 cases: random states, with the flyer where it is; `screen` and `samples` run in parallel, `--jobs N`,
 default all cores). Syntax and interpretation are in
 [`flyers/WIP/experiments/RESEARCH_RUNNER.md`](../flyers/WIP/experiments/RESEARCH_RUNNER.md).
 The Python wrappers in [`fastflyer/research.py`](../fastflyer/research.py) call the same binary.
@@ -68,6 +68,8 @@ segments at a time. It keeps the symmetry of the flyer, also when the turned hal
 `--total` asks for the fewest blocks of all segments together that stay under the push limit, instead of the lowest push limit.
 [`tools/chain_floor.py`](../tools/chain_floor.py) `MOVES CYCLE [--pl 14 12 10] [--steps=-2,0,1] [--turns same,quarter,half] [--pulls N]` (or `--unit "0 4 | 1>0:1 2>1:1 0<1:1 1<2:1"` for several segments that repeat together: when they begin to move, then who pushes `>` or pulls `<` whom how often; `--pair`: the unit is two segments that do the same at the same time, like the two strands of a double helix, and the second is a turned or mirrored image of the first; `--out FILE.txt` for `graph-construct build --from`) asks the same solver for the lightest *endless chain*: all segments alike, each a bit
 later and further on than the one before. That is the floor for the front of a flyer. "none" is a proof for that way to line them up, within `--box`.
+
+`graph-construct team WORD.. --member HALF:pull|push:CLASS:VICTIM+SEGMENT..` ([team.rs](../tools/src/construct/team.rs)) says what some pistons can do together between segments that move like these words, whatever the order of updates: which moves they always make, at which ticks the order decides, how many of them may sit out, and what has to touch them. Without `--lives` only the least of that.
 
 `graph-construct tile WORD --blocks N --pl N [--turns] [--wall | --tube | --ring | --alone] [--all] [-o OUT]` ([tiles.rs](../tools/src/construct/tiles.rs)) (`-o`: also a piece of it as a flyer, for a picture, or as `X.txt`: its segments, blocks and pistons, which `build --from X.txt` can go on from although a piece cannot fly) fills all of space with copies of one segment (`101010100000` is mmmmww) and finds, per number of pulls, the
 lightest: any copy may move, power or stand beside any other one, turned and shifted in time. The copies may start any number of ticks later, and a piston may hang on several of them in turn. `--blocks` means exactly so many blocks, not at most. It tries all segments of N own blocks, with all pistons and all steps from copy to copy, so what it does not find does not exist; that takes a

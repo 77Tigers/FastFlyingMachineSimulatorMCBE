@@ -5,6 +5,7 @@ mod options;
 mod race;
 mod show;
 mod squeeze;
+mod team;
 mod tile;
 
 use fastflyer::Flyer;
@@ -79,6 +80,11 @@ const COMMANDS: &[Command] = &[
         name: "tile", usage: "WORD --blocks N --pl N [--pulls N] [--turns] [--wall | --tube | --ring | --alone] [--pusher X] [--more] [--all] [-o OUT [--steps N]]",
         help: "endless flyers of which every segment is a copy of one and the same, that has N blocks of its own and moves like WORD (as in `free`): per number of pulls one that needs at most this push limit, or --all, as JSON lines. It tries everything: what it does not find does not exist. --turns: copies may also be turned and mirrored. --wall: it goes on to the sides but not along x. --tube: along one line only, so a chain, or with --turns up to eight of them side by side. --ring: nowhere, so at most eight copies around one axis (with --turns), a flyer that can be built. --alone: only what one segment weighs that is moved like that and moves nothing itself. --pusher: only with the copy that pushes so much further ahead (natural is -1, in a loop it is about MOVES * 4 / CYCLE). --more: observers and lightning rods too. -o: also writes a piece of it as OUT_N_pulls.flyer, all copies within --steps steps (2) of one, to look at (tools/picture.py): it does not fly by itself",
         flags: &["--turns", "--wall", "--tube", "--ring", "--alone", "--more", "--all"], values: &["--blocks", "--pl", "--pulls", "--pusher", "--jobs", "--steps", "-o"], run: tile::tile,
+    },
+    Command {
+        name: "team", usage: "WORD.. --member HALF:pull|push:CLASS:VICTIM+SEGMENT..  [--member ..]... [--twins 1,0,2] [--most N] [--any] [--lives] [--first TICK]",
+        help: "what pistons can do together between segments with these words (m......), whatever the order of updates, as JSON lines: what has to touch them (the first is the least), the moves that they always make, the ticks at which the order decides. HALF: L or R of a chunk border along z. Members of one CLASS have the same around them, and SEGMENTs say which is which. --twins: segments that a half turn maps onto each other. --most: glue (1) and power (2) per class (4). --any: they may start in the middle of something. --lives: with all states, and for all surroundings. --first: in this tick the L half goes first (for a flyer that does the mirror image otherwise)",
+        flags: &["--any", "--lives"], values: &["--member", "--first", "--twins", "--most", "--jobs"], run: team::team,
     },
     Command { name: "fuzz", usage: "N FLYER... [--why]", help: "changes each flyer N times at random: does the physics agree with the simulator?", flags: &["--why"], values: &[], run: fuzz::fuzz },
 ];

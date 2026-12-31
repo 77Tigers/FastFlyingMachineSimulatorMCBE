@@ -351,11 +351,13 @@ fn samples(
     jobs: usize,
 ) -> Result<()> {
     let (period, advance) = (contract.map(|c| c.0), contract.map(|c| c.1));
+    let flyer = Flyer::load(file)?;
+    let cases = sample_cases(flyer.phase_x, flyer.phase_z);
     let mut w = File::create(out)?;
     writeln!(w, "rng,phase_x,phase_z,limit,distance,extension_failures,movement_failures,conservation_mismatch_ticks,max_successful_action,boundaries,initial_matches,consecutive_matches,displacement_mismatches,pass")?;
     let (mut passed, mut first_bad) = (0, None);
     par_map_ordered(
-        &sample_cases(Flyer::load(file)?.phase_z),
+        &cases,
         jobs,
         |&case| {
             checked_run(file, ticks, period, advance, Some(case)).map_err(|e| e.to_string())

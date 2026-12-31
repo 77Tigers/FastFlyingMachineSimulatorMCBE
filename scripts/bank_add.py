@@ -3,8 +3,7 @@
 usage: python scripts/bank_add.py FLYER --name NAME [--distance D] [--period P --advance DX --exact]
            [--limit PL] [--dry-run] [--force]
 
-Bank standard: 80/80 cases (5 random states x 16 places along x, all at the flyer's own place along z) that lose no block
-and reach distance >= D at 10,000 ticks (D defaults to the flyer's own 10,000-tick measured distance), and so does the
+Bank standard: 80/80 random states, with the flyer at its own place between the chunks, that lose no block and reach distance >= D at 10,000 ticks (D defaults to the flyer's own 10,000-tick measured distance), and so does the
 flyer as it is saved, with its own random state. Pushes may fail, as long as it gets there. Exact cell/owner recurrence is optional extra evidence: give --period and --advance with --exact to require
 it instead. Everything is measured here, with the simulator as it is now: an older result would not say which flyer
 and which simulator it is from. Refuses to overwrite a different bank file without --force and refuses to touch a catalogue made by a different engine (run scripts/update_bank.py instead).

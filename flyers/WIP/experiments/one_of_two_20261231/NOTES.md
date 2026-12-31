@@ -27,7 +27,28 @@ Checked: 16 x positions, 5 seeds each, 10,000 ticks: always back in exactly the 
 Not optimised: loads 11 (tick 0), 9 or 10 (tick 2), 8 (tick 4), 11 (tick 6).
 The builder cannot make it: it wants every piston to do the same in every order.
 
-## 3.33 bps (on paper only)
+## General: teams without roles (`graph-construct team`, tools/src/construct/team.rs)
 
-An observer on a carrier pulses 2 ticks after each move, which in a run of moves is just when the carrier leaves again. So a sticky can only take power from its own carrier in a run if it may win or lose that race: that is what the pair is for. The race has to be at the last move of a run, then the dragged one fires in the wait after it.
-mmwmmw fits: fronts move in slots 0, 1, 3, 4 and the back in 2, 3, 5, 0. One pair races in slot 1, another in slot 4. A sticky that fires in slot 1 is free in slot 3 and has to go along in 3, 4, 5, 0 (4 blocks: just enough); one that fires in slot 2 in 4, 5, 0 (3 blocks: just enough). In slots 4 and 5 the observer of the first pair is a block ahead of both, so it does not fire them. The pushers that work in slots 1 and 4 have the same times. About 12 pistons and 3 segments; not built, loads unknown.
+Any number of pistons between segments of which only the moves are known. It follows every state that the team can get into, in every order of updates. Found with it, each only as something that pistons can do, not as a flyer unless it says so:
+
+- 2.5 bps: the pair above. **Flown: PL10, 26 blocks, 80 of 80** (`pair_2p5_pl10.flyer`, in the bank). PL9 does not exist in 4 x 4 lanes, 4 long, with single pistons besides the pair and at most weight 3 around each piston.
+- Racing at two ticks of a round, and members that may sit out: 3.33 bps mmmmww, two stickies share one move, races in ticks 4 and 6.
+- Not resetting every round: two stickies that fire in turns, each every other round (2.5 bps, no coin needed; at 3 and 3.33 bps with one). At 2.5 bps no flyer at PL11 has such a pair in 4 x 4 lanes, 4 long.
+- Three and more: pushers that take turns by chance, 2 to 4 of them, as the builder has them. Over the border with a shared coin: nothing found, only little tried (weight 3).
+
+What the model takes for granted: **every segment has one fixed timing.** Below is the exception that was tried by hand.
+A mistake that was in it: a team could make a move that others were said to make too.
+
+`fit.py` finds the blocks for it: a choice of teams that make every move once, and blocks that do in every state just what the teams need. Nothing in it knows about roles or pairs. It has no slick blocks, no power through glue of another segment, and nobody pushes two segments.
+
+## Segments that swap roles
+
+Two twins A and B: a coin decides which one moves early. If "right first" is the mirror image of "left first", only one of the two has to be solved (`race` in `fit.py`, `--first` of the command, `swap.py`).
+
+With 2 moves per round the race cannot be on A and B themselves. A sticky that wins pulls the first move of its segment. The loser was dragged one block, so it can only pull the *second* move of its own, and somebody else makes the first. So the race is on other segments (F and its twin) and A and B get a pusher each, which makes the first move of one and the second one of the other.
+`swap4.py`: at 1.66 bps with even ticks 9 timings let these four pistons live, for example F 0+8, T 2+10, A 2+4, B 4+6 (T: something else that takes along and gives power). There all 12 moves of the six segments can be made.
+
+## Ideas for later
+
+- Several races with one coin: the losers of both add up as they should, as whoever moves a segment is in one half, so it only drags losers of the other half and all in the same outcome. Counting the load per outcome only helps where either half may move it, or for losers dragged in later ticks.
+- Two in each half that win or lose together: one race, two shots, but its carrier may have to drag two.

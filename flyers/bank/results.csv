@@ -334,3 +334,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 3,twelve_pairs_side_by_side_166,0,1666,1666,84,40008
 40,one_segment_powers_twelve_pairs_166,11,1677,1666,98,40008
 11,either_sticky_extends_2p5,15,2515,2500,30,7500
+10,either_sticky_extends_2p5,0,2500,2500,26,7500
