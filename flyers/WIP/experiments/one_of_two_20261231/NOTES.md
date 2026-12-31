@@ -24,5 +24,5 @@ Three segments: A and B in front, T behind them; 2 blocks per 8 ticks. Per round
 
 So both stickies are used in every round, only their roles are random. All roles are over by the end of the round.
 Checked: 16 x positions, 5 seeds each, 10,000 ticks: always back in exactly the same shape after 8 ticks. PL10 fails. Any other z position fails in the first round (`flyer.rs` prints all). So it cannot pass the 80 cases of the bank, which move z too.
-Not optimised: loads 11 (tick 0), 10 or 11 (tick 2), 8 (tick 4), 11 (tick 6).
+Not optimised: loads 11 (tick 0), 9 or 10 (tick 2), 8 (tick 4), 11 (tick 6).
 The builder cannot make it: it wants every piston to do the same in every order.
