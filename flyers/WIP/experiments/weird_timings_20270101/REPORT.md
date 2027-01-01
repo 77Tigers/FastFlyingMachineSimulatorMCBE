@@ -155,6 +155,18 @@ Pieces of 8 segments, the ends moved from outside ([pairs.py](pairs.py); 1 to 3 
 - Two 2 + 2 chains of mmmvmww side by side, one 1 tick later, with no arrows between them: PL9 instead of 12 (8 segments long). **With 12 segments per chain that is gone: 13 with and without the second chain.** So it may only help near the ends, or the long ones are not built well enough.
 - The layout of points that large flyers start from does not know that two pistons can share a power block: it counts every piston's power on its own. Not changed yet.
 
+### How good flyers share power ([sharing.py](sharing.py), 15 flyers of the bank, 1008 pistons)
+
+- 28% of the pistons have a power block alone, 24% share it with one other, **47% are in groups of three or four**. So sharing is not a matter of pairs: the power block has to be a point of its own.
+- **45% of the pairs that share move different segments**, and 19% fire at different times.
+- They are 2 or 3 blocks apart, nearly always the same x or one further.
+- The PL14 flyer at mmmmwwv shares less than most: 1.57 pistons per power block, 1.84 in all.
+
+### Jenga ([jenga.py](jenga.py))
+
+Two segments side by side, each pushes both in front of it twice. 8 layers, ends moved from outside, 50,000 steps, 2 seeds: PL15 at mmmmww and at mmmmwwv, against PL10 for two plain chains. With the two of a layer 2, 4 or 6 ticks apart (15,000 steps) it cannot be built at all (mmmmww) or nothing was found (mmmmwwv).
+With as many steps, one plain chain of 8 alone is at PL10 too, so for only pushes the second chain gave nothing.
+
 ## What went wrong on the way
 
 - **For some hours N3.5 looked like PL12.** Segments that are moved from outside could push others along, and nobody counted that. With that closed it is 13 in the middle. All numbers here are from after the repair.
