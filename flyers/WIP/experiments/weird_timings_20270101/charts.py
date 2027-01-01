@@ -41,15 +41,17 @@ def rhythms():
     ax.axhline(12, color=SOFT, lw=1, ls=(0, (4, 3))); ax.text(-.48, 12.5, 'PL12', color=SOFT, fontsize=10); ax.set_xticks(range(len(speeds)), [f'{m} moves in {c} ticks\n{10 * m / c:.2f} bps' for m, c in speeds]); ax.grid(axis='x', visible=False)
     ax.set(ylabel='push limit of the endless pattern', title='Four pistons per segment every time, PL10 to PL48', xlim=(-.5, 4.5), ylim=(0, 52)); ax.legend(frameon=False, loc='upper right'); save(fig, 'chart_rhythms')
 def predicted():
-    """Measured against predicted, for the timings that the formula was made from and for the ones it had never seen."""
+    """Measured against predict_pl.py, per speed: the ones that its two numbers were made from, and the ones that were measured after it was written."""
     sys.path.insert(0, os.path.join(ROOT, 'tools')); import predict_pl
     def points(*names):
         best = {}
         for w, pl in best_words(*names).items(): k = (w.count('1'), len(w)); best[k] = min(pl, best.get(k, 999))
-        return [(predict_pl.best_middle(*k), pl) for k, pl in best.items()]
-    fig, ax = plt.subplots(figsize=(6.4, 5.6)); ax.fill_between([0, 32], [-2, 30], [2, 34], color='#eef2f4', lw=0, label='2 off'); ax.plot([0, 32], [0, 32], color=SOFT, lw=1.5)
-    for name, color, mark, label in ((('grid.jsonl',), BLUE, 'o', 'the formula was made from these'), (('new.jsonl',), ORANGE, 'D', 'predicted first, measured after')):
-        ax.scatter(*zip(*points(*name)), s=48, color=color, marker=mark, edgecolor='white', linewidth=1, label=label, zorder=3)
-    ax.set(xlabel='predicted push limit', ylabel='measured push limit', title='Endless patterns: predicted and measured', xlim=(0, 30), ylim=(0, 30)); ax.legend(frameon=False, loc='upper left'); save(fig, 'chart_predicted')
+        # What holds for a cycle holds for twice that cycle.
+        return [(predict_pl.said(predict_pl.best(m, c))[0], min(pl for (a, b), pl in best.items() if m % a == 0 and m * b == c * a)) for m, c in best]
+    old = points('grid.jsonl', 'new.jsonl', 'sweep2.jsonl'); new = points('third.jsonl'); near = lambda some: f'{sum(abs(a - b) <= 2 for a, b in some)} of {len(some)} within 2'
+    fig, ax = plt.subplots(figsize=(6.8, 5.8)); ax.fill_between([0, 32], [-2, 30], [2, 34], color='#eef2f4', lw=0); ax.plot([0, 32], [0, 32], color=SOFT, lw=1.5)
+    for some, color, mark, label in ((old, BLUE, 'o', 'the formula was made from these'), (new, ORANGE, 'D', 'predicted first, measured after')):
+        ax.scatter(*zip(*some), s=48, color=color, marker=mark, edgecolor='white', linewidth=1, label=f'{label}: {near(some)}', zorder=3)
+    ax.set(xlabel='predicted push limit', ylabel='measured push limit', title='Endless patterns, one dot per speed', xlim=(0, 26), ylim=(0, 26)); ax.legend(frameon=False, loc='upper left'); save(fig, 'chart_predicted')
 if __name__ == '__main__':
     for what in sys.argv[1:] or ['records']: globals()[what]()

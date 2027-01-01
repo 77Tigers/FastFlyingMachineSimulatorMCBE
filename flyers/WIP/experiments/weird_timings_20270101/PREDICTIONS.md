@@ -68,3 +68,21 @@ With `predict.py`, first version. "middle": PL of a repeating pattern, back and 
 | 12/34 | 3.529 | 16 | 17.0 |
 | 11/30 | 3.667 | 18 | 22.4 |
 | 13/34 | 3.824 | 21 | 26.4 |
+
+## Version 3 (`tools/predict_pl.py`), eleven more timings, written 1 January 16:48 before measuring them
+
+Only two numbers now: 2.56 per piston for regular rhythms, 3.6 for mixed ones. Same way of measuring as before.
+
+| moves/cycle | bps | version 3 |
+| --- | --- | --- |
+| 3/18 | 1.667 | 2.6 |
+| 5/25 | 2.000 | 7.2 |
+| 5/23 | 2.174 | 7.2 |
+| 6/23 | 2.609 | 10.8 |
+| 7/27 | 2.593 | 10.8 |
+| 7/25 | 2.800 | 14.4 |
+| 6/21 | 2.857 | 10.8 |
+| 9/31 | 2.903 | 10.8 |
+| 8/20 | 4.000 | 20.5 |
+| 7/18 | 3.889 | 17.9 |
+| 9/22 | 4.091 | 23.0 |
