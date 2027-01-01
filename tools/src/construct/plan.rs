@@ -2,7 +2,7 @@
 //! a piston with exact blocks around it, see `column`. A timing that cannot be built gives no spots.
 use super::bits::Bits;
 use super::layout::Kind;
-use super::physics::{Atom, Link, On, Piston, Track, World};
+use super::physics::{Atom, Link, On, Piston, Role, Track, World};
 use super::team::Racers;
 use super::timing::{Timing, Without};
 use super::{column, side_by_side};
@@ -449,16 +449,20 @@ impl Plan {
         }
         // Beside a piston or behind it when it fires, whichever of its roles it has.
         let shared: Vec<usize> = self.shared().collect();
-        // Many spots have the same piston with other glue, and that does not matter here.
-        let mut known: HashMap<Piston, Vec<(usize, Near)>> = HashMap::new();
+        // Whether they power it when they have to, and only then, depends on how it moves, whoever carries it. Who does matters to what is in the way, and the glue of its spot to neither.
+        let (mut power, mut known): (HashMap<Piston, Vec<(usize, Near)>>, HashMap<Piston, Vec<(usize, Near)>>) = Default::default();
         for (spot, piston) in self.world.pistons.iter().enumerate().filter(|one| !one.1.roles.is_empty() && !one.1.is_shared()) {
             let near = |&q: &usize| {
                 let (first, own) = (&piston.roles[0], &self.world.pistons[q].roles[0]);
                 [(true, 0), (false, -piston.face)].map(|(side, gap)| (q, Near { segment: self.spots[q].source, side, dx: gap + first.at(first.fire()) - own.at(first.fire()) }))
             };
-            let fits = |&(q, n): &(usize, Near)| piston.roles.iter().all(|role| self.world.fires(Atom::Shared(q), piston, role, n.side, n.dx))
-                && [Atom::Piston(q), Atom::Shared(q)].into_iter().all(|atom| !self.world.clashes(Atom::Piston(spot), atom, n.side, n.dx));
-            let all = known.entry(Piston { column: 0, ..piston.clone() }).or_insert_with(|| shared.iter().flat_map(near).filter(fits).collect());
+            let clear = |atom: Atom, n: &Near| !self.world.clashes(Atom::Piston(spot), atom, n.side, n.dx);
+            let fires = |(q, n): &(usize, Near)| piston.roles.iter().all(|role| self.world.fires(Atom::Shared(*q), piston, role, n.side, n.dx)) && clear(Atom::Shared(*q), n);
+            let fits = |(q, n): &&(usize, Near)| clear(Atom::Piston(*q), n);
+            let all = known.entry(Piston { column: 0, ..piston.clone() }).or_insert_with_key(|own| {
+                let moves = Piston { roles: own.roles.iter().map(|role| Role { carry: vec![], ..role.clone() }).collect(), ..own.clone() };
+                power.entry(moves).or_insert_with(|| shared.iter().flat_map(near).filter(fires).collect()).iter().filter(fits).copied().collect()
+            });
             self.spots[spot].shared.clone_from(all);
         }
     }

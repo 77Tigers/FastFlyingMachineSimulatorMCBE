@@ -430,7 +430,9 @@ impl World {
 
     /// The same for one offset.
     pub fn clashes(&self, a: Atom, b: Atom, side: bool, d: i32) -> bool {
-        d.abs() <= self.reach() && self.bad(a, b, side, d)
+        // Pistons side by side do nothing to each other.
+        let apart = side && matches!((a, b), (Atom::Piston(_), Atom::Piston(_)));
+        !apart && d.abs() <= self.reach() && self.bad(a, b, side, d)
     }
 
     fn bad(&self, a: Atom, b: Atom, side: bool, d: i32) -> bool {

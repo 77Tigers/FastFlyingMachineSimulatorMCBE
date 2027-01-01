@@ -536,7 +536,7 @@ impl Search<'_> {
     fn fewest(&mut self, left: u64) -> usize {
         if left == 0 { return 0; }
         if let Some(&known) = self.fewest.get(&left) { return known; }
-        let (t, first) = (self.tiler, left & left.wrapping_neg());
+        let (t, first) = (self.tiler, left.isolate_lowest_one());
         let best = t.shares.iter().filter(|share| share.moves & first != 0 && share.moves & !left == 0).filter_map(|share| {
             let some = self.places[share.column].as_ref().is_some_and(|places| !places.is_empty());
             (if some { self.fewest(left & !share.moves) } else { usize::MAX }).checked_add(share.pistons)
