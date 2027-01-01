@@ -2,6 +2,9 @@
 
 ## Run it
 
+`python scripts/serve.py` starts the server if it is not running, builds what changed and shows the address (`--as-it-is`: without building). The first time
+it needs `npm ci --prefix viewer`. By hand:
+
 Build the same static site used on GitHub Pages, then start the optional
 loopback-only local server:
 
