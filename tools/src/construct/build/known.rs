@@ -233,12 +233,14 @@ impl Builder<'_> {
                     let found: Vec<(usize, Placed)> = (0..taken.len()).filter(|&q| !taken[q])
                         .filter_map(|q| Some((q, self.same(&state, &stand, layout, q, &share.spots, &place).ok()?))).collect();
                     // Whole columns only.
-                    let column = |p: &Placed| plan.world.pistons[p.spot].column;
-                    let Some(first) = found.first().map(|f| column(&f.1)) else { continue };
-                    let count = share.pistons;
-                    let found: Vec<_> = found.into_iter().filter(|f| column(&f.1) == first).take(count).collect();
+                    let mut mates: Vec<usize> = vec![];
+                    let found: Vec<_> = found.into_iter().filter(|f| {
+                        let fits = mates.len() < share.pistons && plan.goes_with(group, k, &mates, f.1.spot);
+                        if fits { mates.push(f.1.spot); }
+                        fits
+                    }).collect();
                     let with = [&state.choice[g][..], &[k]].concat();
-                    if found.len() < count || Self::left(group, &with).is_none() {
+                    if found.len() < share.pistons || Self::left(group, &with).is_none() {
                         continue;
                     }
                     state.choice.set(g, &with);
@@ -308,7 +310,7 @@ impl Builder<'_> {
                 self.read_part(layout, loose)
             };
         }
-        Some((state, todo))
+        self.parted(&state, None).then_some((state, todo))
     }
 
     /// Where a block of the source of this spot pushes the victim itself, if there is such a place.
@@ -409,6 +411,41 @@ mod tests {
         let layout = built("word 10100000\nword 00101000\nword 00001010\nword 10000010\nword 10100000\nword 10100000\narrow 0 push 3 2\narrow 1 push 0 2\narrow 2 push 1 2\narrow 3 push 2 2\narrow 4 push 0 2\narrow 5 push 4 2\n", 1);
         assert!(layout.world.pistons.iter().all(|q| q.victim < 4));
         assert_eq!(missing(&layout).unwrap(), Vec::<String>::new());
+    }
+
+    /// Two chains that push and pull each other, with one segment at the back and one in front for both. Either chain moves the one at the back first, as the order of their chunks says.
+    const LADDER: &str = "up\nword 10100000\nword 00001010\nword 00001010\nword 10100000\nword 10100000\nword 00001010\narrow 0 pull 1 1\narrow 0 pull 2 1\narrow 1 push 0 1\narrow 1 pull 3 1\n\
+        arrow 2 push 0 1\narrow 2 pull 4 1\narrow 3 push 1 2\narrow 4 push 2 2\narrow 5 push 3 1\narrow 5 push 4 1\n";
+
+    #[test]
+    fn a_pair_of_pistons_counts_on_the_chunk_border_between_them() {
+        let layout = built(LADDER, 1);
+        let pair = |layout: &Layout| layout.world.pistons.iter().filter(|q| q.roles.iter().any(|role| role.leaves.is_some())).count();
+        assert!(pair(&layout) >= 2);
+        assert!(!layout.flyer(layout.limit()).blocks().is_empty() && layout.borders().is_ok());
+        // It is read back as it is, and it needs its border.
+        let again = import::layout(&layout.flyer(layout.limit())).unwrap();
+        assert_eq!((again.problems(), pair(&again)), (vec![], pair(&layout)));
+        assert_eq!(missing(&again).unwrap(), Vec::<String>::new());
+        let other = Layout { pistons: layout.pistons.iter().map(|&(lane, x)| ((0, lane.1), x)).collect(), ..layout.clone() };
+        assert!(!other.problems().is_empty());
+    }
+
+    #[test]
+    fn the_pistons_of_a_pair_can_be_images_of_each_other() {
+        let plan = Plan::new(&Timing::read(LADDER).unwrap()).unwrap();
+        let tables = Tables::new(&plan);
+        let mut made = 0;
+        for seed in 0..40 {
+            let mut b = Builder::new(&plan, &tables, &[1], 8 * seed);
+            b.symmetric = true;
+            let Some(state) = b.start(3, 200).filter(|state| state.order() == 2) else { continue };
+            let race = |p: &Placed| plan.groups[p.job.0].shares[p.job.1].race.is_some();
+            let pair: Vec<&Placed> = state.pistons.iter().filter(|p| race(p)).collect();
+            made += usize::from(pair.len() >= 2 && pair[0].orbit == pair[1].orbit && pair[0].job.2 != pair[1].job.2);
+            assert_eq!(b.layout(&state).problems(), Vec::<String>::new());
+        }
+        assert!(made > 0);
     }
 
     #[test]

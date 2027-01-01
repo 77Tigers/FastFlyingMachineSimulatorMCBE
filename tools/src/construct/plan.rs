@@ -2,11 +2,12 @@
 //! a piston with exact blocks around it, see `column`. A timing that cannot be built gives no spots.
 use super::bits::Bits;
 use super::layout::Kind;
-use super::physics::{Atom, Link, On, Piston, Role, Track, World};
+use super::physics::{Atom, Link, On, Piston, Track, World};
+use super::team::Racers;
 use super::timing::{Timing, Without};
 use super::{column, side_by_side};
 use crate::default_jobs;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
@@ -116,8 +117,8 @@ impl Spot {
 
 /// Some moves of a segment for one piston, or for a column of pistons that fire in random order.
 pub struct Share {
-    /// The arrow that they belong to: its number in the group.
-    pub arrow: usize,
+    /// The arrows that they belong to, one for each move, as numbers in the group and in that order. Only the pistons of a pair can belong to different ones.
+    pub arrows: Vec<usize>,
     pub moves: Bits,
     /// Those of them that a piston makes by shoving, besides the one for which it fires.
     pub shoves: Bits,
@@ -125,13 +126,38 @@ pub struct Share {
     pub by: Option<usize>,
     /// So many pistons it takes.
     pub pistons: usize,
-    /// The spots for its pistons. All of a column must be of the same `Piston::column`.
+    /// It is a pair: two pistons in different chunks, each brought by another segment.
+    pub race: Option<Race>,
+    /// The spots for its pistons. All of a column must be of the same `Piston::column`, and of a pair each has another source.
     pub spots: Vec<usize>,
 }
 
+/// What the order of the chunks decides: when both carriers of a pair go, one of its pistons has fired just before that and the other one goes along.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Race {
+    pub tick: usize,
+    /// The move that the one makes that fires then, and that of the other one.
+    pub hits: [usize; 2],
+}
+
+/// What makes a share different from the others of its group.
+pub type Key<'a> = (&'a [usize], &'a Bits, &'a Bits, Option<usize>, usize, Option<Race>);
+
 impl Share {
-    fn key(&self) -> (usize, &Bits, &Bits, Option<usize>, usize) {
-        (self.arrow, &self.moves, &self.shoves, self.by, self.pistons)
+    fn key(&self) -> Key<'_> {
+        (&self.arrows, &self.moves, &self.shoves, self.by, self.pistons, self.race)
+    }
+
+    /// Do its pistons belong to several arrows?
+    fn is_mixed(&self) -> bool {
+        self.arrows.first() != self.arrows.last()
+    }
+
+    /// How many moves are left for each arrow after this one. None if it makes too many.
+    pub fn take(&self, counts: &[usize]) -> Option<Vec<usize>> {
+        let mut counts = counts.to_vec();
+        for &arrow in &self.arrows { counts[arrow] = counts[arrow].checked_sub(1)?; }
+        Some(counts)
     }
 }
 
@@ -148,8 +174,8 @@ pub struct Group {
 }
 
 impl Group {
-    pub fn find(&self, arrow: usize, moves: &Bits, shoves: &Bits, by: Option<usize>, pistons: usize) -> Option<usize> {
-        self.shares.binary_search_by(|share| share.key().cmp(&(arrow, moves, shoves, by, pistons))).ok()
+    pub fn find(&self, key: Key) -> Option<usize> {
+        self.shares.binary_search_by(|share| share.key().cmp(&key)).ok()
     }
 }
 
@@ -205,6 +231,7 @@ struct Parts {
     spots: AtomicUsize,
     /// So many others plan at the same time.
     others: usize,
+    racers: Racers,
 }
 
 /// The plan for one kind of arrow and the number of its first spot, once some thread took it and is done.
@@ -268,7 +295,7 @@ impl Plan {
         };
         // In any order, so that builders that need the same ones do not all start with the same one.
         let todo: Vec<(&Timing, &Part)> = parts.iter().filter(|part| part.1.plan.get().is_none()).map(|(&kind, part)| (kind, &**part)).collect();
-        let (next, known) = (AtomicUsize::new(0), column::Known::default());
+        let (next, known) = (AtomicUsize::new(0), column::Known::new(&memory.parts.racers));
         let make = |(kind, part): (&Timing, &Part)| {
             part.plan.get_or_init(|| {
                 let mut plan = Plan::empty(kind);
@@ -282,7 +309,7 @@ impl Plan {
         side_by_side(vec![&work; (default_jobs() / (memory.parts.others + 1)).max(1).min(todo.len())]);
         // Then waits for those that other builders took.
         for one in &todo { make(*one); }
-        let (mut plan, mut relays) = (Plan::empty(timing), HashMap::new());
+        let (mut plan, mut relays, mut halves) = (Plan::empty(timing), HashMap::new(), vec![]);
         for &(arrow, count, ref sources) in &arrows {
             let g = if let Some(g) = plan.groups.iter().position(|g| g.victim == arrow.0) { g } else {
                 plan.groups.push(Group { victim: arrow.0, moves: timing.words[arrow.0].moves.clone(), counts: vec![], arrows: vec![], shares: vec![] });
@@ -306,26 +333,41 @@ impl Plan {
                 plan.world.pistons.extend(part.world.pistons.iter().map(|p| Piston {
                     column: p.column + from,
                     victim: names[p.victim][0],
-                    roles: p.roles.iter().map(|r| Role { carry: r.carry.iter().map(|c| c.renamed(|s| Some(names[s][0]))).collect(), ..r.clone() }).collect(),
+                    roles: p.roles.iter().map(|r| r.renamed(|s| Some(names[s][0]))).collect(),
                     ..*p
                 }));
                 for share in &part.groups[0].shares {
-                    to.shares.push(Share { arrow: to.counts.len() - 1, moves: share.moves.clone(), shoves: share.shoves.clone(), by: share.by.map(|s| names[s][0]), pistons: share.pistons, spots: share.spots.iter().map(|s| s + from).collect() });
+                    let new = Share { arrows: vec![to.counts.len() - 1; share.arrows.len()], moves: share.moves.clone(), by: share.by.map(|s| names[s][0]), spots: share.spots.iter().map(|s| s + from).collect(), shoves: share.shoves.clone(), ..*share };
+                    if new.race.is_some() { halves.push((g, arrow.2, names[1][0], new)); } else { to.shares.push(new); }
                 }
             }
         }
         // Where the arrows are free or come from a dot, there may be more pistons for the same share.
-        for group in &mut plan.groups {
+        for (g, group) in plan.groups.iter_mut().enumerate() {
             group.shares.sort_by(|a, b| a.key().cmp(&b.key()));
             group.shares.dedup_by(|b, a| a.key() == b.key() && { a.spots.append(&mut b.spots); true });
             // Then pistons that different segments bring can take turns, if they move the same.
             let mut columns = HashMap::new();
-            let several = |share: &&Share| group.arrows.get(share.arrow).is_none_or(|arrow| arrow.0.count() > 1);
+            let several = |share: &&Share| group.arrows.get(share.arrows[0]).is_none_or(|arrow| arrow.0.count() > 1);
             for spot in group.shares.iter().filter(several).flat_map(|share| &share.spots) {
                 let q = &mut plan.world.pistons[*spot];
                 let roles: Vec<_> = q.roles.iter().map(|r| (r.shots.clone(), r.x, r.track.moves.clone(), r.wait.clone(), r.shoves.clone())).collect();
                 q.column = *columns.entry((q.sticky, q.face, roles)).or_insert(q.column);
             }
+            // Both halves of a pair do the same with another carrier. Something has to move those, or nobody knows in which chunk that is.
+            let own: Vec<_> = halves.iter().filter(|half| half.0 == g && !timing.given.contains(&half.2)).collect();
+            for (i, (_, pull, source, one)) in own.iter().enumerate() {
+                for (_, _, _, two) in own[..i].iter().filter(|two| (two.1, two.3.race) == (*pull, one.race) && two.2 != *source) {
+                    let mut arrows = [&one.arrows[..], &two.arrows].concat();
+                    arrows.sort_unstable();
+                    group.shares.push(Share { arrows, moves: one.moves.clone(), shoves: one.shoves.clone(), spots: [&one.spots[..], &two.spots].concat(), ..*one });
+                }
+            }
+            let more = mixed(group);
+            group.shares.extend(more);
+            // Arrows of the same kind can have several of them.
+            group.shares.sort_by(|a, b| a.key().cmp(&b.key()));
+            group.shares.dedup_by(|b, a| a.key() == b.key() && { a.spots.append(&mut b.spots); a.spots.sort_unstable(); a.spots.dedup(); true });
         }
         if let Some(g) = plan.groups.iter().find(|g| !plan.covers(g, &g.moves, &g.counts, &|_| true, &mut Never::new())) {
             return Err(format!("these pistons cannot make all moves of segment {}", g.victim));
@@ -333,11 +375,7 @@ impl Plan {
         // Shares that leave moves which no others can make are of no use.
         let useful: Vec<Vec<bool>> = plan.groups.iter().map(|g| {
             let mut never = Never::new();
-            g.shares.iter().map(|share| {
-                let mut counts = g.counts.clone();
-                counts[share.arrow] -= share.moves.count();
-                plan.covers(g, &g.moves.clone().minus(&share.moves), &counts, &|_| true, &mut never)
-            }).collect()
+            g.shares.iter().map(|share| share.take(&g.counts).is_some_and(|counts| plan.covers(g, &g.moves.clone().minus(&share.moves), &counts, &|_| true, &mut never))).collect()
         }).collect();
         for (group, useful) in plan.groups.iter_mut().zip(useful) {
             let mut useful = useful.into_iter();
@@ -350,6 +388,17 @@ impl Plan {
         plan.world.pistons = order.iter().map(|&s| plan.world.pistons[s].clone()).collect();
         for (next, spot) in plan.groups.iter_mut().flat_map(|g| g.shares.iter_mut().flat_map(|s| &mut s.spots)).enumerate() {
             *spot = next;
+        }
+        // A column has the number of its first spot. What a piston does is not all that counts: those of a pair only take turns with each other.
+        let mut columns = HashMap::new();
+        for (k, share) in plan.groups.iter().flat_map(|g| &g.shares).enumerate() {
+            for &s in &share.spots {
+                let q = &mut plan.world.pistons[s];
+                let own = (share.race.is_some() || share.is_mixed()).then_some(k);
+                // Those of several arrows were not compared yet.
+                let roles = share.is_mixed().then(|| q.roles.iter().map(|r| (r.shots.clone(), r.x, r.track.moves.clone(), r.wait.clone(), r.shoves.clone())).collect::<Vec<_>>());
+                q.column = *columns.entry((own, roles.filter(|_| share.race.is_none()), if own.is_some() { 0 } else { q.column })).or_insert(s);
+            }
         }
         plan.share_power();
         Ok(plan)
@@ -404,7 +453,7 @@ impl Plan {
     }
 
     fn empty(timing: &Timing) -> Self {
-        let world = World::new(timing.c, timing.words.clone());
+        let world = World { heading: timing.heading, ..World::new(timing.c, timing.words.clone()) };
         let extra = (0..timing.words.len()).map(|s| timing.extra.get(&s).copied().unwrap_or(0)).collect();
         Plan { world, spots: vec![], groups: vec![], knots: vec![], extra, without: timing.without, piece: !timing.given.is_empty(), fixed: (0..timing.words.len()).map(|s| timing.fixed.contains(&s)).collect(), tables: OnceLock::new(), timing: timing.clone(), parts: OnceLock::new() }
     }
@@ -413,6 +462,18 @@ impl Plan {
     pub fn suits(&self, spot: usize, same: &[u32]) -> bool {
         let (a, b) = (self.spots[spot].source, self.world.pistons[spot].victim);
         self.spots[spot].same || same[a] != same[b]
+    }
+
+    /// Can a piston in this spot make a share of a group with these `mates`, the spots of those that are there? Pistons of a column have the same roles. Those of a pair come with different segments, and where
+    /// the share belongs to several arrows each of those brings its part.
+    pub fn goes_with(&self, group: &Group, share: usize, mates: &[usize], spot: usize) -> bool {
+        let share = &group.shares[share];
+        let source = |spot: usize| self.spots[spot].source;
+        mates.iter().all(|&mate| self.world.pistons[spot].column == self.world.pistons[mate].column && !(share.race.is_some() && source(mate) == source(spot))) && (!share.is_mixed() || {
+            let arrow = |spot: usize| share.arrows.iter().copied().find(|&a| group.arrows[a].0.has(source(spot)));
+            let own = arrow(spot);
+            mates.iter().filter(|&&mate| arrow(mate) == own).count() * share.moves.count() < share.arrows.iter().filter(|a| Some(**a) == own).count() * share.pistons
+        })
     }
 
     /// Can a group make these moves, so many per arrow, with the shares that `fits` says? `never`: what is known to be impossible.
@@ -433,12 +494,9 @@ impl Plan {
     /// The shares that make the first of these moves, with what is left to do after each.
     pub fn next<'a>(&'a self, group: &'a Group, moves: &'a Bits, counts: &'a [usize], fits: &'a dyn Fn(&Share) -> bool) -> impl Iterator<Item = (usize, Bits, Vec<usize>)> + 'a {
         let first = moves.first().unwrap_or(0);
-        group.shares.iter().enumerate().filter(move |(_, share)| share.moves.has(first) && share.moves.within(moves)
-            && share.moves.count() <= counts[share.arrow] && fits(share)
-        ).map(move |(i, share)| {
-            let mut counts = counts.to_vec();
-            counts[share.arrow] -= share.moves.count();
-            (i, moves.clone().minus(&share.moves), counts)
+        group.shares.iter().enumerate().filter(move |(_, share)| share.moves.has(first) && share.moves.within(moves)).filter_map(move |(i, share)| {
+            let counts = share.take(counts).filter(|_| fits(share))?;
+            Some((i, moves.clone().minus(&share.moves), counts))
         })
     }
 
@@ -468,6 +526,31 @@ impl Plan {
         }).collect();
         parity(n, &apart.into_iter().map(|(s, v)| (s, v, true)).collect::<Vec<_>>()).ok_or("it needs a third material".into())
     }
+}
+
+/// The shares of pistons that take turns although they belong to different arrows: each makes as many moves as any other one. They are made of the columns that each of the arrows has alone.
+fn mixed(group: &Group) -> Vec<Share> {
+    let mut alike: BTreeMap<(bool, &Bits, usize), Vec<&Share>> = BTreeMap::new();
+    for share in group.shares.iter().filter(|one| one.pistons > 1 && one.race.is_none() && one.by.is_none() && one.moves.count().is_multiple_of(one.pistons)) {
+        let Some(arrow) = group.arrows.get(share.arrows[0]) else { continue };
+        alike.entry((arrow.1, &share.moves, share.pistons)).or_default().push(share);
+    }
+    let mut out = vec![];
+    for ((_, moves, pistons), all) in alike {
+        // Who brings each of the pistons, in the order of the arrows.
+        let mut ways: Vec<Vec<usize>> = vec![vec![]];
+        for _ in 0..pistons {
+            ways = ways.iter().flat_map(|way| (way.last().copied().unwrap_or(0)..all.len()).map(move |next| [&way[..], &[next]].concat())).collect();
+        }
+        for way in ways.iter().filter(|way| way.first() != way.last()) {
+            let arrows = way.iter().flat_map(|&i| vec![all[i].arrows[0]; moves.count() / pistons]).collect();
+            let mut from = way.clone();
+            from.dedup();
+            let new = Share { arrows, moves: moves.clone(), shoves: Bits::default(), by: None, pistons, race: None, spots: from.iter().flat_map(|&i| &all[i].spots).copied().collect() };
+            if new.take(&group.counts).is_some() { out.push(new); }
+        }
+    }
+    out
 }
 
 /// Splits things into knots: per thing the first of its knot, and whether it differs from that. `ties`: two things, and

@@ -3,6 +3,7 @@
 mod browser;
 pub mod behaviours;
 pub mod bits;
+pub mod borders;
 pub mod build;
 mod column;
 pub mod estimate;

@@ -100,9 +100,9 @@ impl Builder<'_> {
         let atoms = self.atoms(state);
         let mut area = Area::new(&atoms);
         let group = &plan.groups[job.0];
-        let column = self.column(state, job);
+        let mates = Self::mates(state, job);
         let around = self.tables.around(plan, job);
-        let options: Vec<(usize, usize, usize)> = self.spots(state, job, column).map(|(k, spot)| (spot, around.of[k], around.alike[k])).collect();
+        let options: Vec<(usize, usize, usize)> = self.spots(state, job, &mates).map(|(k, spot)| (spot, around.of[k], around.alike[k])).collect();
         let loads = self.felt(weights);
         let before = self.price.all(&loads);
         let images = state.count(job) as f64;
@@ -159,11 +159,12 @@ impl Builder<'_> {
         self.boards = boards;
         let stand = self.stand_ins(state, |at| w.find(at).is_some());
         Self::offer(&stand, &w, &mut costs, &asked);
-        // Of a column the first piston pays for all.
+        // Of a column the first piston pays for all, but those of a pair ride on different segments.
+        let paid = !mates.is_empty() && group.shares[job.1].race.is_none();
         let mut riding: Vec<Vec<f64>> = vec![vec![]; around.kinds];
         for &(spot, needs, kind) in &options {
             if riding[kind].is_empty() {
-                riding[kind] = if column.is_some() { vec![0.0; plan.spots[spot].covers.len()] } else { self.riding(spot, around, &around.needs[needs], weights, &loads) };
+                riding[kind] = if paid { vec![0.0; plan.spots[spot].covers.len()] } else { self.riding(spot, around, &around.needs[needs], weights, &loads) };
             }
         }
         let market = Market { around, wants: &wants, options: &options, riding: &riding, costs: &costs, loads: &loads, room, tries };
@@ -193,11 +194,6 @@ impl Builder<'_> {
         found.map(|f| f.1)
     }
 
-    /// The column of a piston, if another one of it is there.
-    pub(super) fn column(&self, state: &State, job: Job) -> Option<usize> {
-        state.pistons.iter().find(|p| (p.job.0, p.job.1) == (job.0, job.1)).map(|p| self.plan.world.pistons[p.spot].column)
-    }
-
     /// Does this spot work with what is known about the materials, and with what one stroke moves at once? Some pistons only have power through glue of another
     /// segment, and what faces that may only fit where one stroke moves both.
     pub(super) fn works(&self, state: &State, spot: usize) -> bool {
@@ -205,11 +201,11 @@ impl Builder<'_> {
         self.plan.suits(spot, &state.ties.0) && (self.plan.spots[spot].feeds.is_empty() || self.plan.spots[spot].feeds.iter().any(faced))
     }
 
-    /// The spots that a piston can have with what is known about the materials, with their numbers in the share. Pistons of one column have the
-    /// same roles.
-    pub(super) fn spots<'b>(&'b self, state: &'b State, job: Job, column: Option<usize>) -> impl Iterator<Item = (usize, usize)> + 'b {
+    /// The spots that a piston can have with what is known about the materials, with their numbers in the share. `mates`: those of the same share that are there already.
+    /// Pistons of one column have the same roles, and those of a pair come with different segments.
+    pub(super) fn spots<'b>(&'b self, state: &'b State, job: Job, mates: &'b [usize]) -> impl Iterator<Item = (usize, usize)> + 'b {
         let plan = self.plan;
-        let fits = move |s: usize| self.works(state, s) && state.symmetry.as_ref().is_none_or(|y| y.has(s)) && column.is_none_or(|c| plan.world.pistons[s].column == c);
+        let fits = move |s: usize| self.works(state, s) && state.symmetry.as_ref().is_none_or(|y| y.has(s)) && plan.goes_with(&plan.groups[job.0], job.1, mates, s);
         plan.groups[job.0].shares[job.1].spots.iter().copied().enumerate().filter(move |s| fits(s.1))
     }
 

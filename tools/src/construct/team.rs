@@ -10,9 +10,12 @@
 //! the cycle comes, 4 blocks apart or more. Two pistons that no border along x can part, on both sides of the border along z are always in two
 //! chunks whose order decides for both: all that one half does there comes before all that the other half does, or after it. Between any other two anything is possible, as there
 //! may be a border or none.
-use super::physics::Track;
+use super::bits::Bits;
+use super::borders::Heading;
+use super::physics::{Shot, Track};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// A piston of a team.
 #[derive(Clone, Debug)]
@@ -486,6 +489,99 @@ pub fn weight(answers: &Answers) -> i32 {
     of.into_values().max().unwrap_or(0)
 }
 
+/// What one of two pistons does that stand in different chunks, each with a carrier of its own, where whoever moves the carrier of one is in the chunk of the other. When the carriers go, either of both
+/// fires before that, and the other one goes along and fires later.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Racer {
+    /// When the carriers go.
+    pub tick: i32,
+    /// What it does in a cycle: when it moves, and its shot. First if it fires then, and after that if it goes along.
+    pub first: (Bits, Shot),
+    pub second: (Bits, Shot),
+}
+
+impl Racer {
+    /// The moves of the victim that both make together, the one of the first of them first.
+    pub fn hits(&self, c: i32, pull: bool) -> [usize; 2] {
+        [&self.first, &self.second].map(|one| one.1.hits(pull).rem_euclid(c) as usize)
+    }
+}
+
+/// A racer has at most so much around it, see `weight`: power, glue that brings it, and one block of glue more.
+const AROUND: i32 = 4;
+
+/// What `racers` found so far. It is the same at whatever time of the cycle, and takes seconds: so it is worked out once per two words and whether the victim is pulled.
+#[derive(Default)]
+pub struct Racers(Mutex<HashMap<(bool, Bits, Bits, i32), Arc<OnceLock<Vec<Racer>>>>>);
+
+impl Racers {
+    pub fn get(&self, heading: Heading, victim: &Track, carrier: &Track, pull: bool) -> Vec<Racer> {
+        if !heading.has_borders() { return vec![]; }
+        let c = victim.c;
+        let later = |t: i32| [victim, carrier].map(|one| Track::later(c, &one.moves, t));
+        let (words, t) = (0..c).map(|t| (later(t), t)).min().expect("a cycle has ticks");
+        let [one, two] = words.clone().map(|moves| Track::new(c, moves));
+        let found = Arc::clone(self.0.lock().unwrap().entry((pull, words[0].clone(), words[1].clone(), c)).or_default());
+        let back = |(moves, shot): &(Bits, Shot)| (Track::later(c, moves, -t), shot.later(c, -t));
+        found.get_or_init(|| racers(heading, &one, &two, pull)).iter().map(|one| Racer { tick: (one.tick + t) % c, first: back(&one.first), second: back(&one.second) }).collect()
+    }
+}
+
+/// All that such pistons can do between a victim and a carrier that move like this. The other one of both may have a carrier that moves in another way, as all that either has to know of it is who was first.
+fn racers(heading: Heading, victim: &Track, carrier: &Track, pull: bool) -> Vec<Racer> {
+    if !heading.has_borders() { return vec![]; }
+    let words = [victim.clone(), carrier.clone(), carrier.clone()];
+    let member = |half: bool| Member { half, sticky: pull, class: 0, names: vec![0, 1 + usize::from(half)] };
+    let team = Team { words: &words, twins: &[0, 2, 1], members: vec![member(false), member(true)], first: None, up: true };
+    let c = victim.c;
+    // Where both can be when the carriers go: where the first one can fire.
+    let starts: Vec<(i32, i32)> = (0..c).filter(|&t| carrier.goes(t)).flat_map(|t| {
+        let holds = if pull { 0..c - 4 } else { 0..1 };
+        holds.map(move |hold| (t, Shot { fire: t, hold }.hits(pull)))
+    }).filter(|&(_, hit)| victim.goes(hit)).map(|(t, hit)| (t, victim.made(hit) + if pull { 2 } else { -1 })).collect();
+    if starts.is_empty() { return vec![]; }
+    let mut out = vec![];
+    for home in team.homes(0, AROUND) {
+        for &(t, at) in &starts {
+            let rest = Piston { at, stage: Stage::Rest, by: None, moves: false, angry: false };
+            out.extend(team.search(&home, t, &[rest, rest]).iter().filter_map(|found| racer(&team, found, t, rest)));
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// What the first of two twins does in these lives, if each round begins with both at rest here, and the order only decides which of them fires now.
+fn racer(team: &Team, found: &Found, tick: i32, rest: Piston) -> Option<Racer> {
+    let (c, all) = (team.c(), team.words[0].made(team.c()));
+    // The one thing that has to be known about others is that the mover of its carrier is in the other chunk.
+    let mut over = found.answers.iter().filter(|one| matches!(one.0, Key::Over(..)) && *one.1 != NO);
+    if !over.all(|(key, code)| *key == Key::Over(1, tick) && code & 1 == 1) { return None; }
+    let mut ways = BTreeSet::new();
+    // Per course so far: where it is now, when it moved, and when it fired and came back.
+    let start = vec![rest, rest];
+    let mut todo = vec![(0, start.clone(), Bits::default(), vec![], vec![])];
+    while let Some((k, now, moves, fired, back)) = todo.pop() {
+        let t = (tick + k) % c;
+        if k == c {
+            let (&[fire], &[back]) = (&fired[..], &back[..]) else { return None };
+            if now != start { return None; }
+            ways.insert((fire != tick, moves, Shot { fire: fire % c, hold: back - fire - 2 }));
+            continue;
+        }
+        for next in found.lives.get(&(t, now.clone()))? {
+            let (q, old) = (next[0], now[0]);
+            let went = q.at + if t + 1 == c { all } else { 0 } > old.at;
+            let more = |list: &[i32], stage: Stage| -> Vec<i32> { list.iter().copied().chain((q.stage == stage && old.stage != stage).then_some(tick + k)).collect() };
+            todo.push((k + 1, next.clone(), if went { moves.clone().or(&Bits::one(t as usize)) } else { moves.clone() }, more(&fired, Stage::Fired), more(&back, Stage::Back)));
+        }
+    }
+    let ways: Vec<_> = ways.into_iter().collect();
+    let [(false, one, first), (true, two, second)] = &ways[..] else { return None };
+    Some(Racer { tick, first: (one.clone(), *first), second: (two.clone(), *second) })
+}
+
 fn finish(now: &mut Moment, s: usize) {
     now.going &= !(1 << s);
     for q in &mut now.team {
@@ -546,6 +642,16 @@ mod tests {
         assert!(!found.is_empty() && found.iter().all(|one| *one == (vec![], Traits { races: vec![0], spare: 0, states: 1 })), "{found:?}");
         // Without the border between them they sometimes both fire.
         assert!(lives(&words, &[1, 0, 2], &[sticky(false, 0), sticky(false, 1)], 0, 2).iter().all(|one| !one.0.is_empty()));
+    }
+
+    #[test]
+    fn of_two_racers_either_one_fires_when_the_carriers_go() {
+        let track = |text: &str| Track::new(text.len() as i32, word(text));
+        let found = racers(Heading::Up, &track("10100000"), &track("00001010"), true);
+        assert_eq!(found.iter().map(|one| (one.tick, one.hits(8, true))).collect::<Vec<_>>(), [(6, [0, 2])]);
+        let Racer { first, second, .. } = &found[0];
+        assert!(!first.0.has(6) && second.0.has(6) && first.1 == Shot { fire: 6, hold: 0 } && second.1 == Shot { fire: 0, hold: 0 });
+        assert!(racers(Heading::Sideways, &track("10100000"), &track("00001010"), true).is_empty());
     }
 
     #[test]

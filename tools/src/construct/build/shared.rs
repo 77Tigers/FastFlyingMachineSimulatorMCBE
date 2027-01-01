@@ -89,7 +89,7 @@ impl Builder<'_> {
         // What holds such a block in some place is asked for many times.
         let mut known: HashMap<(usize, At), Option<(i32, Vec<(usize, At)>)>> = HashMap::new();
         let mut found = vec![];
-        for (_, spot) in self.spots(state, job, self.column(state, job)).filter(|one| !plan.spots[one.1].shared.is_empty()) {
+        for (_, spot) in self.spots(state, job, &Self::mates(state, job)).filter(|one| !plan.spots[one.1].shared.is_empty()) {
             let (want, victim) = (&plan.spots[spot], plan.world.pistons[spot].victim);
             for (a, b, x) in (-ASIDE..=ASIDE).flat_map(|a| (-ASIDE..=ASIDE).flat_map(move |b| (-ALONG..=ALONG).map(move |x| (a, b, x)))) {
                 let at = (number((y + a, z + b)), at.1 + x);

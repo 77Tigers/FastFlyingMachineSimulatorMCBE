@@ -452,7 +452,7 @@ impl Builder<'_> {
         let leads: Vec<usize> = (0..self.n).filter(|&s| next.leads(s) && next.segments(s).any(|s| touched[s])).collect();
         self.join(&bare, &mut next, &leads)?;
         for &s in &leads { self.prune(&mut next, s); }
-        Some(next)
+        self.parted(&next, None).then_some(next)
     }
 }
 

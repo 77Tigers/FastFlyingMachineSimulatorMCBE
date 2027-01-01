@@ -92,6 +92,8 @@ pub(in crate::construct) struct Tables {
     pub(super) apart: Vec<Vec<Option<usize>>>,
     /// Per group and share: how likely a builder tries it, compared with the others, see `likely`.
     pub(super) likely: Vec<Vec<f64>>,
+    /// Are there any pairs of pistons in different chunks?
+    pub(super) pairs: bool,
     /// Per group and share: what its pistons need around them.
     pub(super) around: Vec<Vec<OnceLock<Around>>>,
     /// Per shared redstone block of the plan, from the last one back: the glue that can take it along.
@@ -200,7 +202,7 @@ impl Tables {
         if memory.clashes.read().unwrap().words != words {
             memory.clashes = Arc::new(RwLock::new(Clashing { words, ..Clashing::default() }));
         }
-        let mut tables = Tables { n, spots: plan.spots.len(), kinds, found: memory.clashes.clone(), blocks: memory.blocks.clone(), joined: Mutex::default(), words, middle: middle(words), rides, clock, near, touch: vec![], apart, likely, around, holds: plan.shared().map(|_| OnceLock::new()).collect(), symmetries: OnceLock::new(), steps: OnceLock::new(), misses: Mutex::default() };
+        let mut tables = Tables { n, spots: plan.spots.len(), kinds, found: memory.clashes.clone(), blocks: memory.blocks.clone(), joined: Mutex::default(), words, middle: middle(words), rides, clock, near, touch: vec![], apart, likely, pairs: plan.groups.iter().flat_map(|g| &g.shares).any(|share| share.race.is_some()), around, holds: plan.shared().map(|_| OnceLock::new()).collect(), symmetries: OnceLock::new(), steps: OnceLock::new(), misses: Mutex::default() };
         tables.touch = tables.touches(plan, None);
         tables
     }

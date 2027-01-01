@@ -6,6 +6,7 @@
 use super::crew::{parts, Pack};
 use super::{Lane, Bits, Plan, Mixer, Arc, State, At, Lists, lane, number, Builder, Job, Atom, Placed, Source, step, Kind};
 use crate::construct::physics::{Link, Shot, Track};
+use crate::construct::plan::Race;
 use std::collections::HashMap;
 
 /// What everything becomes, by its number, if it has an image.
@@ -230,7 +231,11 @@ impl Symmetry {
         let share: Vec<Vec<Option<Option<usize>>>> = plan.groups.iter().enumerate().map(|(g, from)| from.shares.iter().map(|share| {
             let to = &plan.groups[group[g]?];
             let by = match share.by { Some(s) => match segment[s] { None => return Some(None), by => by }, None => None };
-            arrow[g][share.arrow].map(|a| to.find(a, &later(&share.moves, tick, c), &later(&share.shoves, tick, c), by, share.pistons))
+            let mut arrows: Vec<usize> = share.arrows.iter().map(|&a| arrow[g][a]).collect::<Option<_>>()?;
+            arrows.sort_unstable();
+            let on = |t: usize| (t + tick as usize) % c as usize;
+            let race = share.race.map(|race| Race { tick: on(race.tick), hits: race.hits.map(on) });
+            Some(to.find((&arrows, &later(&share.moves, tick, c), &later(&share.shoves, tick, c), by, share.pistons, race)))
         }).collect()).collect();
         // The image of a spot does the same with the other segments.
         let key = |i: usize, map: &dyn Fn(usize) -> Option<usize>, tick: i32| {
@@ -276,7 +281,7 @@ impl Images {
         let share = plan.groups.iter().zip(&group).map(|(to, &from)| to.shares.iter().enumerate().map(|(i, share)| {
             let from = from?;
             // Is there such an arrow at all?
-            arrow[from].contains(&Some(share.arrow)).then(|| self.share[from].iter().position(|image| *image == Some(Some(i))))
+            share.arrows.iter().all(|&a| arrow[from].contains(&Some(a))).then(|| self.share[from].iter().position(|image| *image == Some(Some(i))))
         }).collect()).collect();
         Images { segment: turned(&self.segment), group, share, spot: turned(&self.spot), relay: turned(&self.relay) }
     }
@@ -373,6 +378,16 @@ impl State {
 }
 
 impl Builder<'_> {
+    /// All images of a job, itself first. None if one of them is not possible. Where a column or a pair is its own image, its pistons are images of each other, if they are enough for that.
+    pub(super) fn copies(&self, state: &State, job: Job) -> Option<Vec<Job>> {
+        let shares = state.shares(job.0, job.1)?;
+        // So many times further the same share comes again.
+        let again = if state.symmetry.as_ref().is_some_and(|y| y.step) { 1 } else { state.order() / shares.len() };
+        let all = if self.plan.groups[job.0].shares[job.1].pistons.is_multiple_of(again) { again } else { 1 };
+        let number = |k: usize| job.2 / all * all + (job.2 + k) % all;
+        Some((0..all).flat_map(|k| shares.iter().map(move |&(group, share)| (group, share, number(k)))).collect())
+    }
+
     /// The images of a piston: its spots and places, itself first. None if one is missing.
     pub(super) fn pistons(&self, state: &State, job: Job, spot: usize, at: At) -> Option<Vec<(i32, (usize, At))>> {
         let hit = |spot: usize| self.plan.spots[spot].contact;
@@ -400,7 +415,7 @@ impl Builder<'_> {
     /// Does a piston fit in between its own images? They must be as many as the images of its job.
     pub(super) fn repeats(&self, state: &State, job: Job, spot: usize, at: At) -> bool {
         state.symmetry.is_none() || self.pistons(state, job, spot, at).is_some_and(|all| {
-            state.shares(job.0, job.1).is_some_and(|images| images.len() == all.len()) && (1..all.len()).all(|k| {
+            self.copies(state, job).is_some_and(|images| images.len() == all.len()) && (1..all.len()).all(|k| {
                 self.allowed(state, &[(Atom::Piston(spot), at)], Atom::Piston(all[k].1.0), all[k].1.1)
             })
         })
@@ -439,7 +454,8 @@ impl Builder<'_> {
                 }
             }
         }
-        for &(k, (spot, at)) in images.iter().skip(1) {
+        let jobs = if images.is_empty() { vec![] } else { self.copies(next, next.pistons[first].job)? };
+        for (&(k, (spot, at)), &job) in images.iter().zip(&jobs).skip(1) {
             let last = next.pistons[first].clone();
             if !self.allowed(next, &atoms, Atom::Piston(spot), at) {
                 return None;
@@ -467,9 +483,6 @@ impl Builder<'_> {
             for need in needs.iter_mut() {
                 *need = next.image(k, *need, |y, to, (s, at)| Some((to.segment[s]?, next.place(y, to, s, at)?)))?;
             }
-            let (group, share, i) = last.job;
-            let (group, share) = next.image(k, (group, Some(share)), |_, to, (g, share)| Some((to.group[g]?, to.share[g][share?]?)))?;
-            let job = (group, share?, i);
             // What it needs is there with all of its images.
             let mut leans = last.leans;
             for by in leans.iter_mut() {

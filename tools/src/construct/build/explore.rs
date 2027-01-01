@@ -269,7 +269,7 @@ impl Desk {
             }).collect();
             let words: Vec<Bits> = (0..2 + self.mixer.below(5)).map(|_| Track::later(c, &some[self.mixer.below(some.len())], self.mixer.below(c as usize) as i32)).collect();
             if possible(&words, c, self.without) {
-                let world = World::new(c, words.iter().map(|w| Track::new(c, w.clone())).collect());
+                let world = World { heading: from.layout.world.heading, ..World::new(c, words.iter().map(|w| Track::new(c, w.clone())).collect()) };
                 return Some((Layout { world, cells: vec![], pistons: vec![], counted: None }, Bits::default()));
             }
         }
@@ -422,7 +422,7 @@ impl Explorer {
         let words: Vec<Bits> = layout.world.segments.iter().map(|w| w.moves.clone()).collect();
         let pairs = pairs(&layout, &mut self.desk.mixer);
         let mut timing = Timing::free(layout.world.segments.clone(), self.desk.without, |s, v| pairs[v].has(s));
-        timing.fixed = (0..self.desk.locked).collect();
+        (timing.heading, timing.fixed) = (layout.world.heading, (0..self.desk.locked).collect());
         self.memory.tidy();
         let Ok(plan) = Plan::with(&timing, &mut self.memory) else {
             *work += TRIAL * words.len();

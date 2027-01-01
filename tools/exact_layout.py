@@ -190,7 +190,7 @@ def any_graph(W, free, near=None, pairs=(), hold=1):
                 if any(W.contact(q, r) != con for r in q.roles) or W.trouble(GLUE, v, q, False, con): continue
                 good.append(d)
             if good:
-                out['shares'].append(dict(victim=v, arrow=0, pull=sticky, moves=sorted(moves), shoves=[], pistons=pistons, spots=list(range(len(out['spots']), len(out['spots']) + len(good))), **more)); out['spots'] += good; out['plates'] += [0] * len(good)
+                out['shares'].append(dict(victim=v, arrows=[0] * len(moves), pull=sticky, moves=sorted(moves), shoves=[], pistons=pistons, spots=list(range(len(out['spots']), len(out['spots']) + len(good))), **more)); out['spots'] += good; out['plates'] += [0] * len(good)
         spot = lambda sticky, roles, col: dict(victim=v, sticky=sticky, face=-1 if sticky else 1, column=col, roles=roles)
         for t, sticky in itertools.product(on, (False, True)):
             share(sticky, [t], [spot(sticky, [role(f, h, mv, rides(sticky, f, mv))], next(column)) for h in range(hold + 1) for f in [((t - 2 - h) if sticky else t) % c] for mv in courses(c, m, f + 4 + h, f + c, going)])
@@ -336,7 +336,7 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
         for t in W.segments[v].on: M.add_exactly_one(chosen[i] for i, sh in shares if t in sh['moves'])
         forced += [chosen[i] for i, sh in shares if sh.get('carriers')]
         counts = next(g['counts'] for g in w['groups'] if g['victim'] == v)
-        for arrow, count in enumerate(counts): M.add(sum(len(sh['moves']) * chosen[i] for i, sh in shares if sh['arrow'] == arrow) == count)
+        for arrow, count in enumerate(counts): M.add(sum(sh['arrows'].count(arrow) * chosen[i] for i, sh in shares) == count)
         spare, there = list(current[v]), [first(*one) for one in current[v]]
         columns_of = {}
         for i, sh in shares:

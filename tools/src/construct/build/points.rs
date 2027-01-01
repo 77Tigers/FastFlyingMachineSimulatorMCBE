@@ -110,24 +110,26 @@ impl Builder<'_> {
     fn points(&mut self, state: State, jobs: &[Job], known: &HashMap<Job, usize>) -> Option<Lay> {
         let (plan, c) = (self.plan, self.plan.world.c as usize);
         let mut ride = vec![0u32; self.n * c];
-        let mut columns: HashMap<(usize, usize), usize> = HashMap::new();
+        let mut mates: HashMap<(usize, usize), Vec<usize>> = HashMap::new();
         let (mut points, mut orbits) = (vec![], vec![]);
         for job in state.pistons.iter().map(|p| p.job).chain(jobs.iter().copied()) {
-            let mut options: Vec<usize> = self.spots(&state, job, columns.get(&(job.0, job.1)).copied()).map(|s| s.1).collect();
+            let mut options: Vec<usize> = self.spots(&state, job, mates.get(&(job.0, job.1)).map_or(&[], Vec::as_slice)).map(|s| s.1).collect();
             let blocks = |s: usize| plan.spots[s].blocks();
             let fewest = options.iter().map(|&s| blocks(s)).min()?;
             options.retain(|&s| blocks(s) == fewest);
             let there = state.pistons.get(points.len()).map(|p| p.spot);
             let mut spot = there.or_else(|| known.get(&job).copied().filter(|s| options.contains(s))).or_else(|| options.get(self.mixer.below(options.len())).copied())?;
             let first = points.len();
-            for (group, share) in state.shares(job.0, job.1)? {
+            for (group, share, number) in self.copies(&state, job)? {
                 if points.len() > first {
                     spot = state.symmetry.as_ref()?.spot(spot)?;
                 }
                 let want = &plan.spots[spot];
                 let near: Vec<Near> = self.carriers(spot, &want.covers[0]).collect();
                 // One piston of a column counts for all.
-                if columns.insert((group, share), plan.world.pistons[spot].column).is_none() {
+                let mates = mates.entry((group, share)).or_default();
+                mates.push(spot);
+                if mates.len() == 1 || plan.groups[group].shares[share].race.is_some() {
                     for role in &self.tables.rides[spot] {
                         for s in 0..self.n {
                             self.ticks(role, s, &near, |t| ride[s * c + t] += 1);
@@ -137,7 +139,7 @@ impl Builder<'_> {
                 let mut feeds: Vec<(usize, f64)> = want.feeds.iter().map(|f| (f.near.segment, f64::from(f.near.dx))).collect();
                 feeds.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.abs().total_cmp(&b.1.abs())));
                 feeds.dedup_by_key(|f| f.0);
-                points.push(Point { job: (group, share, job.2), spot, ends: near.into_iter().map(|n| (n.segment, f64::from(n.dx))).collect(), feeds });
+                points.push(Point { job: (group, share, number), spot, ends: near.into_iter().map(|n| (n.segment, f64::from(n.dx))).collect(), feeds });
             }
             orbits.push(first..points.len());
         }
@@ -474,7 +476,7 @@ impl Builder<'_> {
         self.mixer.shuffle(&mut order);
         for i in order {
             let (job, goal) = (lay.points[i].job, goals[i]);
-            let options: Vec<usize> = self.spots(&state, job, self.column(&state, job)).map(|s| s.1).collect();
+            let options: Vec<usize> = self.spots(&state, job, &Self::mates(&state, job)).map(|s| s.1).collect();
             // The places around it, the closest first, with what it costs to be off.
             let mut near: Vec<(f64, At)> = vec![];
             for (a, b, c) in (-OFF..=OFF).flat_map(|a| (-OFF..=OFF).flat_map(move |b| (-OFF..=OFF).map(move |c| (a, b, c)))) {
@@ -511,7 +513,7 @@ impl Builder<'_> {
         let (plan, price) = (self.plan, Arc::clone(&self.price));
         let more = |s: usize, blocks: f64| price.about(loads[s], blocks);
         let (want, victim) = (&plan.spots[spot], plan.world.pistons[spot].victim);
-        if !self.allowed(state, atoms, Atom::Piston(spot), at) || !self.repeats(state, job, spot, at) {
+        if !self.allowed(state, atoms, Atom::Piston(spot), at) || !self.repeats(state, job, spot, at) || !self.parted(state, Some((job, spot, at))) {
             return None;
         }
         // About how many blocks it takes to have glue there.

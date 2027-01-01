@@ -41,6 +41,12 @@ PLs that it ends with. The targets are in `flyers/WIP/experiments/builder_speed_
 - Blocks of one segment push another one, without a piston, if they are right behind it whenever it has to move. The two may also move alike: `arrow 4 push 0 2` where 4 has the word of 0. A segment is one connected piece of glue, so glue, redstone block, glue in a row is two segments, and the back one pushes the front one.
 - A redstone block that goes along with one segment for a part of the cycle and with another one for the rest, as pistons do (`build/shared.rs`, squeezer `power`). Not yet in symmetric flyers, and not yet for observers.
 
+- **Pairs, for flyers that go up** (a line `up` in the timing): two pistons of which exactly one fires when their carriers go, while the other one goes along and fires later. Chunks have their turns in any order, so each of both has to be in the chunk of whatever moves the carrier of the other one. What such pistons can do comes
+  from the team model (`team::racers`), which follows every order of updates. In the graph a pair is nothing new: two arrows to one segment that make a move each. The builder only makes sure that there is a place left for the chunk borders (`borders.rs`, `build/chunks.rs`), and the flyer that it writes has them there (`phase_x`, `phase_z`): **it only flies with its borders in that place.** Chunks are columns, so they stay there for
+  ever. Not yet: flyers that go sideways (one border stays, the others come by: `Borders::keep` has to know where things are along x then, and `Heading::has_borders` say yes), teams of three or more, and whoever makes the timing for a graph (`estimate.rs`, the page) does not know pairs.
+
+Pistons that take turns by chance may belong to different arrows: with `arrow 2 push 0 1` and `arrow 2 push 1 1` each of both pushes once per cycle in the long run.
+
 In a long cycle a piston may fire more than once, each time at the same block. A pusher may also shove its victim along when its own segment takes it, and pistons may go along by chance, as in mv4. What a piston can do is in one place,
 `tools/src/construct/behaviours.rs`: every order of updates is followed. `graph-construct behaviours WORD..` lists it for segments with these words (such as
 010010010010), and `graph-construct known FLYER..` checks that it has everything that the pistons of real flyers do. The timing that `build` reads has a line

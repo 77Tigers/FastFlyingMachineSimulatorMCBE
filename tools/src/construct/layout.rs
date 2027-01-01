@@ -1,5 +1,6 @@
 //! A flyer as segments and pistons, all placed as they are at tick 0 of the cycle.
 use super::bits::Bits;
+use super::borders::Borders;
 use super::loads::Riders;
 use super::physics::{middle, Atom, Joint, Link, On, Piston, Role, Track, World};
 use std::collections::{BTreeMap, BTreeSet};
@@ -94,12 +95,42 @@ impl Layout {
         out
     }
 
+    /// The pistons that make this move of a segment, also if it is shoved along with the one that they push or pull.
+    fn strokes(&self, s: usize, tick: usize) -> Vec<usize> {
+        let (world, c) = (&self.world, self.world.c);
+        let own = |s: usize| (0..world.pistons.len()).filter(|&q| {
+            let q = &world.pistons[q];
+            q.victim == s && q.roles.iter().flat_map(|r| &r.shots).any(|shot| shot.hits(q.sticky).rem_euclid(c) as usize == tick)
+        }).collect::<Vec<_>>();
+        let all = own(s);
+        if all.is_empty() { world.together.iter().filter(|j| (j.with, j.tick) == (s, tick)).flat_map(|j| own(j.of)).collect() } else { all }
+    }
+
+    /// Where the chunk borders can be. That matters to pairs of pistons of which one fires just before its carrier goes, while the other one goes along with its own: each of both has to be in the chunk of whoever
+    /// moves the carrier of the other one, and those in two different chunks. Then whichever chunk has its turn first, exactly one fires. An error says why no border can help.
+    pub fn borders(&self) -> Result<Borders, String> {
+        let (world, mut borders) = (&self.world, Borders::default());
+        for (q, piston) in world.pistons.iter().enumerate() {
+            for (role, carrier) in piston.roles.iter().filter_map(|role| Some((role, role.leaves?))) {
+                let races = |p: &Piston| p.column == piston.column && p.roles.iter().any(|r| r.leaves.is_some() && r.fire() == role.fire());
+                let mates: Vec<usize> = (0..world.pistons.len()).filter(|&p| p != q && races(&world.pistons[p])).collect();
+                let (&[mate], movers) = (&mates[..], self.strokes(carrier, role.fire() as usize)) else { return Err(format!("piston {q} fires when its carrier goes, and {} others take turns with it", mates.len())) };
+                if !world.heading.has_borders() || movers.is_empty() { return Err(format!("piston {q} fires when its carrier goes, and no chunk border is between it and what moves that")); }
+                let lane = |q: usize| self.pistons[q].0;
+                borders.keep(lane(q), lane(mate), false);
+                for mover in movers { borders.keep(lane(mate), lane(mover), true); }
+            }
+        }
+        if borders.is_empty() { Err("there is no place for the chunk borders that its pairs need".into()) } else { Ok(borders) }
+    }
+
     /// Everything that is wrong, in words. Empty: the flyer flies, whatever the order of updates.
     pub fn problems(&self) -> Vec<String> {
         let (atoms, mut out) = (self.atoms(), Vec::new());
         let mut places: Vec<_> = self.cells.iter().map(|c| (c.lane, c.x)).collect();
         places.sort_unstable();
         out.extend(places.windows(2).filter(|w| w[0] == w[1]).map(|w| format!("two blocks at {:?}", w[0])));
+        out.extend(self.borders().err());
         let (reach, words) = (self.world.reach(), self.world.words());
         let mut known: BTreeMap<(Atom, Atom, bool), Vec<u64>> = BTreeMap::new();
         let mut lanes: BTreeMap<Lane, Vec<(Atom, i32)>> = BTreeMap::new();
@@ -213,10 +244,10 @@ impl Layout {
     /// segments that nothing became have no blocks yet.
     #[must_use]
     pub fn onto(&self, words: &[Track], new: &[Option<usize>]) -> Layout {
-        let mut world = World::new(self.world.c, words.to_vec());
+        let mut world = World { heading: self.world.heading, ..World::new(self.world.c, words.to_vec()) };
         (0..new.len()).for_each(|s| if let Some(to) = new[s] { world.slime[to] = self.world.slime[s] });
         let cells = self.cells.iter().filter_map(|c| Some(Cell { segment: new[c.segment]?, ..*c })).collect();
-        let roles = |p: &Piston| p.roles.iter().map(|r| Role { carry: r.carry.iter().map(|c| c.renamed(|s| new[s])).collect(), ..r.clone() }).collect();
+        let roles = |p: &Piston| p.roles.iter().map(|r| r.renamed(|s| new[s])).collect();
         let (pistons, places) = self.world.pistons.iter().zip(&self.pistons)
             .filter_map(|(p, &at)| Some((Piston { victim: new[p.victim]?, roles: roles(p), ..*p }, at))).unzip();
         world.pistons = pistons;

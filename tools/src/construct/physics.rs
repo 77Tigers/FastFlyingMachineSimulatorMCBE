@@ -59,6 +59,7 @@ impl std::fmt::Debug for Carry {
 }
 
 use super::bits::Bits;
+use super::borders::Heading;
 use super::layout::Kind;
 use super::plan::passer;
 
@@ -181,9 +182,16 @@ pub struct Role {
     pub wait: Bits,
     /// Ticks at which it shoves its victim: it is right behind that and in, and goes along with its source. The victim has to move then too.
     pub shoves: Bits,
+    /// It fires just when this segment goes, which would take it along: of two pistons in different chunks one fires before its carrier goes, and the other goes along, see `Layout::borders`.
+    pub leaves: Option<usize>,
 }
 
 impl Role {
+    /// The same with new numbers for the segments.
+    #[must_use]
+    pub fn renamed(&self, names: impl Fn(usize) -> Option<usize>) -> Self {
+        Role { carry: self.carry.iter().map(|c| c.renamed(&names)).collect(), leaves: self.leaves.and_then(&names), ..self.clone() }
+    }
     pub fn at(&self, t: i32) -> i32 {
         self.x + self.track.made(t)
     }
@@ -234,7 +242,7 @@ impl Piston {
     /// A redstone block that moves like this, whoever takes it along: like a piston, but it never fires. `victim` is one of those that do.
     pub fn shared(track: Track, victim: usize, column: usize) -> Self {
         let carry = (0..track.c).map(|t| Carry { any: track.goes(t), ..Carry::default() }).collect();
-        Piston { sticky: false, face: 1, victim, column, roles: vec![Role { track, shots: vec![], x: 0, carry, wait: Bits::default(), shoves: Bits::default() }] }
+        Piston { sticky: false, face: 1, victim, column, roles: vec![Role { track, shots: vec![], x: 0, carry, wait: Bits::default(), shoves: Bits::default(), leaves: None }] }
     }
     pub fn is_shared(&self) -> bool {
         self.roles.first().is_some_and(|role| role.shots.is_empty())
@@ -270,6 +278,7 @@ impl Piston {
 #[derive(Clone)]
 pub struct World {
     pub c: i32,
+    pub heading: Heading,
     pub segments: Vec<Track>,
     /// Segments with the same material stick together.
     pub slime: Vec<bool>,
@@ -303,7 +312,7 @@ pub struct Link {
 impl World {
     /// Only segments that move like this, all of slime.
     pub fn new(c: i32, segments: Vec<Track>) -> Self {
-        World { c, slime: vec![true; segments.len()], segments, pistons: vec![], together: vec![], relays: vec![] }
+        World { c, heading: Heading::Sideways, slime: vec![true; segments.len()], segments, pistons: vec![], together: vec![], relays: vec![] }
     }
 
     pub fn powers(&self, z: usize, on: On, t: i32) -> bool {
@@ -506,7 +515,7 @@ impl World {
                 let takes = go && if matches!(a, Atom::Glue(_)) { beside } else { !side && gap == -1 };
                 takes
                     && match since {
-                        0 => q.sticky || !own,
+                        0 => (q.sticky || !own) && role.leaves != Some(seg),
                         1 | 2 => false,
                         _ if goes && role.carry[t as usize].has(seg) => since == 3 && !q.either(role, t),
                         _ => !q.either(role, t),
@@ -575,6 +584,13 @@ impl World {
             self.segments[s].goes(t) && role.track.goes(t)
                 && if side { glue && gap == 0 } else { gap == -1 || (glue && gap == 1) }
         }).map(|t| t as usize).collect()
+    }
+
+    /// Does block `a` go away just when the piston fires in this role, while it would take that along? `d` as in `piston_clash`.
+    pub fn leaves(&self, a: Atom, role: &Role, side: bool, d: i32) -> bool {
+        let (Atom::Glue(s) | Atom::Solid(s) | Atom::Slick(s), Some(shot)) = (a, role.shots.first()) else { return false };
+        let (glue, gap) = (matches!(a, Atom::Glue(_)), d + self.segments[s].made(shot.fire) - role.at(shot.fire));
+        self.segments[s].goes(shot.fire) && !role.track.goes(shot.fire) && if side { glue && gap == 0 } else { gap == -1 || glue && gap == 1 }
     }
 
     /// Where glue of segment s carries the piston in this role, and when: offsets, counted from -reach, and ticks.

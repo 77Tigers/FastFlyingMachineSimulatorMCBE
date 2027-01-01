@@ -1,5 +1,6 @@
 //! The timing of a graph: when its segments move, and who moves whom. What `plan` starts from.
 use super::bits::Bits;
+use super::borders::Heading;
 use super::layout::{Kind, Layout};
 use super::physics::Track;
 use std::collections::{BTreeMap, BTreeSet};
@@ -80,10 +81,12 @@ pub fn fits(count: usize, dots: &[Bits], arrows: impl IntoIterator<Item = (usize
 /// As text a line per thing, as `tools/graph_build.mjs` prints it: "word 10100000" for every segment, with a 1 where it starts to move, and
 /// "arrow VICTIM push|pull SOURCE MOVES". Without its moves an arrow makes as many as it can. Without any arrows all that are possible are there.
 /// "dot 0 2" is a dot with lines from segments 0 and 2. "given 3": something outside moves segment 3, which has no arrows. So a flyer can be a piece of a larger one.
+/// "up": the flyer goes up, so pairs of pistons can count on a chunk border between them, see `borders`. Otherwise it goes sideways.
 /// "fixed 3": segment 3 stays as it is in the flyer that the builder starts from.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Timing {
     pub c: i32,
+    pub heading: Heading,
     pub words: Vec<Track>,
     /// Per dot the segments that may bring its pistons.
     pub dots: Vec<Bits>,
@@ -101,7 +104,7 @@ pub struct Timing {
 impl Timing {
     /// Any segment may make the moves of any other, as far as `pairs` says so for the source and the victim.
     pub fn free(words: Vec<Track>, without: Without, pairs: impl Fn(usize, usize) -> bool) -> Self {
-        let mut out = Timing { c: words.first().map_or(0, |w| w.c), words, dots: vec![], arrows: BTreeMap::new(), extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without };
+        let mut out = Timing { c: words.first().map_or(0, |w| w.c), heading: Heading::Sideways, words, dots: vec![], arrows: BTreeMap::new(), extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without };
         out.open(pairs);
         out
     }
@@ -114,12 +117,13 @@ impl Timing {
     }
 
     pub fn read(text: &str) -> Result<Self, String> {
-        let mut out = Timing { c: 0, words: vec![], dots: vec![], arrows: BTreeMap::new(), extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without: Without::default() };
+        let mut out = Timing { c: 0, heading: Heading::Sideways, words: vec![], dots: vec![], arrows: BTreeMap::new(), extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without: Without::default() };
         for line in text.lines() {
             let (part, bad) = (line.split_ascii_whitespace().collect::<Vec<_>>(), || format!("bad line: {line}"));
             let number = |i: usize| part.get(i).and_then(|p| p.parse::<usize>().ok()).ok_or_else(bad);
             match part[..] {
                 [] => {}
+                ["up"] => out.heading = Heading::Up,
                 ["word", word] => {
                     out.c = word.len() as i32;
                     out.words.push(Track::new(out.c, self::word(word)));
@@ -147,7 +151,7 @@ impl Timing {
     }
 
     pub fn write(&self) -> String {
-        let mut out = String::new();
+        let mut out = String::from(if self.heading == Heading::Up { "up\n" } else { "" });
         for word in &self.words {
             out += &format!("word {}\n", (0..self.c).map(|t| if word.goes(t) { '1' } else { '0' }).collect::<String>());
         }
@@ -197,7 +201,7 @@ impl Timing {
     }
 
     /// One arrow alone, with one of its bringers: segment 1 brings the pistons for segment 0, and there is one more for every word. Also returns which
-    /// segments each of those stands for.
+    /// segments each of those stands for. Pistons of several arrows can take turns, so it makes up to as many moves as all those of its victim that are like it.
     pub(super) fn alone(&self, arrow: Arrow, source: usize) -> (Vec<Vec<usize>>, Timing) {
         let (victim, _, pull) = arrow;
         let mut names = vec![vec![victim], vec![source]];
@@ -208,7 +212,8 @@ impl Timing {
             }
         }
         let words = names.iter().map(|n| self.words[n[0]].clone()).collect();
-        (names, Timing { c: self.c, words, dots: vec![], arrows: [((0, 1, pull), self.arrows[&arrow])].into(), extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without: self.without })
+        let count = self.arrows[&arrow].map(|_| self.arrows.iter().filter(|one| (one.0.0, one.0.2) == (victim, pull)).filter_map(|one| *one.1).sum());
+        (names, Timing { c: self.c, heading: self.heading, words, dots: vec![], arrows: [((0, 1, pull), count)].into(), extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without: self.without })
     }
 
     /// The timing that a real flyer has.
@@ -251,7 +256,7 @@ impl Timing {
                 if let Some(count) = count { *count += 1; }
             }
         }
-        Ok(Timing { c: world.c, words: world.segments.clone(), dots, arrows, extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without: Without::default() })
+        Ok(Timing { c: world.c, heading: world.heading, words: world.segments.clone(), dots, arrows, extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without: Without::default() })
     }
 }
 

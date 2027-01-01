@@ -113,3 +113,10 @@ PL8 does not exist with 3 segments that a half turn maps onto each other (boxes 
 **The user's graph** (two equal push-pull chains in two chunks, A at the back and I in front shared by both, the coin at both ends): `ladder.py`. At 2.5 bps it has one timing: the segments take turns with `m.m.....` and `....m.m.`, so the chains can have any length. That is the PL5 chain of `middle_20261227`, whose ends could not be closed
 before. By the count of pistons PL5 is possible everywhere if I also pulls F and G once, instead of two pushes by D and E. PL6 in tight rooms around the offsets of that chain: impossible (4 rooms and glue choices, 15 to 46 s). PL14 in the same rooms: no answer in 200 s, so this solver is too slow for 8 segments.
 Next: pairs in the builder itself, for flyers that go up.
+
+## Pairs in the builder (2027-01-01)
+
+`graph-construct build` knows pairs for flyers that go up (a line `up` in the timing, [docs](../../../../docs/CONSTRUCTOR.md)): what the pistons can do comes from the team model, the builder places them so that there is a place left for the chunk borders. It reads `up_2p5_pl9.flyer` back with its pair.
+**The user's graph: PL7 in 7 s from nothing**, 768 of 768 with its borders (the exact solver gave nothing in 200 s). The user built PL7 by hand, with 4 glue in the bottom segment; the builder gets that one to 6: 3 glue in an L, no power block, 3 pistons.
+`variants.py`: every way to share out pushes and pulls. All end at PL7. The nearest to PL6 has two chains that differ (pushes per level 1 1 2 and 1 2 2): 3 blocks too many in all of 8 seeds (`two_chains_2p5_pl7.flyer`). Pushed twice at the first level: PL9.
+Found on the way: pushers in front can take turns by chance although F and G are two arrows. The builder did not know that (one arrow from a dot could), now it does.

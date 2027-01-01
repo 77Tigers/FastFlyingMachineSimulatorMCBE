@@ -1,5 +1,6 @@
 //! Reads the layout and the timing of a real flyer by running it.
 use super::bits::Bits;
+use super::borders::Heading;
 use super::layout::{step, Cell, Kind, Lane, Layout};
 use super::physics::{Atom, Carry, Joint, Link, Piston, Role, Shot, Track, World};
 use fastflyer::{Coord, Flyer, Kind as Block};
@@ -14,6 +15,8 @@ const LONG: usize = 1 << 14;
 
 struct Seen {
     block: fastflyer::Block,
+    /// Where it faces, for a flyer that is turned so that it goes along x.
+    face: u8,
     lane: Lane,
     /// x at the start of every tick, and whether it starts a move then.
     x: Vec<i32>,
@@ -25,18 +28,25 @@ struct Seen {
     back: Vec<bool>,
 }
 
+/// Which way a flyer goes, by its pistons.
+fn heading(flyer: &Flyer) -> Heading {
+    let up = flyer.blocks().iter().any(|(_, b)| b.kind() == Block::Piston && (2..4).contains(&b.direction()));
+    if up { Heading::Up } else { Heading::Sideways }
+}
+
 /// Follows every block, arms left out, for `ticks` ticks after a warm-up, which is at least as long if that is more than the usual.
 fn watch(flyer: &Flyer, ticks: usize) -> Result<Vec<Seen>, String> {
-    let mut f = fastsim::clone_flyer(flyer);
+    let (mut f, heading) = (fastsim::clone_flyer(flyer), heading(flyer));
     for _ in 0..if ticks > 1024 { WARM.max(ticks) } else { WARM } {
         f.tick().map_err(|e| e.to_string())?;
     }
     let mut seen = Vec::new();
     let mut at: BTreeMap<Coord, usize> = BTreeMap::new();
     for (p, block) in f.blocks() {
+        let p = heading.turn(p);
         if block.kind() != Block::PistonArm {
             at.insert(p, seen.len());
-            seen.push(Seen { block, lane: (p.y as i32, p.z as i32), x: vec![p.x as i32], moved: vec![], by: vec![], fired: vec![], back: vec![] });
+            seen.push(Seen { block, face: heading.face(block.direction()), lane: (p.y as i32, p.z as i32), x: vec![p.x as i32], moved: vec![], by: vec![], fired: vec![], back: vec![] });
         }
     }
     for _ in 0..ticks {
@@ -49,14 +59,15 @@ fn watch(flyer: &Flyer, ticks: usize) -> Result<Vec<Seen>, String> {
             if block.kind() != Block::Piston || block.moving() || (block.state() != 1 && block.state() != 3) {
                 continue;
             }
+            let (held, p) = (f.piston_blocks(p), heading.turn(p));
             if block.state() == 1 { &mut fired } else { &mut back }.insert(p);
-            let face = match block.direction() {
+            let face = match heading.face(block.direction()) {
                 0 => 1,
                 1 => -1,
                 _ => return Err("a piston faces sideways".into()),
             };
             let step = if block.state() == 1 { face } else { -face };
-            for &q in f.piston_blocks(p) {
+            for q in held.iter().map(|&q| heading.turn(q)) {
                 if step != 1 {
                     return Err("a block moves backwards".into());
                 }
@@ -148,8 +159,8 @@ fn blocks(seen: &[Seen], place: &Places, segment: &mut [usize]) -> Result<(Vec<C
         let kind = match s.block.kind() {
             Block::Slime | Block::Honey => Kind::Glue,
             Block::RedstoneBlock => Kind::Redstone,
-            Block::Observer => Kind::Observer(s.block.direction()),
-            Block::Rod => Kind::Rod(s.block.direction()),
+            Block::Observer => Kind::Observer(s.face),
+            Block::Rod => Kind::Rod(s.face),
             Block::SmoothStone => Kind::Stone,
             Block::Glass => Kind::Glass,
             Block::GlazedTerracotta => Kind::Terracotta,
@@ -184,11 +195,16 @@ fn blocks(seen: &[Seen], place: &Places, segment: &mut [usize]) -> Result<(Vec<C
 
 /// What a piston does in its cycles, and its x at tick 0 if it had never moved before it fires in the first one.
 fn piston(s: &Seen, seen: &[Seen], segment: &[usize], c: usize) -> Result<(Piston, i32), String> {
-    let (sticky, face) = (s.block.sticky(), if s.block.direction() == 0 { 1 } else { -1 });
+    let (sticky, face) = (s.block.sticky(), if s.face == 0 { 1 } else { -1 });
     let fires: Vec<usize> = (0..s.fired.len()).filter(|&t| s.fired[t]).collect();
     let mut roles: Vec<Role> = vec![];
     let mut victim = None;
-    for (k, &fired) in fires.iter().enumerate().filter(|f| f.1 + 2 * c <= s.fired.len()) {
+    // First the times after which it did not fire again before the cycle was over: then all that it did is known.
+    let next = |k: usize| fires.get(k + 1).copied().unwrap_or(usize::MAX);
+    let (whole, cut): (Vec<usize>, Vec<usize>) = (0..fires.len()).filter(|&k| fires[k] + 2 * c <= s.fired.len()).partition(|&k| next(k) >= fires[k] + c);
+    let known: BTreeSet<usize> = whole.iter().map(|&k| fires[k] % c).collect();
+    for k in whole.into_iter().chain(cut.into_iter().filter(|&k| !known.contains(&(fires[k] % c)))) {
+        let fired = fires[k];
         let back = (fired..fired + c).find(|&t| s.back[t]).ok_or("a piston stays out")?;
         let (at, ahead) = if sticky { (back, 2 * face) } else { (fired, face) };
         // A push goes on through pistons that are in.
@@ -200,15 +216,14 @@ fn piston(s: &Seen, seen: &[Seen], segment: &[usize], c: usize) -> Result<(Pisto
         if victim.replace(segment[hit]).is_some_and(|v| v != segment[hit]) {
             return Err("a piston has several victims".into());
         }
-        // Pistons that take turns can fire again before the cycle is over. If such a one did not, it would stay with its victim.
-        let next = fires.get(k + 1).map_or(usize::MAX, |&next| next);
-        let moves = (fired..fired + c).filter(|&t| if t < next { s.moved[t] } else { seen[hit].moved[t] }).map(|t| t % c).collect();
+        // Of pistons that take turns one may always fire again before the cycle is over. If it did not, it would stay with its victim.
+        let moves = (fired..fired + c).filter(|&t| if t < next(k) { s.moved[t] } else { seen[hit].moved[t] }).map(|t| t % c).collect();
         let track = Track::new(c as i32, moves);
         let (shots, x) = (vec![Shot { fire: (fired % c) as i32, hold: (back - fired) as i32 - 2 }], s.x[fired] - track.made(fired as i32));
         if roles.iter().any(|r| r.shots == shots && r.track == track && r.x == x) {
             continue;
         }
-        roles.push(Role { track, shots, x, carry: vec![], wait: Bits::default(), shoves: Bits::default() });
+        roles.push(Role { track, shots, x, carry: vec![], wait: Bits::default(), shoves: Bits::default(), leaves: None });
     }
     let x = roles.first().ok_or("a piston does not fire")?.x;
     for role in &mut roles {
@@ -284,7 +299,7 @@ pub fn layout(flyer: &Flyer) -> Result<Layout, String> {
         places.push((seen[i].lane, seen[i].x[0]));
     }
     let counted = (!some.is_empty()).then(|| strokes(&seen, &victims, segments.len()));
-    let mut out = Layout { world: World { slime, pistons, together, ..World::new(c as i32, segments) }, cells, pistons: places, counted };
+    let mut out = Layout { world: World { slime, pistons, together, heading: heading(flyer), ..World::new(c as i32, segments) }, cells, pistons: places, counted };
     out.relays();
     for q in some { out.wander(q); }
     out.settle();
@@ -422,9 +437,10 @@ impl Layout {
     /// The segment of this layout, read from `flyer`, that has the glue at `place` in it: x, y and z from the corner of all glue. Blocks of a
     /// lane never pass each other, so it is the one with as many behind it, whenever that is.
     pub fn segment_at(&self, flyer: &Flyer, place: [i32; 3]) -> Option<usize> {
-        let glue: Vec<Coord> = flyer.blocks().into_iter().filter(|(_, b)| matches!(b.kind(), Block::Slime | Block::Honey)).map(|b| b.0).collect();
+        let glue: Vec<Coord> = flyer.blocks().into_iter().filter(|(_, b)| matches!(b.kind(), Block::Slime | Block::Honey)).map(|b| self.world.heading.turn(b.0)).collect();
         let corner = [glue.iter().map(|p| p.x).min()?, glue.iter().map(|p| p.y).min()?, glue.iter().map(|p| p.z).min()?];
-        let [x, y, z] = [0, 1, 2].map(|k| corner[k] + i64::from(place[k]));
+        let place = self.world.heading.turn(Coord::new(place[0].into(), place[1].into(), place[2].into()));
+        let [x, y, z] = [corner[0] + place.x, corner[1] + place.y, corner[2] + place.z];
         glue.iter().any(|p| (p.x, p.y, p.z) == (x, y, z)).then_some(())?;
         let behind = glue.iter().filter(|p| (p.y, p.z) == (y, z) && p.x < x).count();
         let mut lane: Vec<&Cell> = self.cells.iter().filter(|c| c.kind == Kind::Glue && c.lane == (y as i32, z as i32)).collect();
@@ -459,15 +475,17 @@ impl Layout {
             let (lane, x) = self.pistons[q];
             for r in 0..self.world.pistons[q].roles.len() {
                 let role = &self.world.pistons[q].roles[r];
-                let mut carry = vec![Carry::default(); c as usize];
+                let (mut carry, mut leaves) = (vec![Carry::default(); c as usize], None);
                 for &(a, at, ax) in &atoms {
                     let (Atom::Glue(s) | Atom::Solid(s) | Atom::Slick(s)) = a else { continue };
                     if (at.0 - lane.0).abs() + (at.1 - lane.1).abs() <= 1 {
                         let ticks = self.world.carried(a, role, at != lane, ax - x);
                         ticks.iter().for_each(|t| carry[t].add(s));
+                        if s != self.world.pistons[q].victim && self.world.leaves(a, role, at != lane, ax - x) { leaves = Some(s); }
                     }
                 }
-                self.world.pistons[q].roles[r].carry = carry;
+                let role = &mut self.world.pistons[q].roles[r];
+                (role.carry, role.leaves) = (carry, leaves);
             }
         }
         // A piston that only another one behind it pushes along goes with what carries that.
@@ -508,7 +526,9 @@ impl Layout {
             let waits: Vec<Bits> = piston.roles.iter().map(|role| {
                 let waiting = |t: i32| t >= 0 && role.shots.iter().all(|shot| t != shot.fire) && !piston.sticky && self.world.touches(piston, role, t)
                     && role.track.goes(t) && role.carry[t as usize].alone() == Some(piston.victim);
-                keys[q].2.iter().filter(|&&t| waiting(t)).map(|&t| t as usize).collect()
+                // Or it goes along with the carrier with which it would fire otherwise.
+                let late = |t: i32| role.track.goes(t) && piston.roles.iter().any(|other| other.fire() == t && other.leaves.is_some() && other.leaves == role.carry[t as usize].alone());
+                keys[q].2.iter().filter(|&&t| waiting(t) || t >= 0 && late(t)).map(|&t| t as usize).collect()
             }).collect();
             for (role, wait) in self.world.pistons[q].roles.iter_mut().zip(waits) {
                 role.wait = wait;

@@ -38,11 +38,9 @@ impl Builder<'_> {
     pub(super) fn left(group: &Group, choice: &[usize]) -> Option<(Bits, Vec<usize>)> {
         let (mut left, mut counts) = (group.moves.clone(), group.counts.clone());
         for share in choice.iter().map(|&share| &group.shares[share]) {
-            if !share.moves.within(&left) || share.moves.count() > counts[share.arrow] {
-                return None;
-            }
+            if !share.moves.within(&left) { return None; }
+            counts = share.take(&counts)?;
             left = left.minus(&share.moves);
-            counts[share.arrow] -= share.moves.count();
         }
         Some((left, counts))
     }
@@ -76,7 +74,10 @@ impl Builder<'_> {
             }
             let likely: Vec<f64> = options.iter().map(|images| self.tables.likely[group][images[0].1]).collect();
             let images = options.swap_remove(self.mixer.weighted(&likely));
-            jobs.extend((0..g.shares[images[0].1].pistons).map(|i| (group, images[0].1, i)));
+            // Those that are no images of each other.
+            for job in (0..g.shares[images[0].1].pistons).map(|i| (group, images[0].1, i)) {
+                if self.copies(state, job)?.iter().all(|image| !jobs.contains(image)) { jobs.push(job); }
+            }
             for (group, share) in images {
                 if let Some(source) = self.tables.apart[group][share] {
                     state.ties.tie(plan.groups[group].victim, &[source as u32]).then_some(())?;

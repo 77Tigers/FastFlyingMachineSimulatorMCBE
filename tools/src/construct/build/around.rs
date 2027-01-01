@@ -253,7 +253,10 @@ impl Builder<'_> {
         // Places are only checked when they would be among the best.
         let (mut best, mut heavy): (Vec<(f64, usize, At)>, Vec<(&[usize], At)>) = (vec![], vec![]);
         let mut near: (usize, Vec<(Atom, At)>) = (usize::MAX, vec![]);
+        // Whether the chunk borders still have a place only depends on the lane and who brings it.
+        let mut parted: HashMap<(usize, usize), bool> = HashMap::new();
         let mut free = |spot: usize, at: At| {
+            if !*parted.entry((plan.spots[spot].source, at.0)).or_insert_with(|| self.parted(state, Some((job, spot, at)))) { return false; }
             if near.0 != at.0 {
                 let beside = |i: usize| i == at.0 || SIDE.iter().any(|&d| at.0.wrapping_add(d) == i);
                 near = (at.0, atoms.iter().copied().filter(|a| beside(a.1.0)).collect());

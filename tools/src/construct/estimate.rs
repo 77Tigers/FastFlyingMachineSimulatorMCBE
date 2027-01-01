@@ -1,6 +1,7 @@
 //! Estimates the push limit that a carry graph needs, from the graph alone: no block positions. How the rules were found and how well they fit the
 //! bank: `flyers/WIP/experiments/pl_from_graph_20261214/NOTES.md`.
 use super::bits::Bits;
+use super::borders::Heading;
 use super::physics::Track;
 use super::schedule::{schedule, Arrow, Failed, Kinds, Limits, Pick, Reason, Schedule, Task, Weigh, STEPS};
 use super::timing::{self, word, Timing, Without};
@@ -707,7 +708,7 @@ impl Schedule {
             *arrows.entry((e.dst, e.src, e.pull)).or_default().get_or_insert(0) += self.rounds as usize * e.moves as usize;
         }
         let words = self.words.iter().map(|w| Track::new(self.period(), (0..self.period()).filter(|&t| w.goes(t)).map(|t| t as usize).collect())).collect();
-        Timing { c: self.period(), words, dots: graph.dots.clone(), arrows, extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without: Without::default() }
+        Timing { c: self.period(), heading: Heading::Sideways, words, dots: graph.dots.clone(), arrows, extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without: Without::default() }
     }
     /// The cycle of a piston.
     fn period(&self) -> i32 {

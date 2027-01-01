@@ -16,6 +16,7 @@ use std::sync::Arc;
 
 mod around;
 mod board;
+mod chunks;
 mod costs;
 pub mod crew;
 pub mod explore;
