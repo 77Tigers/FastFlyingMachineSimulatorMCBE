@@ -116,6 +116,18 @@ The tool: `python tools/predict_pl.py 4/13 7/22`, or `--grid 34 3 3.4` for every
 
 The best flyer at 3.08 bps was two blocks away from PL14. `breed.py` changed that graph and got to PL14 (loads 14 eight times, 13 three times) within a minute, and it passes all 80 cases: [eleven_segments_308](../../../bank/pl14/eleven_segments_308.flyer). After that the same search only made the front longer, which does not help the eight segments at 14.
 
+Five other ways did not get below it in the rest of the evening:
+
+| what | result |
+| --- | --- |
+| 48 minutes of new graphs from everything known, short builds and then long ones | 14.75 at best, in graphs of 10 to 14 segments |
+| a search of its own from each of the eight lightest kinds of backs, 10 minutes each | two of them stop at exactly the same place (eight segments at 14), the other six get no lighter |
+| new designs of 50 other kinds of backs, then a search inside six of them, 9 minutes or less each | one got from 17.7 to **15.00** in two minutes: 12 segments, a tree without a push loop, whose root is pulled by three others. About 25 minutes more brought nothing lighter |
+| the explorer, 15 minutes from two flyers at that place | no change |
+| eleven long builds from nothing for the six lightest graphs | 14.75 to 15: **the PL14 flyer was only found by changing a flyer that was there already** |
+
+(Level 14.75 is PL15, with four segments at 15.) So this graph looks to be at its floor for the builder, and PL13 probably needs another back, not more computer time for this one.
+
 
 The N3.5 flyer with its graph. The arrows with a 6 are three pistons that each fire twice per double cycle; the seventh move is mostly a pull by another segment:
 
@@ -137,7 +149,7 @@ The N3.5 flyer with its graph. The arrows with a 6 are three pistons that each f
 
 ## What I would do next
 
-1. **Stay at 4 in 13 ticks.** Search several different backs separately, as one search soon only knows one.
+1. **Stay at 4 in 13 ticks, with other backs.** One search soon only knows one kind, so each kind needs its own. 250 kinds have been built at least once, and only about fifteen got a search.
 2. **Get the exact solver to work at 13 ticks**: can the first segments of the PL14 flyer be at 13 at all? That says whether PL13 needs another graph or only more building. I tried it today: setting up the question alone took more than 5 minutes for one segment, and then there was no answer.
 3. Leave mixtures of cycles alone, unless someone finds an arrangement that does not have to fit both.
 

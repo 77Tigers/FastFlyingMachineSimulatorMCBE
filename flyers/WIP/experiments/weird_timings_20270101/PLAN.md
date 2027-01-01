@@ -23,7 +23,7 @@ Ideas of Ruben: an extra piston every 2nd cycle (N3.5); a segment that carries t
 | prediction: twelve new timings, predictor into tools/ | done |
 | 5-6 whole flyers at equal time, smallest backs | done |
 | 7 report, notes, bank, tests, push | done |
-| 8 apply it: 3.08 bps near PL14 | open |
+| 8 apply it: 3.08 bps, PL14 | done |
 
 Found on the way (14:5x):
 - A segment that is moved from outside could shove others along, and nobody counted that: mixed rhythms looked 1 to 4 PL too light. Closed in `Plan::with`; old measurements are in out/loophole/.
