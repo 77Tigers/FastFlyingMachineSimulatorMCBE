@@ -12,3 +12,9 @@ Which timings above 3 bps can give light flyers, and what makes a timing light? 
 8. With time left: use what was learned.
 
 Ideas of Ruben: an extra piston every 2nd cycle (N3.5); a segment that carries two extras for two other segments; every 5th; sums of fractions; the number of pistons may not matter if they fire rarely and share glue and power. One piston for two segments: no.
+
+**Added by Ruben, 14:0x: predict the PL accurately from the moves and the cycle.** Exact limits per timing are the data; say beforehand what it predicts for timings that were not used to make it, then measure those. Say how far off it is. Separately: limit of a repeating pattern, and a whole flyer (records 6, 10, 15, 14 at 2.5, 3, 3.08, 3.33).
+
+| what | state |
+| --- | --- |
+| map of all rhythms (out/map.jsonl) | open |
