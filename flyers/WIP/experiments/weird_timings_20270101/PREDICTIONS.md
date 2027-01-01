@@ -51,3 +51,20 @@ With `predict.py`, first version. "middle": PL of a repeating pattern, back and 
 | 7/19 | 3.684 | 7 | 19 | 27 |
 | 6/16 | 3.750 | 6 | 16 | 22 |
 | 9/24 | 3.750 | 9 | 25 | 34 |
+
+## Version 2, twelve timings that were not measured before (written 1 January, before measuring them)
+
+| moves/cycle | bps | version 1 | version 2 |
+| --- | --- | --- | --- |
+| 7/28 | 2.500 | 9 | 12.2 |
+| 8/30 | 2.667 | 9 | 10.8 |
+| 9/32 | 2.812 | 7 | 9.5 |
+| 8/28 | 2.857 | 9 | 10.5 |
+| 10/34 | 2.941 | 12 | 13.9 |
+| 8/27 | 2.963 | 10 | 12.6 |
+| 9/28 | 3.214 | 15 | 18.4 |
+| 10/31 | 3.226 | 13 | 15.7 |
+| 11/32 | 3.438 | 18 | 22.4 |
+| 12/34 | 3.529 | 16 | 17.0 |
+| 11/30 | 3.667 | 18 | 22.4 |
+| 13/34 | 3.824 | 21 | 26.4 |
