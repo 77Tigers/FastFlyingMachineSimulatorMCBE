@@ -90,6 +90,21 @@ impl Spot {
         self.covers.iter().map(Vec::len).min().unwrap_or(0) + self.plate as usize
     }
 
+    /// The same on a clock that starts t ticks later, and its piston, between these segments.
+    fn later(&self, piston: &Piston, words: &[Track], t: i32) -> (Self, Piston) {
+        let made = |s: usize| words[s].made(t);
+        // A block of the source in the place of a piston goes along with that.
+        let (piston, first) = if piston.roles.is_empty() { (piston.clone(), made(self.source)) } else { piston.later(words[0].c, t) };
+        let near = |n: &Near| Near { dx: n.dx + made(n.segment) - first, ..*n };
+        let spot = Spot {
+            contact: self.contact + made(piston.victim) - first,
+            covers: self.covers.iter().map(|cover| cover.iter().map(near).collect()).collect(),
+            feeds: self.feeds.iter().map(|feed| Feed { near: near(&feed.near), ..*feed }).collect(),
+            ..self.clone()
+        };
+        (spot, piston)
+    }
+
     /// The same with new numbers for the segments. Power and glue that can come from several segments now do. `number`: of a link in the new plan.
     fn renamed(&self, names: &[Vec<usize>], kind: usize, old: &[Link], number: &mut impl FnMut(Link) -> usize) -> Self {
         let all = |n: &Near| names[n.segment].iter().map(|&segment| Near { segment, ..*n }).collect::<Vec<_>>();
@@ -227,7 +242,7 @@ pub struct Memory {
 #[derive(Default)]
 struct Parts {
     known: Mutex<HashMap<Timing, Arc<Part>>>,
-    /// So many spots there were in all of them.
+    /// So many spots there were in all of them, each at every time of its cycle.
     spots: AtomicUsize,
     /// So many others plan at the same time.
     others: usize,
@@ -291,7 +306,7 @@ impl Plan {
         }).collect();
         let parts: HashMap<&Timing, Arc<Part>> = {
             let mut known = memory.parts.known.lock().unwrap();
-            arrows.iter().flat_map(|a| &a.2).map(|(_, kind)| (kind, Arc::clone(known.entry(kind.clone()).or_default()))).collect()
+            arrows.iter().flat_map(|a| &a.2).map(|(_, kind, _)| (kind, Arc::clone(known.entry(kind.clone()).or_default()))).collect()
         };
         // In any order, so that builders that need the same ones do not all start with the same one.
         let todo: Vec<(&Timing, &Part)> = parts.iter().filter(|part| part.1.plan.get().is_none()).map(|(&kind, part)| (kind, &**part)).collect();
@@ -300,7 +315,7 @@ impl Plan {
             part.plan.get_or_init(|| {
                 let mut plan = Plan::empty(kind);
                 column::arrow(&mut plan, kind, &known);
-                (memory.parts.spots.fetch_add(plan.spots.len(), Ordering::Relaxed), plan)
+                (memory.parts.spots.fetch_add(plan.spots.len() * plan.world.c as usize, Ordering::Relaxed), plan)
             });
         };
         let work = || while let Some(one) = todo.get(next.fetch_add(1, Ordering::Relaxed)) {
@@ -323,21 +338,24 @@ impl Plan {
                 }
                 None => to.counts = vec![to.moves.count()],
             }
-            for (names, kind) in sources {
+            for &(ref names, ref kind, later) in sources {
                 let ((first, part), from) = (parts[kind].plan.get().expect("all are done"), plan.spots.len());
                 let mut number = |link| *relays.entry(link).or_insert_with(|| {
                     plan.world.relays.push(link);
                     plan.world.relays.len() - 1
                 });
-                plan.spots.extend(part.spots.iter().enumerate().map(|(i, spot)| spot.renamed(names, first + i, &part.world.relays, &mut number)));
-                plan.world.pistons.extend(part.world.pistons.iter().map(|p| Piston {
-                    column: p.column + from,
-                    victim: names[p.victim][0],
-                    roles: p.roles.iter().map(|r| r.renamed(|s| Some(names[s][0]))).collect(),
-                    ..*p
-                }));
+                let (c, words) = (timing.c, &part.world.segments);
+                let links: Vec<Link> = part.world.relays.iter().map(|link| Link { ahead: link.ahead + words[link.from].made(later) - words[link.to].made(later), ..*link }).collect();
+                for (i, (spot, piston)) in part.spots.iter().zip(&part.world.pistons).enumerate() {
+                    let (spot, p) = spot.later(piston, words, later);
+                    plan.spots.push(spot.renamed(names, first + i * c as usize + later as usize, &links, &mut number));
+                    plan.world.pistons.push(Piston { column: p.column + from, victim: names[p.victim][0], roles: p.roles.iter().map(|r| r.renamed(|s| Some(names[s][0]))).collect(), ..p });
+                }
+                let tick = |t: usize| (t as i32 - later).rem_euclid(c) as usize;
                 for share in &part.groups[0].shares {
-                    let new = Share { arrows: vec![to.counts.len() - 1; share.arrows.len()], moves: share.moves.clone(), by: share.by.map(|s| names[s][0]), spots: share.spots.iter().map(|s| s + from).collect(), shoves: share.shoves.clone(), ..*share };
+                    let new = Share { arrows: vec![to.counts.len() - 1; share.arrows.len()], moves: Track::later(c, &share.moves, later), race: share.race.map(|race| Race { tick: tick(race.tick), hits: race.hits.map(tick) }), by: share.by.map(|s| names[s][0]), spots: share.spots.iter().map(|s| s + from).collect(), shoves: Track::later(c, &share.shoves, later), ..*share };
+                    // What something outside takes along with its own strokes, nobody would count.
+                    if new.by.is_some_and(|by| timing.given.contains(&by)) { continue; }
                     if new.race.is_some() { halves.push((g, arrow.2, names[1][0], new)); } else { to.shares.push(new); }
                 }
             }
@@ -431,6 +449,8 @@ impl Plan {
         }
         // Beside a piston or behind it when it fires, whichever of its roles it has.
         let shared: Vec<usize> = self.shared().collect();
+        // Many spots have the same piston with other glue, and that does not matter here.
+        let mut known: HashMap<Piston, Vec<(usize, Near)>> = HashMap::new();
         for (spot, piston) in self.world.pistons.iter().enumerate().filter(|one| !one.1.roles.is_empty() && !one.1.is_shared()) {
             let near = |&q: &usize| {
                 let (first, own) = (&piston.roles[0], &self.world.pistons[q].roles[0]);
@@ -438,7 +458,8 @@ impl Plan {
             };
             let fits = |&(q, n): &(usize, Near)| piston.roles.iter().all(|role| self.world.fires(Atom::Shared(q), piston, role, n.side, n.dx))
                 && [Atom::Piston(q), Atom::Shared(q)].into_iter().all(|atom| !self.world.clashes(Atom::Piston(spot), atom, n.side, n.dx));
-            self.spots[spot].shared = shared.iter().flat_map(near).filter(fits).collect();
+            let all = known.entry(Piston { column: 0, ..piston.clone() }).or_insert_with(|| shared.iter().flat_map(near).filter(fits).collect());
+            self.spots[spot].shared.clone_from(all);
         }
     }
 

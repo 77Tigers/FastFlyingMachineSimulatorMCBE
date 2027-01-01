@@ -11,20 +11,25 @@ pub fn tile(options: &Options) {
     let (blocks, most) = (options.number("--blocks").expect("--blocks N"), options.number("--pl").expect("--pl N"));
     let (began, turns) = (Instant::now(), if options.has("--turns") { 8 } else { 1 });
     let over = if options.has("--ring") { Reach::Ring } else if options.has("--wall") { Reach::Wall } else if options.has("--tube") { Reach::Tube } else if options.has("--alone") { Reach::Alone } else { Reach::Space };
-    let mut tiler = Tiler::new(own, turns, over, Without::default()).unwrap_or_else(|e| panic!("{e}"));
+    // What no segment can have does not have to be planned for.
+    let without = Without::read(["stone", "terracotta"].into_iter().chain(["rod", "observer"].into_iter().filter(|_| !options.has("--more")))).expect("they are blocks");
+    let mut tiler = Tiler::new(own, turns, over, without).unwrap_or_else(|e| panic!("{e}"));
     tiler.pusher = options.number("--pusher");
     let shapes = Shape::all(blocks, options.has("--more"), over == Reach::Alone);
     let (kinds, spots, shares) = tiler.size();
     eprintln!("{} shapes, {kinds} kinds of pistons, {spots} spots, {shares} shares, {:.1} s", shapes.len(), began.elapsed().as_secs_f64());
     // One bit per number of pulls that is still wanted.
     let want = AtomicU64::new(options.number::<u32>("--pulls").map_or((1 << (moves + 1)) - 1, |p| 1 << p));
+    // With --best every one that is found has to be lighter than the last one.
+    let (best, limit) = (options.has("--best"), AtomicUsize::new(most));
     let (next, asked, all) = (AtomicUsize::new(0), want.load(Ordering::Relaxed), options.has("--all"));
     let work = || {
         let mut pairs = Pairs::default();
         while let Some(shape) = shapes.get(next.fetch_add(1, Ordering::Relaxed)) {
             if want.load(Ordering::Relaxed) == 0 { return; }
-            tiler.tiles(shape, most, &|p| want.load(Ordering::Relaxed) >> p & 1 == 1, &mut |tile| {
-                if all || want.fetch_and(!(1 << tile.pulls), Ordering::Relaxed) >> tile.pulls & 1 == 1 { 
+            tiler.tiles(shape, &|| limit.load(Ordering::Relaxed), &|p| want.load(Ordering::Relaxed) >> p & 1 == 1, &mut |tile| {
+                let new = if best { limit.fetch_min(tile.load - 1, Ordering::Relaxed) >= tile.load } else { all || want.fetch_and(!(1 << tile.pulls), Ordering::Relaxed) >> tile.pulls & 1 == 1 };
+                if new {
                     println!("{}", write(&tiler, own, &tile));
                     if let Some(out) = options.get("-o") {
                         let piece = tiler.piece(&tile, options.number("--steps").unwrap_or(2));
@@ -36,6 +41,7 @@ pub fn tile(options: &Options) {
         }
     };
     side_by_side(vec![&work; options.number("--jobs").unwrap_or_else(default_jobs)]);
+    if best { return eprintln!("{:.1} s, nothing at {}", began.elapsed().as_secs_f64(), limit.into_inner()); }
     let none: Vec<_> = (0..=moves).filter(|p| !all && asked & want.load(Ordering::Relaxed) >> p & 1 == 1).collect();
     eprintln!("{:.1} s{}", began.elapsed().as_secs_f64(), if none.is_empty() { String::new() } else { format!(", nothing for so many pulls: {none:?}") });
 }

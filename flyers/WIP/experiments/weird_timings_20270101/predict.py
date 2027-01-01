@@ -6,7 +6,7 @@ import math, re, sys
 def rests(m, c): return (c - 2 * m) // 4
 def pistons(m, c): return math.ceil(m / rests(m, c)) if rests(m, c) > 0 else None
 def middle(m, c):
-    """First version, 1 January 15:00, from N2 to N5 (exact tilings 4 7 10 13), and N3.5 at 12: every piston costs 3, and runs of different lengths cost 2."""
+    """First version, 1 January 14:15, from N2 to N5 (exact tilings 4 7 10 13), and N3.5 at 12: every piston costs 3, and runs of different lengths cost 2."""
     return 3 * pistons(m, c) - 2 + (2 if m % rests(m, c) else 0)
 def whole(m, c):
     """A whole flyer: the records are 3 6 10 14 19 22 for 1 to 6 pistons, and 1 more for the speeds between them."""

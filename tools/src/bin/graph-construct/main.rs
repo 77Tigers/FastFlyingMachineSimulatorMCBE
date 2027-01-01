@@ -45,8 +45,8 @@ const COMMANDS: &[Command] = &[
         flags: &["--why", "--many"], values: &[], run: show::estimate,
     },
     Command {
-        name: "options", usage: "MOVES CYCLE RESTS [even] [--up]", help: "all words, and the pushes and pulls that are possible between any two of them, as JSON. --up: for a flyer that goes up, with the pairs",
-        flags: &["--up"], values: &[], run: show::options,
+        name: "options", usage: "MOVES CYCLE RESTS [even] [--up] [--rhythms WORD,WORD]", help: "all words, and the pushes and pulls that are possible between any two of them, as JSON. --rhythms: only the words that move like these, at any time of the cycle. --up: for a flyer that goes up, with the pairs",
+        flags: &["--up"], values: &["--rhythms"], run: show::options,
     },
     Command { name: "timing", usage: "FLYER", help: "the timing of a flyer, as `build` reads it", flags: &[], values: &[], run: show::timing },
     Command {
@@ -77,9 +77,9 @@ const COMMANDS: &[Command] = &[
         flags: &["--hard", "--targets"], values: &["--seeds", "--cap", "--only", "--patience"], run: race::race,
     },
     Command {
-        name: "tile", usage: "WORD --blocks N --pl N [--pulls N] [--turns] [--wall | --tube | --ring | --alone] [--pusher X] [--more] [--all] [-o OUT [--steps N]]",
-        help: "endless flyers of which every segment is a copy of one and the same, that has N blocks of its own and moves like WORD (as in `free`): per number of pulls one that needs at most this push limit, or --all, as JSON lines. It tries everything: what it does not find does not exist. --turns: copies may also be turned and mirrored. --wall: it goes on to the sides but not along x. --tube: along one line only, so a chain, or with --turns up to eight of them side by side. --ring: nowhere, so at most eight copies around one axis (with --turns), a flyer that can be built. --alone: only what one segment weighs that is moved like that and moves nothing itself. --pusher: only with the copy that pushes so much further ahead (natural is -1, in a loop it is about MOVES * 4 / CYCLE). --more: observers and lightning rods too. -o: also writes a piece of it as OUT_N_pulls.flyer, all copies within --steps steps (2) of one, to look at (tools/picture.py): it does not fly by itself",
-        flags: &["--turns", "--wall", "--tube", "--ring", "--alone", "--more", "--all"], values: &["--blocks", "--pl", "--pulls", "--pusher", "--jobs", "--steps", "-o"], run: tile::tile,
+        name: "tile", usage: "WORD --blocks N --pl N [--pulls N] [--turns] [--wall | --tube | --ring | --alone] [--pusher X] [--more] [--all | --best] [-o OUT [--steps N]]",
+        help: "endless flyers of which every segment is a copy of one and the same, that has N blocks of its own and moves like WORD (as in `free`): per number of pulls one that needs at most this push limit, or --all, as JSON lines. --best: the lowest push limit, whatever the pulls (each one that it shows is lighter than the one before). It tries everything: what it does not find does not exist. --turns: copies may also be turned and mirrored. --wall: it goes on to the sides but not along x. --tube: along one line only, so a chain, or with --turns up to eight of them side by side. --ring: nowhere, so at most eight copies around one axis (with --turns), a flyer that can be built. --alone: only what one segment weighs that is moved like that and moves nothing itself. --pusher: only with the copy that pushes so much further ahead (natural is -1, in a loop it is about MOVES * 4 / CYCLE). --more: observers and lightning rods too. -o: also writes a piece of it as OUT_N_pulls.flyer, all copies within --steps steps (2) of one, to look at (tools/picture.py): it does not fly by itself",
+        flags: &["--turns", "--wall", "--tube", "--ring", "--alone", "--more", "--all", "--best"], values: &["--blocks", "--pl", "--pulls", "--pusher", "--jobs", "--steps", "-o"], run: tile::tile,
     },
     Command {
         name: "team", usage: "WORD.. --member HALF:pull|push:CLASS:VICTIM+SEGMENT..  [--member ..]... [--twins 1,0,2] [--most N] [--any] [--lives] [--first TICK] [--up]",

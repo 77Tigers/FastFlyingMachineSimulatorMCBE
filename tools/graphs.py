@@ -103,15 +103,9 @@ class Space:
 
     def __init__(self, exe, moves, cycle, up=False, rhythms=()):
         # In an odd cycle every segment gets to odd ticks.
-        said = json.loads(subprocess.run([exe, 'options', str(moves), str(cycle), str(cycle), 'all' if cycle % 2 else 'even', *['--up'] * up], capture_output=True, text=True, check=True).stdout)
+        said = json.loads(subprocess.run([exe, 'options', str(moves), str(cycle), str(cycle), 'all' if cycle % 2 or any('1' in w[1::2] for w in rhythms) else 'even', *['--up'] * up, *(['--rhythms', ','.join(rhythms)] if rhythms else [])], capture_output=True, text=True, check=True).stdout)
         self.exe, self.m, self.cycle, self.up = exe, moves, cycle, up
         self.words = [w.replace('m', '1').replace('.', '0') for w in said['words']]
-        if rhythms:
-            turns = {w[t:] + w[:t] for w in rhythms for t in range(cycle)}
-            kept = {i: k for k, i in enumerate(i for i, w in enumerate(self.words) if w in turns)}
-            self.words = [self.words[i] for i in kept]
-            for name in ('options', 'bumps', 'pairs'):
-                said[name] = [dict(o, x=kept[o['x']], y=kept[o['y']]) for o in said.get(name, ()) if o['x'] in kept and o['y'] in kept]
         self.number = {w: i for i, w in enumerate(self.words)}
         self.by = dict(push=collections.defaultdict(set), pull=collections.defaultdict(set))  # (source, victim): the ticks at which it can
         for o in said['options']:
@@ -123,7 +117,7 @@ class Space:
         for o in said.get('pairs', ()):
             self.pairs[o['y']].append((o['kind'], o['x'], tuple(o['ticks'])))
         in_a_row = {''.join('1' if (t - s) % cycle in range(0, 2 * moves, 2) else '0' for t in range(cycle)) for s in range(cycle)}
-        self.plain = [i for i, w in enumerate(self.words) if w in in_a_row]  # the words that make all moves in a row
+        self.plain = [i for i, w in enumerate(self.words) if w in in_a_row] or list(range(len(self.words)))  # the words that make all moves in a row, if there are any
 
     def can(self, kind, source, victim):
         """The ticks at which one word can move another, with a piston or without."""

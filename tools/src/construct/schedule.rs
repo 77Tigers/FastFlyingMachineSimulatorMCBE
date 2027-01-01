@@ -474,10 +474,11 @@ pub fn plain_ways(victim: &Track, source: &Track, t: i32, pull: bool) -> Vec<Way
 /// is, when both carry the piston, whether y powers it itself (`own`: then when another piston has to have pushed first), and what else can. The `bumps` are the
 /// moves of y that a block of x makes, which is right behind it then: all of `ticks`, or none. The `pairs`, if the flyer goes up: the two moves of y that two pistons make, each on a segment
 /// with word x, and the tick at which those go and one of both fires.
-pub fn options(moves: usize, c: i32, rests: usize, even: bool, heading: Heading) -> String {
+pub fn options(moves: usize, c: i32, rests: usize, even: bool, rhythms: &[Bits], heading: Heading) -> String {
     let long = c as usize;
+    let of = |word: &Bits| rhythms.is_empty() || (0..c).any(|t| rhythms.contains(&Track::later(c, word, t)));
     let words: Vec<Track> = words(long, moves, usize::MAX / 4).into_iter()
-        .filter(|word| word.iter().filter(|t| !word.has((t + 2) % long)).count() <= rests && !(even && word.iter().any(|t| t % 2 == 1)))
+        .filter(|word| of(word) && word.iter().filter(|t| !word.has((t + 2) % long)).count() <= rests && !(even && word.iter().any(|t| t % 2 == 1)))
         .map(|word| Track::new(c, word)).collect();
     let mut out = vec![];
     for ((y, victim), t) in words.iter().enumerate().flat_map(|word| word.1.moves.iter().map(move |t| (word, t as i32))) {

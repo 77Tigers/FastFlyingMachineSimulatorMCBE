@@ -341,26 +341,24 @@ fn volleys(pistons: &mut [Piston], seen: &[&Seen], c: usize) {
     }
     for ((_, _, fires), group) in groups {
         let fires: Vec<i32> = fires.into_iter().collect();
-        // Those that some piston fired at one after the other in the same cycle.
-        let mut after = vec![vec![]; fires.len()];
+        if group.len() >= fires.len() { continue; }
+        // Those that some piston fired at one after the other, in the same cycle and from one to the next.
+        let (mut after, mut again) = (vec![Bits::default(); fires.len()], vec![Bits::default(); fires.len()]);
         for &q in &group {
             let shots: Vec<usize> = (0..seen[q].fired.len()).filter(|&t| seen[q].fired[t]).collect();
-            for pair in shots.windows(2).filter(|pair| pair[1] - pair[0] < c && pair[0] % c < pair[1] % c) {
+            for pair in shots.windows(2).filter(|pair| pair[1] - pair[0] <= c) {
                 let [one, two] = [pair[0], pair[1]].map(|t| fires.iter().position(|&fire| fire == (t % c) as i32));
-                if let (Some(one), Some(two)) = (one, two) { if !after[one].contains(&two) { after[one].push(two); } }
+                if let (Some(one), Some(two)) = (one, two) { (if one < two { &mut after } else { &mut again })[one].add(two); }
             }
         }
-        let mut before = vec![None; fires.len()];
-        let mut links = 0;
-        for one in 0..fires.len() {
-            if links + group.len() < fires.len() && link(one, &after, &mut before, &mut vec![false; fires.len()]) { links += 1; }
-        }
-        for q in group.into_iter().filter(|_| links > 0) {
+        // If nobody was seen to start the next cycle like that, what was seen in one cycle has to do.
+        let any = vec![Bits::all(fires.len()); fires.len()];
+        let Some(chains) = [&again, &any].into_iter().find_map(|again| chains(fires.len(), group.len(), &after, again, &mut vec![])) else { continue };
+        for q in group {
             let legs = std::mem::take(&mut pistons[q].roles);
             let leg = |k: usize| legs.iter().find(|r| r.fire() == fires[k]).expect("all of a group fire then");
-            pistons[q].roles = (0..fires.len()).filter(|&k| before[k].is_none()).map(|first| {
-                let next = |k: &usize| before.iter().position(|one| *one == Some(*k));
-                let chain: Vec<&Role> = std::iter::successors(Some(first), next).map(leg).collect();
+            pistons[q].roles = chains.iter().map(|chain| {
+                let chain: Vec<&Role> = chain.iter().map(|&k| leg(k)).collect();
                 let of = |t: i32| chain.iter().rfind(|leg| leg.fire() <= t).expect("the first one is before it");
                 let start = chain[0].fire();
                 let moves = (start..start + c as i32).filter(|&t| of(t).track.goes(t)).map(|t| t.rem_euclid(c as i32) as usize).collect();
@@ -371,13 +369,25 @@ fn volleys(pistons: &mut [Piston], seen: &[&Seen], c: usize) {
     }
 }
 
-/// Finds something after `one`, if need be by finding others for those that had it.
-fn link(one: usize, after: &[Vec<usize>], before: &mut [Option<usize>], tried: &mut [bool]) -> bool {
-    after[one].iter().any(|&two| {
-        if std::mem::replace(&mut tried[two], true) || before[two].is_some_and(|other| !link(other, after, before, tried)) { return false; }
-        before[two] = Some(one);
-        true
-    })
+/// Shares out `count` shots over so many pistons: what each of them fires at, one after the other. `after`: what may follow in the same cycle, and `again`: with what the next one may start.
+fn chains(count: usize, pistons: usize, after: &[Bits], again: &[Bits], some: &mut Vec<Vec<usize>>) -> Option<Vec<Vec<usize>>> {
+    let new = some.iter().map(Vec::len).sum();
+    if new == count {
+        let whole = some.len() == pistons && some.iter().all(|chain| again[chain[chain.len() - 1]].has(chain[0]));
+        return whole.then(|| some.clone());
+    }
+    for k in 0..some.len() {
+        if !after[*some[k].last().expect("no chain is empty")].has(new) { continue; }
+        some[k].push(new);
+        let found = chains(count, pistons, after, again, some);
+        some[k].pop();
+        if found.is_some() { return found; }
+    }
+    if some.len() == pistons { return None; }
+    some.push(vec![new]);
+    let found = chains(count, pistons, after, again, some);
+    some.pop();
+    found
 }
 
 impl Layout {

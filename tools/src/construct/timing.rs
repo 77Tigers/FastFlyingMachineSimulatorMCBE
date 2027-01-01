@@ -202,7 +202,9 @@ impl Timing {
 
     /// One arrow alone, with one of its bringers: segment 1 brings the pistons for segment 0, and there is one more for every word. Also returns which
     /// segments each of those stands for. Pistons of several arrows can take turns, so it makes up to as many moves as all those of its victim that are like it.
-    pub(super) fn alone(&self, arrow: Arrow, source: usize) -> (Vec<Vec<usize>>, Timing) {
+    /// Only the differences between the start times matter, so its clock starts where that gives the same timing for all arrows that are alike. The last number: so many ticks after that clock the one
+    /// of this timing starts.
+    pub(super) fn alone(&self, arrow: Arrow, source: usize) -> (Vec<Vec<usize>>, Timing, i32) {
         let (victim, _, pull) = arrow;
         let mut names = vec![vec![victim], vec![source]];
         for s in (0..self.words.len()).filter(|&s| s != victim && s != source) {
@@ -211,9 +213,17 @@ impl Timing {
                 None => names.push(vec![s]),
             }
         }
-        let words = names.iter().map(|n| self.words[n[0]].clone()).collect();
+        let later = |n: &[usize], t: i32| Track::later(self.c, &self.words[n[0]].moves, t);
+        let all = |t: i32| {
+            let mut others: Vec<Bits> = names[2..].iter().map(|n| later(n, t)).collect();
+            others.sort_unstable();
+            (later(&names[0], t), later(&names[1], t), others)
+        };
+        let start = (0..self.c).min_by_key(|&t| all(t)).unwrap_or(0);
+        names[2..].sort_by_cached_key(|n| later(n, start));
+        let words = names.iter().map(|n| Track::new(self.c, later(n, start))).collect();
         let count = self.arrows[&arrow].map(|_| self.arrows.iter().filter(|one| (one.0.0, one.0.2) == (victim, pull)).filter_map(|one| *one.1).sum());
-        (names, Timing { c: self.c, heading: self.heading, words, dots: vec![], arrows: [((0, 1, pull), count)].into(), extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without: self.without })
+        (names, Timing { c: self.c, heading: self.heading, words, dots: vec![], arrows: [((0, 1, pull), count)].into(), extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without: self.without }, (-start).rem_euclid(self.c))
     }
 
     /// The timing that a real flyer has.

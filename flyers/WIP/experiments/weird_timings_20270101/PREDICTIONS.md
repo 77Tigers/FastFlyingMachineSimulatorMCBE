@@ -1,4 +1,4 @@
-# Predictions, written before any of these were measured (1 January 2027, 15:00)
+# Predictions, written before any of these were measured (1 January 2027, 14:15)
 
 With `predict.py`, first version. "middle": PL of a repeating pattern, back and front ignored. "whole": a whole flyer. Known before: 2/8, 3/10, 4/12, 5/14 (exact), 4/13, 7/22, 7/23, 10/32, 11/34 (measured once or twice).
 

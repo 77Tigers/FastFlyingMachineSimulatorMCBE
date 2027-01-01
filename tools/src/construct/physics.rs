@@ -12,7 +12,7 @@ pub fn middle(words: usize) -> i32 {
     32 * words as i32 - 1
 }
 /// The segments that may carry a piston at some tick.
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct Carry {
     /// All that move then may.
     pub any: bool,
@@ -169,7 +169,7 @@ impl Shot {
 }
 
 /// One way a piston can spend a cycle.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Role {
     pub track: Track,
     /// In the order of the cycle. In a long cycle there is time for more than one, each time at the same block of its victim.
@@ -225,7 +225,7 @@ impl Role {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Piston {
     pub sticky: bool,
     /// +1 or -1: the x direction it faces.
@@ -247,9 +247,11 @@ impl Piston {
     pub fn is_shared(&self) -> bool {
         self.roles.first().is_some_and(|role| role.shots.is_empty())
     }
-    /// The same on a clock that starts t ticks later, 0..c, and how much further it is then.
+    /// The same on a clock that starts t ticks later, 0..c, with its roles in the order of that, and how much further it is then.
     pub fn later(&self, c: i32, t: i32) -> (Self, i32) {
-        let (mut out, first) = (self.clone(), self.roles[0].at(t));
+        let mut out = self.clone();
+        out.roles.sort_by_key(|role| (role.shots.iter().map(|shot| shot.later(c, t).fire).min(), Track::later(c, &role.track.moves, t)));
+        let first = out.roles[0].at(t);
         for r in &mut out.roles {
             (r.x, r.shots) = (r.at(t) - first, Shot::all_later(c, &r.shots, t));
             r.track = Track::new(c, Track::later(c, &r.track.moves, t));

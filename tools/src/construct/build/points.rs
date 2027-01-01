@@ -367,6 +367,8 @@ impl Builder<'_> {
             // Another way to share out some moves. The new pistons start where those of the same segment were.
             0..5 => {
                 let groups: Vec<usize> = (0..plan.groups.len()).filter(|&g| plan.groups[g].victim == s || lay.points.iter().any(|p| p.job.0 == g && touches(p))).collect();
+                // Of what is moved from outside there may be some that has nothing to do with anyone.
+                if groups.is_empty() { return None; }
                 let g = groups[self.mixer.below(groups.len())];
                 let mut state = lay.state.clone();
                 let mut gone: Vec<usize> = state.choice[g].iter().copied().filter(|&share| state.pistons.iter().all(|p| (p.job.0, p.job.1) != (g, share))).collect();

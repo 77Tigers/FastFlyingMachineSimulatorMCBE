@@ -18,3 +18,7 @@ Ideas of Ruben: an extra piston every 2nd cycle (N3.5); a segment that carries t
 | what | state |
 | --- | --- |
 | map of all rhythms (out/map.jsonl) | open |
+
+Found on the way (14:5x):
+- A segment that is moved from outside could shove others along, and nobody counted that: mixed rhythms looked 1 to 4 PL too light. Closed in `Plan::with`; old measurements are in out/loophole/.
+- WRONG, and repaired 15:0x: "3.33 bps: back alone 12, front alone 12". The segments that stood in for the front were put behind and pushed everything. Now they can only pull.
