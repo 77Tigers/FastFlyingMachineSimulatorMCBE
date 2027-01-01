@@ -52,7 +52,9 @@ impl Bench {
         let state = b.first(0, Some(&self.flyers[i]))?.state;
         let (own, ride) = b.weights(&state);
         Some((0..b.n).map(|s| {
-            let needed = b.needed(&state, s).into_iter().collect::<HashSet<_>>().len();
+            // A redstone block may be in one of those places too.
+            let needed = b.needed(&state, s).into_iter().collect::<HashSet<_>>();
+            let needed = state.glue[s].iter().filter(|cell| needed.contains(cell)).count();
             [needed, state.glue[s].len() - needed, own[s] - state.glue[s].len(), b.riders(&ride, s)]
         }).collect())
     }
