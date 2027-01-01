@@ -406,7 +406,7 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
                     if hint[v] and hint[u]: hint[y_] = True
             for shot in r.shots if 'power' not in off else (): one_of(f'power {q.victim} {q.sticky} {shot[0]}', ~v, *[u for side, X, kind, s, u in near if kind not in BLOCKS and W.fires(kind, s, q, r, side, X - x, shot)])
         for g in turns: by_lane[g.lane(y, z)].append((x + g.ahead, v, q, g))
-    if getattr(a, 'pairs', False): assert len(turns) == 1, 'a pair and symmetry do not go together here yet'; race(M, W, place, around)
+    if getattr(a, 'pairs', False): assert len(turns) == 1, 'a pair and symmetry do not go together here yet'; race(M, W, place, around, getattr(a, 'up', False))
     def image(q, g):
         """The same piston for the image of its victim. Its place, unlike that of a block, has nothing to do with what a segment did before tick 0: that goes into its roles."""
         if (q, g.names[0], g.ticks) not in W.images:
@@ -523,9 +523,10 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
             if solver.value(v): p = image(q, g); pistons.append(({**p.raw, 'column': column.setdefault(p.key, len(column))}, (*g.lane(*at[:2]), at[2] + g.ahead)))
     return dict(cells=cells, pistons=pistons, pieces={s: l - a.pl + 1 for s, l in loads.items()} if few else {}), total, loads
 
-def race(M, W, place, around):
+def race(M, W, place, around, up=False):
     """Pistons that fire while their carrier goes (`leaves`): whoever moves that carrier is over a chunk border, and at the same x then, so that no other border comes between. Of a pair of them each one is on the side of
-    who moves the carrier of the other: whichever side goes first, one of the two fires and the other goes along. The border is between two lanes, along y or z as a flyer can be turned, and the same for all."""
+    who moves the carrier of the other: whichever side goes first, one of the two fires and the other goes along. The border is between two lanes, along y or z as a flyer can be turned, and the same for all.
+    `up`: for a flyer that goes up. Chunks have no end that way, so how far ahead they are does not matter."""
     lanes = sorted({at[:2] for _, _, at, _, _ in place}); border = {(axis, k): M.new_bool_var('') for axis in (0, 1) for k in range(min(l[axis] for l in lanes) + 1, max(l[axis] for l in lanes) + 1)}
     M.add_exactly_one(border.values()); between = lambda a, b: [v for (axis, k), v in border.items() if (a[axis] < k) != (b[axis] < k)]
     movers, racers = collections.defaultdict(list), collections.defaultdict(list)
@@ -539,9 +540,9 @@ def race(M, W, place, around):
             M.add_bool_or(~v, *{u.index: u for side, X, kind, f, u in around(y, z) if f == s and kind in BLOCKS and r.fire in W.carried(kind, s, q.roles[1], side, X - x)}.values())
     for some in racers.values():
         for v, lane, x, leaves, fire in some:
-            for m, other, at in {(m.index, at): (m, other, at) for s in leaves for m, other, at in movers[s, fire]}.values(): M.add_bool_or(~v, ~m, *(between(lane, other) if at == x else ()))
+            for m, other, at in {(m.index, at): (m, other, at) for s in leaves for m, other, at in movers[s, fire]}.values(): M.add_bool_or(~v, ~m, *(between(lane, other) if up or at == x else ()))
         for (v, lane, x, leaves, _), (u, other, at, others, _) in itertools.combinations(some, 2):
-            if leaves != others: M.add_bool_or(~v, ~u, *(between(lane, other) if at == x else ()))
+            if leaves != others: M.add_bool_or(~v, ~u, *(between(lane, other) if up or at == x else ()))
 
 def apart(M, solver, free, glue):
     """For every free segment whose glue is in pieces: from glue of a piece to glue of another there is only a way through more glue around the first piece, as a block that is no glue takes nothing along behind it. (That

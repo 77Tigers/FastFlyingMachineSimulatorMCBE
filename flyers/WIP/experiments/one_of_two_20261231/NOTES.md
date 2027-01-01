@@ -91,3 +91,18 @@ A pusher cannot do it either: to push a segment again after 1 tick it has to com
 
 Budget, on paper only: a shot costs 4 ticks, a ride 2, a fast one 1. Three pistons per segment at 4 moves in 13 ticks (3.08 bps) need 4/3 * 4 + 4 * 2 = 13 1/3 ticks each, so one fast ride in three rounds per piston is enough, and the coin gives one in two. At 12 ticks (3.33 bps) it would take 4 in three rounds.
 Above 3 bps every segment needs 4 pistons without this, and that is the weight.
+
+**No: three pistons cannot do it reliably.** `budget.py` gives them all there can be (something to ride on in every tick, a free choice of the side, they know the coin) and follows every state. It agrees with what is known (3 pistons: 3 bps yes, 9 ticks for 3 moves no; 4 pistons: 3.33 bps yes). Best chance to break per round:
+
+| | pistons that fire in the tick in which they get free: no | yes (`--angry`) |
+|---|---|---|
+| 4 moves in 13 ticks (3.08 bps), m..m..m..m... | 1/16 | 1/64 |
+| 3 moves in 9 ticks (3.33 bps), m..m..m.. | 17 % | 4 % |
+
+Six timings of 3.08 bps done without and five with `--angry`; the others were not finished. Why: between two shots of a piston there are 3 rides and the 4 ticks of the shot, 10 ticks, four times per round, so 40, and there are 39. The lucky one of two saves a tick, but the segment cannot move again for 2 ticks, so the other waits as long.
+The 5 bps design of October (`git show f8796bcc:flyers/WIP/experiments/five_bps_20261007/FINDINGS.md`) is this with a great many spare pistons: two segments take turns in every tick, and a piston goes from one to the other if it is lucky. 32 pistons per side ran 20 times 10,000 ticks, but bad luck for long enough stops any number of them.
+
+## Going up
+
+The user's idea: chunks are columns, so a flyer that goes up never crosses a border, and every piston stays in its chunk for ever. `upwards.py` turns a flyer, `upwards.rs` flies it: the 3.33 bps PL14 record with 21 segments goes up as fast, for all 256 places of the borders with 3 seeds each.
+Then what races no longer has to be at the same place along the flight. In the records a pair still fits nowhere (`cost.py .. up`: 45 places in the 3 bps flyer, 25 and 65 in two at 2.5 bps, 14 at 3.33 bps; a segment and two carriers free). Flyers made for it from the start were not tried.

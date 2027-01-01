@@ -17,11 +17,11 @@ def close(w, far=3):
         if min(abs(a[0] - b[0]) + abs(a[1] - b[1]) + max(0, min(abs(a[2] - b[2] + g) for g in gaps) - 2) for a in cells[s] for b in cells[f]) <= far: near[s].add(f); near[f].add(s)
     return near
 
-def try_(flyer, free, pl, near, seconds, jobs, pairs, out=None, seed=0, carriers=None):
+def try_(flyer, free, pl, near, seconds, jobs, pairs, out=None, seed=0, carriers=None, up=False):
     w = json.loads(subprocess.run([str(ROOT / 'target/release/graph-construct.exe'), 'world', flyer], capture_output=True, text=True, check=True).stdout); W = E.World(w); n = len(W.segments); began = time.time()
     state = dict(cells=w['cells'], pistons=list(zip(w['pistons'], w['at']))); turns = [E.Turn(W.segments, list(range(n)), (1, 0, 0, 1), 0, 0, 0)]
     if pairs is not None: w |= E.any_graph(W, free, carriers or close(w, 1), (set(carriers) if carriers else free) if pairs else (), hold=1)
-    a = argparse.Namespace(near=near, shift=99, pl=pl, time=seconds, jobs=jobs, slick=False, relays=False, quiet=False, no_hint=False, set='', verbose=False, hard=False, fewest=False, pin=None, off=(), lazy=True, pairs=pairs)
+    a = argparse.Namespace(near=near, shift=99, pl=pl, time=seconds, jobs=jobs, slick=False, relays=False, quiet=False, no_hint=False, set='', verbose=False, hard=False, fewest=False, pin=None, off=(), lazy=True, pairs=pairs, up=up)
     log = io.StringIO()
     with contextlib.redirect_stdout(log): found, total, loads = E.solve(a, random.Random(seed), w, W, turns, list(range(n)), {s: turns[0] for s in range(n)}, state, sorted(free))
     if LOUD: print(log.getvalue())
