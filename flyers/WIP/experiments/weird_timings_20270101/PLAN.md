@@ -17,7 +17,13 @@ Ideas of Ruben: an extra piston every 2nd cycle (N3.5); a segment that carries t
 
 | what | state |
 | --- | --- |
-| map of all rhythms (out/map.jsonl) | open |
+| 1-2 map of all rhythms (out/map.jsonl) | done |
+| 3 exact limits, repeating middles | done |
+| 4 what makes a timing light, all four-piston rhythms honestly (sweep2) | open |
+| prediction: twelve new timings, predictor into tools/ | open |
+| 5-6 whole flyers at equal time, smallest backs | open |
+| 7 report, notes, bank, tests, push | open |
+| 8 apply it: 3.08 bps near PL14 | open |
 
 Found on the way (14:5x):
 - A segment that is moved from outside could shove others along, and nobody counted that: mixed rhythms looked 1 to 4 PL too light. Closed in `Plan::with`; old measurements are in out/loophole/.

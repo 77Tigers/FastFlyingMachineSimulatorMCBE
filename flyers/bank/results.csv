@@ -337,3 +337,5 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 10,either_sticky_extends_2p5,0,2500,2500,26,7500
 16,eight_segments_308,14,3091,3077,121,24616
 15,nine_segments_308,6,3083,3077,128,27692
+21,extra_piston_every_second_cycle_318,10,3191,3181,193,31820
+14,eleven_segments_308,9,3087,3078,147,33844

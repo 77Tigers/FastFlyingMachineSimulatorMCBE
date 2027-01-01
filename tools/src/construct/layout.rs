@@ -423,8 +423,8 @@ mod tests {
 
     #[test]
     fn it_is_the_same_flyer_when_its_segments_have_other_numbers() {
-        // The last three: a stroke that moves two segments whole, one that takes some blocks of another one, and pistons that go along by chance.
-        for name in ["pl6/ring8_2p5", "pl16/six_segments_3p33", "pl34/ab_push_pull_7body", "pl43/mv4_symmetric_easy"] {
+        // The last four: a stroke that moves two segments whole, one that takes some blocks of another one, pistons that go along by chance, and ones that fire twice in a cycle beside one that fires once.
+        for name in ["pl6/ring8_2p5", "pl16/six_segments_3p33", "pl34/ab_push_pull_7body", "pl43/mv4_symmetric_easy", "pl21/extra_piston_every_second_cycle_318"] {
             let file = format!("{}/../flyers/bank/{name}.flyer", env!("CARGO_MANIFEST_DIR"));
             let layout = import::layout(&fastflyer::Flyer::load(&file).unwrap()).unwrap();
             let n = layout.world.segments.len();
