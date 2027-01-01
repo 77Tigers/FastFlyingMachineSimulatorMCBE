@@ -2,11 +2,13 @@
 
 Report for Ruben, 1 January 2027. The question: is there a timing above 3 bps that is so light that PL12 comes within reach?
 
+**Corrected the same evening.** Most rhythms were first measured with one step between segments only (each begins 4 rt before the next). With other steps many are much lighter, so the first version was too harsh on rhythms with short rests and on mixtures. And the prediction did not work for mmwmmw; now it does. Letters: m is a move (2 rt), w a wait of 2 rt, v one of 1 rt. Ticks are rt.
+
 ## The short answer
 
-1. **The best timing is 4 moves in 13 ticks, 3.08 bps.** It was applied the same day: **PL14 with 11 segments** (the record there was PL15). At 3.33 bps PL14 took 21 segments.
+1. **The best timing is mmmmwwv, 4 moves in 13 rt, 3.08 bps.** It was applied the same day: **PL14 with 11 segments** (the record there was PL15). At 3.33 bps PL14 took 21 segments.
 2. **An extra piston every second cycle (N3.5) works, but it is heavy**: PL21 at 3.18 bps, 80 of 80 cases. The same goes for the other mixtures that were tried.
-3. **The PL can be predicted from the moves and the cycle**: count the pistons n of the longest run of moves. A repeating pattern needs about 2.6 PL per piston if the rhythm is regular and about 3.6 if it is not. The records of whole flyers lie on **4n − 2**.
+3. **The PL can be predicted.** A whole flyer needs about **1.5 × the PL of its middle, less 1**, whatever the rhythm: mmwmmw has a middle of 11, so 15.5, and the best one is PL16. For the rhythms with long enough rests the middle follows from the moves and the cycle alone: 2.56 PL per piston of the longest run if the rhythm is regular, 3.6 if not.
 4. **No timing above 3 bps that I measured gets below PL10, even as an endless pattern without a back or a front.** A whole flyer is 4 above that so far. PL12 above 3 bps is not ruled out, but no timing makes it easy: it needs whole flyers with half of today's extra weight.
 
 ![The new record at 3.08 bps](pl14_308.jpg)
@@ -15,17 +17,15 @@ Report for Ruben, 1 January 2027. The question: is there a timing above 3 bps th
 
 A piston that fires stands still for 4 ticks. It also goes along with every move of its segment, 2 ticks each. So with m moves in c ticks one piston has time for (c − 2m) / 4 shots, and the moves have to come in runs with a rest of 4 ticks after each. A piston can make only one move of a run.
 
-So the longest run decides how many pistons a segment needs. Above 3 bps that is always 4 or more. Of the timings up to 38 ticks, these can do with 4:
+So with long rests the longest run decides how many pistons a segment needs. Above 3 bps that is always 4 or more. With short rests (mmwmmw) a piston stays behind while its segment goes on, and another segment takes it along. The time is enough for that as well: 4 rt for the shot and 2 for each of the other three moves is 10, and there are 12. Speeds up to 34 rt where 4 pistons are enough, with the lightest rhythm found for each:
 
-| moves in ticks | bps | runs | what it is |
+| moves in rt | bps | lightest rhythm | middle |
 | --- | --- | --- | --- |
-| 4 in 13 | 3.08 | 4 | N4 with one tick more rest |
-| 10 in 32 | 3.12 | 4 3 3 | an extra piston every 3rd cycle of N3 |
-| 7 in 22 | 3.18 | 4 3 | an extra every 2nd cycle, N3.5 |
-| 11 in 34 | 3.24 | 4 4 3 | an extra in 2 of 3 cycles |
-| 4 in 12 | 3.33 | 4 | N4 |
-
-(7 in 23, 8 in 25, 8 in 26 and a few more are these with spare ticks.) An extra every 5th cycle and the like are mixtures of the same two runs.
+| 4 in 13 | 3.08 | mmmmwwv, mmmvmww | **10** |
+| 10 in 32 | 3.12 | mmmmwwmmmwwmmmww, mmmwmwmmwmwmmwmw and one more | 14 |
+| 7 in 22 | 3.18 | mmmmwwmmmww (N3.5), mmmwmwmmwmw | 13 |
+| 11 in 34 | 3.24 | mmmmwwmmmmwwmmmww | 13 |
+| 4 in 12 | 3.33 | mmmmww | **10** |
 
 ## How the timings were compared
 
@@ -39,12 +39,13 @@ About 155 rhythms at 70 different speeds were measured like this, and the simple
 
 ![Rhythms with four pistons](chart_rhythms.png)
 
-All of these have four pistons per segment. The endless pattern goes from PL10 to PL48.
+All of these have four pistons per segment, each at its best step between the segments. The endless pattern goes from PL10 to PL31.
 
-- **Regular** rhythms, one run and one rest over and over, are the light ones.
-- **Mixed** ones (N3.5 and its family) are 3 to 7 PL heavier at the same number of pistons: N3.5 13, an extra every third cycle 15, in two of three 17.
-- **Rests that are too short for a shot** are mostly terrible. Two exceptions: mmwmmw (11, against 10 for N4), and 4 in 13 as 3 + 1 (10).
-- **Spare ticks cost nothing and bring nothing** in a middle: 4 moves in 12, 13, 14 or 15 ticks are all at PL10.
+- **Regular** rhythms, one run and one rest over and over, are the lightest, or as light as any other.
+- **Mixed** ones (N3.5 and its family) are 3 PL heavier and more: 13 and 14 at best.
+- **Short rests are not bad in themselves.** mmmvmww is at 10 too, mmwmmw at 11, mmmwmw at 12, and mmmwmwmmwmw is as light as N3.5. But most of them are at 14 to 31.
+- **The step between segments matters a lot**: mmmwmw is at 21 with a step of 4 rt and at 12 with 2. That is what the first version missed.
+- **Spare time costs nothing and brings nothing** in a middle: 4 moves in 12, 13, 14 or 15 rt are all at PL10.
 
 Nice fractions are indeed better, but for a simpler reason than the fraction: a cycle that repeats after one run. My explanation, which is not proven: in a mixed rhythm one and the same arrangement of pistons and power has to fit two different situations, as the neighbours are in another phase after a long run than after a short one.
 
@@ -71,9 +72,15 @@ Rows 1, 2 and 4 are push limits; row 3 is the level, where 11.75 means PL12 with
 
 ![Records](chart_records.png)
 
-For whole flyers: **PL = 4n − 2** with n moves in 2n + 4 ticks. In terms of the speed v that is 8v / (5 − v) − 2. All records up to n = 13 are within 2 of it, those for n = 1 to 7 within 1. Beyond that, loops of many segments get below it. Speeds in between do not get a fraction: they pay for the next whole n. That is why PL12 is hard: PL10 is n = 3, which ends at 3 bps exactly, and n = 4 says 14.
+For n moves in a row and a rest (mmww, mmmww, ..) the records lie on **4n − 2**, never more than 2 off up to n = 13; from n = 14 on, loops of many segments get below it. But that says nothing about mmwmmw.
 
-For middles there were three versions, each written down before its test:
+![Whole flyers against their middles](chart_middles.png)
+
+**Whole = 1.5 × middle − 1 works for any rhythm.** No banked flyer is more than 1.5 below it, and wherever much work was put in, the record is within 2 of it. The ones far above have been tried once or twice, mostly with two or three segments. So it looks like the place where a rhythm ends after a lot of searching, not where any flyer of it is.
+
+How sure is that: the rule was made from these flyers. Two rhythms were measured after it was written down: mvmvmvmv (29 said, 31 in the bank) and mmmwv (32 said, 35 in the bank). A real test would be a search at mmmwmw: 17 said, 21 in the bank. It does not say that a lighter middle makes a lighter flyer: at mmmmww it is the back that is at 14, while the chains are at 10 already.
+
+For the middle from nothing but the moves and the cycle there were three versions, each written down before its test:
 
 | version | says | tested on speeds it had not seen |
 | --- | --- | --- |
@@ -83,7 +90,7 @@ For middles there were three versions, each written down before its test:
 
 Version 3 is the simplest and the best. For regular rhythms it is hardly ever wrong: 7 moves in 18 ticks: said 17.9, measured 18; 8 in 20: 20.5 and 20; 9 in 22: 23.0 and 23. What it misses are mixtures (7 in 27: said 10.8, measured 14). Two notes: version 3 knew the results of the first two tests, and an eleventh speed (9 in 31) could not be measured, as planning took too long.
 
-The tool: `python tools/predict_pl.py 4/13 7/22`, or `--grid 34 3 3.4` for every speed between 3 and 3.4 bps.
+The tool: `python tools/predict_pl.py 4/13 7/22`; `--measure mmwmmw` for any rhythm, which has the builder make the middle (under a minute mostly); `--grid 34 3 3.4` for every speed between 3 and 3.4 bps.
 
 ![Predicted and measured](chart_predicted.png)
 
@@ -92,10 +99,10 @@ The tool: `python tools/predict_pl.py 4/13 7/22`, or `--grid 34 3 3.4` for every
 | idea | what came of it |
 | --- | --- |
 | an extra piston every second cycle (N3.5) | works, PL21, too heavy |
-| every 3rd, or 2 of 3 cycles | heavier still: 15 and 17 in the middle, against 13 |
-| every 5th | not built: it is the same two runs in a longer cycle, and longer cycles only got heavier |
-| sums of fractions, nice fractions | half right: what counts is that the cycle is one run and one rest |
-| the number of pistons may not matter if they are rarely used and share | not seen: four pistons gave PL10 to PL48, but fewer shots per piston did not make any rhythm lighter |
+| every 3rd, or 2 of 3 cycles | 14 and 13 in the middle, like N3.5 (13) |
+| every 5th | not built: the same two runs in a longer cycle |
+| sums of fractions, nice fractions | partly: a cycle of one run and one rest is the lightest, but mmmvmww is as light without that |
+| the number of pistons may not matter if they are rarely used and share | not seen: four pistons gave PL10 to PL31, but fewer shots per piston did not make any rhythm lighter |
 | a segment that carries extras for two others | the builder does this by itself: in the N3.5 flyer F and J each pull three others |
 | funky shapes instead of chains | the builder was free to choose who moves whom, so the middles are not plain chains. It did not get them below 10 |
 | larger push limits | the same law holds up to n = 13, PL50; from n = 14 on loops do better than it |
@@ -107,9 +114,9 @@ The tool: `python tools/predict_pl.py 4/13 7/22`, or `--grid 34 3 3.4` for every
 | --- | --- | --- | --- | --- |
 | 1 | **4 in 13, 3.08 bps** | 10 | PL14, 8 blocks too many for PL13 | the best bet: as light as N4 in the middle, lighter at the back, and hardly searched yet |
 | 2 | 4 in 12, 3.33 bps | 10 | PL14 | searched for weeks; the back has nothing to spare |
-| 3 | mmwmmw, 3.33 bps | 11 | PL16 | 1 heavier everywhere |
+| 3 | mmwmmw, 3.33 bps | 11 | PL16 | 1 heavier in the middle, 2 as a whole |
 | 4 | 7 in 22, 3.18 bps (N3.5) | 13 | PL21 | works, but heavier than N4 although it is slower |
-| 5 | 10 in 32, 3.12 bps; 11 in 34, 3.24 bps | 15, 17 | - | the more the cycles differ, the worse |
+| 5 | 11 in 34, 3.24 bps; 10 in 32, 3.12 bps | 13, 14 | - | like N3.5, and nobody has built one |
 | 6 | 5 and more pistons | 13 and up | PL19 | never |
 
 ## Applied: PL14 at 3.08 bps
@@ -137,6 +144,7 @@ The N3.5 flyer with its graph. The arrows with a 6 are three pistons that each f
 
 - **For some hours N3.5 looked like PL12.** Segments that are moved from outside could push others along, and nobody counted that. With that closed it is 13 in the middle. All numbers here are from after the repair.
 - **I told you that a back alone and a front alone are at PL12 at 3.33 bps. That was wrong**: what stood in for the front had been put behind and pushed.
+- **Most rhythms were measured with one step between segments**, see the top.
 - Some rhythms of 28 ticks and more could not be measured: planning took too long or ran out of memory. What takes the time is known now (one search, for pulls that fire once in a long cycle), it is on the list of things to repair. The long mixed ones that were measured may be 1 or 2 too heavy, as their builds were not finished settling.
 
 ## What changed in the tools

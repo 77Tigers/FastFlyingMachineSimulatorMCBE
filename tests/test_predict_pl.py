@@ -16,6 +16,11 @@ class PredictTest(unittest.TestCase):
             self.assertEqual((sorted(runs), rests), ([3, 4], [4, 4]))
         self.assertEqual(predict_pl.look('m.m...m.m...'), ([2, 2], [2, 2]))
 
+    def test_letters_and_words_are_the_same_rhythm(self):
+        for name in ('mmwmmw', 'mmmmwwv', 'mvmvmvmv', 'mmmmwwmmmww'):
+            self.assertEqual(predict_pl.letters(predict_pl.word_of(name)), name)
+        self.assertEqual(predict_pl.word_of('m.m...m.m...'), predict_pl.word_of('mmwmmw'))
+
     def test_the_best_rhythm_has_all_moves_and_rests_long_enough(self):
         for cycle in range(6, 30):
             for moves in range(1, cycle // 2):
@@ -29,7 +34,7 @@ class PredictTest(unittest.TestCase):
         records = {(2, 8): 6, (3, 10): 10, (4, 13): 14, (4, 12): 14, (5, 14): 19, (6, 16): 22, (7, 18): 26}
         for (moves, cycle), pl in records.items():
             self.assertTrue(list((ROOT / 'flyers' / 'bank' / f'pl{pl}').glob('*.flyer')))
-            self.assertLessEqual(abs(predict_pl.said(predict_pl.best(moves, cycle))[1] - pl), 2)
+            self.assertLessEqual(abs(predict_pl.whole(predict_pl.said(predict_pl.best(moves, cycle))) - pl), 2)
         self.assertIsNone(predict_pl.said('m.m...m.m...'))
 
 

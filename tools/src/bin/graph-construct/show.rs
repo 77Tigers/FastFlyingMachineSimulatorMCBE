@@ -1,6 +1,6 @@
 //! What the constructor knows about a flyer, a timing or a graph.
 use super::{open, options::Options, plan};
-use fastflyer_tools::construct::{behaviours::{behaviours, Job}, bits::Bits, borders::Heading, build::{known, too_many, trial::Bench}, estimate::{self, Graph}, layout::{Cell, Kind, Layout}, physics::{Atom, Carry, Piston, Role, Shot, Track, World}, plan::Plan, schedule, timing::{word, Timing, Without}};
+use fastflyer_tools::construct::{behaviours::{behaviours, Job}, bits::{covers, Bits}, borders::Heading, build::{known, too_many, trial::Bench}, estimate::{self, Graph}, layout::{Cell, Kind, Layout}, physics::{Atom, Carry, Piston, Role, Shot, Track, World}, plan::Plan, schedule, timing::{word, Timing, Without}};
 use std::collections::BTreeSet;
 
 /// Stops with a reason when there is no answer.
@@ -31,11 +31,13 @@ fn shots(shots: &[Shot]) -> String {
 pub fn behave(options: &Options) {
     let words = tracks(options.from(0));
     let world = World::new(words[0].c, words);
-    for (victim, word) in world.segments.iter().enumerate() {
+    for (victim, word) in world.segments.iter().enumerate().take(if options.has("--one") { 1 } else { usize::MAX }) {
         for (tick, pull) in word.moves.iter().flat_map(|t| [(t as i32, false), (t as i32, true)]) {
             let job = Job { victim, tick, pull };
             for does in behaviours(&world, job, &job.volleys(word), None) {
-                println!("{victim} {tick:2} {}: fires {}, moves {}{}", if pull { "pull" } else { "push" }, shots(&does.shots),
+                // The fewest places of glue that can take it along.
+                let glue = (0..).find(|&most| !covers(does.needs.clone(), most).is_empty()).expect("everything has a place");
+                println!("{victim} {tick:2} {}: fires {}, glue {glue}, moves {}{}", if pull { "pull" } else { "push" }, shots(&does.shots),
                     does.courses.iter().map(|moves| bits(moves, word.c)).collect::<Vec<_>>().join(" or "),
                     if does.shoves.is_empty() { String::new() } else { format!(", shoves {}", bits(&does.shoves, word.c)) });
             }

@@ -38,7 +38,7 @@ const COMMANDS: &[Command] = &[
         flags: &["--same", "--keep", "--why"], values: &["--without", "--lock"], run: make::explore,
     },
     Command { name: "free", usage: "WORD...", help: "the timing in which any segment may make the moves of any other", flags: &[], values: &[], run: show::free },
-    Command { name: "behaviours", usage: "WORD...", help: "what pistons can do between segments with these words", flags: &[], values: &[], run: show::behave },
+    Command { name: "behaviours", usage: "WORD... [--one]", help: "what pistons can do between segments with these words, and how many places of glue each way needs at least. --one: only those that move the first one", flags: &["--one"], values: &[], run: show::behave },
     Command { name: "known", usage: "FLYER...", help: "does `behaviours` have what the pistons of these flyers do?", flags: &[], values: &[], run: show::known },
     Command {
         name: "estimate", usage: "[--why | --many]", help: "the push limit that a graph should need and a timing for it, as JSON (the graph on standard input: see construct/estimate.rs). --why: its pistons. --many: stays open, for graphs that each end with a line \"end\"; one line per answer, null for what is no graph",

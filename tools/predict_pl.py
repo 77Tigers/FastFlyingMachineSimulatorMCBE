@@ -1,13 +1,16 @@
-"""How low can the push limit get at a speed? From the moves and the cycle alone, no graph and no blocks.
+"""How low can the push limit get at a speed, or with a rhythm?
 
-predict_pl.py MOVES/CYCLE..          or words (m.m.m..... or 1010100000): a middle that repeats (the back and the front left out), a whole flyer, and the rhythm to try
-predict_pl.py --grid LONGEST LOW HIGH    every speed between LOW and HIGH bps with cycles up to LONGEST ticks
+predict_pl.py MOVES/CYCLE..          from nothing but the moves and the cycle (in rt): a middle that repeats (the back and the front left out), a whole flyer, and the rhythm to try
+predict_pl.py RHYTHM..               mmwmmw, mmmmwwv: m is a move (2 rt), w a wait of 2 rt, v one of 1 rt. Also as words of a timing: 101000101000
+predict_pl.py --measure RHYTHM..     for any rhythm: has the builder make the middle, with every step between the segments (a minute or so), and goes on from that. Much better where pistons have to change carriers
+predict_pl.py --grid LONGEST LOW HIGH    every speed between LOW and HIGH bps with cycles up to LONGEST rt
 
-A piston that fires stands still for 4 ticks, and it goes along with every move of its segment, 2 ticks each. So in a cycle of c ticks with m moves it can fire (c - 2m) / 4 times, and the moves come in so many
-runs at most, with a rest of 4 ticks or more after each. Only the longest run counts: a piston makes one move of a run, so a run of n needs n pistons. A rhythm is regular if it is one run and one rest, over and
-over; longer rests then cost nothing. Any other one is mixed, and every piston of it weighs more.
+A piston that fires stands still for 4 rt, and it goes along with every move, 2 rt each: so in a cycle of c rt with m moves it can fire (c - 2m) / 4 times. If all rests are 4 rt or more, a run of n moves needs n
+pistons, as each makes one of them. A rhythm is regular if it is one run and one rest, over and over; longer rests then cost nothing. Any other one is mixed, and every piston of it weighs more.
+With shorter rests (mmwmmw) a piston stays behind when its segment goes on, and another one takes it along: what that costs differs so much from rhythm to rhythm that it has to be measured.
+A whole flyer needs about 1.5 times the PL of its middle, less 1.
 How this was measured and how far off it is: flyers/WIP/experiments/weird_timings_20270101/REPORT.md."""
-import fractions, math, sys
+import fractions, math, os, re, subprocess, sys
 
 REGULAR, MIXED = 2.56, 3.6  # PL per piston of an endless pattern: measured at 60 speeds, 0.9 off on average for speeds that were left out, 9 of 10 within 2
 
@@ -28,14 +31,46 @@ def look(word):
     return runs, rests
 
 
+def whole(middle):
+    """The PL of a whole flyer that much work was put into, from that of its middle. The records for 1 to 9 moves in a row are within 2 of it, and so is mmwmmw."""
+    return 1.5 * middle - 1
+
+
 def said(word):
-    """(PL of an endless pattern, PL of a whole flyer), None if a rest is too short for a shot: those rhythms are mostly far heavier."""
+    """The PL of an endless pattern, None if a rest is too short for a shot: then only `measured` can tell."""
     runs, rests = look(word)
     if min(rests) < 4:
         return None
-    regular, n = len(set(runs)) == len(set(rests)) == 1, max(runs)
-    # The best regular flyers are at 4n - 2, never more than 2 off up to n = 13 and lighter than that from n = 14 on. That mixed ones weigh as much more as their middles is a guess: there is one flyer, PL21 where this says 20.
-    return (REGULAR if regular else MIXED) * n, (4 * n - 2) * (1 if regular else MIXED / REGULAR)
+    return (REGULAR if len(set(runs)) == len(set(rests)) == 1 else MIXED) * max(runs)
+
+
+def word_of(text):
+    """mmwmmw as a word of a timing, which has a 1 for every rt at which a move starts."""
+    return text.replace('m', '10').replace('w', '00').replace('v', '0') if re.fullmatch('[mwv]+', text) else text.replace('m', '1').replace('.', '0')
+
+
+def letters(word):
+    """The other way round, from the longest run on."""
+    turns = [word[i:] + word[:i] for i in range(len(word))]
+    return ''.join('m' if part == '10' else 'w' * (len(part) // 2) + 'v' * (len(part) % 2) for part in re.findall('10|0+', max(turns)))
+
+
+def measured(exe, word, long=8, near=3, steps=8000, seeds=3):
+    """{step: the lowest PL of some builds} of a chain in which every segment begins so many rt before the one behind it. The two at each end are moved from outside, and who moves whom is free, so that is a middle without a back and a front."""
+    found = {}
+    for step in range(1 + (len(word) % 2 == 0), min(len(word), 12), 1 + (len(word) % 2 == 0)):
+        words = [word[step * k % len(word):] + word[:step * k % len(word)] for k in range(long)]
+        arrows = [f'arrow {v} {kind} {s}' for v in range(2, long - 2) for s in range(long) if 0 < abs(s - v) <= near and words[s] != words[v] for kind in ('push', 'pull')]
+        text = '\n'.join([*(f'word {w}' for w in words), *arrows, *(f'given {v}' for v in (0, 1, long - 2, long - 1)), 'without rod stone terracotta', ''])
+        try:
+            out = subprocess.run([exe, 'build', '--steps', str(steps), '--builders', '1', '--seeds', str(seeds)], input=text, capture_output=True, text=True, timeout=120).stdout
+        except subprocess.TimeoutExpired:
+            continue
+        pls = re.search(r'\[([\d, ]+)\] \d+ ms each', out)
+        pl = min(map(int, pls[1].split(','))) if pls else 99
+        if pl < 99:  # that is how `build` says that nothing was found
+            found[step] = pl
+    return found
 
 
 def rhythm(moves, cycle, runs):
@@ -51,18 +86,25 @@ def best(moves, cycle):
 
 
 def main(args):
+    measure = '--measure' in args
+    args = [a for a in args if a != '--measure']
     if args[0] == '--grid':
         longest, low, high = int(args[1]), float(args[2]), float(args[3])
         args = [f'{m}/{c}' for c in range(6, longest + 1) for m in range(1, c // 2) if low <= 10 * m / c <= high and best(m, c)]
         args.sort(key=fractions.Fraction)
     for a in args:
-        word = best(*map(int, a.split('/'))) if '/' in a else a
+        word = best(*map(int, a.split('/'))) if '/' in a else word_of(a)
         if not word:
             print(f'{a}: no piston has time to fire')
             continue
-        runs, rests = look(word)
-        pls = said(word)
-        print(f"{sum(runs)}/{len(word)}: {10 * sum(runs) / len(word):.3f} bps,", f'middle about PL{pls[0]:.1f}, whole about PL{pls[1]:.0f},' if pls else 'a rest too short for a shot: far heavier than it has to be,', f"runs {' '.join(map(str, runs))}, {word}")
+        name = f"{letters(word)}, {word.count('1')} moves in {len(word)} rt, {10 * word.count('1') / len(word):.3f} bps"
+        if measure:
+            exe = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'target', 'release', 'graph-construct')
+            steps = measured(exe, word)
+            print(f'{name}:', f"middle PL{min(steps.values())} (per step between segments: {steps}), whole about PL{whole(min(steps.values())):.0f}" if steps else 'nothing could be built', flush=True)
+        else:
+            pl = said(word)
+            print(f'{name}:', f'middle about PL{pl:.0f}, whole about PL{whole(pl):.0f}' if pl else 'a rest too short for a shot, so this has to be built: --measure')
 
 
 if __name__ == '__main__':
