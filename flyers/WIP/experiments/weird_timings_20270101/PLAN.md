@@ -1,0 +1,14 @@
+# Weird timings (1 January 2027, until 21:00)
+
+Which timings above 3 bps can give light flyers, and what makes a timing light? Research, no record hunting. Approved by Ruben on 1 January, 13:35.
+
+1. Save last night's work (tests, commit, push). Fix `check`, which rejects N3.5 flyers that pass 80/80.
+2. Map all timings above 3 bps up to a cycle length: even and odd cycles, any split of the work, any number of pistons. Which pistons can fire twice or more, spare time, how many helpers fit.
+3. Exact limit per timing: lightest small repeating pattern, back and front ignored (`graph-construct tile`, first made ready for pistons that fire more than once). Also at larger push limits. The normal 2.5, 3, 3.08 and 3.33 bps as a check.
+4. What makes a timing light? Nice fractions, spare time, many rarely used pistons that share glue and power, extras spread over segments.
+5. Bigger patterns of several different segments with the builder, for timings that differ a lot (double extras, funky shapes).
+6. One or two whole flyers: what do the back and front add?
+7. A nice report, as for a supervisor: ranking, findings, surprises, best bet for PL12 above 3 bps. Findings into the tools. Bank, test, push.
+8. With time left: use what was learned.
+
+Ideas of Ruben: an extra piston every 2nd cycle (N3.5); a segment that carries two extras for two other segments; every 5th; sums of fractions; the number of pistons may not matter if they fire rarely and share glue and power. One piston for two segments: no.

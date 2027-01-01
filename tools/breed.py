@@ -244,13 +244,14 @@ def main():
     arg.add_argument('--speed', required=True, help='MOVES/CYCLE in ticks, 4/12 is 3.33 bps')
     arg.add_argument('--up', action='store_true', help='flyers that go up: they can have pairs of pistons over a chunk border, and only fly with the borders in the right place')
     arg.add_argument('--usual', type=int, default=next_step.USUAL, help='designs are about this large, but any size can come')
+    arg.add_argument('--rhythms', nargs='+', default=(), metavar='WORD', help='only segments that move like these, at any time of the cycle')
     arg.add_argument('--seed', type=int, default=1)
     o = arg.parse_intermixed_args()
     end = time.time() + 60 * o.minutes
     os.makedirs(os.path.join(o.out, 'flyers'), exist_ok=True)
     moves, cycle = map(int, o.speed.split('/'))
     log = os.path.join(o.out, 'log.jsonl')
-    search = Search(graphs.Space(os.path.abspath(o.exe), moves, cycle, o.up), o.out, o.seed + len(graphs.rows_of(log)), o.usual)
+    search = Search(graphs.Space(os.path.abspath(o.exe), moves, cycle, o.up, o.rhythms), o.out, o.seed + len(graphs.rows_of(log)), o.usual)
     for path in (*o.start, log):
         if path != log or os.path.exists(log):
             search.start(path)

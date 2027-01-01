@@ -147,3 +147,6 @@ With all that, pairs are no way to PL12 at 3.33 bps. They close chains that coul
 ## 3.08 bps is the better place to look (1 January, 05:45)
 `breed.py` only ever used half of the timings at 4 moves in 13 ticks: it asked for words with moves on even ticks, and in an odd cycle every segment gets to odd ticks. With all 182 words `onpaper.py` gets to a burden of 17.36 with 8 segments (18.87 is the best at 3.33 bps without pairs), and built that gave PL17 at once and **PL16 with 8 segments** with 100,000 steps (`bank/pl16/eight_segments_308`, 80 of 80; the record was PL18).
 4 in 13 is the only speed between 3 and 3.33 bps that 4 pistons per segment can do with one shot each: a piston needs 4 ticks for its shot and 2 per move.
+
+**On from there (07:05): PL15 with 9 segments** (`bank/pl15/nine_segments_308`). The way: climb in `burden` from the best small graphs without a limit on the size (`START=LOG onpaper.py`, burden 17.14 with 11 segments), build the best sixty once with 30,000 steps, then the best twelve twice with 120,000. All in about 20 minutes.
+Large graphs took minutes to plan (up to 45 different timings in one graph): most of it went into trying all power for glue that does not fit anyway. Left out now, twice as fast with exactly the same plans.

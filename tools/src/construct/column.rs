@@ -494,14 +494,16 @@ impl<'a> Arrow<'a> {
             }).collect();
             let covers = self.covers(column, row.min(1) as usize, &glue);
             let contact = vec![contact];
-            let mut fit = |cover: &Vec<usize>, power: &Places, same| {
-                self.fit(&cover.iter().map(|&cell| &glue[cell]).chain([power, &contact]).map(|places| places.iter().collect()).collect::<Vec<_>>(), &[], same)
+            let mut fit = |cover: &Vec<usize>, power: Option<&Places>, same| {
+                self.fit(&cover.iter().map(|&cell| &glue[cell]).chain(power).chain([&contact]).map(|places| places.iter().collect()).collect::<Vec<_>>(), &[], same)
             };
+            // Most glue that does not fit does so without any power too.
+            let covers: Vec<_> = covers.iter().filter(|c| fit(c, None, false)).collect();
             // Glue that goes with some power, and power that goes with some glue.
             let mut good = vec![false; power.len()];
-            let covers: Vec<_> = covers.iter().filter(|c| (0..power.len()).any(|f| { let fits = fit(c, &power[f].1, false); good[f] |= fits; fits })).collect();
-            let power: Vec<_> = power.iter().zip(good).filter(|(f, good)| *good || covers.iter().any(|c| fit(c, &f.1, false))).map(|f| f.0).collect();
-            let same = covers.iter().any(|c| power.iter().any(|f| fit(c, &f.1, true)));
+            let covers: Vec<_> = covers.into_iter().filter(|c| (0..power.len()).any(|f| { let fits = fit(c, Some(&power[f].1), false); good[f] |= fits; fits })).collect();
+            let power: Vec<_> = power.iter().zip(good).filter(|(f, good)| *good || covers.iter().any(|c| fit(c, Some(&f.1), false))).map(|f| f.0).collect();
+            let same = covers.iter().any(|c| power.iter().any(|f| fit(c, Some(&f.1), true)));
             if !covers.is_empty() && (same || self.without.glue().is_none()) {
                 // From here on all places count from where the piston is at tick 0.
                 let moved = |n: &Near| Near { dx: n.dx - start, ..*n };

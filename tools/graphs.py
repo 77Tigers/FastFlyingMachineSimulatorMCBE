@@ -99,13 +99,19 @@ def rows_of(log):
 
 
 class Space:
-    """What can move whom at one speed, with all words that there are. `up`: for flyers that go up, which can have pairs of pistons over a chunk border."""
+    """What can move whom at one speed, with all words that there are. `up`: for flyers that go up, which can have pairs of pistons over a chunk border. `rhythms`: only these words, at any time of the cycle."""
 
-    def __init__(self, exe, moves, cycle, up=False):
+    def __init__(self, exe, moves, cycle, up=False, rhythms=()):
         # In an odd cycle every segment gets to odd ticks.
         said = json.loads(subprocess.run([exe, 'options', str(moves), str(cycle), str(cycle), 'all' if cycle % 2 else 'even', *['--up'] * up], capture_output=True, text=True, check=True).stdout)
         self.exe, self.m, self.cycle, self.up = exe, moves, cycle, up
         self.words = [w.replace('m', '1').replace('.', '0') for w in said['words']]
+        if rhythms:
+            turns = {w[t:] + w[:t] for w in rhythms for t in range(cycle)}
+            kept = {i: k for k, i in enumerate(i for i, w in enumerate(self.words) if w in turns)}
+            self.words = [self.words[i] for i in kept]
+            for name in ('options', 'bumps', 'pairs'):
+                said[name] = [dict(o, x=kept[o['x']], y=kept[o['y']]) for o in said.get(name, ()) if o['x'] in kept and o['y'] in kept]
         self.number = {w: i for i, w in enumerate(self.words)}
         self.by = dict(push=collections.defaultdict(set), pull=collections.defaultdict(set))  # (source, victim): the ticks at which it can
         for o in said['options']:

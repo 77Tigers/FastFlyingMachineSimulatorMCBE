@@ -1,12 +1,14 @@
 """Climbs in `burden` (the estimate, no builds) with and without pairs: does a flyer that goes up have lighter graphs? onpaper.py EXE MOVES CYCLE MINUTES OUT [SIZE..]
-Two threads per size, one with pairs and one without; with ONLY=up or ONLY=side in the environment both do that."""
+Two threads per size, one with pairs and one without; with ONLY=up or ONLY=side in the environment both do that.
+START=LOG: begins with the best graphs of such a log instead of designs, and then the size is free. RHYTHMS="WORD ..": only these."""
 import json, math, os, random, sys, threading, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', '..', 'tools'))
 import graphs
 
 exe, moves, cycle, minutes, out = os.path.abspath(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), float(sys.argv[4]), sys.argv[5]
 sizes = list(map(int, sys.argv[6:])) or [8, 12, 16, 20, 24, 32]
-spaces = {up: graphs.Space(exe, moves, cycle, up) for up in (False, True)}
+spaces = {up: graphs.Space(exe, moves, cycle, up, os.environ.get('RHYTHMS', '').split()) for up in (False, True)}
+start = sorted(map(json.loads, open(os.environ['START'])), key=lambda row: row['burden']) if 'START' in os.environ else []
 end, lock = time.time() + 60 * minutes, threading.Lock()
 
 
@@ -23,7 +25,12 @@ def climb(up, size, seed):
         return said if said and 'text' in said['timing'] else None
     while time.time() < end:
         # A few designs, then steps from the best of them; anew when nothing has come for long.
-        some = [(s['burden'], d[0], s) for d in (space.design(size, rng) for _ in range(150)) if d for s in [say(d[0])] if s]
+        if start:
+            row = start[int(rng.expovariate(1 / 15)) % len(start)]
+            first = space.inner(graphs.parse(row['text']))
+            some = [(s['burden'], first, s) for s in [first and say(first)] if s]
+        else:
+            some = [(s['burden'], d[0], s) for d in (space.design(size, rng) for _ in range(150)) if d for s in [say(d[0])] if s]
         if not some:
             continue
         now = top = min(some, key=lambda one: one[0])
@@ -31,7 +38,7 @@ def climb(up, size, seed):
         while quiet < 1500 and time.time() < end:
             n += 1
             new = space.child(now[1], rng, [round(x) for x in now[2]['loads']])
-            said = new and abs(len(new[0]) - size) <= size // 4 and say(new)
+            said = new and (start or abs(len(new[0]) - size) <= size // 4) and say(new)
             quiet += 1
             if not said:
                 continue
