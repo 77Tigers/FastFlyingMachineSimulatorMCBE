@@ -52,3 +52,33 @@ With 2 moves per round the race cannot be on A and B themselves. A sticky that w
 
 - Several races with one coin: the losers of both add up as they should, as whoever moves a segment is in one half, so it only drags losers of the other half and all in the same outcome. Counting the load per outcome only helps where either half may move it, or for losers dragged in later ticks.
 - Two in each half that win or lose together: one race, two shots, but its carrier may have to drag two.
+
+## Do the tricks make records lighter? (evening of 2026-12-31 to 2027-01-01)
+
+**A pair saves no weight.** It is two pistons for two moves, as two single ones, and in the worst case each of its carriers has to take one along. All it gives is a timing that single pistons do not have, and that is only needed at 3 bps and faster.
+- In the builder there is no pair, for that reason. It would be the thing to add if a timing turns up that needs one.
+- 2.5 bps: whatever a pair does, single pistons can do as light.
+- In the records it fits nowhere (`cost.py`: a segment gets a pair on two carriers near it and all three are free to change): none of 30 places in the 3 bps flyer of 19 segments, none of 81 in three PL6 flyers of 2.5 bps. Two carriers have to be moved at the same tick by pistons that stand just where the stickies are, over a border: too much at once between segments that are full already.
+- 3 bps, three kinds of segments (F with its twin m.m...m..., one behind them ....m.m.m.): no flyer with a pair at PL34 in 4 x 4 lanes 6 long or 6 x 4 lanes 5 long.
+- Five segments at 2.5 bps (two more twins G), 4 x 4 lanes, 5 long, at most weight 3 around a piston: no flyer at PL9 for G = m...m..., m.....m., ....m.m. or ..m...m. (`five.sh`, all glue); ..m.m... and m.m..... have no answer for some or all glue.
+
+Swapping segments: the timings exist, but no layout. F 0+10, A 2+6, B 4+6, T 2+4 in 4 x 4 lanes 4 long: already the two stickies that race cannot be there together with their mirror images, and neither can the second push of F. The lives that were allowed have weight 3 at most, so one place for glue: with 4 it is an open question.
+
+**What did help: any graph (`exact_layout.py --any-graph`, `climb.py`).** The exact solver kept the graph. Now a few segments are free and may be moved by anything, and each step is the best there is. `climb.py --words` also lets a segment move at other times.
+
+No record fell. Blocks too many, before and after (the best that is known for that flyer):
+
+| flyer | goal | before | after | |
+|---|---|---|---|---|
+| 3 bps, 21 segments | PL9 | 13 | **10** | `near_pl9_21.flyer`, flies 80 of 80, but one segment is at 11 now |
+| 3 bps, 19 segments | PL9 | 16 | 12 | `near_pl9_19.flyer`, flies 80 of 80, one at 12 and three at 11 |
+| 2.5 bps, ring of 8 | PL5 | 7 | 6 | with another timing of two segments, one at 7 |
+| 2.5 bps, 23 segments | PL5 | 16 | 14 | one at 7 |
+| 2.5 bps, 7 segments | PL5 | 5 | 5 | over 300 steps of up to 5 segments |
+| 3.33 bps, 24 segments | PL13 | 7 | 7 | about 60 steps of up to 3 segments |
+| 3.57 bps | PL18 | 3 | 3 | about 50 steps, each slow |
+| 2.73 bps | PL10 | 6 | 6 | |
+
+**Closest of all: 3.08 bps (`bank/pl18/ring13_40_13`) has one single segment at 18, all others are at 17 or less.** The exact solver is too slow there: nearly every tick has a move, and setting up one question takes minutes. The builder found nothing in 130 s with any graph. This is the first thing to go on with.
+
+Mistakes on the way: "any graph" first forbade a piston to be carried by the glue in front of it (found as it could not find the pair of the PL10 flyer again), so where the climbs before 23:25 and the first `cost.py` runs found nothing, that says nothing; what they found is fine. The old `layout.py --loose` had the same mistake.

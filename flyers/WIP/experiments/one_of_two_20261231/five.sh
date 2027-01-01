@@ -1,0 +1,3 @@
+# five.sh PL SECONDS JOBS WORD.. : the 2.5 bps flyer around a pair with two more twins G that move like each of these words, all glue
+pl=$1; sec=$2; jobs=$3; shift 3
+for g in "$@"; do timeout $((sec*16+120)) python fit.py out/five_${pl}_$g.json 8 $pl $sec $jobs ${BOX:--1,2,-1,2,-2,2} F2:m.....m. G2:$g B:..m.m... --most 3 --no-chance --team "L:pull:0:4+0 R:pull:0:4+1" --need team > out/five_${pl}_$g.txt 2>&1; echo "$pl $g: $(grep -v "clashes\|lives {" out/five_${pl}_$g.txt | grep -c INFEAS) no, $(grep -c UNKNOWN out/five_${pl}_$g.txt) unknown, $(grep "80 fly" out/five_${pl}_$g.txt | cut -c1-200)"; done

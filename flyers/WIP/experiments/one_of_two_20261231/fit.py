@@ -2,7 +2,7 @@
 A layout is a choice of lives (all that `graph-construct team` says can happen to some pistons, see tools/src/construct/team.rs) that together make every move once, and blocks that do in every state of these lives
 exactly what they say: there is power where a piston has it, and nowhere else where that matters, whoever takes a piston along touches it, and nothing is ever in the way. A single piston is a team of one. There are no roles.
 WORD: `F2:mm......` has two twins that a half turn maps onto each other, `B:....m.m.` maps onto itself. BOX: y0,y1,z0,z1,x0,x1. The turn maps lane (y, z) to (1-y, 1-z), the chunk border is between z=0 and z=1."""
-import sys, json, math, itertools, collections, subprocess, hashlib, time, random
+import os, sys, json, math, itertools, collections, subprocess, hashlib, time, random
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[4]; sys.path.insert(0, str(ROOT / 'tools'))
 import exact_layout as E
@@ -10,6 +10,7 @@ from ortools.sat.python import cp_model
 from concurrent.futures import ThreadPoolExecutor
 EXE = str(ROOT / 'target/release/gc-team.exe'); HERE = Path(__file__).resolve().parent
 REST, FIRED, OUT, BACK = range(4)
+OFF = os.environ.get('OFF', '').split()  # rules left out, to see which one costs what: line mirror over pistons near touch power, or a move that need not be made like 2@4
 
 class Life:
     """What can happen to a team: `steps` are (tick, all members before it, all members after it), and `who` who the members are: (half or None, sticky, victim)."""
@@ -181,29 +182,30 @@ def solve(c, tracks, twins, slime, lives, box, pl, seconds, jobs, symmetric=True
         # a piston and the one that has its place in the mirror image are the same when a round starts
         at_start = [{a for t, a, b in life.one[0] if t == race} for life in lives]; assert all(len(one) == 1 for one in at_start); at_start = [next(iter(one)) for one in at_start]; others = collections.defaultdict(list)
         for (k, i, at), m in place.items(): v = lives[k].who[i]; others[v[1], v[2], at_start[k], at].append(m)
-        for (k, i, at), m in place.items(): v = lives[k].who[i]; M.add_bool_or(~m, *others[v[1], twins[v[2]], at_start[k], turn(at)])
+        for (k, i, at), m in place.items() if 'mirror' not in OFF else (): v = lives[k].who[i]; M.add_bool_or(~m, *others[v[1], twins[v[2]], at_start[k], turn(at)])
         # the order counts at one place only: it is another coin elsewhere
         line = collections.defaultdict(lambda: new(''))
         for (k, i, at), m in place.items():
             if lives[k].over: M.add_implication(m, line[at[2] + at_start[k][0]])
-        M.add_at_most_one(line.values())
+        if 'line' not in OFF: M.add_at_most_one(line.values())
     # every move is made once
     for s in range(n):
-        for t in tracks[s].on: M.add_exactly_one([use[k] for k, life in enumerate(lives) if (s, t) in life.made])
+        for t in tracks[s].on: (M.add_at_most_one if f'{s}@{t}' in OFF else M.add_exactly_one)([use[k] for k, life in enumerate(lives) if (s, t) in life.made])
     # who moves a segment stands where a life counts on it
     movers = collections.defaultdict(dict)
     for (k, i, at), m in place.items():
         for t, a, b in lives[k].one[i]:
             if b[3] and not a[3]: movers[lives[k].who[i][2], t][k, i, at, a[0]] = m, at[1] >= 1, at[2] + a[0]
     for k, life in enumerate(lives):
-        for s, t, half, x in life.over:
+        for s, t, half, x in life.over if 'over' not in OFF else ():
             for (m, there, at), (j, X) in itertools.product(movers[s, t].values(), enumerate(range(x0, x1 + 1))):
                 if there != half or at != X + x + tracks[s].made(t): never(life.here[j], m)
     for (k, i, (y, z, x)), m in place.items():
         life = lives[k]; power, touch = collections.defaultdict(list), collections.defaultdict(list)
         for side, X, kind, s, u in around(y, z):
             bad, gives, touches = F.look(life, i, kind, s, side, X - x)
-            if bad: never(m, u)
+            if bad and 'near' in OFF: pass
+            elif bad: never(m, u)
             else:
                 for p in gives: power[p].append(u)
                 for p in touches: touch[p].append(u)
@@ -211,8 +213,8 @@ def solve(c, tracks, twins, slime, lives, box, pl, seconds, jobs, symmetric=True
             if a[5] and (t, a) not in power: power[t, a] = []
         for s, p, yes in life.touch[i]:
             if yes: touch[s, p]
-        for some in {tuple(sorted(u.index for u in some)): some for some in (*power.values(), *touch.values())}.values(): M.add_bool_or(~m, *some)
-    for lane in spots.values():
+        for some in {tuple(sorted(u.index for u in some)): some for some in (*(power.values() if 'power' not in OFF else ()), *(touch.values() if 'touch' not in OFF else ()))}.values(): M.add_bool_or(~m, *some)
+    for lane in spots.values() if 'pistons' not in OFF else ():
         for (x, k, i, m), (X, l, j, u) in itertools.combinations(lane, 2):
             if k == l and i == j and lives[k].like.count(i) == 1: continue
             if k == l and i == j: # two that go through the same: any two of them
