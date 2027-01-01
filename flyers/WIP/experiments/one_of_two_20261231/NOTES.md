@@ -106,3 +106,10 @@ The 5 bps design of October (`git show f8796bcc:flyers/WIP/experiments/five_bps_
 
 The user's idea: chunks are columns, so a flyer that goes up never crosses a border, and every piston stays in its chunk for ever. `upwards.py` turns a flyer, `upwards.rs` flies it: the 3.33 bps PL14 record with 21 segments goes up as fast, for all 256 places of the borders with 3 seeds each.
 Then what races no longer has to be at the same place along the flight. In the records a pair still fits nowhere (`cost.py .. up`: 45 places in the 3 bps flyer, 25 and 65 in two at 2.5 bps, 14 at 3.33 bps; a segment and two carriers free). Flyers made for it from the start were not tried.
+
+`graph-construct team --up` and `fit.py --up`: the halves of a team stay apart wherever they are. At 2.5 bps a pair gives **PL9 going up** (`up_2p5_pl9.flyer`, 24 blocks, 768 of 768 with its border, it breaks with others), where sideways PL10 is the least in the same box.
+PL8 does not exist with 3 segments that a half turn maps onto each other (boxes 4x4x4 and 6x4x4), nor with 5 as far as tried. That is no record: PL6 exists without pairs.
+
+**The user's graph** (two equal push-pull chains in two chunks, A at the back and I in front shared by both, the coin at both ends): `ladder.py`. At 2.5 bps it has one timing: the segments take turns with `m.m.....` and `....m.m.`, so the chains can have any length. That is the PL5 chain of `middle_20261227`, whose ends could not be closed
+before. By the count of pistons PL5 is possible everywhere if I also pulls F and G once, instead of two pushes by D and E. PL6 in tight rooms around the offsets of that chain: impossible (4 rooms and glue choices, 15 to 46 s). PL14 in the same rooms: no answer in 200 s, so this solver is too slow for 8 segments.
+Next: pairs in the builder itself, for flyers that go up.

@@ -112,6 +112,8 @@ pub struct Team<'a> {
     pub members: Vec<Member>,
     /// In this tick the first half is before the other one: only what comes of that, for a flyer that does the mirror image of it otherwise.
     pub first: Option<i32>,
+    /// The flyer goes up: chunks have no end that way, so the halves stay apart wherever they are, and no border ever comes by.
+    pub up: bool,
 }
 
 /// All that a team can get into, and what can come of each state.
@@ -129,6 +131,7 @@ impl Team<'_> {
 
     /// Is there never a border along x between these places?
     fn together(&self, answers: &Answers, x: i32, y: i32) -> Result<bool, Stop> {
+        if self.up { return Ok(true) }
         let apart = apart(self.words[0].made(self.c()));
         if x == y || (x - y).abs() >= apart { return Ok(x == y) }
         // The flyer can be built anywhere along x, so they are wherever that helps.
@@ -361,7 +364,7 @@ impl Team<'_> {
     pub fn homes(&self, class: usize, most: i32) -> Vec<Answers> {
         let member = self.members.iter().find(|m| m.class == class).expect("a class has members").clone();
         let (c, all, v) = (self.c(), self.words[0].made(self.c()), member.names[0]);
-        let alone = Team { words: self.words, twins: self.twins, members: vec![member.clone()], first: self.first };
+        let alone = Team { words: self.words, twins: self.twins, members: vec![member.clone()], first: self.first, up: self.up };
         let mut others: Answers = self.words[v].moves.iter().map(|t| (Key::Others(v, t as i32), YES)).collect();
         for s in 0..self.words.len() {
             others.extend((0..c).map(|t| (Key::Over(s, t), NO)));
@@ -527,7 +530,7 @@ mod tests {
     /// The moves that others make, the least that a team needs, and what is special about it, for all its lives that start with everybody at the same place.
     fn lives(words: &[&str], twins: &[usize], members: &[Member], t: i32, at: i32) -> Vec<(Vec<i32>, Traits)> {
         let words: Vec<Track> = words.iter().map(|w| Track::new(w.len() as i32, word(w))).collect();
-        let team = Team { words: &words, twins, members: members.to_vec(), first: None };
+        let team = Team { words: &words, twins, members: members.to_vec(), first: None, up: false };
         let start = vec![Piston { at, stage: Stage::Rest, by: None, moves: false, angry: false }; members.len()];
         team.homes(0, 3).iter().flat_map(|home| team.search(home, t, &start)).map(|one| {
             let others = one.answers.keys().filter_map(|key| if let Key::Others(_, t) = key { Some(*t) } else { None }).collect();

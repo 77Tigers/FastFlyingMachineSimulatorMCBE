@@ -27,15 +27,15 @@ class Life:
             for s, k in n.items(): self.weigh[s, t] = max(self.weigh.get((s, t), 0), k)
     def written(self, p):
         name = lambda a: tuple(tuple(a[i]) for i in p)
-        return repr((tuple(self.who[i] for i in p), sorted((t, name(a), name(b)) for t, a, b in self.steps), tuple(sorted(map(str, self.touch[i])) for i in p), sorted(self.over), self.border))
+        return repr((tuple(self.who[i] for i in p), sorted(((t, name(a), name(b)) for t, a, b in self.steps), key=repr), tuple(sorted(map(str, self.touch[i])) for i in p), sorted(self.over), self.border))
     def image(self, twins):
         turn = lambda q: (*q[:2], None if q[2] is None else twins[q[2]], *q[3:])
         return Life(self.c, [(None if h is None else not h, k, twins[v]) for h, k, v in self.who], [(t, tuple(map(turn, a)), tuple(map(turn, b))) for t, a, b in self.steps],
                     [frozenset((twins[s], x, yes) for s, x, yes in one) for one in self.touch], frozenset((twins[s], t, not half, x) for s, t, half, x in self.over), self.border, None)
 
-def ask(c, words, twins, members, most, jobs=2, timeout=600, first=None):
+def ask(c, words, twins, members, most, jobs=2, timeout=600, first=None, up=False):
     """The lives of a team, from the shared tool (kept in out/lives, by what was asked and by which version of the tool)."""
-    args = ['team', *words, '--twins', ','.join(map(str, twins)), *[x for m in members for x in ('--member', m)], '--most', str(most), '--lives', *(['--first', str(first)] if first is not None else [])]
+    args = ['team', *words, '--twins', ','.join(map(str, twins)), *[x for m in members for x in ('--member', m)], '--most', str(most), '--lives', *(['--first', str(first)] if first is not None else []), *(['--up'] if up else [])]
     name = hashlib.sha1((json.dumps(args) + str(Path(EXE).stat().st_mtime)).encode()).hexdigest()[:16]; kept = HERE / 'out/lives' / (name + '.jsonl'); kept.parent.mkdir(parents=True, exist_ok=True)
     if not kept.exists():
         r = subprocess.run([EXE, *args, '--jobs', str(jobs)], capture_output=True, text=True, timeout=timeout); assert r.returncode == 0, r.stderr
@@ -104,13 +104,14 @@ class Fit:
             self.known[key] = any(gap == 0 or out(a, b) and out(p, q) and gap + g == f or bad(f, a, b, p, q, gap) or bad(g, p, q, a, b, -gap) for t, a, b, p, q in pairs for gap in [d + p[0] - a[0]])
         return self.known[key]
 
-def solve(c, tracks, twins, slime, lives, box, pl, seconds, jobs, symmetric=True, need=None, log=False, seed=1, race=None, look=None):
+def solve(c, tracks, twins, slime, lives, box, pl, seconds, jobs, symmetric=True, need=None, log=False, seed=1, race=None, look=None, up=False, rooms=None):
     """race: twins do different things. At this tick, before which every round starts, the half with z < 1 goes first, and the layout is its own mirror image, so that the other order gives the mirror image of all this."""
     began = time.time(); F = Fit(tracks); W = E.World(dict(c=c, segments=[sorted(t.on) for t in tracks], slime=slime)); M = cp_model.CpModel(); n = len(tracks); y0, y1, z0, z1, x0, x1 = box
     room = list(itertools.product(range(y0, y1 + 1), range(z0, z1 + 1), range(x0, x1 + 1))); turn = lambda at: (1 - at[0], 1 - at[1], *at[2:])
-    glue, other, face = {}, {}, {}; new = M.new_bool_var
+    glue, other, face = {}, {}, {}; new = M.new_bool_var  # rooms: for each segment how far along the flight its blocks may be, (from, to), within the box
+    rooms = [[at for at in room if not rooms or rooms[s][0] <= at[2] <= rooms[s][1]] for s in range(n)]
     for s in range(n):
-        for at in room:
+        for at in rooms[s]:
             if symmetric and (twins[s], turn(at)) in glue:
                 o = twins[s], turn(at); glue[s, at], other[s, at] = glue[o], other[o]
                 for on, d in itertools.product((E.STILL, E.PULSE), range(6)): face[s, at, on, d] = face[(*o, on, d if d < 2 else d ^ 1)]
@@ -133,7 +134,7 @@ def solve(c, tracks, twins, slime, lives, box, pl, seconds, jobs, symmetric=True
             for f in range(n):  # no power through glue of others
                 if f == s: continue
                 for x in range(x0, x1 + 1):
-                    if W.faces(s, on, f, x - to[2]): M.add_bool_or(~v, ~glue[f, (*to[:2], x)])
+                    if (f, (*to[:2], x)) in glue and W.faces(s, on, f, x - to[2]): M.add_bool_or(~v, ~glue[f, (*to[:2], x)])
     lanes = collections.defaultdict(list)
     for kind, table in ((E.GLUE, glue), (E.SOLID, other)):
         for (s, at), v in table.items(): lanes[at[:2]].append((at[2], kind, s, v))
@@ -165,12 +166,12 @@ def solve(c, tracks, twins, slime, lives, box, pl, seconds, jobs, symmetric=True
             image = None  # which member of the turned life takes its place
             if symmetric:
                 o = lives[twin]; me = life.image(twins); image = next(j for j in range(len(o.who)) if (o.who[j], o.one[j], o.touch[j]) == (me.who[i], me.one[i], me.touch[i])); image = o.like[image]
-            for at in room:
+            for at in rooms[v]:
                 if fixed and half != (at[1] >= 1): continue
                 old = place.get((twin, image, turn(at))) if symmetric else None
                 m = old if old is not None else new(''); place[k, i, at] = m; mine.append(m); spots[at[:2]].append((at[2], k, i, m)); M.add_implication(m, use[k]); M.add_implication(m, glue[v, at])
             M.add(sum(mine) == life.like.count(i) * use[k])
-        if fixed:  # the members stand where they do as seen from each other
+        if fixed and not up:  # the members stand where they do as seen from each other
             here = [new('') for x in range(x0, x1 + 1)]; M.add(sum(here) == use[k])
             for (j, x), i in itertools.product(enumerate(range(x0, x1 + 1)), sorted(set(life.like))):
                 for y, z in itertools.product(range(y0, y1 + 1), range(z0, z1 + 1)):
@@ -199,7 +200,8 @@ def solve(c, tracks, twins, slime, lives, box, pl, seconds, jobs, symmetric=True
     for k, life in enumerate(lives):
         for s, t, half, x in life.over if 'over' not in OFF else ():
             for (m, there, at), (j, X) in itertools.product(movers[s, t].values(), enumerate(range(x0, x1 + 1))):
-                if there != half or at != X + x + tracks[s].made(t): never(life.here[j], m)
+                if up and there != half: never(use[k], m)
+                elif not up and (there != half or at != X + x + tracks[s].made(t)): never(life.here[j], m)
     for (k, i, (y, z, x)), m in place.items():
         life = lives[k]; power, touch = collections.defaultdict(list), collections.defaultdict(list)
         for side, X, kind, s, u in around(y, z):
@@ -288,7 +290,9 @@ def main():
         if name.endswith('2'): twins += [len(words) + 1, len(words)]; words += [word, word]
         else: twins.append(len(words)); words.append(word)
     most = int(get('--most', 4)); began = time.time(); teams = [(m, most, False) for m in kinds(c, words, twins, int(get('--others', 2)), '--no-chance' not in args)] + [(t.split(), int(get('--team-most', most)), True) for t in every('--team')]
-    with ThreadPoolExecutor(4) as pool: found = list(pool.map(lambda one: ask(c, words, twins, one[0], one[1]), teams))
+    if '--pairs' in args:  # a pair for every segment, on any two others
+        teams += [([f'L:{kind}:0:{v}+{a}', f'R:{kind}:0:{v}+{b}'], most, True) for v in range(len(words)) for a, b in itertools.permutations([s for s in range(len(words)) if s != v], 2) for kind in ('pull', 'push')]
+    with ThreadPoolExecutor(4) as pool: found = list(pool.map(lambda one: ask(c, words, twins, one[0], one[1], up=one[2] and '--up' in args), teams))
     lives = {}
     for (members, _, special), some in zip(teams, found):
         for life in some:
@@ -300,7 +304,7 @@ def main():
     options = [g for g in itertools.product((True, False), repeat=len(words)) if g[0]]
     if get('--glue'): options = [options[int(i)] for i in get('--glue').split(',')]
     for slime in options:
-        d = solve(c, tracks, twins, slime, list(lives), box, pl, seconds, jobs, '--free' not in args, need, '--log' in args)
+        d = solve(c, tracks, twins, slime, list(lives), box, pl, seconds, jobs, '--free' not in args, need, '--log' in args, up='--up' in args)
         if d:
             Path(out).write_text(json.dumps(d)); print('glue', slime); [print('  ', x['who'], 'makes', x['made'], x['about']) for x in d['lives']]
             print(fly(d, str(Path(out).with_suffix('.flyer')))); return

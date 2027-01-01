@@ -45,7 +45,7 @@ fn starts(team: &Team, any: bool) -> Vec<(i32, Vec<Piston>)> {
 pub fn team(options: &Options) {
     let words: Vec<Track> = options.from(0).iter().map(|w| Track::new(w.len() as i32, timing::word(&w.replace('m', "1")))).collect();
     let twins: Vec<usize> = options.get("--twins").map_or((0..words.len()).collect(), |t| t.split(',').map(|s| s.parse().expect("twins are numbers")).collect());
-    let team = Team { words: &words, twins: &twins, members: options.all("--member").map(member).collect(), first: options.number("--first") };
+    let team = Team { words: &words, twins: &twins, members: options.all("--member").map(member).collect(), first: options.number("--first"), up: options.has("--up") };
     let most = options.number("--most").unwrap_or(4);
     let all = starts(&team, options.has("--any"));
     // Everything around the classes, each with each.
