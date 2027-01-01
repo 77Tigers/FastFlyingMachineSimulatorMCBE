@@ -82,3 +82,12 @@ No record fell. Blocks too many, before and after (the best that is known for th
 **Closest of all: 3.08 bps (`bank/pl18/ring13_40_13`) has one single segment at 18, all others are at 17 or less.** The exact solver is too slow there: nearly every tick has a move, and setting up one question takes minutes (less since clashes are remembered per role and not per piston, but one free segment with 2 threads still gave no answer in 200 s). The builder found nothing in 130 s with any graph. This is the first thing to go on with.
 
 Mistakes on the way: "any graph" first forbade a piston to be carried by the glue in front of it (found as it could not find the pair of the PL10 flyer again), so where the climbs before 23:25 and the first `cost.py` runs found nothing, that says nothing; what they found is fine. The old `layout.py --loose` had the same mistake.
+
+## Goal (user, 2027-01-01): PL12 at more than 3 bps. Pistons that ride at 10 bps
+
+The user: blocks can be moved at 10 bps, unreliably. A segment that runs ahead is hard; pulling it unreliably needs two pistons, as a pull that comes too early is lost; moving *pistons* unreliably is the other way.
+A pusher cannot do it either: to push a segment again after 1 tick it has to come along with the first move, and then it is still on its way.
+`fast_ride.rs`: a piston dragged by X at tick 0 and by Y at tick 1. It gets both rides if the pusher of X has its turn before that of Y, so half of the time. With two copies crosswise over a z border **exactly one of the two gets both, 1000 of 1000** (`fast_ride.txt`), if no x border can part the pushers. Y moves on time in any case.
+
+Budget, on paper only: a shot costs 4 ticks, a ride 2, a fast one 1. Three pistons per segment at 4 moves in 13 ticks (3.08 bps) need 4/3 * 4 + 4 * 2 = 13 1/3 ticks each, so one fast ride in three rounds per piston is enough, and the coin gives one in two. At 12 ticks (3.33 bps) it would take 4 in three rounds.
+Above 3 bps every segment needs 4 pistons without this, and that is the weight.

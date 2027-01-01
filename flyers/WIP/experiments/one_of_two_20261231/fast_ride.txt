@@ -1,0 +1,3 @@
+border between the pushers: 2 blocks in 2 ticks: first Q 512, second Q 488, exactly one of them 1000 of 1000; Y did not move 0 of 2000
+all in one chunk: 2 blocks in 2 ticks: first Q 477, second Q 499, exactly one of them 522 of 1000; Y did not move 0 of 2000
+a border along x between them too: 2 blocks in 2 ticks: first Q 499, second Q 499, exactly one of them 492 of 1000; Y did not move 0 of 2000
