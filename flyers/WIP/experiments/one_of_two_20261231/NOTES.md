@@ -120,3 +120,6 @@ Next: pairs in the builder itself, for flyers that go up.
 **The user's graph: PL7 in 7 s from nothing**, 768 of 768 with its borders (the exact solver gave nothing in 200 s). The user built PL7 by hand, with 4 glue in the bottom segment; the builder gets that one to 6: 3 glue in an L, no power block, 3 pistons.
 `variants.py`: every way to share out pushes and pulls. All end at PL7. The nearest to PL6 has two chains that differ (pushes per level 1 1 2 and 1 2 2): 3 blocks too many in all of 8 seeds (`two_chains_2p5_pl7.flyer`). Pushed twice at the first level: PL9.
 Found on the way: pushers in front can take turns by chance although F and G are two arrows. The builder did not know that (one arrow from a dot could), now it does.
+From those flyers `explore --keep` (all segments stay) gets to 2 blocks too many for PL6 in 30 s; without `--keep` to one block too many, but with 4 segments and no pair.
+
+Sideways, old builder against new one, 40 seeds of 20,000 steps on `special_front_20261228/diamond.t`, where two arrows can now share a column: better 13, worse 21, PL14 or less 15 against 13 times, the only PL13 is from the new one. That may be chance; more choice for the same steps can also cost a little.
