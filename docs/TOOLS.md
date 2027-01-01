@@ -10,6 +10,7 @@ The research tools simulate with `fastsim` too. Build from the repository root:
 cargo build --release --manifest-path tools/Cargo.toml --target-dir target
 ```
 
+`python tools/boxed.py [--gb 6] [--threads 12] COMMAND..` runs anything long on your own computer inside limits that Windows enforces: memory for all that it starts together, threads, low priority. One box at a time, others wait.
 `python scripts/fast_builder.py` makes a `graph-construct` that is about 15% faster and builds the same flyers, for long searches (2 minutes).
 
 The tools crate has clippy's `all` and `pedantic` lints on (`[lints.clippy]` in

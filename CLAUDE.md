@@ -16,6 +16,8 @@ If it cannot show what you need, extend it or the page. Look at every picture be
 
 **Run the tests on your own computer before a push.** GitHub only runs them when something comes into master (or by hand), and that run has to pass: every `git push` says how the last one ended, so repair it if it failed. Never wait for a run. A test that needs a new package needs it in `.github/workflows/tests.yml` too.
 
+**Long jobs run in a box**: `python tools/boxed.py COMMAND..` (builds, searches, comparisons, everything over a minute). On 1 January 2027 searches side by side took all memory, and other programs on the laptop crashed.
+
 **General solutions work better.** Nothing that is made for one push limit, one speed or one timing (14, 12 ticks, mmmmww) if it can be made for all of them: the limit and the timing come from the flyer.
 
 **Never leave data where it gets deleted** if it could be useful later: not in a temporary folder, not only in the folder of an agent. An `out/` folder of the experiment is fine, git ignores it but it stays on the computer. Git itself must stay small: only small packed logs that others
