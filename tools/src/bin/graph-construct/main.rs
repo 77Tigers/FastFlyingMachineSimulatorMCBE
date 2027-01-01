@@ -45,8 +45,8 @@ const COMMANDS: &[Command] = &[
         flags: &["--why", "--many"], values: &[], run: show::estimate,
     },
     Command {
-        name: "options", usage: "MOVES CYCLE RESTS [even]", help: "all words, and the pushes and pulls that are possible between any two of them, as JSON",
-        flags: &[], values: &[], run: show::options,
+        name: "options", usage: "MOVES CYCLE RESTS [even] [--up]", help: "all words, and the pushes and pulls that are possible between any two of them, as JSON. --up: for a flyer that goes up, with the pairs",
+        flags: &["--up"], values: &[], run: show::options,
     },
     Command { name: "timing", usage: "FLYER", help: "the timing of a flyer, as `build` reads it", flags: &[], values: &[], run: show::timing },
     Command {
@@ -85,6 +85,11 @@ const COMMANDS: &[Command] = &[
         name: "team", usage: "WORD.. --member HALF:pull|push:CLASS:VICTIM+SEGMENT..  [--member ..]... [--twins 1,0,2] [--most N] [--any] [--lives] [--first TICK] [--up]",
         help: "what pistons can do together between segments with these words (m......), whatever the order of updates, as JSON lines: what has to touch them (the first is the least), the moves that they always make, the ticks at which the order decides. HALF: L or R of a chunk border along z. Members of one CLASS have the same around them, and SEGMENTs say which is which. --twins: segments that a half turn maps onto each other. --most: glue (1) and power (2) per class (4). --any: they may start in the middle of something. --lives: with all states, and for all surroundings. --up: for a flyer that goes up, which no border ever comes by. --first: in this tick the L half goes first (for a flyer that does the mirror image otherwise)",
         flags: &["--any", "--lives", "--up"], values: &["--member", "--first", "--twins", "--most", "--jobs"], run: team::team,
+    },
+    Command {
+        name: "pairs", usage: "MOVES CYCLE [even]",
+        help: "all pairs of pistons that a flyer that goes up can have, over a chunk border, as JSON lines: two carriers that move alike, and when they go one of the two fires and the other one goes along. Each victim once, not for every time in the cycle",
+        flags: &[], values: &[], run: team::pairs,
     },
     Command { name: "fuzz", usage: "N FLYER... [--why]", help: "changes each flyer N times at random: does the physics agree with the simulator?", flags: &["--why"], values: &[], run: fuzz::fuzz },
 ];

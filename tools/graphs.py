@@ -17,11 +17,11 @@ def parse(said):
     return words, dict(arrows)
 
 
-def text(graph):
-    """Segments that nobody moves are moved from outside (`given`): then the graph is a piece of a flyer."""
+def text(graph, up=False):
+    """`up`: of a flyer that goes up. Segments that nobody moves are moved from outside (`given`): then the graph is a piece of a flyer."""
     words, arrows = graph
     moved = {v for v, _, _ in arrows}
-    return ''.join(f'word {w}\n' for w in words) + ''.join(f'arrow {v} {kind} {s} {n}\n' for (v, kind, s), n in sorted(arrows.items())) + ''.join(f'given {v}\n' for v in range(len(words)) if v not in moved)
+    return 'up\n' * up + ''.join(f'word {w}\n' for w in words) + ''.join(f'arrow {v} {kind} {s} {n}\n' for (v, kind, s), n in sorted(arrows.items())) + ''.join(f'given {v}\n' for v in range(len(words)) if v not in moved)
 
 
 def some(rng, usual):
@@ -60,13 +60,13 @@ def whole(graph):
 open_ones = threading.local()  # one program per thread that stays open: what it worked out about the words of one graph helps with the next
 
 
-def estimate(exe, graph):
+def estimate(exe, graph, up=False):
     """What `graph-construct estimate` says of a graph with its timing, None if it cannot tell: `loads`, what every segment should weigh; `burden`, to choose by between graphs that are not built yet (lower is better); `strain`, per arrow how much it pulls the flyer apart; and more."""
     if not hasattr(open_ones, 'p') or open_ones.p.poll() is not None:
         open_ones.p = subprocess.Popen([exe, 'estimate', '--many'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
     words, p = graph[0], open_ones.p
     arrows = [line for line in text(graph).splitlines() if line.startswith('arrow')]
-    p.stdin.write('\n'.join([f"graph {len(words)} {words[0].count('1')} {len(words[0])}", *arrows, 'words ' + ' '.join(words), 'end']) + '\n')
+    p.stdin.write('\n'.join([f"graph {len(words)} {words[0].count('1')} {len(words[0])}", *['up'] * up, *arrows, 'words ' + ' '.join(words), 'end']) + '\n')
     p.stdin.flush()
     return json.loads(p.stdout.readline() or 'null')
 
@@ -76,10 +76,10 @@ def loads_of(exe, graph):
     return said and said['loads']
 
 
-def build(exe, graph, steps, seed, path, builders=8, old=None, seconds=None):
+def build(exe, graph, steps, seed, path, builders=8, old=None, seconds=None, up=False):
     """The loads of the flyer that it writes to PATH.flyer, or None. `steps`: for a flyer of 10 segments, larger ones get more in proportion. `builders`: threads, 1 if many builds go on at the same time. `old`: a flyer to go on from, the graph may be another one. `seconds`: gives up after so long (subprocess.TimeoutExpired)."""
     with open(path + '.t', 'w') as f:
-        f.write(text(graph))
+        f.write(text(graph, up))
     try:
         said = subprocess.run([exe, 'build', '--timing', path + '.t', '--steps', str(steps * len(graph[0]) // 10), '--seed', str(seed), '--builders', str(builders), '-o', path + '.flyer', *(['--from', old] if old else [])], capture_output=True, text=True, timeout=seconds).stdout
     finally:
@@ -99,11 +99,12 @@ def rows_of(log):
 
 
 class Space:
-    """What can move whom at one speed, with all words that there are."""
+    """What can move whom at one speed, with all words that there are. `up`: for flyers that go up, which can have pairs of pistons over a chunk border."""
 
-    def __init__(self, exe, moves, cycle):
-        said = json.loads(subprocess.run([exe, 'options', str(moves), str(cycle), str(cycle), 'even'], capture_output=True, text=True, check=True).stdout)
-        self.exe, self.m, self.cycle = exe, moves, cycle
+    def __init__(self, exe, moves, cycle, up=False):
+        # In an odd cycle every segment gets to odd ticks.
+        said = json.loads(subprocess.run([exe, 'options', str(moves), str(cycle), str(cycle), 'all' if cycle % 2 else 'even', *['--up'] * up], capture_output=True, text=True, check=True).stdout)
+        self.exe, self.m, self.cycle, self.up = exe, moves, cycle, up
         self.words = [w.replace('m', '1').replace('.', '0') for w in said['words']]
         self.number = {w: i for i, w in enumerate(self.words)}
         self.by = dict(push=collections.defaultdict(set), pull=collections.defaultdict(set))  # (source, victim): the ticks at which it can
@@ -112,6 +113,9 @@ class Space:
         self.bumps = collections.defaultdict(list)  # (source, victim): sets of ticks at which a block of the source pushes it, without a piston; all of a set or none
         for o in said.get('bumps', ()):
             self.bumps[o['x'], o['y']].append(set(o['ticks']))
+        self.pairs = collections.defaultdict(list)  # victim: (kind, source, two ticks): the two moves that pistons on two segments with the word of the source make together
+        for o in said.get('pairs', ()):
+            self.pairs[o['y']].append((o['kind'], o['x'], tuple(o['ticks'])))
         in_a_row = {''.join('1' if (t - s) % cycle in range(0, 2 * moves, 2) else '0' for t in range(cycle)) for s in range(cycle)}
         self.plain = [i for i, w in enumerate(self.words) if w in in_a_row]  # the words that make all moves in a row
 
@@ -145,14 +149,40 @@ class Space:
                         return True
                 return False
 
-            if len(slots) != len(ticks) or not all(place(i, set()) for i in range(len(slots))):
+            if len(slots) != len(ticks):
                 return None
+            if not all(place(i, set()) for i in range(len(slots))):
+                two = self.in_pairs(words, v, slots)
+                if not two:
+                    return None
+                made.update({(v, t): slot for t, slot in two.items()})
+                continue
             made.update({(v, t): slots[i] for t, i in got.items()})
         for copies, ticks in self.copies(words):  # equal copies share out their moves alike
             alike = self.unfold(copies, ticks, self.first(copies, (words, made)))
             if self.graph(alike)[1] == graph[1]:
                 return alike
         return words, made
+
+    def in_pairs(self, words, v, slots):
+        """The same for one segment whose moves need pairs: who makes each move, or None."""
+        todo = [({}, tuple(slots))]
+        while todo:
+            got, left = todo.pop()
+            t = next((t for t in self.moves(words[v]) if t not in got), None)
+            if t is None:
+                return got
+            for kind, s in set(left):
+                rest = list(left)
+                rest.remove((kind, s))
+                if t in self.can(kind, words[s], words[v]):
+                    todo.append(({**got, t: (kind, s)}, tuple(rest)))
+                for how, x, both in self.pairs[words[v]]:
+                    if how == kind and x == words[s] and t in both:
+                        other = both[both[0] == t]
+                        todo += [({**got, t: (kind, s), other: (kind, z)}, tuple(rest[:i] + rest[i + 1:]))
+                                 for i, (k, z) in enumerate(rest) if k == kind and z != s and words[z] == x and other not in got]
+        return None
 
     def later(self, word, ticks):
         w = self.words[word]
@@ -208,6 +238,8 @@ class Space:
             if rng.random() < .5:
                 return done()
             loads = None
+        if self.pairs and rng.random() < .3:  # a pair makes two moves of some segment
+            return self.paired(words, made, copies, ticks, rng) and done()
         load = loads and [max(loads[v::size]) for v in range(size)]
         heavy = [i for i, l in enumerate(load) if l == max(load)] if load else []
         for _ in range(1 + some(rng, .75)):
@@ -229,6 +261,20 @@ class Space:
             for t in can:
                 made[v, t] = (how, (b, s))
         return done()
+
+    def paired(self, words, made, copies, ticks, rng):
+        """Lets two segments that move alike make two moves of a segment as a pair; False if none are near."""
+        v = rng.randrange(len(words))
+        near = sorted(x for x in self.near(made, copies, v, 2 + some(rng, 1)) if x != (0, v))
+        alike = collections.defaultdict(list)
+        for b, s in near:
+            alike[self.later(words[s], b * ticks)].append((b, s))
+        can = [(kind, both, one, two) for kind, x, both in self.pairs[words[v]] for one in alike[x] for two in alike[x] if one != two]
+        if not can:
+            return False
+        kind, both, *who = rng.choice(can)
+        made.update({(v, t): (kind, s) for t, s in zip(both, who)})
+        return True
 
     def shorter(self, words, made, rng):
         """A unit without one segment that moves nobody."""
@@ -253,9 +299,9 @@ class Space:
 
     def design(self, size, rng):
         """A random graph with few partners per segment, as a partner weighs about one block, however many moves the two make for each other: a tree of pushes from one root that is only pulled, and the moves that are left are made by whoever costs least.
-        Half of them are several equal copies of such a tree, each some ticks after the one before: one tree often lacks start times that a copy of it has. Copies at the same time would lend each other nothing. (inner graph, cost), or None if this try gave none."""
+        Half of them are several equal copies of such a tree, each some ticks after the one before: one tree often lacks start times that a copy of it has. Copies at the same time lend each other nothing but the other half of a pair. (inner graph, cost), or None if this try gave none."""
         copies = 1 if rng.random() < .5 else 2 + some(rng, 1)
-        ticks = [t for t in range(2, self.cycle, 2) if copies * t % self.cycle == 0]
+        ticks = [t for t in range(0 if self.pairs else 2, self.cycle, 2) if copies * t % self.cycle == 0]
         copies, ticks = (copies, rng.choice(ticks)) if ticks else (1, 0)
         size = max(1, round(size / copies))
         nodes = self.tree(size, rng, some(rng, size / 10))
@@ -309,13 +355,25 @@ class Space:
         total = 0
         others = [(b, s, self.later(w, b * ticks)) for b in range(copies) for s, (w, _) in enumerate(nodes)]
         for v, t in todo:
+            if (v, t) in made:
+                continue  # the other half of a pair
             # A puller stands in front, a pusher behind; the root is never pushed.
             can = [('pull', b, s, reach(v, s)) for b, s, w in others if (b, s) != (0, v) and depth[v] <= depth[s] and t in pull[w, nodes[v][0]]]
             can += [('push', b, s, reach(s, v)) for b, s, w in others if (b, s) != (0, v) and v and depth[s] <= depth[v] and t in push[w, nodes[v][0]]]
-            if not can:
+            two = [(how, one, other, both[both[0] == t]) for how, x, both in self.pairs[nodes[v][0]] if how == 'pull' and t in both and (v, both[both[0] == t]) not in made
+                   for one in others for other in others if one != other and one[2] == other[2] == x and min(depth[one[1]], depth[other[1]]) >= depth[v] and (0, v) not in (one[:2], other[:2])]
+            if not can and not two:
                 return None
             more = lambda one: 0 if one[1:3] in friends[v] else min(1, len(friends[one[2]]) - 1) + .5 * max(0, len(friends[one[2]]) - 2) + one[3]
-            how, b, s, far = min(can, key=lambda one: (more(one), depth[one[2]]))
+            cost = lambda pair: sum(more((pair[0], b, s, reach(v, s))) for b, s, _ in pair[1:3]) / 2  # for two moves
+            best = min(two, key=cost, default=None)
+            if best and (not can or cost(best) < min(map(more, can))):
+                how, (b, s, _), (b2, s2, _), t2 = best
+                made[v, t2], far = (how, (b2, s2)), reach(v, s) + reach(v, s2)
+                friends[v].add((b2, s2))
+                friends[s2].add((-b2 % copies, v))
+            else:
+                how, b, s, far = min(can, key=lambda one: (more(one), depth[one[2]]))
             made[v, t] = (how, (b, s))
             total += far
             friends[v].add((b, s))

@@ -507,9 +507,6 @@ impl Racer {
     }
 }
 
-/// A racer has at most so much around it, see `weight`: power, glue that brings it, and one block of glue more.
-const AROUND: i32 = 4;
-
 /// What `racers` found so far. It is the same at whatever time of the cycle, and takes seconds: so it is worked out once per two words and whether the victim is pulled.
 #[derive(Default)]
 pub struct Racers(Mutex<HashMap<(bool, Bits, Bits, i32), Arc<OnceLock<Vec<Racer>>>>>);
@@ -527,29 +524,71 @@ impl Racers {
     }
 }
 
-/// All that such pistons can do between a victim and a carrier that move like this. The other one of both may have a carrier that moves in another way, as all that either has to know of it is who was first.
+/// All that such pistons can do between a victim and a carrier that move like this, with power from some third segment (which may move like one of them). The other one of both may have a carrier that moves in
+/// another way, as all that either has to know of it is who was first.
 fn racers(heading: Heading, victim: &Track, carrier: &Track, pull: bool) -> Vec<Racer> {
     if !heading.has_borders() { return vec![]; }
-    let words = [victim.clone(), carrier.clone(), carrier.clone()];
-    let member = |half: bool| Member { half, sticky: pull, class: 0, names: vec![0, 1 + usize::from(half)] };
-    let team = Team { words: &words, twins: &[0, 2, 1], members: vec![member(false), member(true)], first: None, up: true };
     let c = victim.c;
-    // Where both can be when the carriers go: where the first one can fire.
-    let starts: Vec<(i32, i32)> = (0..c).filter(|&t| carrier.goes(t)).flat_map(|t| {
-        let holds = if pull { 0..c - 4 } else { 0..1 };
-        holds.map(move |hold| (t, Shot { fire: t, hold }.hits(pull)))
-    }).filter(|&(_, hit)| victim.goes(hit)).map(|(t, hit)| (t, victim.made(hit) + if pull { 2 } else { -1 })).collect();
-    if starts.is_empty() { return vec![]; }
-    let mut out = vec![];
-    for home in team.homes(0, AROUND) {
-        for &(t, at) in &starts {
-            let rest = Piston { at, stage: Stage::Rest, by: None, moves: false, angry: false };
-            out.extend(team.search(&home, t, &[rest, rest]).iter().filter_map(|found| racer(&team, found, t, rest)));
-        }
-    }
+    let powers: Vec<Track> = super::schedule::words(c as usize, victim.moves.count(), usize::MAX / 4).into_iter().map(|moves| Track::new(c, moves)).collect();
+    let mut out: Vec<Racer> = rounds(victim, carrier, pull).iter().filter_map(|(tick, at, glue)| {
+        let rest = Piston { at: *at, stage: Stage::Rest, by: None, moves: false, angry: false };
+        powers.iter().flat_map(|power| [Key::Pulse, Key::Still].map(|kind| (power, kind))).find_map(|(power, kind)| {
+            let words = [victim.clone(), carrier.clone(), carrier.clone(), power.clone()];
+            let member = |half: bool| Member { half, sticky: pull, class: 0, names: vec![0, 1 + usize::from(half), 3] };
+            let team = Team { words: &words, twins: &[0, 2, 1, 3], members: vec![member(false), member(true)], first: None, up: true };
+            let home = glue.iter().copied().chain([kind(0, 2, at - power.made(*tick))]).map(|key| (key, YES)).collect();
+            team.search(&home, *tick, &[rest, rest]).iter().find_map(|found| racer(&team, found, *tick, rest))
+        })
+    }).collect();
     out.sort();
     out.dedup();
     out
+}
+
+/// Where two pistons can be when their carriers go, and the glue around them, so that one of them can fire then and the other one go along, and both are back at the same place after a cycle.
+/// Only what follows from when everything moves: `racers` finds out if it works whatever the order is.
+fn rounds(victim: &Track, carrier: &Track, pull: bool) -> BTreeSet<(i32, i32, BTreeSet<Key>)> {
+    let (c, all) = (victim.c, victim.made(victim.c));
+    // How far the piston is behind the glue that it acts on.
+    let gap = |t: i32, at: i32| victim.made(t) - at;
+    let near = if pull { -2 } else { 1 };
+    /// What is known of the glue so far.
+    type Glue = BTreeMap<Key, bool>;
+    // The ways from tick t on, at rest: whether it has fired, and the glue that all of that needs.
+    struct Way { t: i32, at: i32, fired: bool, glue: Glue }
+    let go = |tick: i32, start: i32, first: bool, glue: &Glue| {
+        let (mut out, mut todo) = (vec![], vec![Way { t: tick, at: start, fired: false, glue: glue.clone() }]);
+        while let Some(Way { t, at, fired, glue }) = todo.pop() {
+            if t >= tick + c {
+                if t == tick + c && at == start + all && fired { out.push(glue); }
+                continue;
+            }
+            // It fires in this tick, before anyone goes.
+            if !fired && (t == tick) == first {
+                let hits: Vec<i32> = if pull { (t + 2..tick + c - 1).collect() } else { vec![t] };
+                todo.extend(hits.into_iter().filter(|&hit| victim.goes(hit) && gap(hit, at) == near).map(|hit| Way { t: if pull { hit + 2 } else { t + 4 }, at, fired: true, glue: glue.clone() }));
+            }
+            if t == tick && first { continue; }
+            // Or it goes with one that touches it, or none does.
+            let pushed = victim.goes(t) && gap(t, at) == if pull { -1 } else { 1 };
+            if pushed && !pull { continue; }
+            let keys: Vec<Key> = [(0, victim), (1, carrier)].into_iter().filter(|one| one.1.goes(t) && !(one.0 == 0 && pushed)).map(|(n, word)| Key::Carry(0, n, at - word.made(t))).collect();
+            for some in 0..1 << keys.len() {
+                let mut glue = glue.clone();
+                let touches = |k: usize| some >> k & 1 == 1;
+                if (0..keys.len()).any(|k| *glue.entry(keys[k]).or_insert(touches(k)) != touches(k)) { continue; }
+                let goes = pushed || some > 0;
+                if t == tick && !goes { continue; }
+                todo.push(Way { t: t + if goes { 2 } else { 1 }, at: at + i32::from(goes), fired, glue });
+            }
+        }
+        out
+    };
+    (0..c).filter(|&t| carrier.goes(t)).flat_map(|tick| (victim.made(tick) - all - 2..=victim.made(tick) + all + 2).map(move |at| (tick, at))).flat_map(|(tick, at)| {
+        // The one that goes along is taken by its carrier.
+        let glue = Glue::from([(Key::Carry(0, 1, at - carrier.made(tick)), true)]);
+        go(tick, at, false, &glue).iter().flat_map(|glue| go(tick, at, true, glue)).map(|glue| (tick, at, glue.into_iter().filter(|one| one.1).map(|one| one.0).collect())).collect::<Vec<_>>()
+    }).collect()
 }
 
 /// What the first of two twins does in these lives, if each round begins with both at rest here, and the order only decides which of them fires now.
@@ -651,6 +690,8 @@ mod tests {
         assert_eq!(found.iter().map(|one| (one.tick, one.hits(8, true))).collect::<Vec<_>>(), [(6, [0, 2])]);
         let Racer { first, second, .. } = &found[0];
         assert!(!first.0.has(6) && second.0.has(6) && first.1 == Shot { fire: 6, hold: 0 } && second.1 == Shot { fire: 0, hold: 0 });
+        // With power from a segment that moves in another way there are more.
+        assert_eq!(racers(Heading::Up, &track("101000101000"), &track("000010101010"), true).iter().map(|one| one.hits(12, true)).collect::<Vec<_>>(), [[0, 2]]);
         assert!(racers(Heading::Sideways, &track("10100000"), &track("00001010"), true).is_empty());
     }
 

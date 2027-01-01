@@ -4,6 +4,7 @@ use super::behaviours::{behaviours, Behaviour, Job};
 use super::bits::{covers, Bits};
 use super::physics::{Shot, Track, World};
 use super::plan::Near;
+use super::team::Racer;
 use std::collections::HashSet;
 
 /// Ways with up to so many blocks of glue beside a piston are compared. Ones with more only count if there are none with fewer.
@@ -28,6 +29,17 @@ pub struct Way {
     pub glue: Vec<Near>,
     /// Per course and per segment: the ticks at which that carries it.
     pub rides: Vec<Vec<Bits>>,
+    /// Is it one of a pair? Then it goes in the first of two courses or in the second one, and the other piston in the other.
+    pub pair: Option<Toss>,
+}
+
+/// What decides about a pair (see `team::Racer`), on the clock of a `Way`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Toss {
+    /// When both carriers go and one of the two fires.
+    pub tick: i32,
+    /// What the piston does in the other course, in the same cycle as that or the next one: when it fires, and how much longer than needed it stays out.
+    pub other: Shot,
 }
 
 impl Way {
@@ -57,7 +69,7 @@ impl Way {
             }
             rides
         }).collect();
-        Way { bump: false, hold, lead, contact: contact.dx, courses: does.courses.clone(), shoves: does.shoves.clone(), glue: there.into_iter().filter(|near| *near != contact).collect(), rides }
+        Way { bump: false, hold, lead, contact: contact.dx, courses: does.courses.clone(), shoves: does.shoves.clone(), glue: there.into_iter().filter(|near| *near != contact).collect(), rides, pair: None }
     }
 
     /// A block of segment 1 that pushes segment 0 at tick 0 when both move, if it is never in the way.
@@ -65,7 +77,7 @@ impl Way {
         let mut pushes = world.bumps(1, 0, 1).filter(|pushes| pushes.has(0))?;
         pushes.remove(0);
         let behind = Near { segment: 1, side: false, dx: 0 };
-        Some(Way { bump: true, hold: 0, lead: 0, contact: 1, courses: vec![Bits::default()], shoves: pushes, glue: vec![behind], rides: vec![vec![Bits::default(); world.segments.len()]] })
+        Some(Way { bump: true, hold: 0, lead: 0, contact: 1, courses: vec![Bits::default()], shoves: pushes, glue: vec![behind], rides: vec![vec![Bits::default(); world.segments.len()]], pair: None })
     }
 
     /// Is segment 1 the last one to carry it before it fires, besides its victim? If it can go in several ways, at least in one of them.
@@ -111,6 +123,28 @@ fn lead(pull: bool, hold: i32) -> i32 {
 /// The glue that it acts on, from where it fires.
 fn contact(words: &[Track], pull: bool, hold: i32) -> Near {
     Near { segment: 0, side: false, dx: if pull { -2 - words[0].made(0) + words[0].made(-2 - hold) } else { 1 } }
+}
+
+/// The ways of the pistons of pairs to make the move of segment 0 at tick 0, if segment 1 brings one of both. The other one makes another move.
+pub fn pairs(victim: &Track, carrier: &Track, pull: bool, racers: &[Racer]) -> Vec<Way> {
+    let c = victim.c;
+    racers.iter().flat_map(|one| [(one, &one.first, &one.second), (one, &one.second, &one.first)]).filter(|(_, own, _)| own.1.hits(pull).rem_euclid(c) == 0).map(|(one, own, other)| {
+        let (Shot { hold, .. }, shot) = (own.1, other.1);
+        let lead = lead(pull, hold);
+        // Ticks before it fires are in the cycle before.
+        let before = (-lead - one.tick).rem_euclid(c);
+        let rode = (0..before).filter(|ago| own.0.has((one.tick + ago).rem_euclid(c) as usize)).count() as i32;
+        // It is beside the glue of its carrier when that goes.
+        let dx = carrier.made(one.tick + before) - carrier.made(one.tick) - rode;
+        let rides = [own, other].map(|(moves, _)| {
+            let (with, without): (Bits, Bits) = (moves.iter().filter(|&t| carrier.goes(t as i32)).collect(), moves.iter().filter(|&t| !carrier.goes(t as i32)).collect());
+            vec![without, with]
+        });
+        Way {
+            bump: false, hold, lead, contact: contact(std::slice::from_ref(victim), pull, hold).dx, courses: vec![own.0.clone(), other.0.clone()], shoves: Bits::default(),
+            glue: vec![Near { segment: 1, side: true, dx }], rides: rides.into(), pair: Some(Toss { tick: one.tick, other: shot }),
+        }
+    }).collect()
 }
 
 /// All ways to make the move of segment 0 at tick 0 with a piston that segment 1 brings, and that fires only then. The others may carry it too. `shoves`:

@@ -8,13 +8,14 @@ sys.path.append(str(Path(__file__).resolve().parents[1] / 'tools'))
 import graphs
 
 
-def space(words, push, pull, bumps=()):
+def space(words, push, pull, bumps=(), pairs=()):
     """A Space with these words and these tables {(source, victim): ticks}, without asking the builder for them."""
     made = object.__new__(graphs.Space)
     made.words, made.m, made.cycle = words, words[0].count('1'), len(words[0])
     made.number, made.plain = {w: i for i, w in enumerate(words)}, list(range(len(words)))
     made.by = dict(push=collections.defaultdict(set, push), pull=collections.defaultdict(set, pull))
     made.bumps = collections.defaultdict(list, bumps)
+    made.pairs = collections.defaultdict(list, pairs)
     return made
 
 
@@ -50,6 +51,22 @@ class Bumps(unittest.TestCase):
                 if any(pushed.values()):
                     self.assertEqual(s.graph(new)[1][next((v, 'push', new[1][v, 0][1]) for v in pushed if pushed[v])], 2)
         self.assertGreater(seen, 10)
+
+
+class Pairs(unittest.TestCase):
+    """Segment 0 gets both of its moves from two segments that move alike, and only as a pair."""
+    def setUp(self):
+        self.space = space(['1010', '0101'], push={(0, 1): {1, 3}}, pull={}, pairs={0: [('pull', 1, (0, 2))]})
+
+    def test_the_two_moves_of_a_pair_come_from_two_segments(self):
+        arrows = {(1, 'push', 0): 2, (2, 'push', 0): 2}
+        _, made = self.space.inner((['1010', '0101', '0101'], {(0, 'pull', 1): 1, (0, 'pull', 2): 1, **arrows}))
+        self.assertEqual({made[0, 0], made[0, 2]}, {('pull', 1), ('pull', 2)})
+        self.assertIsNone(self.space.inner((['1010', '0101', '0101'], {(0, 'pull', 1): 2, **arrows})))
+
+    def test_a_root_can_be_pulled_by_a_pair(self):
+        (_, made), _ = self.space.dress([(0, None), (1, 0), (1, 0)])
+        self.assertEqual({made[0, 0], made[0, 2]}, {('pull', (0, 1)), ('pull', (0, 2))})
 
 
 class Copies(unittest.TestCase):

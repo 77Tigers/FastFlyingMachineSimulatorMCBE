@@ -1,9 +1,11 @@
 //! When can every move of a carry graph happen? Finds a word for every segment, so that each arrow can make its number of moves, no move is made
 //! twice and every piston has a possible source of power. A word is the set of ticks at which a segment starts a move (each takes 2 ticks).
 use super::bits::Bits;
-use super::physics::{Track, World};
+use super::physics::{Shot, Track, World};
 use super::behaviours::{reachable, Job};
-use super::ways::{ways, Way};
+use super::borders::Heading;
+use super::team::Racers;
+use super::ways::{pairs, ways, Way};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -120,6 +122,8 @@ pub struct Kinds {
     pub shoves: bool,
     /// Those that other segments carry for a part of the cycle: so many in a timing at most.
     pub others: usize,
+    /// Those of pairs, which count on the order of chunks: only for flyers that have borders to put between them.
+    pub heading: Heading,
 }
 
 impl Kinds {
@@ -243,6 +247,7 @@ struct Tables {
     /// Are there no other words?
     all: bool,
     known: RefCell<Known>,
+    racers: Racers,
 }
 
 /// What was worked out so far.
@@ -284,6 +289,7 @@ impl Tables {
             turns,
             turned,
             known: RefCell::default(),
+            racers: Racers::default(),
         }
     }
 
@@ -312,7 +318,11 @@ impl Tables {
             return Rc::clone(ways);
         }
         let turned: Vec<Track> = key.1.iter().map(|&w| self.turned[w].clone()).collect();
-        let found = Rc::new(ways(&turned, pull, self.kinds.shoves).into_iter().filter(|way| self.kinds.has(way)).map(Rc::new).collect::<Vec<_>>());
+        let mut found: Vec<Way> = ways(&turned, pull, self.kinds.shoves).into_iter().filter(|way| self.kinds.has(way)).collect();
+        if let ([victim, carrier], 1) = (&turned[..], self.rounds) {
+            found.extend(pairs(victim, carrier, pull, &self.racers.get(self.kinds.heading, victim, carrier, pull)));
+        }
+        let found = Rc::new(found.into_iter().map(Rc::new).collect::<Vec<_>>());
         self.known.borrow_mut().ways.insert(key, Rc::clone(&found));
         found
     }
@@ -399,7 +409,7 @@ fn lower(mut a: Vec<u8>, b: Vec<u8>) -> Vec<u8> {
 
 /// Where the power of a piston can come from (nowhere if there is no piston), that makes a move at tick t in this way.
 fn sources(way: &Way, t: i32, victim: &Track, words: &[&Track], rounds: i32) -> Vec<Source> {
-    let (n, off) = (rounds * victim.c, 2 + way.hold);
+    let n = rounds * victim.c;
     let e = t - way.lead;
     let mut found = vec![];
     if way.bump {
@@ -407,26 +417,41 @@ fn sources(way: &Way, t: i32, victim: &Track, words: &[&Track], rounds: i32) -> 
     }
     for (z, word) in words.iter().enumerate() {
         for observer in [false, true] {
-            let on = |tau: i32| if observer { word.goes(e + tau - 2) } else { !word.goes(e + tau - 1) };
+            let on = |tick: i32| if observer { word.goes(tick - 2) } else { !word.goes(tick - 1) };
             let mut races = vec![];
-            let good = on(0) && way.courses.iter().all(|course| {
-                let mine = |tau: i32| course.has((tau - way.lead).rem_euclid(n) as usize);
-                // How far they are at tick `tau`: the power, its victim and itself.
+            // In this course, if it fires at tick e and stays out for so long. `toss`: the tick at which the other one of its pair may have fired.
+            let mut works = |course: &Bits, e: i32, hold: i32, toss: Option<i32>| {
+                let off = 2 + hold;
+                let mine = |tick: i32| course.has((tick - t).rem_euclid(n) as usize);
+                // How far they are then: the power, its victim and itself.
                 let (mut dz, mut dy, mut p) = (0, 0, 0);
-                (0..n).all(|tau| {
+                on(e) && (e..e + n).all(|tick| {
+                    let tau = tick - e;
                     // It stays out as long as it has power.
-                    let mut ok = !(tau > 1 && tau < off && (dz != p || !on(tau)));
-                    if (tau == off || tau > off + 1) && dz == p && on(tau) && !mine(tau - 1) {
+                    let mut ok = !(tau > 1 && tau < off && (dz != p || !on(tick)));
+                    let taken = toss.is_some_and(|toss| (tick - toss).rem_euclid(n) == 0 && mine(tick));
+                    if (tau == off || tau > off + 1) && dz == p && on(tick) && !mine(tick - 1) && !taken {
                         // A pusher may ride its victim away then.
-                        let race = way.lead == 0 && mine(tau) && way.contact + dy - p == 1 && !way.shoves.has((tau - way.lead).rem_euclid(n) as usize);
-                        if tau > off && race { races.push((e + tau).rem_euclid(word.c)); } else { ok = false; }
+                        let race = way.lead == 0 && mine(tick) && way.contact + dy - p == 1 && !way.shoves.has((tick - t).rem_euclid(n) as usize);
+                        if tau > off && race { races.push(tick.rem_euclid(word.c)); } else { ok = false; }
                     }
-                    dz += i32::from(word.goes(e + tau));
-                    dy += i32::from(victim.goes(e + tau));
-                    p += i32::from(mine(tau));
+                    dz += i32::from(word.goes(tick));
+                    dy += i32::from(victim.goes(tick));
+                    p += i32::from(mine(tick));
                     ok
                 })
-            });
+            };
+            let good = if let Some(toss) = way.pair {
+                // Both are at the same place when the carriers go, and have their power from the same block.
+                let (tick, mut all) = (t + toss.tick, way.courses.iter().zip([Shot { fire: -way.lead, hold: way.hold }, toss.other]));
+                all.all(|(course, shot)| {
+                    let e = tick + (t + shot.fire - tick).rem_euclid(n);
+                    let rode = (tick..e).filter(|u| course.has((u - t).rem_euclid(n) as usize)).count() as i32;
+                    word.made(e) - word.made(tick) == rode && works(course, e, shot.hold, Some(tick))
+                })
+            } else {
+                way.courses.iter().all(|course| works(course, e, way.hold, None))
+            };
             if good {
                 races.sort_unstable();
                 races.dedup();
@@ -447,8 +472,9 @@ pub fn plain_ways(victim: &Track, source: &Track, t: i32, pull: bool) -> Vec<Way
 /// All arrows that can exist between segments with words of `moves` moves in `c` ticks and at most `rests` rests, if `even` only words that move
 /// on even ticks: what `tools/graph_search.py` starts from, as JSON. Per move of y that a piston of x can make, in each way: how far `ahead` of x y
 /// is, when both carry the piston, whether y powers it itself (`own`: then when another piston has to have pushed first), and what else can. The `bumps` are the
-/// moves of y that a block of x makes, which is right behind it then: all of `ticks`, or none.
-pub fn options(moves: usize, c: i32, rests: usize, even: bool) -> String {
+/// moves of y that a block of x makes, which is right behind it then: all of `ticks`, or none. The `pairs`, if the flyer goes up: the two moves of y that two pistons make, each on a segment
+/// with word x, and the tick at which those go and one of both fires.
+pub fn options(moves: usize, c: i32, rests: usize, even: bool, heading: Heading) -> String {
     let long = c as usize;
     let words: Vec<Track> = words(long, moves, usize::MAX / 4).into_iter()
         .filter(|word| word.iter().filter(|t| !word.has((t + 2) % long)).count() <= rests && !(even && word.iter().any(|t| t % 2 == 1)))
@@ -477,8 +503,17 @@ pub fn options(moves: usize, c: i32, rests: usize, even: bool) -> String {
         let all: HashSet<Bits> = (-both.reach()..=both.reach()).filter_map(|d| both.bumps(0, 1, d)).collect();
         bumps.extend(super::bits::sorted(all.into_iter().collect()).iter().map(|ticks| format!(r#"{{"x":{x},"y":{y},"ticks":{:?}}}"#, ticks.iter().collect::<Vec<_>>())));
     }
+    let (racers, all) = (Racers::default(), &words);
+    let of = |y: usize| -> Vec<String> {
+        [true, false].into_iter().flat_map(|pull| (0..all.len()).map(move |x| (x, pull))).flat_map(|(x, pull)| {
+            let kind = if pull { "pull" } else { "push" };
+            racers.get(heading, &all[y], &all[x], pull).into_iter().map(move |one| format!(r#"{{"x":{x},"y":{y},"kind":"{kind}","ticks":{:?},"toss":{}}}"#, one.hits(c, pull), one.tick))
+        }).collect()
+    };
+    let (of, threads) = (&of, crate::default_jobs());
+    let pairs = super::side_by_side((0..threads).map(|i| move || (i..all.len()).step_by(threads).flat_map(of).collect::<Vec<_>>()).collect()).concat();
     let words: Vec<String> = words.iter().map(|word| (0..c).map(|t| if word.goes(t) { 'm' } else { '.' }).collect()).collect();
-    format!(r#"{{"m":{moves},"C":{c},"words":{words:?},"options":[{}],"bumps":[{}]}}"#, out.join(","), bumps.join(","))
+    format!(r#"{{"m":{moves},"C":{c},"words":{words:?},"options":[{}],"bumps":[{}],"pairs":[{}]}}"#, out.join(","), bumps.join(","), pairs.join(","))
 }
 
 /// What an arrow can do for a move: a way with the power for it, and who the segments of that can be.
@@ -578,6 +613,9 @@ impl Sharing<'_, '_> {
         if k == self.moves.len() {
             let pushes = |t: i32, j: usize| !self.pulls(j) && self.chosen.iter().any(|one| one[1] == j && self.moves[one[0]].0 == t && !self.way(one).bump);
             let found: Vec<Pick> = self.chosen.iter().map(|&one| self.pick(one, pushes)).collect::<Option<_>>()?;
+            if !found.iter().all(|pick| pick.way.pair.is_none() || found.iter().any(|other| self.search.mates(pick, other))) {
+                return None;
+            }
             let Some(every) = &mut self.every else { return Some(found) };
             every.push(found.clone());
             return (every.len() >= SHARES).then_some(found);
@@ -626,7 +664,7 @@ impl Sharing<'_, '_> {
         if k == self.moves.len() {
             let pushes = |t: i32, j: usize| !self.pulls(j) && who.iter().zip(&self.moves).any(|(who, one)| *who == Some(j) && one.0 == t);
             let made = who.iter().enumerate().filter_map(|(k, j)| Some((k, (*j)?)));
-            return made.map(|(k, j)| (0..self.moves[k].1[j].as_ref()?.len()).filter(|&i| self.moves[k].1[j].as_ref().is_some_and(|can| can[i].way.shoves.is_empty() && !can[i].way.bump)).find_map(|i| self.pick([k, j, i, 0], pushes))).collect();
+            return made.map(|(k, j)| (0..self.moves[k].1[j].as_ref()?.len()).filter(|&i| self.moves[k].1[j].as_ref().is_some_and(|can| can[i].way.shoves.is_empty() && !can[i].way.bump && can[i].way.pair.is_none())).find_map(|i| self.pick([k, j, i, 0], pushes))).collect();
         }
         for j in 0..self.pool.len() {
             let own = self.pool[j];
@@ -651,6 +689,11 @@ impl Sharing<'_, '_> {
         self.other += 1;
         found
     }
+}
+
+/// The same ticks on a clock that starts so many ticks earlier.
+fn turned(ticks: &Bits, earlier: i32, c: i32) -> Bits {
+    Track::later(c, ticks, -earlier)
 }
 
 /// The search. Its work is counted in steps.
@@ -683,6 +726,8 @@ struct Search<'a> {
     best: f64,
     answer: Option<Schedule>,
     timed: bool,
+    /// Was there a timing in which one pair moves the carriers of another? With other pistons it may still do.
+    unsure: bool,
 }
 
 impl Search<'_> {
@@ -743,6 +788,22 @@ impl Search<'_> {
     /// Can they do that for all of these, with as many pistons that others carry as there may be?
     fn share(&mut self, touched: &[usize]) -> bool {
         touched.iter().all(|&y| self.shared(y).map(|n| self.odd[y] = n).is_some()) && self.odd.iter().sum::<usize>() <= self.tables.kinds.others
+    }
+
+    /// Are these the two pistons of a pair? They hang on two segments that move alike, and each does what the other one does not.
+    fn mates(&self, one: &Pick, two: &Pick) -> bool {
+        let c = self.tables.c;
+        let (Some(a), Some(b)) = (one.way.pair, two.way.pair) else { return false };
+        one.who[0] == two.who[0] && one.pull == two.pull && one.who[1] != two.who[1] && self.word(one.who[1]) == self.word(two.who[1])
+            && (one.t + a.tick - two.t - b.tick).rem_euclid(c) == 0 && (one.t + a.other.hits(one.pull) - two.t).rem_euclid(c) == 0 && one.way.courses[0] == turned(&two.way.courses[1], two.t - one.t, c)
+    }
+
+    /// When the carriers of a pair go, it has to be known in which chunk that is done: another pair cannot do it.
+    fn known(&self, picks: &[Pick]) -> bool {
+        let c = self.tables.c;
+        picks.iter().filter_map(|pick| Some((pick, pick.way.pair?))).all(|(pick, toss)| {
+            picks.iter().all(|other| other.victim() != pick.who[1] || other.way.pair.is_none() || (other.t - pick.t - toss.tick).rem_euclid(c) != 0)
+        })
     }
 
     /// The words of all segments.
@@ -859,6 +920,10 @@ impl Search<'_> {
                 let Some(mut own) = self.settle(y, None) else { return false };
                 picks.append(&mut own);
             }
+            if !self.known(&picks) {
+                self.unsure = true;
+                return false;
+            }
             let timing = self.schedule(picks);
             // With dots there are many ways to share out the moves, and the first one is seldom the best.
             let (timing, limit) = if self.arrows.iter().all(|a| a.sure) { let limit = (self.weigh.of)(&timing).0; (timing, limit) } else { self.reshare(timing) };
@@ -938,7 +1003,7 @@ impl Search<'_> {
         for &y in moved {
             picks.append(&mut self.settle(y, None)?);
         }
-        (!self.refused()).then(|| self.schedule(picks))
+        (!self.refused() && self.known(&picks)).then(|| self.schedule(picks))
     }
 
     /// The arrows can share out the moves of a segment in several ways: takes lighter ones, segment by segment, while there are any. Also returns its
@@ -955,6 +1020,7 @@ impl Search<'_> {
             before = best;
             for (y, mine) in choices.iter().enumerate().flat_map(|(y, list)| list.iter().map(move |mine| (y, mine))) {
                 let timing = Schedule { picks: answer.picks.iter().filter(|p| p.victim() != y).chain(mine).cloned().collect(), ..answer.clone() };
+                if !self.known(&timing.picks) { continue; }
                 let limit = (self.weigh.of)(&timing).0;
                 self.work += 30.0 * self.pick.len() as f64;
                 if limit < best {
@@ -1007,7 +1073,7 @@ pub fn schedule(task: Task, limits: Limits, weigh: &Weigh) -> Result<Schedule, F
     let liked = order.iter().map(|&i| tables.ids.get(prefer.get(i)?.as_ref()?).copied()).collect();
     let mut search = Search {
         tables: &tables, arrows, weigh, avoid, into, near, free, pick: vec![None; count], low: vec![0.0; count], odd: vec![0; count], order, options: vec![], liked, roots,
-        work: 0.0, end: limits.steps as f64, floor: 0.0, best: limits.below, answer: None, timed: false,
+        work: 0.0, end: limits.steps as f64, floor: 0.0, best: limits.below, answer: None, timed: false, unsure: false,
     };
     for depth in 0..count {
         let i = search.order[depth];
@@ -1051,7 +1117,7 @@ pub fn schedule(task: Task, limits: Limits, weigh: &Weigh) -> Result<Schedule, F
             (answer, search.best) = (Some(new), best);
         }
     }
-    let complete = search.best <= search.floor || !tired && tables.all;
+    let complete = search.best <= search.floor || !tired && tables.all && !search.unsure;
     let reason = if search.timed { Reason::Power } else { Reason::Timing };
     answer.map(|answer| Schedule { complete, ..answer }).ok_or(Failed { reason, complete, cut: !tired && !tables.all })
 }

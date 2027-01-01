@@ -34,6 +34,8 @@ pub struct Graph {
     pub cycle: u32,
     /// The arrows are counted over so many cycles: 1, or more if some of them do not act in every cycle.
     pub over: u32,
+    /// Where its flyer goes: one that goes up can have pairs, see `team::Racer`.
+    pub heading: Heading,
 }
 
 /// What an estimate should do besides.
@@ -659,7 +661,8 @@ impl<'a> Measure<'a> {
         let find = |kinds, words, below, much| schedule(task, Limits { steps: much * wish.steps.unwrap_or(STEPS), kinds, words, below }, if kinds.shoves { &shoving } else { &weigh });
         while let Err(Failed { cut: true, .. }) = timing {
             // Unusual pistons, and then unusual words, only if it does not work without.
-            let (usual, odd) = (Kinds::default(), Kinds { glue: true, odd: true, ..Kinds::default() });
+            let usual = Kinds { heading: self.graph.heading, ..Kinds::default() };
+            let odd = Kinds { glue: true, odd: true, ..usual };
             let others = [1, usize::MAX].map(|others| Kinds { others, ..odd });
             for (kinds, much) in [(usual, 1), (Kinds { glue: true, ..usual }, 1), (odd, 1), (others[0], 4), (others[1], 1)] {
                 timing = find(kinds, words, f64::INFINITY, much);
@@ -678,7 +681,7 @@ impl<'a> Measure<'a> {
         // Is it lighter with pistons that shove?
         if every {
             let best = timing.as_ref().map_or(f64::INFINITY, |timing| of(timing).0);
-            let all = Kinds { glue: true, odd: true, shoves: true, others: 0 };
+            let all = Kinds { glue: true, odd: true, shoves: true, others: 0, heading: self.graph.heading };
             let shoves = find(all, WORDS, best, 1);
             if shoves.is_ok() {
                 timing = shoves;
@@ -687,7 +690,7 @@ impl<'a> Measure<'a> {
                 timing = find(Kinds { others: usize::MAX, ..all }, words, best, 1);
             }
         }
-        let other = timing.as_ref().ok().filter(|_| every && wish.both).and_then(|timing| find(Kinds { glue: true, odd: true, others: 1, ..Kinds::default() }, WORDS, of(timing).0, 1).ok());
+        let other = timing.as_ref().ok().filter(|_| every && wish.both).and_then(|timing| find(Kinds { glue: true, odd: true, others: 1, heading: self.graph.heading, ..Kinds::default() }, WORDS, of(timing).0, 1).ok());
         // A piston that has no power in one way may have it in one that is not tried: when more than one other segment carries it, or when those that take
         // turns do not all do the same.
         if let Err(Failed { reason: Reason::Power, complete, .. }) = &mut timing {
@@ -708,7 +711,7 @@ impl Schedule {
             *arrows.entry((e.dst, e.src, e.pull)).or_default().get_or_insert(0) += self.rounds as usize * e.moves as usize;
         }
         let words = self.words.iter().map(|w| Track::new(self.period(), (0..self.period()).filter(|&t| w.goes(t)).map(|t| t as usize).collect())).collect();
-        Timing { c: self.period(), heading: Heading::Sideways, words, dots: graph.dots.clone(), arrows, extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without: Without::default() }
+        Timing { c: self.period(), heading: graph.heading, words, dots: graph.dots.clone(), arrows, extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without: Without::default() }
     }
     /// The cycle of a piston.
     fn period(&self) -> i32 {
@@ -722,13 +725,17 @@ impl Schedule {
     fn own(&self, pick: &Pick) -> bool {
         pick.pusher() && pick.sources.iter().any(|s| s.z == pick.victim() && !s.observer) && self.rounds as usize * self.picks.iter().filter(|p| p.pusher() && p.victim() == pick.victim()).count() > 1
     }
-    /// The pistons that each segment moves along, per tick. Of one that can go in several ways a part.
+    /// The pistons that each segment moves along, per tick. Of one that can go in several ways a part, but one of a pair counts in full: it is decided anew in every cycle what it does.
     fn riding(&self) -> Vec<Vec<f64>> {
         let c = self.words[0].c as usize;
         let mut out = vec![vec![0.0; c]; self.words.len()];
         for pick in &self.picks {
-            for (z, ticks) in pick.way.rides.iter().flat_map(|rides| pick.who.iter().zip(rides)) {
-                ticks.iter().for_each(|t| out[*z][(pick.t as usize + t) % c] += 1.0 / pick.way.rides.len() as f64);
+            let all = pick.way.rides.len() as f64;
+            for (k, &z) in pick.who.iter().enumerate() {
+                for t in 0..self.period() as usize {
+                    let often = pick.way.rides.iter().filter(|rides| rides[k].has(t)).count() as f64;
+                    out[z][(pick.t as usize + t) % c] += if pick.way.pair.is_some() { often.min(1.0) } else { often / all };
+                }
             }
         }
         out
@@ -958,7 +965,7 @@ impl Graph {
     }
 
     /// Reads a graph, and what is wished for: a line "graph COUNT MOVES CYCLE [OVER]", a line "arrow DST push SRC MOVES" per arrow (its moves in OVER cycles, usually 1), "dot 0 2" for a dot
-    /// with lines from segments 0 and 2, and maybe "steps N", "avoid WORD..." (more than once), "both" (see `Wish`), and "prefer WORD..." for words to try first or
+    /// with lines from segments 0 and 2, and maybe "up" for a flyer that goes up, "steps N", "avoid WORD..." (more than once), "both" (see `Wish`), and "prefer WORD..." for words to try first or
     /// "words WORD..." for the only ones, with a dash for a segment without one.
     pub fn read(text: &str) -> Result<(Self, Wish), String> {
         let (mut graph, mut wish) = (Graph::default(), Wish::default());
@@ -978,6 +985,7 @@ impl Graph {
                 Some("steps") => wish.steps = Some(number(1)? as usize),
                 Some("avoid") => wish.avoid.push(words().collect::<Option<_>>().ok_or_else(bad)?),
                 Some("both") => wish.both = true,
+                Some("up") => graph.heading = Heading::Up,
                 Some(first @ ("prefer" | "words")) => (wish.prefer, wish.only) = (words().collect(), first == "words"),
                 _ => return Err(bad()),
             }
@@ -1064,7 +1072,7 @@ mod tests {
             let (src, dst) = ends.split_once(['>', '<']).unwrap();
             Edge { src: src.parse().unwrap(), dst: dst.parse().unwrap(), pull: ends.contains('<'), moves: moves.parse().unwrap() }
         }).collect();
-        Graph { count, arrows, dots: vec![], moves, cycle, over: 1 }
+        Graph { count, arrows, dots: vec![], moves, cycle, over: 1, heading: Heading::Sideways }
     }
     fn ring(count: usize, kind: char, moves: u32, cycle: u32) -> Graph {
         let arrows: Vec<String> = (0..count).map(|i| format!("{i}{kind}{} {moves}", (i + 1) % count)).collect();
@@ -1123,6 +1131,20 @@ mod tests {
         let [one, both] = [false, true].map(|both| estimate(&five, &Wish { both, ..Wish::default() }));
         assert!(one.other.is_none() && both.timing.as_ref().unwrap().words == one.timing.as_ref().unwrap().words);
         assert!(both.other.unwrap().words != one.timing.unwrap().words);
+    }
+
+    #[test]
+    fn a_graph_with_a_pair_has_a_timing_only_if_it_goes_up() {
+        // Two chains that share their back segment, which both pull: one pull is made by either of two pistons.
+        let mut two = graph(8, "1<0 1, 2<0 1, 0>1 1, 0>2 1, 1>3 1, 3<1 1, 2>4 1, 4<2 1, 3>5 2, 4>6 2, 5<3 1, 6<4 1, 5>7 1, 6>7 1", 2, 8);
+        let words = ["10100000", "00001010", "00001010", "10100000", "10100000", "00001010", "00001010", "10100000"];
+        let wish = Wish { prefer: words.iter().map(|w| Some(word(w))).collect(), only: true, ..Wish::default() };
+        assert!(estimate(&two, &wish).timing.is_err());
+        two.heading = Heading::Up;
+        let got = estimate(&two, &wish);
+        let timing = got.timing.unwrap();
+        let pair: Vec<&Pick> = timing.picks.iter().filter(|pick| pick.way.pair.is_some()).collect();
+        assert!(got.sizes.pl() == 7.0 && pair.len() == 2 && pair.iter().all(|pick| pick.victim() == 0 && !pick.sources.is_empty()));
     }
 
     /// The push limit, if there is a timing.

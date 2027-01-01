@@ -1,8 +1,12 @@
 //! `graph-construct team`: what pistons can do together, whatever the order of updates.
 use crate::options::Options;
-use fastflyer_tools::construct::physics::Track;
+use fastflyer_tools::{default_jobs, par_map_ordered};
+use fastflyer_tools::construct::bits::Bits;
+use fastflyer_tools::construct::borders::Heading;
+use fastflyer_tools::construct::physics::{Shot, Track};
+use fastflyer_tools::construct::schedule::words;
 use fastflyer_tools::construct::side_by_side;
-use fastflyer_tools::construct::team::{traits, Answers, weight, Found, Key, Member, Piston, Stage, Team, NO};
+use fastflyer_tools::construct::team::{traits, Answers, weight, Found, Key, Member, Piston, Racers, Stage, Team, NO};
 use fastflyer_tools::construct::timing;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -109,4 +113,18 @@ pub fn team(options: &Options) {
 
 fn list(all: impl Iterator<Item = String>) -> String {
     format!("[{}]", all.collect::<Vec<_>>().join(","))
+}
+
+pub fn pairs(options: &Options) {
+    let (moves, c) = (options.count(0, "MOVES"), options.count(1, "CYCLE"));
+    let text = |word: &Track| -> String { (0..c).map(|t| if word.goes(t) { '1' } else { '0' }).collect() };
+    let words: Vec<Track> = words(c as usize, moves, usize::MAX / 4).into_iter().filter(|word| options.maybe(2) != Some("even") || word.iter().all(|t| t % 2 == 0)).map(|word| Track::new(c, word)).collect();
+    let (racers, ticks) = (Racers::default(), |ticks: &Bits| ticks.iter().collect::<Vec<_>>());
+    let victims = words.iter().filter(|word| (0..c).all(|t| Track::later(c, &word.moves, t) >= word.moves));
+    let all: Vec<_> = victims.flat_map(|victim| words.iter().flat_map(move |carrier| [(victim, carrier, true), (victim, carrier, false)])).collect();
+    let work = |&(victim, carrier, pull): &(&Track, &Track, bool)| Ok(racers.get(Heading::Up, victim, carrier, pull).iter().map(|one| {
+        let way = |(moves, shot): &(Bits, Shot)| format!(r#"{{"fire":{},"hit":{},"rides":{:?}}}"#, shot.fire, shot.hits(pull).rem_euclid(c), ticks(moves));
+        format!(r#"{{"victim":"{}","carrier":"{}","kind":"{}","tick":{},"first":{},"second":{}}}"#, text(victim), text(carrier), if pull { "pull" } else { "push" }, one.tick, way(&one.first), way(&one.second))
+    }).collect::<Vec<_>>());
+    par_map_ordered(&all, default_jobs(), work, |_, lines| { lines.iter().for_each(|line| println!("{line}")); Ok(()) }).unwrap();
 }

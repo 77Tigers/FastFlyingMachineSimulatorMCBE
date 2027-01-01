@@ -98,7 +98,7 @@ pub fn estimate(options: &Options) {
 }
 
 pub fn options(options: &Options) {
-    println!("{}", schedule::options(options.count(0, "MOVES"), options.count(1, "CYCLE"), options.count(2, "RESTS"), options.maybe(3) == Some("even")));
+    println!("{}", schedule::options(options.count(0, "MOVES"), options.count(1, "CYCLE"), options.count(2, "RESTS"), options.maybe(3) == Some("even"), if options.has("--up") { Heading::Up } else { Heading::Sideways }));
 }
 
 pub fn timing(options: &Options) {

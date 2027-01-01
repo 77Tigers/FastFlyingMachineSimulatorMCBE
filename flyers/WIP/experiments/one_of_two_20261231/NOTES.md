@@ -123,3 +123,27 @@ Found on the way: pushers in front can take turns by chance although F and G are
 From those flyers `explore --keep` (all segments stay) gets to 2 blocks too many for PL6 in 30 s; without `--keep` to one block too many, but with 4 segments and no pair.
 
 Sideways, old builder against new one, 40 seeds of 20,000 steps on `special_front_20261228/diamond.t`, where two arrows can now share a column: better 13, worse 21, PL14 or less 15 against 13 times, the only PL13 is from the new one. That may be chance; more choice for the same steps can also cost a little.
+
+## Can pairs bring PL12 above 3 bps? (night of 1 January 2027, [plan](PLAN_PL12.md))
+
+**Which pairs exist.** The first list (the whole team model for every two words, an hour of computing for 3.33 bps) only knew power from the victim and the carriers. Now the movements give the candidates and the team model only checks those (`team::racers`, `graph-construct pairs 4 12`): **1.3 s instead of an hour, and 33 pairs instead of 10 that the builder could use**, as power may come from any segment. There are 8 at 3 bps, 246 at 3.08 bps, none for three moves in 9 ticks.
+At 3.33 bps a pair can pull the moves 1+2, 2+3 or 3+4 of `mmmmww`, each with another rhythm of the carriers. `mmwmmw` can get all its moves from two pairs. So a back that nobody pushes and that is pulled by two pairs exists.
+**Not possible: a ladder with a pair at every level.** When the carriers go, it has to be known in which chunk that is done, and if a pair moves them that is decided by chance. (The builder found nothing for such a ladder, and this is why.)
+
+**Graphs with pairs.** The estimate, its timing search and `breed.py --up` know pairs now; the user's graph gets PL7 from it, which is what it was built at. `onpaper.py` climbs in `burden` without building anything, with and without pairs, 9 minutes each, 6 sizes (lower is better; the PL14 records are at 19.6 to 19.9):
+
+| segments | without pairs | with pairs |
+|---|---|---|
+| 8 to 10 | 19.58 | 18.40 |
+| 11 to 14 | 18.87 | 18.41 |
+| 16 | 19.65 | 19.05 |
+| 20 | 19.51 | 19.31 |
+| 24 to 26 | 19.82 | 19.47 |
+
+So on paper pairs help, half a PL or so. **Built they do not:** the best 24 graphs with pairs are at PL17 to 19 (40,000 steps, 2 seeds), the best 12 without at PL15 to 17.
+Half of that is the rule for the chunk borders: without it (`NOBORDER`, such flyers do not fly) the same graphs are 0.8 to 0.9 PL lighter, also after 120,000 steps (six seeds of each, two graphs). Each carrier has to reach over the border, as its piston is on one side and what moves it on the other.
+With all that, pairs are no way to PL12 at 3.33 bps. They close chains that could not be closed, but the back stays at 15 or more on paper.
+
+## 3.08 bps is the better place to look (1 January, 05:45)
+`breed.py` only ever used half of the timings at 4 moves in 13 ticks: it asked for words with moves on even ticks, and in an odd cycle every segment gets to odd ticks. With all 182 words `onpaper.py` gets to a burden of 17.36 with 8 segments (18.87 is the best at 3.33 bps without pairs), and built that gave PL17 at once and **PL16 with 8 segments** with 100,000 steps (`bank/pl16/eight_segments_308`, 80 of 80; the record was PL18).
+4 in 13 is the only speed between 3 and 3.33 bps that 4 pistons per segment can do with one shot each: a piston needs 4 ticks for its shot and 2 per move.
