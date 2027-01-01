@@ -7,7 +7,7 @@ Report for Ruben, 1 January 2027. The question: is there a timing above 3 bps th
 1. **The best timing is 4 moves in 13 ticks, 3.08 bps.** It was applied the same day: **PL14 with 11 segments** (the record there was PL15). At 3.33 bps PL14 took 21 segments.
 2. **An extra piston every second cycle (N3.5) works, but it is heavy**: PL21 at 3.18 bps, 80 of 80 cases. The same goes for the other mixtures that were tried.
 3. **The PL can be predicted from the moves and the cycle**: count the pistons n of the longest run of moves. A repeating pattern needs about 2.6 PL per piston if the rhythm is regular and about 3.6 if it is not. The records of whole flyers lie on **4n − 2**.
-4. **No timing above 3 bps gets below PL10 even as an endless pattern without a back or a front.** A whole flyer is 4 above that so far. PL12 above 3 bps is not ruled out, but no timing makes it easy: it needs whole flyers with half of today's extra weight.
+4. **No timing above 3 bps that I measured gets below PL10, even as an endless pattern without a back or a front.** A whole flyer is 4 above that so far. PL12 above 3 bps is not ruled out, but no timing makes it easy: it needs whole flyers with half of today's extra weight.
 
 ![The new record at 3.08 bps](pl14_308.jpg)
 
@@ -78,7 +78,7 @@ For middles there were three versions, each written down before its test:
 | version | says | tested on speeds it had not seen |
 | --- | --- | --- |
 | 1 | 3 per piston − 2, and 2 more for a mixture | 47 speeds: 27 within 1, 37 within 2. Then 11 complicated ones: much too low (4 off on average) |
-| 2 | the longest run, and extra for runs and for rests that differ | the same 11: 2.3 off on average, 5 within 2.5 |
+| 2 | the longest run, and extra for runs and for rests that differ | the same 11: 2.3 off on average, 4 within 2 |
 | **3** | **2.56 per piston if regular, 3.6 if mixed** | **10 more: 1.0 off on average, 7 within 1, 8 within 2** |
 
 Version 3 is the simplest and the best. For regular rhythms it is hardly ever wrong: 7 moves in 18 ticks: said 17.9, measured 18; 8 in 20: 20.5 and 20; 9 in 22: 23.0 and 23. What it misses are mixtures (7 in 27: said 10.8, measured 14). Two notes: version 3 knew the results of the first two tests, and an eleventh speed (9 in 31) could not be measured, as planning took too long.
@@ -86,6 +86,20 @@ Version 3 is the simplest and the best. For regular rhythms it is hardly ever wr
 The tool: `python tools/predict_pl.py 4/13 7/22`, or `--grid 34 3 3.4` for every speed between 3 and 3.4 bps.
 
 ![Predicted and measured](chart_predicted.png)
+
+## Your ideas, one by one
+
+| idea | what came of it |
+| --- | --- |
+| an extra piston every second cycle (N3.5) | works, PL21, too heavy |
+| every 3rd, or 2 of 3 cycles | heavier still: 15 and 17 in the middle, against 13 |
+| every 5th | not built: it is the same two runs in a longer cycle, and longer cycles only got heavier |
+| sums of fractions, nice fractions | half right: what counts is that the cycle is one run and one rest |
+| the number of pistons may not matter if they are rarely used and share | not seen: four pistons gave PL10 to PL48, but fewer shots per piston did not make any rhythm lighter |
+| a segment that carries extras for two others | the builder does this by itself: in the N3.5 flyer F and J each pull three others |
+| funky shapes instead of chains | the builder was free to choose who moves whom, so the middles are not plain chains. It did not get them below 10 |
+| larger push limits | the same law holds up to n = 13, PL50; from n = 14 on loops do better than it |
+| predict the PL from the cycle and the moves | yes, see finding 3 |
 
 ## The ranking, for PL12 above 3 bps
 
@@ -102,7 +116,6 @@ The tool: `python tools/predict_pl.py 4/13 7/22`, or `--grid 34 3 3.4` for every
 
 The best flyer at 3.08 bps was two blocks away from PL14. `breed.py` changed that graph and got to PL14 (loads 14 eight times, 13 three times) within a minute, and it passes all 80 cases: [eleven_segments_308](../../../bank/pl14/eleven_segments_308.flyer). After that the same search only made the front longer, which does not help the eight segments at 14.
 
-APPLIED
 
 The N3.5 flyer with its graph. The arrows with a 6 are three pistons that each fire twice per double cycle; the seventh move is mostly a pull by another segment:
 
@@ -112,7 +125,7 @@ The N3.5 flyer with its graph. The arrows with a 6 are three pistons that each f
 
 - **For some hours N3.5 looked like PL12.** Segments that are moved from outside could push others along, and nobody counted that. With that closed it is 13 in the middle. All numbers here are from after the repair.
 - **I told you that a back alone and a front alone are at PL12 at 3.33 bps. That was wrong**: what stood in for the front had been put behind and pushed.
-- Some rhythms of 28 ticks and more could not be measured: planning took too long or ran out of memory. The long mixed ones that were measured may be 1 or 2 too heavy, as their builds were not finished settling.
+- Some rhythms of 28 ticks and more could not be measured: planning took too long or ran out of memory. What takes the time is known now (one search, for pulls that fire once in a long cycle), it is on the list of things to repair. The long mixed ones that were measured may be 1 or 2 too heavy, as their builds were not finished settling.
 
 ## What changed in the tools
 
@@ -125,7 +138,7 @@ The N3.5 flyer with its graph. The arrows with a 6 are three pistons that each f
 ## What I would do next
 
 1. **Stay at 4 in 13 ticks.** Search several different backs separately, as one search soon only knows one.
-2. **Use the exact solver on the back of the PL14 flyer**: can its first three segments be at 13 or 12 at all? That says whether PL13 needs another graph or only more building.
+2. **Get the exact solver to work at 13 ticks**: can the first segments of the PL14 flyer be at 13 at all? That says whether PL13 needs another graph or only more building. I tried it today: setting up the question alone took more than 5 minutes for one segment, and then there was no answer.
 3. Leave mixtures of cycles alone, unless someone finds an arrangement that does not have to fit both.
 
 All data: `out/` in this folder (on the laptop), how to measure it again: [patch.py](patch.py) (middles), [last.py](last.py) (smallest backs), [free.py](free.py) (whole flyers), [fit3.py](fit3.py) (the formula), [charts.py](charts.py). The predictions as they were written: [PREDICTIONS.md](PREDICTIONS.md).
