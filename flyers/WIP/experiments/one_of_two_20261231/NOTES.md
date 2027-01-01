@@ -79,6 +79,6 @@ No record fell. Blocks too many, before and after (the best that is known for th
 | 3.57 bps | PL18 | 3 | 3 | about 50 steps, each slow |
 | 2.73 bps | PL10 | 6 | 6 | |
 
-**Closest of all: 3.08 bps (`bank/pl18/ring13_40_13`) has one single segment at 18, all others are at 17 or less.** The exact solver is too slow there: nearly every tick has a move, and setting up one question takes minutes. The builder found nothing in 130 s with any graph. This is the first thing to go on with.
+**Closest of all: 3.08 bps (`bank/pl18/ring13_40_13`) has one single segment at 18, all others are at 17 or less.** The exact solver is too slow there: nearly every tick has a move, and setting up one question takes minutes (less since clashes are remembered per role and not per piston, but one free segment with 2 threads still gave no answer in 200 s). The builder found nothing in 130 s with any graph. This is the first thing to go on with.
 
 Mistakes on the way: "any graph" first forbade a piston to be carried by the glue in front of it (found as it could not find the pair of the PL10 flyer again), so where the climbs before 23:25 and the first `cost.py` runs found nothing, that says nothing; what they found is fine. The old `layout.py --loose` had the same mistake.

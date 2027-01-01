@@ -28,7 +28,7 @@ class Track:
 
 class Role:
     def __init__(self, c, d):
-        self.track, self.x, self.c = Track(c, d['moves']), d['x'], c
+        self.track, self.x, self.c, self.name = Track(c, d['moves']), d['x'], c, json.dumps(d)
         self.shots = tuple(map(tuple, d['shots']))  # when it fires, each time at the same block of its victim, and how much longer than it has to it stays out
         self.fire = self.shots[0][0]; self.known = [self._since(t) for t in range(c)]
         self.any, self.by, self.wait, self.shoves = [k[0] for k in d['carry']], [frozenset(k[1]) for k in d['carry']], frozenset(d['wait']), frozenset(d['shoves'])
@@ -50,6 +50,11 @@ class Piston:
         fire = role.last(t)
         before = lambda o: all(o.track.goes(fire + k) == role.track.goes(fire + k) for k in range((t - fire) % self.c))
         return (role.since(t) == 3 or role.since(t) > 3 and role.track.goes(t - 1)) and any(o.fire == role.fire and o.track.goes(t) != role.track.goes(t) and before(o) for o in self.roles)
+
+class Alike:
+    """A piston of which only one role is known, and whether another one could be meant."""
+    def __init__(self, victim, sticky, other): self.victim, self.sticky, self.face, self.other = victim, sticky, -1 if sticky else 1, other
+    def either(self, role, t): return self.other
 
 class World:
     def __init__(self, w):
@@ -87,7 +92,15 @@ class World:
         if goes and r.has(t, s): return since == 3 and not q.either(r, t)
         return not q.either(r, t)
     @functools.lru_cache(None)
-    def trouble(self, kind, s, q, side, d): return any(self.piston_clash(kind, s, q, r, side, d, t) for r in q.roles for t in range(self.c))
+    def trouble(self, kind, s, q, side, d):
+        # many pistons have the same roles: only where it matters what else a piston does in the same place, all of them are looked at
+        sure = [self.role_trouble(kind, s, q.victim, q.sticky, r.name, side, d) for r in q.roles]
+        return True if True in sure else None in sure and any(self.piston_clash(kind, s, q, r, side, d, t) for r in q.roles for t in range(self.c))
+    @functools.lru_cache(None)
+    def role_trouble(self, kind, s, victim, sticky, name, side, d):
+        """Is a piston with this role in trouble, whatever its other roles are? None: that depends on them."""
+        r = Role(self.c, json.loads(name)); ever = lambda either: any(self.piston_clash(kind, s, Alike(victim, sticky, either), r, side, d, t) for t in range(self.c))
+        return True if ever(True) else None if ever(False) else False
     @functools.lru_cache(None)
     def carried(self, kind, s, r, side, d):
         out = []
