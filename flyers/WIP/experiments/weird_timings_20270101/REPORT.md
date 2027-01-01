@@ -140,6 +140,21 @@ The N3.5 flyer with its graph. The arrows with a 6 are three pistons that each f
 
 ![N3.5](n35.jpg)
 
+## Chains that share power (only begun)
+
+Pieces of 8 segments, the ends moved from outside ([pairs.py](pairs.py); 1 to 3 seeds of 15,000 steps, so each number can still be 1 or 2 too high):
+
+| pushes + pulls | mmmmwwv | mmmvmww |
+|---|---|---|
+| 4 + 0 | 12 (step 5) | 16 (step 4) |
+| 3 + 1 | 11 (step 5) | 11 (step 4) |
+| 2 + 2 | 15 (step 5) | 11 (step 4) |
+| 1 + 3 | nothing found (step 5) | 15 (step 4) |
+
+- The step between segments matters as much as the mix: 4 pushes at mmmmwwv are PL12 at step 5 and PL16 at step 4.
+- Two 2 + 2 chains of mmmvmww side by side, one 1 tick later, with no arrows between them: PL9 instead of 12 (8 segments long). **With 12 segments per chain that is gone: 13 with and without the second chain.** So it may only help near the ends, or the long ones are not built well enough.
+- The layout of points that large flyers start from does not know that two pistons can share a power block: it counts every piston's power on its own. Not changed yet.
+
 ## What went wrong on the way
 
 - **For some hours N3.5 looked like PL12.** Segments that are moved from outside could push others along, and nobody counted that. With that closed it is 13 in the middle. All numbers here are from after the repair.
