@@ -54,16 +54,17 @@ create table if not exists builds(graph integer, loads text, pl integer, how tex
         g = self.graph(words, arrows, moves or words[0].count('1'), cycle or len(words[0])); return self.db.execute('insert or ignore into builds values (?,?,?,?,?,?,?,?,?)', (g, json.dumps(loads), max(loads), how, steps, seconds, parent, source, line)).rowcount
     def read(self, path):
         name = os.path.basename(path)[:-3] if path.endswith('.gz') else os.path.relpath(path, os.path.join(here, '..')).replace('\\', '/').replace('WIP/experiments/', '').replace('/out/', '/').replace('/', '__'); new = left = 0
-        for i, l in enumerate(gzip.open(path, 'rt', encoding='utf8') if path.endswith('.gz') else open(path, encoding='utf8')):
-            try: r = json.loads(l)
-            except json.JSONDecodeError: continue
-            g = graph_of(r) if isinstance(r, dict) else None; loads = r.get('loads') if isinstance(r, dict) else None
-            # In the files of the estimate (they have `expected` or `est`) `loads` are what it said, and what was built is only known as `pl` or `built`.
-            if g and g[0] and {x for v, _, y in g[1] for x in (v, y)} != set(range(len(g[0]))): g = None  # not the graph of these words
-            if not g or not loads or 'expected' in r or 'est' in r and 'pl' in r and not isinstance(r['est'], list): left += 1; continue
-            for one in loads if isinstance(loads[0], list) else [loads]:
-                if len(one) != (len(g[0]) if g[0] else 1 + max(max(v, s) for v, _, s in g[1])): left += 1; continue
-                sure = not re.search(r'__l\d+__|__s\d__|__r\d__|hood', name) and r.get('same', True) and g[0]; how = f"{r.get('how') or ''} {'stage ' + str(r.get('rung', r.get('stage'))) if r.get('rung', r.get('stage')) is not None else ''}".strip() + ('' if sure else '?'); new += self.add(*g[:2], one, how, r.get('steps'), r.get('seconds') or r.get('given'), json.dumps(p) if isinstance(p := r.get('parent') or r.get('of'), (list, dict)) else p, name, i, *g[2:])
+        with gzip.open(path, 'rt', encoding='utf8') if path.endswith('.gz') else open(path, encoding='utf8') as lines:
+            for i, l in enumerate(lines):
+                try: r = json.loads(l)
+                except json.JSONDecodeError: continue
+                g = graph_of(r) if isinstance(r, dict) else None; loads = r.get('loads') if isinstance(r, dict) else None
+                # In the files of the estimate (they have `expected` or `est`) `loads` are what it said, and what was built is only known as `pl` or `built`. Builds of a search have both, and how many steps they took.
+                if g and g[0] and {x for v, _, y in g[1] for x in (v, y)} != set(range(len(g[0]))): g = None  # not the graph of these words
+                if not g or not loads or 'expected' in r and 'steps' not in r or 'est' in r and 'pl' in r and not isinstance(r['est'], list): left += 1; continue
+                for one in loads if isinstance(loads[0], list) else [loads]:
+                    if len(one) != (len(g[0]) if g[0] else 1 + max(max(v, s) for v, _, s in g[1])): left += 1; continue
+                    sure = not re.search(r'__l\d+__|__s\d__|__r\d__|hood', name) and r.get('same', True) and g[0]; how = f"{r.get('how') or ''} {'stage ' + str(r.get('rung', r.get('stage'))) if r.get('rung', r.get('stage')) is not None else ''}".strip() + ('' if sure else '?'); new += self.add(*g[:2], one, how, r.get('steps'), r.get('seconds') or r.get('given'), json.dumps(p) if isinstance(p := r.get('parent') or r.get('of'), (list, dict)) else p, name, i, *g[2:])
         self.db.commit(); return new, left
     def rows(self, speed=None, words=True, sure=True):
         for w, a, l, h in self.db.execute('select words, arrows, loads, how from builds join graphs on graphs.id = builds.graph' + (' where abs(speed - ?) < .006' if speed else ''), (speed,) if speed else ()):
