@@ -2,7 +2,7 @@
 
     python tools/breed.py EXE OUT MINUTES JOBS --speed MOVES/CYCLE [--up] [START..]
 
-The steps: build a new design, build a changed copy of a graph, or build a graph again, each with a few or many steps; or go on from the blocks of a flyer that this search has built or was given (`on`), also with a changed graph (`change`), which takes far fewer steps. Designs come from walks on paper (`Walk`), which get a part of the time. START, if there are any: flyers, timing files (.t) or logs (.jsonl) whose graphs and builds are known from the beginning. A log has to be whole: the search also learns from it how much more steps help, and a selection of light builds teaches it that they do not (one search then did 742 short builds of 761).
+The steps: build a new design, build a changed copy of a graph, or build a graph again, each with a few or many steps; or go on from the blocks of a flyer that this search has built or was given (`on`), also with a changed graph (`change`), which takes far fewer steps. Designs come from walks on paper (`Walk`), with which a search from nothing begins. START, if there are any: flyers, timing files (.t) or logs (.jsonl) whose graphs and builds are known from the beginning. A log has to be whole: the search also learns from it how much more steps help, and a selection of light builds teaches it that they do not (one search then did 742 short builds of 761).
 OUT/log.jsonl has all builds, OUT/flyers the light ones; the same command again goes on with them."""
 import argparse, collections, hashlib, json, math, os, random, subprocess, sys, threading, time
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -12,9 +12,9 @@ import numpy as np
 FAILED = 99  # the level of a build that came to nothing
 ONWARD = 'change', 'on'  # the steps that go on from the blocks of a flyer
 THINK = 0.25  # so much of the time that a build takes goes into choosing which changed copy it is of
-WALK = 0.25  # so much of all time goes into walks on paper, at the start in one go
+WALK = 0.25  # the first part of all time goes into walks on paper, if the search starts from nothing
 HEAT = 0.05  # PL: how much heavier the next graph of a walk may be, about. With 0.2 or more it does not stay at the light ones
-PATIENCE = 10_000  # a walk tries at least so many times to get lighter: about a minute, as most tries give no graph or one that it knows
+PATIENCE = 30_000  # a walk tries at least so many times to get lighter: a minute or two, as most tries give no graph or one that it knows
 DRAFTS = 30  # so many graphs of a walk are kept to build
 
 
@@ -167,13 +167,11 @@ class Search:
         return (said['expected'], said['loads']) if said and 'text' in said['timing'] else None
 
     def choose(self, left):
-        """(score, kind, steps, graph or walk) of the best step that can be done in the time that is left, None if nothing is there yet."""
+        """(score, kind, steps, graph or walk) of the best step that can be done in the time that is left."""
         guess = self.learned.guess(self.rng)
-        options = [(self.paper(min(walk.drafts.values(), key=lambda one: one[0])[0], walk.size, walk), 'design', walk) for walk in self.walks.values() if walk.drafts and walk.over()]  # before that its next ones are much lighter
+        options = [(self.paper(min(walk.drafts.values(), key=lambda one: one[0])[0], walk.size, walk), 'design', walk) for walk in self.walks.values() if walk.drafts]
         for k in self.known.values():
             options += [(k.belief.child(guess), 'child', k), (k.belief, 'again', k)]
-        if not options:
-            return None
         always, pace = self.learned.seconds
         ladder = [next_step.FEWEST]  # three times as many until the time is over
         while always + pace * ladder[-1] * 3 * next_step.USUAL / 1e6 < left:
@@ -224,20 +222,16 @@ class Search:
                 self.walks[mine[0].name] = mine[0]
         mine[0].go(self, rng, end)
 
-    def work(self, number, end):
-        start, walked = time.time(), 0
+    def work(self, number, builders, end):
+        begin, walks = time.time(), not self.known
         while (left := end - time.time()) > 5:
             with self.lock:
                 rng, seed = random.Random(self.rng.random()), self.rng.randrange(10 ** 6)
-                step = self.choose(left)
-            first = not any(walk.over() for walk in self.walks.values() if walk.name[0] == number)
-            if not step or walked < WALK * (end - start if first else time.time() - start):
-                now = time.time()
-                self.walk(number, rng, min(now + 2, end))
-                walked += time.time() - now
+            if walks and (left > (1 - WALK) * (end - begin) or not any(walk.drafts for walk in self.walks.values())):
+                self.walk(number, rng, time.time() + 2)
                 continue
             with self.lock:
-                score, kind, steps, what = step
+                score, kind, steps, what = self.choose(left)
                 key = kind, what.name
                 old, above = (os.path.join(self.out, 'flyers', what.flyer), what.level) if kind in ONWARD else (None, None)
                 if old:
@@ -257,7 +251,7 @@ class Search:
             file = f'{number}_{int(began * 100)}'
             path = os.path.join(self.out, 'flyers', file)
             try:
-                loads = graphs.build(self.space.exe, graph, steps, seed, path, builders=1, old=old, seconds=max(1, end - began), up=self.space.up)
+                loads = builders.build(graph, steps, seed, path, old=old, seconds=max(1, end - began), up=self.space.up)
             except subprocess.TimeoutExpired:
                 return
             row = dict(name=kind, moves=self.space.m, cycle=self.space.cycle, size=len(graph[0]), seed=seed, steps=steps, loads=loads, seconds=round(time.time() - began, 2), thinking=round(thinking, 2), score=score, graph=name_of(graph), expected=expected, walk=key[1] if kind == 'design' else None, parent=key[1] if kind in ('child', *ONWARD) else None, above=above, flyer=None, text=graphs.text(graph, self.space.up))
@@ -328,11 +322,13 @@ def main():
         if path != log or os.path.exists(log):
             search.start(path)
     print(len(search.known), 'graphs known,', 'best level', search.best, flush=True)
-    threads = [threading.Thread(target=search.work, args=(n, end)) for n in range(o.jobs)]
+    builders = graphs.Builders(os.path.abspath(o.exe), o.jobs)
+    threads = [threading.Thread(target=search.work, args=(n, builders, end)) for n in range(o.jobs)]
     for t in threads:
         t.start()
     for t in threads:
         t.join()
+    builders.close()
     search.show()
 
 

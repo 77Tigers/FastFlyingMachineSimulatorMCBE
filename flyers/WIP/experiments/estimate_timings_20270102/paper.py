@@ -5,17 +5,20 @@ import json, math, os, random, sys, threading, time
 sys.path.append('../../../../tools'); import graphs
 
 
+UP = bool(os.environ.get("UP"))  # flyers that go up, with pairs
+
+
 def main():
     exe, out, speed, seconds, threads, seed, how = os.path.abspath(sys.argv[1]), sys.argv[2], sys.argv[3], float(sys.argv[4]), int(sys.argv[5]), sys.argv[6], sys.argv[7]
     (m, c), (hot, cold, rounds), starts = map(int, speed.split('/')), map(float, how.split(':')), [graphs.parse(open(f).read()) for f in sys.argv[8:]]
-    space, lock, begun = graphs.Space(exe, m, c, False, ()), threading.Lock(), time.time()
+    space, lock, begun = graphs.Space(exe, m, c, UP, ()), threading.Lock(), time.time()
 
     def work(number):
         rng = random.Random(f'{seed} {number}')
 
         def ask(inner):
             graph = space.graph(inner)
-            said = graphs.estimate(exe, graph) if graphs.whole(graph) else None
+            said = graphs.estimate(exe, graph, UP) if graphs.whole(graph) else None
             return (said['expected'], inner, said['loads']) if said and 'text' in said['timing'] else None
         for k in range(int(rounds)):
             now, best, asked, known = None, {}, 0, {}

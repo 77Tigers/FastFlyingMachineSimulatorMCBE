@@ -28,9 +28,9 @@ struct Command {
 
 const COMMANDS: &[Command] = &[
     Command {
-        name: "build", usage: "[--from FLYER] [--timing TIMING] [--steps N [--builders 1|2|4|8] | --patience N] [--seed N] [--seeds N] [-o OUT] [--why]",
-        help: "makes a flyer for a timing (from standard input if there is no --timing, or that of the flyer). With --seeds it compares so many builds. --why: what came to nothing, and why",
-        flags: &["--why"], values: &["--from", "--timing", "--steps", "--builders", "--patience", "--seed", "--seeds", "-o"], run: make::build,
+        name: "build", usage: "[--from FLYER] [--timing TIMING] [--steps N [--builders 1|2|4|8] | --patience N] [--seed N] [--seeds N] [-o OUT] [--why] | --many N",
+        help: "makes a flyer for a timing (from standard input if there is no --timing, or that of the flyer). With --seeds it compares so many builds. --why: what came to nothing, and why. --many: stays open and makes N flyers at a time, which saves most of the planning if their graphs have much in common. Each is a line STEPS SEED TIMING OUT FLYER with tabs between (FLYER: to go on from, or nothing); when it is done it writes OUT and its loads, none if it came to nothing",
+        flags: &["--why"], values: &["--from", "--timing", "--steps", "--builders", "--patience", "--seed", "--seeds", "-o", "--many"], run: make::build,
     },
     Command {
         name: "explore", usage: "FLYER SECONDS [SEED] [OUT] [--without BLOCK,BLOCK] [--same | --keep] [--lock SEGMENT,SEGMENT] [--why]",

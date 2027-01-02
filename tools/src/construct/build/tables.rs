@@ -1,4 +1,5 @@
 //! What can be worked out once for a plan, for all its builders: which blocks clash at which offsets, and when a block takes a piston along.
+use crate::construct::timing::Timing;
 use super::{Bits, Around, Symmetry, MISSES, Atom, On, Plan, Memory, Near, Role, middle, Job};
 use super::joints::{AllJoints, Joints};
 use super::shared::Carriers;
@@ -141,6 +142,16 @@ fn likely(plan: &Plan, share: &Share) -> f64 {
     let near = spots().any(|(spot, victim)| spot.feeds.iter().any(|f| f.relay.is_none() && [spot.source, victim].contains(&f.near.segment)));
     let glue = spots().flat_map(|(spot, _)| spot.covers.iter().map(Vec::len)).min().unwrap_or(0).max(1);
     DEARER.powi(share.moves.count() as i32 - (share.pistons * (glue - usize::from(near))) as i32)
+}
+
+impl Plan {
+    /// A plan with its tables, for a program that builds many flyers: both take what they can from the memory.
+    pub fn ready(timing: &Timing, memory: &mut Memory) -> Result<Self, String> {
+        memory.tidy();
+        let plan = Self::with(timing, memory)?;
+        plan.tables.get_or_init(|| Tables::with(&plan, memory));
+        Ok(plan)
+    }
 }
 
 impl Tables {
@@ -294,5 +305,29 @@ impl Tables {
         let (world, [first, second]) = joints.and_then(|joints| joints.both(a, b)).unwrap_or((&plan.world, [one.kind, two.kind]));
         let key = shared.into_iter().fold((first + 1) << 28 | second, |key, bit| key << 1 | u64::from(bit));
         Look { world, a, b, key, apart }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::construct::build::build;
+    use crate::construct::import;
+
+    #[test]
+    fn plans_from_a_memory_are_as_good_as_new_ones() {
+        let timings = ["pl6/ring8_2p5", "pl16/six_segments_3p33"].map(|name| {
+            let file = format!("{}/../flyers/bank/{name}.flyer", env!("CARGO_MANIFEST_DIR"));
+            Timing::of(&import::layout(&fastflyer::Flyer::load(file).unwrap()).unwrap()).unwrap()
+        });
+        let spots = timings.each_ref().map(|timing| Plan::new(timing).unwrap().spots.len());
+        std::thread::scope(|all| for mut memory in Memory::shared(2) {
+            let (timings, spots) = (&timings, &spots);
+            all.spawn(move || for which in [0, 1, 0, 1] {
+                let plan = Plan::ready(&timings[which], &mut memory).unwrap();
+                assert_eq!(plan.spots.len(), spots[which]);
+                assert_eq!(build(&plan, 300, 1, None, 1).unwrap().problems(), Vec::<String>::new());
+            });
+        });
     }
 }
