@@ -996,11 +996,7 @@ impl Graph {
 
     /// See `Estimate::expected`.
     fn expected(&self, loads: &[f64], parts: &[Parts], strain: &[f64]) -> f64 {
-        let mut pulls = vec![0.0; self.count];
-        self.arrows.iter().filter(|e| e.pull).for_each(|e| pulls[e.dst] += self.often(e));
-        let weights = loads.iter().zip(parts).zip(self.torn(strain)).zip(pulls).map(|(((load, part), torn), pulls)| {
-            load + 0.5 * part.power - part.redstone + 0.5 * torn.sqrt() - f64::from(u8::from(pulls > 1.0))
-        });
+        let weights = loads.iter().zip(parts).zip(self.torn(strain)).map(|((load, part), torn)| load + 0.5 * part.power - part.redstone + 0.5 * torn.sqrt());
         weights.map(f64::exp2).sum::<f64>().log2() - 2.2
     }
 
@@ -1050,8 +1046,8 @@ fn list<T>(of: &[T], each: impl Fn(&T) -> String) -> String {
 impl Estimate {
     /// The push limit that a usual build gets, with a fraction: also to tell which of several graphs gets the lightest flyer. It says how heavy the heavy
     /// segments are, all of them and not only the heaviest. A block more on a segment makes it count twice as much, so light segments hardly do, and a
-    /// longer ladder is no disadvantage. Heavier than their load says are segments that pistons pull apart, and power for pistons elsewhere gets in the way. Lighter
-    /// are those with more than one pull, and redstone for their own pushers weighs nothing, as long builds find better places than `Measure::blocks` thinks. The numbers come from real builds at many timings:
+    /// longer ladder is no disadvantage. Heavier than their load says are segments that pistons pull apart, and power for pistons elsewhere gets in the way. Redstone
+    /// for their own pushers weighs nothing, as long builds find better places than `Measure::blocks` thinks. The numbers come from real builds at many timings:
     /// `tools/judge_estimate.py`.
     pub fn expected(&self, graph: &Graph) -> f64 {
         graph.expected(&self.sizes.loads, &self.parts, &self.strain)

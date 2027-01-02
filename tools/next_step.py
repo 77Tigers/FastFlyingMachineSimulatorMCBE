@@ -162,6 +162,11 @@ class Graph:
         heavier, differs = (learned or self.learned).child
         return Graph(self.learned, self.middle + heavier, self.variance + differs ** 2, self.size)
 
+    def also(self, other):
+        """What is known of it in two ways, together."""
+        share = self.variance / (self.variance + other.variance)
+        return Graph(self.learned, self.middle + share * (other.middle - self.middle), self.variance * (1 - share), self.size)
+
     def chance(self, steps, limit):
         """That a build with so many steps ends at this level or lighter."""
         return float(below(limit, self.middle + self.learned.lighter(steps, self.size), *self.learned.sides(steps, self.variance)))
