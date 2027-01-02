@@ -341,3 +341,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 14,eleven_segments_308,9,3087,3078,147,33844
 16,back_pulled_by_child_grandchild_and_sibling_308,14,3091,3077,121,24616
 16,pushing_ring_of_three_with_double_pulls_308,8,3085,3077,156,30770
+15,thirteen_segments_308,10,3086,3076,180,40002

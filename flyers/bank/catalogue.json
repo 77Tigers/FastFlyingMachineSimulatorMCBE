@@ -831,6 +831,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl15/thirteen_segments_308.flyer": {
+      "sha256": "1be2a7120bceaae362f032a66a6076dda3cf52f03217c9284eccd06f785fc6f6",
+      "ticks": 10000,
+      "distance": 3076,
+      "speed_bps": 3.076,
+      "extensions": 40002,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl15/triangle_with_a_ladder_11_segments_333.flyer": {
       "sha256": "2488396dbd823a198f835be050229594fc070ba8924f12a199d6dc857c7bdb31",
       "ticks": 10000,
