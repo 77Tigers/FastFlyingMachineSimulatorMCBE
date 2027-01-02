@@ -17,6 +17,8 @@ pub struct Way {
     pub bump: bool,
     /// For so many ticks more than needed it has power and stays out.
     pub hold: i32,
+    /// In a long cycle it can fire again before the next one: when, and how long it stays out then.
+    pub later: Vec<Shot>,
     /// So long before its move it fires.
     pub lead: i32,
     /// Where the glue is that it pushes or pulls, from where it fires.
@@ -25,6 +27,8 @@ pub struct Way {
     pub courses: Vec<Bits>,
     /// The ticks at which it shoves or bumps its victim, which are other moves that it makes.
     pub shoves: Bits,
+    /// The other moves that it makes as it fires again.
+    pub again: Bits,
     /// The glue that it needs besides that.
     pub glue: Vec<Near>,
     /// Per course and per segment: the ticks at which that carries it.
@@ -44,7 +48,8 @@ pub struct Toss {
 
 impl Way {
     fn new(words: &[Track], pull: bool, does: &Behaviour, glue: &[usize]) -> Self {
-        let (c, hold) = (words[0].c, does.shots[0].hold);
+        let (c, first) = (words[0].c, first(words, pull, does));
+        let hold = first.hold;
         let (lead, contact) = (lead(pull, hold), contact(words, pull, hold));
         let made = |s: usize, tau: i32| words[s].made(tau - lead) - words[s].made(-lead);
         let mut there: Vec<Near> = glue.iter().map(|&i| does.places[i]).collect();
@@ -69,7 +74,9 @@ impl Way {
             }
             rides
         }).collect();
-        Way { bump: false, hold, lead, contact: contact.dx, courses: does.courses.clone(), shoves: does.shoves.clone(), glue: there.into_iter().filter(|near| *near != contact).collect(), rides, pair: None }
+        let later: Vec<Shot> = does.shots.iter().filter(|shot| **shot != first).map(|shot| Shot { fire: -lead + (shot.fire + lead).rem_euclid(c), ..*shot }).collect();
+        let again = later.iter().map(|shot| shot.hits(pull).rem_euclid(c) as usize).collect();
+        Way { bump: false, hold, later, lead, contact: contact.dx, courses: does.courses.clone(), shoves: does.shoves.clone(), again, glue: there.into_iter().filter(|near| *near != contact).collect(), rides, pair: None }
     }
 
     /// A block of segment 1 that pushes segment 0 at tick 0 when both move, if it is never in the way.
@@ -77,7 +84,7 @@ impl Way {
         let mut pushes = world.bumps(1, 0, 1).filter(|pushes| pushes.has(0))?;
         pushes.remove(0);
         let behind = Near { segment: 1, side: false, dx: 0 };
-        Some(Way { bump: true, hold: 0, lead: 0, contact: 1, courses: vec![Bits::default()], shoves: pushes, glue: vec![behind], rides: vec![vec![Bits::default(); world.segments.len()]], pair: None })
+        Some(Way { bump: true, hold: 0, later: vec![], lead: 0, contact: 1, courses: vec![Bits::default()], shoves: pushes, again: Bits::default(), glue: vec![behind], rides: vec![vec![Bits::default(); world.segments.len()]], pair: None })
     }
 
     /// Is segment 1 the last one to carry it before it fires, besides its victim? If it can go in several ways, at least in one of them.
@@ -93,18 +100,35 @@ impl Way {
         self.contact - victim.made(start) - near.dx + z.made(start)
     }
 
+    /// All moves that it makes besides the first one.
+    pub fn besides(&self) -> Bits {
+        self.shoves.clone().or(&self.again)
+    }
+
+    /// Does it fire for a move so many ticks later?
+    pub fn fires_for(&self, later: i32, c: i32) -> bool {
+        let later = later.rem_euclid(c) as usize;
+        !self.bump && (later == 0 || self.again.has(later))
+    }
+
     /// How many blocks of segment s are among its glue.
     pub fn blocks(&self, s: usize) -> usize {
         self.glue.iter().filter(|near| near.segment == s).count()
     }
 }
 
+/// The shot that makes the move at tick 0.
+fn first(words: &[Track], pull: bool, does: &Behaviour) -> Shot {
+    *does.shots.iter().find(|shot| shot.hits(pull).rem_euclid(words[0].c) == 0).expect("it makes that move")
+}
+
 /// Is there room for this block of glue? In the lane of the piston only for what it acts on, and on its other side for what never comes too close.
 fn room(words: &[Track], pull: bool, does: &Behaviour, near: Near) -> bool {
-    if near.side || near == contact(words, pull, does.shots[0].hold) {
+    let hold = first(words, pull, does).hold;
+    if near.side || near == contact(words, pull, hold) {
         return true;
     }
-    let (c, lead) = (words[0].c, lead(pull, does.shots[0].hold));
+    let (c, lead) = (words[0].c, lead(pull, hold));
     near.segment != 0 && does.courses.iter().all(|moves| {
         let mut p = 0;
         (0..c).all(|tau| {
@@ -141,18 +165,18 @@ pub fn pairs(victim: &Track, carrier: &Track, pull: bool, racers: &[Racer]) -> V
             vec![without, with]
         });
         Way {
-            bump: false, hold, lead, contact: contact(std::slice::from_ref(victim), pull, hold).dx, courses: vec![own.0.clone(), other.0.clone()], shoves: Bits::default(),
+            bump: false, hold, later: vec![], lead, contact: contact(std::slice::from_ref(victim), pull, hold).dx, courses: vec![own.0.clone(), other.0.clone()], shoves: Bits::default(), again: Bits::default(),
             glue: vec![Near { segment: 1, side: true, dx }], rides: rides.into(), pair: Some(Toss { tick: one.tick, other: shot }),
         }
     }).collect()
 }
 
-/// All ways to make the move of segment 0 at tick 0 with a piston that segment 1 brings, and that fires only then. The others may carry it too. `shoves`:
-/// also those that shove it at other moves.
-pub fn ways(words: &[Track], pull: bool, shoves: bool) -> Vec<Way> {
+/// All ways to make the move of segment 0 at tick 0 with a piston that segment 1 brings. The others may carry it too. `shoves`: also those that shove it
+/// at other moves, `again`: also those that fire for other moves too.
+pub fn ways(words: &[Track], pull: bool, shoves: bool, again: bool) -> Vec<Way> {
     let (mut out, mut seen) = (vec![], HashSet::new());
     let (job, world) = (Job { victim: 0, tick: 0, pull }, World::new(words[0].c, words.to_vec()));
-    let shots: Vec<Vec<Shot>> = job.shots(&words[0]).map(|shot| vec![shot]).collect();
+    let shots: Vec<Vec<Shot>> = if again { job.volleys(&words[0]) } else { job.shots(&words[0]).map(|shot| vec![shot]).collect() };
     for does in behaviours(&world, job, &shots, None).into_iter().filter(|does| shoves || does.shoves.is_empty()) {
         let room: Bits = (0..does.places.len()).filter(|&i| room(words, pull, &does, does.places[i])).collect();
         let needs: Vec<Bits> = does.needs.iter().map(|need| need.clone().and(&room)).collect();
@@ -160,7 +184,7 @@ pub fn ways(words: &[Track], pull: bool, shoves: bool) -> Vec<Way> {
         let mut each: Vec<Way> = sets.iter().map(|glue| Way::new(words, pull, &does, glue)).filter(|way| way.brought(words[0].c)).collect();
         // Of those that go along with the same segments all the time only the one with the least glue.
         each.sort_by_key(|way| way.glue.len());
-        out.extend(each.into_iter().filter(|way| seen.insert((way.hold, way.courses.clone(), way.shoves.clone(), way.rides.clone()))));
+        out.extend(each.into_iter().filter(|way| seen.insert((way.hold, way.later.clone(), way.courses.clone(), way.shoves.clone(), way.rides.clone()))));
     }
     // Without a piston both weigh on whatever moves the source, as with those that shove.
     out.extend(Way::bump(&world).filter(|_| shoves && !pull && words.len() == 2));

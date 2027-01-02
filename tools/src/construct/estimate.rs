@@ -493,7 +493,7 @@ impl<'a> Measure<'a> {
         let mut same: Vec<usize> = (0..timing.picks.len()).collect();
         for (i, pick) in timing.picks.iter().enumerate() {
             let Some(source) = pick.sources.iter().min_by_key(|s| s.races.len()) else { continue };
-            for other in source.races.iter().filter_map(|&t| timing.picks.iter().position(|one| one.victim() == pick.victim() && one.t == t)) {
+            for other in source.races.iter().filter_map(|&t| timing.picks.iter().position(|one| one.victim() == pick.victim() && one.fires_for(t, timing.words[0].c))) {
                 let (old, new) = (same[other], same[i]);
                 same.iter_mut().filter(|group| **group == old).for_each(|group| *group = new);
             }
@@ -589,27 +589,32 @@ impl<'a> Measure<'a> {
         struct Place {
             z: usize,
             observer: bool,
+            through: usize,
             far: f64,
             low: f64,
             high: f64,
         }
         let rounds = self.rounds as usize;
+        let anywhere = |far| (0..self.graph.count).map(|z| Place { z, observer: false, through: z, far, low: f64::NEG_INFINITY, high: f64::INFINITY }).collect::<Vec<_>>();
+        let finished = self.graph.finished();
         let mut needs: Vec<Vec<Place>> = match timing {
             None => self.graph.arrows.iter().filter(|e| self.alone(e)).flat_map(|e| {
-                let anywhere = (0..self.graph.count).map(|z| Place { z, observer: false, far: 0.0, low: 0.0, high: 0.0 }).collect();
-                vec![anywhere; e.moves.div_ceil(self.graph.over) as usize * rounds]
+                vec![anywhere(0.0); e.moves.div_ceil(self.graph.over) as usize * rounds]
             }).collect(),
             // A power block sits beside the piston when that fires. If its segment does not reach to within a block of there, it needs that much more
             // glue. An observer faces glue beside the piston: glue that is there anyway, if it is of one of the two segments of the arrow.
             Some(timing) => timing.picks.iter().filter(|pick| !timing.own(pick)).map(|pick| {
                 let (start, src, dst) = (timing.fired(pick), pick.who[1], pick.victim());
+                if pick.sources.is_empty() && !pick.way.bump && finished {
+                    return anywhere(1.0);
+                }
                 let piston = timing.words[dst].made(start) - pick.way.contact;
                 pick.sources.iter().map(|s| {
                     let at = f64::from(piston - timing.words[s.z].made(start));
                     let (low, high) = (at + sizes.back[dst], at + sizes.front[dst]);
-                    let facing = f64::from(u8::from(s.observer && s.z != src && s.z != dst));
+                    let facing = f64::from(u8::from((s.observer || s.through != s.z) && s.through != src && s.through != dst));
                     let far = facing + (sizes.back[s.z] - high - 1.0).max(low - sizes.front[s.z] - 1.0).max(0.0);
-                    Place { z: s.z, observer: s.observer, far, low: low - f64::from(u8::from(!pick.pull)), high: high + f64::from(u8::from(pick.pull)) }
+                    Place { z: s.z, observer: s.observer, through: s.through, far, low: low - f64::from(u8::from(!pick.pull)), high: high + f64::from(u8::from(pick.pull)) }
                 }).collect()
             }).filter(|list: &Vec<Place>| !list.is_empty()).flat_map(|list| vec![list; rounds]).collect(),
         };
@@ -620,7 +625,7 @@ impl<'a> Measure<'a> {
         let mut loads = sizes.loads.clone();
         for list in needs {
             let meet = |one: &Place| {
-                let by = list.iter().find(|p| p.z == one.z && p.observer == one.observer && p.low <= one.high + 1.0 && p.high >= one.low - 1.0)?;
+                let by = list.iter().find(|p| (p.z, p.observer, p.through) == (one.z, one.observer, one.through) && p.low <= one.high + 1.0 && p.high >= one.low - 1.0)?;
                 Some(Place { low: one.low.max(by.low), high: one.high.min(by.high), ..*one })
             };
             if let Some((one, both)) = there.iter_mut().filter(|one| one.1 < SHARE).find_map(|one| meet(&one.0).map(|both| (one, both))) {
@@ -643,7 +648,6 @@ impl<'a> Measure<'a> {
             let from = self.graph.bringers(e);
             from.iter().map(|src| Arrow { src, dst: e.dst, pull: e.pull, moves: e.moves as usize, of, sure: from.count() == 1 }).collect::<Vec<_>>()
         }).collect();
-        let finished = (0..count).all(|i| arrows.iter().filter(|e| e.dst == i).map(|e| e.moves).sum::<u32>() == moves * over);
         let alone: f64 = arrows.iter().filter(|e| self.alone(e)).map(|e| self.graph.often(e) * self.rounds).sum();
         let of = |timing: &Schedule| {
             if !timing.starts() {
@@ -652,19 +656,22 @@ impl<'a> Measure<'a> {
             let sizes = self.weigh(Some(timing)).0;
             (sizes.pl(), sizes.loads.iter().map(|load| 1.6_f64.powf(*load)).sum()) // all segments count a bit
         };
-        let weigh = Weigh { blocks: self.blocks.iter().map(|b| b.0 + b.1).collect(), power: if finished { (alone / SHARE as f64).ceil() } else { 0.0 }, of: &of };
-        // One that shoves makes many moves, so then this is all that is certain.
+        let weigh = Weigh { blocks: self.blocks.iter().map(|b| b.0 + b.1).collect(), power: if self.graph.finished() { (alone / SHARE as f64).ceil() } else { 0.0 }, of: &of };
+        // One that shoves or fires again makes many moves, so then this is all that is certain.
         let shoving = Weigh { blocks: (0..count).map(|i| Self::blocks(self.pushed[i].min(1.0), self.pulled[i] * self.rounds, f64::from(u8::from(self.pulled[i] > 0.0))).0).collect(), power: 0.0, of: &of };
         let task = Task { count, arrows: &list, moves: moves as usize, c: cycle as i32, avoid: &wish.avoid, prefer: &wish.prefer, only: wish.only };
         let mut timing = Err(Failed { reason: Reason::Input, complete: false, cut: every });
         let (mut words, mut certain) = (WORDS, true);
-        let find = |kinds, words, below, much| schedule(task, Limits { steps: much * wish.steps.unwrap_or(STEPS), kinds, words, below }, if kinds.shoves { &shoving } else { &weigh });
+        let find = |kinds, words, below, much| schedule(task, Limits { steps: much * wish.steps.unwrap_or(STEPS), kinds, words, below }, if kinds.shoves || kinds.again { &shoving } else { &weigh });
         while let Err(Failed { cut: true, .. }) = timing {
             // Unusual pistons, and then unusual words, only if it does not work without.
             let usual = Kinds { heading: self.graph.heading, ..Kinds::default() };
             let odd = Kinds { glue: true, odd: true, ..usual };
-            let others = [1, usize::MAX].map(|others| Kinds { others, ..odd });
-            for (kinds, much) in [(usual, 1), (Kinds { glue: true, ..usual }, 1), (odd, 1), (others[0], 4), (others[1], 1)] {
+            let again = Kinds { again: true, ..odd };
+            let others = [1, usize::MAX].map(|others| Kinds { others, ..again });
+            // With these very words somebody wants to know how heavy it is, even if it is not clear how all of it works.
+            let dark = wish.only.then_some((Kinds { dark: true, ..others[1] }, 1));
+            for (kinds, much) in [(usual, 1), (Kinds { glue: true, ..usual }, 1), (odd, 1), (again, 1), (others[0], 4), (others[1], 1)].into_iter().chain(dark) {
                 timing = find(kinds, words, f64::INFINITY, much);
                 let (Ok(Schedule { complete, .. }) | Err(Failed { complete, .. })) = &mut timing;
                 *complete &= certain;
@@ -681,7 +688,7 @@ impl<'a> Measure<'a> {
         // Is it lighter with pistons that shove?
         if every {
             let best = timing.as_ref().map_or(f64::INFINITY, |timing| of(timing).0);
-            let all = Kinds { glue: true, odd: true, shoves: true, others: 0, heading: self.graph.heading };
+            let all = Kinds { glue: true, odd: true, again: true, shoves: true, heading: self.graph.heading, ..Kinds::default() };
             let shoves = find(all, WORDS, best, 1);
             if shoves.is_ok() {
                 timing = shoves;
@@ -723,7 +730,7 @@ impl Schedule {
     }
     /// Is this a pusher in the row around power of its victim?
     fn own(&self, pick: &Pick) -> bool {
-        pick.pusher() && pick.sources.iter().any(|s| s.z == pick.victim() && !s.observer) && self.rounds as usize * self.picks.iter().filter(|p| p.pusher() && p.victim() == pick.victim()).count() > 1
+        pick.pusher() && pick.sources.iter().any(|s| s.z == pick.victim() && s.through == s.z && !s.observer) && self.rounds as usize * self.picks.iter().filter(|p| p.pusher() && p.victim() == pick.victim()).count() > 1
     }
     /// The pistons that each segment moves along, per tick. Of one that can go in several ways a part, but one of a pair counts in full: it is decided anew in every cycle what it does.
     fn riding(&self) -> Vec<Vec<f64>> {
@@ -861,7 +868,7 @@ impl Estimate {
             picks: one.picks.iter().cloned().chain(two.picks.iter().map(|p| Pick {
                 arrow: p.arrow + arrows,
                 who: p.who.iter().map(|z| z + count).collect(),
-                sources: p.sources.iter().map(|s| super::schedule::Source { z: s.z + count, ..s.clone() }).collect(),
+                sources: p.sources.iter().map(|s| super::schedule::Source { z: s.z + count, through: s.through + count, ..s.clone() }).collect(),
                 ..p.clone()
             })).collect(),
             complete: one.complete && two.complete,
@@ -892,7 +899,7 @@ impl Estimate {
             picks: t.picks.into_iter().map(|p| Pick {
                 arrow: from[p.arrow],
                 who: p.who.into_iter().map(|z| node[z]).collect(),
-                sources: p.sources.into_iter().map(|s| super::schedule::Source { z: node[s.z], ..s }).collect(),
+                sources: p.sources.into_iter().map(|s| super::schedule::Source { z: node[s.z], through: node[s.through], ..s }).collect(),
                 ..p
             }).collect(),
             ..t
@@ -941,6 +948,11 @@ impl Graph {
     }
     fn shorter(&self, times: u32) -> Graph {
         Graph { moves: self.moves / times, cycle: self.cycle / times, arrows: self.arrows.iter().map(|e| Edge { moves: e.moves / times, ..*e }).collect(), ..self.clone() }
+    }
+
+    /// Do its arrows make all moves of every segment?
+    fn finished(&self) -> bool {
+        (0..self.count).all(|i| self.arrows.iter().filter(|e| e.dst == i).map(|e| e.moves).sum::<u32>() == self.moves * self.over)
     }
 
     /// How often an arrow acts per cycle.

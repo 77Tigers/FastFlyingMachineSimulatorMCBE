@@ -40,12 +40,14 @@ pub struct Arrow {
     pub sure: bool,
 }
 
-/// A segment that can power a piston: an observer, or else a redstone block. At the `races` it has power but rides its victim away instead,
+/// A segment that can power a piston: with an observer, or else a redstone block. At the `races` it has power but rides its victim away instead,
 /// because another piston pushed that first.
 #[derive(Clone, Debug)]
 pub struct Source {
     pub z: usize,
     pub observer: bool,
+    /// The segment whose glue that faces, and the piston is beside it: not always the own glue of `z`, but then there is only power at the ticks when that is right there.
+    pub through: usize,
     pub races: Vec<i32>,
 }
 
@@ -69,6 +71,10 @@ impl Pick {
     /// Is it a piston that pushes?
     pub fn pusher(&self) -> bool {
         !self.pull && !self.way.bump
+    }
+    /// Does it fire for the move at this tick?
+    pub fn fires_for(&self, t: i32, c: i32) -> bool {
+        self.way.fires_for(t - self.t, c)
     }
 }
 
@@ -118,10 +124,14 @@ pub struct Kinds {
     pub glue: bool,
     /// Those that stay out longer than they have to, and those that go in several ways.
     pub odd: bool,
+    /// Those that fire for more than one move in a cycle.
+    pub again: bool,
     /// Those that shove their victim along with their source, and sources that do so without a piston.
     pub shoves: bool,
     /// Those that other segments carry for a part of the cycle: so many in a timing at most.
     pub others: usize,
+    /// Those of which nothing says where their power comes from. A block that goes along with different segments in turn can often do it, but nobody looked.
+    pub dark: bool,
     /// Those of pairs, which count on the order of chunks: only for flyers that have borders to put between them.
     pub heading: Heading,
 }
@@ -221,8 +231,8 @@ struct Rides {
 struct Least {
     /// How many times it rides with the source and with the victim, at each tick from the move on.
     with: [Vec<u8>; 2],
-    /// The moves that it can make by shoving.
-    shoves: Bits,
+    /// The moves that it can make besides, by shoving or as it fires again.
+    besides: Bits,
     /// The most that one makes.
     most: usize,
     /// Do others have to carry it?
@@ -318,7 +328,7 @@ impl Tables {
             return Rc::clone(ways);
         }
         let turned: Vec<Track> = key.1.iter().map(|&w| self.turned[w].clone()).collect();
-        let mut found: Vec<Way> = ways(&turned, pull, self.kinds.shoves).into_iter().filter(|way| self.kinds.has(way)).collect();
+        let mut found: Vec<Way> = ways(&turned, pull, self.kinds.shoves, self.kinds.again).into_iter().filter(|way| self.kinds.has(way)).collect();
         if let ([victim, carrier], 1) = (&turned[..], self.rounds) {
             found.extend(pairs(victim, carrier, pull, &self.racers.get(self.kinds.heading, victim, carrier, pull)));
         }
@@ -338,10 +348,10 @@ impl Tables {
             let per = |ticks: &Bits| (0..c).map(|t| (0..self.rounds as usize).filter(|k| ticks.has(t + k * c)).count() as u8).collect::<Vec<u8>>();
             let each = self.ways(&[b, a], pull, t).iter().map(|way| {
                 let with = |end: usize| way.rides.iter().map(|rides| per(&rides[end])).reduce(lower).expect("it goes in some way");
-                Least { with: [with(1), with(0)], shoves: way.shoves.clone(), most: 1 + way.shoves.count(), others: false }
+                Least { with: [with(1), with(0)], besides: way.besides(), most: 1 + way.besides().count(), others: false }
             }).reduce(|x, y| {
                 let ([a, b], [c, d]) = (x.with, y.with);
-                Least { with: [lower(a, c), lower(b, d)], shoves: x.shoves.or(&y.shoves), most: x.most.max(y.most), others: false }
+                Least { with: [lower(a, c), lower(b, d)], besides: x.besides.or(&y.besides), most: x.most.max(y.most), others: false }
             });
             each.or_else(|| self.loose(&key))
         }.map(Rc::new);
@@ -352,7 +362,7 @@ impl Tables {
     /// The same if any others may carry it at any tick.
     fn loose(&self, &(a, b, pull): &Pair) -> Option<Least> {
         let able = self.kinds.others > 0 && reachable(&self.turned[b], &self.turned[a], Job { victim: 0, tick: 0, pull });
-        able.then(|| Least { with: [0, 1].map(|_| vec![0; self.c as usize]), shoves: Bits::default(), most: 1, others: true })
+        able.then(|| Least { with: [0, 1].map(|_| vec![0; self.c as usize]), besides: Bits::default(), most: 1, others: true })
     }
 
     /// When an arrow from a segment with word a makes k moves of one with word b. None if it cannot.
@@ -363,9 +373,9 @@ impl Tables {
         }
         let c = self.c as usize;
         let able: Vec<_> = self.tracks[b].moves.iter().filter_map(|t| Some((t, self.least(a, b, pull, t)?))).collect();
-        let can: Bits = able.iter().flat_map(|(t, least)| least.shoves.iter().chain([0]).map(move |u| (t + u) % c)).collect();
+        let can: Bits = able.iter().flat_map(|(t, least)| least.besides.iter().chain([0]).map(move |u| (t + u) % c)).collect();
         let rides = (can.count() >= k).then(|| {
-            // One that shoves makes several moves.
+            // One that shoves or fires again makes several moves.
             let pistons = k.div_ceil(able.iter().map(|one| one.1.most).max().unwrap_or(1));
             let with = [0, 1].map(|end| (0..c).map(|u| {
                 let mut each: Vec<u8> = able.iter().map(|(t, least)| least.with[end][(u + c - t) % c]).collect();
@@ -415,48 +425,56 @@ fn sources(way: &Way, t: i32, victim: &Track, words: &[&Track], rounds: i32) -> 
     if way.bump {
         return found;
     }
-    for (z, word) in words.iter().enumerate() {
-        for observer in [false, true] {
-            let on = |tick: i32| if observer { word.goes(tick - 2) } else { !word.goes(tick - 1) };
-            let mut races = vec![];
-            // In this course, if it fires at tick e and stays out for so long. `toss`: the tick at which the other one of its pair may have fired.
-            let mut works = |course: &Bits, e: i32, hold: i32, toss: Option<i32>| {
-                let off = 2 + hold;
-                let mine = |tick: i32| course.has((tick - t).rem_euclid(n) as usize);
-                // How far they are then: the power, its victim and itself.
-                let (mut dz, mut dy, mut p) = (0, 0, 0);
-                on(e) && (e..e + n).all(|tick| {
-                    let tau = tick - e;
-                    // It stays out as long as it has power.
-                    let mut ok = !(tau > 1 && tau < off && (dz != p || !on(tick)));
-                    let taken = toss.is_some_and(|toss| (tick - toss).rem_euclid(n) == 0 && mine(tick));
-                    if (tau == off || tau > off + 1) && dz == p && on(tick) && !mine(tick - 1) && !taken {
-                        // A pusher may ride its victim away then.
-                        let race = way.lead == 0 && mine(tick) && way.contact + dy - p == 1 && !way.shoves.has((tick - t).rem_euclid(n) as usize);
-                        if tau > off && race { races.push(tick.rem_euclid(word.c)); } else { ok = false; }
-                    }
-                    dz += i32::from(word.goes(tick));
-                    dy += i32::from(victim.goes(tick));
-                    p += i32::from(mine(tick));
-                    ok
-                })
-            };
-            let good = if let Some(toss) = way.pair {
-                // Both are at the same place when the carriers go, and have their power from the same block.
-                let (tick, mut all) = (t + toss.tick, way.courses.iter().zip([Shot { fire: -way.lead, hold: way.hold }, toss.other]));
-                all.all(|(course, shot)| {
-                    let e = tick + (t + shot.fire - tick).rem_euclid(n);
-                    let rode = (tick..e).filter(|u| course.has((u - t).rem_euclid(n) as usize)).count() as i32;
-                    word.made(e) - word.made(tick) == rode && works(course, e, shot.hold, Some(tick))
-                })
-            } else {
-                way.courses.iter().all(|course| works(course, e, way.hold, None))
-            };
-            if good {
-                races.sort_unstable();
-                races.dedup();
-                found.push(Source { z, observer, races });
-            }
+    // Power through the glue of other segments is only looked at if there is no other.
+    let own = (0..words.len()).flat_map(|z| [(z, false, z), (z, true, z)]);
+    let others = (0..words.len()).flat_map(|z| (0..words.len()).filter(move |&through| through != z).flat_map(move |through| [(z, false, through), (z, true, through)]));
+    for (direct, (z, observer, through)) in own.map(|one| (true, one)).chain(others.map(|one| (false, one))) {
+        if !direct && found.iter().any(|one: &Source| one.through == one.z && one.races.is_empty()) {
+            break;
+        }
+        let (giver, word) = (words[z], words[through]);
+        let powers = |tick: i32| if observer { giver.goes(tick - 2) } else { !giver.goes(tick - 1) };
+        let near = |tick: i32| giver.made(tick) - word.made(tick);
+        let on = |tick: i32| powers(tick) && (direct || !word.goes(tick - 1) && near(tick) == near(e));
+        let mut races = vec![];
+        // In this course, if it fires at tick e and stays out for so long. `toss`: the tick at which the other one of its pair may have fired.
+        let mut works = |course: &Bits, e: i32, hold: i32, toss: Option<i32>| {
+            // How long ago it fired, and for how long it is out then.
+            let fired = |tick: i32| way.later.iter().map(|shot| (t + shot.fire, shot.hold)).filter(|shot| shot.0 <= tick).max().map_or((tick - e, 2 + hold), |(e, hold)| (tick - e, 2 + hold));
+            let mine = |tick: i32| course.has((tick - t).rem_euclid(n) as usize);
+            // How far they are then: the power, its victim and itself.
+            let (mut dz, mut dy, mut p) = (0, 0, 0);
+            on(e) && (e..e + n).all(|tick| {
+                let (tau, off) = fired(tick);
+                // It fires and stays out as long as it has power.
+                let mut ok = !((tau == 0 || tau > 1 && tau < off) && (dz != p || !on(tick)));
+                let taken = toss.is_some_and(|toss| (tick - toss).rem_euclid(n) == 0 && mine(tick));
+                if (tau == off || tau > off + 1) && dz == p && on(tick) && !mine(tick - 1) && !taken {
+                    // A pusher may ride its victim away then.
+                    let race = way.lead == 0 && mine(tick) && way.contact + dy - p == 1 && !way.besides().has((tick - t).rem_euclid(n) as usize);
+                    if tau > off && race { races.push(tick.rem_euclid(word.c)); } else { ok = false; }
+                }
+                dz += i32::from(word.goes(tick));
+                dy += i32::from(victim.goes(tick));
+                p += i32::from(mine(tick));
+                ok
+            })
+        };
+        let good = if let Some(toss) = way.pair {
+            // Both are at the same place when the carriers go, and have their power from the same block.
+            let (tick, mut all) = (t + toss.tick, way.courses.iter().zip([Shot { fire: -way.lead, hold: way.hold }, toss.other]));
+            all.all(|(course, shot)| {
+                let e = tick + (t + shot.fire - tick).rem_euclid(n);
+                let rode = (tick..e).filter(|u| course.has((u - t).rem_euclid(n) as usize)).count() as i32;
+                word.made(e) - word.made(tick) == rode && works(course, e, shot.hold, Some(tick))
+            })
+        } else {
+            way.courses.iter().all(|course| works(course, e, way.hold, None))
+        };
+        if good {
+            races.sort_unstable();
+            races.dedup();
+            found.push(Source { z, observer, through, races });
         }
     }
     found
@@ -465,7 +483,7 @@ fn sources(way: &Way, t: i32, victim: &Track, words: &[&Track], rounds: i32) -> 
 /// How a piston of `source` can make the move of `victim` at tick t with one block of each: that is enough for segments that make their moves in a row.
 pub fn plain_ways(victim: &Track, source: &Track, t: i32, pull: bool) -> Vec<Way> {
     let from = |word: &Track| Track::new(word.c, Track::later(word.c, &word.moves, t));
-    ways(&[from(victim), from(source)], pull, false).iter()
+    ways(&[from(victim), from(source)], pull, false, false).iter()
         .filter(|way| way.hold == 0 && way.courses.len() == 1 && way.blocks(1) == 1 && way.blocks(0) == 0).cloned().collect()
 }
 
@@ -487,8 +505,8 @@ pub fn options(moves: usize, c: i32, rests: usize, even: bool, rhythms: &[Bits],
                 let start = (t - way.lead).rem_euclid(c) + c;
                 let ticks = |ticks: &Bits| format!("{:?}", ticks.iter().map(|u| (u as i32 + t) % c).collect::<Vec<_>>());
                 let all = sources(way, t, victim, &words.iter().collect::<Vec<_>>(), 1);
-                let own = all.iter().find(|s| s.z == y && !s.observer).map_or("null".into(), |s| format!("{:?}", s.races));
-                let mut power: Vec<String> = all.iter().filter(|s| s.races.is_empty())
+                let own = all.iter().find(|s| s.z == y && s.through == y && !s.observer).map_or("null".into(), |s| format!("{:?}", s.races));
+                let mut power: Vec<String> = all.iter().filter(|s| s.races.is_empty() && s.through == s.z)
                     .map(|s| format!(r#"{{"z":{},"ahead":{}}}"#, s.z, victim.made(start) - way.contact - words[s.z].made(start))).collect();
                 power.dedup();
                 out.push(format!(
@@ -529,7 +547,7 @@ struct Sharing<'s, 'a> {
     search: &'s Search<'a>,
     words: &'s [&'s Track],
     y: usize,
-    /// In an unfinished graph the power may come from a segment that is not there yet.
+    /// The power may come from something else: in an unfinished graph from a segment that is not there yet.
     dark: bool,
     /// Per move its tick, and what each arrow can do for it, worked out when it is needed.
     moves: Vec<(i32, Vec<Option<Vec<Can>>>)>,
@@ -588,11 +606,10 @@ impl Sharing<'_, '_> {
         (way.bump || !sources.is_empty() || self.dark).then(|| Some(Pick { arrow: self.search.arrows[arrow].of, t: *t, pull, way: Rc::clone(way), who: who.get(n)?.clone(), sources }))?
     }
 
-    /// The moves that a piston makes which fires for move f. None if it shoves when there is none.
+    /// The moves that a piston makes which fires for move f. None if it also does so when there is none.
     fn makes(&self, f: usize, j: usize, i: usize) -> Option<Bits> {
         let ((t, can), c) = (&self.moves[f], self.search.tables.c as usize);
-        let shoves = &can[j].as_ref()?[i].way.shoves;
-        let made: Bits = shoves.iter().map(|u| self.moves.iter().position(|one| one.0 as usize == (*t as usize + u) % c)).collect::<Option<_>>()?;
+        let made: Bits = can[j].as_ref()?[i].way.besides().iter().map(|u| self.moves.iter().position(|one| one.0 as usize == (*t as usize + u) % c)).collect::<Option<_>>()?;
         Some(made.or(&Bits::one(f)))
     }
 
@@ -612,7 +629,7 @@ impl Sharing<'_, '_> {
             return None;
         }
         if k == self.moves.len() {
-            let pushes = |t: i32, j: usize| !self.pulls(j) && self.chosen.iter().any(|one| one[1] == j && self.moves[one[0]].0 == t && !self.way(one).bump);
+            let pushes = |t: i32, j: usize| !self.pulls(j) && self.chosen.iter().any(|one| one[1] == j && self.way(one).fires_for(t - self.moves[one[0]].0, self.search.tables.c));
             let found: Vec<Pick> = self.chosen.iter().map(|&one| self.pick(one, pushes)).collect::<Option<_>>()?;
             if !found.iter().all(|pick| pick.way.pair.is_none() || found.iter().any(|other| self.search.mates(pick, other))) {
                 return None;
@@ -665,7 +682,7 @@ impl Sharing<'_, '_> {
         if k == self.moves.len() {
             let pushes = |t: i32, j: usize| !self.pulls(j) && who.iter().zip(&self.moves).any(|(who, one)| *who == Some(j) && one.0 == t);
             let made = who.iter().enumerate().filter_map(|(k, j)| Some((k, (*j)?)));
-            return made.map(|(k, j)| (0..self.moves[k].1[j].as_ref()?.len()).filter(|&i| self.moves[k].1[j].as_ref().is_some_and(|can| can[i].way.shoves.is_empty() && !can[i].way.bump && can[i].way.pair.is_none())).find_map(|i| self.pick([k, j, i, 0], pushes))).collect();
+            return made.map(|(k, j)| (0..self.moves[k].1[j].as_ref()?.len()).filter(|&i| self.moves[k].1[j].as_ref().is_some_and(|can| can[i].way.besides().is_empty() && !can[i].way.bump && can[i].way.pair.is_none())).find_map(|i| self.pick([k, j, i, 0], pushes))).collect();
         }
         for j in 0..self.pool.len() {
             let own = self.pool[j];
@@ -814,7 +831,7 @@ impl Search<'_> {
 
     /// With every word known: the arrow, way and power for each move of y. With `all` every choice goes in there.
     fn settle(&mut self, y: usize, mut all: Option<&mut Vec<Vec<Pick>>>) -> Option<Vec<Pick>> {
-        let unfinished = self.free.iter().any(|&n| n > 0);
+        let unfinished = self.tables.kinds.dark || self.free.iter().any(|&n| n > 0);
         for dark in [false, true] {
             if dark && !unfinished {
                 break;
@@ -1016,20 +1033,20 @@ impl Search<'_> {
             self.settle(y, Some(&mut all));
             all
         }).collect();
-        let (mut best, mut before) = ((self.weigh.of)(&answer).0, f64::INFINITY);
-        while best < before && best > self.floor {
+        let (mut best, mut before) = ((self.weigh.of)(&answer), (f64::INFINITY, f64::INFINITY));
+        while best < before {
             before = best;
             for (y, mine) in choices.iter().enumerate().flat_map(|(y, list)| list.iter().map(move |mine| (y, mine))) {
                 let timing = Schedule { picks: answer.picks.iter().filter(|p| p.victim() != y).chain(mine).cloned().collect(), ..answer.clone() };
                 if !self.known(&timing.picks) { continue; }
-                let limit = (self.weigh.of)(&timing).0;
+                let now = (self.weigh.of)(&timing);
                 self.work += 30.0 * self.pick.len() as f64;
-                if limit < best {
-                    (answer, best) = (timing, limit);
+                if now < best {
+                    (answer, best) = (timing, now);
                 }
             }
         }
-        (answer, best)
+        (answer, best.0)
     }
 }
 
@@ -1112,11 +1129,9 @@ pub fn schedule(task: Task, limits: Limits, weigh: &Weigh) -> Result<Schedule, F
     if search.best > search.floor && tired {
         answer = answer.map(|answer| search.climb(answer, &options));
     }
-    if search.best > search.floor {
-        if let Some(old) = answer.take() {
-            let (new, best) = search.reshare(old);
-            (answer, search.best) = (Some(new), best);
-        }
+    if let Some(old) = answer.take() {
+        let (new, best) = search.reshare(old);
+        (answer, search.best) = (Some(new), best);
     }
     let complete = search.best <= search.floor || !tired && tables.all && !search.unsure;
     let reason = if search.timed { Reason::Power } else { Reason::Timing };
