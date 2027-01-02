@@ -130,8 +130,6 @@ pub struct Kinds {
     pub shoves: bool,
     /// Those that other segments carry for a part of the cycle: so many in a timing at most.
     pub others: usize,
-    /// Those of which nothing says where their power comes from. A block that goes along with different segments in turn can often do it, but nobody looked.
-    pub dark: bool,
     /// Those of pairs, which count on the order of chunks: only for flyers that have borders to put between them.
     pub heading: Heading,
 }
@@ -547,7 +545,7 @@ struct Sharing<'s, 'a> {
     search: &'s Search<'a>,
     words: &'s [&'s Track],
     y: usize,
-    /// The power may come from something else: in an unfinished graph from a segment that is not there yet.
+    /// In an unfinished graph the power may come from a segment that is not there yet.
     dark: bool,
     /// Per move its tick, and what each arrow can do for it, worked out when it is needed.
     moves: Vec<(i32, Vec<Option<Vec<Can>>>)>,
@@ -831,7 +829,7 @@ impl Search<'_> {
 
     /// With every word known: the arrow, way and power for each move of y. With `all` every choice goes in there.
     fn settle(&mut self, y: usize, mut all: Option<&mut Vec<Vec<Pick>>>) -> Option<Vec<Pick>> {
-        let unfinished = self.tables.kinds.dark || self.free.iter().any(|&n| n > 0);
+        let unfinished = self.free.iter().any(|&n| n > 0);
         for dark in [false, true] {
             if dark && !unfinished {
                 break;

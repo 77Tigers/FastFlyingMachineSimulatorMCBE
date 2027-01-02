@@ -20,7 +20,7 @@ def features(r, s):
         gap = at[d] - at[z]; stir = (gap.max() - gap.min()) / 2
         for i in (d, z): F['stir'][i] += stir; F['stirmax'][i] = max(F['stirmax'][i], stir); F['odd'][i] += len(set((gap[-c:] % 2).astype(int))) > 1 and any(gap[t] % 2 for t in range(c))
         F['stir_in'][d] += stir; F['stir_out'][z] += stir
-        partners[d].add(z); partners[z].add(d); F['feeds'][d] += 1; F['serves'][z] += 1; F['pulls' if pull else 'pushes'][d] += k; F['gives'][z] += k
+        partners[d].add(z); partners[z].add(d); F['feeds'][d] += 1; F['serves'][z] += 1; F['pulls' if pull else 'pushes'][d] += k; F['gives'][z] += k; F['pull_from'][d] += pull; F['push_from'][d] += not pull; F['pull_to'][z] += pull; F['push_to'][z] += not pull; F['gives_push'][z] += k * (not pull); F['gives_pull'][z] += k * pull
         F['pull_more'][d] += pull * (k - 1); F['push_more'][d] += (not pull) * (k - 1); F['both'][d] += 0
         F['strain'][d] += s['strain'][a]; F['strain'][z] += s['strain'][a]
     for i in range(n):
@@ -28,42 +28,44 @@ def features(r, s):
         F['free'][i] = c - 2 * m - 4; F['one'][i] = 1; F['gaps'][i] = sum(words[i][t] and not words[i][(t + 2) % c] for t in range(c))
         others = [at[j] - at[i] for j in partners[i]]; F['among'][i] = sum(float(np.ptp(x - y)) / 2 for k, x in enumerate(others) for y in others[:k])
         part = s['parts'][i]; F['redstone'][i] = part['redstone']; F['power'][i] = part['power']; F['pistons'][i] = part['pistons']; F['glue'][i] = part['glue']; F['extra'][i] = s['extra'][i]
-    F['torn'] = np.sqrt(F['strain']); F['two'] = (F['pulls'] > 1) * 1.0; F['push2'] = F['pushes'] ** 2 / 4; F['in_phase'] = 0 * F['one']
+    if 'detail' in s['parts'][0]:
+        for k, what in enumerate(('blocks', 'hold', 'bridge', 'apart', 'pow', 'far', 'tentacle', 'ride', 'red')): F['d_' + what] = np.array([p['detail'][k] for p in s['parts']], float)
+    F['torn'] = np.sqrt(F['strain']); F['two'] = (F['pulls'] > 1) * 1.0; F['three'] = (F['pulls'] > 2) * 1.0; F['push_any'] = (F['pushes'] > 0) * 1.0; F['push_2'] = (F['pushes'] > 1) * 1.0; F['mix'] = (F['pushes'] > 0) * (F['pulls'] > 0) * 1.0; F['pullonly'] = (F['pushes'] == 0) * 1.0; F['push2'] = F['pushes'] ** 2 / 4; F['in_phase'] = 0 * F['one']
     return dict(F)
-def load(exe, logs):
-    rows = list(judge.read(logs)); known = judge.said(exe, rows); out = []
-    for r, y in rows:
-        s = known[r['text']]
-        if s and s['burden'] is not None: out.append((r['name'], y, np.array(s['loads'], float), features(r, s), s['burden']))
-    return out
-def value(p, keys, x):
-    B = 1 + np.exp(p[0]); e = x[2] + sum(w * x[3][k] for w, k in zip(p[1:], keys)); top = e.max(); return top + np.log(np.sum(B ** (e - top))) / np.log(B)
-def fit(data, keys):
-    names = sorted({x[0] for x in data}); own = [names.index(x[0]) for x in data]; y = np.array([x[1] for x in data])
+def load(exe, logs, held=False):
+    """The builds as arrays: timing, level, loads (-inf where there is no segment), {feature: array}"""
+    rows = list(judge.read(logs, held)); known = judge.said(exe, rows); rows = [(r, y, known[r['text']]) for r, y in rows]; rows = [x for x in rows if judge.burden(x[2]) is not None]
+    most = max(r['size'] for r, _, _ in rows); F = [features(r, s) for r, _, s in rows]; pad = lambda v, fill: np.concatenate([v, np.full(most - len(v), fill)])
+    return dict(name=np.array([r['name'] for r, _, _ in rows]), y=np.array([y for _, y, _ in rows]), load=np.array([pad(np.array(s['loads'], float), -99.) for _, _, s in rows]), **{'f_' + k: np.array([pad(f[k], 0.) for f in F]) for k in F[0]})
+def one_(yes):
+    global ONE; ONE = yes
+def value(p, keys, D):
+    B = 1 + np.exp(p[0]); e = D['load'] + sum(w * D['f_' + k] for w, k in zip(p[1:], keys)); top = e.max(1); return top + np.log((B ** (e - top[:, None])).sum(1)) / np.log(B)
+ONE = '--one' in sys.argv  # one constant for all timings: is the level itself right too?
+def some(D, at): return {k: v[at] for k, v in D.items()}
+def fit(D, keys, start=None):
+    names = sorted(set(D['name'])); own = [D['name'] == n for n in names]
     def miss(p):  # each timing has its own constant, as only the order within one matters; that is put at its best at once
-        d = y - np.array([value(p, keys, x) for x in data])
-        for k in range(len(names)): at = np.array(own) == k; d[at] -= np.median(d[at])
-        return d / 2
-    return least_squares(miss, [np.log(.75)] + [0.1] * len(keys), loss='soft_l1', max_nfev=40).x
-def score(data, keys, show=False):
+        d = D['y'] - value(p, keys, D)
+        if ONE: d -= np.median([np.median(d[at]) for at in own])
+        for at in own: d[at] = (d[at] - (0 if ONE else np.median(d[at]))) / max(1., np.sqrt(at.sum() / 50))
+        return np.concatenate([d / 1.5, .05 * np.asarray(p[1:]) * len(d) ** .5 * .3])
+    return least_squares(miss, [np.log(.75)] + [0.05] * len(keys) if start is None else start, loss='soft_l1', max_nfev=60).x
+def score(D, keys, show=False):
     """Every timing judged by weights from the others."""
-    rows = collections.defaultdict(list); names = sorted({x[0] for x in data})
-    for name in names:
-        p = fit([x for x in data if x[0] != name], keys)
-        for x in data:
-            if x[0] == name: rows[name].append((value(p, keys, x), x[1]))
-    if show: return judge.table(rows, 'timing')
+    rows = {}; start = fit(D, keys)
+    for name in sorted(set(D['name'])):
+        p = fit(some(D, D['name'] != name), keys, start); own = some(D, D['name'] == name); rows[name] = list(zip(value(p, keys, own), own['y']))
     import io, contextlib
-    with contextlib.redirect_stdout(io.StringIO()): out = judge.table(rows)
-    return out
+    with contextlib.redirect_stdout(sys.stdout if show else io.StringIO()): return judge.table(rows, 'timing')
 if __name__ == '__main__':
-    cut = sys.argv.index('--'); exe = os.path.abspath(sys.argv[1]); data = load(exe, sys.argv[2:cut]); keys = sys.argv[cut + 1:]; print(len(data), 'builds')
-    brief = lambda out: f"order {np.mean([v[0] for v in out.values()]):+.3f}  part {100 * np.mean([v[4] for v in out.values()]):.0f}%  worst {100 * min(v[4] for v in out.values()):.0f}%"
+    sys.argv = [a for a in sys.argv if a != '--one']; cut = sys.argv.index('--'); exe = os.path.abspath(sys.argv[1]); data = load(exe, sys.argv[2:cut]); keys = sys.argv[cut + 1:]; print(len(data['y']), 'builds')
+    brief = lambda out: f"order {np.mean([v[0] for v in out.values()]):+.3f}  part {100 * np.mean([v[4] for v in out.values()]):.0f}%  worst {100 * min(v[4] for v in out.values()):.0f}%  shifts differ by {np.std([v[1] for v in out.values()]):.2f}"
     if keys[-1:] == ['all']:
         keys = keys[:-1]; print('as it is     ', brief(score(data, keys)))
         from multiprocessing import Pool
-        names = [k for k in data[0][3] if k not in keys + ['one', 'free', 'both', 'in_phase']]
-        with Pool(4) as pool:
+        names = [k[2:] for k in data if k[:2] == 'f_' and k[2:] not in keys + ['one', 'free', 'both', 'in_phase']]
+        with Pool(5, initializer=one_, initargs=(ONE,)) as pool:
             for k, out in zip(names, pool.starmap(score, [(data, keys + [k]) for k in names])): print(f'{k:10}', brief(out), flush=True)
     else:
-        score(data, keys, True); print('B', 1 + np.exp(fit(data, keys)[0]), dict(zip(keys, np.round(fit(data, keys)[1:], 2))))
+        score(data, keys, True); p = fit(data, keys); print(f'B {1 + np.exp(p[0]):.2f}', {k: round(float(w), 2) for k, w in zip(keys, p[1:])})

@@ -595,19 +595,15 @@ impl<'a> Measure<'a> {
             high: f64,
         }
         let rounds = self.rounds as usize;
-        let anywhere = |far| (0..self.graph.count).map(|z| Place { z, observer: false, through: z, far, low: f64::NEG_INFINITY, high: f64::INFINITY }).collect::<Vec<_>>();
-        let finished = self.graph.finished();
         let mut needs: Vec<Vec<Place>> = match timing {
             None => self.graph.arrows.iter().filter(|e| self.alone(e)).flat_map(|e| {
-                vec![anywhere(0.0); e.moves.div_ceil(self.graph.over) as usize * rounds]
+                let anywhere = (0..self.graph.count).map(|z| Place { z, observer: false, through: z, far: 0.0, low: 0.0, high: 0.0 }).collect();
+                vec![anywhere; e.moves.div_ceil(self.graph.over) as usize * rounds]
             }).collect(),
             // A power block sits beside the piston when that fires. If its segment does not reach to within a block of there, it needs that much more
             // glue. An observer faces glue beside the piston: glue that is there anyway, if it is of one of the two segments of the arrow.
             Some(timing) => timing.picks.iter().filter(|pick| !timing.own(pick)).map(|pick| {
                 let (start, src, dst) = (timing.fired(pick), pick.who[1], pick.victim());
-                if pick.sources.is_empty() && !pick.way.bump && finished {
-                    return anywhere(1.0);
-                }
                 let piston = timing.words[dst].made(start) - pick.way.contact;
                 pick.sources.iter().map(|s| {
                     let at = f64::from(piston - timing.words[s.z].made(start));
@@ -664,14 +660,12 @@ impl<'a> Measure<'a> {
         let (mut words, mut certain) = (WORDS, true);
         let find = |kinds, words, below, much| schedule(task, Limits { steps: much * wish.steps.unwrap_or(STEPS), kinds, words, below }, if kinds.shoves || kinds.again { &shoving } else { &weigh });
         while let Err(Failed { cut: true, .. }) = timing {
-            // Unusual pistons, and then unusual words, only if it does not work without.
+            // Unusual pistons, and then unusual words, only if it does not work without. With given words there are few ways, so there all pistons count at once.
             let usual = Kinds { heading: self.graph.heading, ..Kinds::default() };
             let odd = Kinds { glue: true, odd: true, ..usual };
             let again = Kinds { again: true, ..odd };
             let others = [1, usize::MAX].map(|others| Kinds { others, ..again });
-            // With these very words somebody wants to know how heavy it is, even if it is not clear how all of it works.
-            let dark = wish.only.then_some((Kinds { dark: true, ..others[1] }, 1));
-            for (kinds, much) in [(usual, 1), (Kinds { glue: true, ..usual }, 1), (odd, 1), (again, 1), (others[0], 4), (others[1], 1)].into_iter().chain(dark) {
+            for (kinds, much) in [(usual, 1), (Kinds { glue: true, ..usual }, 1), (odd, 1), (again, 1), (others[0], 4), (others[1], 1)].into_iter().skip(if wish.only { 3 } else { 0 }) {
                 timing = find(kinds, words, f64::INFINITY, much);
                 let (Ok(Schedule { complete, .. }) | Err(Failed { complete, .. })) = &mut timing;
                 *complete &= certain;

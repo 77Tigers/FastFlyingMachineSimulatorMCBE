@@ -27,6 +27,9 @@ def read(logs, held=False):
     for f in logs:
         for r in map(json.loads, open(f)):
             if r['loads'] and r['burden'] is not None and r['name'].startswith('H') == held: yield r, float(next_step.level(r['loads']))
+def burden(s):
+    """None if it finds no timing: a search leaves those out."""
+    return s['burden'] if s and 'text' in s['timing'] else None
 def said(exe, rows):
     """The estimates, kept per exe."""
     name = f'out/said_{os.path.basename(exe)}_{int(os.path.getmtime(exe))}.jsonl'; known = {}
@@ -39,6 +42,6 @@ if __name__ == '__main__':
     held = '--held' in sys.argv; args = [a for a in sys.argv[1:] if a != '--held']; rows = collections.defaultdict(list)
     all_ = list(read(args[1:], held)); known = {} if args[0] == '-' else said(os.path.abspath(args[0]), all_)
     for r, y in all_:
-        e = r['burden'] if args[0] == '-' else (known[r['text']] or {}).get('burden')
+        e = r['burden'] if args[0] == '-' else burden(known[r['text']])
         if e is not None: rows[r['name']].append((e, y))
     table(rows, 'timing')
