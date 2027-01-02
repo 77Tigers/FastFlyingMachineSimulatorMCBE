@@ -558,7 +558,7 @@ impl Search<'_> {
                 let here = Placed { kind, lane, x: x - spot.contact, by: HERE, more: [None; 2] };
                 if t.hits(&self.atoms, &here, HERE) { continue; }
                 let lanes = |side: bool| if side { SIDES.iter().map(|&s| add(lane, s)).collect() } else { vec![lane] };
-                for cover in &spot.covers {
+                for cover in spot.covers.iter() {
                     let there = |n: &super::plan::Near, by: Copy| lanes(n.side).into_iter().any(|l| cells.iter().any(|&(cl, cx, k)| {
                         (k == Kind::Glue || n.behind()) && add(by.to, turned(by.turn, cl)) == l && cx + by.x + t.back[by.lag] == here.x + n.dx
                     }));

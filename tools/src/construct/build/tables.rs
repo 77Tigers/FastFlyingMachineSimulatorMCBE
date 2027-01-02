@@ -3,7 +3,7 @@ use super::{Bits, Around, Symmetry, MISSES, Atom, On, Plan, Memory, Near, Role, 
 use super::joints::{AllJoints, Joints};
 use super::shared::Carriers;
 use crate::construct::{physics::{Piston, World}, plan::Share};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
@@ -162,9 +162,19 @@ impl Tables {
             (0..clock).map(move |k| ticks.word(k))
         }).collect()))) };
         // Of the ways that it can go when it fires at some tick it takes only one: those count as one.
-        let rides = plan.world.pistons.iter().map(|q| q.firings().map(|roles| match roles {
-            [role] => ride(role),
-            _ => roles.iter().map(&mut ride).reduce(|a, b| Arc::new(a.iter().zip(b.iter()).map(|(a, b)| a | b).collect())).expect("it fires"),
+        // Thousands of pistons have the same ways, in any order, and others that have different ways still end up with the same table: each is there once.
+        let (mut ways, mut tables) = (HashMap::new(), HashSet::new());
+        let rides = plan.world.pistons.iter().map(|q| q.firings().map(|roles| {
+            let mut all: Vec<Arc<Vec<u64>>> = roles.iter().map(&mut ride).collect();
+            all.sort_by_key(Arc::as_ptr);
+            all.dedup_by_key(|a| Arc::as_ptr(a));
+            if let [one] = &all[..] { return Arc::clone(one); }
+            Arc::clone(ways.entry(all.iter().map(Arc::as_ptr).collect::<Vec<_>>()).or_insert_with(|| {
+                let mut sum = Vec::clone(&all[0]);
+                all[1..].iter().for_each(|one| sum.iter_mut().zip(one.iter()).for_each(|(a, b)| *a |= b));
+                let sum = Arc::new(sum);
+                tables.get(&sum).cloned().unwrap_or_else(|| { tables.insert(Arc::clone(&sum)); sum })
+            }))
         }).collect()).collect();
         // Atoms in the order of `code`.
         // Even numbers are blocks, odd ones pistons.

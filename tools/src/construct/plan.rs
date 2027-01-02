@@ -71,8 +71,9 @@ pub struct Spot {
     pub contact: i32,
     /// Redstone blocks or glass from there on, before the glue that they push: the piston does not stick to its victim then.
     pub plate: i32,
-    /// Sets of glue that carry it; one set is enough. Behind it any other block of that segment will do.
-    pub covers: Vec<Vec<Near>>,
+    /// Sets of glue that carry it; one set is enough. Behind it any other block of that segment will do. Large graphs have millions of sets, and most spots the
+    /// same ones as others: those share them.
+    pub covers: Arc<Vec<Vec<Near>>>,
     /// Without any it is no piston: a block of the source pushes the victim itself.
     pub feeds: Vec<Feed>,
     /// Which of `Plan::shared` can power it as well, and where.
@@ -98,7 +99,7 @@ impl Spot {
         let near = |n: &Near| Near { dx: n.dx + made(n.segment) - first, ..*n };
         let spot = Spot {
             contact: self.contact + made(piston.victim) - first,
-            covers: self.covers.iter().map(|cover| cover.iter().map(near).collect()).collect(),
+            covers: Arc::new(self.covers.iter().map(|cover| cover.iter().map(near).collect()).collect()),
             feeds: self.feeds.iter().map(|feed| Feed { near: near(&feed.near), ..*feed }).collect(),
             ..self.clone()
         };
@@ -113,7 +114,7 @@ impl Spot {
         });
         Spot {
             source: names[self.source][0],
-            covers: self.covers.iter().flat_map(sets).collect(),
+            covers: Arc::new(self.covers.iter().flat_map(sets).collect()),
             feeds: self.feeds.iter().flat_map(|f| match f.relay.map(|r| old[r]) {
                 None => all(&f.near).into_iter().map(|near| Feed { near, ..*f }).collect::<Vec<_>>(),
                 Some(link) => names[link.from].iter().flat_map(|&from| {
@@ -325,6 +326,7 @@ impl Plan {
         // Then waits for those that other builders took.
         for one in &todo { make(*one); }
         let (mut plan, mut relays, mut halves) = (Plan::empty(timing), HashMap::new(), vec![]);
+        let mut covers: HashSet<Arc<Vec<Vec<Near>>>> = HashSet::new();
         for &(arrow, count, ref sources) in &arrows {
             let g = if let Some(g) = plan.groups.iter().position(|g| g.victim == arrow.0) { g } else {
                 plan.groups.push(Group { victim: arrow.0, moves: timing.words[arrow.0].moves.clone(), counts: vec![], arrows: vec![], shares: vec![] });
@@ -348,7 +350,9 @@ impl Plan {
                 let links: Vec<Link> = part.world.relays.iter().map(|link| Link { ahead: link.ahead + words[link.from].made(later) - words[link.to].made(later), ..*link }).collect();
                 for (i, (spot, piston)) in part.spots.iter().zip(&part.world.pistons).enumerate() {
                     let (spot, p) = spot.later(piston, words, later);
-                    plan.spots.push(spot.renamed(names, first + i * c as usize + later as usize, &links, &mut number));
+                    let mut spot = spot.renamed(names, first + i * c as usize + later as usize, &links, &mut number);
+                    if let Some(known) = covers.get(&spot.covers) { spot.covers = Arc::clone(known); } else { covers.insert(Arc::clone(&spot.covers)); }
+                    plan.spots.push(spot);
                     plan.world.pistons.push(Piston { column: p.column + from, victim: names[p.victim][0], roles: p.roles.iter().map(|r| r.renamed(|s| Some(names[s][0]))).collect(), ..p });
                 }
                 let tick = |t: usize| (t as i32 - later).rem_euclid(c) as usize;
@@ -443,7 +447,7 @@ impl Plan {
                 if ![one, two].contains(&&track) && track.made(self.world.c) == self.world.steps() && track.moves.iter().all(|t| !track.goes(t as i32 + 1)) && !words.contains_key(&track.moves) {
                     words.insert(track.moves.clone(), self.spots.len());
                     self.world.pistons.push(Piston::shared(track, a, self.spots.len()));
-                    self.spots.push(Spot { source: a, contact: 0, plate: 0, covers: vec![], feeds: vec![], shared: vec![], same: true, kind: 0 });
+                    self.spots.push(Spot { source: a, contact: 0, plate: 0, covers: Arc::default(), feeds: vec![], shared: vec![], same: true, kind: 0 });
                 }
             }
         }

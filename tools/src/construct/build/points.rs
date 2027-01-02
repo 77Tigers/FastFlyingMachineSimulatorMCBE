@@ -551,7 +551,7 @@ impl Builder<'_> {
         // The glue that carries it. A redstone block behind it can do that as well, which is one block less if nothing powers it yet.
         let powered = self.fires(&next, spot, at).is_some();
         let mut best: Option<(f64, Vec<(usize, At, bool)>)> = None;
-        for set in &want.covers {
+        for set in want.covers.iter() {
             let (mut sum, mut cells) = (0.0, vec![]);
             for n in set {
                 let s = n.segment;

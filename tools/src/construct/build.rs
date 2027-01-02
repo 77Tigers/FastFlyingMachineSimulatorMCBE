@@ -198,6 +198,10 @@ struct Builder<'a> {
     at_hand: Vec<cell::Cell<u64>>,
     /// For lists of new atoms, and which segments one stroke moves (`Joints::number`): what clashes with them, as if all glue was of different materials.
     clashes: HashMap<(Vec<usize>, Option<usize>), Clashes>,
+    /// Per atom that there can be (`code`) its number in those lists, from 1 on, or 0 if it was never in a flyer, and how many have one. Large graphs have far
+    /// more kinds of pistons than any flyer ever gets.
+    seats: Vec<u32>,
+    seated: u32,
     /// See `Builder::sides`: per link and block, and which segments one stroke moves (`Joints::number`).
     faced: cell::RefCell<HashMap<(Option<usize>, usize, i32, Atom), Arc<[u8]>>>,
     /// See `Builder::shoved`: per two spots and how far they are apart.
@@ -231,7 +235,7 @@ struct Builder<'a> {
 
 impl<'a> Builder<'a> {
     fn new(plan: &'a Plan, tables: &'a Tables, mix: &[usize], seed: u64) -> Self {
-        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), faced: cell::RefCell::default(), shoved: cell::RefCell::default(), carried: cell::RefCell::default(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, steps_further: false, shoving: false, points: false, loose: false, settled: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
+        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), seats: vec![0; BLOCKS * plan.world.segments.len() + 2 * plan.spots.len() + plan.world.relays.len()], seated: 0, faced: cell::RefCell::default(), shoved: cell::RefCell::default(), carried: cell::RefCell::default(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, steps_further: false, shoving: false, points: false, loose: false, settled: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
     }
 
     fn atoms(&self, state: &State) -> Vec<(Atom, At)> {
