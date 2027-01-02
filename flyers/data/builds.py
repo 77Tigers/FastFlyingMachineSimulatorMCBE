@@ -42,6 +42,10 @@ def graph_of(r):
     except (ValueError, IndexError): return None
     if words: return words, arrows, words[0].count('1'), len(words[0])
     return (None, arrows, float(head[2]), int(head[3])) if head else None
+def from_here(path):
+    """The path from the folder of the flyers, or all of it if that is on another drive of Windows."""
+    try: return os.path.relpath(path, os.path.join(here, '..'))
+    except ValueError: return os.path.abspath(path)
 class Builds:
     def __init__(self, path=PATH):
         self.db = sqlite3.connect(path); self.db.executescript('''create table if not exists graphs(id integer primary key, shape text, moves real, cycle integer, speed real, segments integer, words text, arrows text, unique(words, arrows));
@@ -53,7 +57,7 @@ create table if not exists builds(graph integer, loads text, pl integer, how tex
     def add(self, words, arrows, loads, how='', steps=None, seconds=None, parent=None, source='', line=0, moves=None, cycle=None):
         g = self.graph(words, arrows, moves or words[0].count('1'), cycle or len(words[0])); return self.db.execute('insert or ignore into builds values (?,?,?,?,?,?,?,?,?)', (g, json.dumps(loads), max(loads), how, steps, seconds, parent, source, line)).rowcount
     def read(self, path):
-        name = os.path.basename(path)[:-3] if path.endswith('.gz') else os.path.relpath(path, os.path.join(here, '..')).replace('\\', '/').replace('WIP/experiments/', '').replace('/out/', '/').replace('/', '__'); new = left = 0
+        name = os.path.basename(path)[:-3] if path.endswith('.gz') else from_here(path).replace('\\', '/').replace('WIP/experiments/', '').replace('/out/', '/').replace('/', '__'); new = left = 0
         with gzip.open(path, 'rt', encoding='utf8') if path.endswith('.gz') else open(path, encoding='utf8') as lines:
             for i, l in enumerate(lines):
                 try: r = json.loads(l)
