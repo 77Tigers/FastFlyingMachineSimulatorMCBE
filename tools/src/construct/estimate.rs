@@ -653,8 +653,8 @@ impl<'a> Measure<'a> {
             if !timing.starts() {
                 return (f64::INFINITY, f64::INFINITY);
             }
-            let sizes = self.weigh(Some(timing)).0;
-            (sizes.pl(), sizes.loads.iter().map(|load| 1.6_f64.powf(*load)).sum()) // all segments count a bit
+            let (sizes, parts, _) = self.weigh(Some(timing));
+            (sizes.pl(), self.graph.burden(&sizes.loads, &parts, &strain(&Self::reaches(timing), count, arrows.len())))
         };
         let weigh = Weigh { blocks: self.blocks.iter().map(|b| b.0 + b.1).collect(), power: if self.graph.finished() { (alone / SHARE as f64).ceil() } else { 0.0 }, of: &of };
         // One that shoves or fires again makes many moves, so then this is all that is certain.
@@ -971,6 +971,17 @@ impl Graph {
         own
     }
 
+    /// See `Estimate::burden`.
+    fn burden(&self, loads: &[f64], parts: &[Parts], strain: &[f64]) -> f64 {
+        const BASE: f64 = 1.75;
+        let mut pulls = vec![0.0; self.count];
+        self.arrows.iter().filter(|e| e.pull).for_each(|e| pulls[e.dst] += self.often(e));
+        let weights = loads.iter().zip(parts).zip(self.torn(strain)).zip(pulls);
+        weights.map(|(((load, part), torn), pulls)| {
+            BASE.powf(load + 0.63 * torn.sqrt() - 1.07 * part.redstone - if pulls > 1.0 { 1.34 } else { 0.0 })
+        }).sum::<f64>().log(BASE)
+    }
+
     /// The segments that may bring the pistons of an arrow.
     fn bringers(&self, arrow: &Edge) -> Bits {
         timing::bringers(self.count, &self.dots, arrow.src)
@@ -1035,13 +1046,7 @@ impl Estimate {
     /// `Measure::blocks` says. It does not tell which PL a graph gets: that is `expected`. How it was found:
     /// `flyers/WIP/experiments/builder_tricks_20261230/NOTES.md`.
     pub fn burden(&self, graph: &Graph) -> f64 {
-        const BASE: f64 = 1.75;
-        let mut pulls = vec![0.0; graph.count];
-        graph.arrows.iter().filter(|e| e.pull).for_each(|e| pulls[e.dst] += graph.often(e));
-        let weights = self.sizes.loads.iter().zip(&self.parts).zip(graph.torn(&self.strain)).zip(pulls);
-        weights.map(|(((load, part), torn), pulls)| {
-            BASE.powf(load + 0.63 * torn.sqrt() - 1.07 * part.redstone - if pulls > 1.0 { 1.34 } else { 0.0 })
-        }).sum::<f64>().log(BASE)
+        graph.burden(&self.sizes.loads, &self.parts, &self.strain)
     }
 
     /// For the page and the tools: {pl, loads, extra, stretch, longer, parts: [{glue, redstone, pistons, power}], open, timing}, where `timing` is
