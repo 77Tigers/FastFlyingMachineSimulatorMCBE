@@ -30,3 +30,25 @@
 - One number instead of two: `expected` is the PL of a usual build with a fraction and also what graphs are chosen by (`burden` is gone). It is off by 1.2 PL (rms) over all timings, the old `expected` by 1.8, and that at every timing by at most about 1 in the middle.
 - The numbers (`knobs.py`, 50 sets of numbers tried) are round ones, as the best place is flat.
 - On the 507 graphs of yesterday at 4/13 (not fitted): link 0.50 -> 0.60, and the three graphs of lowest `expected` are two of the three best that were built and one that had only got 1,333 steps. Graphs without a timing: 70 -> 10.
+- **What each timing promises on paper** (`promise.py`: 75 seconds of designs and changes each, lowest `expected`), next to the best flyer that there is:
+
+| timing | bps | slack | expected | best flyer |
+|---|---|---|---|---|
+| 2/8 | 2.5 | 0 | 5.9 | 6 |
+| 3/12 | 2.5 | 2 | 10.8 | |
+| 3/11 | 2.73 | 1 | 11.2 | |
+| 4/14 | 2.86 | 2 | 15.2 | |
+| 5/17 | 2.94 | 3 | 21.1 | |
+| 3/10 | 3.0 | 0 | 11.6 | 10 |
+| **4/13** | **3.08** | 1 | **15.3** | 14 |
+| 5/16 | 3.13 | 2 | 20.4 | |
+| 7/22 | 3.18 | 4 | 32.7 | 21 (pistons that fire twice, which the designs do not know) |
+| 4/12 | 3.33 | 0 | 16.6 | 14 |
+| 5/15 | 3.33 | 1 | 20.2 | |
+| 6/18 | 3.33 | 2 | 25.5 | |
+| 5/14 | 3.57 | 0 | 20.8 | 19 |
+
+  So the number of moves decides nearly everything: about 5 PL per move, and a tick more rest gives 0.4 (from 3/10 to 3/11 and to 3/12), 1.3 from 4/12 to 4/13 and then nothing more at 4/14. Above 3 bps 4/13 is the only timing with a chance for PL12. Records are 1.5 to 2.6 below what 75 seconds of designs expect, and 4/13 has had the least search: 1.3.
+
+- **Speed counts too.** The first search with the new estimate (20 minutes from nothing at 4/13) ended at level 17.80, the old one at 16.50. One reason: the new estimate took 24 ms instead of 7, so a search saw far fewer graphs in the same time, and its designs were no lighter on paper than those of the old one. Most of that was work done twice (who takes turns, who rides along, why a segment is long: now only worked out for the answer). Same answers on 800 graphs, 24 -> 8 ms (11 segments) and 57 -> 26 ms (16 segments). `out/speed.py`, `out/same.py`.
+- That first comparison was spoiled besides: I ran a list of the whole bank without a box, one estimate in it (`three_segments_490`, 100 moves in 204 ticks) took 42 GB and the laptop had no memory left for the search (one of its 12 threads died). The old estimate does the same with that flyer. Everything that starts more than one estimate goes through the box from now on.

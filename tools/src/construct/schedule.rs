@@ -1031,17 +1031,20 @@ impl Search<'_> {
             self.settle(y, Some(&mut all));
             all
         }).collect();
-        let (mut best, mut before) = ((self.weigh.of)(&answer), (f64::INFINITY, f64::INFINITY));
-        while best < before {
-            before = best;
-            for (y, mine) in choices.iter().enumerate().flat_map(|(y, list)| list.iter().map(move |mine| (y, mine))) {
-                let timing = Schedule { picks: answer.picks.iter().filter(|p| p.victim() != y).chain(mine).cloned().collect(), ..answer.clone() };
-                if !self.known(&timing.picks) { continue; }
-                let now = (self.weigh.of)(&timing);
-                self.work += 30.0 * self.pick.len() as f64;
-                if now < best {
-                    (answer, best) = (timing, now);
-                }
+        let mut best = (self.weigh.of)(&answer);
+        let all: Vec<_> = choices.iter().enumerate().flat_map(|(y, list)| list.iter().map(move |mine| (y, mine))).collect();
+        let mut rest = all.len(); // so many are not compared with this answer yet
+        for (y, mine) in all.iter().cycle() {
+            if rest == 0 {
+                break;
+            }
+            rest -= 1;
+            let timing = Schedule { picks: answer.picks.iter().filter(|p| p.victim() != *y).chain(*mine).cloned().collect(), ..answer.clone() };
+            if !self.known(&timing.picks) { continue; }
+            let now = (self.weigh.of)(&timing);
+            self.work += 30.0 * self.pick.len() as f64;
+            if now < best {
+                (answer, best, rest) = (timing, now, all.len() - 1);
             }
         }
         (answer, best.0)

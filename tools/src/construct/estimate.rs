@@ -187,11 +187,36 @@ fn limits(links: &[Reach], count: usize) -> Vec<Limit> {
     ]).collect()
 }
 
+/// The limits that make the segments as long as they are.
+fn lengths(links: &[Reach], sizes: &Sizes) -> Vec<Limit> {
+    let count = sizes.extra.len();
+    let own = sizes.extra.iter().enumerate().flat_map(|(i, &n)| [(i, count + i, n as f64), (count + i, i, 0.0)]).map(|(a, b, w)| Limit { a, b, w, arrow: None });
+    limits(links, count).into_iter().chain(own).collect()
+}
+
+/// `Sizes::stretch`: the arrows on the chain of limits that holds the back end of a segment that far behind its front end.
+fn stretch(links: &[Reach], sizes: &Sizes) -> Vec<Vec<usize>> {
+    let (count, limits) = (sizes.extra.len(), lengths(links, sizes));
+    (0..count).map(|i| {
+        let mut arrows: Vec<usize> = vec![];
+        if sizes.extra[i] > 0 {
+            let by = settle(2 * count, &limits, Some(count + i)).expect("it fits").1;
+            let mut node = i;
+            for _ in 0..=2 * count {
+                let Some(limit) = by[node].map(|l| &limits[l]).filter(|_| node != count + i) else { break };
+                if let Some(arrow) = limit.arrow.filter(|arrow| !arrows.contains(arrow)) {
+                    arrows.push(arrow);
+                }
+                node = limit.a;
+            }
+        }
+        arrows
+    }).collect()
+}
+
 /// `Sizes::longer`. Only the arrows of `Sizes::stretch` can count.
 fn longer(links: &[Reach], sizes: &Sizes) -> Vec<Vec<(usize, usize)>> {
-    let count = sizes.extra.len();
-    let mut all = limits(links, count);
-    all.extend(sizes.extra.iter().enumerate().flat_map(|(i, &n)| [(i, count + i, n as f64), (count + i, i, 0.0)]).map(|(a, b, w)| Limit { a, b, w, arrow: None }));
+    let (count, all) = (sizes.extra.len(), lengths(links, sizes));
     sizes.stretch.iter().enumerate().map(|(i, arrows)| arrows.iter().filter_map(|&arrow| {
         let rest: Vec<Limit> = all.iter().filter(|l| l.arrow != Some(arrow)).copied().collect();
         let needs = (-settle(2 * count, &rest, Some(count + i))?.0[i]).max(0.0) as usize;
@@ -214,20 +239,10 @@ fn solve(links: &[Reach], base: &[f64], bridge: impl Fn(usize, usize) -> f64) ->
         }) && settle(2 * count, limits, None).is_some()
     };
     // Long enough segments always reach each other.
-    let mut most = 20;
-    loop {
-        let mut loads: Vec<f64> = (0..count).flat_map(|i| (0..=most).map(move |n| (i, n))).map(|(i, n)| base[i] + bridge(i, n)).collect();
-        loads.sort_by(f64::total_cmp);
-        loads.dedup();
-        let (mut low, mut high) = (0, loads.len() - 1);
-        while low < high {
-            let middle = usize::midpoint(low, high);
-            if fits(&mut limits, loads[middle], most) { high = middle } else { low = middle + 1 }
-        }
-        if fits(&mut limits, loads[low], most) {
-            break;
-        }
-        most *= 4;
+    let (mut most, mut load) = (20, base.iter().copied().fold(0.0, f64::max));
+    while !fits(&mut limits, load, most) {
+        let next = (0..count).flat_map(|i| (0..=most).map(move |n| (i, n))).map(|(i, n)| base[i] + bridge(i, n)).filter(|&one| one > load).min_by(f64::total_cmp);
+        if let Some(next) = next { load = next } else { most *= 4 }
     }
     // Then make every segment as short as the others allow, the heaviest first.
     let mut extra = vec![0; count];
@@ -242,24 +257,8 @@ fn solve(links: &[Reach], base: &[f64], bridge: impl Fn(usize, usize) -> f64) ->
         extra[i] = limits[end].w as usize;
     }
     let at = reach(&limits, None).0;
-    // What makes a segment long: the arrows on the chain of limits that holds its back end that far behind its front end.
-    let stretch = (0..count).map(|i| {
-        let mut arrows: Vec<usize> = vec![];
-        if extra[i] > 0 {
-            let by = reach(&limits, Some(count + i)).1;
-            let mut node = i;
-            for _ in 0..=2 * count {
-                let Some(limit) = by[node].map(|l| &limits[l]).filter(|_| node != count + i) else { break };
-                if let Some(arrow) = limit.arrow.filter(|arrow| !arrows.contains(arrow)) {
-                    arrows.push(arrow);
-                }
-                node = limit.a;
-            }
-        }
-        arrows
-    }).collect();
     let loads = (0..count).map(|i| base[i] + bridge(i, extra[i])).collect();
-    Sizes { loads, extra, stretch, longer: vec![], back: at[..count].to_vec(), front: at[count..].to_vec() }
+    Sizes { loads, extra, stretch: vec![], longer: vec![], back: at[..count].to_vec(), front: at[count..].to_vec() }
 }
 
 /// An order of the segments that depends on the shape of the graph only, not on how it was numbered: the same graph gets the same estimate however
@@ -458,7 +457,8 @@ impl<'a> Measure<'a> {
         let count = self.graph.count;
         let (links, open) = timing.map_or_else(|| self.places(), |timing| (Self::reaches(timing), vec![]));
         let carried = timing.map_or_else(|| self.brought.iter().map(|n| n.max(f64::from(self.graph.moves) - 1.0)).collect(), super::schedule::Schedule::carried);
-        let hold = timing.map_or(vec![0.0; count], |timing| Self::beside(timing, &links));
+        let turns = timing.map_or(vec![], Schedule::turns);
+        let hold = timing.map_or(vec![0.0; count], |timing| Self::beside(timing, &turns, &links));
         // One that shoves makes several moves, and some are made without one, so then there are fewer pistons than moves.
         let blocks = timing.map_or_else(|| self.blocks.clone(), |timing| (0..count).map(|i| {
             let mine = |pull| timing.picks.iter().filter(move |pick| pick.victim() == i && pick.pull == pull && !pick.way.bump);
@@ -481,7 +481,7 @@ impl<'a> Measure<'a> {
                 part.redstone = now;
             }
         }
-        self.extras(timing, &mut sizes, &mut parts);
+        self.extras(timing, &turns, &mut sizes, &mut parts);
         if let Some(timing) = timing {
             timing.join(&mut sizes.loads);
         }
@@ -489,17 +489,19 @@ impl<'a> Measure<'a> {
     }
 
     /// Glue that pistons need beside the row, per segment.
-    fn beside(timing: &Schedule, links: &[Reach]) -> Vec<f64> {
+    fn beside(timing: &Schedule, same: &[usize], links: &[Reach]) -> Vec<f64> {
         let mut hold = vec![0.0; timing.words.len()];
         // Each pusher needs what all ways of those that it takes turns with need together.
-        let same = timing.turns();
-        for (i, pick) in timing.picks.iter().enumerate() {
-            let any = |what: &dyn Fn(&Pick) -> usize| timing.picks.iter().zip(&same).filter(|(_, group)| **group == same[i]).map(|(one, _)| what(one)).max().unwrap_or(0) as f64;
+        let mut most = vec![[0; 2]; same.len()];
+        for (pick, &group) in timing.picks.iter().zip(same) {
+            most[group] = [0, 1].map(|k| most[group][k].max(pick.way.blocks(k)));
+        }
+        for (pick, &group) in timing.picks.iter().zip(same) {
             let powers = |z: usize| pick.sources.iter().any(|s| s.z == z);
             let (dst, src) = (pick.victim(), pick.who[1]);
             // More cells of the source in a row (two pistons can share those), or cells of the victim beside it.
-            hold[src] += 0.5 * (any(&|one| one.way.blocks(1)) - 1.0).max(0.0);
-            hold[dst] += any(&|one| one.way.blocks(0));
+            hold[src] += 0.5 * (most[group][1] as f64 - 1.0).max(0.0);
+            hold[dst] += most[group][0] as f64;
             // A pusher that its victim cannot power stands apart from the row around the redstone of that: glue on both sides, and more if the
             // power comes from the source too.
             if pick.pusher() && !powers(dst) {
@@ -539,17 +541,20 @@ impl<'a> Measure<'a> {
     }
 
     /// What else has to be on some segment, whichever that is: power for the other pushers and all sticky pistons, and tentacles.
-    fn extras(&self, timing: Option<&Schedule>, sizes: &mut Sizes, parts: &mut [Parts]) {
-        let mut extras: Vec<Extra> = self.power(timing, sizes);
+    fn extras(&self, timing: Option<&Schedule>, turns: &[usize], sizes: &mut Sizes, parts: &mut [Parts]) {
+        let mut extras: Vec<Extra> = self.power(timing, turns, sizes);
         // Each further partner of a segment needs a tentacle of glue, each 1 longer than the last (2, 3, 4, ...). The segment or one of its partners
         // grows it.
         extras.extend(self.partners(timing).iter().enumerate().flat_map(|(i, all)| (FREE..all.len()).map(move |k| {
             std::iter::once(&i).chain(all).map(|&z| Block { z, power: 0.0, glue: (k - FREE + 2) as f64 }).collect()
         })));
         // Those with the fewest places first, each where it is lightest then, and after that better places for them while there are any.
-        let least = |extra: &Extra| extra.iter().map(Block::weight).fold(f64::INFINITY, f64::min);
-        let places = |extra: &Extra| extra.iter().map(|block| block.z).collect::<BTreeSet<_>>().len();
-        extras.sort_by(|a, b| places(a).cmp(&places(b)).then(least(b).total_cmp(&least(a))));
+        let mut order: Vec<(usize, f64, Extra)> = extras.into_iter().map(|extra| {
+            let places: Bits = extra.iter().map(|block| block.z).collect();
+            (places.count(), extra.iter().map(Block::weight).fold(f64::INFINITY, f64::min), extra)
+        }).collect();
+        order.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)));
+        let extras: Vec<Extra> = order.into_iter().map(|one| one.2).collect();
         let lightest = |loads: &[f64], extra: &Extra| *extra.iter().min_by(|a, b| (loads[a.z] + a.weight()).total_cmp(&(loads[b.z] + b.weight()))).expect("it has a place");
         let mut at: Vec<Block> = extras.iter().map(|extra| {
             let block = lightest(&sizes.loads, extra);
@@ -578,7 +583,7 @@ impl<'a> Measure<'a> {
     }
 
     /// The power blocks for those pistons, and where each of them can be.
-    fn power(&self, timing: Option<&Schedule>, sizes: &Sizes) -> Vec<Extra> {
+    fn power(&self, timing: Option<&Schedule>, turns: &[usize], sizes: &Sizes) -> Vec<Extra> {
         /// A place for a power block: how much glue its segment needs to get there, and where the pistons beside it can stand.
         #[derive(Clone, Copy)]
         struct Place {
@@ -599,7 +604,7 @@ impl<'a> Measure<'a> {
             // A power block sits beside the piston when that fires. If its segment does not reach to within a block of there, it needs glue: at most
             // `BRIDGE`, as flyers that are built find a shorter way. An observer faces glue beside the piston: glue that is there anyway, if it is of one of
             // the two segments of the arrow, and else that is there half of the time.
-            Some(timing) => timing.picks.iter().zip(timing.turns()).filter(|(pick, _)| !timing.own(pick) && !pick.sources.is_empty()).flat_map(|(pick, turn)| {
+            Some(timing) => timing.picks.iter().zip(turns).filter(|(pick, _)| !timing.own(pick) && !pick.sources.is_empty()).flat_map(|(pick, turn)| {
                 let (start, dst) = (timing.fired(pick), pick.victim());
                 let piston = timing.words[dst].made(start) - pick.way.contact;
                 let places = pick.sources.iter().map(|s| {
@@ -609,7 +614,7 @@ impl<'a> Measure<'a> {
                     let far = facing + (sizes.back[s.z] - high - 1.0).max(low - sizes.front[s.z] - 1.0).clamp(0.0, BRIDGE);
                     Place { z: s.z, observer: s.observer, through: s.through, far, low: low - f64::from(u8::from(!pick.pull)), high: high + f64::from(u8::from(pick.pull)) }
                 }).collect();
-                vec![(places, [start as usize % timing.period() as usize, turn]); rounds]
+                vec![(places, [start as usize % timing.period() as usize, *turn]); rounds]
             }).collect(),
         };
         needs.sort_by_key(|one| one.0.len());
@@ -699,6 +704,7 @@ impl<'a> Measure<'a> {
         }
         let (mut sizes, parts, open) = self.weigh(timing.as_ref().ok());
         let links = timing.as_ref().map_or_else(|_| self.places().0, Self::reaches);
+        sizes.stretch = stretch(&links, &sizes);
         sizes.longer = longer(&links, &sizes);
         Estimate { sizes, parts, strain: strain(&links, count, arrows.len()), open, timing, other }
     }
@@ -735,7 +741,7 @@ impl Schedule {
         let mut same: Vec<usize> = (0..self.picks.len()).collect();
         for (i, pick) in self.picks.iter().enumerate() {
             // In the row around power of their victim they have that.
-            let own = pick.sources.iter().find(|s| self.own(pick) && self.at_home(pick, s));
+            let own = pick.sources.iter().find(|s| self.at_home(pick, s) && self.own(pick));
             let Some(source) = own.or(pick.sources.iter().min_by_key(|s| s.races.len())) else { continue };
             for other in source.races.iter().filter_map(|&t| self.picks.iter().position(|one| one.victim() == pick.victim() && one.fires_for(t, self.words[0].c))) {
                 let (old, new) = (same[other], same[i]);
@@ -751,7 +757,8 @@ impl Schedule {
         for pick in &self.picks {
             let all = pick.way.rides.len() as f64;
             for (k, &z) in pick.who.iter().enumerate() {
-                for t in 0..self.period() as usize {
+                let ever = pick.way.rides.iter().fold(Bits::default(), |ever, rides| ever.or(&rides[k]));
+                for t in ever.iter() {
                     let often = pick.way.rides.iter().filter(|rides| rides[k].has(t)).count() as f64;
                     out[z][(pick.t as usize + t) % c] += if pick.way.pair.is_some() { often.min(1.0) } else { often / all };
                 }
@@ -786,8 +793,12 @@ impl Schedule {
     }
     /// What moves a segment moves those along with it that it shoves or bumps at the same tick.
     fn join(&self, loads: &mut [f64]) {
+        let along = self.along();
+        if along.is_empty() {
+            return;
+        }
         let (riding, most, alone) = (self.riding(), self.carried(), loads.to_vec());
-        for (tick, pairs) in self.along() {
+        for (tick, pairs) in along {
             for &(first, _) in &pairs {
                 let mut all = vec![first];
                 let mut next = 0;
