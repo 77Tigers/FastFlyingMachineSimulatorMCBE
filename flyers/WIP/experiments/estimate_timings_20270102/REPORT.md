@@ -59,8 +59,8 @@ The estimate says that the number of moves decides nearly everything: about 5 PL
 
 ## Still open
 
-- **Some good graphs are 3 PL lighter than the estimate says.** Two that it puts at 17.5 and 17.7 came out at 14.8 and 14.9, twice, in long builds from nothing. Counting stretched segments twice is not the reason (tested). A search that trusts the estimate passes such graphs by, so this is the most useful thing to find out next.
-- **Long builds of six new backs gave no PL14** (14.83 at best). One of them is in the bank because its back is new: `thirteen_segments_308`, PL15, 4 blocks too many for PL14.
+- **Some good graphs are 3 PL lighter than the estimate says.** Two that it puts at 17.5 and 17.7 came out at 14.8 and 14.9, twice, in long builds from nothing. The estimate gives the segments at the back and the ones in the chains too much glue and strain, but every simple change of the formula that I tried ranks the other graphs worse. A search that trusts the estimate passes such graphs by, so this is the most useful thing to find out next.
+- **Nearly PL14 without any help from the record.** The search from nothing that ended at 14.8 got 13 minutes more: PL15 with 3 blocks too many for PL14 and 11 for PL13 (the record: 8 for PL13). In the bank as `sixteen_segments_308`. Long builds of six other new backs gave 14.83 at best; one of those is in the bank too, `thirteen_segments_308`.
 - Two speeds got their first flyer: 2.86 bps at PL16 and 3.13 bps at PL20.
 - An estimate for very long words (100 moves) can take all memory. Nothing we search does that, but it has to be repaired.
 - Everything is on the branch `estimate-timings`, not in master.

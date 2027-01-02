@@ -344,3 +344,4 @@ push_limit,name,start_min_x,end_min_x,distance,end_blocks,extensions
 15,thirteen_segments_308,10,3086,3076,180,40002
 16,thirteen_segments_286,4,2862,2858,192,37143
 20,sixteen_segments_313,9,3134,3125,295,50000
+15,sixteen_segments_308,5,3082,3077,216,49229
