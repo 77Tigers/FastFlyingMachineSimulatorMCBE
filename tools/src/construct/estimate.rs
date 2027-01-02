@@ -481,9 +481,12 @@ impl<'a> Measure<'a> {
                 part.redstone = now;
             }
         }
-        self.extras(timing, &turns, &mut sizes, &mut parts);
-        if let Some(timing) = timing {
-            timing.join(&mut sizes.loads);
+        let trains = timing.map_or(vec![], Schedule::trains);
+        self.extras(timing, &turns, &trains, &mut sizes, &mut parts);
+        let alone = sizes.loads.clone();
+        for train in &trains {
+            let first = &mut sizes.loads[train.all[0]];
+            *first = first.max(train.load(&alone).ceil());
         }
         (sizes, parts, open)
     }
@@ -541,8 +544,8 @@ impl<'a> Measure<'a> {
     }
 
     /// What else has to be on some segment, whichever that is: power for the other pushers and all sticky pistons, and tentacles.
-    fn extras(&self, timing: Option<&Schedule>, turns: &[usize], sizes: &mut Sizes, parts: &mut [Parts]) {
-        let mut extras: Vec<Extra> = self.power(timing, turns, sizes);
+    fn extras(&self, timing: Option<&Schedule>, turns: &[usize], trains: &[Train], sizes: &mut Sizes, parts: &mut [Parts]) {
+        let mut extras: Vec<Extra> = self.power(timing, turns, trains, sizes);
         // Each further partner of a segment needs a tentacle of glue, each 1 longer than the last (2, 3, 4, ...). The segment or one of its partners
         // grows it.
         extras.extend(self.partners(timing).iter().enumerate().flat_map(|(i, all)| (FREE..all.len()).map(move |k| {
@@ -555,7 +558,7 @@ impl<'a> Measure<'a> {
         }).collect();
         order.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)));
         let extras: Vec<Extra> = order.into_iter().map(|one| one.2).collect();
-        let lightest = |loads: &[f64], extra: &Extra| *extra.iter().min_by(|a, b| (loads[a.z] + a.weight()).total_cmp(&(loads[b.z] + b.weight()))).expect("it has a place");
+        let lightest = |loads: &[f64], extra: &Extra| *extra.iter().min_by(|a, b| (Train::felt(trains, loads, a.z) + a.weight()).total_cmp(&(Train::felt(trains, loads, b.z) + b.weight()))).expect("it has a place");
         let mut at: Vec<Block> = extras.iter().map(|extra| {
             let block = lightest(&sizes.loads, extra);
             sizes.loads[block.z] += block.weight();
@@ -564,10 +567,10 @@ impl<'a> Measure<'a> {
         loop {
             let mut better = false;
             for (extra, own) in extras.iter().zip(&mut at) {
-                let before = sizes.loads[own.z];
+                let before = Train::felt(trains, &sizes.loads, own.z);
                 sizes.loads[own.z] -= own.weight();
                 let new = lightest(&sizes.loads, extra);
-                if sizes.loads[new.z] + new.weight() < before - 1e-6 {
+                if Train::felt(trains, &sizes.loads, new.z) + new.weight() < before - 1e-6 {
                     (*own, better) = (new, true);
                 }
                 sizes.loads[own.z] += own.weight();
@@ -583,7 +586,7 @@ impl<'a> Measure<'a> {
     }
 
     /// The power blocks for those pistons, and where each of them can be.
-    fn power(&self, timing: Option<&Schedule>, turns: &[usize], sizes: &Sizes) -> Vec<Extra> {
+    fn power(&self, timing: Option<&Schedule>, turns: &[usize], trains: &[Train], sizes: &Sizes) -> Vec<Extra> {
         /// A place for a power block: how much glue its segment needs to get there, and where the pistons beside it can stand.
         #[derive(Clone, Copy)]
         struct Place {
@@ -634,7 +637,7 @@ impl<'a> Measure<'a> {
                 continue;
             }
             // Else a new one on the lightest segment that can.
-            let weight = |p: &Place| loads[p.z] + 1.0 + p.far;
+            let weight = |p: &Place| Train::felt(trains, &loads, p.z) + 1.0 + p.far;
             let best = *list.iter().min_by(|a, b| weight(a).total_cmp(&weight(b))).expect("it has a source");
             loads[best.z] += 1.0 + best.far;
             there.push((best, vec![when], list));
@@ -792,12 +795,12 @@ impl Schedule {
         })
     }
     /// What moves a segment moves those along with it that it shoves or bumps at the same tick.
-    fn join(&self, loads: &mut [f64]) {
+    fn trains(&self) -> Vec<Train> {
         let along = self.along();
         if along.is_empty() {
-            return;
+            return vec![];
         }
-        let (riding, most, alone) = (self.riding(), self.carried(), loads.to_vec());
+        let (riding, most, mut trains) = (self.riding(), self.carried(), vec![]);
         for (tick, pairs) in along {
             for &(first, _) in &pairs {
                 let mut all = vec![first];
@@ -808,10 +811,28 @@ impl Schedule {
                         if !all.contains(&y) { all.push(y); }
                     }
                 }
-                let sum: f64 = all.iter().map(|&z| alone[z] - most[z] + riding[z][tick]).sum();
-                loads[first] = loads[first].max(sum.ceil());
+                let more = all.iter().map(|&z| riding[z][tick] - most[z]).sum();
+                trains.push(Train { all, more });
             }
         }
+        trains
+    }
+}
+
+/// Segments that go at the same tick as one of them takes the others along without pistons: the first has to move them all.
+struct Train {
+    all: Vec<usize>,
+    /// What they weigh together, more than the sum of their loads: fewer pistons may go along at that tick than at others.
+    more: f64,
+}
+
+impl Train {
+    fn load(&self, loads: &[f64]) -> f64 {
+        self.all.iter().map(|&z| loads[z]).sum::<f64>() + self.more
+    }
+    /// How heavy a segment is for who has to move it. A block more on this one is a block more for all of these.
+    fn felt(trains: &[Train], loads: &[f64], z: usize) -> f64 {
+        trains.iter().filter(|train| train.all.contains(&z)).map(|train| train.load(loads)).fold(loads[z], f64::max)
     }
 }
 
@@ -1124,6 +1145,14 @@ mod tests {
         assert!(estimate(&graph, &wish).sizes.pl() < got.sizes.pl());
     }
 
+    /// Segment 3 pushes 14 along without a piston. What is on 14 weighs on 3 too, so power for others has to go elsewhere (it said 21). Long builds of this graph get PL16.
+    #[test]
+    fn a_segment_that_is_pushed_along_is_no_place_for_power() {
+        let (graph, wish) = Graph::read("graph 15 4 13\narrow 0 pull 8 1\narrow 0 push 1 3\narrow 1 pull 0 2\narrow 1 push 7 2\narrow 2 pull 1 1\narrow 2 pull 7 2\narrow 2 pull 9 1\narrow 3 push 5 4\narrow 4 pull 13 1\narrow 4 push 8 3\narrow 5 push 6 4\narrow 6 push 9 4\narrow 7 pull 1 1\narrow 7 pull 9 1\narrow 7 push 2 2\narrow 8 pull 4 1\narrow 8 push 0 3\narrow 9 pull 6 1\narrow 9 push 7 3\narrow 10 push 11 4\narrow 11 push 12 4\narrow 12 push 13 4\narrow 13 pull 12 1\narrow 13 push 4 3\narrow 14 push 3 4\nwords 1001000001010 1010100100000 0010000010101 1010100000010 0101010010000 0001010101000 0100000010101 0000101010010 0000010101001 1010101000000 0100000010101 1010101000000 0000010101010 0101000000101 1010100000010").unwrap();
+        let got = estimate(&graph, &wish);
+        assert!(got.sizes.loads[14] < 5.0 && got.sizes.pl() < 18.0, "{:?}", got.sizes.loads);
+    }
+
     /// Two moves in a cycle of twelve ticks are the same as one in six: then one piston does both.
     #[test]
     fn a_cycle_can_be_a_shorter_one_a_few_times_over() {
@@ -1145,11 +1174,17 @@ mod tests {
         assert!(by_parts(&ring(3, '>', 1, 6), &Wish::default()).is_none());
     }
 
-    /// Ruben's graph of five: PL9 with ordinary pistons, PL8 with the other timing.
+    /// Ruben's graph of five: PL9 with ordinary pistons, PL8 if one piston shoves segment 0 along for its second move. Built it is PL8 as well.
+    #[test]
+    fn shoving_is_chosen_where_it_is_lighter() {
+        let five = estimate(&graph(5, "1>0 2, 1>2 1, 2>3 2, 3<2 1, 3>4 2, 2<1 1, 0<1 1", 2, 8), &Wish::default());
+        assert!(five.sizes.pl() == 8.0 && five.timing.unwrap().picks.iter().any(|pick| !pick.way.shoves.is_empty()));
+    }
+
     #[test]
     fn another_timing_is_offered_only_if_asked_and_if_it_seems_lighter() {
-        let five = graph(5, "1>0 2, 1>2 1, 2>3 2, 3<2 1, 3>4 2, 2<1 1, 0<1 1", 2, 8);
-        let [one, both] = [false, true].map(|both| estimate(&five, &Wish { both, ..Wish::default() }));
+        let four = graph(4, "1<0 1, 2<0 1, 0>1 1, 2>1 1, 3<2 1, 0>2 1, 1<3 1, 2>3 1", 2, 8);
+        let [one, both] = [false, true].map(|both| estimate(&four, &Wish { both, ..Wish::default() }));
         assert!(one.other.is_none() && both.timing.as_ref().unwrap().words == one.timing.as_ref().unwrap().words);
         assert!(both.other.unwrap().words != one.timing.unwrap().words);
     }

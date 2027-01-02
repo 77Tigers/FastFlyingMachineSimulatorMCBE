@@ -2,6 +2,7 @@ import json
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / 'flyers' / 'data'))
@@ -31,6 +32,10 @@ class Read(unittest.TestCase):
             known = builds.Builds(':memory:')
             self.assertEqual(known.read(str(log)), (2, 1))
             self.assertEqual([how for _, _, how in known.rows()], ['build', 'build of a search'])
+
+    def test_a_log_may_be_on_another_drive(self):
+        with unittest.mock.patch.object(builds.os.path, 'relpath', side_effect=ValueError('path is on mount C:, start on mount D:')):
+            self.test_builds_go_in_and_what_the_estimate_said_does_not()
 
 
 if __name__ == '__main__':
