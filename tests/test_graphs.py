@@ -135,5 +135,16 @@ for line in sys.stdin:
             builders.close()
 
 
+class Estimates(unittest.TestCase):
+    PROGRAM = "import sys\nfor line in sys.stdin:\n    if line == 'end\\n': print(sys.argv[1], flush=True)"
+
+    def test_each_program_gives_its_own_answer(self):
+        start, graph = subprocess.Popen, (['1010000', '0010100'], {(0, 'push', 1): 2, (1, 'push', 0): 2})
+        with unittest.mock.patch.object(graphs.subprocess, 'Popen', lambda args, **how: start([sys.executable, '-c', self.PROGRAM, args[0]], **how)), unittest.mock.patch.object(graphs, 'open_ones', graphs.threading.local()):
+            self.assertEqual([graphs.estimate(exe, graph) for exe in ('1', '2', '1')], [1, 2, 1])
+            for program in vars(graphs.open_ones).values():
+                program.communicate()
+
+
 if __name__ == '__main__':
     unittest.main()

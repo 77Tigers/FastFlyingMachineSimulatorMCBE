@@ -57,14 +57,15 @@ def whole(graph):
     return len(seen) == len(graph[0])
 
 
-open_ones = threading.local()  # one program per thread that stays open: what it worked out about the words of one graph helps with the next
+open_ones = threading.local()  # one program per thread and EXE that stays open: what it worked out about the words of one graph helps with the next
 
 
 def estimate(exe, graph, up=False):
     """What `graph-construct estimate` says of a graph with its timing, None if it cannot tell: `loads`, what every segment should weigh; `expected`, the PL that a usual build gets, with a fraction, to choose by between graphs that are not built yet; `strain`, per arrow how much it pulls the flyer apart; and more."""
-    if not hasattr(open_ones, 'p') or open_ones.p.poll() is not None:
-        open_ones.p = subprocess.Popen([exe, 'estimate', '--many'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
-    words, p = graph[0], open_ones.p
+    known = vars(open_ones)
+    if exe not in known or known[exe].poll() is not None:
+        known[exe] = subprocess.Popen([exe, 'estimate', '--many'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+    words, p = graph[0], known[exe]
     arrows = [line for line in text(graph).splitlines() if line.startswith('arrow')]
     p.stdin.write('\n'.join([f"graph {len(words)} {words[0].count('1')} {len(words[0])}", *['up'] * up, *arrows, 'words ' + ' '.join(words), 'end']) + '\n')
     p.stdin.flush()
