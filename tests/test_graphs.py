@@ -1,7 +1,12 @@
 import collections
+import os
 import random
+import subprocess
 import sys
+import tempfile
 import unittest
+import unittest.mock
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / 'tools'))
@@ -100,6 +105,34 @@ class Copies(unittest.TestCase):
         for _ in range(300):
             if made := s.design(6, rng):
                 self.assertEqual(set(made[0][1]), {(v, t) for v, w in enumerate(made[0][0]) for t in s.moves(w)})
+
+
+class Open(unittest.TestCase):
+    """`Builders` with a small program instead of `graph-construct`: seed 0 ends it, a build of seed 2 takes longer than that of seed 1."""
+    PROGRAM = """
+import sys, threading, time
+def one(seed, out):
+    time.sleep(seed / 5)
+    print(out, [seed], sep='\\t', flush=True)
+for line in sys.stdin:
+    steps, seed, timing, out, old = line.rstrip('\\n').split('\\t')
+    if seed == '0':
+        break
+    threading.Thread(target=one, args=(int(seed), out)).start()
+"""
+
+    def test_everybody_gets_his_own_answer_and_it_starts_anew_after_it_ended(self):
+        start = subprocess.Popen
+        graph = ['1010000', '0010100'], {(0, 'push', 1): 2, (1, 'push', 0): 2}
+        with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.object(graphs.subprocess, 'Popen', lambda args, **how: start([sys.executable, '-c', self.PROGRAM], **how)):
+            builders = graphs.Builders('nothing', 2)
+            with ThreadPoolExecutor(4) as pool:
+                self.assertEqual(list(pool.map(lambda seed: builders.build(graph, 10, seed, os.path.join(folder, str(seed))), (3, 1, 2))), [[3], [1], [2]])
+            self.assertIsNone(builders.build(graph, 10, 0, os.path.join(folder, '0')))
+            self.assertEqual(builders.build(graph, 10, 1, os.path.join(folder, '1')), [1])
+            with self.assertRaises(subprocess.TimeoutExpired):
+                builders.build(graph, 10, 9, os.path.join(folder, '9'), seconds=0.1)
+            builders.close()
 
 
 if __name__ == '__main__':

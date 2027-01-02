@@ -1,4 +1,6 @@
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -18,6 +20,17 @@ class GraphOf(unittest.TestCase):
 
     def test_only_a_name_is_no_graph(self):
         self.assertIsNone(builds.graph_of({'graph': '3f2a9c'}))
+
+
+class Read(unittest.TestCase):
+    def test_builds_go_in_and_what_the_estimate_said_does_not(self):
+        rows = {'build': {'steps': 1333}, 'build of a search': {'steps': 1333, 'expected': 15.5}, 'estimate': {'expected': 15.5, 'pl': 16}}
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / 'log.jsonl'
+            log.write_text('\n'.join(json.dumps({'text': TEXT, 'loads': [5, 6], 'how': how, **row}) for how, row in rows.items()))
+            known = builds.Builds(':memory:')
+            self.assertEqual(known.read(str(log)), (2, 1))
+            self.assertEqual([how for _, _, how in known.rows()], ['build', 'build of a search'])
 
 
 if __name__ == '__main__':

@@ -8,7 +8,7 @@ def loop(n, m):
     return keep
 def core(S, inner):
     w, m = inner; keep = loop(len(w), m); W = [S.words[x] for x in w]; names = []; links = collections.Counter((v, k, s) for (v, t), (k, s) in m.items() if v in keep and s in keep)
-    for turn in range(0, S.cycle, 2):
+    for turn in range(0, S.cycle, 2 - S.cycle % 2):  # an odd cycle has words at odd times too
         name = {v: W[v][turn:] + W[v][:turn] for v in keep}
         for _ in range(6): name = {v: hashlib.md5(repr((name[v], sorted(('by', k, c, name[s]) for (x, k, s), c in links.items() if x == v), sorted(('to', k, c, name[x]) for (x, k, s), c in links.items() if s == v))).encode()).hexdigest()[:8] for v in keep}
         names.append(repr(sorted(name.values())))

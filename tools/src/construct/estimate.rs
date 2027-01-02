@@ -3,7 +3,7 @@
 use super::bits::Bits;
 use super::borders::Heading;
 use super::physics::Track;
-use super::schedule::{schedule, Arrow, Failed, Kinds, Limits, Pick, Reason, Schedule, Task, Weigh, STEPS};
+use super::schedule::{schedule, Arrow, Failed, Kinds, Limits, Pick, Reason, Schedule, Source, Task, Weigh, STEPS};
 use super::timing::{self, word, Timing, Without};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -13,6 +13,8 @@ const WORDS: usize = 400;
 const FREE: usize = 3;
 /// Pistons per power block, at best (the lightest builds of 21 of 22 graphs).
 const SHARE: usize = 2;
+/// The way to a power block takes at most so much glue.
+const BRIDGE: f64 = 2.0;
 
 /// Node `src`, a segment or a dot (see `timing::Arrow`), pushes or pulls segment `dst` so many times in `Graph::over` cycles.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -185,11 +187,36 @@ fn limits(links: &[Reach], count: usize) -> Vec<Limit> {
     ]).collect()
 }
 
+/// The limits that make the segments as long as they are.
+fn lengths(links: &[Reach], sizes: &Sizes) -> Vec<Limit> {
+    let count = sizes.extra.len();
+    let own = sizes.extra.iter().enumerate().flat_map(|(i, &n)| [(i, count + i, n as f64), (count + i, i, 0.0)]).map(|(a, b, w)| Limit { a, b, w, arrow: None });
+    limits(links, count).into_iter().chain(own).collect()
+}
+
+/// `Sizes::stretch`: the arrows on the chain of limits that holds the back end of a segment that far behind its front end.
+fn stretch(links: &[Reach], sizes: &Sizes) -> Vec<Vec<usize>> {
+    let (count, limits) = (sizes.extra.len(), lengths(links, sizes));
+    (0..count).map(|i| {
+        let mut arrows: Vec<usize> = vec![];
+        if sizes.extra[i] > 0 {
+            let by = settle(2 * count, &limits, Some(count + i)).expect("it fits").1;
+            let mut node = i;
+            for _ in 0..=2 * count {
+                let Some(limit) = by[node].map(|l| &limits[l]).filter(|_| node != count + i) else { break };
+                if let Some(arrow) = limit.arrow.filter(|arrow| !arrows.contains(arrow)) {
+                    arrows.push(arrow);
+                }
+                node = limit.a;
+            }
+        }
+        arrows
+    }).collect()
+}
+
 /// `Sizes::longer`. Only the arrows of `Sizes::stretch` can count.
 fn longer(links: &[Reach], sizes: &Sizes) -> Vec<Vec<(usize, usize)>> {
-    let count = sizes.extra.len();
-    let mut all = limits(links, count);
-    all.extend(sizes.extra.iter().enumerate().flat_map(|(i, &n)| [(i, count + i, n as f64), (count + i, i, 0.0)]).map(|(a, b, w)| Limit { a, b, w, arrow: None }));
+    let (count, all) = (sizes.extra.len(), lengths(links, sizes));
     sizes.stretch.iter().enumerate().map(|(i, arrows)| arrows.iter().filter_map(|&arrow| {
         let rest: Vec<Limit> = all.iter().filter(|l| l.arrow != Some(arrow)).copied().collect();
         let needs = (-settle(2 * count, &rest, Some(count + i))?.0[i]).max(0.0) as usize;
@@ -212,20 +239,10 @@ fn solve(links: &[Reach], base: &[f64], bridge: impl Fn(usize, usize) -> f64) ->
         }) && settle(2 * count, limits, None).is_some()
     };
     // Long enough segments always reach each other.
-    let mut most = 20;
-    loop {
-        let mut loads: Vec<f64> = (0..count).flat_map(|i| (0..=most).map(move |n| (i, n))).map(|(i, n)| base[i] + bridge(i, n)).collect();
-        loads.sort_by(f64::total_cmp);
-        loads.dedup();
-        let (mut low, mut high) = (0, loads.len() - 1);
-        while low < high {
-            let middle = usize::midpoint(low, high);
-            if fits(&mut limits, loads[middle], most) { high = middle } else { low = middle + 1 }
-        }
-        if fits(&mut limits, loads[low], most) {
-            break;
-        }
-        most *= 4;
+    let (mut most, mut load) = (20, base.iter().copied().fold(0.0, f64::max));
+    while !fits(&mut limits, load, most) {
+        let next = (0..count).flat_map(|i| (0..=most).map(move |n| (i, n))).map(|(i, n)| base[i] + bridge(i, n)).filter(|&one| one > load).min_by(f64::total_cmp);
+        if let Some(next) = next { load = next } else { most *= 4 }
     }
     // Then make every segment as short as the others allow, the heaviest first.
     let mut extra = vec![0; count];
@@ -240,24 +257,8 @@ fn solve(links: &[Reach], base: &[f64], bridge: impl Fn(usize, usize) -> f64) ->
         extra[i] = limits[end].w as usize;
     }
     let at = reach(&limits, None).0;
-    // What makes a segment long: the arrows on the chain of limits that holds its back end that far behind its front end.
-    let stretch = (0..count).map(|i| {
-        let mut arrows: Vec<usize> = vec![];
-        if extra[i] > 0 {
-            let by = reach(&limits, Some(count + i)).1;
-            let mut node = i;
-            for _ in 0..=2 * count {
-                let Some(limit) = by[node].map(|l| &limits[l]).filter(|_| node != count + i) else { break };
-                if let Some(arrow) = limit.arrow.filter(|arrow| !arrows.contains(arrow)) {
-                    arrows.push(arrow);
-                }
-                node = limit.a;
-            }
-        }
-        arrows
-    }).collect();
     let loads = (0..count).map(|i| base[i] + bridge(i, extra[i])).collect();
-    Sizes { loads, extra, stretch, longer: vec![], back: at[..count].to_vec(), front: at[count..].to_vec() }
+    Sizes { loads, extra, stretch: vec![], longer: vec![], back: at[..count].to_vec(), front: at[count..].to_vec() }
 }
 
 /// An order of the segments that depends on the shape of the graph only, not on how it was numbered: the same graph gets the same estimate however
@@ -456,7 +457,8 @@ impl<'a> Measure<'a> {
         let count = self.graph.count;
         let (links, open) = timing.map_or_else(|| self.places(), |timing| (Self::reaches(timing), vec![]));
         let carried = timing.map_or_else(|| self.brought.iter().map(|n| n.max(f64::from(self.graph.moves) - 1.0)).collect(), super::schedule::Schedule::carried);
-        let hold = timing.map_or(vec![0.0; count], |timing| Self::beside(timing, &links));
+        let turns = timing.map_or(vec![], Schedule::turns);
+        let hold = timing.map_or(vec![0.0; count], |timing| Self::beside(timing, &turns, &links));
         // One that shoves makes several moves, and some are made without one, so then there are fewer pistons than moves.
         let blocks = timing.map_or_else(|| self.blocks.clone(), |timing| (0..count).map(|i| {
             let mine = |pull| timing.picks.iter().filter(move |pick| pick.victim() == i && pick.pull == pull && !pick.way.bump);
@@ -479,7 +481,7 @@ impl<'a> Measure<'a> {
                 part.redstone = now;
             }
         }
-        self.extras(timing, &mut sizes, &mut parts);
+        self.extras(timing, &turns, &mut sizes, &mut parts);
         if let Some(timing) = timing {
             timing.join(&mut sizes.loads);
         }
@@ -487,24 +489,19 @@ impl<'a> Measure<'a> {
     }
 
     /// Glue that pistons need beside the row, per segment.
-    fn beside(timing: &Schedule, links: &[Reach]) -> Vec<f64> {
+    fn beside(timing: &Schedule, same: &[usize], links: &[Reach]) -> Vec<f64> {
         let mut hold = vec![0.0; timing.words.len()];
-        // Pushers that have power at the same time fire in any order, so each of them needs what all their ways need together.
-        let mut same: Vec<usize> = (0..timing.picks.len()).collect();
-        for (i, pick) in timing.picks.iter().enumerate() {
-            let Some(source) = pick.sources.iter().min_by_key(|s| s.races.len()) else { continue };
-            for other in source.races.iter().filter_map(|&t| timing.picks.iter().position(|one| one.victim() == pick.victim() && one.t == t)) {
-                let (old, new) = (same[other], same[i]);
-                same.iter_mut().filter(|group| **group == old).for_each(|group| *group = new);
-            }
+        // Each pusher needs what all ways of those that it takes turns with need together.
+        let mut most = vec![[0; 2]; same.len()];
+        for (pick, &group) in timing.picks.iter().zip(same) {
+            most[group] = [0, 1].map(|k| most[group][k].max(pick.way.blocks(k)));
         }
-        for (i, pick) in timing.picks.iter().enumerate() {
-            let any = |what: &dyn Fn(&Pick) -> usize| timing.picks.iter().zip(&same).filter(|(_, group)| **group == same[i]).map(|(one, _)| what(one)).max().unwrap_or(0) as f64;
+        for (pick, &group) in timing.picks.iter().zip(same) {
             let powers = |z: usize| pick.sources.iter().any(|s| s.z == z);
             let (dst, src) = (pick.victim(), pick.who[1]);
             // More cells of the source in a row (two pistons can share those), or cells of the victim beside it.
-            hold[src] += 0.5 * (any(&|one| one.way.blocks(1)) - 1.0).max(0.0);
-            hold[dst] += any(&|one| one.way.blocks(0));
+            hold[src] += 0.5 * (most[group][1] as f64 - 1.0).max(0.0);
+            hold[dst] += most[group][0] as f64;
             // A pusher that its victim cannot power stands apart from the row around the redstone of that: glue on both sides, and more if the
             // power comes from the source too.
             if pick.pusher() && !powers(dst) {
@@ -544,17 +541,20 @@ impl<'a> Measure<'a> {
     }
 
     /// What else has to be on some segment, whichever that is: power for the other pushers and all sticky pistons, and tentacles.
-    fn extras(&self, timing: Option<&Schedule>, sizes: &mut Sizes, parts: &mut [Parts]) {
-        let mut extras: Vec<Extra> = self.power(timing, sizes);
+    fn extras(&self, timing: Option<&Schedule>, turns: &[usize], sizes: &mut Sizes, parts: &mut [Parts]) {
+        let mut extras: Vec<Extra> = self.power(timing, turns, sizes);
         // Each further partner of a segment needs a tentacle of glue, each 1 longer than the last (2, 3, 4, ...). The segment or one of its partners
         // grows it.
         extras.extend(self.partners(timing).iter().enumerate().flat_map(|(i, all)| (FREE..all.len()).map(move |k| {
             std::iter::once(&i).chain(all).map(|&z| Block { z, power: 0.0, glue: (k - FREE + 2) as f64 }).collect()
         })));
         // Those with the fewest places first, each where it is lightest then, and after that better places for them while there are any.
-        let least = |extra: &Extra| extra.iter().map(Block::weight).fold(f64::INFINITY, f64::min);
-        let places = |extra: &Extra| extra.iter().map(|block| block.z).collect::<BTreeSet<_>>().len();
-        extras.sort_by(|a, b| places(a).cmp(&places(b)).then(least(b).total_cmp(&least(a))));
+        let mut order: Vec<(usize, f64, Extra)> = extras.into_iter().map(|extra| {
+            let places: Bits = extra.iter().map(|block| block.z).collect();
+            (places.count(), extra.iter().map(Block::weight).fold(f64::INFINITY, f64::min), extra)
+        }).collect();
+        order.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)));
+        let extras: Vec<Extra> = order.into_iter().map(|one| one.2).collect();
         let lightest = |loads: &[f64], extra: &Extra| *extra.iter().min_by(|a, b| (loads[a.z] + a.weight()).total_cmp(&(loads[b.z] + b.weight()))).expect("it has a place");
         let mut at: Vec<Block> = extras.iter().map(|extra| {
             let block = lightest(&sizes.loads, extra);
@@ -583,55 +583,61 @@ impl<'a> Measure<'a> {
     }
 
     /// The power blocks for those pistons, and where each of them can be.
-    fn power(&self, timing: Option<&Schedule>, sizes: &Sizes) -> Vec<Extra> {
+    fn power(&self, timing: Option<&Schedule>, turns: &[usize], sizes: &Sizes) -> Vec<Extra> {
         /// A place for a power block: how much glue its segment needs to get there, and where the pistons beside it can stand.
         #[derive(Clone, Copy)]
         struct Place {
             z: usize,
             observer: bool,
+            through: usize,
             far: f64,
             low: f64,
             high: f64,
         }
         let rounds = self.rounds as usize;
-        let mut needs: Vec<Vec<Place>> = match timing {
+        // Per piston its places, and what it has in common with those that can share its power: they fire at the same tick, or take turns.
+        let mut needs: Vec<(Vec<Place>, [usize; 2])> = match timing {
             None => self.graph.arrows.iter().filter(|e| self.alone(e)).flat_map(|e| {
-                let anywhere = (0..self.graph.count).map(|z| Place { z, observer: false, far: 0.0, low: 0.0, high: 0.0 }).collect();
-                vec![anywhere; e.moves.div_ceil(self.graph.over) as usize * rounds]
+                let anywhere = (0..self.graph.count).map(|z| Place { z, observer: false, through: z, far: 0.0, low: 0.0, high: 0.0 }).collect();
+                vec![(anywhere, [0, 0]); e.moves.div_ceil(self.graph.over) as usize * rounds]
             }).collect(),
-            // A power block sits beside the piston when that fires. If its segment does not reach to within a block of there, it needs that much more
-            // glue. An observer faces glue beside the piston: glue that is there anyway, if it is of one of the two segments of the arrow.
-            Some(timing) => timing.picks.iter().filter(|pick| !timing.own(pick)).map(|pick| {
-                let (start, src, dst) = (timing.fired(pick), pick.who[1], pick.victim());
+            // A power block sits beside the piston when that fires. If its segment does not reach to within a block of there, it needs glue: at most
+            // `BRIDGE`, as flyers that are built find a shorter way. An observer faces glue beside the piston: glue that is there anyway, if it is of one of
+            // the two segments of the arrow, and else that is there half of the time.
+            Some(timing) => timing.picks.iter().zip(turns).filter(|(pick, _)| !timing.own(pick) && !pick.sources.is_empty()).flat_map(|(pick, turn)| {
+                let (start, dst) = (timing.fired(pick), pick.victim());
                 let piston = timing.words[dst].made(start) - pick.way.contact;
-                pick.sources.iter().map(|s| {
+                let places = pick.sources.iter().map(|s| {
                     let at = f64::from(piston - timing.words[s.z].made(start));
                     let (low, high) = (at + sizes.back[dst], at + sizes.front[dst]);
-                    let facing = f64::from(u8::from(s.observer && s.z != src && s.z != dst));
-                    let far = facing + (sizes.back[s.z] - high - 1.0).max(low - sizes.front[s.z] - 1.0).max(0.0);
-                    Place { z: s.z, observer: s.observer, far, low: low - f64::from(u8::from(!pick.pull)), high: high + f64::from(u8::from(pick.pull)) }
-                }).collect()
-            }).filter(|list: &Vec<Place>| !list.is_empty()).flat_map(|list| vec![list; rounds]).collect(),
+                    let facing = if (s.observer || s.through != s.z) && s.through != pick.who[1] && s.through != dst { 0.5 } else { 0.0 };
+                    let far = facing + (sizes.back[s.z] - high - 1.0).max(low - sizes.front[s.z] - 1.0).clamp(0.0, BRIDGE);
+                    Place { z: s.z, observer: s.observer, through: s.through, far, low: low - f64::from(u8::from(!pick.pull)), high: high + f64::from(u8::from(pick.pull)) }
+                }).collect();
+                vec![(places, [start as usize % timing.period() as usize, *turn]); rounds]
+            }).collect(),
         };
-        needs.sort_by_key(Vec::len);
+        needs.sort_by_key(|one| one.0.len());
         // Each power block, its pistons, and all places that do for those. A piston can be a block further from it: few segments are as short as they
         // could be.
-        let mut there: Vec<(Place, usize, Vec<Place>)> = vec![];
+        let mut there: Vec<(Place, Vec<[usize; 2]>, Vec<Place>)> = vec![];
         let mut loads = sizes.loads.clone();
-        for list in needs {
+        for (list, when) in needs {
             let meet = |one: &Place| {
-                let by = list.iter().find(|p| p.z == one.z && p.observer == one.observer && p.low <= one.high + 1.0 && p.high >= one.low - 1.0)?;
+                let by = list.iter().find(|p| (p.z, p.observer, p.through) == (one.z, one.observer, one.through) && p.low <= one.high + 1.0 && p.high >= one.low - 1.0)?;
                 Some(Place { low: one.low.max(by.low), high: one.high.min(by.high), ..*one })
             };
-            if let Some((one, both)) = there.iter_mut().filter(|one| one.1 < SHARE).find_map(|one| meet(&one.0).map(|both| (one, both))) {
-                *one = (both, one.1 + 1, one.2.iter().filter_map(meet).collect());
+            let alike = |other: &[usize; 2]| other[0] == when[0] || other[1] == when[1];
+            if let Some((one, both)) = there.iter_mut().filter(|one| one.1.len() < SHARE && one.1.iter().all(alike)).find_map(|one| meet(&one.0).map(|both| (one, both))) {
+                (one.0, one.2) = (both, one.2.iter().filter_map(meet).collect());
+                one.1.push(when);
                 continue;
             }
             // Else a new one on the lightest segment that can.
             let weight = |p: &Place| loads[p.z] + 1.0 + p.far;
             let best = *list.iter().min_by(|a, b| weight(a).total_cmp(&weight(b))).expect("it has a source");
             loads[best.z] += 1.0 + best.far;
-            there.push((best, 1, list));
+            there.push((best, vec![when], list));
         }
         there.into_iter().map(|(_, _, places)| places.into_iter().map(|p| Block { z: p.z, power: 1.0, glue: p.far }).collect()).collect()
     }
@@ -643,28 +649,28 @@ impl<'a> Measure<'a> {
             let from = self.graph.bringers(e);
             from.iter().map(|src| Arrow { src, dst: e.dst, pull: e.pull, moves: e.moves as usize, of, sure: from.count() == 1 }).collect::<Vec<_>>()
         }).collect();
-        let finished = (0..count).all(|i| arrows.iter().filter(|e| e.dst == i).map(|e| e.moves).sum::<u32>() == moves * over);
         let alone: f64 = arrows.iter().filter(|e| self.alone(e)).map(|e| self.graph.often(e) * self.rounds).sum();
         let of = |timing: &Schedule| {
             if !timing.starts() {
                 return (f64::INFINITY, f64::INFINITY);
             }
-            let sizes = self.weigh(Some(timing)).0;
-            (sizes.pl(), sizes.loads.iter().map(|load| 1.6_f64.powf(*load)).sum()) // all segments count a bit
+            let (sizes, parts, _) = self.weigh(Some(timing));
+            (sizes.pl(), self.graph.expected(&sizes.loads, &parts, &strain(&Self::reaches(timing), count, arrows.len())))
         };
-        let weigh = Weigh { blocks: self.blocks.iter().map(|b| b.0 + b.1).collect(), power: if finished { (alone / SHARE as f64).ceil() } else { 0.0 }, of: &of };
-        // One that shoves makes many moves, so then this is all that is certain.
+        let weigh = Weigh { blocks: self.blocks.iter().map(|b| b.0 + b.1).collect(), power: if self.graph.finished() { (alone / SHARE as f64).ceil() } else { 0.0 }, of: &of };
+        // One that shoves or fires again makes many moves, so then this is all that is certain.
         let shoving = Weigh { blocks: (0..count).map(|i| Self::blocks(self.pushed[i].min(1.0), self.pulled[i] * self.rounds, f64::from(u8::from(self.pulled[i] > 0.0))).0).collect(), power: 0.0, of: &of };
         let task = Task { count, arrows: &list, moves: moves as usize, c: cycle as i32, avoid: &wish.avoid, prefer: &wish.prefer, only: wish.only };
         let mut timing = Err(Failed { reason: Reason::Input, complete: false, cut: every });
         let (mut words, mut certain) = (WORDS, true);
-        let find = |kinds, words, below, much| schedule(task, Limits { steps: much * wish.steps.unwrap_or(STEPS), kinds, words, below }, if kinds.shoves { &shoving } else { &weigh });
+        let find = |kinds, words, below, much| schedule(task, Limits { steps: much * wish.steps.unwrap_or(STEPS), kinds, words, below }, if kinds.shoves || kinds.again { &shoving } else { &weigh });
         while let Err(Failed { cut: true, .. }) = timing {
-            // Unusual pistons, and then unusual words, only if it does not work without.
+            // Unusual pistons, and then unusual words, only if it does not work without. With given words there are few ways, so there all pistons count at once.
             let usual = Kinds { heading: self.graph.heading, ..Kinds::default() };
             let odd = Kinds { glue: true, odd: true, ..usual };
-            let others = [1, usize::MAX].map(|others| Kinds { others, ..odd });
-            for (kinds, much) in [(usual, 1), (Kinds { glue: true, ..usual }, 1), (odd, 1), (others[0], 4), (others[1], 1)] {
+            let again = Kinds { again: true, ..odd };
+            let others = [1, usize::MAX].map(|others| Kinds { others, ..again });
+            for (kinds, much) in [(usual, 1), (Kinds { glue: true, ..usual }, 1), (odd, 1), (again, 1), (others[0], 4), (others[1], 1)].into_iter().skip(if wish.only { 3 } else { 0 }) {
                 timing = find(kinds, words, f64::INFINITY, much);
                 let (Ok(Schedule { complete, .. }) | Err(Failed { complete, .. })) = &mut timing;
                 *complete &= certain;
@@ -681,7 +687,7 @@ impl<'a> Measure<'a> {
         // Is it lighter with pistons that shove?
         if every {
             let best = timing.as_ref().map_or(f64::INFINITY, |timing| of(timing).0);
-            let all = Kinds { glue: true, odd: true, shoves: true, others: 0, heading: self.graph.heading };
+            let all = Kinds { glue: true, odd: true, again: true, shoves: true, heading: self.graph.heading, ..Kinds::default() };
             let shoves = find(all, WORDS, best, 1);
             if shoves.is_ok() {
                 timing = shoves;
@@ -698,6 +704,7 @@ impl<'a> Measure<'a> {
         }
         let (mut sizes, parts, open) = self.weigh(timing.as_ref().ok());
         let links = timing.as_ref().map_or_else(|_| self.places().0, Self::reaches);
+        sizes.stretch = stretch(&links, &sizes);
         sizes.longer = longer(&links, &sizes);
         Estimate { sizes, parts, strain: strain(&links, count, arrows.len()), open, timing, other }
     }
@@ -723,7 +730,25 @@ impl Schedule {
     }
     /// Is this a pusher in the row around power of its victim?
     fn own(&self, pick: &Pick) -> bool {
-        pick.pusher() && pick.sources.iter().any(|s| s.z == pick.victim() && !s.observer) && self.rounds as usize * self.picks.iter().filter(|p| p.pusher() && p.victim() == pick.victim()).count() > 1
+        pick.pusher() && pick.sources.iter().any(|s| self.at_home(pick, s)) && self.rounds as usize * self.picks.iter().filter(|p| p.pusher() && p.victim() == pick.victim()).count() > 1
+    }
+    /// Is this redstone of the segment that it pushes?
+    fn at_home(&self, pick: &Pick, source: &Source) -> bool {
+        source.z == pick.victim() && source.through == source.z && !source.observer
+    }
+    /// Per piston a number that it shares with those that it takes turns with: pushers that have power at the same time fire in any order.
+    fn turns(&self) -> Vec<usize> {
+        let mut same: Vec<usize> = (0..self.picks.len()).collect();
+        for (i, pick) in self.picks.iter().enumerate() {
+            // In the row around power of their victim they have that.
+            let own = pick.sources.iter().find(|s| self.at_home(pick, s) && self.own(pick));
+            let Some(source) = own.or(pick.sources.iter().min_by_key(|s| s.races.len())) else { continue };
+            for other in source.races.iter().filter_map(|&t| self.picks.iter().position(|one| one.victim() == pick.victim() && one.fires_for(t, self.words[0].c))) {
+                let (old, new) = (same[other], same[i]);
+                same.iter_mut().filter(|group| **group == old).for_each(|group| *group = new);
+            }
+        }
+        same
     }
     /// The pistons that each segment moves along, per tick. Of one that can go in several ways a part, but one of a pair counts in full: it is decided anew in every cycle what it does.
     fn riding(&self) -> Vec<Vec<f64>> {
@@ -732,7 +757,8 @@ impl Schedule {
         for pick in &self.picks {
             let all = pick.way.rides.len() as f64;
             for (k, &z) in pick.who.iter().enumerate() {
-                for t in 0..self.period() as usize {
+                let ever = pick.way.rides.iter().fold(Bits::default(), |ever, rides| ever.or(&rides[k]));
+                for t in ever.iter() {
                     let often = pick.way.rides.iter().filter(|rides| rides[k].has(t)).count() as f64;
                     out[z][(pick.t as usize + t) % c] += if pick.way.pair.is_some() { often.min(1.0) } else { often / all };
                 }
@@ -767,8 +793,12 @@ impl Schedule {
     }
     /// What moves a segment moves those along with it that it shoves or bumps at the same tick.
     fn join(&self, loads: &mut [f64]) {
+        let along = self.along();
+        if along.is_empty() {
+            return;
+        }
         let (riding, most, alone) = (self.riding(), self.carried(), loads.to_vec());
-        for (tick, pairs) in self.along() {
+        for (tick, pairs) in along {
             for &(first, _) in &pairs {
                 let mut all = vec![first];
                 let mut next = 0;
@@ -861,7 +891,7 @@ impl Estimate {
             picks: one.picks.iter().cloned().chain(two.picks.iter().map(|p| Pick {
                 arrow: p.arrow + arrows,
                 who: p.who.iter().map(|z| z + count).collect(),
-                sources: p.sources.iter().map(|s| super::schedule::Source { z: s.z + count, ..s.clone() }).collect(),
+                sources: p.sources.iter().map(|s| Source { z: s.z + count, through: s.through + count, ..s.clone() }).collect(),
                 ..p.clone()
             })).collect(),
             complete: one.complete && two.complete,
@@ -892,7 +922,7 @@ impl Estimate {
             picks: t.picks.into_iter().map(|p| Pick {
                 arrow: from[p.arrow],
                 who: p.who.into_iter().map(|z| node[z]).collect(),
-                sources: p.sources.into_iter().map(|s| super::schedule::Source { z: node[s.z], ..s }).collect(),
+                sources: p.sources.into_iter().map(|s| Source { z: node[s.z], through: node[s.through], ..s }).collect(),
                 ..p
             }).collect(),
             ..t
@@ -943,6 +973,11 @@ impl Graph {
         Graph { moves: self.moves / times, cycle: self.cycle / times, arrows: self.arrows.iter().map(|e| Edge { moves: e.moves / times, ..*e }).collect(), ..self.clone() }
     }
 
+    /// Do its arrows make all moves of every segment?
+    fn finished(&self) -> bool {
+        (0..self.count).all(|i| self.arrows.iter().filter(|e| e.dst == i).map(|e| e.moves).sum::<u32>() == self.moves * self.over)
+    }
+
     /// How often an arrow acts per cycle.
     fn often(&self, arrow: &Edge) -> f64 {
         f64::from(arrow.moves) / f64::from(self.over)
@@ -957,6 +992,12 @@ impl Graph {
             from.iter().for_each(|src| own[src] += strain / from.count() as f64);
         }
         own
+    }
+
+    /// See `Estimate::expected`.
+    fn expected(&self, loads: &[f64], parts: &[Parts], strain: &[f64]) -> f64 {
+        let weights = loads.iter().zip(parts).zip(self.torn(strain)).map(|((load, part), torn)| load + 0.5 * part.power - part.redstone + 0.5 * torn.sqrt());
+        weights.map(f64::exp2).sum::<f64>().log2() - 2.2
     }
 
     /// The segments that may bring the pistons of an arrow.
@@ -1003,36 +1044,16 @@ fn list<T>(of: &[T], each: impl Fn(&T) -> String) -> String {
 }
 
 impl Estimate {
-    /// The push limit that a usual build gets: more than the estimate, as that leaves out what gets in each other's way. That is worst where two heavy
-    /// segments are partners, so the heaviest pair counts, and nothing that is added elsewhere makes it less. The numbers come from
-    /// `tools/estimate_fit.py`.
+    /// The push limit that a usual build gets, with a fraction: also to tell which of several graphs gets the lightest flyer. It says how heavy the heavy
+    /// segments are, all of them and not only the heaviest. A block more on a segment makes it count twice as much, so light segments hardly do, and a
+    /// longer ladder is no disadvantage. Heavier than their load says are segments that pistons pull apart, and power for pistons elsewhere gets in the way. Redstone
+    /// for their own pushers weighs nothing, as long builds find better places than `Measure::blocks` thinks. The numbers come from real builds at many timings:
+    /// `tools/judge_estimate.py`.
     pub fn expected(&self, graph: &Graph) -> f64 {
-        1.04 * self.heaviest(graph) + 0.93
+        graph.expected(&self.sizes.loads, &self.parts, &self.strain)
     }
 
-    /// Half of what the heaviest two partners weigh.
-    fn heaviest(&self, graph: &Graph) -> f64 {
-        let loads = &self.sizes.loads;
-        let pair = |e: &Edge| loads[e.dst] + graph.bringers(e).iter().map(|src| loads[src]).fold(f64::INFINITY, f64::min);
-        graph.arrows.iter().map(pair).fold(0.0, f64::max) / 2.0
-    }
-
-    /// To tell which of several graphs gets the lightest flyer, the lower the better: how heavy the heavy segments are, all of them and not only the
-    /// heaviest. A block more on a segment makes it count nearly twice as much, so light segments hardly do, and a longer ladder is no disadvantage.
-    /// Heavier than their load says are segments that pistons pull apart. Redstone for their own pushers and more than one pull weigh less in long builds than
-    /// `Measure::blocks` says. It does not tell which PL a graph gets: that is `expected`. How it was found:
-    /// `flyers/WIP/experiments/builder_tricks_20261230/NOTES.md`.
-    pub fn burden(&self, graph: &Graph) -> f64 {
-        const BASE: f64 = 1.75;
-        let mut pulls = vec![0.0; graph.count];
-        graph.arrows.iter().filter(|e| e.pull).for_each(|e| pulls[e.dst] += graph.often(e));
-        let weights = self.sizes.loads.iter().zip(&self.parts).zip(graph.torn(&self.strain)).zip(pulls);
-        weights.map(|(((load, part), torn), pulls)| {
-            BASE.powf(load + 0.63 * torn.sqrt() - 1.07 * part.redstone - if pulls > 1.0 { 1.34 } else { 0.0 })
-        }).sum::<f64>().log(BASE)
-    }
-
-    /// For the page and the tools: {pl, loads, extra, stretch, longer, parts: [{glue, redstone, pistons, power}], open, timing}, where `timing` is
+    /// For the page and the tools: {pl, expected, loads, extra, stretch, longer, parts: [{glue, redstone, pistons, power}], open, timing}, where `timing` is
     /// {words, rounds, complete, fires: [arrow, tick] for every piston, text: what `Timing::read` reads} or {reason, complete}.
     pub fn json(&self, graph: &Graph) -> String {
         let number = |n: &f64| n.to_string();
@@ -1053,8 +1074,8 @@ impl Estimate {
             }, failed.complete),
         };
         format!(
-            r#"{{"pl":{},"expected":{:.1},"burden":{:.3},"loads":{},"extra":{},"stretch":{},"longer":{},"strain":{},"parts":{parts},"open":{},"timing":{timing}}}"#,
-            self.sizes.pl(), self.expected(graph), self.burden(graph), list(&self.sizes.loads, number), list(&self.sizes.extra, usize::to_string),
+            r#"{{"pl":{},"expected":{:.3},"loads":{},"extra":{},"stretch":{},"longer":{},"strain":{},"parts":{parts},"open":{},"timing":{timing}}}"#,
+            self.sizes.pl(), self.expected(graph), list(&self.sizes.loads, number), list(&self.sizes.extra, usize::to_string),
             list(&self.sizes.stretch, |arrows| list(arrows, usize::to_string)),
             list(&self.sizes.longer, |arrows| list(arrows, |(arrow, n)| format!("[{arrow},{n}]"))), list(&self.strain, |s| format!("{s:.2}")), list(&self.open, usize::to_string),
         )
@@ -1084,7 +1105,7 @@ mod tests {
         let strain = |graph: &Graph| estimate(graph, &Wish::default()).strain.iter().sum::<f64>();
         assert!(strain(&graph(3, "0>1 3, 1>2 3, 1<0 3", 3, 10)) < 3.0);
         assert!(strain(&ring(6, '>', 3, 10)) > 3.0);
-        let same = [graph(3, "0>1 3, 1>2 3, 2>0 3", 3, 10), graph(3, "2>1 3, 1>0 3, 0>2 3", 3, 10)].map(|g| estimate(&g, &Wish::default()).burden(&g));
+        let same = [graph(3, "0>1 3, 1>2 3, 2>0 3", 3, 10), graph(3, "2>1 3, 1>0 3, 0>2 3", 3, 10)].map(|g| estimate(&g, &Wish::default()).expected(&g));
         assert!((same[0] - same[1]).abs() < 1e-6);
     }
 
@@ -1251,6 +1272,17 @@ mod tests {
         // mv4: each move is made by one of four pistons that take turns.
         let timing = estimate(&ring(3, '>', 1, 3), &Wish::default()).timing.unwrap();
         assert!(timing.rounds == 4 && timing.picks.iter().all(|p| p.way.courses.len() > 1));
+    }
+
+    #[test]
+    fn a_piston_can_fire_twice_and_get_its_power_through_another_segment() {
+        let timing = |text: &str| { let (graph, wish) = Graph::read(text).unwrap(); estimate(&graph, &wish).timing.unwrap() };
+        // Built: PL24. At 5 moves in 18 ticks there is time for two shots.
+        let twice = timing("graph 7 5 18\narrow 0 pull 1 1\narrow 0 push 5 4\narrow 1 push 0 1\narrow 1 pull 2 1\narrow 1 push 3 1\narrow 1 pull 3 2\narrow 2 push 1 4\narrow 2 pull 4 1\narrow 3 pull 2 1\narrow 3 push 5 4\narrow 4 pull 2 1\narrow 4 push 3 2\narrow 4 pull 3 2\narrow 5 push 6 4\narrow 5 pull 6 1\narrow 6 push 3 2\narrow 6 pull 3 2\narrow 6 pull 5 1\nwords 001010100000101000 101000001010100000 000010101000001010 001010000010101000 101000001010100000 000010101000001010 101000001010100000");
+        assert!(twice.picks.iter().any(|pick| !pick.way.later.is_empty()) && twice.picks.len() < 7 * 5);
+        // At 3 in 13 some pistons only have power for a moment, when an observer faces glue of another segment beside them.
+        let through = timing("graph 6 3 13\narrow 0 pull 1 1\narrow 0 pull 3 1\narrow 0 pull 4 1\narrow 1 pull 3 1\narrow 1 push 0 2\narrow 2 pull 4 1\narrow 2 push 1 2\narrow 3 pull 5 1\narrow 3 push 1 2\narrow 4 push 2 3\narrow 5 push 3 3\nwords 0101010000000 0100000001010 0001010010000 0001000100100 1010000000100 0100100000001");
+        assert!(through.picks.iter().any(|pick| pick.sources.iter().all(|source| source.through != source.z)));
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
     python tools/breed.py EXE OUT MINUTES JOBS --speed MOVES/CYCLE [--up] [START..]
 
-The steps: build a new design of some size, build a changed copy of a graph, or build a graph again, each with a few or many steps; or go on from the blocks of a flyer that this search has built or was given (`on`), also with a changed graph (`change`), which takes far fewer steps. START, if there are any: flyers, timing files (.t) or logs (.jsonl) whose graphs and builds are known from the beginning. A log has to be whole: the search also learns from it how much more steps help, and a selection of light builds teaches it that they do not (one search then did 742 short builds of 761).
+The steps: build a new design, build a changed copy of a graph, or build a graph again, each with a few or many steps; or go on from the blocks of a flyer that this search has built or was given (`on`), also with a changed graph (`change`), which takes far fewer steps. Designs come from walks on paper (`Walk`), with which a search from nothing begins. START, if there are any: flyers, timing files (.t) or logs (.jsonl) whose graphs and builds are known from the beginning. A log has to be whole: the search also learns from it how much more steps help, and a selection of light builds teaches it that they do not (one search then did 742 short builds of 761).
 OUT/log.jsonl has all builds, OUT/flyers the light ones; the same command again goes on with them."""
 import argparse, collections, hashlib, json, math, os, random, subprocess, sys, threading, time
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -11,19 +11,66 @@ import numpy as np
 
 FAILED = 99  # the level of a build that came to nothing
 ONWARD = 'change', 'on'  # the steps that go on from the blocks of a flyer
-THINK = 0.25  # so much of the time that a build takes goes into choosing its graph
-CHOOSE = 0.25  # so much of that into looking for a design to begin with
+THINK = 0.25  # so much of the time that a build takes goes into choosing which changed copy it is of
+WALK = 0.25  # the first part of all time goes into walks on paper, if the search starts from nothing
+HEAT = 0.05  # PL: how much heavier the next graph of a walk may be, about. With 0.2 or more it does not stay at the light ones
+PATIENCE = 30_000  # a walk tries at least so many times to get lighter: a minute or two, as most tries give no graph or one that it knows
+DRAFTS = 30  # so many graphs of a walk are kept to build
 
 
 def name_of(graph):
     return hashlib.md5(graphs.text(graph).encode()).hexdigest()[:12]
 
 
+class Walk:
+    """Goes from graph to changed graph on paper, mostly to lighter ones by `expected` (see `Estimate::expected` in tools/src/construct/estimate.rs): thousands of graphs in the time of a few builds. Only where a walk ends up are graphs worth building; random designs are 3 to 5 PL heavier."""
+
+    def __init__(self, name, size):
+        self.name, self.size = name, size  # of its first design, later any size can come
+        self.now, self.lightest, self.asked, self.found = None, math.inf, 0, 0  # found: how many tries it had made when it came to the lightest
+        self.seen = {}  # by name: what was said of it
+        self.drafts = {}  # by name: (expected, graph, inner), the lightest ones that are not built
+        self.off = []  # how much heavier its graphs were built than others that were expected to be the same
+
+    def over(self):
+        """Has it arrived: nothing lighter for as long as it took to get there?"""
+        return self.asked > 2 * self.found + PATIENCE
+
+    def go(self, search, rng, end):
+        space = search.space
+        while time.time() < end:
+            if self.now is None or self.asked < 30:  # the lightest of some designs to begin with
+                made = space.design(self.size, rng)
+                inner = made and made[0]
+            else:
+                inner = space.child(self.now[1], rng, [round(load) for load in self.now[2]])
+            self.asked += 1
+            if not inner:
+                continue
+            graph = space.graph(inner)
+            name = name_of(graph)
+            if name not in self.seen:
+                self.seen[name] = search.ask(graph)
+            if not self.seen[name]:
+                continue
+            expected, loads = self.seen[name]
+            heavier = expected - self.now[0] if self.now else 0
+            if heavier <= 0 or self.asked >= 30 and rng.random() < math.exp(-heavier / HEAT):
+                self.now = expected, inner, loads
+                if expected < self.lightest - 1e-6:
+                    self.lightest, self.found = expected, self.asked
+                with search.lock:
+                    if name not in search.known:
+                        self.drafts[name] = expected, graph, inner
+                        if len(self.drafts) > 2 * DRAFTS:
+                            self.drafts = dict(sorted(self.drafts.items(), key=lambda one: one[1][0])[:DRAFTS])
+
+
 class Known:
     """A graph of the search."""
 
-    def __init__(self, name, inner, belief):
-        self.name = name
+    def __init__(self, name, inner, belief, expected=None):
+        self.name, self.expected = name, expected
         self.inner, self.belief, self.loads, self.builds = inner, belief, None, []
         self.flyer, self.level = None, FAILED  # the lightest one that is kept, to go on from
         self.own, self.busy = {kind: [] for kind in ONWARD}, 0  # how much heavier the steps from it ended, and how many are under way
@@ -37,12 +84,15 @@ class Search:
         self.rng, self.lock, self.rows = random.Random(seed), threading.Lock(), []
         self.nothing = collections.Counter()  # how often in a row no new graph was found, per size or graph
         self.known = {}  # by name
+        self.walks = {}  # by name, also those that are over
         self.again(next_step.Learned())
 
     def again(self, learned):
         before, self.known = self.known, {}
         self.onward = next_step.Onward()
-        self.learned, self.designs, self.children, self.best, self.next = learned, [], [], FAILED, len(self.rows) * 1.2 + 10
+        self.learned, self.papers, self.children, self.best, self.next = learned, [], [], FAILED, len(self.rows) * 1.2 + 10
+        for walk in self.walks.values():
+            walk.off = []
         for row in self.rows:
             self.see(row, before.get(row['graph']))
         for name in self.known.keys() & before.keys():
@@ -50,7 +100,7 @@ class Search:
         for name, k in before.items():
             if name not in self.known:
                 self.known[name] = k  # a start without a build
-                k.belief.learned = learned
+                k.belief = self.paper(k.expected, k.belief.size)
 
     def put(self, row):
         self.rows.append(row)
@@ -68,13 +118,17 @@ class Search:
             inner = before.inner if before else self.space.inner(graphs.parse(row['text']))
             if not inner:
                 return
-            self.known[row['graph']] = Known(row['graph'], inner, parent.belief.child() if parent else self.fresh(row['size']))
+            walk = self.walks.get(row.get('walk'))
+            belief = self.paper(row['expected'], row['size'], walk)
+            self.known[row['graph']] = Known(row['graph'], inner, parent.belief.child().also(belief) if parent else belief, row['expected'])
+            if loads and row['expected'] and row['name'] not in ONWARD:
+                self.papers.append((row['expected'], now))
+                if walk:
+                    walk.off.append(now - belief.middle)
             if row['name'] in ONWARD:
                 pass
             elif parent:
                 self.children.append(now - parent.belief.middle)
-            elif loads and row['name'] == 'design':
-                self.designs.append((row['size'], now))
         one = self.known[row['graph']]
         if row['name'] in ONWARD:  # says nothing about what the graph gives when it is built anew
             heavier = min(y - row['above'], 5)
@@ -94,22 +148,28 @@ class Search:
         if not one.loads or y < next_step.level(one.loads):
             one.loads = loads
 
-    def fresh(self, size):
-        """What to expect of a new design of this size: as the others of about this size, and less sure if there were few."""
-        seen = np.array(self.designs, float).reshape(-1, 2)
-        if not len(seen):
-            return next_step.Graph(self.learned, 0.0, 4.0, size)
-        near = np.exp(-(np.log(seen[:, 0] / size) / 0.25) ** 2 / 2)  # 60 segments are to 75 what 20 are to 25
-        middle = float((near @ seen[:, 1] + 2 * np.median(seen[:, 1])) / (near.sum() + 2))
+    def paper(self, expected, size, walk=None):
+        """What is known of a graph that was not built, by its estimate: as much heavier as others that were expected to be about the same. Those of one walk are much alike, so how those were counts besides."""
+        if expected is None:
+            return next_step.Graph(self.learned, 0.0 if self.best == FAILED else self.best, 4.0, size)
+        seen = np.array([(expected, 0.0), *((e, now - e) for e, now in self.papers)])  # at first the estimate is taken to be right
+        near = np.exp(-(seen[:, 0] - expected) ** 2 / 2)
+        near[0], order = 2, np.argsort(seen[:, 1])
+        middle = float(seen[order[np.searchsorted(np.cumsum(near[order]), near.sum() / 2)], 1])
         lighter = near * (seen[:, 1] < middle)  # only how far they are off to this side matters
-        spread = float(lighter @ (seen[:, 1] - middle) ** 2 + 0.5) / (lighter.sum() + 1) - self.learned.luck ** 2
-        return next_step.Graph(self.learned, middle, max(0.2 ** 2, spread) + 0.5 / (near.sum() + 1), size)
+        spread = float(lighter @ (seen[:, 1] - middle) ** 2 + 2 * 1.2 ** 2) / (lighter.sum() + 2) - self.learned.luck ** 2
+        own = sum(max(-2, min(2, off)) for off in walk.off) / (len(walk.off) + 2) if walk else 0
+        return next_step.Graph(self.learned, expected + middle + own, max(0.2 ** 2, spread), size)
+
+    def ask(self, graph):
+        """(expected, loads) by the estimate, or None for what cannot be built: that has no timing."""
+        said = graphs.estimate(self.space.exe, graph, self.space.up) if graphs.whole(graph) else None
+        return (said['expected'], said['loads']) if said and 'text' in said['timing'] else None
 
     def choose(self, left):
-        """(score, kind, steps, graph or size) of the best step that can be done in the time that is left."""
+        """(score, kind, steps, graph or walk) of the best step that can be done in the time that is left."""
         guess = self.learned.guess(self.rng)
-        sizes = sorted({max(2, round(self.usual * math.exp(self.rng.gauss(0, 0.6)))) for _ in range(40)})  # any size can come
-        options = [(self.fresh(size), 'design', size) for size in sizes]
+        options = [(self.paper(min(walk.drafts.values(), key=lambda one: one[0])[0], walk.size, walk), 'design', walk) for walk in self.walks.values() if walk.drafts]
         for k in self.known.values():
             options += [(k.belief.child(guess), 'child', k), (k.belief, 'again', k)]
         always, pace = self.learned.seconds
@@ -117,7 +177,7 @@ class Search:
         while always + pace * ladder[-1] * 3 * next_step.USUAL / 1e6 < left:
             ladder.append(ladder[-1] * 3)
         score, steps = next_step.scores([o[0] for o in options], self.best, ladder, left, guess)
-        score /= [1 + self.nothing[kind, what if kind == 'design' else name] for (_, kind, what), name in zip(options, [None] * len(sizes) + [name for name in self.known for _ in range(2)])]
+        score /= [1 + self.nothing[kind, what.name] for _, kind, what in options]
         best = max(range(len(score)), key=lambda i: (score[i], self.rng.random()))
         found = float(score[best]), options[best][1], int(steps[best]), options[best][2]
         pool = [k for k in self.known.values() if k.flyer]
@@ -132,52 +192,55 @@ class Search:
             steps *= 3
         return found
 
-    def make(self, kind, what, steps, rng):
-        """The graph to build for a step, or None if nothing new was found: of all that can be asked about in the time, the one with the least `burden` (see `Estimate::burden` in tools/src/construct/estimate.rs)."""
+    def make(self, kind, what, rng, end):
+        """The graph to build for a step with its `expected`, or None if nothing new was found: of all changed copies that can be asked about until `end` the one that should get the lightest flyer."""
         if kind in ('again', 'on'):
-            return self.space.graph(what.inner)
-        size = what if kind == 'design' else len(what.inner[0])
-        always, pace = self.learned.seconds
-        enough = time.time() + THINK * (always + pace * max(steps, next_step.REFERENCE) * size / 1e6)  # after a short build a long one may follow
-        best, seen = (math.inf, None, None, None), set()
-
-        def look(inner):
-            nonlocal best
-            graph = self.space.graph(inner)
-            name = name_of(graph)
-            if name not in seen and name not in self.known and graphs.whole(graph) and (said := graphs.estimate(self.space.exe, graph, self.space.up)) and 'text' in said['timing']:  # without a timing it cannot be built
-                best = min(best, (said['burden'], graph, inner, said['loads']), key=lambda one: one[0])
-            seen.add(name)
-        began = time.time()
-        for inner in self.tries(kind, what, rng):
-            look(inner)
-            # A design gets better by many small changes on paper: most of the time goes into those.
-            if time.time() > (began + CHOOSE * (enough - began) if kind == 'design' else enough):
-                break
-        while kind == 'design' and best[1] and time.time() < enough:
-            new = self.space.child(best[2], rng, [round(load) for load in best[3]])
-            if new:
-                look(new)
-        return best[1]
-
-    def tries(self, kind, what, rng):
-        """New graphs in their inner form, for as long as somebody asks, but it gives up where nothing comes."""
+            return self.space.graph(what.inner), what.expected
         if kind == 'design':
-            yield from (d[0] for d in sorted((d for d in (self.space.design(what, rng) for _ in range(300)) if d), key=lambda d: d[1]))
-        else:
-            yield from (c for c in (self.space.child(what.inner, rng, what.loads) for _ in range(300)) if c)
+            with self.lock:
+                name = min(what.drafts, key=lambda name: what.drafts[name][0], default=None)
+                expected, graph, _ = what.drafts.pop(name) if name else (None, None, None)
+            return graph and (graph, expected)
+        best, seen = None, set()
+        for _ in range(300):  # it gives up where nothing comes
+            inner = self.space.child(what.inner, rng, what.loads)
+            graph = inner and self.space.graph(inner)
+            name = graph and name_of(graph)
+            if graph and name not in seen and name not in self.known and (said := self.ask(graph)) and (not best or said[0] < best[1]):
+                best = graph, said[0]
+            seen.add(name)
+            if time.time() > end:
+                break
+        return best
 
-    def work(self, number, end):
+    def walk(self, number, rng, end):
+        """On with the walk of this thread, or with a new one."""
+        with self.lock:
+            mine = [walk for walk in self.walks.values() if walk.name[0] == number and not walk.over()]
+            if not mine:
+                mine = [Walk((number, len(self.walks)), max(2, round(self.usual * math.exp(rng.gauss(0, 0.6)))))]  # any size can come
+                self.walks[mine[0].name] = mine[0]
+        mine[0].go(self, rng, end)
+
+    def work(self, number, builders, end):
+        begin, walks = time.time(), not self.known
         while (left := end - time.time()) > 5:
             with self.lock:
-                score, kind, steps, what = self.choose(left)
                 rng, seed = random.Random(self.rng.random()), self.rng.randrange(10 ** 6)
-                key = kind, what if kind == 'design' else what.name
+            if walks and (left > (1 - WALK) * (end - begin) or not any(walk.drafts for walk in self.walks.values())):
+                self.walk(number, rng, time.time() + 2)
+                continue
+            with self.lock:
+                score, kind, steps, what = self.choose(left)
+                key = kind, what.name
                 old, above = (os.path.join(self.out, 'flyers', what.flyer), what.level) if kind in ONWARD else (None, None)
                 if old:
                     what.busy += 1
             began = time.time()
-            graph = self.make(kind, what, steps, rng)
+            always, pace = self.learned.seconds
+            size = what.size if kind == 'design' else len(what.inner[0])
+            enough = began + THINK * (always + pace * max(steps, next_step.REFERENCE) * size / 1e6)  # after a short build a long one may follow
+            graph, expected = self.make(kind, what, rng, enough) or (None, None)
             with self.lock:
                 self.nothing[key] = 0 if graph else self.nothing[key] + 1
                 if old and not graph:
@@ -188,10 +251,10 @@ class Search:
             file = f'{number}_{int(began * 100)}'
             path = os.path.join(self.out, 'flyers', file)
             try:
-                loads = graphs.build(self.space.exe, graph, steps, seed, path, builders=1, old=old, seconds=max(1, end - began), up=self.space.up)
+                loads = builders.build(graph, steps, seed, path, old=old, seconds=max(1, end - began), up=self.space.up)
             except subprocess.TimeoutExpired:
                 return
-            row = dict(name=kind, moves=self.space.m, cycle=self.space.cycle, size=len(graph[0]), seed=seed, steps=steps, loads=loads, seconds=round(time.time() - began, 2), thinking=round(thinking, 2), score=score, graph=name_of(graph), parent=key[1] if kind in ('child', *ONWARD) else None, above=above, flyer=None, text=graphs.text(graph, self.space.up))
+            row = dict(name=kind, moves=self.space.m, cycle=self.space.cycle, size=len(graph[0]), seed=seed, steps=steps, loads=loads, seconds=round(time.time() - began, 2), thinking=round(thinking, 2), score=score, graph=name_of(graph), expected=expected, walk=key[1] if kind == 'design' else None, parent=key[1] if kind in ('child', *ONWARD) else None, above=above, flyer=None, text=graphs.text(graph, self.space.up))
             with self.lock:
                 if old:
                     self.known[key[1]].busy -= 1
@@ -220,9 +283,12 @@ class Search:
             graph = graphs.parse(row['text'])
             if len(graph[0][0]) != self.space.cycle or graph[0][0].count('1') != self.space.m:
                 sys.exit(f'{path} has another speed')
-            row.update(graph=name_of(graph), size=len(graph[0]))
+            row.update(graph=name_of(graph), size=len(graph[0]), walk=None)  # walks are of one run only
+            if 'expected' not in row:
+                known = self.known.get(row['graph'])
+                row['expected'] = known.expected if known else (graphs.estimate(self.space.exe, graph, self.space.up) or {}).get('expected')
             if path.endswith('.t'):
-                self.known[row['graph']] = Known(row['graph'], self.space.inner(graph), self.fresh(row['size']))
+                self.known[row['graph']] = Known(row['graph'], self.space.inner(graph), self.paper(row['expected'], row['size']), row['expected'])
             else:
                 self.put(row)
 
@@ -256,11 +322,13 @@ def main():
         if path != log or os.path.exists(log):
             search.start(path)
     print(len(search.known), 'graphs known,', 'best level', search.best, flush=True)
-    threads = [threading.Thread(target=search.work, args=(n, end)) for n in range(o.jobs)]
+    builders = graphs.Builders(os.path.abspath(o.exe), o.jobs)
+    threads = [threading.Thread(target=search.work, args=(n, builders, end)) for n in range(o.jobs)]
     for t in threads:
         t.start()
     for t in threads:
         t.join()
+    builders.close()
     search.show()
 
 

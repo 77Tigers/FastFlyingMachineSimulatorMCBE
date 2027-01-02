@@ -1,6 +1,6 @@
 //! Makes flyers: from a timing, or lighter ones from another flyer.
 use super::{open, options::Options, show, timing};
-use fastflyer_tools::construct::{build, layout::Layout, plan::Plan, timing::{Timing, Without}};
+use fastflyer_tools::construct::{build, layout::Layout, plan::{Memory, Plan}, timing::{Timing, Without}};
 use std::sync::{mpsc::channel, Mutex};
 use std::time::{Duration, Instant};
 
@@ -10,7 +10,28 @@ fn verdict(layout: &Layout) -> String {
     if flies(limit) { "flies".into() } else { format!("DOES NOT FLY, at PL {:?} it does", (limit + 1..limit + 9).find(|&l| flies(l))) }
 }
 
+/// Stays open and makes flyers, so many at a time, each with one builder. What the plans have in common is made only once: most of the time of a short build goes into its plan.
+fn builds(jobs: usize) {
+    std::thread::scope(|all| Memory::shared(jobs).into_iter().for_each(|mut memory| {
+        all.spawn(move || loop {
+            let mut line = String::new();
+            if std::io::stdin().read_line(&mut line).expect("a line") == 0 { break; }
+            let [steps, seed, file, out, from] = line.trim_end_matches(['\r', '\n']).split('\t').collect::<Vec<_>>()[..] else { panic!("STEPS, SEED, TIMING, OUT and FLYER or nothing, with tabs, not {line:?}") };
+            let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let known = (!from.is_empty()).then(|| open(from).ok()).flatten();
+                let plan = timing(file).and_then(|timing| Plan::ready(&timing, &mut memory)).ok()?;
+                build::build(&plan, steps.parse().ok()?, seed.parse().ok()?, known.as_ref(), 1)
+            })).ok().flatten().filter(|layout| layout.problems().is_empty());
+            if let Some(layout) = &made { show::save(layout, layout.limit(), out); }
+            println!("{out}\t{:?}", made.map_or(vec![], |layout| layout.loads()));
+        });
+    }));
+}
+
 pub fn build(options: &Options) {
+    if let Some(jobs) = options.number("--many") {
+        return builds(jobs);
+    }
     // A known flyer: go on from its layout, with its timing or another one with the same words.
     let known = options.get("--from").map(|file| open(file).unwrap());
     let timing = match (&known, options.get("--timing")) {

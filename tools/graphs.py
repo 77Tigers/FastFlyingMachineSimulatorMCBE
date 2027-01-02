@@ -2,7 +2,7 @@
 
 A graph is (words, {(victim, kind, source): moves}). A word has a 1 for every tick at which its segment starts a move; kind is push or pull. `text` is the same as a timing file (.t).
 Inside `Space` a graph also says which move everybody makes: ([number of the word], {(victim, tick): (kind, source)})."""
-import collections, json, math, os, re, subprocess, threading
+import collections, json, math, os, queue, re, subprocess, threading
 
 
 def parse(said):
@@ -61,7 +61,7 @@ open_ones = threading.local()  # one program per thread that stays open: what it
 
 
 def estimate(exe, graph, up=False):
-    """What `graph-construct estimate` says of a graph with its timing, None if it cannot tell: `loads`, what every segment should weigh; `burden`, to choose by between graphs that are not built yet (lower is better); `strain`, per arrow how much it pulls the flyer apart; and more."""
+    """What `graph-construct estimate` says of a graph with its timing, None if it cannot tell: `loads`, what every segment should weigh; `expected`, the PL that a usual build gets, with a fraction, to choose by between graphs that are not built yet; `strain`, per arrow how much it pulls the flyer apart; and more."""
     if not hasattr(open_ones, 'p') or open_ones.p.poll() is not None:
         open_ones.p = subprocess.Popen([exe, 'estimate', '--many'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
     words, p = graph[0], open_ones.p
@@ -85,6 +85,50 @@ def build(exe, graph, steps, seed, path, builders=8, old=None, seconds=None, up=
     finally:
         os.remove(path + '.t')
     return loads_in(said) if '(0 problems)' in said else None
+
+
+class Builders:
+    """The same for many builds at a time: one program that stays open, so that what their plans have in common is made only once. In a search at 3.08 bps that is most of the work of a short build."""
+
+    def __init__(self, exe, jobs):
+        self.exe, self.jobs, self.lock, self.p = exe, jobs, threading.Lock(), None
+
+    def listen(self, p, waiting):
+        with p:
+            for line in p.stdout:
+                out, loads = line.split('\t')
+                waiting.pop(out).put(json.loads(loads))
+        with self.lock:  # it ended, maybe there was no memory left: the next build starts it anew
+            self.p = None
+            left = list(waiting.values())
+        for one in left:
+            one.put([])
+
+    def build(self, graph, steps, seed, path, old=None, seconds=None, up=False):
+        """As `build`, with one builder."""
+        with open(path + '.t', 'w') as f:
+            f.write(text(graph, up))
+        done = queue.Queue()
+        with self.lock:
+            if not self.p:
+                self.p, self.waiting = subprocess.Popen([self.exe, 'build', '--many', str(self.jobs)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1), {}
+                threading.Thread(target=self.listen, args=(self.p, self.waiting), daemon=True).start()
+            self.waiting[path + '.flyer'] = done
+            try:
+                self.p.stdin.write('\t'.join((str(steps * len(graph[0]) // 10), str(seed), path + '.t', path + '.flyer', old or '')) + '\n')
+            except OSError:
+                done.put([])
+        try:
+            return done.get(timeout=seconds) or None
+        except queue.Empty:
+            raise subprocess.TimeoutExpired('build', seconds) from None
+        finally:
+            os.remove(path + '.t')
+
+    def close(self):
+        with self.lock:
+            if self.p:
+                self.p.kill()
 
 
 def rows_of(log):

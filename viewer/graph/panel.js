@@ -546,9 +546,7 @@ function showFacts(){
     else if(untimed)warnings.add('no timing found yet');
     if(open.size)warnings.add('dashed loops do not close');
     if(!possible||never)return '—';
-    // From what a very good build may reach to what a usual one gets.
-    const low=Math.round(most),usual=Math.round(expected);
-    return usual>low?`${low}–${usual}?`:`${low}?`;
+    return `${Math.round(expected)}?`;
   },needs=one?limitOf(one):'—';
   for(const [count,what] of [[few,'short of moves'],[many,'with too many moves']])if(count)warnings.add(`${count} segment${count>1?'s':''} ${what}`);
   if(real&&real.nodes.length&&!real.edges.length)warnings.add('nothing moves');
@@ -775,7 +773,7 @@ function stopChecking(){
 function ranked(){
   const shown=plNow(),pl=one=>one.find?one.pl:one.check?.pl??plAfter(one),changes=one=>one.did?.length??0;
   return [...finds,...advice.list].filter(one=>!one.check?.failed&&(shown===null||pl(one)<shown||one.free&&hasThem()))
-    .sort((a,b)=>isBuilt(b)-isBuilt(a)||pl(a)-pl(b)||a.pl-b.pl||(a.burden??0)-(b.burden??0)||changes(a)-changes(b));
+    .sort((a,b)=>isBuilt(b)-isBuilt(a)||pl(a)-pl(b)||a.pl-b.pl||(a.expected??0)-(b.expected??0)||changes(a)-changes(b));
 }
 const isBuilt=one=>!!(one.find||one.check?.pl);
 /** The PL shown for the graph on the board. */

@@ -86,7 +86,7 @@ fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
     let mut into: Vec<[Bits; 2]> = vec![Default::default(); new.segments.len()];
     for &(from, to, sticky) in &arrows { into[to][usize::from(sticky)].add(from); }
     let carry: Vec<Vec<usize>> = pistons.iter().map(|q| {
-        let mut all: Vec<usize> = q.roles.iter().flat_map(|r| &r.carry).flat_map(super::super::physics::Carry::iter).collect();
+        let mut all: Vec<usize> = q.roles.iter().flat_map(|r| r.carry.iter()).flat_map(super::super::physics::Carry::iter).collect();
         all.sort_unstable();
         all.dedup();
         all
