@@ -167,6 +167,37 @@ Pieces of 8 segments, the ends moved from outside ([pairs.py](pairs.py); 1 to 3 
 Two segments side by side, each pushes both in front of it twice. 8 layers, ends moved from outside, 50,000 steps, 2 seeds: PL15 at mmmmww and at mmmmwwv, against PL10 for two plain chains. With the two of a layer 2, 4 or 6 ticks apart (15,000 steps) it cannot be built at all (mmmmww) or nothing was found (mmmmwwv).
 With as many steps, one plain chain of 8 alone is at PL10 too, so for only pushes the second chain gave nothing.
 
+### Chains next to each other, each 1 tick later ([hubs.py](hubs.py))
+
+mmmvmww, 2 pushes and 2 pulls, 8 segments per chain, 10,000 steps per chain, 6 seeds. The level; 8.83 is PL9.
+
+| chains | start | lightest | middle |
+|---|---|---|---|
+| 1 | | 11.00 | 11.25 |
+| 2 | 0, 1 | 8.83 | 9.78 |
+| 2 | 0, 2 | 9.67 | 10.00 |
+| 3 | 0, 1, 2 | 8.91 | 9.25 |
+| 4 | 0, 0, 0, 0 | 11.80 | 11.94 (two of six found nothing) |
+| 4 | 0, 1, 2, 3 | 9.50 | 9.88 (4 seeds, 6,250 steps per chain) |
+
+A chain 4 ticks later is the same chain one segment further, so four chains at 0 to 3 close a ring in which each has a neighbour 1 tick off. That ring is not lighter than two or three chains, though it also got fewer steps per chain.
+**A chain that is 1 tick off helps; four chains in step gain nothing.** Two are enough.
+
+### Double pulls (Ruben's rule, checked with all start times)
+
+One segment can pull another at most **1 + slack** times per cycle; slack = cycle - 2 x moves - 4. 3/10, 4/12 and 5/14: once. 3/11 and 4/13: twice. 3/12 and 4/14: three times.
+A root that only two segments pull, twice each, needs mmvmmwv at 4/13, and there are 44 choices of start times for it.
+
+### Starting from shared power: tried, not in the builder ([bonds.patch](bonds.patch))
+
+Power blocks as points of their own, pistons put at them on purpose with the distances that fit, those blocks placed first, and no heat in the first rounds.
+
+- The start then shares more (1.5 instead of 1.15 pistons per power block), but the first loose round makes both alike (1.46); two thirds of the bonds are gone. Without heat in the first three rounds it stays at 1.7 to 1.85. In the end both are at 1.7 ([bonds.py](bonds.py)).
+- **Which pistons share is not what is wrong**: 50 to 90% of the sharing pairs are in the record flyer as well, with and without bonding, by chance it is 3% ([right.py](right.py)). That 3% counts pairs that could never share too, so real chance is higher.
+- 16 graphs, 6 seeds: -0.01 +- 0.14, lighter 8, heavier 7. The lightest of 4 builds when half of them are bonded: +0.02 +- 0.04, lighter 5, heavier 10 ([mix.py](../why_not_enough_20261229/mix.py)). Two chains side by side, 8 seeds: 2 + 2 chains 9.88 in the middle instead of 9.00, 3 + 1 chains 10.25 instead of 10.58.
+
+### New backs at mmmmwwv: [backs_308_20270101](../backs_308_20270101/NOTES.md)
+
 ## What went wrong on the way
 
 - **For some hours N3.5 looked like PL12.** Segments that are moved from outside could push others along, and nobody counted that. With that closed it is 13 in the middle. All numbers here are from after the repair.

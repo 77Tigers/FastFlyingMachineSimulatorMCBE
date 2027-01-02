@@ -10,7 +10,7 @@ def go(delay):
         at = len(words); words += [turn(b - STEP * k) for k in range(long)]; given += [at, at + 1, at + long - 2, at + long - 1]
         for v in range(at + 2, at + long - 2): arrows += [f'arrow {v} push {v - 1} {pushes}'] * (pushes > 0) + [f'arrow {v} pull {v + 1} {pulls}'] * (pulls > 0)
     text = ''.join(f'word {w}\n' for w in words) + '\n'.join(arrows) + '\n' + ''.join(f'given {g}\n' for g in given) + 'without rod stone terracotta\n'
-    try: p = subprocess.run([exe, 'build', '--steps', str(steps), '--builders', '1', '--seeds', str(seeds)], input=text, capture_output=True, text=True, timeout=float(os.environ.get("CAP", 100)))
+    try: p = subprocess.run([exe, 'build', '--steps', str(steps), '--builders', '1', '--seeds', str(seeds), '--seed', os.environ.get('SEED', '1')], input=text, capture_output=True, text=True, timeout=float(os.environ.get("CAP", 100)))
     except subprocess.TimeoutExpired: return delay, None, 'too long'
     m = re.search(r'\[([\d, ]+)\] \d+ ms each', p.stdout); pls = [int(x) for x in m[1].split(',')] if m else []
     open(out, 'a').write(json.dumps(dict(word=word, pushes=pushes, pulls=pulls, long=long, steps=steps, delay=delay, pls=pls)) + '\n'); return delay, pls, '' if pls else (p.stdout + p.stderr).strip()[-140:]

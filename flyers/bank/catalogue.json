@@ -930,6 +930,15 @@
       "extension_failures": 0,
       "endpoint_conserved": true
     },
+    "flyers/bank/pl16/back_pulled_by_child_grandchild_and_sibling_308.flyer": {
+      "sha256": "28f54cb9e4cf4c5f1866aa341397549ff5355529dffc22443758e90288cc3334",
+      "ticks": 10000,
+      "distance": 3077,
+      "speed_bps": 3.077,
+      "extensions": 24616,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
     "flyers/bank/pl16/climbed_six_three_too_many.flyer": {
       "sha256": "5b45262f9aaea3ebe7090f17e32b6024890d778e6d1da02bff1b93e802b4428f",
       "ticks": 10000,
@@ -1053,6 +1062,15 @@
       "distance": 3334,
       "speed_bps": 3.334,
       "extensions": 30000,
+      "extension_failures": 0,
+      "endpoint_conserved": true
+    },
+    "flyers/bank/pl16/pushing_ring_of_three_with_double_pulls_308.flyer": {
+      "sha256": "9099e18fabc725373b549b48de15492764788013d3f76e5cb8a87f36b675e416",
+      "ticks": 10000,
+      "distance": 3077,
+      "speed_bps": 3.077,
+      "extensions": 30770,
       "extension_failures": 0,
       "endpoint_conserved": true
     },

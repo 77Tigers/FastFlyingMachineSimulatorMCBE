@@ -1,0 +1,460 @@
+diff --git a/tools/src/construct/build.rs b/tools/src/construct/build.rs
+index a8418f65..38ca4d4c 100644
+--- a/tools/src/construct/build.rs
++++ b/tools/src/construct/build.rs
+@@ -218,6 +218,8 @@ struct Builder<'a> {
+     steps_further: bool,
+     /// Does it start from a layout of points?
+     points: bool,
++    /// Do the points know that several pistons can share a power block?
++    hubs: bool,
+     /// Is the flyer loose: only the blocks that pistons need are there, and what connects them is an estimate?
+     loose: bool,
+     /// Is there no sense in looking further away for a place for the last piston? Then there was one that is too heavy, or there were enough places and none
+@@ -231,7 +233,7 @@ struct Builder<'a> {
+ 
+ impl<'a> Builder<'a> {
+     fn new(plan: &'a Plan, tables: &'a Tables, mix: &[usize], seed: u64) -> Self {
+-        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), faced: cell::RefCell::default(), shoved: cell::RefCell::default(), carried: cell::RefCell::default(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, steps_further: false, shoving: false, points: false, loose: false, settled: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
++        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), faced: cell::RefCell::default(), shoved: cell::RefCell::default(), carried: cell::RefCell::default(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, steps_further: false, shoving: false, points: false, hubs: ((seed % 4) as f64) < 4.0 * points::knob("HUBS", 0.0), loose: false, settled: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
+     }
+ 
+     fn atoms(&self, state: &State) -> Vec<(Atom, At)> {
+diff --git a/tools/src/construct/build/points.rs b/tools/src/construct/build/points.rs
+index 2f6e4e57..a5b650d2 100644
+--- a/tools/src/construct/build/points.rs
++++ b/tools/src/construct/build/points.rs
+@@ -41,6 +41,55 @@ struct Point {
+     spot: usize,
+     ends: Vec<(usize, f64)>,
+     feeds: Vec<(usize, f64)>,
++    /// The same with everything that says which others one block could power as well.
++    taps: Vec<Tap>,
++}
++
++/// Power for a piston from a block beside it or behind it, which others can use too: whose it is, which kind, and where.
++#[derive(Clone, Copy, PartialEq)]
++struct Tap {
++    segment: usize,
++    on: On,
++    through: bool,
++    side: bool,
++    dx: f64,
++}
++
++/// A power block, with the points that it is for and how each of them uses it. It is where they want it in the mean.
++#[derive(Clone)]
++struct Hub {
++    own: Vec<(usize, Tap)>,
++}
++
++/// A test setting.
++pub(super) fn knob(name: &str, usual: f64) -> f64 {
++    std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(usual)
++}
++
++impl Hub {
++    fn middle(&self, at: &[Place]) -> Place {
++        let mut mean = [0.0; 3];
++        for &(i, tap) in &self.own {
++            let p = ahead(&at[i], tap.dx);
++            (0..3).for_each(|k| mean[k] += p[k] / self.own.len() as f64);
++        }
++        mean
++    }
++    /// Can one more point use it like this? There is a block on each of its four sides and one behind.
++    fn takes(&self, tap: &Tap) -> bool {
++        let first = self.own[0].1;
++        (first.segment, first.on, first.through) == (tap.segment, tap.on, tap.through) && self.own.iter().filter(|o| o.1.side == tap.side).count() < if tap.side { 4 } else { 1 }
++    }
++}
++
++/// How many blocks a piston is off that wants power from there, and which way it has to go.
++fn off(at: &Place, tap: &Tap, hub: &Place) -> (f64, Place) {
++    let p = ahead(at, tap.dx);
++    let d = [hub[0] - p[0], hub[1] - p[1], hub[2] - p[2]];
++    let across = d[0].hypot(d[1]);
++    let over = (across - f64::from(u8::from(tap.side))).max(0.0);
++    let to = |v: f64| if over > 0.0 { v / across } else { 0.0 };
++    (over + d[2].abs(), [to(d[0]), to(d[1]), if d[2].abs() > 0.05 { d[2].signum() } else { 0.0 }])
+ }
+ 
+ /// A layout: which piston makes which moves (the choice in `state`), and where they are. What `state` has already stays there.
+@@ -60,6 +109,7 @@ struct Lay {
+     /// What the formula makes of it: the PL with fractions, plus a little for points that are close together.
+     score: f64,
+     loads: Vec<f64>,
++    hubs: Vec<Hub>,
+ }
+ 
+ pub(super) fn apart(a: At, b: At) -> i32 {
+@@ -67,6 +117,19 @@ pub(super) fn apart(a: At, b: At) -> i32 {
+     (p.0 - q.0).abs() + (p.1 - q.1).abs() + (a.1 - b.1).abs()
+ }
+ 
++/// The cells at most `OFF` blocks from the one where this point is, with how far that is from the point itself, the closest first.
++fn around(to: &Place) -> Vec<(f64, At)> {
++    let mut near: Vec<(f64, At)> = vec![];
++    for (a, b, c) in (-OFF..=OFF).flat_map(|a| (-OFF..=OFF).flat_map(move |b| (-OFF..=OFF).map(move |c| (a, b, c)))) {
++        let at = [to[0].round() as i32 + a, to[1].round() as i32 + b, to[2].round() as i32 + c];
++        if a.abs() + b.abs() + c.abs() <= OFF {
++            near.push(((0..3).map(|k| (f64::from(at[k]) - to[k]).abs()).sum::<f64>(), (number((at[0], at[1])), at[2])));
++        }
++    }
++    near.sort_by(|a, b| a.0.total_cmp(&b.0));
++    near
++}
++
+ /// The block `dx` before a point.
+ fn ahead(at: &Place, dx: f64) -> Place {
+     [at[0], at[1], at[2] + dx]
+@@ -139,13 +202,14 @@ impl Builder<'_> {
+                 let mut feeds: Vec<(usize, f64)> = want.feeds.iter().map(|f| (f.near.segment, f64::from(f.near.dx))).collect();
+                 feeds.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.abs().total_cmp(&b.1.abs())));
+                 feeds.dedup_by_key(|f| f.0);
+-                points.push(Point { job: (group, share, number), spot, ends: near.into_iter().map(|n| (n.segment, f64::from(n.dx))).collect(), feeds });
++                let taps = if self.hubs { self.taps(spot) } else { vec![] };
++                points.push(Point { job: (group, share, number), spot, ends: near.into_iter().map(|n| (n.segment, f64::from(n.dx))).collect(), feeds, taps });
+             }
+             orbits.push(first..points.len());
+         }
+         let ride = (0..self.n).map(|s| f64::from(*ride[s * c..(s + 1) * c].iter().max().unwrap())).collect();
+         let chains = Self::chains(&self.shoves(&state.choice));
+-        Some(Lay { held: state.pistons.len(), state, points, orbits, at: vec![], ride, chains, score: 0.0, loads: vec![] })
++        Some(Lay { held: state.pistons.len(), state, points, orbits, at: vec![], ride, chains, score: 0.0, loads: vec![], hubs: vec![] })
+     }
+ 
+     /// Where the image of a point is, if that is point `to`.
+@@ -185,14 +249,16 @@ impl Builder<'_> {
+     fn ease(&self, lay: &mut Lay, steps: usize, warm: bool) {
+         let n = lay.points.len();
+         let mut speed = vec![[0.0f64; 3]; n];
+-        let mut ends = vec![];
++        let (mut ends, mut hubs) = (vec![], vec![]);
+         let (mut pulls, mut loads, mut force) = (vec![], vec![0.0; self.n], vec![[0.0f64; 3]; n]);
+         for step in 0..=steps {
+             let last = step == steps;
+             let done = step as f64 / steps as f64;
+             let done = if warm { 0.6 + 0.4 * done } else { done };
++            // At first also points that are far apart can come to share a power block.
++            let reach = knob("REACH", 1.0) + knob("WIDE", 4.0) * (1.0 - done);
+             if step % 10 == 0 || last {
+-                ends = self.ends(&lay.points, &lay.at, &lay.ride);
++                (ends, hubs) = self.ends(&lay.points, &lay.at, &lay.ride, reach);
+                 pulls = ends.iter().map(|own| vec![[(0.0f64, 0.0f64); 3]; own.len()]).collect();
+             }
+             // At first all points of a segment feel how large its box is, later only the outer ones.
+@@ -223,6 +289,11 @@ impl Builder<'_> {
+                 }
+                 loads[s] += PER_BLOCK * (0..3).map(|k| to[k] / b[k] - from[k] / a[k]).sum::<f64>();
+             }
++            // A power block weighs one, whoever uses it, and so does what each of them needs instead while it is too far away.
++            let middles: Vec<Place> = hubs.iter().map(|hub: &Hub| hub.middle(at)).collect();
++            for (hub, middle) in hubs.iter().zip(&middles) {
++                loads[hub.own[0].1.segment] += 1.0 + hub.own.iter().map(|(i, tap)| (off(&at[*i], tap, middle).0 / reach).min(1.0)).sum::<f64>();
++            }
+             let with = along(&mut loads, &lay.chains);
+             let top = loads.iter().copied().fold(0.0, f64::max);
+             let total: f64 = loads.iter().map(|l| PRICE.powf(l - top)).sum();
+@@ -232,6 +303,14 @@ impl Builder<'_> {
+                 let part = (price(s) + with.iter().filter(|w| w.1 == s).map(|w| price(w.0)).sum::<f64>()) / total * PER_BLOCK;
+                 own.iter().zip(&pulls[s]).for_each(|(e, pull)| (0..3).for_each(|k| force[e.0][k] -= part * pull[k].0));
+             }
++            for (hub, middle) in hubs.iter().zip(&middles).filter(|_| !last) {
++                let s = hub.own[0].1.segment;
++                let part = PRICE.powf(loads[s] - top) / total / reach;
++                for (i, tap) in &hub.own {
++                    let (far, way) = off(&at[*i], tap, middle);
++                    if far < reach { (0..3).for_each(|k| force[*i][k] += part * way[k]); }
++                }
++            }
+             // Weak at first, so that points can get past each other.
+             let push = PUSH * if last { 1.0 } else { done };
+             let mut close = 0.0;
+@@ -258,7 +337,7 @@ impl Builder<'_> {
+             }
+             if last {
+                 lay.score = top + total.ln() / PRICE.ln() + push * close / n as f64;
+-                lay.loads = loads;
++                (lay.loads, lay.hubs) = (loads, hubs);
+                 return;
+             }
+             // Steps of the same size for flyers of any size, shorter and shorter.
+@@ -276,7 +355,7 @@ impl Builder<'_> {
+ 
+     /// Per segment: its pistons and those that it gives power, with how far along x the block for that is. Power comes from the segment that gets least
+     /// heavy by it.
+-    fn ends(&self, points: &[Point], at: &[Place], ride: &[f64]) -> Vec<Vec<(usize, f64)>> {
++    fn ends(&self, points: &[Point], at: &[Place], ride: &[f64], reach: f64) -> (Vec<Vec<(usize, f64)>>, Vec<Hub>) {
+         let mut ends = vec![vec![]; self.n];
+         let mut boxes = vec![([f64::MAX; 3], [f64::MIN; 3]); self.n];
+         let grow = |(low, high): &mut (Place, Place), p: Place| (0..3).for_each(|k| (low[k], high[k]) = (low[k].min(p[k]), high[k].max(p[k])));
+@@ -288,7 +367,26 @@ impl Builder<'_> {
+         }
+         let size = |(low, high): &(Place, Place)| (0..3).map(|k| (high[k] - low[k]).max(0.0)).sum::<f64>();
+         let mut loads: Vec<f64> = (0..self.n).map(|s| ride[s] + PER_BLOCK * size(&boxes[s])).collect();
++        let mut hubs: Vec<Hub> = vec![];
+         for (i, p) in points.iter().enumerate() {
++            if !p.taps.is_empty() {
++                // A place at a block that others use, or a new one.
++                let price = |s: usize, more: f64| PRICE.powf(loads[s] + more) - PRICE.powf(loads[s]);
++                let shared = hubs.iter().enumerate().flat_map(|(h, hub)| {
++                    let middle = hub.middle(at);
++                    p.taps.iter().filter(|tap| hub.takes(tap)).map(move |tap| (off(&at[i], tap, &middle).0 / reach, tap, Some(h)))
++                }).filter(|o| o.0 < 1.0);
++                let new = p.taps.iter().map(|tap| {
++                    let (to, (low, high)) = (ahead(&at[i], tap.dx), &boxes[tap.segment]);
++                    (1.0 + PER_BLOCK * if ends[tap.segment].is_empty() { 0.0 } else { (0..3).map(|k| (low[k] - to[k]).max(to[k] - high[k]).max(0.0)).sum::<f64>() }, tap, None)
++                });
++                let (more, tap, hub) = shared.chain(new).map(|o| (price(o.1.segment, o.0), o)).min_by(|a, b| a.0.total_cmp(&b.0)).expect("it has one").1;
++                loads[tap.segment] += more;
++                grow(&mut boxes[tap.segment], ahead(&at[i], tap.dx));
++                ends[tap.segment].push((i, tap.dx));
++                if let Some(h) = hub { hubs[h].own.push((i, *tap)) } else { hubs.push(Hub { own: vec![(i, *tap)] }) }
++                continue;
++            }
+             let cost = |&(s, dx): &(usize, f64)| {
+                 let (to, (low, high)) = (ahead(&at[i], dx), &boxes[s]);
+                 let more = if ends[s].is_empty() { 1.0 } else { 0.5 + PER_BLOCK * (0..3).map(|k| (low[k] - to[k]).max(to[k] - high[k]).max(0.0)).sum::<f64>() };
+@@ -299,7 +397,7 @@ impl Builder<'_> {
+             grow(&mut boxes[s], ahead(&at[i], dx));
+             ends[s].push((i, dx));
+         }
+-        ends
++        (ends, hubs)
+     }
+ 
+     /// Where along x every segment is when the clock starts, if all pistons together have their way: each wants what it pushes ahead of the segment that brings
+@@ -363,7 +461,9 @@ impl Builder<'_> {
+         let touches = |p: &Point| p.ends.iter().any(|e| e.0 == s);
+         // The first point of every orbit stands for all of it.
+         let first = |orbit: &Range<usize>| (lay.points[orbit.start].job, lay.points[orbit.start].spot);
+-        let mut next = match self.mixer.below(10) {
++        let bonds = if self.hubs { knob("BONDS", 10.0) as usize } else { 0 };
++        let mut next = match self.mixer.below(10 + bonds) {
++            10.. => self.bond(lay, s)?,
+             // Another way to share out some moves. The new pistons start where those of the same segment were.
+             0..5 => {
+                 let groups: Vec<usize> = (0..plan.groups.len()).filter(|&g| plan.groups[g].victim == s || lay.points.iter().any(|p| p.job.0 == g && touches(p))).collect();
+@@ -419,6 +519,50 @@ impl Builder<'_> {
+         Some(next)
+     }
+ 
++    /// The points of a flyer with what its power can be used for: all kinds of taps of one spot.
++    fn taps(&self, spot: usize) -> Vec<Tap> {
++        let mut taps: Vec<Tap> = vec![];
++        for f in self.plan.spots[spot].feeds.iter().filter(|f| f.relay.is_none() && !f.direct) {
++            let tap = Tap { segment: f.near.segment, on: f.on, through: f.through.is_some(), side: f.near.side, dx: f64::from(f.near.dx) };
++            if !taps.contains(&tap) { taps.push(tap); }
++        }
++        taps
++    }
++
++    /// A piston that has to do with segment s goes to a power block that others use already, with the distances that fit there.
++    fn bond(&mut self, lay: &Lay, s: usize) -> Option<Lay> {
++        let first = |orbit: &Range<usize>| (lay.points[orbit.start].job, lay.points[orbit.start].spot);
++        let fed = |i: usize| lay.hubs.iter().any(|hub| hub.own[0].1.segment == s && hub.own.iter().any(|o| o.0 == i));
++        let free: Vec<&Range<usize>> = lay.orbits[lay.held..].iter().filter(|o| fed(o.start) || lay.points[o.start].ends.iter().any(|e| e.0 == s)).collect();
++        if free.is_empty() { return None; }
++        let orbit = free[self.mixer.below(free.len())].clone();
++        let (i, job) = (orbit.start, lay.points[orbit.start].job);
++        // Those that it would make a column with stay where they are.
++        let mates: Vec<usize> = lay.points.iter().enumerate().filter(|(k, p)| *k != i && (p.job.0, p.job.1) == (job.0, job.1)).map(|(_, p)| p.spot).collect();
++        let options: Vec<usize> = self.spots(&lay.state, job, &mates).map(|s| s.1).collect();
++        let fewest = options.iter().map(|&s| self.plan.spots[s].blocks()).min()?;
++        let mut ways: Vec<(f64, usize, Tap, Place)> = vec![];
++        for spot in options.into_iter().filter(|&s| self.plan.spots[s].blocks() == fewest) {
++            for tap in self.taps(spot) {
++                for hub in lay.hubs.iter().filter(|hub| hub.takes(&tap) && hub.own.iter().all(|o| o.0 != i)) {
++                    let middle = hub.middle(&lay.at);
++                    ways.push((off(&lay.at[i], &tap, &middle).0 + knob("FAR", 3.0) * self.part(), spot, tap, middle));
++                }
++            }
++        }
++        let (_, spot, tap, to) = ways.into_iter().min_by(|a, b| a.0.total_cmp(&b.0))?;
++        let jobs: Vec<Job> = lay.orbits[lay.held..].iter().map(|o| first(o).0).collect();
++        let mut known: HashMap<Job, usize> = lay.orbits.iter().map(first).collect();
++        known.insert(job, spot);
++        let mut next = self.points(lay.state.clone(), &jobs, &known)?;
++        next.at.clone_from(&lay.at);
++        let turn = self.part() * std::f64::consts::TAU;
++        let side = f64::from(u8::from(tap.side));
++        next.at[i] = [to[0] + side * turn.cos(), to[1] + side * turn.sin(), to[2] - tap.dx];
++        self.lead(&mut next, &orbit, 0);
++        Some(next)
++    }
++
+     /// A loose flyer from a good layout, and the pistons that had no room. `known`: a state and what it still needs, if that is where it begins.
+     pub(super) fn planned(&mut self, known: Option<(&State, &[Job])>) -> Option<(State, Vec<Job>)> {
+         let all = if self.symmetric && known.is_none() { &self.tables.symmetries.get_or_init(|| Symmetry::round(self.plan))[..] } else { &[] };
+@@ -436,9 +580,10 @@ impl Builder<'_> {
+             self.lay(state, &jobs)
+         }).min_by(|a, b| a.score.total_cmp(&b.score))?;
+         let mut now = best.clone();
+-        for k in 0..HOPS {
++        let hops = if self.hubs { knob("HOPS", 150.0) as usize } else { HOPS };
++        for k in 0..hops {
+             let Some(next) = self.hop(&now) else { continue };
+-            let heat = 0.3 * (1.0 - k as f64 / HOPS as f64);
++            let heat = 0.3 * (1.0 - k as f64 / hops as f64);
+             if next.score < now.score + heat * self.part() {
+                 now = next;
+             }
+@@ -476,23 +621,39 @@ impl Builder<'_> {
+         }
+         let mut order: Vec<usize> = lay.orbits[lay.held..].iter().map(|o| o.start).collect();
+         self.mixer.shuffle(&mut order);
++        // Those that share a power block go in one after the other, and that block goes first.
++        let of: Vec<Option<usize>> = (0..lay.points.len()).map(|i| lay.hubs.iter().position(|hub| hub.own.len() > 1 && hub.own.iter().any(|o| o.0 == i))).collect();
++        let turns: Vec<usize> = (0..lay.hubs.len()).map(|h| order.iter().position(|&i| of[i] == Some(h)).unwrap_or(0)).collect();
++        let late: HashMap<usize, usize> = order.iter().enumerate().map(|(k, &i)| (i, of[i].map_or(k, |h| turns[h]))).collect();
++        order.sort_by_key(|i| (late[i], of[*i]));
++        let mut blocks: Vec<Option<usize>> = vec![None; lay.hubs.len()];
++        // The blocks for many come first: nothing is in their way yet.
++        let mut large: Vec<usize> = (0..lay.hubs.len()).filter(|&h| lay.hubs[h].own.len() > 1 && state.symmetry.is_none()).collect();
++        large.sort_by_key(|&h| std::cmp::Reverse(lay.hubs[h].own.len()));
++        for h in large {
++            let (middle, tap) = (lay.hubs[h].middle(&goals), lay.hubs[h].own[0].1);
++            blocks[h] = around(&middle).into_iter().find_map(|(_, at)| {
++                let (kind, through) = match (tap.on, tap.through) {
++                    (On::Still, false) => (Kind::Redstone, None),
++                    (On::Still, true) => (Kind::Rod(0), Some(at)),
++                    (On::Pulse, _) => (Kind::Observer(0), Some(at)),
++                };
++                self.power(&mut state, &mut atoms, (Source { segment: tap.segment, kind, at, through, relay: None, shared: None }, None))
++            });
++        }
+         for i in order {
++            let power: Vec<(Atom, At)> = of[i].and_then(|h| blocks[h]).and_then(|b| state.sources[b]).iter().flat_map(Self::source_atoms).collect();
+             let (job, goal) = (lay.points[i].job, goals[i]);
+             let options: Vec<usize> = self.spots(&state, job, &Self::mates(&state, job)).map(|s| s.1).collect();
+             // The places around it, the closest first, with what it costs to be off.
+-            let mut near: Vec<(f64, At)> = vec![];
+-            for (a, b, c) in (-OFF..=OFF).flat_map(|a| (-OFF..=OFF).flat_map(move |b| (-OFF..=OFF).map(move |c| (a, b, c)))) {
+-                let at = [goal[0].round() as i32 + a, goal[1].round() as i32 + b, goal[2].round() as i32 + c];
+-                if a.abs() + b.abs() + c.abs() <= OFF {
+-                    near.push((top * (0..3).map(|k| (f64::from(at[k]) - goal[k]).abs()).sum::<f64>(), (number((at[0], at[1])), at[2])));
+-                }
+-            }
+-            near.sort_by(|a, b| a.0.total_cmp(&b.0));
++            let near = around(&goal).into_iter().map(|(far, at)| (top * far, at));
+             let mut best: Option<(f64, State, Vec<(Atom, At)>)> = None;
+-            for (off, at) in near {
++            for (far, at) in near {
+                 for &spot in &options {
++                    // Beside the power block that is there for it, it is where it should be.
++                    let off = if power.iter().any(|&a| self.plan.spots[spot].fed(at, a)) { knob("KEEP", 0.0) * far } else { far };
+                     if best.as_ref().is_some_and(|b| b.0 <= off) {
+-                        break;
++                        continue;
+                     }
+                     if let Some((cost, state, atoms)) = self.drop_in(&state, &atoms, (job, spot, at), &loads, &about, best.as_ref().map_or(f64::INFINITY, |b| b.0 - off)) {
+                         if best.as_ref().is_none_or(|b| cost + off < b.0) {
+@@ -506,6 +667,20 @@ impl Builder<'_> {
+                 None => left.push(job),
+             }
+         }
++        let blocks_then = blocks.clone();
++        // What nobody came for.
++        for b in blocks.into_iter().flatten().filter(|b| !state.pistons.iter().any(|p| p.source.iter().chain(p.blocks.iter()).any(|i| i == b))) {
++            state.sources[b] = None;
++        }
++        if knob("SAY", 0.0) > 0.0 {
++            let big = (0..lay.hubs.len()).filter(|&h| lay.hubs[h].own.len() > 1);
++            let (all, there, wanted, came) = big.fold((0, 0, 0, 0), |r, h| (r.0 + 1, r.1 + usize::from(blocks_then[h].is_some()), r.2 + if blocks_then[h].is_some() { lay.hubs[h].own.len() } else { 0 }, r.3 + blocks_then[h].map_or(0, |b| state.pistons.iter().filter(|p| p.source == Some(b)).count())));
++            eprintln!("SAY hubs for several {all}, placed {there}, for {wanted} pistons, {came} came");
++            let used: std::collections::HashSet<usize> = state.pistons.iter().filter_map(|p| p.source).collect();
++            let want: usize = lay.hubs.iter().map(|h| h.own.len()).sum();
++            let fed = state.pistons.iter().filter(|p| p.source.is_some()).count();
++            eprintln!("SAY symmetric {} points per hub {:.2} ({want} of {}), settled {:.2} pistons per block ({fed}), left {}, score {:.2}", state.symmetry.is_some(), want as f64 / lay.hubs.len().max(1) as f64, lay.points.len(), fed as f64 / used.len() as f64, left.len(), lay.score);
++        }
+         (state, left)
+     }
+ 
+diff --git a/tools/src/construct/build/search.rs b/tools/src/construct/build/search.rs
+index 9a3f9508..36a149e3 100644
+--- a/tools/src/construct/build/search.rs
++++ b/tools/src/construct/build/search.rs
+@@ -1,5 +1,5 @@
+ //! How the builders work together: rounds, teams, and which flyers go on.
+-use super::{parts, Plan, Layout, SQUEEZERS, SELDOM, score, known, crew, Crew, Builder, Tables, Mixer, Price, State, Weighed, Weights, Miss, ranked, Placed, Atom, At, Few, Job, HashMap};
++use super::{parts, points, Plan, Layout, SQUEEZERS, SELDOM, score, known, crew, Crew, Builder, Tables, Mixer, Price, State, Weighed, Weights, Miss, ranked, Placed, Atom, At, Few, Job, HashMap};
+ use std::ops::Range;
+ use std::sync::Mutex;
+ 
+@@ -140,7 +140,7 @@ pub async fn build_in(crew: &Crew<'_>, plan: &Plan, steps: usize, seed: u64, kno
+ pub(super) async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix: &[usize], crew: &Crew<'_>, watch: Option<Watch<'_>>) -> Option<Layout> {
+     let (me, count, segments) = (crew.me, crew.count, plan.world.segments.len());
+     let least = (usual_steps(plan) as f64 * smallest(plan)) as usize * count / BUILDERS;
+-    let parts = if known.is_none() { parts::side_by_side(plan, steps.max(least), seed, mix, crew).await } else { None };
++    let parts = if known.is_none() && !(segments >= MANY && points::knob("WHOLE", 0.0) > 0.0) { parts::side_by_side(plan, steps.max(least), seed, mix, crew).await } else { None };
+     let (known, steps) = if parts.is_some() { (parts.as_ref(), steps.max(least) - parts::alone(steps.max(least))) } else { (known, steps) };
+     // In a large flyer several builders can work at different places: a team has one flyer, and its first builder tells about it.
+     let size = (segments / 4).max(1).next_power_of_two().min(4).min(count);
+@@ -172,12 +172,16 @@ pub(super) async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&La
+     let better = async |b: &mut Builder, found: &mut Option<Found>, round: usize| {
+         let heat = |round: usize| b.heat(known.is_some()) * (1.0 - round as f64 / ROUNDS as f64);
+         let heat = (heat(round), heat(round + 1));
++        let cold = if b.hubs && round < points::knob("TILL", 1.0) as usize { points::knob("COLD", 1.0) } else { 1.0 };
++        let heat = (heat.0 * cold, heat.1 * cold);
++        if b.loose && b.hubs && points::knob("SKIP", 0.0) > 0.0 { return; }
+         if let Some(found) = found {
+             found.energy = b.energy(&found.weights);
+             improve(b, found, steps / ROUNDS / (count / size), heat, crew, team.clone(), Mixer((seed * count as u64 + team.start as u64) << 32 | (1 + round) as u64)).await;
+         }
+     };
+     let (mut found, mut any) = (None, false);
++    let mut bonds = vec![];
+     // The lightest one so far: another flyer may go on in its place.
+     let mut best: Option<Found> = None;
+     for round in 0..ROUNDS {
+@@ -185,7 +189,9 @@ pub(super) async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&La
+         for _ in 0..if round == 0 && b.points { PLANS } else { 0 } {
+             b.loose = true;
+             found = sorted(crew.share(0..count, b.first(steps / count / ROUNDS, known)).await).swap_remove(me / size);
++            if let Some(f) = &found { bonds = b.bonds(&f.state); b.say("start", &f.state, &bonds); }
+             better(&mut b, &mut found, round).await;
++            if let Some(f) = &found { b.say("loose", &f.state, &bonds); }
+             // Every builder tries to connect one of the loose flyers, and of each the lightest result counts, if there is any. A piston that is in the way can end
+             // up far from all others, and a flyer hardly ever recovers from that, so fewer builders try more often.
+             let loose: Vec<State> = all(found).await.into_iter().flatten().map(|f| f.best).collect();
+@@ -198,6 +204,7 @@ pub(super) async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&La
+             let tight = crew.share(0..count, tight).await;
+             b.loose = false;
+             found = sorted(tight.into_iter().skip(me / size).step_by(loose.len().max(1)).filter(|_| me / size < loose.len()).collect()).into_iter().next().flatten();
++            if let Some(f) = &found { b.say("tight", &f.state, &bonds); }
+             if let Some(found) = &found { b.tell(found); }
+             any = crew.share(0..count, found.is_some()).await.contains(&true);
+             if any {
+@@ -213,6 +220,7 @@ pub(super) async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&La
+         if round > 0 || !b.points {
+             better(&mut b, &mut found, round).await;
+         }
++        if let Some(f) = &found { b.say(&format!("round {round}"), &f.state, &bonds); }
+         let mut flyers = sorted(all(found).await);
+         for one in flyers.iter().flatten() {
+             if best.as_ref().is_none_or(|best: &Found| one.rank < best.rank) {
+@@ -266,6 +274,23 @@ pub(super) struct Found {
+ }
+ 
+ impl Builder<'_> {
++    fn bonds(&self, state: &State) -> Vec<(Job, Job)> {
++        let mut out = vec![];
++        for (i, p) in state.pistons.iter().enumerate().filter(|p| p.1.source.is_some()) {
++            out.extend(state.pistons[..i].iter().filter(|q| q.source == p.source).map(|q| (p.job.min(q.job), p.job.max(q.job))));
++        }
++        out
++    }
++    fn say(&self, when: &str, state: &State, first: &[(Job, Job)]) {
++        if points::knob("SAY", 0.0) < 2.0 { return; }
++        let now = self.bonds(state);
++        let used: std::collections::HashSet<usize> = state.pistons.iter().filter_map(|p| p.source).collect();
++        let fed = state.pistons.iter().filter(|p| p.source.is_some()).count();
++        let kind = |job: &Job| state.pistons.iter().find(|p| p.job == *job).map(|p| { let q = &self.plan.world.pistons[p.spot]; format!("{} {} {}", if q.sticky { "pull" } else { "push" }, q.victim, q.roles.first().map_or(-1, |r| r.fire())) }).unwrap_or_default();
++        eprintln!("TYPES {when}: {}", now.iter().map(|(a, b)| format!("{}|{}", kind(a), kind(b))).collect::<Vec<_>>().join(";"));
++        eprintln!("BOND {when}: {} of {} left, {} in all, {:.3}", first.iter().filter(|b| now.contains(b)).count(), first.len(), now.len(), fed as f64 / used.len() as f64);
++    }
++
+     /// The best of a few starts.
+     pub(super) fn first(&mut self, end: usize, known: Option<&Layout>) -> Option<Found> {
+         let mut found: Option<Found> = None;
