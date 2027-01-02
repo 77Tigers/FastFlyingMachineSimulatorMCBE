@@ -10,9 +10,9 @@
 | 2 what it misses: double pulls, rhythms of neighbours, step between segments, power 1 rt off, two shots per cycle | done |
 | 3 repair with general rules in `estimate.rs` | done |
 | 4 proof on the timings set aside: does it choose better graphs to build | done |
-| 5 use: graph searches at 3.08 bps, then at the best other timing above 3 bps | open |
+| 5 use: graph searches at 3.08 bps, then at the best other timing above 3 bps | done: no record; 5/16 PL20 |
 | 6 a back that starts two chains 1 rt apart; do long double chains gain | done: all light flyers have it |
-| 7 short report | |
+| 7 short report | open: [REPORT.md](REPORT.md) |
 
 ## Later
 
