@@ -1,0 +1,16 @@
+# The estimate for every timing
+
+Until now the estimate was good at `mmmmww` and its like, and worth nothing at timings with slack. Goal: one estimate for all sorts of timings. What was done and what was not worth it, in the order of the work. `tools/judge_estimate.py` builds random graphs and judges an estimate by them; the other scripts here are experiments (each says on top what it does).
+
+- Set aside before any result was seen (never used for fitting): mmww+v = 2/9, 3/11, 4/14, mmmwmw at 4/12, N3.5 = 7/22.
+
+- **How wrong it was** (`judge.py`, 934 graphs at 12 timings): part of the possible gain when the best of 8 graphs is chosen by it: 90% at 3/10, 4/12 and 5/14, but -25% at 4/13, 6% at 3/13 and 21% at 2/10. With slack it was no help, or worse than nothing.
+- **What it missed, most of all: power through glue of another segment.** An observer or lightning rod that faces the glue of another segment now and then gives the piston beside that power for just that moment. The builder can do it since `builder-tricks`, the estimate did not know. With slack, other power comes at wrong times, so there it is needed: for half of the graphs at 3/13 and a fifth at 4/13 it found no timing and guessed 5 to 10 PL too light. Graphs for which it still finds none mostly cannot be built (52 of 67 that failed, 7 of 500 that worked).
+- It also did not know that a piston can fire for two moves in one cycle. In short cycles that never comes up (none in the flyers at 2/10 to 5/15), but at 5/18, 7/22 and 7/23 it found no timing for nearly all graphs that work. And with slack it took the first way for each piston and not the lightest one.
+- **Pistons share power nearly only if they fire at the same tick or take turns** (83 to 95% of the pairs in the flyers). With slack fewer do: 1.15 pistons per power block at 3/13, 1.5 at 3/10. Without that rule timings with slack looked 1 to 2 PL too light next to the others.
+- How good can it get? The same graph with another seed: the link between both is about 0.77, so nothing can know better than about 0.88 (`ceiling.py`, first pairs). The estimate is at 0.65 now.
+- Tried without gain on timings that were not fitted: how far neighbours move apart, number of rhythms, number of partners, pistons carried by others, distance to the power, extra ways, weight that moves to partners (`forms.py`), learning trees on all features (`trees.py`).
+
+- **Proof on timings that were never looked at** (2/9, 3/11, 4/14, 7/22; 306 graphs): link between estimate and what was built 0.01 -> **0.49**, part of the possible gain of best-of-8 -13% -> **53%**. At the timings that were fitted 0.54 -> 0.67 and 51% -> 75%. On 1,260 older builds at the usual timings (14 sets, good graphs, long builds) 0.68 -> 0.70, so mmmmww did not get worse. mmmwmw at 4/12 was to be set aside too, but no whole graph was found for it.
+- One number instead of two: `expected` is the PL of a usual build with a fraction and also what graphs are chosen by (`burden` is gone). It is off by 1.2 PL (rms) over all timings, the old `expected` by 1.8, and that at every timing by at most about 1 in the middle.
+- The numbers (`knobs.py`, 50 sets of numbers tried) are round ones, as the best place is flat.
