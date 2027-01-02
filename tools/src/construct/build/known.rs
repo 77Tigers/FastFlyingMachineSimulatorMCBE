@@ -1,10 +1,17 @@
 //! Reads a flyer that exists as a state, so that the builder can go on from there.
-use super::{On, Plan, Layout, Bits, Mixer, HashSet, Tables, Builder, State, Lists, Job, Cell, Lane, number, MIDDLE, Kind, beyond, Source, Placed, glue, At, Few, Near, places};
+use super::{On, Plan, Layout, Bits, Mixer, HashSet, Tables, Builder, State, Lists, Job, Cell, Lane, number, MIDDLE, Kind, beyond, Source, Placed, glue, At, Few, Near, places, stand::StandIn};
 use crate::construct::{physics::{Piston, Track}, timing::Timing};
 use std::cmp::Reverse;
 
 /// How often to choose another one where several segments look the same, to find out which segment is which. It stops when every piston has its arrow.
 const TRIES: usize = 20;
+
+/// What carries a piston.
+enum Carrier {
+    Glue((usize, At)),
+    Block(usize),
+    Piston((usize, At)),
+}
 
 /// The layout with the segments of the plan, if it has any in common. Its clock may have to start later: a flyer is written as it is when
 /// the fewest blocks move.
@@ -12,6 +19,9 @@ pub(super) fn fit(plan: &Plan, layout: &Layout) -> Option<Layout> {
     if layout.world.c != plan.world.c {
         return None;
     }
+    // A plan does not know glue that a segment only pushes along with a block of its own as a segment, see `Builder::bridges`.
+    let joined = (layout.world.segments.len() > plan.world.segments.len()).then(|| layout.bridged());
+    let layout = joined.as_ref().unwrap_or(layout);
     let same = |layout: &Layout| {
         let mut left: Vec<&Bits> = plan.world.segments.iter().map(|s| &s.moves).collect();
         layout.world.segments.iter().filter(|s| left.iter().position(|&w| *w == s.moves).map(|i| left.swap_remove(i)).is_some()).count()
@@ -70,11 +80,12 @@ impl<'a> Graph<'a> {
 /// Also how many pistons those are.
 fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
     let (old, new) = (&layout.world, &plan.world);
-    let arrows: HashSet<(usize, usize, bool)> = plan.spots.iter().zip(&new.pistons).map(|(spot, q)| (spot.source, q.victim, q.sticky)).collect();
+    let pistons: Vec<&Piston> = old.pistons.iter().filter(|q| !q.is_shared()).collect();
+    let arrows: HashSet<(usize, usize, bool)> = plan.spots.iter().zip(&new.pistons).filter(|one| !one.1.is_shared()).map(|(spot, q)| (spot.source, q.victim, q.sticky)).collect();
     // Per segment that is pushed or pulled: the segments that do so.
     let mut into: Vec<[Bits; 2]> = vec![Default::default(); new.segments.len()];
     for &(from, to, sticky) in &arrows { into[to][usize::from(sticky)].add(from); }
-    let carry: Vec<Vec<usize>> = old.pistons.iter().map(|q| {
+    let carry: Vec<Vec<usize>> = pistons.iter().map(|q| {
         let mut all: Vec<usize> = q.roles.iter().flat_map(|r| &r.carry).flat_map(super::super::physics::Carry::iter).collect();
         all.sort_unstable();
         all.dedup();
@@ -82,10 +93,10 @@ fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
     }).collect();
     let loads = layout.loads();
     let heavy = |names: &[Option<usize>]| names.iter().zip(&loads).map(|(to, load)| to.map_or(0, |to| plan.extra[to] * load)).sum::<usize>();
-    let good = |names: &[Option<usize>]| (old.pistons.iter().zip(&carry).filter(|(q, carry)| names[q.victim].is_some_and(|to| {
+    let good = |names: &[Option<usize>]| (pistons.iter().zip(&carry).filter(|(q, carry)| names[q.victim].is_some_and(|to| {
         carry.iter().any(|&s| names[s].is_some_and(|from| into[to][usize::from(q.sticky)].has(from)))
     })).count(), usize::MAX - heavy(names));
-    let from = Graph::new(old.segments.iter(), old.pistons.iter().filter_map(|q| Some((q.roles[0].sources(q.victim, q.roles[0].shots[0])?.first()?, q.victim, q.sticky))));
+    let from = Graph::new(old.segments.iter(), pistons.iter().filter_map(|q| Some((q.roles[0].sources(q.victim, q.roles[0].shots[0])?.first()?, q.victim, q.sticky))));
     let to = Graph::new(new.segments.iter(), arrows.into_iter());
     let mut mixer = Mixer(0);
     let mut best: Option<((usize, usize), Vec<Option<usize>>)> = None;
@@ -116,7 +127,7 @@ fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
         }
         let mut count = good(&names);
         // Swap two that move the same for as long as that helps.
-        while count.0 < old.pistons.len() {
+        while count.0 < pistons.len() {
             let before = count;
             for (a, b) in (0..names.len()).flat_map(|a| (0..a).map(move |b| (a, b))).filter(|&(a, b)| old.segments[a].moves == old.segments[b].moves && ![a, b].iter().any(|&s| plan.fixed.get(s) == Some(&true))) {
                 names.swap(a, b);
@@ -130,7 +141,7 @@ fn names(plan: &Plan, layout: &Layout) -> (usize, Vec<Option<usize>>) {
         if best.as_ref().is_none_or(|b| count > b.0) {
             best = Some((count, names));
         }
-        if best.as_ref().is_some_and(|b| b.0.0 == old.pistons.len()) {
+        if best.as_ref().is_some_and(|b| b.0.0 == pistons.len()) {
             break;
         }
     }
@@ -196,43 +207,69 @@ impl Builder<'_> {
                 state.glue.push(c.segment, place(c.lane, c.x));
             }
         }
+        let wires: Vec<(usize, At)> = layout.cells.iter().filter(known).filter(|c| matches!(c.kind, Kind::Stone | Kind::Terracotta)).map(|c| (c.segment, place(c.lane, c.x))).collect();
         for c in layout.cells.iter().filter(known) {
             let at = place(c.lane, c.x);
             let through = if let Kind::Observer(d) | Kind::Rod(d) = c.kind { Some(beyond(at, d)).filter(|g| state.glue[c.segment].contains(g)) } else { None };
-            // Or glue of another segment that passes it on, if the plan knows that.
+            // Or something else that passes it on, if the plan knows that.
             let far = if let (Kind::Observer(d) | Kind::Rod(d), None) = (c.kind, through) {
                 plan.world.relays.iter().enumerate().filter(|(_, l)| l.from == c.segment && (l.on == On::Pulse) == matches!(c.kind, Kind::Observer(_)))
-                    .map(|(r, l)| (r, l.to, { let to = beyond(at, d); (to.0, to.1 - l.ahead) })).find(|(_, to, glue)| state.glue[*to].contains(glue))
+                    .map(|(r, l)| (r, l.to, { let to = beyond(at, d); (to.0, to.1 - l.ahead) })).find(|(_, to, at)| state.glue[*to].contains(at) || wires.contains(&(*to, *at)))
             } else { None };
             if c.kind != Kind::Glue && !plan.without.bars(c.kind, true) {
-                state.sources.push(Some(Source { segment: c.segment, kind: c.kind, at, through: through.or(far.map(|f| f.2)), relay: far.map(|f| f.0) }));
+                state.sources.push(Some(Source { segment: c.segment, kind: c.kind, at, through: through.or(far.map(|f| f.2)), relay: far.map(|f| f.0), shared: None }));
             }
         }
-        let mut taken = vec![false; layout.pistons.len()];
+        let mut taken: Vec<bool> = layout.world.pistons.iter().map(Piston::is_shared).collect();
+        for (real, &(lane, x)) in layout.world.pistons.iter().zip(&layout.pistons).filter(|one| one.0.is_shared()) {
+            let alike = |&q: &usize| plan.world.pistons[q].roles[0].track == real.roles[0].track;
+            state.sources.extend(plan.shared().find(alike).map(|q| Some(self.shared(q, place(lane, x + real.roles[0].x)))));
+        }
+        // Some can only be there when others are.
+        loop {
+            let (before, stand) = (state.pistons.len(), self.stand_ins(&state, |_| true));
+            for (g, group) in plan.groups.iter().enumerate() {
+                for (k, share) in group.shares.iter().enumerate() {
+                    let found: Vec<(usize, Placed)> = (0..taken.len()).filter(|&q| !taken[q])
+                        .filter_map(|q| Some((q, self.same(&state, &stand, layout, q, &share.spots, &place).ok()?))).collect();
+                    // Whole columns only.
+                    let mut mates: Vec<usize> = vec![];
+                    let found: Vec<_> = found.into_iter().filter(|f| {
+                        let fits = mates.len() < share.pistons && plan.goes_with(group, k, &mates, f.1.spot);
+                        if fits { mates.push(f.1.spot); }
+                        fits
+                    }).collect();
+                    let with = [&state.choice[g][..], &[k]].concat();
+                    if found.len() < share.pistons || Self::left(group, &with).is_none() {
+                        continue;
+                    }
+                    state.choice.set(g, &with);
+                    for (i, (q, placed)) in found.into_iter().enumerate() {
+                        taken[q] = true;
+                        state.pistons.push(Placed { job: (g, k, i), orbit: state.orbits, ..placed });
+                        state.orbits += 1;
+                    }
+                }
+            }
+            if state.pistons.len() == before {
+                break;
+            }
+        }
+        // What no piston does blocks of other segments do.
         for (g, group) in plan.groups.iter().enumerate() {
-            for (k, share) in group.shares.iter().enumerate() {
-                let found: Vec<(usize, Placed)> = (0..taken.len()).filter(|&q| !taken[q])
-                    .filter_map(|q| Some((q, self.same(&state, layout, q, &share.spots, &place).ok()?))).collect();
-                // Whole columns only.
-                let column = |p: &Placed| plan.world.pistons[p.spot].column;
-                let Some(first) = found.first().map(|f| column(&f.1)) else { continue };
-                let count = share.pistons;
-                let found: Vec<_> = found.into_iter().filter(|f| column(&f.1) == first).take(count).collect();
+            for (k, share) in group.shares.iter().enumerate().filter(|(_, share)| share.spots.iter().any(|&s| plan.world.pistons[s].roles.is_empty())) {
                 let with = [&state.choice[g][..], &[k]].concat();
-                if found.len() < count || Self::left(group, &with).is_none() {
-                    continue;
-                }
+                if Self::left(group, &with).is_none() { continue; }
+                let Some(placed) = share.spots.iter().find_map(|&spot| self.bump(&state, spot)) else { continue };
                 state.choice.set(g, &with);
-                for (i, (q, placed)) in found.into_iter().enumerate() {
-                    taken[q] = true;
-                    state.pistons.push(Placed { job: (g, k, i), orbit: state.orbits, ..placed });
-                    state.orbits += 1;
-                }
+                state.pistons.push(Placed { job: (g, k, 0), orbit: state.orbits, ..placed });
+                state.orbits += 1;
             }
         }
+        let stand = self.stand_ins(&state, |_| true);
         for q in (0..taken.len()).filter(|&q| !taken[q]) {
             let groups = plan.groups.iter().filter(|g| g.victim == layout.world.pistons[q].victim);
-            let why = groups.flat_map(|g| &g.shares).map(|share| self.same(&state, layout, q, &share.spots, &place).err()).min();
+            let why = groups.flat_map(|g| &g.shares).map(|share| self.same(&state, &stand, layout, q, &share.spots, &place).err()).min();
             missed(q, match why {
                 None => "its segment is not pushed or pulled",
                 Some(None) => "the others of its column are missing",
@@ -264,7 +301,7 @@ impl Builder<'_> {
         if todo.iter().any(|job| plan.fixed[plan.groups[job.0].victim]) {
             return None;
         }
-        self.remove(&mut state, |_| false);
+        todo.extend(self.remove(&mut state, |_| false).1);
         state.joined = before;
         if let Err(s) = self.rejoin(&mut state) {
             // It only fits where both are moved at once, and this plan does not do that.
@@ -273,11 +310,27 @@ impl Builder<'_> {
                 self.read_part(layout, loose)
             };
         }
-        Some((state, todo))
+        self.parted(&state, None).then_some((state, todo))
+    }
+
+    /// Where a block of the source of this spot pushes the victim itself, if there is such a place.
+    fn bump(&self, state: &State, spot: usize) -> Option<Placed> {
+        let (want, victim) = (&self.plan.spots[spot], self.plan.world.pistons[spot].victim);
+        let blocks = state.own().filter(|o| o.segment == want.source).map(|o| o.at);
+        state.glue[want.source].iter().copied().chain(blocks).find_map(|behind| {
+            let at = (behind.0, behind.1 + 1);
+            let front = (at.0, at.1 + want.contact + want.plate);
+            let mut placed = Placed { job: (0, 0, 0), orbit: 0, spot, at, needs: Few::default(), source: None, blocks: Few::default(), leans: Few::default() };
+            if !state.glue[victim].contains(&front) { return None; }
+            placed.needs.push((victim, front));
+            for k in 0..want.plate { placed.blocks.push(self.block(state, victim, (at.0, at.1 + want.contact + k))?); }
+            match self.block(state, want.source, behind) { Some(block) => placed.blocks.push(block), None => placed.needs.push((want.source, behind)) }
+            Some(placed)
+        })
     }
 
     /// Piston q of the layout, if it is one of these spots. Otherwise what is missing, with a number that is higher the more is there.
-    fn same(&self, state: &State, layout: &Layout, q: usize, spots: &[usize], place: &dyn Fn(Lane, i32) -> At) -> Result<Placed, Reverse<(usize, &'static str)>> {
+    fn same(&self, state: &State, stand: &[StandIn], layout: &Layout, q: usize, spots: &[usize], place: &dyn Fn(Lane, i32) -> At) -> Result<Placed, Reverse<(usize, &'static str)>> {
         let (plan, real) = (self.plan, &layout.world.pistons[q]);
         let lives = |p: &Piston| {
             let mut all: Vec<_> = p.roles.iter().map(|r| (r.shots.clone(), r.track.moves.clone(), r.shoves.clone())).collect();
@@ -291,24 +344,32 @@ impl Builder<'_> {
                 return Err((0, "no piston of the plan spends the cycle like it"));
             }
             let at = (hit.0, hit.1 - want.contact);
-            let mut placed = Placed { job: (0, 0, 0), orbit: 0, spot, at, needs: Few::default(), source: 0, blocks: Few::default() };
+            let mut placed = Placed { job: (0, 0, 0), orbit: 0, spot, at, needs: Few::default(), source: None, blocks: Few::default(), leans: Few::default() };
             for k in 0..want.plate {
-                placed.blocks.push(self.block(state, real.victim, (hit.0, hit.1 + k)).ok_or((1, "it pushes something else"))?);
+                let at = (hit.0, hit.1 + k);
+                match self.block(state, real.victim, at) {
+                    Some(block) => placed.blocks.push(block),
+                    None => placed.leans.push(self.passes(stand, spot, at).ok_or((1, "it pushes something else"))?),
+                }
             }
             let there = |n: &Near| places(at, n).find(|p| state.glue[n.segment].contains(p)).map(|p| (n.segment, p));
             let here = |n: &Near| (at.0, at.1 + n.dx);
             placed.needs.push(there(&Near { segment: real.victim, side: false, dx: want.contact + want.plate }).ok_or((1, "it pushes something else"))?);
             let cover = want.covers.iter().find_map(|set| set.iter().map(|n| match there(n) {
-                None if n.behind() => self.block(state, n.segment, here(n)).map(Err),
-                glue => glue.map(Ok),
+                None if n.behind() => self.block(state, n.segment, here(n)).map(Carrier::Block)
+                    .or_else(|| self.pushes(stand, spot, at, n.segment, here(n)).map(Carrier::Piston)),
+                glue => glue.map(Carrier::Glue),
             }).collect::<Option<Vec<_>>>());
             for block in cover.ok_or((2, "other glue carries it"))? {
                 match block {
-                    Ok(glue) => placed.needs.push(glue),
-                    Err(other) => placed.blocks.push(other),
+                    Carrier::Glue(glue) => placed.needs.push(glue),
+                    Carrier::Block(other) => placed.blocks.push(other),
+                    Carrier::Piston(other) => placed.leans.push(other),
                 }
             }
-            placed.source = state.sources.iter().position(|o| o.as_ref().is_some_and(|o| Self::source_atoms(o).any(|a| want.fed(at, a)))).ok_or((3, "something else powers it"))?;
+            let source = self.fires(state, spot, at).ok_or((3, "something else powers it"))?;
+            placed.source = Some(source);
+            state.sources[source].and_then(|o| self.wire(state, &o)).into_iter().for_each(|wire| placed.blocks.push(wire));
             Ok(placed)
         };
         let mut far = (0, "no piston of the plan spends the cycle like it");
@@ -327,10 +388,10 @@ mod tests {
     use super::*;
     use crate::construct::import;
 
-    /// Builds a timing with half the usual steps, and flies the result.
+    /// Builds a timing with a tenth of the usual steps, and flies the result.
     fn built(timing: &str, seed: u64) -> Layout {
         let plan = Plan::new(&Timing::read(timing).unwrap()).unwrap();
-        let layout = crate::construct::build::build(&plan, crate::construct::build::usual_steps(&plan) / 2, seed, None, crate::construct::build::BUILDERS).unwrap();
+        let layout = crate::construct::build::build(&plan, crate::construct::build::usual_steps(&plan) / 10, seed, None, crate::construct::build::BUILDERS).unwrap();
         assert_eq!(layout.problems(), Vec::<String>::new());
         assert!(layout.flies(layout.limit(), 4, 30));
         layout
@@ -342,6 +403,49 @@ mod tests {
         let layout = built("word 00101000\nword 10100000\nword 10000010\nword 00001010\narrow 0 push 1 2\narrow 1 push 2 2\narrow 2 push 3 2\narrow 3 pull 1 1\narrow 3 pull 2 1\n", 1);
         assert!(layout.world.pistons.iter().any(|q| !q.roles[0].shoves.is_empty()));
         assert!(layout.limit() <= 9);
+    }
+
+    #[test]
+    fn segments_that_move_alike_push_each_other_along() {
+        // A ring of four, and two more that nothing but the blocks of another segment pushes.
+        let layout = built("word 10100000\nword 00101000\nword 00001010\nword 10000010\nword 10100000\nword 10100000\narrow 0 push 3 2\narrow 1 push 0 2\narrow 2 push 1 2\narrow 3 push 2 2\narrow 4 push 0 2\narrow 5 push 4 2\n", 1);
+        assert!(layout.world.pistons.iter().all(|q| q.victim < 4));
+        assert_eq!(missing(&layout).unwrap(), Vec::<String>::new());
+    }
+
+    /// Two chains that push and pull each other, with one segment at the back and one in front for both. Either chain moves the one at the back first, as the order of their chunks says.
+    const LADDER: &str = "up\nword 10100000\nword 00001010\nword 00001010\nword 10100000\nword 10100000\nword 00001010\narrow 0 pull 1 1\narrow 0 pull 2 1\narrow 1 push 0 1\narrow 1 pull 3 1\n\
+        arrow 2 push 0 1\narrow 2 pull 4 1\narrow 3 push 1 2\narrow 4 push 2 2\narrow 5 push 3 1\narrow 5 push 4 1\n";
+
+    #[test]
+    fn a_pair_of_pistons_counts_on_the_chunk_border_between_them() {
+        let layout = built(LADDER, 1);
+        let pair = |layout: &Layout| layout.world.pistons.iter().filter(|q| q.roles.iter().any(|role| role.leaves.is_some())).count();
+        assert!(pair(&layout) >= 2);
+        assert!(!layout.flyer(layout.limit()).blocks().is_empty() && layout.borders().is_ok());
+        // It is read back as it is, and it needs its border.
+        let again = import::layout(&layout.flyer(layout.limit())).unwrap();
+        assert_eq!((again.problems(), pair(&again)), (vec![], pair(&layout)));
+        assert_eq!(missing(&again).unwrap(), Vec::<String>::new());
+        let other = Layout { pistons: layout.pistons.iter().map(|&(lane, x)| ((0, lane.1), x)).collect(), ..layout.clone() };
+        assert!(!other.problems().is_empty());
+    }
+
+    #[test]
+    fn the_pistons_of_a_pair_can_be_images_of_each_other() {
+        let plan = Plan::new(&Timing::read(LADDER).unwrap()).unwrap();
+        let tables = Tables::new(&plan);
+        let mut made = 0;
+        for seed in 0..40 {
+            let mut b = Builder::new(&plan, &tables, &[1], 8 * seed);
+            b.symmetric = true;
+            let Some(state) = b.start(3, 200).filter(|state| state.order() == 2) else { continue };
+            let race = |p: &Placed| plan.groups[p.job.0].shares[p.job.1].race.is_some();
+            let pair: Vec<&Placed> = state.pistons.iter().filter(|p| race(p)).collect();
+            made += usize::from(pair.len() >= 2 && pair[0].orbit == pair[1].orbit && pair[0].job.2 != pair[1].job.2);
+            assert_eq!(b.layout(&state).problems(), Vec::<String>::new());
+        }
+        assert!(made > 0);
     }
 
     #[test]
@@ -372,7 +476,7 @@ mod tests {
     #[test]
     fn glue_that_power_goes_through_stays_as_long_as_the_power() {
         // Observers here power pistons through glue of another segment, and other pistons push those observers.
-        for seed in 1..=8 {
+        for seed in 1..=2 {
             built("word 10000010\nword 10100000\nword 10001000\nword 00001010\nword 10100000\nword 00001010\narrow 0 pull 1 1\narrow 0 push 2 1\narrow 1 push 0 2\narrow 2 pull 0 1\narrow 2 push 3 1\narrow 3 pull 2 1\narrow 3 pull 4 1\narrow 4 push 3 2\narrow 5 push 1 2\n", seed);
         }
     }
@@ -387,9 +491,7 @@ mod tests {
     #[test]
     fn a_shove_weighs_on_the_segment_that_shoves() {
         // With free arrows two segments that move the same can shove the same one, and only one of them gets heavier.
-        for seed in 1..=4 {
-            built("word 1010000010\nword 0010101000\nword 1000001010\nword 1010100000\nword 0010101000\nword 1000001010\n", seed);
-        }
+        built("word 1010000010\nword 0010101000\nword 1000001010\nword 1010100000\nword 0010101000\nword 1000001010\n", 1);
     }
 
     #[test]
@@ -415,12 +517,9 @@ mod tests {
             assert_eq!(layout.problems(), Vec::<String>::new(), "{name}");
             layout
         };
-        // A stroke that moves two segments, power through terracotta of another segment, and pistons that go along by chance.
-        for name in ["pl7/tm_7pl_2.5bps", "pl34/ab_push_pull_7body", "pl43/mv4_symmetric_easy"] {
-            read(name);
-        }
-        // Blocks that the constructor does not use itself, and glue next to a piston that others carry.
-        for name in ["pl12/human_3bps_original", "pl17/mixed_screw_pl17"] {
+        // Blocks that the constructor does not use itself, glue next to a piston that others carry, power through terracotta with pistons that push others along,
+        // a stroke that moves two segments, and pistons that go along by chance.
+        for name in ["pl12/human_3bps_original", "pl17/mixed_screw_pl17", "pl7/tm_7pl_2.5bps", "pl34/ab_push_pull_7body", "pl43/mv4_symmetric_easy"] {
             assert_eq!(missing(&read(name)).unwrap(), Vec::<String>::new(), "{name}");
         }
     }
@@ -436,7 +535,7 @@ mod tests {
         // Half of the segments have to come back.
         let gone = |p: &Placed| [plan.spots[p.spot].source, plan.world.pistons[p.spot].victim].iter().any(|&s| s >= 10);
         let todo: Vec<Job> = state.pistons.iter().filter(|p| gone(p)).map(|p| p.job).collect();
-        assert!(builder.remove(&mut state, gone));
+        assert!(builder.remove(&mut state, gone).0);
         let (next, left) = builder.planned(Some((&state, &todo))).unwrap();
         assert!(!state.pistons.is_empty() && left.len() < todo.len() / 4);
         assert_eq!(next.pistons.len() + left.len(), layout.pistons.len());

@@ -114,7 +114,7 @@ def samples(path: str | Path, period: int | None, advance: int | None, out: str 
             jobs: int | None = None, distance: int | None = None, exact: bool = False) -> list[dict[str, Any]]:
     """Run the 80-case ``samples`` audit, write CSV to ``out`` and return its rows (failures included).
 
-    ``distance``: pass = clean and distance >= that (the bank standard). ``period``/``advance`` add the exact columns;
+    ``distance``: pass = no block lost and distance >= that (the bank standard). ``period``/``advance`` add the exact columns;
     with ``exact=True`` (or without ``distance``) pass = exact recurrence."""
     args: list[object] = ["samples", Path(path).resolve(), "--out", Path(out).resolve(), "--ticks", ticks]
     if distance is not None:

@@ -28,14 +28,16 @@ class Track:
 
 class Role:
     def __init__(self, c, d):
-        self.track, self.x, self.c = Track(c, d['moves']), d['x'], c
+        self.track, self.x, self.c, self.name = Track(c, d['moves']), d['x'], c, json.dumps(d)
         self.shots = tuple(map(tuple, d['shots']))  # when it fires, each time at the same block of its victim, and how much longer than it has to it stays out
-        self.fire = self.shots[0][0]
+        self.fire = self.shots[0][0]; self.known = [self._since(t) for t in range(c)]
         self.any, self.by, self.wait, self.shoves = [k[0] for k in d['carry']], [frozenset(k[1]) for k in d['carry']], frozenset(d['wait']), frozenset(d['shoves'])
+        self.leaves = frozenset(d.get('leaves', ()))  # these may go while it fires: of two pistons over a chunk border one fires first and the other goes along, see `race` in solve
     def at(self, t): return self.x + self.track.made(t)
     def has(self, t, s): return self.any[t] or s in self.by[t]
     def alone(self, t): return None if self.any[t] or len(self.by[t]) != 1 else next(iter(self.by[t]))
-    def since(self, t):
+    def since(self, t): return self.known[t % self.c]
+    def _since(self, t):
         n, hold = min(((t - fire) % self.c, hold) for fire, hold in self.shots)
         return n if n < 1 else 1 if n < 2 + hold else n - hold
     def last(self, t): return min((fire for fire, _ in self.shots), key=lambda fire: (t - fire) % self.c)
@@ -48,6 +50,11 @@ class Piston:
         fire = role.last(t)
         before = lambda o: all(o.track.goes(fire + k) == role.track.goes(fire + k) for k in range((t - fire) % self.c))
         return (role.since(t) == 3 or role.since(t) > 3 and role.track.goes(t - 1)) and any(o.fire == role.fire and o.track.goes(t) != role.track.goes(t) and before(o) for o in self.roles)
+
+class Alike:
+    """A piston of which only one role is known, and whether another one could be meant."""
+    def __init__(self, victim, sticky, other): self.victim, self.sticky, self.face, self.other = victim, sticky, -1 if sticky else 1, other
+    def either(self, role, t): return self.other
 
 class World:
     def __init__(self, w):
@@ -78,14 +85,22 @@ class World:
         if not side:
             pulls = q.sticky and since == 2; arm, pushes = gap == q.face, not q.sticky and since == 0
             if gap == 0 or arm and since <= 2 and not (pushes and own) or go and gap + 1 == q.face and since <= 2 and not (pulls and own) or pulls and gap == 2 * q.face and not own and kind != SLICK \
-                or go and gap == -1 and since <= 3 or goes and gap == 1 and not (go and (alone or own and t in r.shoves)): return True
+                or go and gap == -1 and since <= 3 or goes and gap == 1 and not (go and (alone or r.any[t] or own and t in r.shoves)): return True
         if not (go and ((gap == 0 if side else abs(gap) == 1) if kind == GLUE else not side and gap == -1)): return False
-        if since == 0: return q.sticky or not own
+        if since == 0: return (q.sticky or not own) and s not in r.leaves
         if since in (1, 2): return False
         if goes and r.has(t, s): return since == 3 and not q.either(r, t)
         return not q.either(r, t)
     @functools.lru_cache(None)
-    def trouble(self, kind, s, q, side, d): return any(self.piston_clash(kind, s, q, r, side, d, t) for r in q.roles for t in range(self.c))
+    def trouble(self, kind, s, q, side, d):
+        # many pistons have the same roles: only where it matters what else a piston does in the same place, all of them are looked at
+        sure = [self.role_trouble(kind, s, q.victim, q.sticky, r.name, side, d) for r in q.roles]
+        return True if True in sure else None in sure and any(self.piston_clash(kind, s, q, r, side, d, t) for r in q.roles for t in range(self.c))
+    @functools.lru_cache(None)
+    def role_trouble(self, kind, s, victim, sticky, name, side, d):
+        """Is a piston with this role in trouble, whatever its other roles are? None: that depends on them."""
+        r = Role(self.c, json.loads(name)); ever = lambda either: any(self.piston_clash(kind, s, Alike(victim, sticky, either), r, side, d, t) for t in range(self.c))
+        return True if ever(True) else None if ever(False) else False
     @functools.lru_cache(None)
     def carried(self, kind, s, r, side, d):
         out = []
@@ -147,6 +162,69 @@ def symmetry(w, W):
                 else: turn.names = [turn.names[s] for s in range(len(own))]; out.append(turn)
     out.sort(key=lambda g: g.names != list(range(len(g.names)))); return out
 
+def courses(c, m, free, until, going):
+    """All ways to go m blocks in between, a move every other tick at most."""
+    ticks = [t for t in range(free, until - 1) if t % c in going]
+    def more(k, last):
+        if k == 0: yield (); return
+        for t in ticks:
+            if t >= last:
+                for rest in more(k - 1, t + 2): yield (t, *rest)
+    return more(m, free)
+
+def any_graph(W, free, near=None, pairs=(), hold=1):
+    """All kinds of pistons for the free segments, whatever the graph: spots, plates, shares and groups as `graph-construct world` has them for one graph. Any segment may take a piston along. `pairs`: these segments may also be moved by
+    two pistons over a chunk border of which either one fires first, while the other goes along with its carrier, one of those in `near` (see `race`)."""
+    c = W.c; segments = W.segments; m = segments[0].sum[-1]; going = set().union(*(s.on for s in segments)); out = dict(spots=[], plates=[], shares=[], groups=[]); column = itertools.count()
+    def role(fire, hold, moves, by, x=0, wait=(), leaves=()):
+        carry = [[False, []] for _ in range(c)]
+        for t, s in zip(moves, by): carry[t % c] = [True, []] if s is None else [False, [s]]
+        return dict(moves=sorted(t % c for t in moves), shots=[[fire % c, hold]], x=x, carry=carry, wait=[w % c for w in wait], shoves=[], leaves=list(leaves))
+    for v in free:
+        on, track = sorted(segments[v].on), segments[v]; out['groups'].append(dict(victim=v, counts=[m]))
+        def rides(sticky, fire, moves): return tuple(v if not sticky and track.made(t) - track.made(fire) - k == 0 else None for k, t in enumerate(moves))
+        def share(sticky, moves, spots, pistons=1, **more):
+            good = []
+            for d in spots:
+                q = W.piston(d, (v, 'test', d['column'])); con = W.contact(q, q.roles[0])
+                if any(W.contact(q, r) != con for r in q.roles) or W.trouble(GLUE, v, q, False, con): continue
+                good.append(d)
+            if good:
+                out['shares'].append(dict(victim=v, arrows=[0] * len(moves), pull=sticky, moves=sorted(moves), shoves=[], pistons=pistons, spots=list(range(len(out['spots']), len(out['spots']) + len(good))), **more)); out['spots'] += good; out['plates'] += [0] * len(good)
+        spot = lambda sticky, roles, col: dict(victim=v, sticky=sticky, face=-1 if sticky else 1, column=col, roles=roles)
+        for t, sticky in itertools.product(on, (False, True)):
+            share(sticky, [t], [spot(sticky, [role(f, h, mv, rides(sticky, f, mv))], next(column)) for h in range(hold + 1) for f in [((t - 2 - h) if sticky else t) % c] for mv in courses(c, m, f + 4 + h, f + c, going)])
+        for k in range(2, m + 1):  # pushers in a row by chance
+            for first in on:
+                hits = [first]
+                while len(hits) < k: hits.append(next(t for t in range(hits[-1] + 1, hits[-1] + c + 1) if t % c in on))
+                if hits[-1] - first >= c - 4: continue
+                table = [[role(f, 0, (*hits[:j], *mv), (*[v] * j, *rides(False, f, mv)), wait=hits[:j]) for mv in courses(c, m - j, f + 4, first + c, going)] for j, f in enumerate(hits)]; spots = []
+                for roles in itertools.product(*table):
+                    roles = [dict(r) for r in roles]
+                    for r in roles: r['x'] = -Track(c, r['moves']).made(first % c)
+                    spots.append(spot(False, roles, next(column)))
+                share(False, [t % c for t in hits], spots, k)
+        if v not in pairs: continue
+        for fire in sorted(going):
+            carriers = [s for s in near[v] if s != v and fire in segments[s].on]
+            for sticky, h, h2 in itertools.product((True, False), [0], [0]):
+                hit = fire + 2 + h if sticky else fire; table = collections.defaultdict(list)
+                if hit % c not in on or not sticky and h + h2: continue
+                for f2 in range(fire + 2, fire + c - 3):
+                    hit2 = f2 + 2 + h2 if sticky else f2
+                    if hit2 % c not in on or hit2 % c == hit % c: continue
+                    for win, k in itertools.product(list(courses(c, m, fire + 4 + h, fire + c, going)), range(1, m + 1)):
+                        for before, after in itertools.product(list(courses(c, k - 1, fire + 2, f2, going)), list(courses(c, m - k, f2 + 4 + h2, fire + c, going))):
+                            two = (fire, *before, *after)
+                            for pair in itertools.combinations(carriers, 2):
+                                col = next(column)
+                                for s in pair:
+                                    one = role(fire, h, win, rides(sticky, fire, win), leaves=[s]); d = role(f2, h2, two, (s, *rides(sticky, f2 - c, [u - c for u in two])[1:]), wait=[fire])
+                                    d['x'] = Role(c, one).at(fire % c) - Track(c, d['moves']).made(fire % c); table[hit2 % c].append(spot(sticky, [one, d], col))
+                for other, spots in table.items(): share(sticky, [hit % c, other], spots, 2, carriers=2)
+    return out
+
 def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
     """room: per free segment the cells that it may have, instead of those near what it has now."""
     began, c, off = time.time(), W.c, getattr(a, 'off', ())
@@ -170,6 +248,9 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
             if s in free: M.add_at_most_one(g, o, l)
             if room and s == a.pin and (at[2], *at[:2]) <= (0, 0, 0): M.add(g == (at == (0, 0, 0)))  # its glue that is furthest back is here: so nothing is asked for twice, only moved
             for v, what in zip((g, o, l), is_now): hint[v] = is_now[what]
+            for g in turns[1:]:
+                if g.names[s] == s and (to := g.cell(s, at)) in around and to < at:  # it has the symmetry itself
+                    for table in (glue, other, slick): M.add(table[s, at] == table[s, to])
             for on, d in itertools.product((STILL, PULSE), range(6)):
                 is_now = k == f'{FACING[on]}({d})'
                 if s in free or is_now: v = M.new_bool_var(''); face[s, at, on, d] = v; hint[v] = is_now
@@ -226,12 +307,21 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
     # glue that takes the whole segment along: that is where the pistons get hold of it
     core = {(s, at): M.new_bool_var('') for s, at in glue if s in free}
     for key, v in core.items(): M.add_implication(v, glue[key]); hint[v] = hint[glue[key]]
+    # what stays where it is: a new piston cannot be where that is in the way
+    fixed, standing = collections.defaultdict(list), collections.defaultdict(list)
+    for (y, z), some in lanes.items(): fixed[y, z] = [(x, kind, f) for x, kind, f, u in some if to_rep[f].names[f] not in free and known(u) and 'near' not in off]
+    for q, at in state['pistons']:
+        if to_rep[q['victim']].names[q['victim']] not in free: standing[tuple(at[:2])].append((at[2], W.piston(q, (q['victim'], 'now', q['column']))))
+    def blocked(q, y, z, x):
+        return any(abs(X - x) <= FAR and W.trouble(kind, f, q, side, X - x) for side, lane in [(False, (y, z))] + [(True, (y + p, z + o)) for p, o in SIDES] for X, kind, f in fixed.get(lane, ()) if kind in BLOCKS) \
+            or any(abs(X - x) <= FAR and W.pistons_clash(q, p, X - x) for X, p in standing.get((y, z), ()))
     # pistons
     place, by_lane, pick = [], collections.defaultdict(list), collections.defaultdict(list)
     def put(v, q, at, plate, key, was):
         place.append((v, q, at, plate, key)); hint[v] = was
     current = collections.defaultdict(list)
     for d, at in state['pistons']: current[d['victim']].append((W.piston(d, (d['victim'], 'now', d['column'])), tuple(at)))
+    forced = []
     shape = lambda q: (q.sticky, sorted((tuple(sorted(r.track.on)), r.shots) for r in q.roles))
     first = lambda q, at: (*at[:2], at[2] + min(q.roles, key=lambda r: r.fire).x)  # the same piston may be written with another role first
     for v in rep:
@@ -244,15 +334,17 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
         # a stroke that shoves moves two segments: what they weigh together is not counted here
         shares = [(i, sh) for i, sh in enumerate(w['shares']) if sh['victim'] == v and (a.fewest or not sh['shoves'])]; chosen = {i: M.new_bool_var(f'share{i}') for i, _ in shares}
         for t in W.segments[v].on: M.add_exactly_one(chosen[i] for i, sh in shares if t in sh['moves'])
+        forced += [chosen[i] for i, sh in shares if sh.get('carriers')]
         counts = next(g['counts'] for g in w['groups'] if g['victim'] == v)
-        for arrow, count in enumerate(counts): M.add(sum(len(sh['moves']) * chosen[i] for i, sh in shares if sh['arrow'] == arrow) == count)
+        for arrow, count in enumerate(counts): M.add(sum(sh['arrows'].count(arrow) * chosen[i] for i, sh in shares) == count)
         spare, there = list(current[v]), [first(*one) for one in current[v]]
+        columns_of = {}
         for i, sh in shares:
             columns = collections.defaultdict(list)
             for k in sh['spots']: columns[w['spots'][k]['column']].append(k)
-            uses = [M.new_bool_var('') for _ in columns]; M.add(sum(uses) == chosen[i])
+            uses = [M.new_bool_var('') for _ in columns]; M.add(sum(uses) == chosen[i]); columns_of[i] = uses
             for use, ks in zip(uses, columns.values()):
-                mine = []
+                mine, each = [], collections.defaultdict(list)
                 for k in ks:
                     q = W.piston(w['spots'][k], (v, i, w['spots'][k]['column'])); con = W.contact(q, q.roles[0]); plate = w['plates'][k]
                     for (s, (y, z, x)), g in glue.items():
@@ -260,12 +352,17 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
                         at = (y, z, x - plate - con)
                         if any((v, (y, z, x - 1 - j)) not in other for j in range(plate)): continue
                         if not room and min(sum(abs(i - j) for i, j in zip(first(q, at), p)) for p in there) > a.shift: continue
-                        var = M.new_bool_var(''); mine.append(var); was = False
+                        if blocked(q, *at): continue
+                        var = M.new_bool_var(''); mine.append(var); each[q.roles[0].leaves].append(var); was = False
                         for one in spare:
                             if first(*one) == first(q, at) and shape(one[0]) == shape(q) and now[v].get((y, z, x)) == 'Glue' and all((y, z, x - 1 - j) in now[v] for j in range(plate)): was = True; spare.remove(one); break
                         put(var, q, at, plate, q.key, was)
-                M.add(sum(mine) == sh['pistons'] * use)
+                hint[use] = any(hint[u] for u in mine)
+                for some in each.values(): M.add(sum(some) == sh['pistons'] // len(each) * use)
+                if len(each) < sh.get('carriers', 1): M.add(use == 0)
+        for i, sh in shares: hint[chosen[i]] = any(hint[u] for u in columns_of[i])
         for q, at in spare: print('segment', v, 'has a piston that the plan does not know', at, shape(q), 'contact', W.contact(q, q.roles[0]), [(k, x) for (y, z, x), k in now[v].items() if (y, z) == at[:2]])
+    if getattr(a, 'pairs', False) == 'must': M.add_bool_or(*forced, *([] if forced else [M.new_constant(0)]))
     # a part of the question: for each SEGMENT NUMBER in turn, the next of the places where a pusher of that segment can be that has one is this one, counted from the last one that was named. After all of them
     # comes the part in which no other place has one. All parts together are the whole question
     order, start = {}, collections.Counter()
@@ -294,20 +391,29 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
                 if kind not in BLOCKS: continue
                 for t in W.carried(kind, s, r, side, X - x): can[t].append((s, u))
             for t in r.track.on:
+                if r.any[t]:  # what goes along in front of it has to be what takes it along
+                    ahead = [(s, u) for side, X, kind, s, u in near if not side and kind in BLOCKS and W.segments[s].goes(t) and X - x + W.segments[s].made(t) - r.at(t) == 1]
+                    for (s, u), (f, o) in itertools.product(ahead, can[t]):
+                        if s != f: M.add_bool_or(~v, ~u, ~o)
                 if 'carry' not in off: one_of(f'carry {q.victim} {t}', ~v, *[u for _, u in can[t]])
+                by = q.raw['roles'][j]['carry'][t][1]
                 for s, u in can[t]:
-                    y_ = riders.setdefault((q.victim, q.sticky, r.shots, s, t), None)
-                    if y_ is None: y_ = riders[q.victim, q.sticky, r.shots, s, t] = M.new_bool_var('')
+                    if getattr(a, 'same', False) and by and s not in by: never(v, u, why='carried by another segment'); continue
+                    who = (q.roles[0].leaves, j) if q.roles[0].leaves else r.shots  # of a pair it matters which one it is, see below
+                    y_ = riders.setdefault((q.victim, q.sticky, who, s, t), None)
+                    if y_ is None: y_ = riders[q.victim, q.sticky, who, s, t] = M.new_bool_var('')
                     M.add_bool_or(~v, ~u, y_)
                     if hint[v] and hint[u]: hint[y_] = True
             for shot in r.shots if 'power' not in off else (): one_of(f'power {q.victim} {q.sticky} {shot[0]}', ~v, *[u for side, X, kind, s, u in near if kind not in BLOCKS and W.fires(kind, s, q, r, side, X - x, shot)])
         for g in turns: by_lane[g.lane(y, z)].append((x + g.ahead, v, q, g))
+    if getattr(a, 'pairs', False): assert len(turns) == 1, 'a pair and symmetry do not go together here yet'; race(M, W, place, around, getattr(a, 'up', False))
     def image(q, g):
         """The same piston for the image of its victim. Its place, unlike that of a block, has nothing to do with what a segment did before tick 0: that goes into its roles."""
         if (q, g.names[0], g.ticks) not in W.images:
             d = json.loads(json.dumps(q.raw)); d['victim'] = g.names[q.victim]
             for r in d['roles']:
                 for what in ('moves', 'wait', 'shoves'): r[what] = g.late(r[what])
+                r['leaves'] = [g.names[s] for s in r.get('leaves', ())]
                 r['x'] -= Track(c, r['moves']).made(g.ticks); r['shots'] = sorted([(fire + g.ticks) % c, hold] for fire, hold in r['shots'])
                 r['carry'] = [[any_, [g.names[s] for s in by]] for any_, by in (r['carry'][(t - g.ticks) % c] for t in range(c))]
             W.images[q, g.names[0], g.ticks] = W.piston(d, (g.names[q.victim], *q.key[1:]))
@@ -316,6 +422,14 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
         for X, u, p, g in by_lane[y, z]:
             if abs(X - x) > FAR or u.index == v.index and X == x and g.names[q.victim] == q.victim: continue
             if W.pistons_clash(q, image(p, g), X - x): never(v, u, why='pistons') if u.index != v.index else M.add(v == 0)
+    # of a pair one has the first role and the other the second, or the other way round
+    pairs = collections.defaultdict(lambda: collections.defaultdict(dict))
+    for (v, sticky, who, s, t), y in list(riders.items()):
+        if isinstance(who[0], frozenset): pairs[v, sticky, 'pair', s, t][who[0]][who[1]] = y; del riders[v, sticky, who, s, t]
+    for key, ones in pairs.items():
+        n = M.new_int_var(0, 2, ''); riders[key] = n; hint[n] = 0
+        for a_, b_ in [(x, y) for x in ones for y in ones if x != y] or [(x, None) for x in ones]:
+            for j in (0, 1): M.add(n >= ones[a_].get(j, 0) + (ones[b_].get(1 - j, 0) if b_ else 0))
     # weight
     over, sizes = [], []
     for s in rep:
@@ -325,13 +439,14 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
         e = M.new_int_var(0, 40, ''); M.add(e >= load - a.pl); over.append((s, load, e))
     # besides that something at random, so that rounds wander among the layouts that are as good
     pieces, few = [], getattr(a, 'pieces', False)  # where each piece of a segment starts
-    if a.hard or a.fewest or few: M.add(sum(e for s, _, e in over if s in free or not getattr(a, 'part', False)) == 0)
+    if a.hard or a.fewest or getattr(a, 'total', False) or few: M.add(sum(e for s, _, e in over if s in free or not getattr(a, 'part', False)) == 0)
     aim, lazy = getattr(a, 'aim', None) or {}, getattr(a, 'lazy', False) and not few and 'whole' not in off
     for s, load, _ in over:
         if s in aim and s in free: M.add(load <= aim[s])
     if getattr(a, 'leave', 0):  # so many blocks of the free ones have to go somewhere else
         old = [glue[s, at] for s in free for at, k in now[s].items() if k == 'Glue' and (s, at) in glue]; M.add(sum(old) <= len(old) - a.leave)
     if a.fewest: M.minimize(sum(sizes))
+    elif getattr(a, 'total', False): M.minimize(sum(load for _, load, _ in over))
     elif a.hard or few or aim: pass
     else: M.minimize(sum(100 * e for _, _, e in over) + sum(rng.randrange(4) * load for s, load, _ in over if s in free))
     # one piece: glue takes along all that touches it, but slick blocks, and every block pushes what is in front of it. Something flows from one block
@@ -408,6 +523,27 @@ def solve(a, rng, w, W, turns, rep, to_rep, state, free, room=None):
             if solver.value(v): p = image(q, g); pistons.append(({**p.raw, 'column': column.setdefault(p.key, len(column))}, (*g.lane(*at[:2]), at[2] + g.ahead)))
     return dict(cells=cells, pistons=pistons, pieces={s: l - a.pl + 1 for s, l in loads.items()} if few else {}), total, loads
 
+def race(M, W, place, around, up=False):
+    """Pistons that fire while their carrier goes (`leaves`): whoever moves that carrier is over a chunk border, and at the same x then, so that no other border comes between. Of a pair of them each one is on the side of
+    who moves the carrier of the other: whichever side goes first, one of the two fires and the other goes along. The border is between two lanes, along y or z as a flyer can be turned, and the same for all.
+    `up`: for a flyer that goes up. Chunks have no end that way, so how far ahead they are does not matter."""
+    lanes = sorted({at[:2] for _, _, at, _, _ in place}); border = {(axis, k): M.new_bool_var('') for axis in (0, 1) for k in range(min(l[axis] for l in lanes) + 1, max(l[axis] for l in lanes) + 1)}
+    M.add_exactly_one(border.values()); between = lambda a, b: [v for (axis, k), v in border.items() if (a[axis] < k) != (b[axis] < k)]
+    movers, racers = collections.defaultdict(list), collections.defaultdict(list)
+    for v, q, (y, z, x), _, _ in place:
+        for r in q.roles:
+            for fire, hold in r.shots: movers[q.victim, (fire + 2 + hold if q.sticky else fire) % W.c].append((v, (y, z), x + r.at(fire)))
+        r = q.roles[0]
+        if not r.leaves: continue
+        racers[q.key].append((v, (y, z), x + r.at(r.fire), r.leaves, r.fire))
+        for s in r.leaves:  # nobody else may move it: of pistons that take turns by chance it can be any of them
+            M.add_bool_or(~v, *{u.index: u for side, X, kind, f, u in around(y, z) if f == s and kind in BLOCKS and r.fire in W.carried(kind, s, q.roles[1], side, X - x)}.values())
+    for some in racers.values():
+        for v, lane, x, leaves, fire in some:
+            for m, other, at in {(m.index, at): (m, other, at) for s in leaves for m, other, at in movers[s, fire]}.values(): M.add_bool_or(~v, ~m, *(between(lane, other) if up or at == x else ()))
+        for (v, lane, x, leaves, _), (u, other, at, others, _) in itertools.combinations(some, 2):
+            if leaves != others: M.add_bool_or(~v, ~u, *(between(lane, other) if up or at == x else ()))
+
 def apart(M, solver, free, glue):
     """For every free segment whose glue is in pieces: from glue of a piece to glue of another there is only a way through more glue around the first piece, as a block that is no glue takes nothing along behind it. (That
     every block touches glue is asked from the start.) Returns how many such cuts it added."""
@@ -456,7 +592,9 @@ def main():
     arg = argparse.ArgumentParser(description=__doc__); add = arg.add_argument
     add('flyer'); add('--free', default='all'); add('--near', type=int, default=2); add('--shift', type=int, default=2); add('--pl', type=int, default=14); add('--time', type=float, default=60)
     add('--exe', default=str(ROOT / 'target/release/graph-construct.exe')); add('--jobs', type=int, default=8); add('--seed', type=int, default=0); add('--out'); add('--verbose', action='store_true'); add('--hard', action='store_true', help='only looks for a flyer without a block too many: much quicker to show that there is none')
-    add('--part', action='store_true', help='with --hard: only the free segments have to be light enough'); add('--fewest', action='store_true', help='the fewest blocks that stay under the push limit')
+    add('--part', action='store_true', help='with --hard: only the free segments have to be light enough'); add('--fewest', action='store_true', help='the fewest blocks that stay under the push limit'); add('--total', action='store_true', help='the least load of all segments together, under the push limit')
+    add('--any-graph', action='store_true', help='the free segments may get another graph: any pistons may move them, and anything may take those along. With --rounds it looks for a lighter flyer with a new graph')
+    add('--same', action='store_true', help='exactly the same graph: a piston may not be carried by another segment that moves alike')
     add('--pieces', action='store_true', help='segments may be in several pieces, but as few as possible: how far this is from a flyer with that push limit. With --rounds it goes on until every segment is in one piece')
     add('--case', type=int, nargs='+', metavar='SEGMENT NUMBER', help='only a part of the question, by where the pushers of these segments are: tools/cases.py asks them all')
     add('--lazy', action='store_true', help='in one piece by cuts instead of flows: often much quicker'); add('--aim', type=lambda t: {int(x.split(':')[0]): int(x.split(':')[1]) for x in t.split(',')}, help='limits for some segments, like 3:15,4:14, instead of a goal: any layout that keeps them will do')
@@ -469,6 +607,7 @@ def main():
     turns = symmetry(w, W); rep = sorted({min(g.names[s] for g in turns) for s in range(n)}); to_rep = {s: next(g for g in turns if g.names[s] in rep) for s in range(n)}
     state = dict(cells=w['cells'], pistons=list(zip(w['pistons'], w['at'])))
     print(f'{len(turns)} turns, segments {rep}')
+    if a.any_graph: w.update(any_graph(W, rep))
     home = lambda s: to_rep[s].names[s]
     links = collections.defaultdict(set)
     for q in w['pistons']:

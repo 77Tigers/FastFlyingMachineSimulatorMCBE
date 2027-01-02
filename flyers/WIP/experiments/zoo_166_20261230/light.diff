@@ -1,0 +1,72 @@
+diff --git a/tools/src/construct/build/price.rs b/tools/src/construct/build/price.rs
+index 2a8c45b5..038cbf77 100644
+--- a/tools/src/construct/build/price.rs
++++ b/tools/src/construct/build/price.rs
+@@ -6,7 +6,7 @@ use super::{At, Area, Shove, Arc, FAR, Builder, State, Riders, Lanes, Lists, Pla
+ pub(super) struct Price(Vec<f64>);
+ impl Price {
+     pub(super) fn new(growth: f64) -> Arc<Self> {
+-        Arc::new(Price((0..1200).map(|weight| growth.powi(weight)).collect()))
++        Arc::new(Price((0..1200).map(|weight| if let Some(k) = light() { f64::from(weight) * 0.1 + f64::from(u8::from(weight > k)) } else if total() { f64::from(weight) } else { growth.powi(weight) }).collect()))
+     }
+     pub(super) fn of(&self, load: usize) -> f64 {
+         // Beyond what a number can hold the last price counts for every block.
+@@ -48,6 +48,8 @@ const LATELY: f64 = 85.0;
+ 
+ /// Loads, the heaviest first.
+ pub(super) fn ranked(loads: &[usize]) -> Vec<usize> {
++    if let Some(k) = light() { return vec![loads.iter().filter(|&&l| l > k as usize).count(), loads.iter().sum()]; }
++    if total() { return vec![loads.iter().sum(), loads.iter().copied().max().unwrap_or(0)]; }
+     let mut list = loads.to_vec();
+     list.sort_by(|a, b| b.cmp(a));
+     list
+@@ -63,9 +65,28 @@ pub fn too_many(loads: &[usize], limit: usize) -> usize {
+     loads.iter().map(|&l| l.saturating_sub(limit)).sum()
+ }
+ 
++/// TEST ONLY: FREE=3,5,8 and RELIEF=6: these segments count so many blocks less.
++pub fn relief(s: usize) -> usize {
++    static FREE: std::sync::OnceLock<(Vec<usize>, usize)> = std::sync::OnceLock::new();
++    let (free, less) = FREE.get_or_init(|| (std::env::var("FREE").unwrap_or_default().split(',').filter_map(|s| s.parse().ok()).collect(), std::env::var("RELIEF").ok().and_then(|s| s.parse().ok()).unwrap_or(6)));
++    if free.contains(&s) { *less } else { 0 }
++}
++/// TEST ONLY: LIGHT=2: as many segments as possible of at most so many blocks.
++pub fn light() -> Option<i32> {
++    static LIGHT: std::sync::OnceLock<Option<i32>> = std::sync::OnceLock::new();
++    *LIGHT.get_or_init(|| std::env::var("LIGHT").ok()?.parse().ok())
++}
++/// TEST ONLY: TOTAL=1: as few blocks as possible, all segments together.
++pub fn total() -> bool {
++    static TOTAL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    *TOTAL.get_or_init(|| std::env::var("TOTAL").is_ok())
++}
+ /// How light a flyer is, lower is lighter: the PL, and after the point how heavy its segments are together.
+ pub fn score(loads: &[usize]) -> f64 {
++    let loads = &loads.iter().enumerate().map(|(s, &l)| l.saturating_sub(relief(s))).collect::<Vec<_>>()[..];
+     let most = loads.iter().copied().max().unwrap_or(0);
++    if let Some(k) = light() { return loads.iter().filter(|&&l| l > k as usize).count() as f64 + loads.iter().sum::<usize>() as f64 / 1e3; }
++    if total() { return loads.iter().sum::<usize>() as f64 + most as f64 / 1e3; }
+     most as f64 + loads.iter().map(|&l| 1.6f64.powi(l as i32 - most as i32)).sum::<f64>() / 1e3
+ }
+ 
+@@ -75,17 +96,17 @@ impl Builder<'_> {
+         self.sums(&self.weights(state))
+     }
+     pub(super) fn sums(&self, (own, ride): &Weights) -> Vec<usize> {
+-        (0..self.n).map(|s| own[s] + self.riders(ride, s)).collect()
++        (0..self.n).map(|s| (own[s] + self.riders(ride, s)).saturating_sub(relief(s))).collect()
+     }
+ 
+     /// Blocks that a segment only seems to have, for its price: the more, the more often it was one of the heaviest lately. So the segment that
+     /// is hard to make lighter costs more and more, until others give way.
+     pub(super) fn press(&self, s: usize) -> usize {
+-        (PRESS * self.heaviest[s]).round() as usize
++        if total() || light().is_some() { 0 } else { (PRESS * self.heaviest[s]).round() as usize }
+     }
+     /// How heavy each segment seems.
+     pub(super) fn felt(&self, (own, ride): &Weights) -> Vec<usize> {
+-        (0..self.n).map(|s| own[s] + self.riders(ride, s) + self.press(s)).collect()
++        (0..self.n).map(|s| (own[s] + self.riders(ride, s) + self.press(s)).saturating_sub(relief(s))).collect()
+     }
+     /// Looks which segments are the heaviest now.
+     pub(super) fn notice(&mut self, weights: &Weights) {

@@ -7,9 +7,10 @@
 use super::behaviours::{behaviours, Behaviour, Job};
 use super::build::{code, Quick};
 use super::bits::{covers, sorted, Bits};
-use super::layout::{step, Lane};
+use super::layout::{step, Kind, Lane};
 use super::physics::{Atom, Carry, Link, On, Piston, Role, Shot, Track, World};
-use super::plan::{Feed, Near, Plan, Share, Spot};
+use super::plan::{Feed, Near, Plan, Race, Share, Spot};
+use super::team::Racers;
 use super::timing::{Timing, Without};
 use std::collections::{BTreeMap, HashMap};
 use std::hash::BuildHasherDefault;
@@ -56,16 +57,20 @@ struct Part {
 impl Part {
     /// Everything that pistons can do to make this move and up to `most` in all, when segment `source` brings them.
     fn all(world: &World, without: Without, source: usize, job: Job, most: usize, known: &Known) -> Vec<Self> {
-        known.behaviours(world, without, job).iter().filter(|does| does.shots.len() <= most).flat_map(|does| Self::new(world, source, job, does)).collect()
+        known.behaviours(world, without, job).iter().filter(|does| does.shots.len() <= most).flat_map(|does| {
+            let courses: Vec<_> = does.courses.iter().map(|moves| (moves.clone(), does.shots.clone())).collect();
+            Self::new(world, source, job, &courses, &does.shoves, None)
+        }).collect()
     }
 
-    /// The same for one behaviour.
-    fn new(world: &World, source: usize, job: Job, does: &Behaviour) -> Vec<Self> {
+    /// The same for one behaviour: `courses` are the ways in which it can spend a cycle, each with its shots. `race`: when the segment that brings it goes, it either fires before that, in the first of two ways, or goes
+    /// along, in the second one.
+    fn new(world: &World, source: usize, job: Job, courses: &[(Bits, Vec<Shot>)], shoves: &Bits, race: Option<i32>) -> Vec<Self> {
         let (c, victim, own) = (world.c, &world.segments[job.victim], &world.segments[source]);
         let mut piston = Piston { sticky: job.pull, face: if job.pull { -1 } else { 1 }, victim: job.victim, column: 0, roles: vec![] };
-        let (mut touch, mut open, mut brings) = (vec![], vec![], vec![vec![]; does.shots.len()]);
-        for (r, moves) in does.courses.iter().enumerate() {
-            let mut role = Role { track: Track::new(c, moves.clone()), shots: does.shots.clone(), x: 0, carry: vec![Carry::default(); c as usize], wait: Bits::default(), shoves: does.shoves.clone() };
+        let (mut touch, mut open, mut brings) = (vec![], vec![], vec![vec![]; courses[0].1.len()]);
+        for (r, (moves, shots)) in courses.iter().enumerate() {
+            let mut role = Role { track: Track::new(c, moves.clone()), shots: shots.clone(), x: 0, carry: vec![Carry::default(); c as usize], wait: Bits::default(), shoves: shoves.clone(), leaves: None };
             role.x = -world.contact(&piston, &role);
             // Any segments that move may carry it, in any order. But a pusher that touches its victim goes with that only: others would push it into the
             // victim.
@@ -78,8 +83,16 @@ impl Part {
                     carry.any = !role.shoves.has(t);
                 }
             }
+            // It has power already when its carrier goes, and nobody else may take it along then.
+            if let Some(t) = race.map(|t| t as usize) {
+                if moves.has(t) {
+                    role.carry[t] = Carry::default();
+                    role.carry[t].add(source);
+                    role.wait.add(t);
+                } else { role.leaves = Some(source); }
+            }
             // Backwards from when it fires, for as long as the victim alone can carry it from there.
-            for (shot, brings) in does.shots.iter().zip(&mut brings) {
+            for (shot, brings) in shots.iter().zip(&mut brings) {
                 for t in (1..c).map(|ago| (shot.fire - ago).rem_euclid(c) as usize).filter(|&t| moves.has(t)) {
                     if own.goes(t as i32) && !touches.has(t) { brings.push((r, t)); }
                     if !victim.goes(t as i32) { break; }
@@ -90,7 +103,7 @@ impl Part {
             piston.roles.push(role);
         }
         // The source brings it when no other one but the victim carries it later. If it can go in several ways, others may bring it too, now and then.
-        let sure = piston.roles.len() == 1;
+        let (sure, shots) = (piston.roles.len() == 1, &courses[0].1);
         let choices = brings.into_iter().filter(|_| sure).fold(vec![vec![]], |some: Vec<Vec<Vec<_>>>, shot| {
             some.iter().flat_map(|some| shot.iter().map(|&one| [&some[..], &[vec![one]]].concat())).collect()
         });
@@ -98,11 +111,12 @@ impl Part {
             let (mut piston, mut after) = (piston.clone(), Bits::default());
             if sure {
                 let ago = |shot: &Shot, t: usize| (shot.fire - t as i32).rem_euclid(c);
-                after = does.courses[0].iter().filter(|&t| does.shots.iter().zip(&brings).any(|(shot, brings)| ago(shot, t) < ago(shot, brings[0].1))).collect();
+                after = courses[0].0.iter().filter(|&t| shots.iter().zip(&brings).any(|(shot, brings)| ago(shot, t) < ago(shot, brings[0].1))).collect();
                 after.iter().for_each(|t| piston.roles[0].carry[t].any = false);
             }
             let carry = vec![vec![Bits::default(); c as usize]; piston.roles.len()];
-            Part { piston, ticks: does.shots.iter().map(|shot| shot.hits(job.pull).rem_euclid(c) as usize).collect(), touch: touch.clone(), brings, after, open: open.clone(), free: Bits::default(), carry, needs: [vec![], vec![]], feeds: Bits::default(), rows: Bits::default(), clashes: HashMap::new(), wrong: HashMap::new() }
+            let ticks = piston.roles.iter().flat_map(|role| &role.shots).map(|shot| shot.hits(job.pull).rem_euclid(c) as usize).collect();
+            Part { piston, ticks, touch: touch.clone(), brings, after, open: open.clone(), free: Bits::default(), carry, needs: [vec![], vec![]], feeds: Bits::default(), rows: Bits::default(), clashes: HashMap::new(), wrong: HashMap::new() }
         }).collect()
     }
 
@@ -111,27 +125,36 @@ impl Part {
     }
     /// May it have this power, if the others of its column make the right ones of all these moves?
     fn waits(&self, atom: Atom, world: &World, side: bool, dx: i32, moves: &Bits) -> bool {
-        self.piston.roles.iter().zip(&self.touch).all(|(role, touch)| world.trouble_in(atom, &self.piston, role, side, dx).within(&touch.clone().and(moves)))
+        self.piston.roles.iter().zip(&self.touch).all(|(role, touch)| world.trouble_in(atom, &self.piston, role, side, dx).within(&touch.clone().and(moves).or(&role.wait)))
     }
 }
 
 /// What pistons can do, for the arrows of one plan. It is the same whoever brings them, and at whatever time of the cycle: so it is worked out for the
 /// first arrow that asks for it. Per move: whether it is a pull, and the words of the victim and of all others from its tick on.
-#[derive(Default)]
-pub(super) struct Known(Mutex<HashMap<(bool, Bits, Vec<Bits>), Arc<OnceLock<Vec<Behaviour>>>>>);
+pub(super) struct Known<'k> {
+    /// Of all plans.
+    racers: &'k Racers,
+    behaviours: Mutex<HashMap<(bool, Bits, Vec<Bits>), Arc<OnceLock<Vec<Behaviour>>>>>,
+}
 
-impl Known {
+impl<'k> Known<'k> {
+    pub(super) fn new(racers: &'k Racers) -> Self {
+        Known { racers, behaviours: Mutex::default() }
+    }
     fn behaviours(&self, world: &World, without: Without, job: Job) -> Vec<Behaviour> {
         let (c, from) = (world.c, |s: usize| Track::later(world.c, &world.segments[s].moves, job.tick));
         let mut others: Vec<Bits> = (0..world.segments.len()).filter(|&s| s != job.victim).map(from).collect();
         others.sort();
         others.dedup();
         let words = [from(job.victim)].into_iter().chain(others.iter().cloned()).map(|word| Track::new(c, word)).collect();
-        let found = Arc::clone(self.0.lock().unwrap().entry((job.pull, from(job.victim), others)).or_default());
+        let found = Arc::clone(self.behaviours.lock().unwrap().entry((job.pull, from(job.victim), others)).or_default());
         let found = found.get_or_init(|| {
             let (mut world, job) = (World::new(c, words), Job { victim: 0, tick: 0, ..job });
-            (1..world.segments.len()).for_each(|to| relays(&mut world, without, to, &[job]));
-            behaviours(&world, job, &job.volleys(&world.segments[0]), Some(&feeds(&world, without)))
+            (0..world.segments.len()).for_each(|to| relays(&mut world, without, to, &[job]));
+            // Here it does not matter what the power goes through.
+            let mut feeds = feeds(&world, without);
+            feeds.dedup_by(|b, a| b.relay.is_some() && b.relay == a.relay && b.near == a.near);
+            behaviours(&world, job, &job.volleys(&world.segments[0]), Some(&feeds))
         });
         let back = |ticks: &Bits| Track::later(c, ticks, -job.tick);
         // The first of its moves in this cycle is the one that was asked for.
@@ -184,24 +207,55 @@ pub(super) fn arrow(plan: &mut Plan, timing: &Timing, known: &Known) {
     let (&(victim, source, pull), &count) = timing.arrows.first_key_value().expect("an arrow");
     let (mut world, moves) = (plan.world.clone(), plan.world.segments[victim].moves.clone());
     let jobs: Vec<Job> = moves.iter().map(|t| Job { victim, tick: t as i32, pull }).collect();
-    relays(&mut world, plan.without, source, &jobs);
+    (0..world.segments.len()).for_each(|to| relays(&mut world, plan.without, to, &jobs));
     plan.world.relays.clone_from(&world.relays);
     let most = count.unwrap_or(moves.count());
-    let parts: Vec<Vec<Part>> = jobs.iter().map(|&job| Part::all(&world, plan.without, source, job, most, known)).collect();
+    let mut parts: Vec<Vec<Part>> = jobs.iter().map(|&job| Part::all(&world, plan.without, source, job, most, known)).collect();
+    // After those for every move the ones of pairs.
+    let racers = known.racers.get(world.heading, &world.segments[victim], &world.segments[source], pull);
+    parts.push(racers.iter().flat_map(|one| Part::new(&world, source, jobs[0], &[&one.first, &one.second].map(|(moves, shot)| (moves.clone(), vec![*shot])), &Bits::default(), Some(one.tick))).collect());
     let mut arrow = Arrow::new(&world, plan.without, (victim, source, pull), parts, most);
     let (free, feeds, rows) = (Bits::all(arrow.cells.len()), Bits::all(arrow.feeds.len()), Bits::all(arrow.rows() as usize + 1));
-    let (all, mut found) = (arrow.parts.iter().enumerate().flat_map(|(m, ways)| (0..ways.len()).map(move |way| (m, way))).collect::<Vec<_>>(), Found::new());
-    arrow.columns(&Column { parts: vec![], free, feeds, rows, waits: vec![] }, &all, &mut found);
+    let (all, mut found) = (arrow.parts[..jobs.len()].iter().enumerate().flat_map(|(m, ways)| (0..ways.len()).map(move |way| (m, way))).collect::<Vec<_>>(), Found::new());
+    let empty = Column { parts: vec![], free, feeds, rows, waits: vec![] };
+    arrow.columns(&empty, &all, &mut found);
+    let mut pairs: BTreeMap<Race, Vec<Vec<(Piston, Spot)>>> = BTreeMap::new();
+    for way in 0..arrow.parts[jobs.len()].len() {
+        let Some(column) = arrow.with(&empty, (jobs.len(), way)) else { continue };
+        let [first, second] = &arrow.parts[jobs.len()][way].piston.roles[..] else { unreachable!("a racer has two ways") };
+        let race = Race { tick: first.fire() as usize, hits: [first, second].map(|role| role.shots[0].hits(pull).rem_euclid(world.c) as usize) };
+        pairs.entry(race).or_default().extend(Some(arrow.spots(&column)).filter(|spots| !spots.is_empty()));
+    }
     let mut shares = vec![];
-    for ((pistons, made, shoves), spots) in found {
+    // All spots with the same ways are for the same columns.
+    let mut add = |spots: Vec<Vec<(Piston, Spot)>>| {
         let first = plan.spots.len();
-        // All spots with the same ways are for the same columns.
         for (column, (piston, spot)) in spots.into_iter().enumerate().flat_map(|(k, same)| same.into_iter().map(move |one| (first + k, one))) {
             plan.world.pistons.push(Piston { column, ..piston });
             plan.spots.push(spot);
         }
-        let by = (!shoves.is_empty()).then(|| plan.spots[first].source);
-        shares.push(Share { arrow: 0, moves: made.into_iter().collect::<Bits>().or(&shoves), shoves, by, pistons, spots: (first..plan.spots.len()).collect() });
+        (first..plan.spots.len()).collect::<Vec<usize>>()
+    };
+    for (race, spots) in pairs {
+        // Half of a pair: `Plan::with` looks for the other half.
+        shares.push(Share { arrows: vec![0], moves: race.hits.into_iter().collect(), shoves: Bits::default(), by: None, pistons: 2, race: Some(race), spots: add(spots) });
+    }
+    for ((pistons, made, shoves), spots) in found {
+        let spots = add(spots);
+        let by = (!shoves.is_empty()).then_some(source);
+        let moves = made.into_iter().collect::<Bits>().or(&shoves);
+        shares.push(Share { arrows: vec![0; moves.count()], moves, shoves, by, pistons, race: None, spots });
+    }
+    // Blocks of the source can push it too, as far as it moves right then.
+    for d in if pull { 0..0 } else { -world.reach()..world.reach() + 1 } {
+        let Some(moves) = world.bumps(source, victim, d).filter(|moves| moves.count() <= most) else { continue };
+        let first = plan.spots.len();
+        for plate in 0..if plan.without.has("redstone") { 1 } else { 2 } {
+            plan.world.pistons.push(Piston { sticky: false, face: 1, victim, column: plan.spots.len(), roles: vec![] });
+            let behind = Near { segment: source, side: false, dx: -1 };
+            plan.spots.push(Spot { source, contact: d - 1, plate, covers: Arc::new(vec![vec![behind]]), feeds: vec![], shared: vec![], same: true, kind: 0 });
+        }
+        shares.push(Share { arrows: vec![0; moves.count()], shoves: moves.clone(), moves, by: Some(source), pistons: 1, race: None, spots: (first..plan.spots.len()).collect() });
     }
     plan.groups.push(super::plan::Group { victim, moves, counts: vec![], arrows: vec![], shares });
 }
@@ -210,24 +264,33 @@ pub(super) fn arrow(plan: &mut Plan, timing: &Timing, known: &Known) {
 fn feeds(world: &World, without: Without) -> Vec<Feed> {
     let mut out = vec![];
     for segment in 0..world.segments.len() {
-        for (on, glue, direct, block) in [(On::Still, false, false, "redstone"), (On::Still, true, false, "rod"), (On::Pulse, true, false, "observer"), (On::Pulse, false, true, "observer")] {
+        let glue = Some(Kind::Glue);
+        for (on, through, direct, block) in [(On::Still, None, false, "redstone"), (On::Still, glue, false, "rod"), (On::Pulse, glue, false, "observer"), (On::Pulse, None, true, "observer")] {
             let sides = if direct { &[false][..] } else { &[true, false] }.iter().filter(|_| !without.has(block));
-            out.extend(sides.map(|&side| Feed { on, direct, glue, near: Near { segment, side, dx: 0 }, relay: None }));
+            out.extend(sides.map(|&side| Feed { on, direct, through, near: Near { segment, side, dx: 0 }, relay: None }));
         }
     }
     for (r, link) in world.relays.iter().enumerate() {
-        out.extend([true, false].map(|side| Feed { on: link.on, direct: false, glue: true, near: Near { segment: link.to, side, dx: 0 }, relay: Some(r) }));
+        for side in [true, false] {
+            out.extend(passers(world, without, *link).map(|kind| Feed { on: link.on, direct: false, through: Some(kind), near: Near { segment: link.to, side, dx: 0 }, relay: Some(r) }));
+        }
     }
     out
 }
 
-/// What may power these pistons through the glue of the segment that brings them: an observer or a lightning rod of another one that faces it.
+/// What this link can go through. Glue of the same segment is no link.
+fn passers(world: &World, without: Without, link: Link) -> impl Iterator<Item = Kind> + '_ {
+    let fits = move |&kind: &Kind| if kind == Kind::Glue { link.from != link.to } else { !without.bars(kind, true) };
+    [Kind::Glue, Kind::Stone, Kind::Terracotta].into_iter().filter(fits).filter(move |&kind| world.may_face(link, kind, true))
+}
+
+/// What may power these pistons through a block of this segment: an observer or a lightning rod that faces it.
 fn relays(world: &mut World, without: Without, to: usize, jobs: &[Job]) {
     for (on, block) in [(On::Still, "rod"), (On::Pulse, "observer")] {
-        for from in (0..world.segments.len()).filter(|&s| s != to && !without.has(block)) {
+        for from in (0..world.segments.len()).filter(|_| !without.has(block)) {
             for t in jobs.iter().flat_map(|job| job.shots(&world.segments[job.victim])).map(|shot| shot.fire.rem_euclid(world.c)).collect::<Vec<_>>() {
                 let link = Link { from, on, to, ahead: world.segments[to].made(t) - world.segments[from].made(t) };
-                if world.powers(from, on, t) && !world.segments[to].goes(t - 1) && !world.relays.contains(&link) {
+                if world.powers(from, on, t) && !world.segments[to].goes(t - 1) && !world.relays.contains(&link) && passers(world, without, link).next().is_some() {
                     world.relays.push(link);
                 }
             }
@@ -243,8 +306,8 @@ impl<'a> Arrow<'a> {
             let (Near { segment, side, .. }, first) = (feed.near, arrow.feeds.len());
             for p in parts.iter_mut().flatten() {
                 let dx = world.beside(segment, p.role(), feed.gap(p.piston.face));
-                let fits = |p: &Part| p.waits(feed.atom(), world, side, dx, ticks) && !(feed.glue && world.trouble(Atom::Glue(segment), &p.piston, side, dx).next().is_some());
-                if world.fires(feed.atom(), &p.piston, p.role(), side, dx) && fits(p) {
+                let fits = |p: &Part| p.waits(feed.atom(), world, side, dx, ticks) && feed.passer().is_none_or(|block| world.trouble(block, &p.piston, side, dx).next().is_none());
+                if p.piston.roles.iter().all(|role| world.fires(feed.atom(), &p.piston, role, side, dx)) && fits(p) {
                     let known = arrow.feeds[first..].iter().position(|f| f.near.dx == dx);
                     p.feeds.add(first + known.unwrap_or_else(|| {
                         arrow.feeds.push(Feed { near: Near { dx, ..feed.near }, ..feed });
@@ -336,7 +399,9 @@ impl<'a> Arrow<'a> {
         let new = &self.parts[m][way];
         let shoves = &new.role().shoves;
         let before = self.ticks(&column.parts);
-        if new.ticks.meets(&before) || before.count() + new.ticks.count() + shoves.count() > self.most || !shoves.is_empty() && !column.parts.is_empty() || !column.feeds.meets(&new.feeds) {
+        // Of both moves of a pair one is made by somebody else's piston.
+        let made = if new.role().leaves.is_some() { 1 } else { new.ticks.count() };
+        if new.ticks.meets(&before) || before.count() + made + shoves.count() > self.most || !shoves.is_empty() && !column.parts.is_empty() || !column.feeds.meets(&new.feeds) {
             return None;
         }
         let (free, rows) = (column.free.clone().and(&new.free), column.rows.clone().and(&new.rows));
@@ -352,7 +417,10 @@ impl<'a> Arrow<'a> {
     /// Per part and role: the ticks at which it may have power, if `others` make their moves.
     fn waits<'p>(&self, parts: &[(usize, usize)], others: impl IntoIterator<Item = &'p (usize, usize)>) -> Vec<Vec<Bits>> {
         let ticks = self.ticks(others);
-        parts.iter().map(|&(m, way)| self.parts[m][way].touch.iter().map(|touch| touch.clone().and(&ticks)).collect()).collect()
+        parts.iter().map(|&(m, way)| {
+            let p = &self.parts[m][way];
+            p.touch.iter().zip(&p.piston.roles).map(|(touch, role)| touch.clone().and(&ticks).or(&role.wait)).collect()
+        }).collect()
     }
 
     /// The moves that these make.
@@ -377,7 +445,7 @@ impl<'a> Arrow<'a> {
         column.parts.iter().zip(&column.waits).any(|(&(m, way), wait)| {
             let p = &mut self.parts[m][way];
             let key = (atom, (i32::from(side), 0), dx);
-            if matches!(atom, Atom::Power(..) | Atom::Point(..) | Atom::Through(_)) {
+            if atom.is_power() {
                 let wrong = p.wrong.entry(key).or_insert_with(|| p.piston.roles.iter().map(|role| world.trouble_in(atom, &p.piston, role, side, dx)).collect());
                 !wrong.iter().zip(wait).all(|(wrong, wait)| wrong.within(wait))
             } else {
@@ -400,10 +468,11 @@ impl<'a> Arrow<'a> {
             first(p).piston.roles.iter().zip(wait).map(move |(role, wait)| Role { x: role.x - start, wait: wait.clone(), ..role.clone() })
         }).collect();
         let piston = Piston { roles, ..first(&column.parts[0]).piston.clone() };
-        let mut out = vec![];
+        let (world, mut out) = (self.world, Vec::<(Piston, Spot)>::new());
         for row in 0..=self.rows() {
-            // Longer rows only if nothing else works.
-            if row > 1 && !out.is_empty() || row > 0 && self.hit(column, (Atom::Solid(victim), here, row - 1)) {
+            // Longer rows only if nothing else always works.
+            let sure = |feed: &Feed| feed.relay.is_none_or(|r| world.may_face(world.relays[r], feed.through.expect("a relay goes through something"), false));
+            if row > 1 && out.iter().any(|one| one.1.feeds.iter().any(sure)) || row > 0 && self.hit(column, (Atom::Solid(victim), here, row - 1)) {
                 break;
             }
             if self.hit(column, (Atom::Glue(victim), here, row)) {
@@ -425,20 +494,22 @@ impl<'a> Arrow<'a> {
             }).collect();
             let covers = self.covers(column, row.min(1) as usize, &glue);
             let contact = vec![contact];
-            let mut fit = |cover: &Vec<usize>, power: &Places, same| {
-                self.fit(&cover.iter().map(|&cell| &glue[cell]).chain([power, &contact]).map(|places| places.iter().collect()).collect::<Vec<_>>(), &[], same)
+            let mut fit = |cover: &Vec<usize>, power: Option<&Places>, same| {
+                self.fit(&cover.iter().map(|&cell| &glue[cell]).chain(power).chain([&contact]).map(|places| places.iter().collect()).collect::<Vec<_>>(), &[], same)
             };
+            // Most glue that does not fit does so without any power too.
+            let covers: Vec<_> = covers.iter().filter(|c| fit(c, None, false)).collect();
             // Glue that goes with some power, and power that goes with some glue.
             let mut good = vec![false; power.len()];
-            let covers: Vec<_> = covers.iter().filter(|c| (0..power.len()).any(|f| { let fits = fit(c, &power[f].1, false); good[f] |= fits; fits })).collect();
-            let power: Vec<_> = power.iter().zip(good).filter(|(f, good)| *good || covers.iter().any(|c| fit(c, &f.1, false))).map(|f| f.0).collect();
-            let same = covers.iter().any(|c| power.iter().any(|f| fit(c, &f.1, true)));
+            let covers: Vec<_> = covers.into_iter().filter(|c| (0..power.len()).any(|f| { let fits = fit(c, Some(&power[f].1), false); good[f] |= fits; fits })).collect();
+            let power: Vec<_> = power.iter().zip(good).filter(|(f, good)| *good || covers.iter().any(|c| fit(c, Some(&f.1), false))).map(|f| f.0).collect();
+            let same = covers.iter().any(|c| power.iter().any(|f| fit(c, Some(&f.1), true)));
             if !covers.is_empty() && (same || self.without.glue().is_none()) {
                 // From here on all places count from where the piston is at tick 0.
                 let moved = |n: &Near| Near { dx: n.dx - start, ..*n };
-                let covers = covers.iter().map(|c| c.iter().map(|&cell| moved(&self.cells[cell])).collect()).collect();
+                let covers = Arc::new(covers.iter().map(|c| c.iter().map(|&cell| moved(&self.cells[cell])).collect()).collect());
                 let feeds = power.iter().map(|(f, _)| Feed { near: moved(&f.near), ..*f }).collect();
-                out.push((piston.clone(), Spot { source: self.source, contact: -start, plate: row, covers, feeds, same, kind: 0 }));
+                out.push((piston.clone(), Spot { source: self.source, contact: -start, plate: row, covers, feeds, shared: vec![], same, kind: 0 }));
             }
         }
         out
@@ -459,8 +530,8 @@ impl<'a> Arrow<'a> {
         let mut out = vec![];
         for feed in column.feeds.iter().map(|k| self.feeds[k]).collect::<Vec<_>>() {
             let (lane, dx) = ((i32::from(feed.near.side), 0), feed.near.dx);
-            // Power through glue: that glue must not disturb the piston.
-            if !(self.hit(column, (feed.atom(), lane, dx)) || feed.glue && self.hit(column, (Atom::Glue(feed.near.segment), lane, dx))) {
+            // What it goes through must not disturb the piston.
+            if !(self.hit(column, (feed.atom(), lane, dx)) || feed.passer().is_some_and(|block| self.hit(column, (block, lane, dx)))) {
                 out.push(feed);
             }
         }
@@ -476,7 +547,7 @@ impl<'a> Arrow<'a> {
                 vec![(feed.atom(), here, dx), (Atom::Solid(s), l, x)]
             }).collect()
         } else {
-            let block = if feed.glue { Atom::Glue(s) } else { Atom::Solid(s) };
+            let block = feed.passer().unwrap_or(Atom::Solid(s));
             lanes(&feed.near).into_iter().map(|l| vec![(feed.atom(), l, dx), (block, l, dx)]).collect()
         }
     }

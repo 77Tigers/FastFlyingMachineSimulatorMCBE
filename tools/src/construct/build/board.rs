@@ -1,7 +1,7 @@
 //! Where things are. A lane is one number, and everything is somewhere near `MIDDLE`, with room on all sides for a flyer of any size. A search for
 //! places only looks at a box around the flyer (`Window`): its boards have 64 bits per number along x, and as many numbers per lane as the flyer is long.
 use super::{beyond, loads, Atom};
-use crate::construct::layout::Lane;
+use crate::construct::layout::{Kind, Lane};
 use crate::construct::plan::Near;
 
 /// Lane number and x.
@@ -235,7 +235,7 @@ pub(super) fn spread(w: &Window, from: &[u64], area: &Area, mut each: impl FnMut
 pub(super) const GLUE: usize = 0;
 /// A redstone block that hangs on it.
 pub(super) const BLOCK: usize = 1;
-/// An observer that hangs on it.
+/// An observer or another block without power that hangs on it.
 pub(super) const OBSERVER: usize = 2;
 /// Glue that an observer may power.
 pub(super) const PULSE: usize = 3;
@@ -243,8 +243,12 @@ pub(super) const PULSE: usize = 3;
 pub(super) const ROD: usize = 4;
 /// Any block at all.
 pub(super) const ANY: usize = 5;
+/// Terracotta that something behind it pushes along.
+pub(super) const SLICK: usize = 6;
+/// Something without glue that passes on the push of a piston.
+pub(super) const PLATE: usize = 7;
 /// How many there are of these.
-pub(super) const KINDS: usize = 6;
+pub(super) const KINDS: usize = 8;
 
 /// For one segment and each of these: how many new blocks it takes to have one at every place.
 pub(super) struct Costs {
@@ -262,6 +266,10 @@ pub(super) struct Costs {
 impl Costs {
     pub fn new() -> Self {
         Costs { window: Window { y: 0, z: 0, high: 0, wide: 0, x: 0, words: 1 }, reach: Default::default(), glue: vec![], any: vec![], used: vec![], kinds: vec![] }
+    }
+    /// Can nothing of it be anywhere here?
+    pub fn is_empty(&self) -> bool {
+        self.used.is_empty()
     }
     pub fn at(&self, what: usize, at: At) -> u16 {
         self.window.find(at).map_or(FAR, |(i, bit)| self.reach[what][64 * i + bit as usize])
@@ -371,6 +379,11 @@ impl Lanes {
 pub(super) fn around(at: At) -> [At; 6] {
     let side = |d: usize| (at.0.wrapping_add(d), at.1);
     [(at.0, at.1 + 1), (at.0, at.1 - 1), side(SIDE[0]), side(SIDE[1]), side(SIDE[2]), side(SIDE[3])]
+}
+
+/// The cells of which one has to have glue to hold a block of this kind. Glue does not stick to terracotta: that can only be pushed.
+pub(super) fn holders(kind: Kind, at: At) -> impl Iterator<Item = At> {
+    around(at).into_iter().enumerate().filter(move |(i, _)| kind != Kind::Terracotta || *i == 1).map(|one| one.1)
 }
 
 /// The cells where a block would be `n` for a piston at `at`.

@@ -19,6 +19,12 @@ impl Price {
     pub(super) fn extra(&self, loads: &[usize], s: usize, c: u16) -> f64 {
         if c == FAR { f64::INFINITY } else { self.of(loads[s] + c as usize) - self.of(loads[s]) }
     }
+    /// The same for a number that is only an estimate, with a fraction. Every block costs more than the one before: a power block that hangs far away from its
+    /// segment is dear even if that is a light one.
+    pub(super) fn about(&self, load: usize, blocks: f64) -> f64 {
+        let end = load + blocks as usize;
+        self.of(end) - self.of(load) + blocks.fract() * (self.of(end + 1) - self.of(end))
+    }
     /// How many more blocks on a segment cost at most this, up to `most`.
     pub(super) fn fit(&self, load: usize, room: f64, most: u16) -> u16 {
         let (mut fits, mut high) = (0, most + 1);
@@ -148,7 +154,18 @@ impl Builder<'_> {
             if x != y { blocks.extend([x, y].into_iter().flatten().map(|o| o.at)); }
         }
         let near = |p: &Placed| blocks.iter().any(|&(i, x)| (x - p.at.1).abs() <= self.tables.near && (i == p.at.0 || SIDE.iter().any(|&d| p.at.0.wrapping_add(d) == i)));
-        changed.extend(old.pistons.iter().chain(&state.pistons).filter(|p| near(p)).map(column));
+        let shared: Vec<Placed> = old.shared().chain(state.shared()).collect();
+        // What a piston pushes along weighs on what carries that one.
+        let every: Vec<&Placed> = old.pistons.iter().chain(&state.pistons).chain(&shared).collect();
+        changed.extend(every.iter().copied().filter(|p| near(p)).map(column));
+        loop {
+            let before = changed.len();
+            for p in &every {
+                let pushed = |by: &&&Placed| by.at.0 == p.at.0 && by.at != p.at && changed.contains(&column(by)) && !self.shoved(p.spot, by.spot, by.at.1 - p.at.1).is_empty();
+                if !changed.contains(&column(p)) && every.iter().any(|by| pushed(&by)) { changed.push(column(p)); }
+            }
+            if changed.len() == before { break; }
+        }
         let [gone, come] = [old, state].map(|state| self.rides(state, &chains, |p| changed.contains(&column(p))));
         let mut ride: Vec<u16> = weights.1.iter().zip(gone.iter().zip(&come)).map(|(all, (gone, come))| all + come - gone).collect();
         let c = self.plan.world.c as usize;
@@ -160,7 +177,7 @@ impl Builder<'_> {
     fn with_own(&self, state: &State, chains: &[Shove], mut ride: Vec<u16>) -> Weights {
         let mut own: Vec<usize> = state.glue.iter().zip(&self.plan.extra).map(|(glue, extra)| glue.len() + extra).collect();
         (0..self.n).for_each(|s| own[s] += self.ghosts(state, s).len());
-        state.sources.iter().flatten().for_each(|s| own[s.segment] += 1);
+        state.own().for_each(|s| own[s.segment] += 1);
         // A stroke that shoves another segment moves all of that too.
         let c = self.plan.world.c as usize;
         for shove in chains { ride[shove.of * c + shove.tick] += own[shove.with] as u16; }
@@ -168,7 +185,16 @@ impl Builder<'_> {
     }
 
     fn rides(&self, state: &State, chains: &[Shove], which: impl Fn(&Placed) -> bool) -> Vec<u16> {
-        if self.tables.clock == 1 { self.ride::<true>(state, chains, which) } else { self.ride::<false>(state, chains, which) }
+        let mut ride = if self.tables.clock == 1 { self.ride::<true>(state, chains, which) } else { self.ride::<false>(state, chains, which) };
+        // The same for what goes along with several segments in turn.
+        let c = self.plan.world.c as usize;
+        for one in state.shared() {
+            for (t, s) in self.all_carriers(state, &one)[0].iter().enumerate().flat_map(|(t, by)| by.iter().map(move |s| (t, s))) {
+                let with = chains.iter().filter(|shove| (shove.with, shove.tick) == (s, t)).map(|shove| shove.of);
+                with.chain([s]).for_each(|s| ride[s * c + t] += 1);
+            }
+        }
+        ride
     }
 
     /// Per segment and tick: the pistons of the columns that count that it carries, with those of segments that it shoves. `SMALL`: one number is
@@ -182,11 +208,27 @@ impl Builder<'_> {
         let places: Vec<At> = pistons.iter().map(|p| p.1.at).collect();
         let Some(area) = Area::around(&places, 1 + self.tables.near) else { return riders.most() };
         let glue: Vec<(usize, At)> = state.glue.every().filter(|&(_, at)| area.has(at)).collect();
-        let (glue, others) = (Lanes::new(glue.into_iter()), Lanes::new(state.sources.iter().flatten().map(|o| (o.segment, o.at))));
+        let (glue, others) = (Lanes::new(glue.into_iter()), Lanes::new(state.own().map(|o| (o.segment, o.at))));
+        let shared: Vec<Placed> = state.shared().collect();
         for column in pistons.chunk_by(|a, b| a.0 == b.0) {
             let roles = self.tables.rides[column[0].1.spot].len();
             riders.column(roles, column.len(), roles.saturating_sub(column.len()));
             for (k, &(_, p)) in column.iter().enumerate() {
+                for by in state.pistons.iter().chain(&shared).filter(|by| by.at.0 == p.at.0 && by.at != p.at) {
+                    let pushed = self.shoved(p.spot, by.spot, by.at.1 - p.at.1);
+                    if pushed.is_empty() { continue; }
+                    let carriers = self.all_carriers(state, by);
+                    let firing = |role: usize| {
+                        let mut left = role;
+                        self.plan.world.pistons[p.spot].firings().position(|roles| { let here = left < roles.len(); left = left.wrapping_sub(roles.len()); here }).expect("every role is of a firing")
+                    };
+                    for &(role, behind, ref ticks) in pushed.iter() {
+                        for (t, s) in ticks.iter().flat_map(|t| carriers[behind][t].iter().map(move |s| (t, s))) {
+                            let with = chains.iter().filter(|shove| (shove.with, shove.tick) == (s, t)).map(|shove| shove.of);
+                            with.chain([s]).for_each(|s| riders.add(k, firing(role), s, t / 64, 1 << (t % 64)));
+                        }
+                    }
+                }
                 let beside = SIDE.iter().map(|&d| (RIDE_BESIDE, glue.at(p.at.0.wrapping_add(d))));
                 for (kind, blocks) in beside.chain([(RIDE_GLUE, glue.at(p.at.0)), (RIDE_OTHER, others.at(p.at.0))]) {
                     for &(s, x) in blocks {
@@ -253,11 +295,20 @@ impl Builder<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::too_many;
+    use super::{Price, too_many};
 
     #[test]
     fn only_blocks_above_the_limit_are_too_many() {
         assert_eq!(too_many(&[17, 15, 14, 9], 14), 4);
         assert_eq!(too_many(&[14; 40], 14), 0);
+    }
+
+    #[test]
+    fn a_block_far_away_is_dear_even_for_a_light_segment() {
+        let price = Price::new(1.5);
+        assert!((price.about(10, 3.0) - (price.of(13) - price.of(10))).abs() < 1e-9);
+        assert!(price.about(10, 0.5) < price.about(10, 1.0));
+        // A light segment with a block 85 away would be the heaviest by far.
+        assert!(price.about(5, 85.0) > 1e6 * price.about(40, 1.0));
     }
 }

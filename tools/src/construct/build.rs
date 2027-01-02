@@ -7,8 +7,8 @@
 use super::bits::Bits;
 use super::layout::{step, Cell, Kind, Lane, Layout};
 use super::loads::{self, Riders};
-use super::physics::{middle, Atom, Joint, On, Role};
-use super::plan::{Feed, Group, Memory, Near, Never, Plan, Spot};
+use super::physics::{middle, Atom, Joint, Link, On, Piston, Role};
+use super::plan::{Feed, Group, Memory, Near, Never, Plan, Share, Spot};
 use super::side_by_side;
 use std::cell;
 use std::collections::{HashMap, HashSet};
@@ -16,6 +16,7 @@ use std::sync::Arc;
 
 mod around;
 mod board;
+mod chunks;
 mod costs;
 pub mod crew;
 pub mod explore;
@@ -24,18 +25,21 @@ mod glue;
 mod joints;
 pub mod known;
 mod lists;
+mod parts;
 mod place;
 mod points;
 mod price;
 mod search;
+mod shared;
 mod side;
 mod squeeze;
+mod stand;
 mod symmetry;
 mod tables;
 mod ties;
 pub mod trial;
 use around::{Around, Market};
-use board::{around, behind, lane, moved, number, places, spread, stamp, Area, At, Costs, Lanes, Window, ANY, BLOCK, FAR, GLUE, KINDS, MIDDLE, OBSERVER, PULSE, ROD, ROW, SIDE};
+use board::{around, behind, holders, lane, moved, number, places, spread, stamp, Area, At, Costs, Lanes, Window, ANY, BLOCK, FAR, GLUE, KINDS, MIDDLE, OBSERVER, PULSE, PLATE, ROD, ROW, SIDE, SLICK};
 use crew::Crew;
 use free::{Clashes, AT_HAND};
 use joints::{Joined, Shove};
@@ -91,9 +95,11 @@ struct Placed {
     at: At,
     /// Glue that it needs, with its segment. What its power goes through is not in here: that stays as long as the source, see `Builder::needed`.
     needs: Few<(usize, At)>,
-    /// The sources that it needs: its power, the redstone blocks that it pushes, and what pushes it from behind, if that is no glue.
-    source: usize,
+    /// The sources that it needs: its power, what that goes through, the redstone blocks that it pushes, and what pushes it from behind, if those are no glue.
+    source: Option<usize>,
     blocks: Few<usize>,
+    /// The spots and places of other pistons that it needs, see `stand.rs`.
+    leans: Few<(usize, At)>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -101,9 +107,11 @@ struct Source {
     segment: usize,
     kind: Kind,
     at: At,
-    /// The glue that an observer or a lightning rod powers through, and which of `World::relays` that is if it is of another segment.
+    /// What an observer or a lightning rod powers through, and which of `World::relays` that is if it is not glue of the same segment.
     through: Option<At>,
     relay: Option<usize>,
+    /// It goes along with several segments in turn: which of `Plan::shared` it is. `segment` is one of them.
+    shared: Option<usize>,
 }
 
 #[derive(Clone)]
@@ -190,15 +198,25 @@ struct Builder<'a> {
     at_hand: Vec<cell::Cell<u64>>,
     /// For lists of new atoms, and which segments one stroke moves (`Joints::number`): what clashes with them, as if all glue was of different materials.
     clashes: HashMap<(Vec<usize>, Option<usize>), Clashes>,
+    /// Per atom that there can be (`code`) its number in those lists, from 1 on, or 0 if it was never in a flyer, and how many have one. Large graphs have far
+    /// more kinds of pistons than any flyer ever gets.
+    seats: Vec<u32>,
+    seated: u32,
+    /// See `Builder::sides`: per link and block, and which segments one stroke moves (`Joints::number`).
+    faced: cell::RefCell<HashMap<(Option<usize>, usize, i32, Atom), Arc<[u8]>>>,
+    /// See `Builder::shoved`: per two spots and how far they are apart.
+    shoved: cell::RefCell<HashMap<(usize, usize, i32), Arc<Vec<(usize, usize, Bits)>>>>,
+    /// See `Builder::carried`: per spot, block, whether that is beside it, and how much further it is.
+    carried: cell::RefCell<HashMap<(usize, Atom, bool, i32), Arc<[(usize, usize)]>>>,
     steps: usize,
     /// How many of the turns each squeezer gets, and the one that had the last turn.
     mix: Vec<usize>,
     used: usize,
     /// Does it look for flyers that are their own image?
     symmetric: bool,
-    /// Does it now also make what is seldom better and takes long to look through: pistons that shove, and power through glue of another segment?
-    /// It does in one of so many turns (`SELDOM`), and what is there already it keeps anyway.
-    rich: bool,
+    /// Does it now choose pistons that shove, where there are others too? It does in one of so many turns (`SELDOM`), as there are many ways to do that and
+    /// they are seldom better. What is there already it keeps anyway.
+    shoving: bool,
     /// Does it look for flyers of which every part is the same as the one before, a step further? Only for a piece of an endless flyer: a whole one has a back
     /// that is different, and is heavier when its ladders have to be all alike.
     steps_further: bool,
@@ -217,7 +235,7 @@ struct Builder<'a> {
 
 impl<'a> Builder<'a> {
     fn new(plan: &'a Plan, tables: &'a Tables, mix: &[usize], seed: u64) -> Self {
-        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, steps_further: false, rich: false, points: false, loose: false, settled: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
+        Builder { plan, tables, price: Price::new(GROWTH.0), heaviest: vec![0.0; plan.world.segments.len()], n: plan.world.segments.len(), free: vec![], bad: vec![], boards: Default::default(), at_hand: vec![cell::Cell::new(0); (1 + 2 * tables.words) << AT_HAND], clashes: HashMap::new(), seats: vec![0; BLOCKS * plan.world.segments.len() + 2 * plan.spots.len() + plan.world.relays.len()], seated: 0, faced: cell::RefCell::default(), shoved: cell::RefCell::default(), carried: cell::RefCell::default(), costs: plan.world.segments.iter().map(|_| Costs::new()).collect(), mixer: Mixer(seed << 32), steps: 0, mix: mix.to_vec(), used: 0, symmetric: seed % 8 < 4, steps_further: false, shoving: false, points: false, loose: false, settled: false, why: Miss::Place, misses: [0; MISSES.len()], watch: None }
     }
 
     fn atoms(&self, state: &State) -> Vec<(Atom, At)> {
@@ -233,6 +251,9 @@ impl<'a> Builder<'a> {
 
     fn source_atoms(source: &Source) -> impl Iterator<Item = (Atom, At)> + Clone {
         let s = source.segment;
+        if let Some(q) = source.shared {
+            return [Some((Atom::Piston(q), source.at)), Some((Atom::Shared(q), source.at)), None].into_iter().flatten();
+        }
         let through = |on| source.through.map(|glue| (source.relay.map_or(Atom::Power(s, on), Atom::Through), glue));
         let (block, own, other) = match source.kind {
             Kind::Observer(d) => (Atom::Solid(s), None, through(On::Pulse).or(Some((Atom::Point(s, On::Pulse), beyond(source.at, d))))),
@@ -253,6 +274,8 @@ impl<'a> Builder<'a> {
     /// A flyer from nothing, if it takes at most so many steps.
     fn start(&mut self, tries: usize, steps: usize) -> Option<State> {
         let plan = self.plan;
+        // Also one that comes to nothing at once takes time.
+        self.steps += 1;
         let symmetry = if self.steps_further {
             let all = self.tables.steps.get_or_init(|| Symmetry::steps(plan));
             // The first ones have the most images, so the fewest different segments.
@@ -304,7 +327,7 @@ impl<'a> Builder<'a> {
             self.mixer.shuffle(&mut close);
             let close = Self::some(close.into_iter(), 1 + self.mixer.below(3));
             let mut state = now.0;
-            self.remove(&mut state, |p| close.iter().any(|c| c.0 == p.orbit));
+            todo.extend(self.remove(&mut state, |p| close.iter().any(|c| c.0 == p.orbit)).1);
             now = self.weigh(state);
             todo.push(job);
             todo.extend(close.into_iter().map(|c| c.1));
@@ -320,10 +343,14 @@ impl<'a> Builder<'a> {
         used.dedup();
         world.relays = used.into_iter().map(|r| self.plan.world.relays[r]).collect();
         world.together = Self::chains(&self.shoves(&state.choice)).into_iter().map(|Shove { of, with, tick }| Joint { of, with, tick, blocks: None }).collect();
-        world.pistons = state.pistons.iter().map(|p| self.plan.world.pistons[p.spot].clone()).collect();
+        let pistons = || state.pistons.iter().filter(|p| !self.plan.world.pistons[p.spot].roles.is_empty());
+        world.pistons = pistons().map(|p| self.plan.world.pistons[p.spot].clone()).collect();
+        // Each on its own: they do not take turns.
+        let shared = || state.sources.iter().flatten().filter_map(|o| Some((o.shared?, o.at)));
+        world.pistons.extend(shared().enumerate().map(|(i, (q, _))| Piston { column: self.plan.spots.len() + i, ..self.plan.world.pistons[q].clone() }));
         let mut cells: Vec<Cell> = state.glue.every().map(|(segment, (i, x))| Cell { segment, kind: Kind::Glue, lane: lane(i), x }).collect();
-        cells.extend(state.sources.iter().flatten().map(|o| Cell { segment: o.segment, kind: o.kind, lane: lane(o.at.0), x: o.at.1 }));
-        let mut layout = Layout { world, cells, pistons: state.pistons.iter().map(|p| (lane(p.at.0), p.at.1)).collect(), counted: None };
+        cells.extend(state.own().map(|o| Cell { segment: o.segment, kind: o.kind, lane: lane(o.at.0), x: o.at.1 }));
+        let mut layout = Layout { world, cells, pistons: pistons().map(|p| p.at).chain(shared().map(|one| one.1)).map(|(i, x)| (lane(i), x)).collect(), counted: None };
         layout.carriers();
         layout
     }

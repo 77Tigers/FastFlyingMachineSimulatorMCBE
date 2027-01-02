@@ -1,0 +1,8 @@
+graph 5 2 8
+arrow 0 push 1 2
+arrow 2 push 1 1
+arrow 3 push 2 2
+arrow 2 pull 3 1
+arrow 4 push 3 2
+arrow 1 pull 2 1
+arrow 1 pull 0 1

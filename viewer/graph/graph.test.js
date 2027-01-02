@@ -3,11 +3,11 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {identify,movesOf,applyMoves} from './blocks.js';
-import {recorder} from './cycle.js';
+import {identify,movesOf,applyMoves,shovedBy} from './blocks.js';
+import {recorder,inCycle} from './cycle.js';
 import {layout,distance,pureRing} from './view.js';
 import {mainRing,bodiesOf} from './view.js';
-import {flyersOf,usualCycle,withinMoves,evenMoves} from './estimate.js';
+import {flyerOf,usualCycle,withinMoves,evenMoves} from './estimate.js';
 import {read,write} from './text.js';
 import {rowsFinder} from './constructor.js';
 import {suggest,SUGGESTERS,factsOf,randomChanges,describe} from './suggest.js';
@@ -103,14 +103,14 @@ test('the main ring is the longest loop of arrows, and an arrow marks both its e
 });
 
 const ring=(count,kind,moves)=>Array.from({length:count},(_,i)=>({src:i,dst:(i+1)%count,kind,moves}));
-test('separate flyers and loose segments on one board do not share anything',()=>{
+test('parts without an arrow between them are one flyer, and a loose segment is not in it',()=>{
   assert.deepEqual([1,2,3,4].map(usualCycle),[6,8,10,12]);
-  // 0 <-> 3 beside a ring 1 -> 2 -> 5 -> 6 -> 1, and a loose segment 4.
+  // 0 <-> 3 beside a ring 1 -> 2 -> 5 -> 1, and a loose segment 4.
   const push=(src,dst,moves)=>({src,dst,kind:'push',moves});
-  const flyers=flyersOf(7,[push(1,2,2),push(0,3,1),push(2,5,2),{...push(3,0,1),kind:'pull'},push(5,6,2),push(6,1,2)]);
-  assert.deepEqual(flyers.map(({nodes,from,got,moves})=>[nodes,from,got,moves]),
-    [[[0,3],[1,3],[1,1],1],[[1,2,5,6],[0,2,4,5],[2,2,2,2],2],[[4],[],[0],0]]);
-  assert.deepEqual(flyers[1].arrows,ring(4,'push',2));
+  const arrows=[push(1,2,2),push(0,3,1),push(2,5,2),{...push(3,0,1),kind:'pull'},push(5,1,2)],{nodes,from,got,moves,arrows:own}=flyerOf(arrows);
+  assert.deepEqual([nodes,from,got,moves],[[0,1,2,3,5],[0,1,2,3,4],[1,2,2,1,2],2]);
+  assert.deepEqual(own.map(({src,dst})=>[src,dst]),[[1,2],[0,3],[2,4],[3,0],[4,1]]);
+  assert.equal(flyerOf([]),null);
 });
 test('graphs survive being written and read, and bad text is refused',()=>{
   const graph={nodes:[{name:'A',x:0,y:0},{name:'B',x:120,y:-40.5}],cycle:13,
@@ -216,8 +216,8 @@ test('a dot is who may bring a piston: in the text, in a flyer, and in what a ru
   const text='{"segments":{"A":[0,0],"B":[1,0],"C":[2,0],"dot1":[1,1]},"arrows":["A-dot1","B-dot1","dot1>C 2","C>A 2","C>B 2"]}',graph=read(text);
   assert.equal(write(graph),text);
   for(const bad of ['["A-B","B>C 1"]','["A-dot1","dot1-dot2"]','["A-dot1","B>dot1 1"]','["A-dot1","B-dot1","dot1>A 1"]'])assert.throws(()=>read(`{"arrows":${bad}}`),undefined,bad);
-  const at=name=>graph.nodes.findIndex(node=>node.name===name),[one,...more]=flyersOf(4,graph.arrows.map(arrow=>({...arrow,src:at(arrow.src),dst:at(arrow.dst)})));
-  assert.deepEqual([more,one.nodes,one.dots,one.got,one.arrows[0]],[[],[0,1,2],[[0,1]],[2,2,2],{src:-1,dst:2,kind:'push',moves:2}]);
+  const at=name=>graph.nodes.findIndex(node=>node.name===name),one=flyerOf(graph.arrows.map(arrow=>({...arrow,src:at(arrow.src),dst:at(arrow.dst)})));
+  assert.deepEqual([one.nodes,one.dots,one.got,one.arrows[0]],[[0,1,2],[[0,1]],[2,2,2],{src:-1,dst:2,kind:'push',moves:2}]);
   // A suggestion can give its moves to others, and the dots stay.
   const all=randomChanges({count:3,...one},null,null);
   assert.ok(all.some(change=>change.arrows.some(({src,moves})=>src===-1&&moves===1)));
@@ -242,22 +242,69 @@ test('a dot is who may bring a piston: in the text, in a flyer, and in what a ru
   assert.deepEqual([dots.map(dot=>dot.map(i=>nodes[i].x)),edges.map(({src,dst,kind,moves,ticks})=>[src,nodes[dst].x,kind,moves,ticks]),exact,sure,cycle],[[[5,5]],[[-1,9,'push',1,[2]]],true,false,4]);
 });
 
+test('a flyer that repeats itself in half the cycle that it was drawn with is shown in the whole one',()=>{
+  const run={cycle:4,cycles:100,exact:false,nodes:[{name:'A',moves:1,word:[1,0,0,0]},{name:'B',moves:1,word:[0,0,1,0]}],edges:[{src:0,dst:1,kind:'push',moves:.5,ticks:[2]}]};
+  const got=inCycle(run,8);
+  assert.deepEqual([got.cycle,got.cycles,got.nodes.map(({moves,word})=>[moves,word.join('')]),got.edges],[8,50,[[2,'10001000'],[2,'00100010']],[{src:0,dst:1,kind:'push',moves:1,ticks:[2,6]}]]);
+  assert.deepEqual(inCycle(got,4).nodes,run.nodes); // and back
+  assert.equal(inCycle(run,4),run);assert.equal(inCycle(run,6),run); // 6 is not a cycle of it
+});
+
+test('who shoves another body along gets the arrow, not the piston that fires',()=>{
+  // The piston at 0 pushes the slime. That carries the piston at 3,1, which has the honey right in front of it; the slime at the end is pushed by the honey itself.
+  const cells=flyer({'0,0,0':piston({state:1}),'2,0,0':SLIME|MOVING,'3,0,0':SLIME|MOVING,'3,1,0':piston()|MOVING,'4,1,0':HONEY|MOVING,'5,1,0':SLIME|MOVING},{'0,0,0':['2,0,0','3,0,0','3,1,0','4,1,0','5,1,0']});
+  const {at,bodyOf,bodies}=identify(cells),[move]=movesOf(cells);applyMoves(at,[move],true);
+  const x=b=>bodies[b].x,shoved=[...shovedBy(move,at,bodyOf)].map(([dst,[src,by]])=>[x(src),x(dst),bodyOf[by]<0]);
+  assert.deepEqual(shoved,[[2.5,4,true],[4,5,false]]);
+});
+
+test('one piston that is brought by chance does not hide the cycle of the others',()=>{
+  // A and B move together every 4 ticks. C is pushed 2 ticks later by two pistons in turn: the first one comes with A, the other with A or B.
+  const frame=(ab,c,cells={},lists={})=>serializeFlyer(flyer({'0,0,0':SLIME,'1000,3,0':piston(),'0,5,5':piston(),'0,6,5':piston(),
+    [`${ab},1,0`]:SLIME,[`${ab},1,3`]:HONEY,[`${c},0,2`]:SLIME,[`${ab},0,2`]:piston(),[`${ab},0,4`]:piston(),...cells},lists)).bytes;
+  let ab=5,c=9,random=1;
+  const record=recorder(frame(ab,c));
+  for(let tick=0;tick<600;tick++){
+    let cells={},lists={};
+    if(tick%4===0){
+      random=random*48271%2147483647;ab++;
+      const own=[[`${ab},1,0`,`${ab},0,2`],[`${ab},1,3`]];own[random%2].push(`${ab},0,4`);
+      cells={'0,5,5':piston({state:1}),'0,6,5':piston({state:1})};lists={'0,5,5':own[0],'0,6,5':own[1]};
+    }
+    if(tick%4===2){c++;const by=`${ab},0,${tick%8===2?2:4}`;cells={[by]:piston({state:1})};lists={[by]:[`${c},0,2`]};}
+    record.record(frame(ab,c,cells,lists),[0,0,0]);
+  }
+  const {nodes,dots,edges,exact,sure,cycle}=record.graph();
+  assert.deepEqual([cycle,exact,sure,dots.length,nodes.map(node=>node.moves),edges.map(({src,kind,moves,ticks})=>[src<0,kind,moves,ticks])],[8,true,false,1,[0,2,2,2],[[false,'push',1,[2]],[true,'push',1,[6]]]]);
+});
+
 test('says which arrows go with all moves in a row',()=>{
   // The constructor runs in tools/src/construct/rows.rs; here only what goes there and comes back.
   const sent=[],find=rowsFinder({call:(name,text)=>(sent.push(name,new TextDecoder().decode(text)),true),output:()=>new TextEncoder().encode('{"push":[[1],[]],"pull":[[],[]]}')});
   const got=find(2,[{src:0,dst:1,kind:'push',moves:3},{src:-1,dst:0,kind:'pull',moves:1}],4,12,{dots:[[0,1]]});
   assert.deepEqual(got.push,[[1],[]]);
-  assert.deepEqual(sent,['gc_rows','graph 2 4 12\narrow 1 push 0 3\narrow 0 pull 2 1\ndot 0 1']);
+  assert.deepEqual(sent,['gc_rows','graph 2 4 12 1\narrow 1 push 0 3\narrow 0 pull 2 1\ndot 0 1']);
+  // Parts of moves go there as whole numbers, counted over more cycles.
+  find(2,[{src:0,dst:1,kind:'push',moves:.5},{src:1,dst:0,kind:'pull',moves:.333333}],1,6);
+  assert.equal(sent.at(-1),'graph 2 1 6 6\narrow 1 push 0 3\narrow 0 pull 1 2');
 });
 
 test('a move too many is wrong at its own segment and changes nothing for the others',()=>{
   const arrow=(src,dst,moves,kind='push')=>({src,dst,kind,moves}),arrows=[arrow(0,1,3),arrow(1,0,3),arrow(1,0,2,'pull')];
-  assert.equal(flyersOf(2,arrows)[0].moves,5);
-  const [one]=flyersOf(2,arrows,3);
+  assert.equal(flyerOf(arrows).moves,5);
+  const one=flyerOf(arrows,3);
   assert.deepEqual([one.moves,one.got,withinMoves(one).map(({moves})=>moves)],[3,[5,3],[3,1,2]]);
-  assert.deepEqual(withinMoves(flyersOf(2,arrows,2)[0]).map(({moves})=>moves),[2,0,2]);
+  assert.deepEqual(withinMoves(flyerOf(arrows,2)).map(({moves})=>moves),[2,0,2]);
   assert.deepEqual([evenMoves(2,arrows),evenMoves(2,arrows.slice(0,2)),evenMoves(3,arrows.slice(0,2)),evenMoves(2,[])],[null,3,null,null]);
   const text='{"segments":{"A":[0,0],"B":[1,0]},"arrows":["A>B 3","B>A 4"],"moves":3,"cycle":12}';
   assert.equal(write(read(text)),text);
   assert.throws(()=>read('{"arrows":["A>B 1"],"moves":-1}'),/Bad moves/);
+});
+
+test('every block that a build may be without has an icon in the palette of the editor',()=>{
+  // Without one the whole page stops, and these two files know the names only as text.
+  const [panel,app]=['panel.js','../app.js'].map(file=>readFileSync(new URL(file,import.meta.url),'utf8'));
+  const names=[...panel.match(/^const BLOCKS=.*$/m)[0].matchAll(/\['\w+','([^']+)',/g)].map(found=>found[1]);
+  assert.ok(names.length>8);
+  for(const name of names)assert.ok(app.includes(`label:'${name}'`),name);
 });

@@ -1,8 +1,9 @@
 //! What can be worked out once for a plan, for all its builders: which blocks clash at which offsets, and when a block takes a piston along.
-use super::{Bits, Around, Symmetry, MISSES, Atom, On, Plan, Memory, Role, middle, Job};
+use super::{Bits, Around, Symmetry, MISSES, Atom, On, Plan, Memory, Near, Role, middle, Job};
 use super::joints::{AllJoints, Joints};
-use crate::construct::{physics::World, plan::Share};
-use std::collections::HashMap;
+use super::shared::Carriers;
+use crate::construct::{physics::{Piston, World}, plan::Share};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
@@ -91,8 +92,12 @@ pub(in crate::construct) struct Tables {
     pub(super) apart: Vec<Vec<Option<usize>>>,
     /// Per group and share: how likely a builder tries it, compared with the others, see `likely`.
     pub(super) likely: Vec<Vec<f64>>,
-    /// Per group and share: what its pistons need around them, without power through glue of another segment and with it.
-    pub(super) around: Vec<Vec<[OnceLock<Around>; 2]>>,
+    /// Are there any pairs of pistons in different chunks?
+    pub(super) pairs: bool,
+    /// Per group and share: what its pistons need around them.
+    pub(super) around: Vec<Vec<OnceLock<Around>>>,
+    /// Per shared redstone block of the plan, from the last one back: the glue that can take it along.
+    holds: Vec<OnceLock<Carriers>>,
     /// See `Symmetry::round`.
     pub(super) symmetries: OnceLock<Vec<Arc<Symmetry>>>,
     /// See `Symmetry::steps`.
@@ -101,7 +106,7 @@ pub(in crate::construct) struct Tables {
     pub(super) misses: Mutex<[usize; MISSES.len()]>,
 }
 
-/// Number of an atom in the tables: the kinds of block per segment, then the pistons, so many, and then the relays.
+/// Number of an atom in the tables: the kinds of block per segment, then the pistons, so many, the power of those that are redstone blocks, and then the relays.
 pub(in crate::construct) fn code(n: usize, pistons: usize, atom: Atom) -> usize {
     match atom {
         Atom::Glue(s) => s,
@@ -112,7 +117,8 @@ pub(in crate::construct) fn code(n: usize, pistons: usize, atom: Atom) -> usize 
         Atom::Slick(s) => 5 * n + s,
         Atom::Wire(s) => 6 * n + s,
         Atom::Piston(q) => BLOCKS * n + q,
-        Atom::Through(r) => BLOCKS * n + pistons + r,
+        Atom::Shared(q) => BLOCKS * n + pistons + q,
+        Atom::Through(r) => BLOCKS * n + 2 * pistons + r,
     }
 }
 /// Kinds of block in there.
@@ -156,9 +162,19 @@ impl Tables {
             (0..clock).map(move |k| ticks.word(k))
         }).collect()))) };
         // Of the ways that it can go when it fires at some tick it takes only one: those count as one.
-        let rides = plan.world.pistons.iter().map(|q| q.firings().map(|roles| match roles {
-            [role] => ride(role),
-            _ => roles.iter().map(&mut ride).reduce(|a, b| Arc::new(a.iter().zip(b.iter()).map(|(a, b)| a | b).collect())).expect("it fires"),
+        // Thousands of pistons have the same ways, in any order, and others that have different ways still end up with the same table: each is there once.
+        let (mut ways, mut tables) = (HashMap::new(), HashSet::new());
+        let rides = plan.world.pistons.iter().map(|q| q.firings().map(|roles| {
+            let mut all: Vec<Arc<Vec<u64>>> = roles.iter().map(&mut ride).collect();
+            all.sort_by_key(Arc::as_ptr);
+            all.dedup_by_key(|a| Arc::as_ptr(a));
+            if let [one] = &all[..] { return Arc::clone(one); }
+            Arc::clone(ways.entry(all.iter().map(Arc::as_ptr).collect::<Vec<_>>()).or_insert_with(|| {
+                let mut sum = Vec::clone(&all[0]);
+                all[1..].iter().for_each(|one| sum.iter_mut().zip(one.iter()).for_each(|(a, b)| *a |= b));
+                let sum = Arc::new(sum);
+                tables.get(&sum).cloned().unwrap_or_else(|| { tables.insert(Arc::clone(&sum)); sum })
+            }))
         }).collect()).collect();
         // Atoms in the order of `code`.
         // Even numbers are blocks, odd ones pistons.
@@ -166,7 +182,10 @@ impl Tables {
             Sort { kind: number(&memory.blocks, (i / n, plan.world.segments[i % n].moves.clone(), Bits::default(), 0)), segments: [(i % n) as u32; 2], column: u32::MAX, carriers: Bits::default() }
         }).collect();
         let going: Vec<Bits> = (0..plan.world.c).map(|t| (0..n).filter(|&s| plan.world.segments[s].goes(t)).collect()).collect();
+        // What goes along with anything is the same for all segments.
+        let shared = |q: &Piston, what: usize| Sort { kind: number(&memory.blocks, (BLOCKS + what, q.roles[0].track.moves.clone(), Bits::default(), 0)), segments: [u32::MAX; 2], column: u32::MAX, carriers: Bits::default() };
         kinds.extend(plan.world.pistons.iter().zip(&plan.spots).map(|(q, spot)| {
+            if q.is_shared() { return shared(q, 2); }
             let mut carriers = Bits::default();
             for (carry, going) in q.roles.iter().flat_map(|r| r.carry.iter().zip(&going)) {
                 carry.iter().for_each(|s| carriers.add(s));
@@ -176,6 +195,8 @@ impl Tables {
             }
             Sort { kind: 2 * spot.kind as u64 + 1, segments: [spot.source as u32, q.victim as u32], column: q.column as u32, carriers }
         }));
+        // Only those of them have power, but the numbers go by all.
+        kinds.extend(plan.world.pistons.iter().map(|q| if q.is_shared() { shared(q, 3) } else { Sort { kind: 0, segments: [u32::MAX; 2], column: u32::MAX, carriers: Bits::default() } }));
         kinds.extend(plan.world.relays.iter().map(|l| {
             let of = |s: usize| plan.world.segments[s].moves.clone();
             Sort { kind: number(&memory.blocks, (BLOCKS + usize::from(l.on == On::Pulse), of(l.from), of(l.to), l.ahead)), segments: [l.from as u32, l.to as u32], column: u32::MAX, carriers: Bits::default() }
@@ -185,13 +206,13 @@ impl Tables {
             share.spots.iter().all(|&s| !plan.spots[s].same && plan.spots[s].source == source).then_some(source)
         }).collect()).collect();
         let likely = plan.groups.iter().map(|g| g.shares.iter().map(|share| likely(plan, share)).collect()).collect();
-        let around = plan.groups.iter().map(|g| g.shares.iter().map(|_| [OnceLock::new(), OnceLock::new()]).collect()).collect();
+        let around = plan.groups.iter().map(|g| g.shares.iter().map(|_| OnceLock::new()).collect()).collect();
         // What is known from a plan with shorter or longer sets does not help.
         let words = plan.world.words();
         if memory.clashes.read().unwrap().words != words {
             memory.clashes = Arc::new(RwLock::new(Clashing { words, ..Clashing::default() }));
         }
-        let mut tables = Tables { n, spots: plan.spots.len(), kinds, found: memory.clashes.clone(), blocks: memory.blocks.clone(), joined: Mutex::default(), words, middle: middle(words), rides, clock, near, touch: vec![], apart, likely, around, symmetries: OnceLock::new(), steps: OnceLock::new(), misses: Mutex::default() };
+        let mut tables = Tables { n, spots: plan.spots.len(), kinds, found: memory.clashes.clone(), blocks: memory.blocks.clone(), joined: Mutex::default(), words, middle: middle(words), rides, clock, near, touch: vec![], apart, likely, pairs: plan.groups.iter().flat_map(|g| &g.shares).any(|share| share.race.is_some()), around, holds: plan.shared().map(|_| OnceLock::new()).collect(), symmetries: OnceLock::new(), steps: OnceLock::new(), misses: Mutex::default() };
         tables.touch = tables.touches(plan, None);
         tables
     }
@@ -235,9 +256,22 @@ impl Tables {
         found.known.insert(key, from);
     }
 
-    pub(super) fn around(&self, plan: &Plan, job: Job, rich: bool) -> &Around {
+    /// The glue that can take the shared redstone block q along and is never in its way.
+    pub(super) fn holds(&self, plan: &Plan, q: usize) -> &Carriers {
+        self.holds[self.spots - 1 - q].get_or_init(|| {
+            let (world, piston) = (&plan.world, &plan.world.pistons[q]);
+            (0..self.n).flat_map(|segment| [false, true].map(move |side| (segment, side))).flat_map(|(segment, side)| {
+                let mut found: BTreeMap<i32, Bits> = BTreeMap::new();
+                for (d, t) in world.carriers(segment, &piston.roles[0], side) { found.entry(d as i32 - world.reach()).or_default().add(t); }
+                found.into_iter().filter(move |&(dx, _)| world.trouble(Atom::Glue(segment), piston, side, dx).next().is_none())
+                    .map(move |(dx, ticks)| (Near { segment, side, dx }, ticks))
+            }).collect()
+        })
+    }
+
+    pub(super) fn around(&self, plan: &Plan, job: Job) -> &Around {
         let share = &plan.groups[job.0].shares[job.1];
-        self.around[job.0][job.1][usize::from(rich)].get_or_init(|| Around::new(plan, &share.spots, rich, &self.rides))
+        self.around[job.0][job.1].get_or_init(|| Around::new(plan, &share.spots, &self.rides))
     }
 
     /// The offsets at which glue of these segments sticks together only if it is the same, in the same lane and beside it.

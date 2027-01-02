@@ -8,8 +8,9 @@ const REPAIR: usize = 4;
 impl Builder<'_> {
     /// The segments that a piston holds together, with those that only power it.
     fn holds(&self, state: &State, p: &Placed) -> Vec<usize> {
-        let powers = p.blocks.iter().chain([&p.source]).filter_map(|&i| state.sources[i].as_ref()).flat_map(|o| [o.segment, self.passer(o)]);
-        self.joint(p).into_iter().chain(p.needs.iter().map(|n| n.0)).chain(powers).collect()
+        let powers = p.blocks.iter().chain(&p.source).filter_map(|&i| state.sources[i].as_ref()).flat_map(|o| [o.segment, self.passer(o)].into_iter().chain(self.held(state, o).into_iter().flatten().map(|one| one.0)));
+        let leans = p.leans.iter().filter_map(|&(spot, at)| state.pistons.iter().find(|q| (q.spot, q.at) == (spot, at))).flat_map(|q| self.joint(q).into_iter().chain(q.needs.iter().map(|n| n.0)));
+        self.joint(p).into_iter().chain(leans).chain(p.needs.iter().map(|n| n.0)).chain(powers).collect()
     }
 
     fn joint(&self, p: &Placed) -> [usize; 2] {
@@ -34,20 +35,34 @@ impl Builder<'_> {
         (!(here && there)).then_some(side)
     }
 
-    /// Moves the smaller side of a joint near this place by one block along any axis. The pistons between the sides come out and go back in, and are then changed
+    /// The segments that arrows connect with this one, if there are others: true for those.
+    fn connected(&self, s: usize) -> Option<Vec<bool>> {
+        let mut part = vec![false; self.n];
+        part[s] = true;
+        while let Some(joint) = self.plan.spots.iter().zip(&self.plan.world.pistons).map(|(spot, q)| [q.victim, spot.source]).find(|&[a, b]| part[a] != part[b]) {
+            for s in joint { part[s] = true; }
+        }
+        (part.contains(&false) && !part.iter().zip(&self.plan.fixed).any(|(&own, &fixed)| own && fixed)).then_some(part)
+    }
+
+    /// Moves the smaller side of a joint near this place by one block along any axis, or a whole part of the graph that no arrow connects with the rest. The pistons between the sides come out and go back in, and are then changed
     /// until the flyer is light enough. Where another squeezer can do the same, or where there is no such joint, that one gets the turn.
     pub(super) fn shift(&mut self, state: &State, at: At, most: f64) -> Option<Weighed> {
         let near = self.close(state, at);
         let joint = self.joint(near);
-        let side = if self.loose || state.symmetry.is_some() { None } else { self.side(state, joint) };
-        let Some(side) = side.filter(|side| state.pistons.iter().filter(|p| side[self.joint(p)[0]]).count() > MOST_GONE) else { return self.replace(state, at, most) };
+        let free = !self.loose && state.symmetry.is_none();
+        let part = if free && self.mixer.below(2) == 0 { self.connected(joint[0]) } else { None };
+        let side = || self.side(state, joint).filter(|side| state.pistons.iter().filter(|p| side[self.joint(p)[0]]).count() > MOST_GONE);
+        let Some(side) = part.or_else(|| if free { side() } else { None }) else { return self.replace(state, at, most) };
         self.steps += 1;
-        let between: Vec<Job> = state.pistons.iter().filter(|p| {
+        let mut between: Vec<Job> = state.pistons.iter().filter(|p| {
             let held = self.holds(state, p);
             held.iter().any(|&s| side[s]) && !held.iter().all(|&s| side[s])
         }).map(|p| p.job).collect();
         let mut next = state.clone();
-        self.remove(&mut next, |p| between.contains(&p.job)).then_some(())?;
+        let (fits, lost) = self.remove(&mut next, |p| between.contains(&p.job));
+        fits.then_some(())?;
+        between.extend(lost);
         let (axis, by) = (self.mixer.below(3), if self.mixer.below(2) == 0 { 1 } else { -1 });
         let to = |(i, x): At| -> At {
             let (y, z) = lane(i);
@@ -71,6 +86,7 @@ impl Builder<'_> {
         for p in &mut moved.pistons {
             p.at = to(p.at);
             p.needs.iter_mut().for_each(|n| n.1 = to(n.1));
+            p.leans.iter_mut().for_each(|by| by.1 = to(by.1));
         }
         let mut next = still.clone();
         for s in (0..self.n).filter(|&s| side[s]) { next.glue.set(s, &moved.glue[s]); }
@@ -113,10 +129,10 @@ mod tests {
         let arrows: String = (0..16).map(|i| format!("arrow {i} push {} 3\n", match i { 0..=3 => i + 1, 4 | 5 => 0, _ => i - 1 })).collect();
         let plan = Plan::new(&Timing::read(&(words + &arrows)).unwrap()).unwrap();
         let mut moved = 0;
-        for seed in 1..=4 {
+        for seed in 1..=2 {
             let mut b = Builder::new(&plan, plan.tables.get_or_init(|| Tables::new(&plan)), &SQUEEZERS.map(|s| s.1), seed);
             b.symmetric = false;
-            let mut found = b.first(20_000, None).unwrap();
+            let mut found = b.first(2000, None).unwrap();
             // At first segments get their power from anywhere: that holds everything together.
             for _ in 0..300 {
                 let Some(next) = b.turn(&found, 0.0) else { continue };

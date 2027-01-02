@@ -43,7 +43,8 @@ the updater, but only standard 10,000-tick measurements appear in the chart.
 
 ## Add a flyer
 
-The bank standard is speed: 80/80 RNG/phase cases clean and reaching the flyer's distance at 10,000 ticks
+The bank standard is speed: 80 of 80 random states lose no block and reach the flyer's distance at 10,000 ticks.
+The flyer stays where it is saved between the chunks: one that needs a border at some place is fine. Pushes may fail.
 (exact recurrence is optional extra evidence, `samples --distance D`). To bank a flyer:
 `python scripts/bank_add.py FLYER --name NAME [--dry-run]`.
 This script and `update_bank.py` also write the table of records in the README again.

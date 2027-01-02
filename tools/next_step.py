@@ -14,7 +14,8 @@ from scipy.optimize import minimize
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import graphs
 
-REFERENCE = 12_000  # steps, the fewest that are worth it, counted for a flyer of 10 segments as `graph-construct` does
+REFERENCE = 12_000  # steps, what the level of a graph is about, counted for a flyer of 10 segments as `graph-construct` does
+FEWEST = REFERENCE // 9  # steps of the shortest builds: they already tell most of what a build of REFERENCE steps does
 USUAL = 20  # segments
 NODES, WEIGHTS = np.polynomial.hermite_e.hermegauss(11)
 WEIGHTS = WEIGHTS / WEIGHTS.sum()
@@ -108,14 +109,17 @@ class Learned:
         before = np.array([*self.curve, self.large, math.log(self.luck), math.log(self.own), math.log(0.7), math.log(self.wrong)])
         doubt = np.array([self.unsure, 0.05, 0.2, 0.4, 0.5, 0.5, 0.4])
 
+        def tame(p):
+            return np.clip(p, before - 9 * doubt, before + 9 * doubt)  # the search for the best ones may try anything
+
         def with_(p):
-            p = np.clip(p, before - 9 * doubt, before + 9 * doubt)  # the search for the best ones may try anything
+            p = tame(p)
             return dataclasses.replace(self, curve=(float(min(-0.01, p[0])), float(p[1])), large=float(min(0, p[2])), luck=math.exp(p[3]), own=math.exp(p[4]), wrong=math.exp(max(0, p[6])))
 
         def unlikely(p):
             learned = with_(p)
             shift, noise = learned.lighter(steps, size), [learned.noise(steps, side) for side in (-1, 1)]
-            middle, variance = first - shift[:len(builds)], np.full(len(builds), math.exp(2 * p[5]))
+            middle, variance = first - shift[:len(builds)], np.full(len(builds), math.exp(2 * tame(p)[5]))
             total = float((((p - before) / doubt) ** 2).sum() / 2)
             for start, end in ends:
                 n = end - start

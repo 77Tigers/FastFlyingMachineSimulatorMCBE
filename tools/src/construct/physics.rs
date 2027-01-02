@@ -12,7 +12,7 @@ pub fn middle(words: usize) -> i32 {
     32 * words as i32 - 1
 }
 /// The segments that may carry a piston at some tick.
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct Carry {
     /// All that move then may.
     pub any: bool,
@@ -59,6 +59,9 @@ impl std::fmt::Debug for Carry {
 }
 
 use super::bits::Bits;
+use super::borders::Heading;
+use super::layout::Kind;
+use super::plan::passer;
 
 /// When something moves: one step at each tick of `moves`, repeated every `c` ticks.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -114,7 +117,20 @@ pub enum Atom {
     /// Glue (or another `Wire`) that an observer or a lightning rod of another segment faces now and then, and then it powers what is around it: the number of
     /// both in `World::relays`. It stands for the `Point` of that observer too.
     Through(usize),
+    /// Powers every piston beside it, as a redstone block does: one that goes along with different segments in turn, see `Piston::shared`. That block itself is a
+    /// `Piston` of this number.
+    Shared(usize),
     Piston(usize),
+}
+
+/// So long after it fired a piston can be moved.
+const IN: i32 = 4;
+
+impl Atom {
+    /// Does it power pistons?
+    pub fn is_power(self) -> bool {
+        matches!(self, Atom::Power(..) | Atom::Point(..) | Atom::Through(_) | Atom::Shared(_))
+    }
 }
 
 /// How far a piston is, so many ticks after it fired: 0 it fires, 1 it is out, for as long as power holds it there, 2 it retracts, 3 it comes in. From 4 on
@@ -153,7 +169,7 @@ impl Shot {
 }
 
 /// One way a piston can spend a cycle.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Role {
     pub track: Track,
     /// In the order of the cycle. In a long cycle there is time for more than one, each time at the same block of its victim.
@@ -166,9 +182,16 @@ pub struct Role {
     pub wait: Bits,
     /// Ticks at which it shoves its victim: it is right behind that and in, and goes along with its source. The victim has to move then too.
     pub shoves: Bits,
+    /// It fires just when this segment goes, which would take it along: of two pistons in different chunks one fires before its carrier goes, and the other goes along, see `Layout::borders`.
+    pub leaves: Option<usize>,
 }
 
 impl Role {
+    /// The same with new numbers for the segments.
+    #[must_use]
+    pub fn renamed(&self, names: impl Fn(usize) -> Option<usize>) -> Self {
+        Role { carry: self.carry.iter().map(|c| c.renamed(&names)).collect(), leaves: self.leaves.and_then(&names), ..self.clone() }
+    }
     pub fn at(&self, t: i32) -> i32 {
         self.x + self.track.made(t)
     }
@@ -194,14 +217,15 @@ impl Role {
         let by = |back: i32| self.carry[(shot.fire - back).rem_euclid(self.track.c) as usize].iter().filter(|&s| s != victim).collect::<Bits>();
         (1..self.track.c).map(by).find(|all| !all.is_empty())
     }
-    /// Ticks since it fired, 0..c, where it is still 1 for as long as power keeps it out.
+    /// Ticks since it fired, 0..c, where it is still 1 for as long as power keeps it out. What never fires can always be moved.
     pub fn since(&self, t: i32) -> i32 {
+        if self.shots.is_empty() { return IN; }
         let shot = self.last(t);
         since((t - shot.fire).rem_euclid(self.track.c), shot.hold)
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Piston {
     pub sticky: bool,
     /// +1 or -1: the x direction it faces.
@@ -209,14 +233,25 @@ pub struct Piston {
     pub victim: usize,
     /// Pistons of one column swap roles at random, so two of them never have the same one.
     pub column: usize,
+    /// None: it is no piston, but a block that is right behind the victim. That pushes it along when it moves itself.
     /// In a real flyer there may be several for one tick at which it fires: then it depends on the order of updates where it goes along.
     pub roles: Vec<Role>,
 }
 
 impl Piston {
-    /// The same on a clock that starts t ticks later, 0..c, and how much further it is then.
+    /// A redstone block that moves like this, whoever takes it along: like a piston, but it never fires. `victim` is one of those that do.
+    pub fn shared(track: Track, victim: usize, column: usize) -> Self {
+        let carry = (0..track.c).map(|t| Carry { any: track.goes(t), ..Carry::default() }).collect();
+        Piston { sticky: false, face: 1, victim, column, roles: vec![Role { track, shots: vec![], x: 0, carry, wait: Bits::default(), shoves: Bits::default(), leaves: None }] }
+    }
+    pub fn is_shared(&self) -> bool {
+        self.roles.first().is_some_and(|role| role.shots.is_empty())
+    }
+    /// The same on a clock that starts t ticks later, 0..c, with its roles in the order of that, and how much further it is then.
     pub fn later(&self, c: i32, t: i32) -> (Self, i32) {
-        let (mut out, first) = (self.clone(), self.roles[0].at(t));
+        let mut out = self.clone();
+        out.roles.sort_by_key(|role| (role.shots.iter().map(|shot| shot.later(c, t).fire).min(), Track::later(c, &role.track.moves, t)));
+        let first = out.roles[0].at(t);
         for r in &mut out.roles {
             (r.x, r.shots) = (r.at(t) - first, Shot::all_later(c, &r.shots, t));
             r.track = Track::new(c, Track::later(c, &r.track.moves, t));
@@ -228,12 +263,13 @@ impl Piston {
 
     /// Its roles, those with the same tick at which it fires together: they come one after the other.
     pub fn firings(&self) -> impl Iterator<Item = &[Role]> {
-        self.roles.chunk_by(|a, b| a.fire() == b.fire())
+        self.roles.chunk_by(|a, b| a.shots.first().map(|shot| shot.fire) == b.shots.first().map(|shot| shot.fire))
     }
 
     /// At the start of tick t it may still be on its way, or not be back in yet. If something takes it along then, it depends on the order of updates
     /// whether it goes. Is that so for this role, and can it do the other thing as well?
     pub fn either(&self, role: &Role, t: i32) -> bool {
+        if role.shots.is_empty() { return false; }
         let fire = role.last(t).fire;
         let before = |o: &Role| (0..(t - fire).rem_euclid(role.track.c)).all(|k| o.track.goes(fire + k) == role.track.goes(fire + k));
         (role.since(t) == 3 || role.since(t) > 3 && role.track.goes(t - 1))
@@ -244,6 +280,7 @@ impl Piston {
 #[derive(Clone)]
 pub struct World {
     pub c: i32,
+    pub heading: Heading,
     pub segments: Vec<Track>,
     /// Segments with the same material stick together.
     pub slime: Vec<bool>,
@@ -264,7 +301,7 @@ pub struct Joint {
     pub blocks: Option<usize>,
 }
 
-/// What an observer or a lightning rod faces, when that belongs to another segment.
+/// What an observer or a lightning rod faces, when that is not glue of its own segment.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Link {
     pub from: usize,
@@ -277,7 +314,7 @@ pub struct Link {
 impl World {
     /// Only segments that move like this, all of slime.
     pub fn new(c: i32, segments: Vec<Track>) -> Self {
-        World { c, slime: vec![true; segments.len()], segments, pistons: vec![], together: vec![], relays: vec![] }
+        World { c, heading: Heading::Sideways, slime: vec![true; segments.len()], segments, pistons: vec![], together: vec![], relays: vec![] }
     }
 
     pub fn powers(&self, z: usize, on: On, t: i32) -> bool {
@@ -287,8 +324,32 @@ impl World {
         }
     }
 
+    /// Can an observer or a lightning rod face this block? Not if that is in its way at some other moment on every side. `joined`: when one stroke moves both
+    /// whenever both move.
+    pub fn may_face(&self, link: Link, kind: Kind, joined: bool) -> bool {
+        if link.from == link.to {
+            return true;
+        }
+        let (from, to) = (&self.segments[link.from], &self.segments[link.to]);
+        let together = from.moves.clone().and(&to.moves).iter().filter(|_| joined).map(|tick| Joint { of: 0, with: 1, tick, blocks: None }).collect();
+        let both = World { together, ..World::new(self.c, vec![from.clone(), to.clone()]) };
+        (0..6).any(|d| {
+            let ((y, z), x) = super::layout::step((0, 0), link.ahead, d);
+            !both.clashes(passer(kind, 1), Atom::Solid(0), (y, z) != (0, 0), x)
+        })
+    }
+
+    /// The ticks at which a block of segment s pushes one of segment v, without a piston, if that is `d` further at tick 0. None if it never does, or would also
+    /// push when v has to stay.
+    pub fn bumps(&self, s: usize, v: usize, d: i32) -> Option<Bits> {
+        let (own, other) = (&self.segments[s], &self.segments[v]);
+        let gap = |t: i32| d + other.made(t) - own.made(t);
+        let hits: Bits = (0..self.c).filter(|&t| own.goes(t) && gap(t) == 1).map(|t| t as usize).collect();
+        (!hits.is_empty() && hits.within(&other.moves) && (0..self.c).all(|t| gap(t) >= 1)).then_some(hits)
+    }
+
     /// May a piston move blocks of both segments at tick t?
-    fn joined(&self, s: usize, f: usize, t: i32) -> bool {
+    pub fn joined(&self, s: usize, f: usize, t: i32) -> bool {
         let mut now = self.together.iter().filter(|j| j.tick == t as usize);
         // Both may be shoved by a third one.
         s == f || now.clone().any(|j| (j.of, j.with) == (s, f) || (j.of, j.with) == (f, s) || j.with == s && now.any(|k| (k.of, k.with) == (j.of, f)))
@@ -298,6 +359,7 @@ impl World {
     fn live(&self, a: Atom, t: i32) -> bool {
         match a {
             Atom::Power(z, on) | Atom::Point(z, on) => self.powers(z, on, t),
+            Atom::Shared(q) => !self.pistons[q].roles[0].track.goes(t - 1),
             Atom::Through(r) => {
                 let Link { from, on, to, ahead } = self.relays[r];
                 self.powers(from, on, t) && !self.segments[to].goes(t - 1) && ahead + self.segments[from].made(t) == self.segments[to].made(t)
@@ -360,6 +422,7 @@ impl World {
     fn made(&self, a: Atom, i: usize, t: i32) -> i32 {
         match a {
             Atom::Piston(q) => self.pistons[q].roles[i].at(t),
+            Atom::Shared(q) => self.pistons[q].roles[0].at(t),
             Atom::Through(r) => self.segments[self.relays[r].to].made(t),
             Atom::Glue(s) | Atom::Solid(s) | Atom::Slick(s) | Atom::Wire(s) | Atom::Power(s, _) | Atom::Point(s, _) => self.segments[s].made(t),
         }
@@ -367,7 +430,9 @@ impl World {
 
     /// The same for one offset.
     pub fn clashes(&self, a: Atom, b: Atom, side: bool, d: i32) -> bool {
-        d.abs() <= self.reach() && self.bad(a, b, side, d)
+        // Pistons side by side do nothing to each other.
+        let apart = side && matches!((a, b), (Atom::Piston(_), Atom::Piston(_)));
+        !apart && d.abs() <= self.reach() && self.bad(a, b, side, d)
     }
 
     fn bad(&self, a: Atom, b: Atom, side: bool, d: i32) -> bool {
@@ -376,9 +441,10 @@ impl World {
 
     /// Does it go wrong at tick t, when a piston among them has this role?
     fn bad_then(&self, (a, i): (Atom, usize), (b, j): (Atom, usize), side: bool, d: i32, t: i32) -> bool {
-        use Atom::{Power, Point, Through, Glue, Solid, Slick, Wire, Piston};
+        use Atom::{Power, Point, Through, Shared, Glue, Solid, Slick, Wire, Piston};
         match (a, b) {
-            (Power(..) | Point(..) | Through(_), Power(..) | Point(..) | Through(_)) => false,
+            (Power(..) | Point(..) | Through(_) | Shared(_), Power(..) | Point(..) | Through(_) | Shared(_)) => false,
+            (Shared(_), Glue(_) | Solid(_) | Slick(_) | Wire(_)) | (Glue(_) | Solid(_) | Slick(_) | Wire(_), Shared(_)) => false,
             (Through(r), Glue(s) | Wire(s)) => {
                 let Link { from, on, to, ahead } = self.relays[r];
                 s != from && !side && (s, d) != (to, 0) && self.powers(from, on, t) && d + self.segments[s].made(t) == ahead + self.segments[from].made(t)
@@ -396,7 +462,7 @@ impl World {
             (Glue(_) | Wire(_), Point(..)) => self.bad_then((b, j), (a, i), side, -d, t),
             (Piston(q), Piston(p)) => {
                 let (q, p) = (&self.pistons[q], &self.pistons[p]);
-                !(side || q.column == p.column && i == j) && pistons_clash(q, &q.roles[i], p, &p.roles[j], d, t)
+                !(side || q.column == p.column && i == j && !q.is_shared()) && pistons_clash(q, &q.roles[i], p, &p.roles[j], d, t)
             }
             (Piston(_), _) => self.bad_then((b, j), (a, i), side, -d, t),
             (_, Piston(q)) => self.piston_clash(a, &self.pistons[q], &self.pistons[q].roles[j], side, -d, t),
@@ -412,7 +478,9 @@ impl World {
                 let (one, two) = (&self.segments[s], &self.segments[f]);
                 let (gap, go, too) = (d + two.made(t) - one.made(t), one.goes(t), two.goes(t));
                 let touch = if side { gap == 0 } else { gap.abs() == 1 };
-                (!side && gap == 0) || !self.joined(s, f, t) && (!side && (go && gap == 1 || too && gap == -1)
+                // Glue that sticks together is one segment, also if one stroke always moves both.
+                let whole = matches!((a, b), (Glue(_), Glue(_))) && sticks(a, b) && touch && (go || too);
+                (!side && gap == 0) || whole || !self.joined(s, f, t) && (!side && (go && gap == 1 || too && gap == -1)
                     || touch && (go && sticks(a, b) || too && sticks(b, a)))
             }
         }
@@ -421,20 +489,16 @@ impl World {
     /// `d`: x of the block `a` minus x of the piston, at tick 0. Both positions are as of the start of tick t.
     fn piston_clash(&self, a: Atom, q: &Piston, role: &Role, side: bool, d: i32, t: i32) -> bool {
         let (since, goes) = (role.since(t), role.track.goes(t));
-        let seg = match a {
-            Atom::Glue(s) | Atom::Solid(s) | Atom::Slick(s) | Atom::Power(s, _) | Atom::Point(s, _) => s,
-            Atom::Through(r) => self.relays[r].to,
-            Atom::Wire(_) | Atom::Piston(_) => unreachable!(),
-        };
-        let gap = d + self.segments[seg].made(t) - role.at(t);
+        let gap = d + self.made(a, 0, t) - role.at(t);
         let beside = if side { gap == 0 } else { gap.abs() == 1 };
         match a {
-            Atom::Power(..) | Atom::Point(..) | Atom::Through(_) => {
+            Atom::Power(..) | Atom::Point(..) | Atom::Through(_) | Atom::Shared(_) => {
                 // Power matters when it starts to retract, and while it waits.
-                let matters = since == 2 || (since > 3 && !role.wait.has(t as usize));
+                let matters = !role.shots.is_empty() && (since == 2 || since > 3 && !role.wait.has(t as usize));
                 matters && !role.track.goes(t - 1) && self.wakes(a, q.face, side, gap, t)
             }
-            _ => {
+            Atom::Wire(_) | Atom::Piston(_) => unreachable!(),
+            Atom::Glue(seg) | Atom::Solid(seg) | Atom::Slick(seg) => {
                 let (go, own) = (self.segments[seg].goes(t), seg == q.victim);
                 let carry = &role.carry[t as usize];
                 let alone = !carry.any && carry.iter().next().is_some() && carry.iter().all(|s| self.joined(s, seg, t));
@@ -455,7 +519,7 @@ impl World {
                 let takes = go && if matches!(a, Atom::Glue(_)) { beside } else { !side && gap == -1 };
                 takes
                     && match since {
-                        0 => q.sticky || !own,
+                        0 => (q.sticky || !own) && role.leaves != Some(seg),
                         1 | 2 => false,
                         _ if goes && role.carry[t as usize].has(seg) => since == 3 && !q.either(role, t),
                         _ => !q.either(role, t),
@@ -526,6 +590,13 @@ impl World {
         }).map(|t| t as usize).collect()
     }
 
+    /// Does block `a` go away just when the piston fires in this role, while it would take that along? `d` as in `piston_clash`.
+    pub fn leaves(&self, a: Atom, role: &Role, side: bool, d: i32) -> bool {
+        let (Atom::Glue(s) | Atom::Solid(s) | Atom::Slick(s), Some(shot)) = (a, role.shots.first()) else { return false };
+        let (glue, gap) = (matches!(a, Atom::Glue(_)), d + self.segments[s].made(shot.fire) - role.at(shot.fire));
+        self.segments[s].goes(shot.fire) && !role.track.goes(shot.fire) && if side { glue && gap == 0 } else { gap == -1 || glue && gap == 1 }
+    }
+
     /// Where glue of segment s carries the piston in this role, and when: offsets, counted from -reach, and ticks.
     pub fn carriers(&self, s: usize, role: &Role, side: bool) -> Vec<(usize, usize)> {
         let gaps = if side { &[0][..] } else { &[-1, 1] };
@@ -542,12 +613,8 @@ impl World {
 
     /// Does it when the piston fires this shot, and as long as it has to stay out?
     pub fn fires_for(&self, shot: Shot, a: Atom, q: &Piston, role: &Role, side: bool, d: i32) -> bool {
-        let z = match a {
-            Atom::Power(z, _) | Atom::Point(z, _) => z,
-            Atom::Through(r) => self.relays[r].to,
-            _ => return false,
-        };
-        [shot.fire].into_iter().chain(shot.fire + 2..shot.back()).all(|t| self.feeds(a, q.face, side, d + self.segments[z].made(t) - role.at(t), t))
+        if !a.is_power() { return false; }
+        [shot.fire].into_iter().chain(shot.fire + 2..shot.back()).all(|t| self.feeds(a, q.face, side, d + self.made(a, 0, t) - role.at(t), t))
     }
 
     /// The x, compared with the piston's, both at tick 0, of a block of segment z that is `gap` further than the piston when that fires for the first time.
@@ -572,10 +639,14 @@ fn pistons_clash(q: &Piston, qr: &Role, p: &Piston, pr: &Role, d: i32, t: i32) -
     let gap = d + pr.at(t) - qr.at(t);
     let one = |q: &Piston, qr: &Role, pr: &Role, gap: i32| {
         let (since, i) = (qr.since(t), t as usize);
-        (since <= 2 && (gap == q.face || (pr.track.goes(t) && gap + 1 == q.face)))
+        let (own, other) = (&qr.carry[i], &pr.carry[i]);
+        // One that is in can be pushed along by one that goes, whatever carries it besides, or by one that fires if only the victim of that carries it.
+        let ready = pr.track.goes(t) && pr.since(t) > 3 && !pr.track.goes(t - 1);
+        let along = ready && (other.any || !own.any && own.iter().all(|s| other.has(s)));
+        let through = ready && since == 0 && !q.sticky && (if other.any { other.has(q.victim) } else { other.alone() == Some(q.victim) });
+        (since <= 2 && ((gap == q.face && !through) || (pr.track.goes(t) && gap + 1 == q.face)))
             || (q.sticky && since == 2 && gap == 2 * q.face)
-            || (qr.track.goes(t) && gap == 1
-                && !(pr.track.goes(t) && qr.carry[i].alone().is_some() && qr.carry[i].alone() == pr.carry[i].alone()))
+            || (qr.track.goes(t) && gap == 1 && !along)
     };
     let arms = qr.since(t) <= 2 && pr.since(t) <= 2 && gap + p.face == q.face;
     gap == 0 || arms || one(q, qr, pr, gap) || one(p, pr, qr, -gap)

@@ -13,7 +13,7 @@ const USAGE: &str = "usage: fastflyer-research
   batch DIR [TICKS=160]
   screen DIR [TICKS=160] [--out CSV] [--jobs N]
   verify FILE [TICKS=10000] --period N --advance DX
-  samples FILE --distance D --out CSV [--ticks 10000] [--jobs N]   (pass = clean and distance >= D)
+  samples FILE --distance D --out CSV [--ticks 10000] [--jobs N]   (pass = no block lost and distance >= D)
   samples FILE --period N --advance DX --out CSV [--ticks 10000] [--jobs N]   (pass = exact recurrence)
            add --period/--advance to --distance for the exact columns as extra information; --exact makes pass = exact
   repeat FILE [TICKS=10000] --period N --advance DX   (after how many periods, up to 4, the flyer is exactly the same again, from which tick on)
@@ -351,11 +351,13 @@ fn samples(
     jobs: usize,
 ) -> Result<()> {
     let (period, advance) = (contract.map(|c| c.0), contract.map(|c| c.1));
+    let flyer = Flyer::load(file)?;
+    let cases = sample_cases(flyer.phase_x, flyer.phase_z);
     let mut w = File::create(out)?;
     writeln!(w, "rng,phase_x,phase_z,limit,distance,extension_failures,movement_failures,conservation_mismatch_ticks,max_successful_action,boundaries,initial_matches,consecutive_matches,displacement_mismatches,pass")?;
     let (mut passed, mut first_bad) = (0, None);
     par_map_ordered(
-        &sample_cases(),
+        &cases,
         jobs,
         |&case| {
             checked_run(file, ticks, period, advance, Some(case)).map_err(|e| e.to_string())

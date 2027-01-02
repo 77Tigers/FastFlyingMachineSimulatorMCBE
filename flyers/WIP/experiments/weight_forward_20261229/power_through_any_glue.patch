@@ -1,0 +1,36 @@
+diff --git a/tools/src/construct/column.rs b/tools/src/construct/column.rs
+index 0cdcb4fa..6020fd46 100644
+--- a/tools/src/construct/column.rs
++++ b/tools/src/construct/column.rs
+@@ -184,7 +184,7 @@ pub(super) fn arrow(plan: &mut Plan, timing: &Timing, known: &Known) {
+     let (&(victim, source, pull), &count) = timing.arrows.first_key_value().expect("an arrow");
+     let (mut world, moves) = (plan.world.clone(), plan.world.segments[victim].moves.clone());
+     let jobs: Vec<Job> = moves.iter().map(|t| Job { victim, tick: t as i32, pull }).collect();
+-    relays(&mut world, plan.without, source, &jobs);
++    (0..world.segments.len()).for_each(|to| relays(&mut world, plan.without, to, &jobs));
+     plan.world.relays.clone_from(&world.relays);
+     let most = count.unwrap_or(moves.count());
+     let parts: Vec<Vec<Part>> = jobs.iter().map(|&job| Part::all(&world, plan.without, source, job, most, known)).collect();
+@@ -221,7 +221,7 @@ fn feeds(world: &World, without: Without) -> Vec<Feed> {
+     out
+ }
+ 
+-/// What may power these pistons through the glue of the segment that brings them: an observer or a lightning rod of another one that faces it.
++/// What may power these pistons through the glue of this segment: an observer or a lightning rod of another one that faces it.
+ fn relays(world: &mut World, without: Without, to: usize, jobs: &[Job]) {
+     for (on, block) in [(On::Still, "rod"), (On::Pulse, "observer")] {
+         for from in (0..world.segments.len()).filter(|&s| s != to && !without.has(block)) {
+diff --git a/tools/src/construct/plan.rs b/tools/src/construct/plan.rs
+index 0715ea7e..34159f0b 100644
+--- a/tools/src/construct/plan.rs
++++ b/tools/src/construct/plan.rs
+@@ -82,8 +82,7 @@ impl Spot {
+             covers: self.covers.iter().flat_map(sets).collect(),
+             feeds: self.feeds.iter().flat_map(|f| match f.relay.map(|r| old[r]) {
+                 None => all(&f.near).into_iter().map(|near| Feed { near, ..*f }).collect::<Vec<_>>(),
+-                Some(link) => names[link.from].iter().map(|&from| {
+-                    let to = names[link.to][0];
++                Some(link) => names[link.from].iter().flat_map(|&from| names[link.to].iter().map(move |&to| (from, to))).map(|(from, to)| {
+                     let link = Link { from, to, ..link };
+                     let r = relays.iter().position(|r| *r == link).unwrap_or_else(|| {
+                         relays.push(link);

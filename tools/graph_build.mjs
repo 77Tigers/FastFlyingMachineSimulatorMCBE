@@ -4,7 +4,7 @@
 //   node tools/graph_build.mjs --free < TIMING    keep the words of a timing only: any segment may make the moves of any other
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {flyersOf,usualCycle} from '../viewer/graph/estimate.js';
+import {flyerOf,usualCycle} from '../viewer/graph/estimate.js';
 import {estimate,freeText} from './constructor.mjs';
 
 export const names=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
@@ -38,7 +38,7 @@ if(process.argv[1]&&process.argv[1]===fileURLToPath(import.meta.url)&&process.ar
   const args=process.argv.slice(2),option=(name,length)=>{const at=args.indexOf(name);return at<0?null:args.splice(at,length)[length-1];};
   const cycle=Number(option('--cycle',2))||null,only=option('--timing',1),out=option('-o',2);
   const {nodes,arrows}=read(JSON.stringify({arrows:args})),named=nodes.map(node=>node.name);
-  const [flyer]=flyersOf(named.length,arrows.map(a=>({...a,src:named.indexOf(a.src),dst:named.indexOf(a.dst)})));
+  const flyer=flyerOf(arrows.map(a=>({...a,src:named.indexOf(a.src),dst:named.indexOf(a.dst)})));
   const tool=fileURLToPath(new URL('../target/release/graph-construct'+(process.platform==='win32'?'.exe':''),import.meta.url));
   const build=text=>{const said=execFileSync(tool,['build',...out?['-o',out]:[]],{input:text,encoding:'utf8'});return {said,why:!said.startsWith('built')};};
   const {pl,timing,built}=await construct(flyer.nodes.length,flyer.arrows,flyer.moves,cycle??usualCycle(flyer.moves),only?text=>({said:text}):build,flyer.dots);

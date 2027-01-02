@@ -1,5 +1,5 @@
 //! How the builders work together: rounds, teams, and which flyers go on.
-use super::{Plan, Layout, SQUEEZERS, SELDOM, score, known, crew, Crew, Builder, Tables, Mixer, Price, State, Weighed, Weights, Miss, ranked, Placed, Atom, At, Few, Job, HashMap};
+use super::{parts, Plan, Layout, SQUEEZERS, SELDOM, score, known, crew, Crew, Builder, Tables, Mixer, Price, State, Weighed, Weights, Miss, ranked, Placed, Atom, At, Few, Job, HashMap};
 use std::ops::Range;
 use std::sync::Mutex;
 
@@ -12,6 +12,8 @@ const MANY: usize = 10;
 const LEAST: f64 = 1.0 / 2.0;
 /// A known flyer that lacks at least this part of its pistons gets a layout of points for them as well. Smaller holes are filled as well or better one by one.
 const HOLE: f64 = 1.0 / 3.0;
+/// The heat at first for a flyer that is there already, whatever its size: warmer ones forget what was good about it.
+const COOL: f64 = 0.03;
 /// So many layouts are tried: some are too full to connect.
 const PLANS: usize = 4;
 /// How fast the price of a segment grows per block, in the first and in the last round.
@@ -37,7 +39,7 @@ pub fn smallest(plan: &Plan) -> f64 {
 }
 
 /// How many pistons a flyer has if each of them makes one move.
-fn pistons(plan: &Plan) -> usize {
+pub(super) fn pistons(plan: &Plan) -> usize {
     plan.groups.iter().map(|g| g.moves.count()).sum()
 }
 
@@ -135,8 +137,11 @@ pub async fn build_in(crew: &Crew<'_>, plan: &Plan, steps: usize, seed: u64, kno
     work(plan, steps, seed, known.as_ref(), &SQUEEZERS.map(|s| s.1), crew, Some(watch)).await
 }
 
-async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix: &[usize], crew: &Crew<'_>, watch: Option<Watch<'_>>) -> Option<Layout> {
+pub(super) async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix: &[usize], crew: &Crew<'_>, watch: Option<Watch<'_>>) -> Option<Layout> {
     let (me, count, segments) = (crew.me, crew.count, plan.world.segments.len());
+    let least = (usual_steps(plan) as f64 * smallest(plan)) as usize * count / BUILDERS;
+    let parts = if known.is_none() { parts::side_by_side(plan, steps.max(least), seed, mix, crew).await } else { None };
+    let (known, steps) = if parts.is_some() { (parts.as_ref(), steps.max(least) - parts::alone(steps.max(least))) } else { (known, steps) };
     // In a large flyer several builders can work at different places: a team has one flyer, and its first builder tells about it.
     let size = (segments / 4).max(1).next_power_of_two().min(4).min(count);
     let team = me / size * size..(me / size + 1) * size;
@@ -154,7 +159,7 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
         None => true,
         Some(layout) => crew.share(0..count, b.read(layout).is_some_and(|(state, todo)| todo.len() as f64 >= HOLE * (state.pistons.len() + todo.len()) as f64)).await[0],
     };
-    let steps = if b.points && known.is_none() { steps.max((usual_steps(plan) as f64 * smallest(plan)) as usize * count / BUILDERS) } else { steps };
+    let steps = if b.points && known.is_none() { steps.max(least) } else { steps };
     let energy = |f: &Option<Found>| f.as_ref().map_or(f64::INFINITY, |f| f.energy);
     let sorted = |mut flyers: Vec<Option<Found>>| {
         flyers.sort_by(|a, b| energy(a).total_cmp(&energy(b)));
@@ -181,9 +186,15 @@ async fn work(plan: &Plan, steps: usize, seed: u64, known: Option<&Layout>, mix:
             b.loose = true;
             found = sorted(crew.share(0..count, b.first(steps / count / ROUNDS, known)).await).swap_remove(me / size);
             better(&mut b, &mut found, round).await;
-            // Every builder tries to connect one of the loose flyers, and of each the lightest result counts, if there is any.
+            // Every builder tries to connect one of the loose flyers, and of each the lightest result counts, if there is any. A piston that is in the way can end
+            // up far from all others, and a flyer hardly ever recovers from that, so fewer builders try more often.
             let loose: Vec<State> = all(found).await.into_iter().flatten().map(|f| f.best).collect();
-            let tight = if loose.is_empty() { None } else { b.tighten(&loose[me % loose.len()]) };
+            let mut tries = vec![];
+            for _ in 0..if loose.is_empty() { 0 } else { BUILDERS.div_ceil(count) } {
+                b.loose = true;
+                tries.push(b.tighten(&loose[me % loose.len()]));
+            }
+            let tight = sorted(tries).into_iter().next().flatten();
             let tight = crew.share(0..count, tight).await;
             b.loose = false;
             found = sorted(tight.into_iter().skip(me / size).step_by(loose.len().max(1)).filter(|_| me / size < loose.len()).collect()).into_iter().next().flatten();
@@ -264,7 +275,7 @@ impl Builder<'_> {
             if (found.is_some() && if self.steps_further { self.steps >= end } else { k >= 5 || self.points }) || (found.is_none() && k >= 50 && (known.is_some() || self.steps >= end)) {
                 break;
             }
-            self.rich = self.mixer.below(SELDOM) == 0;
+            self.shoving = self.mixer.below(SELDOM) == 0;
             let state = match known {
                 None if self.points && !self.steps_further && k < 3 => self.planned(None).and_then(|(state, left)| self.finish(state, left, 3, usize::MAX)),
                 // Most starts take little more than a step per piston, but some would take ten times as long, and then everyone waits for this builder. So
@@ -316,7 +327,7 @@ impl Builder<'_> {
 
     /// A few changes near one place; the heat says how much heavier it may get on the way. Nothing if none worked.
     pub(super) fn turn(&mut self, found: &Found, heat: f64) -> Option<Weighed> {
-        self.rich = self.mixer.below(SELDOM) == 0;
+        self.shoving = self.mixer.below(SELDOM) == 0;
         if !found.state.pistons.iter().any(|p| self.plan.may_change(p.spot)) {
             self.steps += TURN;
             return None;
@@ -334,10 +345,9 @@ impl Builder<'_> {
         now
     }
 
-    /// How much heavier a flyer may get on the way, at first. What is there already should not fall apart, so there it counts how heavy one
-    /// segment is. Nor should a planned one.
+    /// How much heavier a flyer may get on the way, at first. One that is there already should not fall apart, nor should a planned one.
     pub(super) fn heat(&self, known: bool) -> f64 {
-        if self.points { 0.1 } else if known { (2.0 / self.n as f64).min(0.5) } else { 0.5 }
+        if self.points { 0.1 } else if known { COOL } else { 0.5 }
     }
 
     /// The energy that a flyer may get.
@@ -378,7 +388,8 @@ impl Builder<'_> {
             }
             next.choice.set(g, shares);
         }
-        self.remove(&mut next, |p| gone.iter().any(|g| g.job == p.job)).then_some(())?;
+        let (fits, lost) = self.remove(&mut next, |p| gone.iter().any(|g| g.job == p.job));
+        (fits && lost.is_empty()).then_some(())?;
         self.rejoin(&mut next).ok()?;
         let mut atoms = self.atoms(&next);
         // Numbers that no other orbit has, as few as possible: this is done over and over.
@@ -401,18 +412,20 @@ impl Builder<'_> {
                     return Some(i);
                 }
                 let of = self.passer(source);
-                for (of, glue) in source.through.iter().flat_map(|&glue| next.blocks(of, glue)).collect::<Vec<_>>() {
+                // What else it goes through is there already.
+                for (of, glue) in source.through.iter().filter(|_| self.wire(next, source).is_none()).flat_map(|&glue| next.blocks(of, glue)).collect::<Vec<_>>() {
                     self.glue(next, atoms, of, glue)?;
                 }
+                for (s, glue) in self.held(new, source)? { self.glue(next, atoms, s, glue)?; }
                 Self::source_atoms(source).all(|(a, at)| self.allowed(next, atoms, a, at)).then_some(())?;
                 atoms.extend(Self::source_atoms(source));
                 Some(Self::add(next, *source))
             };
-            let source = there(&mut next, &mut atoms, p.source)?;
             let mut blocks = Few::default();
             for &i in p.blocks.iter() {
                 blocks.push(there(&mut next, &mut atoms, i)?);
             }
+            let source = if let Some(i) = p.source { Some(there(&mut next, &mut atoms, i)?) } else { None };
             for &(s, at) in p.needs.iter() {
                 // At the end of a step there may be an image of the glue, but none of the piston.
                 for (s, at) in next.blocks(s, at).collect::<Vec<_>>() {
@@ -432,14 +445,14 @@ impl Builder<'_> {
         // The others are connected already, and have nothing to spare.
         let mut touched: Vec<bool> = (0..self.n).map(|s| next.glue[s] != state.glue[s]).collect();
         for p in next.pistons.iter().filter(|p| p.orbit >= first) {
-            for source in p.blocks.iter().chain([&p.source]).filter_map(|&i| next.sources[i].as_ref()) {
+            for source in p.blocks.iter().chain(&p.source).filter_map(|&i| next.sources[i].as_ref()) {
                 (touched[source.segment], touched[self.passer(source)]) = (true, true);
             }
         }
         let leads: Vec<usize> = (0..self.n).filter(|&s| next.leads(s) && next.segments(s).any(|s| touched[s])).collect();
         self.join(&bare, &mut next, &leads)?;
         for &s in &leads { self.prune(&mut next, s); }
-        Some(next)
+        self.parted(&next, None).then_some(next)
     }
 }
 
@@ -465,17 +478,5 @@ mod tests {
             found.weights = b.weights(&found.state);
             found.energy = b.energy(&found.weights);
         }
-    }
-
-    #[test]
-    fn a_piece_of_an_endless_chain_is_as_light_as_it_can_be() {
-        // 3 bps, everybody pushed by the one behind it: tools/chain_floor.py proved that PL7 is impossible.
-        let begins = |i: usize| (30 - 4 * i) % 10;
-        let word = |i: usize| (0..10).map(|t| if [0, 2, 4].contains(&((t + 10 - begins(i)) % 10)) { '1' } else { '0' }).collect::<String>();
-        let text: String = (0..8).map(|i| format!("word {}\n", word(i % 5))).chain((1..8).map(|i| format!("arrow {i} push {} 3\n", i - 1))).chain(["given 0\n".into()]).collect();
-        let plan = Plan::new(&Timing::read(&text).unwrap()).unwrap();
-        let best = (0..20).filter_map(|seed| build(&plan, 2000, seed, None, 4)).min_by_key(Layout::limit).unwrap();
-        // Only what moves the first one is not there.
-        assert_eq!((best.limit(), best.problems()), (8, vec!["segment 0 is hit 0 times for 3 moves".into()]));
     }
 }

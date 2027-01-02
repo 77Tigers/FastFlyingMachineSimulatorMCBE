@@ -152,7 +152,7 @@ pub unsafe extern "C" fn gc_build(text: *const u8, length: usize, known: *const 
 /// # Safety
 /// `known` must point to `size` bytes, and `locked` to `most` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn gc_explore(known: *const u8, size: usize, locked: *const u8, most: usize, without: u8, may: u32, seed: u32, meetings: usize, me: usize, count: usize) -> u32 {
+pub unsafe extern "C" fn gc_explore(known: *const u8, size: usize, locked: *const u8, most: usize, without: u16, may: u32, seed: u32, meetings: usize, me: usize, count: usize) -> u32 {
     let numbers: Vec<i32> = bytes(locked, most).chunks_exact(4).map(|n| i32::from_le_bytes([n[0], n[1], n[2], n[3]])).collect();
     let locked = numbers.chunks_exact(3).map(|p| [p[0], p[1], p[2]]).collect();
     let work = explore(bytes(known, size).to_vec(), Without(without), (may, locked), seed, meetings, (me, count));

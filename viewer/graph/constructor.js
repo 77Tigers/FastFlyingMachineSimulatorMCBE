@@ -29,7 +29,17 @@ export async function instance(module,page=alone){
     }};
 }
 
-const graphLines=(count,arrows,moves,cycle,dots)=>[`graph ${count} ${moves} ${cycle}`,...arrows.map(({src,dst,kind,moves})=>`arrow ${dst} ${kind} ${src<0?count+dotNumber(src):src} ${moves}`),...dots.map(dot=>`dot ${dot.join(' ')}`)];
+/** The fewest cycles in which every arrow acts a whole number of times: 1, or 2 if there is one that acts every other cycle. */
+function wholeAfter(arrows){
+  let cycles=1;
+  while(arrows.some(({moves})=>Math.abs(moves*cycles-Math.round(moves*cycles))>cycles*1e-6))cycles++;
+  return cycles;
+}
+// The constructor counts in whole numbers.
+function graphLines(count,arrows,moves,cycle,dots){
+  const over=wholeAfter(arrows);
+  return [`graph ${count} ${moves} ${cycle} ${over}`,...arrows.map(({src,dst,kind,moves})=>`arrow ${dst} ${kind} ${src<0?count+dotNumber(src):src} ${Math.round(moves*over)}`),...dots.map(dot=>`dot ${dot.join(' ')}`)];
+}
 function answer({call,output},name,lines){
   const good=call(name,new TextEncoder().encode(lines.join('\n'))),out=new TextDecoder().decode(output());
   if(!good)throw Error(out);
@@ -45,13 +55,13 @@ export const rowsFinder=constructor=>(count,arrows,moves,cycle,{dots=[]}={})=>an
  * shorter it could be without that arrow, parts: [{glue, redstone,
  * pistons, power}] per segment, where `power` is for pistons that act elsewhere, open: arrows on loops that do not add up to whole blocks,
  * timing}. `timing` is the one with the lowest push limit: {words: per segment 1 at the ticks where it starts a move, rounds, complete: no other
- * is better, fires: [arrow, tick] for every piston, text: what the constructor builds from}, or {reason, complete: no timing works at all}.
+ * is better, fires: [arrow, tick] for every piston, text: what the constructor builds from, other: null or the text of one with other kinds of pistons that may be lighter, only a build can tell}, or {reason, complete: no timing works at all}.
  * `dots`: per dot the segments with a line to it (see estimate.js). `avoid`: the words of timings that turned out impossible to build. `prefer`: words to try first, such as those of the flyer in view.
- * `steps`: how much work the search for a timing does, if not as usual. */
+ * `steps`: how much work the search for a timing does, if not as usual. `both`: also look for `other`, which takes as long again. */
 export function estimator({call,output}){
   const bits=word=>word?[...word].join(''):'-';
-  return (count,arrows,moves,cycle,{steps,dots=[],avoid=[],prefer=[]}={})=>{
-    const lines=[...graphLines(count,arrows,moves,cycle,dots),...steps?[`steps ${steps}`]:[],...avoid.map(words=>`avoid ${words.map(bits).join(' ')}`),`prefer ${prefer.map(bits).join(' ')}`];
+  return (count,arrows,moves,cycle,{steps,both,dots=[],avoid=[],prefer=[]}={})=>{
+    const lines=[...graphLines(count,arrows,moves,cycle,dots),...steps?[`steps ${steps}`]:[],...both?['both']:[],...avoid.map(words=>`avoid ${words.map(bits).join(' ')}`),`prefer ${prefer.map(bits).join(' ')}`];
     const got=answer({call,output},'gc_estimate',lines);
     got.open=new Set(got.open);
     if(got.timing.words)got.timing.words=got.timing.words.map(word=>Uint8Array.from(word,Number));

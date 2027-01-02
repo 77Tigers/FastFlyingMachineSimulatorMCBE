@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 if __name__ == '__main__':
     arg, add = helix.options(__doc__); add('--think', type=float, default=120); add('--per', type=int, default=6); add('--most', type=int, default=40); add('--long', type=helix.many, default=[8, 10, 12]); add('--roots', type=int, default=1)
     a = arg.parse_args(); a.exe = helix.os.path.abspath(a.exe); S = graphs.Space(a.exe, *map(int, a.speed.split('/'))); rng = random.Random(a.seed); end = time.time() + a.think; found = collections.defaultdict(dict)
-    norm = lambda w: min(w[i:] + w[:i] for i in range(0, len(w), 2))[::2]
+    norm = classes.kind
     while time.time() < end:
         d = S.design(rng.choice(a.long), rng)
         if not d: continue

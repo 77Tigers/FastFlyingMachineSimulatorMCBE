@@ -1,15 +1,16 @@
 //! The timing of a graph: when its segments move, and who moves whom. What `plan` starts from.
 use super::bits::Bits;
+use super::borders::Heading;
 use super::layout::{Kind, Layout};
 use super::physics::Track;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Blocks that a new flyer is made without: bits, see `BLOCKS`. The arrows of a graph stay as they are, whatever pistons they need.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Without(pub u8);
+pub struct Without(pub u16);
 
 /// What can be left out, as the timing writes it.
-pub const BLOCKS: [&str; 7] = ["slime", "honey", "piston", "sticky", "redstone", "observer", "rod"];
+pub const BLOCKS: [&str; 9] = ["slime", "honey", "piston", "sticky", "redstone", "observer", "rod", "stone", "terracotta"];
 
 impl Without {
     pub fn read<'a>(names: impl IntoIterator<Item = &'a str>) -> Result<Self, String> {
@@ -27,7 +28,9 @@ impl Without {
     /// Must this block stay out?
     pub fn bars(self, kind: Kind, slime: bool) -> bool {
         self.has(match kind {
-            Kind::Stone | Kind::Glass | Kind::Terracotta => return false,
+            Kind::Glass => return false,
+            Kind::Stone => "stone",
+            Kind::Terracotta => "terracotta",
             Kind::Glue => if slime { "slime" } else { "honey" },
             Kind::Redstone => "redstone",
             Kind::Observer(_) => "observer",
@@ -53,6 +56,17 @@ pub fn bringers(count: usize, dots: &[Bits], node: usize) -> Bits {
     if node < count { Bits::one(node) } else { dots[node - count].clone() }
 }
 
+/// The segments that these links connect with each other, in one list for each part.
+pub fn connected(count: usize, links: impl Iterator<Item = (usize, usize)>) -> Vec<Vec<usize>> {
+    let mut part: Vec<usize> = (0..count).collect();
+    for (a, b) in links {
+        let (one, other) = (part[a], part[b]);
+        part.iter_mut().filter(|p| **p == other).for_each(|p| *p = one);
+    }
+    let names: BTreeSet<usize> = part.iter().copied().collect();
+    names.into_iter().map(|one| (0..count).filter(|&s| part[s] == one).collect()).collect()
+}
+
 /// The segments with a line to a dot, as text: "0 2".
 pub fn dot(text: &[&str]) -> Option<Bits> {
     text.iter().map(|s| s.parse().ok()).collect()
@@ -67,10 +81,12 @@ pub fn fits(count: usize, dots: &[Bits], arrows: impl IntoIterator<Item = (usize
 /// As text a line per thing, as `tools/graph_build.mjs` prints it: "word 10100000" for every segment, with a 1 where it starts to move, and
 /// "arrow VICTIM push|pull SOURCE MOVES". Without its moves an arrow makes as many as it can. Without any arrows all that are possible are there.
 /// "dot 0 2" is a dot with lines from segments 0 and 2. "given 3": something outside moves segment 3, which has no arrows. So a flyer can be a piece of a larger one.
+/// "up": the flyer goes up, so pairs of pistons can count on a chunk border between them, see `borders`. Otherwise it goes sideways.
 /// "fixed 3": segment 3 stays as it is in the flyer that the builder starts from.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Timing {
     pub c: i32,
+    pub heading: Heading,
     pub words: Vec<Track>,
     /// Per dot the segments that may bring its pistons.
     pub dots: Vec<Bits>,
@@ -88,7 +104,7 @@ pub struct Timing {
 impl Timing {
     /// Any segment may make the moves of any other, as far as `pairs` says so for the source and the victim.
     pub fn free(words: Vec<Track>, without: Without, pairs: impl Fn(usize, usize) -> bool) -> Self {
-        let mut out = Timing { c: words.first().map_or(0, |w| w.c), words, dots: vec![], arrows: BTreeMap::new(), extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without };
+        let mut out = Timing { c: words.first().map_or(0, |w| w.c), heading: Heading::Sideways, words, dots: vec![], arrows: BTreeMap::new(), extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without };
         out.open(pairs);
         out
     }
@@ -101,12 +117,13 @@ impl Timing {
     }
 
     pub fn read(text: &str) -> Result<Self, String> {
-        let mut out = Timing { c: 0, words: vec![], dots: vec![], arrows: BTreeMap::new(), extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without: Without::default() };
+        let mut out = Timing { c: 0, heading: Heading::Sideways, words: vec![], dots: vec![], arrows: BTreeMap::new(), extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without: Without::default() };
         for line in text.lines() {
             let (part, bad) = (line.split_ascii_whitespace().collect::<Vec<_>>(), || format!("bad line: {line}"));
             let number = |i: usize| part.get(i).and_then(|p| p.parse::<usize>().ok()).ok_or_else(bad);
             match part[..] {
                 [] => {}
+                ["up"] => out.heading = Heading::Up,
                 ["word", word] => {
                     out.c = word.len() as i32;
                     out.words.push(Track::new(out.c, self::word(word)));
@@ -134,7 +151,7 @@ impl Timing {
     }
 
     pub fn write(&self) -> String {
-        let mut out = String::new();
+        let mut out = String::from(if self.heading == Heading::Up { "up\n" } else { "" });
         for word in &self.words {
             out += &format!("word {}\n", (0..self.c).map(|t| if word.goes(t) { '1' } else { '0' }).collect::<String>());
         }
@@ -159,14 +176,35 @@ impl Timing {
         out
     }
 
+    /// The parts that no arrow connects, if there are several: their segments, and the timing of those alone. Empty if segments are moved from outside or stay as they are.
+    pub fn parts(&self) -> Vec<(Vec<usize>, Timing)> {
+        let parts = connected(self.words.len(), self.arrows.keys().flat_map(|&arrow| self.bringers(arrow).iter().map(|s| (arrow.0, s)).collect::<Vec<_>>()));
+        if parts.len() < 2 || !self.given.is_empty() || !self.fixed.is_empty() {
+            return vec![];
+        }
+        let count = self.words.len();
+        parts.into_iter().map(|segments| {
+            let to = |s: usize| segments.iter().position(|&own| own == s);
+            let (own, dots): (Vec<usize>, Vec<Bits>) = self.dots.iter().enumerate().filter_map(|(k, dot)| Some((k, dot.iter().map(to).collect::<Option<Bits>>()?))).unzip();
+            let source = |s: usize| if s < count { to(s) } else { own.iter().position(|&k| k + count == s).map(|k| segments.len() + k) };
+            let arrows = self.arrows.iter().filter_map(|(&(victim, from, pull), &count)| Some(((to(victim)?, source(from)?, pull), count))).collect();
+            let extra = self.extra.iter().filter_map(|(&s, &blocks)| Some((to(s)?, blocks))).collect();
+            let words = segments.iter().map(|&s| self.words[s].clone()).collect();
+            let timing = Timing { words, dots, arrows, extra, ..self.clone() };
+            (segments, timing)
+        }).collect()
+    }
+
     /// The segments that may bring the pistons of an arrow.
     pub fn bringers(&self, arrow: Arrow) -> Bits {
         bringers(self.words.len(), &self.dots, arrow.1)
     }
 
     /// One arrow alone, with one of its bringers: segment 1 brings the pistons for segment 0, and there is one more for every word. Also returns which
-    /// segments each of those stands for.
-    pub(super) fn alone(&self, arrow: Arrow, source: usize) -> (Vec<Vec<usize>>, Timing) {
+    /// segments each of those stands for. Pistons of several arrows can take turns, so it makes up to as many moves as all those of its victim that are like it.
+    /// Only the differences between the start times matter, so its clock starts where that gives the same timing for all arrows that are alike. The last number: so many ticks after that clock the one
+    /// of this timing starts.
+    pub(super) fn alone(&self, arrow: Arrow, source: usize) -> (Vec<Vec<usize>>, Timing, i32) {
         let (victim, _, pull) = arrow;
         let mut names = vec![vec![victim], vec![source]];
         for s in (0..self.words.len()).filter(|&s| s != victim && s != source) {
@@ -175,8 +213,17 @@ impl Timing {
                 None => names.push(vec![s]),
             }
         }
-        let words = names.iter().map(|n| self.words[n[0]].clone()).collect();
-        (names, Timing { c: self.c, words, dots: vec![], arrows: [((0, 1, pull), self.arrows[&arrow])].into(), extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without: self.without })
+        let later = |n: &[usize], t: i32| Track::later(self.c, &self.words[n[0]].moves, t);
+        let all = |t: i32| {
+            let mut others: Vec<Bits> = names[2..].iter().map(|n| later(n, t)).collect();
+            others.sort_unstable();
+            (later(&names[0], t), later(&names[1], t), others)
+        };
+        let start = (0..self.c).min_by_key(|&t| all(t)).unwrap_or(0);
+        names[2..].sort_by_cached_key(|n| later(n, start));
+        let words = names.iter().map(|n| Track::new(self.c, later(n, start))).collect();
+        let count = self.arrows[&arrow].map(|_| self.arrows.iter().filter(|one| (one.0.0, one.0.2) == (victim, pull)).filter_map(|one| *one.1).sum());
+        (names, Timing { c: self.c, heading: self.heading, words, dots: vec![], arrows: [((0, 1, pull), count)].into(), extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without: self.without }, (-start).rem_euclid(self.c))
     }
 
     /// The timing that a real flyer has.
@@ -196,6 +243,16 @@ impl Timing {
                 }
             }
         }
+        // What no piston does other segments do that push it along. If there are more of them it is the one that does it most often.
+        let mut pushed = layout.pushed().0;
+        pushed.sort_unstable();
+        pushed.dedup();
+        let often = |from: usize, victim: usize| pushed.iter().filter(|p| (p.0, p.1) == (from, victim)).count();
+        let mut most = pushed.clone();
+        most.sort_by_key(|&(from, victim, _)| std::cmp::Reverse(often(from, victim)));
+        for (from, victim, tick) in most {
+            makers.entry((victim, tick)).or_insert_with(|| [Bits::one(from), Bits::default()]);
+        }
         // Where the same move is a push at one time and a pull at another, no arrow has moves of its own.
         let mixed: BTreeSet<usize> = makers.iter().filter(|m| m.1.iter().all(|s| !s.is_empty())).map(|m| m.0.0).collect();
         let (n, mut dots, mut arrows) = (world.segments.len(), vec![], BTreeMap::new());
@@ -209,7 +266,7 @@ impl Timing {
                 if let Some(count) = count { *count += 1; }
             }
         }
-        Ok(Timing { c: world.c, words: world.segments.clone(), dots, arrows, extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without: Without::default() })
+        Ok(Timing { c: world.c, heading: world.heading, words: world.segments.clone(), dots, arrows, extra: BTreeMap::new(), given: BTreeSet::new(), fixed: BTreeSet::new(), without: Without::default() })
     }
 }
 

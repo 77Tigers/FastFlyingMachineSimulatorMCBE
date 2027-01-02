@@ -30,6 +30,10 @@ impl Pack for Joined {
 }
 
 impl Joined {
+    pub(super) fn is_empty(&self) -> bool {
+        self.ticks.is_empty()
+    }
+
     /// All segments that hang together by shoves at a tick are moved at once.
     fn new(n: usize, c: usize, shoves: &[Shove]) -> Self {
         if shoves.is_empty() {

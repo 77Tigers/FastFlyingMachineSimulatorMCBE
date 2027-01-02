@@ -1,6 +1,6 @@
 //! What the constructor knows about a flyer, a timing or a graph.
 use super::{open, options::Options, plan};
-use fastflyer_tools::construct::{behaviours::{behaviours, Job}, bits::Bits, build::{known, too_many, trial::Bench}, estimate::{self, Graph}, layout::{Cell, Kind, Layout}, physics::{Atom, Carry, Piston, Role, Shot, Track, World}, plan::Plan, schedule, timing::{word, Timing, Without}};
+use fastflyer_tools::construct::{behaviours::{behaviours, Job}, bits::{covers, Bits}, borders::Heading, build::{known, too_many, trial::Bench}, estimate::{self, Graph}, layout::{Cell, Kind, Layout}, physics::{Atom, Carry, Piston, Role, Shot, Track, World}, plan::Plan, schedule, timing::{word, Timing, Without}};
 use std::collections::BTreeSet;
 
 /// Stops with a reason when there is no answer.
@@ -31,11 +31,13 @@ fn shots(shots: &[Shot]) -> String {
 pub fn behave(options: &Options) {
     let words = tracks(options.from(0));
     let world = World::new(words[0].c, words);
-    for (victim, word) in world.segments.iter().enumerate() {
+    for (victim, word) in world.segments.iter().enumerate().take(if options.has("--one") { 1 } else { usize::MAX }) {
         for (tick, pull) in word.moves.iter().flat_map(|t| [(t as i32, false), (t as i32, true)]) {
             let job = Job { victim, tick, pull };
             for does in behaviours(&world, job, &job.volleys(word), None) {
-                println!("{victim} {tick:2} {}: fires {}, moves {}{}", if pull { "pull" } else { "push" }, shots(&does.shots),
+                // The fewest places of glue that can take it along.
+                let glue = (0..).find(|&most| !covers(does.needs.clone(), most).is_empty()).expect("everything has a place");
+                println!("{victim} {tick:2} {}: fires {}, glue {glue}, moves {}{}", if pull { "pull" } else { "push" }, shots(&does.shots),
                     does.courses.iter().map(|moves| bits(moves, word.c)).collect::<Vec<_>>().join(" or "),
                     if does.shoves.is_empty() { String::new() } else { format!(", shoves {}", bits(&does.shoves, word.c)) });
             }
@@ -98,7 +100,7 @@ pub fn estimate(options: &Options) {
 }
 
 pub fn options(options: &Options) {
-    println!("{}", schedule::options(options.count(0, "MOVES"), options.count(1, "CYCLE"), options.count(2, "RESTS"), options.maybe(3) == Some("even")));
+    println!("{}", schedule::options(options.count(0, "MOVES"), options.count(1, "CYCLE"), options.count(2, "RESTS"), options.maybe(3) == Some("even"), &options.get("--rhythms").map_or(vec![], |words| words.split(',').map(word).collect()), if options.has("--up") { Heading::Up } else { Heading::Sideways }));
 }
 
 pub fn timing(options: &Options) {
@@ -169,13 +171,17 @@ pub fn pistons(options: &Options) {
         println!("   word {}, cells {:?}", l.world.segments[s].moves.iter().map(|t| t.to_string()).collect::<Vec<_>>().join(" "), l.cells.iter().filter(|c| c.segment == s).map(|c| (c.kind == Kind::Glue, c.x, c.lane.0, c.lane.1)).collect::<Vec<_>>());
     }
     for (q, &(lane, x)) in l.world.pistons.iter().zip(&l.pistons) {
+        if q.is_shared() {
+            println!("redstone block at {lane:?} x {x} goes along at {:?} with {:?}", q.roles[0].track.moves, q.roles[0].carry);
+            continue;
+        }
         println!("{} {} at {lane:?} x {x}", if q.sticky { "pull" } else { "push" }, q.victim);
         for r in &q.roles {
             println!("   fires {} contact {} carry {:?} wait {:?}", shots(&r.shots), l.world.contact(q, r), r.carry, r.wait);
         }
         for (a, at, y) in l.atoms() {
             if (at.0 - lane.0).abs() + (at.1 - lane.1).abs() <= 1 && (y - x).abs() < 4 && !matches!(a, Atom::Piston(_)) {
-                println!("      {a:?} {} {} carries {:?} fires {}", at == lane, y - x, l.world.carried(a, &q.roles[0], at != lane, y - x), l.world.fires(a, q, &q.roles[0], at != lane, y - x));
+                println!("      {a:?} at {at:?} x {y}, {} {} carries {:?} fires {}", at == lane, y - x, l.world.carried(a, &q.roles[0], at != lane, y - x), l.world.fires(a, q, &q.roles[0], at != lane, y - x));
             }
         }
     }
@@ -198,7 +204,7 @@ pub fn world(options: &Options) {
         format!(r#"{{"victim":{},"sticky":{},"face":{},"column":{},"roles":{}}}"#, q.victim, q.sticky, q.face, q.column, all(roles))
     };
     let shares = plan.groups.iter().flat_map(|g| g.shares.iter().map(move |s| (g, s))).map(|(g, s)| {
-        format!(r#"{{"victim":{},"arrow":{},"pull":{},"moves":{},"shoves":{},"pistons":{},"spots":{:?}}}"#, g.victim, s.arrow, plan.world.pistons[s.spots[0]].sticky, list(&s.moves), list(&s.shoves), s.pistons, s.spots)
+        format!(r#"{{"victim":{},"arrows":{:?},"pull":{},"moves":{},"shoves":{},"pistons":{},"spots":{:?}}}"#, g.victim, s.arrows, plan.world.pistons[s.spots[0]].sticky, list(&s.moves), list(&s.shoves), s.pistons, s.spots)
     }).collect();
     let groups = plan.groups.iter().map(|g| format!(r#"{{"victim":{},"counts":{:?}}}"#, g.victim, g.counts)).collect();
     println!(r#"{{"c":{},"segments":{},"slime":{:?},"cells":{},"pistons":{},"at":{},"spots":{},"plates":{:?},"shares":{},"groups":{}}}"#, plan.world.c,
@@ -231,13 +237,17 @@ pub fn place(layout: &mut Layout, text: &str) {
                 layout.world.segments.push(Track::new(layout.world.c, word(moves)));
                 layout.world.slime.push(material == "slime");
             }
+            ["up"] => layout.world.heading = Heading::Up,
             ["cell", segment, kind, y, z, x] => {
                 let kind = match kind.split_once(':') {
                     None if kind == "Glue" => Kind::Glue,
                     None if kind == "Terracotta" => Kind::Terracotta,
-                    None => Kind::Redstone,
+                    None if kind == "Stone" => Kind::Stone,
+                    None if kind == "Glass" => Kind::Glass,
+                    None if kind == "Redstone" => Kind::Redstone,
                     Some(("Rod", d)) => Kind::Rod(number(d) as u8),
-                    Some((_, d)) => Kind::Observer(number(d) as u8),
+                    Some(("Observer", d)) => Kind::Observer(number(d) as u8),
+                    _ => panic!("what kind of block is this: {line}"),
                 };
                 layout.cells.push(Cell { segment: number(segment) as usize, kind, lane: (number(y), number(z)), x: number(x) });
             }
@@ -246,7 +256,7 @@ pub fn place(layout: &mut Layout, text: &str) {
                 layout.world.pistons.push(Piston { sticky: sticky == "1", face: number(face), victim: number(victim) as usize, column: number(column) as usize, roles: vec![] });
             }
             ["role", shots, x, moves, wait, shoves, ref by @ ..] => {
-                let role = Role { track: Track::new(c, list(moves)), shots: shots.split(',').map(|shot| shot.split_once(':').expect("FIRE:HOLD")).map(|(fire, hold)| Shot { fire: number(fire), hold: number(hold) }).collect(), x: number(x), carry: by.iter().map(|w| carry(w)).collect(), wait: list(wait), shoves: list(shoves) };
+                let role = Role { track: Track::new(c, list(moves)), shots: shots.split(',').map(|shot| shot.split_once(':').expect("FIRE:HOLD")).map(|(fire, hold)| Shot { fire: number(fire), hold: number(hold) }).collect(), x: number(x), carry: by.iter().map(|w| carry(w)).collect(), wait: list(wait), shoves: list(shoves), leaves: None };
                 layout.world.pistons.last_mut().expect("a piston comes first").roles.push(role);
             }
             _ => panic!("what is this: {line}"),
@@ -259,7 +269,7 @@ pub fn place(layout: &mut Layout, text: &str) {
 /// A layout as the text that `place` reads: also one that does not fly, such as a piece of a larger flyer.
 pub fn write(layout: &Layout) -> String {
     let list = |all: &mut dyn Iterator<Item = usize>| { let all: Vec<_> = all.map(|n| n.to_string()).collect(); if all.is_empty() { "-".into() } else { all.join(",") } };
-    let mut out = String::new();
+    let mut out = String::from(if layout.world.heading == Heading::Up { "up\n" } else { "" });
     for (segment, slime) in layout.world.segments.iter().zip(&layout.world.slime) {
         out += &format!("word {} {}\n", bits(&segment.moves, segment.c), if *slime { "slime" } else { "honey" });
     }
@@ -303,7 +313,7 @@ pub fn spots(options: &Options) {
     for group in &plan.groups {
         println!("segment {}, moves {:?}", group.victim, group.moves);
         for share in &group.shares {
-            println!("  {} {:?}: {:?}", share.arrow, share.moves, share.spots);
+            println!("  {:?} {:?}: {:?}", share.arrows, share.moves, share.spots);
         }
     }
     for (i, (spot, q)) in plan.spots.iter().zip(&plan.world.pistons).enumerate() {

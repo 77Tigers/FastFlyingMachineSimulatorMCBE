@@ -5,6 +5,8 @@ const directions=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
 export const key=pos=>pos.join(',');
 const coord=id=>id.split(',').map(Number);
 const shifted=(pos,d,sign)=>[pos[0]+sign*d[0],pos[1]+sign*d[1],pos[2]+sign*d[2]];
+/** The six places next to one. */
+export const beside=id=>directions.map(d=>key(shifted(coord(id),d,1)));
 const isGlue=kind=>kind===1||kind===2;
 const PISTON=9,ARM=10;
 
@@ -63,4 +65,25 @@ export function applyMoves(at,moves,undo=false){
     for(const pos of a)at.delete(pos);
   }
   for(const [pos,id] of placed)at.set(pos,id);
+}
+
+/** One stroke can move several bodies: the one that the piston reaches, and those that this shoves along, with a block of its own or with one that hangs on
+ * it (mostly a piston that is in). body -> [the body that shoves it, that block]. `at`: where all blocks are before the move. */
+export function shovedBy({piston,pull,from,to},at,bodyOf){
+  const d=shifted(coord(to[0]),coord(from[0]),-1),own=new Set(from);
+  const body=pos=>own.has(pos)?bodyOf[at.get(pos)]??-1:-1,ahead=(pos,n)=>key(shifted(coord(pos),d,n)),shoved=new Map();
+  let first=ahead(piston,pull?-2:1); // the block that it touches
+  while(own.has(first)&&body(first)<0)first=ahead(first,1);
+  if(!own.has(first))return shoved;
+  const moved=[body(first)],fronts=from.filter(pos=>body(pos)>=0&&own.has(ahead(pos,-1))&&body(ahead(pos,-1))!==body(pos));
+  for(const src of moved)for(const pos of fronts){
+    const dst=body(pos);if(moved.includes(dst))continue;
+    // Straight back from the body: blocks without glue, until one that hangs on the other body, or that body itself.
+    for(let behind=ahead(pos,-1);own.has(behind);behind=ahead(behind,-1)){
+      const hangs=body(behind)<0&&beside(behind).some(pos=>body(pos)===src);
+      if(hangs||body(behind)===src){shoved.set(dst,[src,at.get(behind)]);moved.push(dst);break;}
+      if(body(behind)>=0)break;
+    }
+  }
+  return shoved;
 }

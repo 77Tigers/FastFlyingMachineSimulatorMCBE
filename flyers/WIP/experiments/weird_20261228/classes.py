@@ -4,12 +4,13 @@ needs a bridge: a segment that is in time with neither half, or a second root. C
 import collections, os, sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), *4 * ['..']); sys.path.append(os.path.join(ROOT, 'flyers/data')); sys.path.append(os.path.join(ROOT, 'tools')); import next_step
 from builds import Builds
-kind = lambda w: min(w[i:] + w[:i] for i in range(0, len(w), 2))[::2]
-def plain(w): c = len(w); m = w.count('1'); return next((s for s in range(0, c, 2) if all(w[(s + 2 * i) % c] == '1' for i in range(m))), None)
+def beat(c): return 1 + (c % 2 == 0)    # in an odd cycle every segment gets to odd ticks
+kind = lambda w: min(w[i:] + w[:i] for i in range(0, len(w), beat(len(w))))[::beat(len(w))]
+def plain(w): c = len(w); m = w.count('1'); return next((s for s in range(0, c, beat(c)) if all(w[(s + 2 * i) % c] == '1' for i in range(m))), None)
 def way(words, arrows):
     """(roots, halves of the start times, the odd segments as MOVES THEY ARE PUSHED+PUSHES THEY GIVE) of a graph with arrows {(victim, kind, source): moves}."""
     pushed = {v for (v, k, _) in arrows if k == 'push'}; starts = [plain(w) for w in words]; count = lambda i, end: sum(n for key, n in arrows.items() if key[end] == i and key[1] == 'push')
-    return len(words) - len(pushed), len({s % 4 for s in starts if s is not None}), ' '.join(sorted(f'{count(i, 0)}+{count(i, 2)}' for i, s in enumerate(starts) if s is None)) or '-'
+    return len(words) - len(pushed), len({s % 4 if len(words[0]) % 2 == 0 else 0 for s in starts if s is not None}), ' '.join(sorted(f'{count(i, 0)}+{count(i, 2)}' for i, s in enumerate(starts) if s is None)) or '-'
 if __name__ == '__main__':
     from builds import Builds
     speed, top = float(sys.argv[1]) if len(sys.argv) > 1 else 3.33, float(sys.argv[2]) if len(sys.argv) > 2 else 14.5; best = {}; found = collections.defaultdict(list)

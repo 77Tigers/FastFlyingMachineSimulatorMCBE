@@ -152,13 +152,22 @@ struct Share {
     column: usize,
 }
 
-/// A piston that is in place: its kind, the block that it moves, and who brings it.
+/// A piston that is in place: its kind, the block that it moves, and who brings it. Where chance decides which segment takes it along, as in mv4, it hangs on more
+/// than one, and `more` are the others.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Placed {
     pub kind: usize,
     pub lane: Lane,
     pub x: i32,
     pub by: Copy,
+    pub more: [Option<Copy>; 2],
+}
+
+impl Placed {
+    /// All copies that take it along, besides the one that it moves.
+    pub fn bringers(&self) -> impl Iterator<Item = Copy> {
+        [Some(self.by), self.more[0], self.more[1]].into_iter().flatten()
+    }
 }
 
 /// How far the flyer goes on.
@@ -185,7 +194,7 @@ pub struct Tiler {
     moves: i32,
     lags: usize,
     /// Ticks from one lag to the next.
-    beat: i32,
+    pub beat: i32,
     turns: u8,
     /// For every lag: how far a copy is at tick 0, compared with one that has none.
     back: Vec<i32>,
@@ -226,12 +235,13 @@ struct State {
 }
 
 impl Tiler {
-    /// For segments that move at these ticks, all even. `turns`: 1 for copies that are not turned, 8 for all turns and mirrors.
+    /// For segments that move at these ticks. Copies begin any number of ticks later, or an even one where all moves are at even ticks. `turns`: 1 for copies that are not turned, 8 for all turns and mirrors.
     pub fn new(own: &Track, turns: u8, over: Reach, without: Without) -> Result<Self, String> {
-        let (c, beat, moves) = (own.c, 2, own.made(own.c));
-        let (cycle, lags) = (c as usize, c as usize / 2);
-        if cycle % 2 == 1 || cycle > 64 || own.moves.iter().any(|t| t % 2 == 1) { return Err("the cycle has to be even and up to 64, and all moves at even ticks".into()); }
-        let word = |lag: usize| Track::new(c, own.moves.iter().map(|t| (t + 2 * lag) % cycle).collect());
+        let (cycle, moves) = (own.c as usize, own.made(own.c));
+        let beat = if cycle % 2 == 0 && own.moves.iter().all(|t| t % 2 == 0) { 2 } else { 1 };
+        let (c, lags) = (own.c, cycle / beat);
+        if cycle > 64 { return Err("the cycle can be up to 64".into()); }
+        let word = |lag: usize| Track::new(c, own.moves.iter().map(|t| (t + beat * lag) % cycle).collect());
         let plan = Plan::new(&Timing::free((0..lags).map(word).collect(), without, |_, _| true))?;
         let group = plan.groups.iter().find(|g| g.victim == 0).ok_or("nothing moves it")?;
         // Other copies, the ones that bring pistons, and the victim.
@@ -260,6 +270,7 @@ impl Tiler {
                 shares.push(Share { moves: share.moves.word(0), pulls: if plan.world.pistons[some[0]].sticky { share.moves.count() } else { 0 }, pistons: share.pistons, column });
             }
         }
+        let beat = beat as i32;
         let back = (0..lags as i32).map(|lag| world.segments[0].made(-beat * lag)).collect();
         let mut blocks = vec![0; KINDS * KINDS * 2 * lags * 2];
         for other in [false, true] {
@@ -354,7 +365,7 @@ impl Tiler {
     /// Do blocks of a copy get in the way of the piston?
     fn hits(&self, atoms: &[(usize, Lane, i32)], p: &Placed, by: Copy) -> bool {
         let facts = self.facts(p.kind);
-        let who = if by == HERE { 2 * self.lags } else if by == p.by { self.lags + by.lag } else { by.lag };
+        let who = if by == HERE { 2 * self.lags } else if p.bringers().any(|b| b == by) { self.lags + by.lag } else { by.lag };
         atoms.iter().any(|&(k, lane, x)| {
             let (lane, d) = (add(by.to, turned(by.turn, lane)), x + by.x + self.back[by.lag] - p.x);
             let apart = (lane.0 - p.lane.0).abs() + (lane.1 - p.lane.1).abs();
@@ -368,14 +379,20 @@ struct Search<'a> {
     tiler: &'a Tiler,
     shape: &'a Shape,
     atoms: Vec<(usize, Lane, i32)>,
-    most: usize,
+    /// The push limit. It may go down while the search goes on.
+    most: &'a dyn Fn() -> usize,
     /// Which numbers of pulls are still wanted.
     want: &'a dyn Fn(usize) -> bool,
     found: &'a mut dyn FnMut(Tile),
     apart: Fast<bool>,
+    /// Could it go on like that, if this were the only step?
+    alone: Fast<bool>,
     pairs: &'a mut Pairs,
     /// Per column: all places for its pistons.
     places: Vec<Option<std::rc::Rc<Vec<Placed>>>>,
+    /// The moves, the one that is the hardest to make first, and how many pistons some moves take at least.
+    order: Vec<u64>,
+    fewest: HashMap<u64, usize>,
     wide: i32,
     long: i32,
 }
@@ -412,6 +429,13 @@ impl Search<'_> {
             bad[0]
         });
         bad & Tiler::bit(d) != 0
+    }
+
+    fn goes_on(&mut self, by: Copy) -> bool {
+        if let Some(&known) = self.alone.get(&by.key()) { return known; }
+        let goes = self.spread(&[by], 1).is_some();
+        self.alone.insert(by.key(), goes);
+        goes
     }
 
     /// Everything that these steps lead to and that is not too far away, unless copies get in each other's way.
@@ -460,14 +484,16 @@ impl Search<'_> {
         true
     }
 
-    /// How heavy it is at least, with the pistons that are there by now. `sure`: exactly.
-    fn load(&self, state: &State, sure: bool) -> usize {
+    /// How heavy it is at least, with the pistons that are there by now, `rest` more of the last column and `more` others. `sure`: exactly.
+    fn load(&self, state: &State, (rest, more): (usize, usize), sure: bool) -> usize {
         let t = self.tiler;
-        let (mut total, mut from) = (vec![0; t.c as usize], 0);
-        for &n in &state.groups {
+        // Some copy has to take a piston along at each of its moves. So that is what all copies together have to carry, and all do the same.
+        let (mut total, mut from, mut rides) = (vec![0; t.c as usize], 0, (rest + more) * t.moves as usize);
+        for (g, &n) in state.groups.iter().enumerate() {
             let pistons = &state.placed[from..from + n];
             from += n;
-            let mut some: Vec<Copy> = if sure { state.copies.clone() } else { [HERE].into_iter().chain(pistons.iter().map(|p| p.by)).collect() };
+            let mut known = 0;
+            let mut some: Vec<Copy> = if sure { state.copies.clone() } else { [HERE].into_iter().chain(pistons.iter().flat_map(Placed::bringers)).collect() };
             some.sort_unstable();
             some.dedup();
             for by in some {
@@ -481,58 +507,101 @@ impl Search<'_> {
                     }
                 }
                 riders.done();
-                for (k, n) in riders.most().into_iter().enumerate() { total[(k as i32 - t.beat * by.lag as i32).rem_euclid(t.c) as usize] += n as usize; }
+                for (k, n) in riders.most().into_iter().enumerate() {
+                    total[(k as i32 - t.beat * by.lag as i32).rem_euclid(t.c) as usize] += n as usize;
+                    known += n as usize;
+                }
             }
+            // What a column carries at most says little before all of it is there: the others take turns with these.
+            let all = rest == 0 || g + 1 < state.groups.len();
+            rides += if all { known } else { 0 }.max(n * t.moves as usize);
         }
-        self.shape.0.len() + total.into_iter().max().unwrap_or(0)
+        let share = if t.over == Reach::Alone { 0 } else { rides.div_ceil(t.moves as usize) };
+        self.shape.0.len() + total.into_iter().max().unwrap_or(0).max(share)
+    }
+
+    /// Looks where pistons can go at all. Then it is clear which moves are the hardest to make, and which shapes are of no use.
+    fn start(&mut self) -> bool {
+        let t = self.tiler;
+        let room: Vec<usize> = t.shares.iter().map(|share| self.places(share.column).len()).collect();
+        let count = |tick: u64| t.shares.iter().zip(&room).filter(|(share, _)| share.moves & tick != 0).map(|one| one.1).sum::<usize>();
+        let moves = t.world.segments[0].moves.word(0);
+        let mut ticks: Vec<(usize, u64)> = (0..t.c).map(|k| 1 << k).filter(|tick| moves & tick != 0).map(|tick| (count(tick), tick)).collect();
+        ticks.sort_unstable();
+        self.order = ticks.iter().map(|one| one.1).collect();
+        ticks[0].0 > 0 && self.fewest(moves) < usize::MAX
+    }
+
+    /// How many pistons it takes at least to make these moves.
+    fn fewest(&mut self, left: u64) -> usize {
+        if left == 0 { return 0; }
+        if let Some(&known) = self.fewest.get(&left) { return known; }
+        let (t, first) = (self.tiler, left.isolate_lowest_one());
+        let best = t.shares.iter().filter(|share| share.moves & first != 0 && share.moves & !left == 0).filter_map(|share| {
+            let some = self.places[share.column].as_ref().is_some_and(|places| !places.is_empty());
+            (if some { self.fewest(left & !share.moves) } else { usize::MAX }).checked_add(share.pistons)
+        }).min().unwrap_or(usize::MAX);
+        self.fewest.insert(left, best);
+        best
     }
 
     /// All ways to have a piston of this column somewhere, each with a copy that brings it.
     fn places(&mut self, column: usize) -> std::rc::Rc<Vec<Placed>> {
         if let Some(known) = &self.places[column] { return known.clone(); }
         let (t, mut out) = (self.tiler, HashSet::<Placed>::new());
-        let cells = &self.shape.0;
+        let shape = self.shape;
+        let cells = &shape.0;
         for &(kind, ref spot) in t.columns[column].iter().map(|&s| &t.spots[s]) {
             for &(lane, x, _) in cells {
                 // Redstone blocks or glass, and then the glue.
                 if !(0..=spot.plate).all(|k| self.shape.at(lane, x + k).is_some_and(|b| (b == Kind::Glue) == (k == spot.plate))) { continue; }
-                let here = Placed { kind, lane, x: x - spot.contact, by: HERE };
+                let here = Placed { kind, lane, x: x - spot.contact, by: HERE, more: [None; 2] };
                 if t.hits(&self.atoms, &here, HERE) { continue; }
                 let lanes = |side: bool| if side { SIDES.iter().map(|&s| add(lane, s)).collect() } else { vec![lane] };
-                for cover in &spot.covers {
+                for cover in spot.covers.iter() {
                     let there = |n: &super::plan::Near, by: Copy| lanes(n.side).into_iter().any(|l| cells.iter().any(|&(cl, cx, k)| {
                         (k == Kind::Glue || n.behind()) && add(by.to, turned(by.turn, cl)) == l && cx + by.x + t.back[by.lag] == here.x + n.dx
                     }));
                     let (own, its): (Vec<_>, Vec<_>) = cover.iter().partition(|n| n.segment == 0);
                     if !own.iter().all(|n| there(n, HERE)) { continue; }
                     if t.over == Reach::Alone { out.insert(here); continue; }
-                    let Some(first) = its.first() else { continue };
-                    let lag = spot.source;
-                    for to in lanes(first.side) {
-                        for turn in 0..t.turns {
-                            for &(cl, cx, _) in cells {
-                                let from = turned(turn, cl);
-                                let place = Copy { turn, to: (to.0 - from.0, to.1 - from.1), x: here.x + first.dx - cx - t.back[lag], lag, other: false };
-                                if !its.iter().all(|n| there(n, place)) { continue; }
-                                for other in [true, false] {
-                                    if other || spot.same { out.insert(Placed { by: Copy { other, ..place }, ..here }); }
-                                }
-                            }
+                    // The one that brings it comes first.
+                    let mut lags: Vec<usize> = its.iter().map(|n| n.segment).collect();
+                    lags.sort_unstable_by_key(|&lag| (lag != spot.source, lag));
+                    lags.dedup();
+                    if lags.is_empty() || lags.len() > 3 { continue; }
+                    // No copy may be in the way of the first one, and no two of them in each other's: most are, so that comes before they are put together.
+                    let sets = lags.iter().fold(vec![vec![]], |sets: Vec<Vec<Copy>>, &lag| {
+                        if sets.is_empty() { return sets; }
+                        let own: Vec<_> = its.iter().filter(|n| n.segment == lag).collect();
+                        let mut ways = vec![];
+                        for (to, turn, &(cl, cx, _)) in lanes(own[0].side).into_iter().flat_map(|to| (0..t.turns).flat_map(move |turn| cells.iter().map(move |cell| (to, turn, cell)))) {
+                            let from = turned(turn, cl);
+                            let place = Copy { turn, to: (to.0 - from.0, to.1 - from.1), x: here.x + own[0].dx - cx - t.back[lag], lag, other: false };
+                            if own.iter().all(|n| there(n, place)) { ways.extend([true, false].iter().filter(|&&other| other || spot.same).map(|&other| Copy { other, ..place })); }
                         }
-                    }
+                        ways.retain(|&by| !self.blocked(by) && !self.blocked(t.undo(by)) && self.goes_on(by));
+                        let mut out = vec![];
+                        for (set, &way) in sets.iter().flat_map(|set| ways.iter().map(move |way| (set, way))) {
+                            if set.iter().all(|&one| !self.blocked(t.after(t.undo(one), way)) && !self.blocked(t.after(t.undo(way), one))) { out.push([&set[..], &[way]].concat()); }
+                        }
+                        out
+                    });
+                    out.extend(sets.iter().map(|set| Placed { by: set[0], more: [set.get(1).copied(), set.get(2).copied()], ..here }));
                 }
             }
         }
-        let (mut good, mut alone) = (vec![], HashMap::new());
+        let mut good = vec![];
         for p in out {
-            let back = t.undo(p.by);
             if t.over == Reach::Alone { good.push(p); continue; }
             if !t.world.pistons[p.kind].sticky && t.pusher.is_some_and(|x| x != p.by.x) { continue; }
-            if !*alone.entry(p.by.key()).or_insert_with(|| self.spread(&[p.by], 1).is_some()) { continue; }
-            if self.blocked(p.by) || self.blocked(back) || t.hits(&self.atoms, &p, p.by) || t.hits(&self.atoms, &p, back) || self.collide(&p, &p, p.by, false) { continue; }
+            if p.bringers().any(|by| {
+                let back = t.undo(by);
+                t.hits(&self.atoms, &p, by) || t.hits(&self.atoms, &p, back) || self.collide(&p, &p, by, false)
+            }) { continue; }
             good.push(p);
         }
-        good.sort_unstable_by_key(|p| (p.lane, p.x, p.kind, p.by));
+        good.sort_unstable_by_key(|p| (p.lane, p.x, p.kind, p.by, p.more));
         let good = std::rc::Rc::new(good);
         self.places[column] = Some(good.clone());
         good
@@ -544,13 +613,14 @@ impl Search<'_> {
             if (self.want)(state.pulls) { self.finish(state, 0); }
             return;
         }
-        let first = state.left & state.left.wrapping_neg();
+        let first = *self.order.iter().find(|&&tick| state.left & tick != 0).expect("some are left");
         for share in &t.shares {
             let rest = state.left & !share.moves;
             if share.moves & first == 0 || share.moves & !state.left != 0 { continue; }
             let pulls = state.pulls + share.pulls;
             if !(pulls..=pulls + rest.count_ones() as usize).any(|p| (self.want)(p)) { continue; }
             let places = self.places(share.column);
+            if places.is_empty() { continue; }
             self.pick(state, share, &places, 0, share.pistons, &State { left: rest, pulls, groups: [&state.groups[..], &[share.pistons]].concat(), ..state.clone() });
         }
     }
@@ -559,19 +629,22 @@ impl Search<'_> {
     fn pick(&mut self, before: &State, share: &Share, places: &[Placed], from: usize, n: usize, state: &State) {
         let t = self.tiler;
         if n == 0 { return self.go(state); }
+        let more = self.fewest(state.left);
+        if more == usize::MAX { return; }
         for (i, &p) in places.iter().enumerate().skip(from) {
             if state.placed.iter().any(|q| (q.lane, q.x) == (p.lane, p.x) && share.pistons > 1) { continue; }
             // What is quick to see, first.
             let ways = || state.steps.iter().flat_map(|&s| [s, t.undo(s)]);
-            if ways().any(|s| self.blocked(t.after(s, p.by)) || self.blocked(t.after(p.by, s))) { continue; }
-            if ways().any(|s| t.hits(&self.atoms, &p, s)) || state.placed.iter().any(|q| t.hits(&self.atoms, q, p.by)) { continue; }
+            if ways().any(|s| p.bringers().any(|by| self.blocked(t.after(s, by)) || self.blocked(t.after(by, s)))) { continue; }
+            if ways().any(|s| t.hits(&self.atoms, &p, s)) || state.placed.iter().any(|q| p.bringers().any(|by| t.hits(&self.atoms, q, by))) { continue; }
             let mut next = state.clone();
             next.placed.push(p);
             let mut light = next.clone();
             light.groups[before.groups.len()] = share.pistons - n + 1;
-            if self.load(&light, false) > self.most { continue; }
-            if !next.copies.contains(&p.by) {
-                next.steps.push(p.by);
+            if self.load(&light, (n - 1, more), false) > (self.most)() { continue; }
+            let new: Vec<Copy> = p.bringers().filter(|by| !next.copies.contains(by)).collect();
+            if !new.is_empty() {
+                next.steps.extend(new);
                 let Some(copies) = self.spread(&next.steps, 1) else { continue };
                 next.copies = copies;
             }
@@ -609,8 +682,8 @@ impl Search<'_> {
         // Once more, with a look further around.
         let Some(copies) = self.spread(&state.steps, 4) else { return };
         let sure = State { copies, ..state.clone() };
-        let load = self.load(&sure, true);
-        if load <= self.most && self.clear(&sure) {
+        let load = self.load(&sure, (0, 0), true);
+        if load <= (self.most)() && self.clear(&sure) {
             (self.found)(Tile { shape: self.shape.clone(), load, pulls: state.pulls, pistons: sure.placed, groups: sure.groups, steps: sure.steps });
         }
     }
@@ -618,10 +691,11 @@ impl Search<'_> {
 
 impl Tiler {
     /// All tiles of this shape that need no more than this push limit, for the numbers of pulls that are wanted. `pairs`: what is known about two pistons.
-    pub fn tiles(&self, shape: &Shape, most: usize, want: &dyn Fn(usize) -> bool, found: &mut dyn FnMut(Tile), pairs: &mut Pairs) {
+    pub fn tiles(&self, shape: &Shape, most: &dyn Fn() -> usize, want: &dyn Fn(usize) -> bool, found: &mut dyn FnMut(Tile), pairs: &mut Pairs) {
         let wide = 2 * shape.0.iter().map(|c| c.0.0.abs().max(c.0.1.abs())).max().unwrap_or(0) + 1;
         let long = shape.0.iter().map(|c| c.1).max().unwrap_or(0) + self.reach + self.moves;
-        let mut search = Search { tiler: self, shape, atoms: shape.atoms(), most, want, found, apart: Fast::default(), pairs, places: vec![None; self.columns.len()], wide, long };
+        let mut search = Search { tiler: self, shape, atoms: shape.atoms(), most, want, found, apart: Fast::default(), alone: Fast::default(), pairs, places: vec![None; self.columns.len()], order: vec![], fewest: HashMap::new(), wide, long };
+        if !search.start() { return; }
         search.go(&State { placed: vec![], groups: vec![], steps: vec![], copies: vec![HERE], left: self.world.segments[0].moves.word(0), pulls: 0 });
     }
 
@@ -646,10 +720,11 @@ impl Tiler {
             for &n in &tile.groups {
                 column += 1;
                 for p in &tile.pistons[from..from + n] {
-                    let Some(source) = copies.iter().position(|&c| c == self.after(by, p.by)) else { continue };
+                    // Its segments by their numbers here. The bringers have different start times.
+                    let Some(names) = p.bringers().map(|b| Some((self.lags + b.lag, copies.iter().position(|&c| c == self.after(by, b))?))).collect::<Option<HashMap<_, _>>>() else { continue };
                     let (mut q, first) = self.later(p.kind, by.lag);
                     (q.victim, q.column) = (i, column);
-                    q.roles.iter_mut().flat_map(|r| &mut r.carry).for_each(|c| *c = c.renamed(|s| Some(if s == 2 * self.lags { i } else { source })));
+                    q.roles.iter_mut().flat_map(|r| &mut r.carry).for_each(|c| *c = c.renamed(|s| if s == 2 * self.lags { Some(i) } else { names.get(&s).copied() }));
                     world.pistons.push(q);
                     pistons.push((add(by.to, turned(by.turn, p.lane)), p.x + by.x + first));
                 }
@@ -694,7 +769,7 @@ mod tests {
         for (moves, cycle, blocks, most, turns) in [(2, 8, 2, 4, 1), (2, 8, 3, 5, 8), (3, 10, 4, 7, 1)] {
             let tiler = Tiler::new(&Track::new(cycle, (0..moves).map(|k| 2 * k).collect()), turns, Reach::Space, Without::default()).unwrap();
             let mut found = vec![];
-            for shape in Shape::all(blocks, false, false) { tiler.tiles(&shape, most, &|_| true, &mut |tile| found.push(tile), &mut Pairs::default()); }
+            for shape in Shape::all(blocks, false, false) { tiler.tiles(&shape, &|| most, &|_| true, &mut |tile| found.push(tile), &mut Pairs::default()); }
             assert!(!found.is_empty());
             for tile in found.iter().step_by(1 + found.len() / 20) {
                 let layout = tiler.piece(tile, 4);

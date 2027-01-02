@@ -10,7 +10,7 @@ import {spawn,execFileSync} from 'node:child_process';
 import {readFileSync,mkdirSync} from 'node:fs';
 import {availableParallelism} from 'node:os';
 import {fileURLToPath} from 'node:url';
-import {flyersOf,usualCycle} from '../viewer/graph/estimate.js';
+import {flyerOf,usualCycle} from '../viewer/graph/estimate.js';
 import {read} from '../viewer/graph/text.js';
 import {shape,construct} from './graph_build.mjs';
 import {freeText} from './constructor.mjs';
@@ -57,7 +57,7 @@ if(args[0]==='--rebuild'){
 }
 const rows=JSON.parse(readFileSync(args[0])).filter(test=>!only||test.name.includes(only)).map(test=>{
   const {nodes,arrows}=read(JSON.stringify({arrows:test.arrows})),names=nodes.map(node=>node.name);
-  const [{nodes:{length:n},dots,arrows:list,moves}]=flyersOf(names.length,arrows.map(a=>({...a,src:names.indexOf(a.src),dst:names.indexOf(a.dst)})));
+  const {nodes:{length:n},dots,arrows:list,moves}=flyerOf(arrows.map(a=>({...a,src:names.indexOf(a.src),dst:names.indexOf(a.dst)})));
   return {test,n,list,moves,cycle:test.cycle??usualCycle(moves)};
 });
 await all(rows.map(row=>async()=>{

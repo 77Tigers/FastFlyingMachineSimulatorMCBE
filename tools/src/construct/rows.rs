@@ -3,6 +3,7 @@
 //! goes together with the others. It looks at pairs, not at how a segment shares out its moves: so it is a hint.
 use super::bits::Bits;
 use super::estimate::Graph;
+use std::cmp::Reverse;
 use super::physics::Track;
 use super::schedule::plain_ways;
 
@@ -20,10 +21,9 @@ fn sums(a: &Bits, b: &Bits, c: usize) -> Bits {
 }
 
 impl Rows {
-    /// None if there is no such timing for any graph: a cycle without a rest, or parts of moves.
+    /// None if there is no such timing for any graph: a cycle without a rest.
     pub fn new(graph: &Graph) -> Option<Self> {
-        let whole = |n: f64| n.fract() == 0.0 && n >= 1.0;
-        if !whole(graph.moves) || !whole(graph.cycle) || graph.cycle < 2.0 * graph.moves + 2.0 {
+        if graph.moves == 0 || graph.cycle < 2 * graph.moves + 2 {
             return None;
         }
         let (moves, c) = (graph.moves as usize, graph.cycle as usize);
@@ -36,10 +36,10 @@ impl Rows {
         let mut rows = Rows { c, later, starts };
         // Those that make most of the moves decide, pushes before pulls; one that does not go together with them does not count. A dot leaves open who it is.
         let mut order: Vec<usize> = (0..graph.arrows.len()).filter(|&i| graph.arrows[i].src < graph.count).collect();
-        order.sort_by(|&a, &b| (graph.arrows[a].pull, -graph.arrows[a].moves).partial_cmp(&(graph.arrows[b].pull, -graph.arrows[b].moves)).unwrap());
+        order.sort_by_key(|&a| (graph.arrows[a].pull, Reverse(graph.arrows[a].moves)));
         for i in order {
             let e = graph.arrows[i];
-            let most = (e.moves.ceil() as usize).clamp(1, moves);
+            let most = (e.moves.div_ceil(graph.over) as usize).clamp(1, moves);
             rows.add(e.dst, e.src, &rows.later[usize::from(e.pull)][most - 1].clone());
         }
         Some(rows)

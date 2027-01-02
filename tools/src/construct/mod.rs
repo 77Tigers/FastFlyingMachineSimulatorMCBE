@@ -3,6 +3,7 @@
 mod browser;
 pub mod behaviours;
 pub mod bits;
+pub mod borders;
 pub mod build;
 mod column;
 pub mod estimate;
@@ -14,6 +15,7 @@ pub mod physics;
 pub mod plan;
 pub mod rows;
 pub mod schedule;
+pub mod team;
 pub mod tiles;
 pub mod timing;
 pub mod ways;

@@ -3,10 +3,8 @@
 usage: python scripts/bank_add.py FLYER --name NAME [--distance D] [--period P --advance DX --exact]
            [--limit PL] [--dry-run] [--force]
 
-Bank standard: 80/80 cases (RNG x phase_x x phase_z) clean (no extension/movement failures, permanent kinds
-conserved) with distance >= D at 10,000 ticks (D defaults to the flyer's own 10,000-tick measured distance), each
-with max_successful_action <= limit and the expected limit, and the flyer as it is saved, with its own random state,
-as clean. Exact cell/owner recurrence is optional extra evidence: give --period and --advance with --exact to require
+Bank standard: 80/80 random states, with the flyer at its own place between the chunks, that lose no block and reach distance >= D at 10,000 ticks (D defaults to the flyer's own 10,000-tick measured distance), and so does the
+flyer as it is saved, with its own random state. Pushes may fail, as long as it gets there. Exact cell/owner recurrence is optional extra evidence: give --period and --advance with --exact to require
 it instead. Everything is measured here, with the simulator as it is now: an older result would not say which flyer
 and which simulator it is from. Refuses to overwrite a different bank file without --force and refuses to touch a catalogue made by a different engine (run scripts/update_bank.py instead).
 """
@@ -46,8 +44,6 @@ def check_samples(rows: list[dict], limit: int, advance: int | None = None,
                         f"phase=({bad[0].get('phase_x')},{bad[0].get('phase_z')})")
     if any(r.get("limit") != limit for r in rows):
         problems.append(f"sample limit(s) {sorted({r.get('limit') for r in rows}, key=str)} != expected {limit}")
-    if any(not isinstance(r.get("max_successful_action"), int) or r["max_successful_action"] > limit for r in rows):
-        problems.append(f"max_successful_action exceeds limit {limit}")
     if distance is not None and any(not isinstance(r.get("distance"), int) or r["distance"] < distance for r in rows):
         problems.append(f"some sample distance < required {distance}")
     if distance is None and len({r.get("distance") for r in rows}) > 1:
@@ -57,13 +53,11 @@ def check_samples(rows: list[dict], limit: int, advance: int | None = None,
     return problems
 
 
-def check_own(row: dict, limit: int, distance: int) -> list[str]:
+def check_own(row: dict, distance: int) -> list[str]:
     """Return the reasons the flyer as it is saved, with its own random state, is not acceptable (empty list = accepted).
     ``row``: what ``research.measure(..., audit=True)`` says about it."""
-    problems = [f"{row[key]} {key} with the flyer's own random state"
-                for key in ("extension_failures", "movement_failures", "conservation_mismatch_ticks") if row[key]]
-    if row["max_successful_action"] > limit:
-        problems.append(f"max_successful_action exceeds limit {limit} with the flyer's own random state")
+    lost = row["conservation_mismatch_ticks"]
+    problems = [f"{lost} conservation_mismatch_ticks with the flyer's own random state"] if lost else []
     if row["distance"] < distance:
         problems.append(f"own distance {row['distance']} < required {distance}")
     return problems
@@ -131,7 +125,7 @@ def main() -> None:
         raise SystemExit(f"--limit {args.limit} but the flyer encodes push limit {limit}")
 
     required = args.distance if args.distance is not None else row_measure["distance"]
-    problems = check_own(row_measure, limit, required)
+    problems = check_own(row_measure, required)
     if problems:
         raise SystemExit("flyer not acceptable:\n  " + "\n  ".join(problems))
     with tempfile.TemporaryDirectory() as tmp:
@@ -170,7 +164,7 @@ def main() -> None:
     cat_changes = new_cat != cat_path.read_text(encoding="utf-8")
 
     ledger_has = row in ledger.read_text(encoding="utf-8").splitlines()
-    criterion = "exact recurrence" if args.exact else f"speed (clean, distance >= {required})"
+    criterion = "exact recurrence" if args.exact else f"speed (no block lost, distance >= {required})"
     print(f"samples: {len(rows)}/80 ok, limit {limit}, distance {row_measure['distance']}, criterion {criterion}")
     same = dest.exists() and dest.read_bytes() == src.read_bytes()
     print(f"flyer:   {dest.relative_to(ROOT).as_posix()} ({'identical, no copy' if same else 'copy'})")

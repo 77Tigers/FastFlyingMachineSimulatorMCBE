@@ -1,6 +1,6 @@
 //! Where new blocks may go: for a whole area at once, or for one place.
 use super::joints::Joints;
-use super::{Builder, Atom, cell, State, At, Area, Window, code, BLOCKS, stamp, lane};
+use super::{Builder, Atom, cell, State, At, Area, Window, code, stamp, lane};
 
 /// So many lists of new atoms are kept with what clashes with them.
 const MOST_LISTS: usize = 300;
@@ -11,7 +11,7 @@ pub(super) const AT_HAND: u32 = 14;
 /// For a list of new atoms: the offsets at which they clash with other atoms.
 #[derive(Default)]
 pub(super) struct Clashes {
-    /// Per kind of atom: which row of `sets` it has, counted from 1, and whether anything beside it clashes.
+    /// Per seat of an atom (`Builder::seats`): which row of `sets` it has, counted from 1, and whether anything beside it clashes.
     rows: Vec<(u32, bool)>,
     /// A row: the sets of all new atoms for the same lane, then those for the lanes beside it.
     sets: Vec<u64>,
@@ -65,7 +65,6 @@ impl Builder<'_> {
             self.clashes.clear();
         }
         let Clashes { mut rows, mut sets } = self.clashes.remove(&key).unwrap_or_default();
-        rows.resize(BLOCKS * self.n + self.plan.spots.len() + self.plan.world.relays.len(), (0, false));
         // Half of a row of `sets`.
         let half = count * long;
         // Glue that must have the same material sticks together too: those rows are made anew every time.
@@ -73,7 +72,14 @@ impl Builder<'_> {
         let mut stuck: Vec<Option<Vec<u64>>> = vec![None; self.n];
         for &(atom, (i, x)) in atoms {
             let Some((a, b)) = area.spot(i) else { continue };
-            let row = &mut rows[code(self.n, self.plan.spots.len(), atom)];
+            let seat = &mut self.seats[code(self.n, self.plan.spots.len(), atom)];
+            if *seat == 0 {
+                self.seated += 1;
+                *seat = self.seated;
+            }
+            let seat = *seat as usize - 1;
+            if seat >= rows.len() { rows.resize(self.seated as usize, (0, false)); }
+            let row = &mut rows[seat];
             if row.0 == 0 {
                 let from = sets.len();
                 sets.resize(from + 2 * half, 0);

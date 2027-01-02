@@ -10,6 +10,9 @@ The research tools simulate with `fastsim` too. Build from the repository root:
 cargo build --release --manifest-path tools/Cargo.toml --target-dir target
 ```
 
+`python tools/boxed.py [--gb 6] [--threads 12] COMMAND..` runs anything long on your own computer inside limits that Windows enforces: memory for all that it starts together, threads, low priority. One box at a time, others wait.
+`python scripts/fast_builder.py` makes a `graph-construct` that is about 15% faster and builds the same flyers, for long searches (2 minutes).
+
 The tools crate has clippy's `all` and `pedantic` lints on (`[lints.clippy]` in
 [`tools/Cargo.toml`](../tools/Cargo.toml), with the few allowed ones and why);
 `cargo clippy --all-targets --manifest-path tools/Cargo.toml` gives no warnings.
@@ -17,7 +20,7 @@ The simulators (`src/`, `fastsim/`) are left as they are.
 
 The build produces `target/release/fastflyer-research` (`.exe` on Windows) with the
 subcommands `measure`, `audit`, `trace`, `batch`, `screen`, `verify` and `samples`
-(the standard 80 RNG/phase cases; `screen` and `samples` run in parallel, `--jobs N`,
+(the standard 80 cases: random states, with the flyer where it is; `screen` and `samples` run in parallel, `--jobs N`,
 default all cores). Syntax and interpretation are in
 [`flyers/WIP/experiments/RESEARCH_RUNNER.md`](../flyers/WIP/experiments/RESEARCH_RUNNER.md).
 The Python wrappers in [`fastflyer/research.py`](../fastflyer/research.py) call the same binary.
@@ -62,11 +65,19 @@ It skips 200 ticks and measures 400, or 6000 when the update order makes a numbe
 asks a solver (`pip install ortools`) whether some segments of a flyer can change all at once so that none is over push limit N: any cell near them may be glue, power, a lightning
 rod or an observer, any piston may move nearby. With `--hard` it only answers yes or no, and INFEASIBLE is a proof for that neighbourhood; with `--rounds` it keeps changing a few
 segments at a time. It keeps the symmetry of the flyer, also when the turned half does the same half a cycle later, and then has to choose only for that half. It needs `graph-construct` (`--exe`), which reads and writes the flyers for it (`world`, `arrange`).
+`--same`: exactly the same graph. Without it a piston may also be carried by another segment that moves at the same time, which is another graph.
+`--any-graph`: the free segments may get another graph: any kind of piston may move them, and whatever moves at the right time may take those along. With `--rounds N` it looks for a lighter flyer whose graph changes a few segments at a time, each time as well as possible.
+`--total` asks for the fewest blocks of all segments together that stay under the push limit, instead of the lowest push limit.
 [`tools/chain_floor.py`](../tools/chain_floor.py) `MOVES CYCLE [--pl 14 12 10] [--steps=-2,0,1] [--turns same,quarter,half] [--pulls N]` (or `--unit "0 4 | 1>0:1 2>1:1 0<1:1 1<2:1"` for several segments that repeat together: when they begin to move, then who pushes `>` or pulls `<` whom how often; `--pair`: the unit is two segments that do the same at the same time, like the two strands of a double helix, and the second is a turned or mirrored image of the first; `--out FILE.txt` for `graph-construct build --from`) asks the same solver for the lightest *endless chain*: all segments alike, each a bit
 later and further on than the one before. That is the floor for the front of a flyer. "none" is a proof for that way to line them up, within `--box`.
 
-`graph-construct tile WORD --blocks N --pl N [--turns] [--wall | --tube | --ring | --alone] [--all] [-o OUT]` ([tiles.rs](../tools/src/construct/tiles.rs)) (`-o`: also a piece of it as a flyer, for a picture, or as `X.txt`: its segments, blocks and pistons, which `build --from X.txt` can go on from although a piece cannot fly) fills all of space with copies of one segment (`101010100000` is mmmmww) and finds, per number of pulls, the
-lightest: any copy may move, power or stand beside any other one, turned and shifted in time. It tries all segments of N own blocks, with all pistons and all steps from copy to copy, so what it does not find does not exist; that takes a
+`graph-construct team WORD.. --member HALF:pull|push:CLASS:VICTIM+SEGMENT..` ([team.rs](../tools/src/construct/team.rs)) says what some pistons can do together between segments that move like these words, whatever the order of updates: which moves they always make, at which ticks the order decides, how many of them may sit out, and what has to touch them. Without `--lives` only the least of that.
+
+[`tools/predict_pl.py`](../tools/predict_pl.py) `MOVES/CYCLE..` says how low the push limit can get at a speed, from nothing but the moves and the cycle (in rt), and which rhythm to try (`python tools/predict_pl.py 4/13 7/22`, or `--grid 34 3 3.4` for every speed between 3 and 3.4 bps).
+`--measure mmwmmw mmmmwwv` works for any rhythm (m: move, w: wait of 2 rt, v: 1 rt): the builder makes a middle that repeats, and a whole flyer needs about 1.5 times its PL, less 1. To choose a speed by, not to compare graphs.
+
+`graph-construct tile WORD --blocks N --pl N [--turns] [--wall | --tube | --ring | --alone] [--all | --best] [-o OUT]` ([tiles.rs](../tools/src/construct/tiles.rs)) (`-o`: also a piece of it as a flyer, for a picture, or as `X.txt`: its segments, blocks and pistons, which `build --from X.txt` can go on from although a piece cannot fly) fills all of space with copies of one segment (`101010100000` is mmmmww) and finds, per number of pulls, the
+lightest: any copy may move, power or stand beside any other one, turned and shifted in time. The copies may start any number of ticks later, and a piston may hang on several of them in turn. `--blocks` means exactly so many blocks, not at most. It tries all segments of N own blocks, with all pistons and all steps from copy to copy, so what it does not find does not exist; that takes a
 second for up to 5 blocks and minutes for 7. `--wall`: endless to the sides only, `--tube`: along one line only, so a chain or a bundle of up to eight turned ones, `--ring`: at most 8 copies around an axis, a real flyer, `--alone`: what a segment weighs just because it is moved like that.
 
 `exact_layout.py --off RULE` leaves out a rule (like `whole`: segments need not be in one piece) to see what it costs, and `--pieces --rounds N` starts light enough and in pieces and then joins them.
