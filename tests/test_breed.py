@@ -18,10 +18,13 @@ class Numbers:
     def inner(self, graph):
         return graph
 
+    def graph(self, inner):
+        return inner
+
 
 def search():
     s = Search(Numbers(), 'nowhere', 1)
-    s.ask = lambda inner: (inner, inner, [inner])
+    s.ask = lambda graph: (graph, [graph])
     return s
 
 
@@ -43,7 +46,7 @@ class Breed(unittest.TestCase):
     def test_a_walk_gets_to_light_graphs_and_says_when_it_is_there(self):
         s, walk = search(), Walk((0, 0), 10)
         self.assertFalse(walk.over())
-        end = time.time() + 20
+        end = time.time() + 30
         while not walk.over() and time.time() < end:
             walk.go(s, random.Random(walk.asked), time.time() + 0.05)
         self.assertLess(walk.lightest, 15.5)

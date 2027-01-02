@@ -14,6 +14,7 @@ ONWARD = 'change', 'on'  # the steps that go on from the blocks of a flyer
 THINK = 0.25  # so much of the time that a build takes goes into choosing which changed copy it is of
 WALK = 0.25  # so much of all time goes into walks on paper, at the start in one go
 HEAT = 0.05  # PL: how much heavier the next graph of a walk may be, about. With 0.2 or more it does not stay at the light ones
+PATIENCE = 10_000  # a walk tries at least so many times to get lighter: about a minute, as most tries give no graph or one that it knows
 DRAFTS = 30  # so many graphs of a walk are kept to build
 
 
@@ -26,13 +27,14 @@ class Walk:
 
     def __init__(self, name, size):
         self.name, self.size = name, size  # of its first design, later any size can come
-        self.now, self.lightest, self.asked, self.found = None, math.inf, 0, 0  # found: how many it had asked for when it came to the lightest
+        self.now, self.lightest, self.asked, self.found = None, math.inf, 0, 0  # found: how many tries it had made when it came to the lightest
+        self.seen = {}  # by name: what was said of it
         self.drafts = {}  # by name: (expected, graph, inner), the lightest ones that are not built
         self.off = []  # how much heavier its graphs were built than others that were expected to be the same
 
     def over(self):
         """Has it arrived: nothing lighter for as long as it took to get there?"""
-        return self.asked > 2 * self.found + 1000
+        return self.asked > 2 * self.found + PATIENCE
 
     def go(self, search, rng, end):
         space = search.space
@@ -43,16 +45,20 @@ class Walk:
             else:
                 inner = space.child(self.now[1], rng, [round(load) for load in self.now[2]])
             self.asked += 1
-            said = inner and search.ask(inner)
-            if not said:
+            if not inner:
                 continue
-            graph, expected, loads = said
+            graph = space.graph(inner)
+            name = name_of(graph)
+            if name not in self.seen:
+                self.seen[name] = search.ask(graph)
+            if not self.seen[name]:
+                continue
+            expected, loads = self.seen[name]
             heavier = expected - self.now[0] if self.now else 0
             if heavier <= 0 or self.asked >= 30 and rng.random() < math.exp(-heavier / HEAT):
                 self.now = expected, inner, loads
                 if expected < self.lightest - 1e-6:
                     self.lightest, self.found = expected, self.asked
-                name = name_of(graph)
                 with search.lock:
                     if name not in search.known:
                         self.drafts[name] = expected, graph, inner
@@ -155,11 +161,10 @@ class Search:
         own = sum(max(-2, min(2, off)) for off in walk.off) / (len(walk.off) + 2) if walk else 0
         return next_step.Graph(self.learned, expected + middle + own, max(0.2 ** 2, spread), size)
 
-    def ask(self, inner):
-        """(graph, expected, loads) by the estimate, or None for what cannot be built: that has no timing."""
-        graph = self.space.graph(inner)
+    def ask(self, graph):
+        """(expected, loads) by the estimate, or None for what cannot be built: that has no timing."""
         said = graphs.estimate(self.space.exe, graph, self.space.up) if graphs.whole(graph) else None
-        return (graph, said['expected'], said['loads']) if said and 'text' in said['timing'] else None
+        return (said['expected'], said['loads']) if said and 'text' in said['timing'] else None
 
     def choose(self, left):
         """(score, kind, steps, graph or walk) of the best step that can be done in the time that is left, None if nothing is there yet."""
@@ -201,9 +206,10 @@ class Search:
         best, seen = None, set()
         for _ in range(300):  # it gives up where nothing comes
             inner = self.space.child(what.inner, rng, what.loads)
-            name = inner and name_of(self.space.graph(inner))
-            if inner and name not in seen and name not in self.known and (said := self.ask(inner)) and (not best or said[1] < best[1]):
-                best = said[:2]
+            graph = inner and self.space.graph(inner)
+            name = graph and name_of(graph)
+            if graph and name not in seen and name not in self.known and (said := self.ask(graph)) and (not best or said[0] < best[1]):
+                best = graph, said[0]
             seen.add(name)
             if time.time() > end:
                 break
