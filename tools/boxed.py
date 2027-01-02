@@ -33,7 +33,7 @@ def main():
     k.QueryInformationJobObject.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD, ctypes.c_void_p]
     k.AssignProcessToJobObject.argtypes = [w.HANDLE, w.HANDLE]
     turn = k.CreateMutexW(None, False, 'fastflyer_boxed')
-    if k.WaitForSingleObject(turn, 0) not in (0, 0x80):
+    if a.gb > SMALL and k.WaitForSingleObject(turn, 0) not in (0, 0x80):
         print('boxed.py: another box is running, this one waits', file=sys.stderr, flush=True)
         k.WaitForSingleObject(turn, 0xFFFFFFFF)
     job, limits = k.CreateJobObjectW(None, None), Extended()
@@ -49,6 +49,8 @@ def main():
     # The box closes with this process, so what is still running in it ends now.
     sys.exit(code)
 
+
+SMALL = 1  # GB: a box of at most this size does not wait for others
 
 if __name__ == '__main__':
     main()
