@@ -1,24 +1,16 @@
-"""What the segments of built flyers consist of, next to what the estimate says: diagnose.py EXE LOG..   Only the timings for fitting. Differences per timing (built - estimate), and does the estimate keep the words that it was given?"""
-import collections, json, os, statistics as st, subprocess, sys, tempfile
+"""What built flyers consist of, next to what the estimate says: diagnose.py EXE LOG..   Only the timings for fitting. Per timing, for a segment: glue, power blocks (redstone, observers) and pistons, built and estimated, and pistons per power block. For people to look at."""
+import collections, os, re, statistics as st, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), *4 * ['..']); sys.path.append(os.path.join(ROOT, 'tools')); import graphs
 import judge
-exe = os.path.abspath(sys.argv[1]); rows = [(f, r, y) for f in sys.argv[2:] for r, y in judge.read([f])]
+exe = os.path.abspath(sys.argv[1]); rows = [(f, r, y) for f in sys.argv[2:] for r, y in judge.read([f])]; known = judge.said(exe, [(r, y) for _, r, y in rows])
 def one(x):
-    f, r, y = x; g = graphs.parse(r['text']); said = graphs.estimate(exe, g); path = f'{os.path.dirname(f)}/flyers/{r["seed"]}'
-    with tempfile.NamedTemporaryFile('w', suffix='.t', delete=False) as t: t.write(r['text'])
-    got = subprocess.run([exe, 'parts', t.name, path + '.flyer'], capture_output=True, text=True).stdout; os.remove(t.name)
-    return r, y, said, json.loads(got) if got else None
-with ThreadPoolExecutor(4) as pool: all_ = list(pool.map(one, rows))
-json.dump([(r, y, s, p) for r, y, s, p in all_], open('out/diagnosed.json', 'w'))
+    f, r, _ = x; out = subprocess.run([exe, 'pistons', f'{os.path.dirname(f)}/flyers/{r["seed"]}.flyer'], capture_output=True, text=True).stdout
+    return r, known[r['text']], [tuple(map(int, m)) for m in re.findall(r'segment \d+: load \d+ = (\d+) glue \+ (\d+) power \+ (\d+) pistons', out)]
+with ThreadPoolExecutor(6) as pool: all_ = list(pool.map(one, rows))
 by = collections.defaultdict(list)
-for r, y, s, p in all_: by[r['name']].append((r, y, s, p))
-print(f"{'timing':10}   n  no-estimate no-parts other-words | built minus estimate per segment: glue power pistons | built: needed other power pistons")
+for r, s, built in all_:
+    if judge.burden(s) is not None and len(built) == r['size']: by[r['name']].append((r, s, built))
+print(f"{'timing':10}   n   glue: built said  power: built said  pistons: built said  moves per power block: built said")
 for name, l in sorted(by.items()):
-    ok = [(r, s, p) for r, y, s, p in l if s and p and s['parts']]; d = collections.defaultdict(list); other = 0
-    for r, s, p in ok:
-        t = s['timing'].get('text', ''); other += t != '' and graphs.parse(t)[0] != graphs.parse(r['text'])[0]
-        for e, b in zip(s['parts'], p):
-            d['glue'].append(b[0] + b[1] - e['glue']); d['power'].append(b[2] - e['redstone'] - e['power']); d['pistons'].append(b[3] - e['pistons'])
-            for k, what in enumerate(('need', 'rest', 'pow', 'pis')): d[what].append(b[k])
-    if d: print(f"{name:10} {len(l):3}  {sum(not s or s['burden'] is None for _, _, s, _ in l):3} {sum(not p for *_, p in l):3} {other:3}  | " + ' '.join(f'{st.mean(d[k]):+5.2f}' for k in ('glue', 'power', 'pistons')) + ' | ' + ' '.join(f'{st.mean(d[k]):5.2f}' for k in ('need', 'rest', 'pow', 'pis')))
+    col = lambda k: st.mean(b[k] for _, _, built in l for b in built); say = lambda f: st.mean(f(p) for _, s, _ in l for p in s['parts']); m = l[0][0]['moves']
+    print(f"{name:10} {len(l):3}   {col(0):11.2f} {say(lambda p: p['glue']):5.2f}  {col(1):11.2f} {say(lambda p: p['redstone'] + p['power']):5.2f}  {col(2):12.2f} {say(lambda p: p['pistons']):5.2f}  {m / col(1):20.2f} {m / say(lambda p: p['redstone'] + p['power']):5.2f}")

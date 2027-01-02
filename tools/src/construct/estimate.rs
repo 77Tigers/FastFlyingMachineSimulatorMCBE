@@ -3,7 +3,7 @@
 use super::bits::Bits;
 use super::borders::Heading;
 use super::physics::Track;
-use super::schedule::{schedule, Arrow, Failed, Kinds, Limits, Pick, Reason, Schedule, Task, Weigh, STEPS};
+use super::schedule::{schedule, Arrow, Failed, Kinds, Limits, Pick, Reason, Schedule, Source, Task, Weigh, STEPS};
 use super::timing::{self, word, Timing, Without};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -473,8 +473,11 @@ impl<'a> Measure<'a> {
         if let Some(timing) = timing {
             self.apart(&links, &mut sizes, &mut parts);
             // Pushers stand around power of the segment that they push, if that can fire them.
+            let turns = timing.turns();
             for (i, part) in parts.iter_mut().enumerate().filter(|(_, part)| part.redstone > 0.0) {
-                let now = (timing.picks.iter().filter(|pick| pick.victim() == i && timing.own(pick)).count() as f64 * self.rounds / 2.0).ceil();
+                let mut rows: BTreeMap<usize, f64> = BTreeMap::new();
+                timing.picks.iter().zip(&turns).filter(|(pick, _)| pick.victim() == i && timing.own(pick)).for_each(|(_, &turn)| *rows.entry(turn).or_default() += self.rounds);
+                let now = rows.into_values().map(|pistons| (pistons / SHARE as f64).ceil()).sum();
                 sizes.loads[i] += now - part.redstone;
                 part.redstone = now;
             }
@@ -489,15 +492,8 @@ impl<'a> Measure<'a> {
     /// Glue that pistons need beside the row, per segment.
     fn beside(timing: &Schedule, links: &[Reach]) -> Vec<f64> {
         let mut hold = vec![0.0; timing.words.len()];
-        // Pushers that have power at the same time fire in any order, so each of them needs what all their ways need together.
-        let mut same: Vec<usize> = (0..timing.picks.len()).collect();
-        for (i, pick) in timing.picks.iter().enumerate() {
-            let Some(source) = pick.sources.iter().min_by_key(|s| s.races.len()) else { continue };
-            for other in source.races.iter().filter_map(|&t| timing.picks.iter().position(|one| one.victim() == pick.victim() && one.fires_for(t, timing.words[0].c))) {
-                let (old, new) = (same[other], same[i]);
-                same.iter_mut().filter(|group| **group == old).for_each(|group| *group = new);
-            }
-        }
+        // Each pusher needs what all ways of those that it takes turns with need together.
+        let same = timing.turns();
         for (i, pick) in timing.picks.iter().enumerate() {
             let any = |what: &dyn Fn(&Pick) -> usize| timing.picks.iter().zip(&same).filter(|(_, group)| **group == same[i]).map(|(one, _)| what(one)).max().unwrap_or(0) as f64;
             let powers = |z: usize| pick.sources.iter().any(|s| s.z == z);
@@ -595,44 +591,48 @@ impl<'a> Measure<'a> {
             high: f64,
         }
         let rounds = self.rounds as usize;
-        let mut needs: Vec<Vec<Place>> = match timing {
+        // Per piston its places, and what it has in common with those that can share its power: they fire at the same tick, or take turns.
+        let mut needs: Vec<(Vec<Place>, [usize; 2])> = match timing {
             None => self.graph.arrows.iter().filter(|e| self.alone(e)).flat_map(|e| {
                 let anywhere = (0..self.graph.count).map(|z| Place { z, observer: false, through: z, far: 0.0, low: 0.0, high: 0.0 }).collect();
-                vec![anywhere; e.moves.div_ceil(self.graph.over) as usize * rounds]
+                vec![(anywhere, [0, 0]); e.moves.div_ceil(self.graph.over) as usize * rounds]
             }).collect(),
             // A power block sits beside the piston when that fires. If its segment does not reach to within a block of there, it needs that much more
             // glue. An observer faces glue beside the piston: glue that is there anyway, if it is of one of the two segments of the arrow.
-            Some(timing) => timing.picks.iter().filter(|pick| !timing.own(pick)).map(|pick| {
+            Some(timing) => timing.picks.iter().zip(timing.turns()).filter(|(pick, _)| !timing.own(pick) && !pick.sources.is_empty()).flat_map(|(pick, turn)| {
                 let (start, src, dst) = (timing.fired(pick), pick.who[1], pick.victim());
                 let piston = timing.words[dst].made(start) - pick.way.contact;
-                pick.sources.iter().map(|s| {
+                let places = pick.sources.iter().map(|s| {
                     let at = f64::from(piston - timing.words[s.z].made(start));
                     let (low, high) = (at + sizes.back[dst], at + sizes.front[dst]);
                     let facing = f64::from(u8::from((s.observer || s.through != s.z) && s.through != src && s.through != dst));
                     let far = facing + (sizes.back[s.z] - high - 1.0).max(low - sizes.front[s.z] - 1.0).max(0.0);
                     Place { z: s.z, observer: s.observer, through: s.through, far, low: low - f64::from(u8::from(!pick.pull)), high: high + f64::from(u8::from(pick.pull)) }
-                }).collect()
-            }).filter(|list: &Vec<Place>| !list.is_empty()).flat_map(|list| vec![list; rounds]).collect(),
+                }).collect();
+                vec![(places, [start as usize % timing.period() as usize, turn]); rounds]
+            }).collect(),
         };
-        needs.sort_by_key(Vec::len);
+        needs.sort_by_key(|one| one.0.len());
         // Each power block, its pistons, and all places that do for those. A piston can be a block further from it: few segments are as short as they
         // could be.
-        let mut there: Vec<(Place, usize, Vec<Place>)> = vec![];
+        let mut there: Vec<(Place, Vec<[usize; 2]>, Vec<Place>)> = vec![];
         let mut loads = sizes.loads.clone();
-        for list in needs {
+        for (list, when) in needs {
             let meet = |one: &Place| {
                 let by = list.iter().find(|p| (p.z, p.observer, p.through) == (one.z, one.observer, one.through) && p.low <= one.high + 1.0 && p.high >= one.low - 1.0)?;
                 Some(Place { low: one.low.max(by.low), high: one.high.min(by.high), ..*one })
             };
-            if let Some((one, both)) = there.iter_mut().filter(|one| one.1 < SHARE).find_map(|one| meet(&one.0).map(|both| (one, both))) {
-                *one = (both, one.1 + 1, one.2.iter().filter_map(meet).collect());
+            let alike = |other: &[usize; 2]| other[0] == when[0] || other[1] == when[1];
+            if let Some((one, both)) = there.iter_mut().filter(|one| one.1.len() < SHARE && one.1.iter().all(alike)).find_map(|one| meet(&one.0).map(|both| (one, both))) {
+                (one.0, one.2) = (both, one.2.iter().filter_map(meet).collect());
+                one.1.push(when);
                 continue;
             }
             // Else a new one on the lightest segment that can.
             let weight = |p: &Place| loads[p.z] + 1.0 + p.far;
             let best = *list.iter().min_by(|a, b| weight(a).total_cmp(&weight(b))).expect("it has a source");
             loads[best.z] += 1.0 + best.far;
-            there.push((best, 1, list));
+            there.push((best, vec![when], list));
         }
         there.into_iter().map(|(_, _, places)| places.into_iter().map(|p| Block { z: p.z, power: 1.0, glue: p.far }).collect()).collect()
     }
@@ -724,7 +724,25 @@ impl Schedule {
     }
     /// Is this a pusher in the row around power of its victim?
     fn own(&self, pick: &Pick) -> bool {
-        pick.pusher() && pick.sources.iter().any(|s| s.z == pick.victim() && s.through == s.z && !s.observer) && self.rounds as usize * self.picks.iter().filter(|p| p.pusher() && p.victim() == pick.victim()).count() > 1
+        pick.pusher() && pick.sources.iter().any(|s| self.at_home(pick, s)) && self.rounds as usize * self.picks.iter().filter(|p| p.pusher() && p.victim() == pick.victim()).count() > 1
+    }
+    /// Is this redstone of the segment that it pushes?
+    fn at_home(&self, pick: &Pick, source: &Source) -> bool {
+        source.z == pick.victim() && source.through == source.z && !source.observer
+    }
+    /// Per piston a number that it shares with those that it takes turns with: pushers that have power at the same time fire in any order.
+    fn turns(&self) -> Vec<usize> {
+        let mut same: Vec<usize> = (0..self.picks.len()).collect();
+        for (i, pick) in self.picks.iter().enumerate() {
+            // In the row around power of their victim they have that.
+            let own = pick.sources.iter().find(|s| self.own(pick) && self.at_home(pick, s));
+            let Some(source) = own.or(pick.sources.iter().min_by_key(|s| s.races.len())) else { continue };
+            for other in source.races.iter().filter_map(|&t| self.picks.iter().position(|one| one.victim() == pick.victim() && one.fires_for(t, self.words[0].c))) {
+                let (old, new) = (same[other], same[i]);
+                same.iter_mut().filter(|group| **group == old).for_each(|group| *group = new);
+            }
+        }
+        same
     }
     /// The pistons that each segment moves along, per tick. Of one that can go in several ways a part, but one of a pair counts in full: it is decided anew in every cycle what it does.
     fn riding(&self) -> Vec<Vec<f64>> {
@@ -862,7 +880,7 @@ impl Estimate {
             picks: one.picks.iter().cloned().chain(two.picks.iter().map(|p| Pick {
                 arrow: p.arrow + arrows,
                 who: p.who.iter().map(|z| z + count).collect(),
-                sources: p.sources.iter().map(|s| super::schedule::Source { z: s.z + count, through: s.through + count, ..s.clone() }).collect(),
+                sources: p.sources.iter().map(|s| Source { z: s.z + count, through: s.through + count, ..s.clone() }).collect(),
                 ..p.clone()
             })).collect(),
             complete: one.complete && two.complete,
@@ -893,7 +911,7 @@ impl Estimate {
             picks: t.picks.into_iter().map(|p| Pick {
                 arrow: from[p.arrow],
                 who: p.who.into_iter().map(|z| node[z]).collect(),
-                sources: p.sources.into_iter().map(|s| super::schedule::Source { z: node[s.z], through: node[s.through], ..s }).collect(),
+                sources: p.sources.into_iter().map(|s| Source { z: node[s.z], through: node[s.through], ..s }).collect(),
                 ..p
             }).collect(),
             ..t
