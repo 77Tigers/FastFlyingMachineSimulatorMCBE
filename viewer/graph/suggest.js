@@ -7,12 +7,12 @@
 import {bringers} from './estimate.js?v=__GRAPH_HASH__';
 
 const R=Math.round;
-/** How good a graph is: its push limit, and between those with the same one its burden (see `Estimate::burden` in estimate.rs). Null if it has no timing. */
+/** How good a graph is: its push limit, and between those with the same one what a usual build gets (see `Estimate::expected` in estimate.rs). Null if it has no timing. */
 export function scoreOf(result){
   if(!result?.loads||!result.timing?.words)return null;
-  return {pl:R(result.pl),burden:result.burden};
+  return {pl:R(result.pl),expected:result.expected};
 }
-export const compare=(a,b)=>a.pl-b.pl||a.burden-b.burden;
+export const compare=(a,b)=>a.pl-b.pl||a.expected-b.expected;
 
 /** A graph is {count, dots, arrows: [{src,dst,kind,moves}], moves, cycle}; the dots stay as they are. The same graph, written the same way. */
 export const keyOf=({count,arrows})=>`${count}|${arrows.map(({src,dst,kind,moves})=>`${src}${kind[1]}${dst}:${moves}`).sort().join(' ')}`;

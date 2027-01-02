@@ -29,7 +29,7 @@ def read(logs, held=False):
             if r['loads'] and r['burden'] is not None and r['name'].startswith('H') == held: yield r, float(next_step.level(r['loads']))
 def burden(s):
     """None if it finds no timing: a search leaves those out."""
-    return s['burden'] if s and 'text' in s['timing'] else None
+    return s.get('burden', s['expected']) if s and 'text' in s['timing'] else None  # it was called burden at first
 def said(exe, rows):
     """The estimates, kept per exe."""
     name = f'out/said_{os.path.basename(exe)}_{int(os.path.getmtime(exe))}.jsonl'; known = {}

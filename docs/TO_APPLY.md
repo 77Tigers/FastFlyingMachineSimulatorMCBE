@@ -33,7 +33,7 @@ Take a row out when it is applied and tested, or when a test says no (then write
 | gap | where |
 | --- | --- |
 | An observer or rod right in front of a piston, facing it, counts as power for it; in the game it is not. The builder never places one like that | `physics.rs`, [hand_graphs notes](../flyers/WIP/experiments/hand_graphs_20261224/NOTES.md) |
-| `burden` calls a root that shares its pushes out over two segments lighter than the PL14 record; built, such flyers are 0.2 to 1.7 PL heavier. It also does not know that a second segment beside the root saves that its power block | `estimate.rs`, [special front](../flyers/WIP/experiments/special_front_20261228/NOTES.md) |
+| The estimate calls a root that shares its pushes out over two segments lighter than the PL14 record; built, such flyers are 0.2 to 1.7 PL heavier. It also does not know that a second segment beside the root saves that its power block | `estimate.rs`, [special front](../flyers/WIP/experiments/special_front_20261228/NOTES.md) |
 | The estimate says the same whatever kinds of blocks are allowed; without observers flyers are up to 6.6 PL heavier | `estimate.rs`, [strange tasks](../flyers/WIP/experiments/strange_tasks_20261225/NOTES.md) |
 | **Tricks that the builder cannot do yet**: observers that go along with different segments in turn (redstone blocks can), pistons that only such a block can power, and both in symmetric flyers. The other tricks are in since 30 December | `plan.rs`, `build/shared.rs`; [notes](../flyers/WIP/experiments/builder_tricks_20261230/NOTES.md), 1 |
 | `explore --same` finds nothing lighter from some starts, where `build --from` does so at once (PL22 to PL16) | [builder tricks](../flyers/WIP/experiments/builder_tricks_20261230/NOTES.md) |

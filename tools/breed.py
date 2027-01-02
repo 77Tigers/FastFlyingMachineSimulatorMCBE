@@ -133,7 +133,7 @@ class Search:
         return found
 
     def make(self, kind, what, steps, rng):
-        """The graph to build for a step, or None if nothing new was found: of all that can be asked about in the time, the one with the least `burden` (see `Estimate::burden` in tools/src/construct/estimate.rs)."""
+        """The graph to build for a step, or None if nothing new was found: of all that can be asked about in the time, the one that should get the lightest flyer (see `Estimate::expected` in tools/src/construct/estimate.rs)."""
         if kind in ('again', 'on'):
             return self.space.graph(what.inner)
         size = what if kind == 'design' else len(what.inner[0])
@@ -146,7 +146,7 @@ class Search:
             graph = self.space.graph(inner)
             name = name_of(graph)
             if name not in seen and name not in self.known and graphs.whole(graph) and (said := graphs.estimate(self.space.exe, graph, self.space.up)) and 'text' in said['timing']:  # without a timing it cannot be built
-                best = min(best, (said['burden'], graph, inner, said['loads']), key=lambda one: one[0])
+                best = min(best, (said['expected'], graph, inner, said['loads']), key=lambda one: one[0])
             seen.add(name)
         began = time.time()
         for inner in self.tries(kind, what, rng):

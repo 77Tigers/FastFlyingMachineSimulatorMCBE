@@ -30,6 +30,15 @@ def features(r, s):
         part = s['parts'][i]; F['redstone'][i] = part['redstone']; F['power'][i] = part['power']; F['pistons'][i] = part['pistons']; F['glue'][i] = part['glue']; F['extra'][i] = s['extra'][i]
     if 'detail' in s['parts'][0]:
         for k, what in enumerate(('blocks', 'hold', 'bridge', 'apart', 'pow', 'far', 'tentacle', 'ride', 'red')): F['d_' + what] = np.array([p['detail'][k] for p in s['parts']], float)
+    if 'picks' in s:
+        groups, places = collections.defaultdict(set), collections.defaultdict(set); size = collections.Counter(p[11] for p in s['picks'])
+        for d, z, pull, t, hold, contact, g0, g1, others, courses, again, turn, direct, clean, all_, by_d, by_z, by_both, *_ in s['picks']:
+            kind = 'pull' if pull else 'push'; F[f'r_{kind}_d'][d] += by_d; F[f'r_{kind}_z'][d] += by_z; F[f'r_{kind}_both'][d] += by_both; F[f'r_{kind}_dz'][z] += by_d; F[f'r_{kind}_zz'][z] += by_z; F[f'r_{kind}_bothz'][z] += by_both
+            F['p_few'][d] += 1 / max(1, clean); F['p_only'][d] += clean <= 1; F['p_none'][d] += clean == 0; F['p_relay'][d] += direct == 0; F['p_hold'][d] += hold > 0; F['p_others'][d] += others > 0; F['p_courses'][d] += courses > 1
+            F['p_again'][d] += again > 0; F['p_solo'][d] += (not pull) and size[turn] == 1; F['p_glue'][d] += g0; F['p_glue_src'][z] += g1 - 1; F['p_few_src'][z] += 1 / max(1, clean); groups[d, pull].add(turn); places[d, pull].add(contact); F['p_far'][d] += abs(contact) - (2 if pull else 1)
+        for (d, pull), v in groups.items(): F['p_rows' if not pull else 'p_pullrows'][d] += len(v) - 1
+        for (d, pull), v in places.items(): F['p_places'][d] += len(v) - 1
+        for k in ('r_pull_d r_pull_z r_pull_both r_pull_dz r_pull_zz r_pull_bothz r_push_d r_push_z r_push_both r_push_dz r_push_zz r_push_bothz p_few p_only p_none p_relay p_hold p_others p_courses p_again p_solo p_glue p_glue_src p_few_src p_rows p_pullrows p_places p_far').split(): F[k]
     F['torn'] = np.sqrt(F['strain']); F['two'] = (F['pulls'] > 1) * 1.0; F['three'] = (F['pulls'] > 2) * 1.0; F['push_any'] = (F['pushes'] > 0) * 1.0; F['push_2'] = (F['pushes'] > 1) * 1.0; F['mix'] = (F['pushes'] > 0) * (F['pulls'] > 0) * 1.0; F['pullonly'] = (F['pushes'] == 0) * 1.0; F['push2'] = F['pushes'] ** 2 / 4; F['in_phase'] = 0 * F['one']
     return dict(F)
 def load(exe, logs, held=False):

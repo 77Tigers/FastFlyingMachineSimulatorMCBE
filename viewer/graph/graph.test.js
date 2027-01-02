@@ -131,7 +131,7 @@ test('suggestions keep every segment at its moves, lower the estimate, and say w
   // As if a segment weighs what it brings and its partners: the real estimate is in Rust.
   const estimate=(count,arrows)=>{
     const loads=Array.from({length:count},(_,i)=>arrows.reduce((sum,{src,dst,kind,moves})=>sum+(src===i?moves:0)+(dst===i?kind==='pull'?1.5:1:0),0));
-    return {pl:Math.max(...loads),burden:Math.max(...loads),loads,stretch:loads.map((_,i)=>arrows.flatMap(({dst},a)=>dst===i?[a]:[])),timing:{words:[]}};
+    return {pl:Math.max(...loads),expected:Math.max(...loads),loads,stretch:loads.map((_,i)=>arrows.flatMap(({dst},a)=>dst===i?[a]:[])),timing:{words:[]}};
   };
   const graph={count:4,arrows,moves:2,cycle:8},result=estimate(4,arrows),facts=factsOf(graph,result);
   const moves=({count,arrows})=>{const got=Array(count).fill(0);for(const {dst,moves} of arrows)got[dst]+=moves;return got;};

@@ -11,7 +11,7 @@ onmessage=async({data:{module,key,graph,prefer,budget,pl}})=>{
   const estimate=estimator(await instance(module));
   for(const {graph:{count,arrows,moves,cycle},did,by} of suggest(graph,{estimate,prefer,budget})){
     const again=estimate(count,arrows,moves,cycle,{prefer,dots:graph.dots});
-    if(again.timing.words&&Math.round(again.pl)<pl)postMessage({key,found:{count,arrows,did,by,loads:again.loads,pl:Math.round(again.pl),burden:again.burden,text:again.timing.text}});
+    if(again.timing.words&&Math.round(again.pl)<pl)postMessage({key,found:{count,arrows,did,by,loads:again.loads,pl:Math.round(again.pl),expected:again.expected,text:again.timing.text}});
   }
   postMessage({key,done:true});
 };

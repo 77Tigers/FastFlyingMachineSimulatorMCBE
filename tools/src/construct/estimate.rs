@@ -13,6 +13,8 @@ const WORDS: usize = 400;
 const FREE: usize = 3;
 /// Pistons per power block, at best (the lightest builds of 21 of 22 graphs).
 const SHARE: usize = 2;
+/// The way to a power block takes at most so much glue.
+const BRIDGE: f64 = 2.0;
 
 /// Node `src`, a segment or a dot (see `timing::Arrow`), pushes or pulls segment `dst` so many times in `Graph::over` cycles.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -473,11 +475,8 @@ impl<'a> Measure<'a> {
         if let Some(timing) = timing {
             self.apart(&links, &mut sizes, &mut parts);
             // Pushers stand around power of the segment that they push, if that can fire them.
-            let turns = timing.turns();
             for (i, part) in parts.iter_mut().enumerate().filter(|(_, part)| part.redstone > 0.0) {
-                let mut rows: BTreeMap<usize, f64> = BTreeMap::new();
-                timing.picks.iter().zip(&turns).filter(|(pick, _)| pick.victim() == i && timing.own(pick)).for_each(|(_, &turn)| *rows.entry(turn).or_default() += self.rounds);
-                let now = rows.into_values().map(|pistons| (pistons / SHARE as f64).ceil()).sum();
+                let now = (timing.picks.iter().filter(|pick| pick.victim() == i && timing.own(pick)).count() as f64 * self.rounds / 2.0).ceil();
                 sizes.loads[i] += now - part.redstone;
                 part.redstone = now;
             }
@@ -597,16 +596,17 @@ impl<'a> Measure<'a> {
                 let anywhere = (0..self.graph.count).map(|z| Place { z, observer: false, through: z, far: 0.0, low: 0.0, high: 0.0 }).collect();
                 vec![(anywhere, [0, 0]); e.moves.div_ceil(self.graph.over) as usize * rounds]
             }).collect(),
-            // A power block sits beside the piston when that fires. If its segment does not reach to within a block of there, it needs that much more
-            // glue. An observer faces glue beside the piston: glue that is there anyway, if it is of one of the two segments of the arrow.
+            // A power block sits beside the piston when that fires. If its segment does not reach to within a block of there, it needs glue: at most
+            // `BRIDGE`, as flyers that are built find a shorter way. An observer faces glue beside the piston: glue that is there anyway, if it is of one of
+            // the two segments of the arrow, and else that is there half of the time.
             Some(timing) => timing.picks.iter().zip(timing.turns()).filter(|(pick, _)| !timing.own(pick) && !pick.sources.is_empty()).flat_map(|(pick, turn)| {
-                let (start, src, dst) = (timing.fired(pick), pick.who[1], pick.victim());
+                let (start, dst) = (timing.fired(pick), pick.victim());
                 let piston = timing.words[dst].made(start) - pick.way.contact;
                 let places = pick.sources.iter().map(|s| {
                     let at = f64::from(piston - timing.words[s.z].made(start));
                     let (low, high) = (at + sizes.back[dst], at + sizes.front[dst]);
-                    let facing = f64::from(u8::from((s.observer || s.through != s.z) && s.through != src && s.through != dst));
-                    let far = facing + (sizes.back[s.z] - high - 1.0).max(low - sizes.front[s.z] - 1.0).max(0.0);
+                    let facing = if (s.observer || s.through != s.z) && s.through != pick.who[1] && s.through != dst { 0.5 } else { 0.0 };
+                    let far = facing + (sizes.back[s.z] - high - 1.0).max(low - sizes.front[s.z] - 1.0).clamp(0.0, BRIDGE);
                     Place { z: s.z, observer: s.observer, through: s.through, far, low: low - f64::from(u8::from(!pick.pull)), high: high + f64::from(u8::from(pick.pull)) }
                 }).collect();
                 vec![(places, [start as usize % timing.period() as usize, turn]); rounds]
@@ -650,7 +650,7 @@ impl<'a> Measure<'a> {
                 return (f64::INFINITY, f64::INFINITY);
             }
             let (sizes, parts, _) = self.weigh(Some(timing));
-            (sizes.pl(), self.graph.burden(&sizes.loads, &parts, &strain(&Self::reaches(timing), count, arrows.len())))
+            (sizes.pl(), self.graph.expected(&sizes.loads, &parts, &strain(&Self::reaches(timing), count, arrows.len())))
         };
         let weigh = Weigh { blocks: self.blocks.iter().map(|b| b.0 + b.1).collect(), power: if self.graph.finished() { (alone / SHARE as f64).ceil() } else { 0.0 }, of: &of };
         // One that shoves or fires again makes many moves, so then this is all that is certain.
@@ -983,15 +983,14 @@ impl Graph {
         own
     }
 
-    /// See `Estimate::burden`.
-    fn burden(&self, loads: &[f64], parts: &[Parts], strain: &[f64]) -> f64 {
-        const BASE: f64 = 1.75;
+    /// See `Estimate::expected`.
+    fn expected(&self, loads: &[f64], parts: &[Parts], strain: &[f64]) -> f64 {
         let mut pulls = vec![0.0; self.count];
         self.arrows.iter().filter(|e| e.pull).for_each(|e| pulls[e.dst] += self.often(e));
-        let weights = loads.iter().zip(parts).zip(self.torn(strain)).zip(pulls);
-        weights.map(|(((load, part), torn), pulls)| {
-            BASE.powf(load + 0.63 * torn.sqrt() - 1.07 * part.redstone - if pulls > 1.0 { 1.34 } else { 0.0 })
-        }).sum::<f64>().log(BASE)
+        let weights = loads.iter().zip(parts).zip(self.torn(strain)).zip(pulls).map(|(((load, part), torn), pulls)| {
+            load + 0.5 * part.power - part.redstone + 0.5 * torn.sqrt() - f64::from(u8::from(pulls > 1.0))
+        });
+        weights.map(f64::exp2).sum::<f64>().log2() - 2.2
     }
 
     /// The segments that may bring the pistons of an arrow.
@@ -1038,30 +1037,16 @@ fn list<T>(of: &[T], each: impl Fn(&T) -> String) -> String {
 }
 
 impl Estimate {
-    /// The push limit that a usual build gets: more than the estimate, as that leaves out what gets in each other's way. That is worst where two heavy
-    /// segments are partners, so the heaviest pair counts, and nothing that is added elsewhere makes it less. The numbers come from
-    /// `tools/estimate_fit.py`.
+    /// The push limit that a usual build gets, with a fraction: also to tell which of several graphs gets the lightest flyer. It says how heavy the heavy
+    /// segments are, all of them and not only the heaviest. A block more on a segment makes it count twice as much, so light segments hardly do, and a
+    /// longer ladder is no disadvantage. Heavier than their load says are segments that pistons pull apart, and power for pistons elsewhere gets in the way. Lighter
+    /// are those with more than one pull, and redstone for their own pushers weighs nothing, as long builds find better places than `Measure::blocks` thinks. The numbers come from real builds at many timings:
+    /// `tools/judge_estimate.py`.
     pub fn expected(&self, graph: &Graph) -> f64 {
-        1.04 * self.heaviest(graph) + 0.93
+        graph.expected(&self.sizes.loads, &self.parts, &self.strain)
     }
 
-    /// Half of what the heaviest two partners weigh.
-    fn heaviest(&self, graph: &Graph) -> f64 {
-        let loads = &self.sizes.loads;
-        let pair = |e: &Edge| loads[e.dst] + graph.bringers(e).iter().map(|src| loads[src]).fold(f64::INFINITY, f64::min);
-        graph.arrows.iter().map(pair).fold(0.0, f64::max) / 2.0
-    }
-
-    /// To tell which of several graphs gets the lightest flyer, the lower the better: how heavy the heavy segments are, all of them and not only the
-    /// heaviest. A block more on a segment makes it count nearly twice as much, so light segments hardly do, and a longer ladder is no disadvantage.
-    /// Heavier than their load says are segments that pistons pull apart. Redstone for their own pushers and more than one pull weigh less in long builds than
-    /// `Measure::blocks` says. It does not tell which PL a graph gets: that is `expected`. How it was found:
-    /// `flyers/WIP/experiments/builder_tricks_20261230/NOTES.md`.
-    pub fn burden(&self, graph: &Graph) -> f64 {
-        graph.burden(&self.sizes.loads, &self.parts, &self.strain)
-    }
-
-    /// For the page and the tools: {pl, loads, extra, stretch, longer, parts: [{glue, redstone, pistons, power}], open, timing}, where `timing` is
+    /// For the page and the tools: {pl, expected, loads, extra, stretch, longer, parts: [{glue, redstone, pistons, power}], open, timing}, where `timing` is
     /// {words, rounds, complete, fires: [arrow, tick] for every piston, text: what `Timing::read` reads} or {reason, complete}.
     pub fn json(&self, graph: &Graph) -> String {
         let number = |n: &f64| n.to_string();
@@ -1082,8 +1067,8 @@ impl Estimate {
             }, failed.complete),
         };
         format!(
-            r#"{{"pl":{},"expected":{:.1},"burden":{:.3},"loads":{},"extra":{},"stretch":{},"longer":{},"strain":{},"parts":{parts},"open":{},"timing":{timing}}}"#,
-            self.sizes.pl(), self.expected(graph), self.burden(graph), list(&self.sizes.loads, number), list(&self.sizes.extra, usize::to_string),
+            r#"{{"pl":{},"expected":{:.3},"loads":{},"extra":{},"stretch":{},"longer":{},"strain":{},"parts":{parts},"open":{},"timing":{timing}}}"#,
+            self.sizes.pl(), self.expected(graph), list(&self.sizes.loads, number), list(&self.sizes.extra, usize::to_string),
             list(&self.sizes.stretch, |arrows| list(arrows, usize::to_string)),
             list(&self.sizes.longer, |arrows| list(arrows, |(arrow, n)| format!("[{arrow},{n}]"))), list(&self.strain, |s| format!("{s:.2}")), list(&self.open, usize::to_string),
         )
@@ -1113,7 +1098,7 @@ mod tests {
         let strain = |graph: &Graph| estimate(graph, &Wish::default()).strain.iter().sum::<f64>();
         assert!(strain(&graph(3, "0>1 3, 1>2 3, 1<0 3", 3, 10)) < 3.0);
         assert!(strain(&ring(6, '>', 3, 10)) > 3.0);
-        let same = [graph(3, "0>1 3, 1>2 3, 2>0 3", 3, 10), graph(3, "2>1 3, 1>0 3, 0>2 3", 3, 10)].map(|g| estimate(&g, &Wish::default()).burden(&g));
+        let same = [graph(3, "0>1 3, 1>2 3, 2>0 3", 3, 10), graph(3, "2>1 3, 1>0 3, 0>2 3", 3, 10)].map(|g| estimate(&g, &Wish::default()).expected(&g));
         assert!((same[0] - same[1]).abs() < 1e-6);
     }
 
@@ -1280,6 +1265,17 @@ mod tests {
         // mv4: each move is made by one of four pistons that take turns.
         let timing = estimate(&ring(3, '>', 1, 3), &Wish::default()).timing.unwrap();
         assert!(timing.rounds == 4 && timing.picks.iter().all(|p| p.way.courses.len() > 1));
+    }
+
+    #[test]
+    fn a_piston_can_fire_twice_and_get_its_power_through_another_segment() {
+        let timing = |text: &str| { let (graph, wish) = Graph::read(text).unwrap(); estimate(&graph, &wish).timing.unwrap() };
+        // Built: PL24. At 5 moves in 18 ticks there is time for two shots.
+        let twice = timing("graph 7 5 18\narrow 0 pull 1 1\narrow 0 push 5 4\narrow 1 push 0 1\narrow 1 pull 2 1\narrow 1 push 3 1\narrow 1 pull 3 2\narrow 2 push 1 4\narrow 2 pull 4 1\narrow 3 pull 2 1\narrow 3 push 5 4\narrow 4 pull 2 1\narrow 4 push 3 2\narrow 4 pull 3 2\narrow 5 push 6 4\narrow 5 pull 6 1\narrow 6 push 3 2\narrow 6 pull 3 2\narrow 6 pull 5 1\nwords 001010100000101000 101000001010100000 000010101000001010 001010000010101000 101000001010100000 000010101000001010 101000001010100000");
+        assert!(twice.picks.iter().any(|pick| !pick.way.later.is_empty()) && twice.picks.len() < 7 * 5);
+        // At 3 in 13 some pistons only have power for a moment, when an observer faces glue of another segment beside them.
+        let through = timing("graph 6 3 13\narrow 0 pull 1 1\narrow 0 pull 3 1\narrow 0 pull 4 1\narrow 1 pull 3 1\narrow 1 push 0 2\narrow 2 pull 4 1\narrow 2 push 1 2\narrow 3 pull 5 1\narrow 3 push 1 2\narrow 4 push 2 3\narrow 5 push 3 3\nwords 0101010000000 0100000001010 0001010010000 0001000100100 1010000000100 0100100000001");
+        assert!(through.picks.iter().any(|pick| pick.sources.iter().all(|source| source.through != source.z)));
     }
 
     #[test]
