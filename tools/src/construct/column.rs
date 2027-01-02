@@ -70,13 +70,14 @@ impl Part {
         let mut piston = Piston { sticky: job.pull, face: if job.pull { -1 } else { 1 }, victim: job.victim, column: 0, roles: vec![] };
         let (mut touch, mut open, mut brings) = (vec![], vec![], vec![vec![]; courses[0].1.len()]);
         for (r, (moves, shots)) in courses.iter().enumerate() {
-            let mut role = Role { track: Track::new(c, moves.clone()), shots: shots.clone(), x: 0, carry: vec![Carry::default(); c as usize], wait: Bits::default(), shoves: shoves.clone(), leaves: None };
+            let mut role = Role { track: Track::new(c, moves.clone()), shots: shots.clone(), x: 0, carry: Arc::default(), wait: Bits::default(), shoves: shoves.clone(), leaves: None };
             role.x = -world.contact(&piston, &role);
             // Any segments that move may carry it, in any order. But a pusher that touches its victim goes with that only: others would push it into the
             // victim.
+            let mut by = vec![Carry::default(); c as usize];
             let touches: Bits = moves.iter().filter(|&t| !job.pull && !role.shoves.has(t) && world.touches(&piston, &role, t as i32)).collect();
             for t in moves.iter() {
-                let carry = &mut role.carry[t];
+                let carry = &mut by[t];
                 if victim.goes(t as i32) { carry.add(job.victim); }
                 if !touches.has(t) {
                     if own.goes(t as i32) { carry.add(source); }
@@ -86,11 +87,12 @@ impl Part {
             // It has power already when its carrier goes, and nobody else may take it along then.
             if let Some(t) = race.map(|t| t as usize) {
                 if moves.has(t) {
-                    role.carry[t] = Carry::default();
-                    role.carry[t].add(source);
+                    by[t] = Carry::default();
+                    by[t].add(source);
                     role.wait.add(t);
                 } else { role.leaves = Some(source); }
             }
+            role.carry = Arc::new(by);
             // Backwards from when it fires, for as long as the victim alone can carry it from there.
             for (shot, brings) in shots.iter().zip(&mut brings) {
                 for t in (1..c).map(|ago| (shot.fire - ago).rem_euclid(c) as usize).filter(|&t| moves.has(t)) {
@@ -112,7 +114,8 @@ impl Part {
             if sure {
                 let ago = |shot: &Shot, t: usize| (shot.fire - t as i32).rem_euclid(c);
                 after = courses[0].0.iter().filter(|&t| shots.iter().zip(&brings).any(|(shot, brings)| ago(shot, t) < ago(shot, brings[0].1))).collect();
-                after.iter().for_each(|t| piston.roles[0].carry[t].any = false);
+                let carry = Arc::make_mut(&mut piston.roles[0].carry);
+                after.iter().for_each(|t| carry[t].any = false);
             }
             let carry = vec![vec![Bits::default(); c as usize]; piston.roles.len()];
             let ticks = piston.roles.iter().flat_map(|role| &role.shots).map(|shot| shot.hits(job.pull).rem_euclid(c) as usize).collect();
@@ -253,7 +256,7 @@ pub(super) fn arrow(plan: &mut Plan, timing: &Timing, known: &Known) {
         for plate in 0..if plan.without.has("redstone") { 1 } else { 2 } {
             plan.world.pistons.push(Piston { sticky: false, face: 1, victim, column: plan.spots.len(), roles: vec![] });
             let behind = Near { segment: source, side: false, dx: -1 };
-            plan.spots.push(Spot { source, contact: d - 1, plate, covers: Arc::new(vec![vec![behind]]), feeds: vec![], shared: vec![], same: true, kind: 0 });
+            plan.spots.push(Spot { source, contact: d - 1, plate, covers: Arc::new(vec![vec![behind]]), feeds: Arc::default(), shared: vec![], same: true, kind: 0 });
         }
         shares.push(Share { arrows: vec![0; moves.count()], shoves: moves.clone(), moves, by: Some(source), pistons: 1, race: None, spots: (first..plan.spots.len()).collect() });
     }
@@ -508,7 +511,7 @@ impl<'a> Arrow<'a> {
                 // From here on all places count from where the piston is at tick 0.
                 let moved = |n: &Near| Near { dx: n.dx - start, ..*n };
                 let covers = Arc::new(covers.iter().map(|c| c.iter().map(|&cell| moved(&self.cells[cell])).collect()).collect());
-                let feeds = power.iter().map(|(f, _)| Feed { near: moved(&f.near), ..*f }).collect();
+                let feeds = Arc::new(power.iter().map(|(f, _)| Feed { near: moved(&f.near), ..*f }).collect());
                 out.push((piston.clone(), Spot { source: self.source, contact: -start, plate: row, covers, feeds, shared: vec![], same, kind: 0 }));
             }
         }

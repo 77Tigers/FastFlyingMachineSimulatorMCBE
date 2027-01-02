@@ -2,6 +2,7 @@
 use super::{open, options::Options, plan};
 use fastflyer_tools::construct::{behaviours::{behaviours, Job}, bits::{covers, Bits}, borders::Heading, build::{known, too_many, trial::Bench}, estimate::{self, Graph}, layout::{Cell, Kind, Layout}, physics::{Atom, Carry, Piston, Role, Shot, Track, World}, plan::Plan, schedule, timing::{word, Timing, Without}};
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 /// Stops with a reason when there is no answer.
 fn answer<T>(result: Result<T, String>) -> T {
@@ -256,7 +257,7 @@ pub fn place(layout: &mut Layout, text: &str) {
                 layout.world.pistons.push(Piston { sticky: sticky == "1", face: number(face), victim: number(victim) as usize, column: number(column) as usize, roles: vec![] });
             }
             ["role", shots, x, moves, wait, shoves, ref by @ ..] => {
-                let role = Role { track: Track::new(c, list(moves)), shots: shots.split(',').map(|shot| shot.split_once(':').expect("FIRE:HOLD")).map(|(fire, hold)| Shot { fire: number(fire), hold: number(hold) }).collect(), x: number(x), carry: by.iter().map(|w| carry(w)).collect(), wait: list(wait), shoves: list(shoves), leaves: None };
+                let role = Role { track: Track::new(c, list(moves)), shots: shots.split(',').map(|shot| shot.split_once(':').expect("FIRE:HOLD")).map(|(fire, hold)| Shot { fire: number(fire), hold: number(hold) }).collect(), x: number(x), carry: Arc::new(by.iter().map(|w| carry(w)).collect()), wait: list(wait), shoves: list(shoves), leaves: None };
                 layout.world.pistons.last_mut().expect("a piston comes first").roles.push(role);
             }
             _ => panic!("what is this: {line}"),

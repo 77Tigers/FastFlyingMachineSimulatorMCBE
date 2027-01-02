@@ -5,6 +5,7 @@ use super::layout::{step, Cell, Kind, Lane, Layout};
 use super::physics::{Atom, Carry, Joint, Link, Piston, Role, Shot, Track, World};
 use fastflyer::{Coord, Flyer, Kind as Block};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 /// Ticks before it is watched: by then it does the same in every cycle.
 const WARM: usize = 240;
@@ -223,7 +224,7 @@ fn piston(s: &Seen, seen: &[Seen], segment: &[usize], c: usize) -> Result<(Pisto
         if roles.iter().any(|r| r.shots == shots && r.track == track && r.x == x) {
             continue;
         }
-        roles.push(Role { track, shots, x, carry: vec![], wait: Bits::default(), shoves: Bits::default(), leaves: None });
+        roles.push(Role { track, shots, x, carry: Arc::default(), wait: Bits::default(), shoves: Bits::default(), leaves: None });
     }
     let x = roles.first().ok_or("a piston does not fire")?.x;
     for role in &mut roles {
@@ -495,7 +496,7 @@ impl Layout {
                     }
                 }
                 let role = &mut self.world.pistons[q].roles[r];
-                (role.carry, role.leaves) = (carry, leaves);
+                (role.carry, role.leaves) = (Arc::new(carry), leaves);
             }
         }
         // A piston that only another one behind it pushes along goes with what carries that.
@@ -515,7 +516,7 @@ impl Layout {
             if more.is_empty() {
                 break;
             }
-            for (q, r, t, s) in more { self.world.pistons[q].roles[r].carry[t].add(s); }
+            for (q, r, t, s) in more { Arc::make_mut(&mut self.world.pistons[q].roles[r].carry)[t].add(s); }
         }
     }
 

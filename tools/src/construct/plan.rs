@@ -2,12 +2,13 @@
 //! a piston with exact blocks around it, see `column`. A timing that cannot be built gives no spots.
 use super::bits::Bits;
 use super::layout::Kind;
-use super::physics::{Atom, Link, On, Piston, Role, Track, World};
+use super::physics::{Atom, Carry, Link, On, Piston, Role, Track, World};
 use super::team::Racers;
 use super::timing::{Timing, Without};
 use super::{column, side_by_side};
 use crate::default_jobs;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::hash::Hash;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
@@ -28,7 +29,7 @@ impl Near {
 
 /// Power for a piston from beside it: from a redstone block, through a block that a lightning rod or an observer faces, or
 /// from an observer that faces the piston.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Feed {
     pub on: On,
     pub direct: bool,
@@ -75,7 +76,7 @@ pub struct Spot {
     /// same ones as others: those share them.
     pub covers: Arc<Vec<Vec<Near>>>,
     /// Without any it is no piston: a block of the source pushes the victim itself.
-    pub feeds: Vec<Feed>,
+    pub feeds: Arc<Vec<Feed>>,
     /// Which of `Plan::shared` can power it as well, and where.
     pub shared: Vec<(usize, Near)>,
     /// Also works if both segments are of the same material.
@@ -100,7 +101,7 @@ impl Spot {
         let spot = Spot {
             contact: self.contact + made(piston.victim) - first,
             covers: Arc::new(self.covers.iter().map(|cover| cover.iter().map(near).collect()).collect()),
-            feeds: self.feeds.iter().map(|feed| Feed { near: near(&feed.near), ..*feed }).collect(),
+            feeds: Arc::new(self.feeds.iter().map(|feed| Feed { near: near(&feed.near), ..*feed }).collect()),
             ..self.clone()
         };
         (spot, piston)
@@ -115,7 +116,7 @@ impl Spot {
         Spot {
             source: names[self.source][0],
             covers: Arc::new(self.covers.iter().flat_map(sets).collect()),
-            feeds: self.feeds.iter().flat_map(|f| match f.relay.map(|r| old[r]) {
+            feeds: Arc::new(self.feeds.iter().flat_map(|f| match f.relay.map(|r| old[r]) {
                 None => all(&f.near).into_iter().map(|near| Feed { near, ..*f }).collect::<Vec<_>>(),
                 Some(link) => names[link.from].iter().flat_map(|&from| {
                     // Where it goes through a block of the same segment it still does.
@@ -123,11 +124,31 @@ impl Spot {
                 }).map(|(from, to)| {
                     Feed { near: Near { segment: to, ..f.near }, relay: Some(number(Link { from, to, ..link })), ..*f }
                 }).collect(),
-            }).collect(),
+            }).collect()),
             shared: vec![],
             kind,
             ..*self
         }
+    }
+}
+
+/// The long lists of spots and their pistons, each once: thousands of spots have the same ones.
+#[derive(Default)]
+struct Lists {
+    covers: HashSet<Arc<Vec<Vec<Near>>>>,
+    feeds: HashSet<Arc<Vec<Feed>>>,
+    carry: HashSet<Arc<Vec<Carry>>>,
+}
+
+impl Lists {
+    /// Lets these share theirs with the ones before.
+    fn share(&mut self, spot: &mut Spot, piston: &mut Piston) {
+        fn once<T: Eq + Hash>(known: &mut HashSet<Arc<T>>, list: &mut Arc<T>) {
+            if let Some(same) = known.get(list) { *list = Arc::clone(same); } else { known.insert(Arc::clone(list)); }
+        }
+        once(&mut self.covers, &mut spot.covers);
+        once(&mut self.feeds, &mut spot.feeds);
+        for role in &mut piston.roles { once(&mut self.carry, &mut role.carry); }
     }
 }
 
@@ -316,6 +337,8 @@ impl Plan {
             part.plan.get_or_init(|| {
                 let mut plan = Plan::empty(kind);
                 column::arrow(&mut plan, kind, &known);
+                let mut lists = Lists::default();
+                plan.spots.iter_mut().zip(&mut plan.world.pistons).for_each(|(spot, piston)| lists.share(spot, piston));
                 (memory.parts.spots.fetch_add(plan.spots.len() * plan.world.c as usize, Ordering::Relaxed), plan)
             });
         };
@@ -326,7 +349,7 @@ impl Plan {
         // Then waits for those that other builders took.
         for one in &todo { make(*one); }
         let (mut plan, mut relays, mut halves) = (Plan::empty(timing), HashMap::new(), vec![]);
-        let mut covers: HashSet<Arc<Vec<Vec<Near>>>> = HashSet::new();
+        let mut lists = Lists::default();
         for &(arrow, count, ref sources) in &arrows {
             let g = if let Some(g) = plan.groups.iter().position(|g| g.victim == arrow.0) { g } else {
                 plan.groups.push(Group { victim: arrow.0, moves: timing.words[arrow.0].moves.clone(), counts: vec![], arrows: vec![], shares: vec![] });
@@ -351,9 +374,10 @@ impl Plan {
                 for (i, (spot, piston)) in part.spots.iter().zip(&part.world.pistons).enumerate() {
                     let (spot, p) = spot.later(piston, words, later);
                     let mut spot = spot.renamed(names, first + i * c as usize + later as usize, &links, &mut number);
-                    if let Some(known) = covers.get(&spot.covers) { spot.covers = Arc::clone(known); } else { covers.insert(Arc::clone(&spot.covers)); }
+                    let mut piston = Piston { column: p.column + from, victim: names[p.victim][0], roles: p.roles.iter().map(|r| r.renamed(|s| Some(names[s][0]))).collect(), ..p };
+                    lists.share(&mut spot, &mut piston);
                     plan.spots.push(spot);
-                    plan.world.pistons.push(Piston { column: p.column + from, victim: names[p.victim][0], roles: p.roles.iter().map(|r| r.renamed(|s| Some(names[s][0]))).collect(), ..p });
+                    plan.world.pistons.push(piston);
                 }
                 let tick = |t: usize| (t as i32 - later).rem_euclid(c) as usize;
                 for share in &part.groups[0].shares {
@@ -447,7 +471,7 @@ impl Plan {
                 if ![one, two].contains(&&track) && track.made(self.world.c) == self.world.steps() && track.moves.iter().all(|t| !track.goes(t as i32 + 1)) && !words.contains_key(&track.moves) {
                     words.insert(track.moves.clone(), self.spots.len());
                     self.world.pistons.push(Piston::shared(track, a, self.spots.len()));
-                    self.spots.push(Spot { source: a, contact: 0, plate: 0, covers: Arc::default(), feeds: vec![], shared: vec![], same: true, kind: 0 });
+                    self.spots.push(Spot { source: a, contact: 0, plate: 0, covers: Arc::default(), feeds: Arc::default(), shared: vec![], same: true, kind: 0 });
                 }
             }
         }
@@ -464,7 +488,7 @@ impl Plan {
             let fires = |(q, n): &(usize, Near)| piston.roles.iter().all(|role| self.world.fires(Atom::Shared(*q), piston, role, n.side, n.dx)) && clear(Atom::Shared(*q), n);
             let fits = |(q, n): &&(usize, Near)| clear(Atom::Piston(*q), n);
             let all = known.entry(Piston { column: 0, ..piston.clone() }).or_insert_with_key(|own| {
-                let moves = Piston { roles: own.roles.iter().map(|role| Role { carry: vec![], ..role.clone() }).collect(), ..own.clone() };
+                let moves = Piston { roles: own.roles.iter().map(|role| Role { carry: Arc::default(), ..role.clone() }).collect(), ..own.clone() };
                 power.entry(moves).or_insert_with(|| shared.iter().flat_map(near).filter(fires).collect()).iter().filter(fits).copied().collect()
             });
             self.spots[spot].shared.clone_from(all);

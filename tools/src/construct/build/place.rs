@@ -402,7 +402,7 @@ impl Builder<'_> {
     fn options(&mut self, state: &State, spot: usize, at: At, costs: &[Costs], loads: &[usize]) -> Vec<(f64, usize, Fresh)> {
         let (plan, prices) = (self.plan, self.price.clone());
         let mut options: Vec<(f64, usize, Fresh)> = vec![];
-        for f in &plan.spots[spot].feeds {
+        for f in plan.spots[spot].feeds.iter() {
             let s = f.near.segment;
             let mut option = |c: u16, kind, at, through| if c != FAR {
                 options.push((prices.extra(loads, s, c), self.mixer.below(1 << 20), (Source { segment: s, kind, at, through, relay: None, shared: None }, None)));

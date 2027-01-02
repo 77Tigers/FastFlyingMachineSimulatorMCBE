@@ -11,7 +11,7 @@
 | 3 repair with general rules in `estimate.rs` | done |
 | 4 proof on the timings set aside: does it choose better graphs to build | done |
 | 5 use: graph searches at 3.08 bps, then at the best other timing above 3 bps | open |
-| 6 a back that starts two chains 1 rt apart; do long double chains gain | |
+| 6 a back that starts two chains 1 rt apart; do long double chains gain | done: all light flyers have it |
 | 7 short report | |
 
 ## Later
@@ -66,3 +66,6 @@
 - From nothing at 4/13, 15 to 20 minutes each: 14.75, 14.90, 15.50, 15.86, 16.67 (versions of today) against 16.50 (the search of yesterday). One run says little, seeds differ by 2 PL.
 - Flyers that go up, with pairs over a chunk border, do not get lower on paper at 4/13 (16.65 against 15.4 in the same time) or 4/12.
 - Loops of 13 equal segments (`loops.py`, 16,500 kinds at 4/13): best by far is the one where every segment is pushed twice by the one before and pulled twice by the one after, mmmvmww; PL15 on paper, 17.2 expected. In a long chain such a segment only weighs 12: a loop costs 3, as at other speeds.
+- **A back that starts two chains one tick apart** (goal 6, `backs.py`, all graphs at 4/13 that were ever built): all 156 graphs with a flyer up to PL15 have that at their first fork, whoever found them, and 698 of 715 up to PL16. Nobody asked for it: the searches end there by themselves.
+- **Chains of double pulls**: 108 of the 156 have four segments in a row of which each pulls the one behind it twice, the PL14 flyer too. Longer ones were never built light. Without any the best is PL15 (14.50).
+- **Twelve builders in one program ran out of 6 GB** when the graphs of a search differed much. A plan for 15 segments had 1.4 to 2 million possible power places, but few different lists of them, as with the lists of who may carry a piston. Equal lists are stored once now (`Lists` in `plan.rs`): the same flyers in the same time, 0.7 instead of 1.2 GB for one builder.

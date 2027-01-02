@@ -11,7 +11,7 @@ use super::plan::{Plan, Spot};
 use super::timing::{Timing, Without};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::hash::BuildHasherDefault;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 type Fast<V> = HashMap<u64, V, BuildHasherDefault<Quick>>;
 
@@ -258,7 +258,7 @@ impl Tiler {
                         let kind = *kinds.entry(format!("{q:?}")).or_insert_with(|| {
                             let name = |s: usize| Some(if s == 0 { 2 * lags } else { lags + s });
                             let mut q = Piston { victim: 2 * lags, ..q.clone() };
-                            q.roles.iter_mut().flat_map(|r| &mut r.carry).for_each(|c: &mut Carry| *c = c.renamed(name));
+                            q.roles.iter_mut().flat_map(|r| Arc::make_mut(&mut r.carry)).for_each(|c: &mut Carry| *c = c.renamed(name));
                             world.pistons.push(q);
                             world.pistons.len() - 1
                         });
@@ -724,7 +724,7 @@ impl Tiler {
                     let Some(names) = p.bringers().map(|b| Some((self.lags + b.lag, copies.iter().position(|&c| c == self.after(by, b))?))).collect::<Option<HashMap<_, _>>>() else { continue };
                     let (mut q, first) = self.later(p.kind, by.lag);
                     (q.victim, q.column) = (i, column);
-                    q.roles.iter_mut().flat_map(|r| &mut r.carry).for_each(|c| *c = c.renamed(|s| if s == 2 * self.lags { Some(i) } else { names.get(&s).copied() }));
+                    q.roles.iter_mut().flat_map(|r| Arc::make_mut(&mut r.carry)).for_each(|c| *c = c.renamed(|s| if s == 2 * self.lags { Some(i) } else { names.get(&s).copied() }));
                     world.pistons.push(q);
                     pistons.push((add(by.to, turned(by.turn, p.lane)), p.x + by.x + first));
                 }

@@ -62,6 +62,7 @@ use super::bits::Bits;
 use super::borders::Heading;
 use super::layout::Kind;
 use super::plan::passer;
+use std::sync::Arc;
 
 /// When something moves: one step at each tick of `moves`, repeated every `c` ticks.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -176,8 +177,8 @@ pub struct Role {
     pub shots: Vec<Shot>,
     /// Where it is at tick 0, compared with the piston's own x.
     pub x: i32,
-    /// For every tick: the segments that may carry it then.
-    pub carry: Vec<Carry>,
+    /// For every tick: the segments that may carry it then. Most pistons of a plan share it with others.
+    pub carry: Arc<Vec<Carry>>,
     /// Ticks where it may have power although another piston of its column fires.
     pub wait: Bits,
     /// Ticks at which it shoves its victim: it is right behind that and in, and goes along with its source. The victim has to move then too.
@@ -190,7 +191,7 @@ impl Role {
     /// The same with new numbers for the segments.
     #[must_use]
     pub fn renamed(&self, names: impl Fn(usize) -> Option<usize>) -> Self {
-        Role { carry: self.carry.iter().map(|c| c.renamed(&names)).collect(), leaves: self.leaves.and_then(&names), ..self.clone() }
+        Role { carry: Arc::new(self.carry.iter().map(|c| c.renamed(&names)).collect()), leaves: self.leaves.and_then(&names), ..self.clone() }
     }
     pub fn at(&self, t: i32) -> i32 {
         self.x + self.track.made(t)
@@ -241,7 +242,7 @@ pub struct Piston {
 impl Piston {
     /// A redstone block that moves like this, whoever takes it along: like a piston, but it never fires. `victim` is one of those that do.
     pub fn shared(track: Track, victim: usize, column: usize) -> Self {
-        let carry = (0..track.c).map(|t| Carry { any: track.goes(t), ..Carry::default() }).collect();
+        let carry = Arc::new((0..track.c).map(|t| Carry { any: track.goes(t), ..Carry::default() }).collect());
         Piston { sticky: false, face: 1, victim, column, roles: vec![Role { track, shots: vec![], x: 0, carry, wait: Bits::default(), shoves: Bits::default(), leaves: None }] }
     }
     pub fn is_shared(&self) -> bool {
@@ -256,7 +257,7 @@ impl Piston {
             (r.x, r.shots) = (r.at(t) - first, Shot::all_later(c, &r.shots, t));
             r.track = Track::new(c, Track::later(c, &r.track.moves, t));
             (r.wait, r.shoves) = (Track::later(c, &r.wait, t), Track::later(c, &r.shoves, t));
-            r.carry.rotate_left(t as usize);
+            Arc::make_mut(&mut r.carry).rotate_left(t as usize);
         }
         (out, first)
     }
